@@ -279,7 +279,7 @@ def probe_gpu(facts: dict, min_compute_capability: int =
             "  There is no CPU fallback: a run that silently changed where it\n"
             "  executed would report a CPU time under a GPU label.\n"
             "  Fix: run in an env with gpu4pyscf + cupy, or set use_gpu = "
-            "false.")
+            "false on its run card.")
     except Exception as exc:
         facts["gpu_name"] = f"GPU unusable: {exc}"
         raise SystemExit(
@@ -288,7 +288,8 @@ def probe_gpu(facts: dict, min_compute_capability: int =
             "  There is no CPU fallback (see above).  Fix: run on a node with "
             "a\n"
             f"  supported NVIDIA GPU (compute capability >= "
-            f"{min_compute_capability}.0), or set use_gpu = false.")
+            f"{min_compute_capability}.0), or set use_gpu = false on its "
+            "run card.")
     print(f"GPU acceleration ON (gpu4pyscf, {name}, CC {major}.{minor}).")
     return True
 
@@ -308,7 +309,9 @@ def to_gpu(mf):
             "molbuilder: this run asked for the GPU and the probe found one,\n"
             f"  but promoting the SCF object to gpu4pyscf failed: {exc}\n"
             "  There is no CPU fallback: the run announced GPU acceleration,\n"
-            "  and finishing on the CPU would make that announcement false.")
+            "  and finishing on the CPU would make that announcement false.\n"
+            "  Fix: set use_gpu = false on its run card -- this SCF then runs "
+            "on the CPU.")
 
 
 # --------------------------------------------------------------------- #

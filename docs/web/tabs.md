@@ -128,13 +128,15 @@ below. The controller code is deliberately thin glue:
   it was given as it was, so a script can keep the original.
 - **`modify/slab-panel.js` is the Slab op-tab** — one fcc slab, placed from
   absolute coordinates rather than relative to a picked group, which is the
-  whole point of the redesign. It is the one
-  controller that fetches a route directly: `GET /api/modify/meta`, for the
+  whole point of the redesign. It asks the
+  server itself rather than through `applyOp`: `GET /api/modify/meta`, for the
   element and plane menus, the lattice references
   ([`science/junction-cell.md`](?doc=science/junction-cell.md) § 2.2) and the
   growth and stacking choices (`modify.SLAB_GROWS`, `SLAB_SEQUENCES`), so the
   supported metals (the lattice table's, `modify.fcc_elements`), the references and the slab's choices have
-  one home rather than a copy in the page. **The lattice constant is the number in its
+  one home rather than a copy in the page; `/api/modify/spacings` for the picked
+  plane's spacings under the typed constant; and `/api/modify/lattice-from-run`
+  for a constant measured from a finished run. **The lattice constant is the number in its
   box** *(the user, 2026-09-07: "the box is never blank: the panel shows the
   number it will build with")*: picking a reference fills it, typing makes it
   *Custom*, and **Add slab with the box empty sends nothing** and says what
@@ -516,8 +518,10 @@ folder and every document in display order:
 
 Each entry is either a **document** (has `path` — `docs/`-relative) or a
 **folder** (has `label` + `children`). A folder with `"collapsed": true`
-starts hidden. The Archive folder's children are left empty — the server
-fills them in automatically by scanning the `archive/` directory.
+starts hidden. The Archive folder's children are the server's: each load
+scans the `archive/` directory, puts what it finds under the folder, and writes
+that list back into `toc.json` with the rest (§ 5.3), so what is typed there is
+replaced.
 
 The root project `README.md` (`../README.md`) gets its own entry at the very
 top of the tree, above the spine.
@@ -750,12 +754,13 @@ are largely there; the **tab controllers that consume them** are half-migrated:
 | Controller | ESM today |
 |---|---|
 | `modify/viewer.js`, `modify/periodicity.js`, `modify/slab-panel.js` | **yes** — each exports `init(viewer)` and has no tag of its own: `modify/selection-bootstrap.js` imports them and starts them with the viewer it mounts (`modify.html`) |
-| `modify/selection-bootstrap.js`, `structure-optimization/viewer.js`, `lib/transport/core.js` | **hybrid** — top-level `import`s (MolView's `mount`), loaded as `type="module"`, but a classic IIFE body that reads the other modules' `window.molbuilder.*` globals (the workspace, the status line, the structure page) |
+| `modify/selection-bootstrap.js`, `structure-optimization/viewer.js`, `lib/transport/core.js` | **hybrid** — top-level `import`s (MolView's `mount`; Structure optimization's through `lib/structure-card.js`'s `attachStructureCard`), loaded as `type="module"`, but a classic IIFE body that reads the other modules' `window.molbuilder.*` globals (the workspace, the status line, the structure page) |
 | `modify/structure/*.js` (the generators), `documents/page.js` | **no** — classic global scripts; `modify/structure/page.js` publishes `window.molbuilder.structurePage` |
 
 So the Molbuilder tab's op-tab controllers are ES modules; the page
-controllers that mount MolView (`selection-bootstrap` and the two tab
-viewers) have one foot in ESM — they `import` the viewer — while their own
+controllers that show MolView (`selection-bootstrap`, the Transport controller,
+and Structure optimization through the structure card) have one foot in ESM —
+they `import` the viewer or the card — while their own
 bodies are still IIFEs reading globals; the structure-generation set plus the
 Documents controller are fully classic. Finishing these off is not planned.
 

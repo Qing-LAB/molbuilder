@@ -121,7 +121,7 @@ flowchart LR
     O -->|"prep step 2"| C
     M -->|"prep step 2"| C
     C --> SP --> V --> R --> D
-    C -.->|"filtered: kind in {engine, deck}"| R
+    C -.->|"keywords: kind in {engine, deck}"| R
 ```
 
 **Three things follow for the emitter, and each is a subtraction:**
@@ -130,7 +130,7 @@ flowchart LR
 |---|---|---|
 | **1** ✅ | **reading anything outside the config.** `molbuilder/siesta/` reads no `.stage` ([`stages.md § 1.1`](?doc=engines/stages.md): the emitter never learns the word) — and a person's own USER-CUSTOM text is not the emitter's to fetch either: the one writer, `script_emit.write_script`, merges it from the deck it replaces, and it is no item ([`template.md § 9.2`](?doc=engines/template.md)) | the template is meant to be complete. Anything the emitter fetches for itself is a value the description does not record, and therefore a deck nothing can reproduce |
 | **2** ✅ | **always computing, always emitting.** `BlockSize` has **two** states — a number you set or benchmarked, emitted verbatim, or **unset, in which case the keyword is not emitted at all** and SIESTA uses its own automatic ([`tuning.md § 2.11`](?doc=engines/tuning.md)) | an emitter that always writes a line cannot express the second, and the second is a legitimate scientific answer — the same shape as `Diag.Algorithm ScaLAPACK`, which § 7 also emits as nothing. Verified: an unset `block_size` produces no `BlockSize` line, and an explicit `24` is emitted as `24` rather than snapped to a power of two |
-| **3** | **seeing items that are not its own.** Only `kind` in `{engine, deck}` reaches the deck writer; `wrapper` and `produce` items belong to other layers ([`template.md § 6`](?doc=engines/template.md)) | *"a SIESTA producer must not try to emit a `wrapper` item as a keyword — SIESTA would not understand it"* |
+| **3** | **emitting items that are not its own as keywords.** Only `kind` in `{engine, deck}` becomes a keyword; `wrapper` and `produce` items reach the writer with the config and shape only its comments, its records and the order of its species (`species_order`) ([`template.md § 6`](?doc=engines/template.md)) | *"a SIESTA producer must not try to emit a `wrapper` item as a keyword — SIESTA would not understand it"* |
 
 **What it does not change:** every block in § 3, the charge contract (§ 4), the
 spin contract (§ 5), the lattice and k-grid (§ 6), and the eigensolver rules

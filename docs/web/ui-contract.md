@@ -115,8 +115,11 @@ set of `/* exempt: */` colors that aren't UI palette at all: a WebGL scene
 color (the viewer's wireframe, its canvas clear color), a decorative
 gradient, and a couple of lightened text tints on dark severity rows.
 Most of them sit in `molview.css` — a WebGL scene's palette is its own, not
-the page's. Outside those documented
-exceptions, a component never writes a raw palette color.
+the page's. One more is data, not
+palette: a colour the data carries, painted inline — a run report's state colour
+on its card's bar (`this-machine.md` § 4.1), a MolView background swatch in the
+colour it sets. Outside those documented exceptions, a component never writes a
+raw palette color.
 
 ## 3. Responsive — content decides, not the viewport
 
@@ -475,8 +478,9 @@ The security policy (owned by the server — see
 - **Inline `style=` is allowed** — the 3D embed and some inspector cards set a
   small amount of inline style (a viewer height, say). The risk is small (a CSS
   injection at worst, never JavaScript). *(This is why the token rule bans inline
-  **colors** but not inline layout: a color belongs to the palette, a one-off
-  height is a composition detail.)*
+  palette **colors** but not inline layout: a color belongs to the palette, a
+  one-off height is a composition detail, and a colour the data carries (a
+  report's state bar) is data, not palette.)*
 - **Inline `<script>` is banned** — `script-src 'self'` has no `unsafe-inline`.
   All behavior lives in linked `.js` files; no `<script>` blocks, no `onclick=`
   attributes. If an XSS payload ever landed, the CSP would block it.

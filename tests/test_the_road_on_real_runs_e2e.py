@@ -464,5 +464,41 @@ def test_a_stage_s_memory_need_is_what_its_finished_runs_held(
         math.ceil(round(gb * 10, 6)) / 10, ranks, run_dir)
     # AT MOST from the kernel's counter, ABOUT from the largest sample.
     word, = {"kernel counter": "at most"}.get(*read_from, "about"),
-    assert need["line"].startswith(f"{word} {need['gb']}G at {ranks} rank")
+    assert need["line"].startswith(f"{word} {need['gb']} GB at {ranks} rank")
     assert f"{run_dir} on " in need["line"] and "finished" in need["line"]
+
+
+def test_a_benchmarks_summary_says_each_trials_memory_as_its_card_does(
+        real_h2_bench, monkeypatch):
+    """`web/bench-summary.md` B2 and *what it used*; `job-system.md` § 7.1
+    (composed once, shown twice): `summarize bench` prints each trial's peak
+    memory in the words its bench card draws it in -- the one spelling of a
+    size, GB 1024-based (`units.size_words`) -- and its machine as the card
+    names it.  On a copy of the road's benchmark, so the shared one keeps
+    no result file.  THE SILENT FAILURE (2.110.2's review, round 1): the
+    table spelling the peak by its own rule -- *0.3 GB* in the terminal
+    beside the card's *317.4 MB*."""
+    from conftest import point_the_one_door_at
+    from support.real_runs import copy_of
+    from support.road import jobset, served
+    copy = copy_of(real_h2_bench, "summarized", lambda _copy: None)
+    point_the_one_door_at(copy.tree.parent, monkeypatch.setenv)
+    bundle = copy.bundle
+    page = served().get("/api/bench/summary?path="
+                        f"{bundle / '01_coarse' / 'bench' / 'job-set.json'}")
+    assert page.status_code == 200, page.get_data(as_text=True)[:300]
+    cards = [c for c in page.get_json()["trials"] if c["metrics_words"]]
+    assert cards, page.get_json()["trials"]
+    r = jobset("summarize", "bench", "coarse", "--bundle", bundle)
+    assert r.exit_code == 0, r.output
+    rows = {}                         # each trial's table row, its first line
+    for ln in r.output.splitlines():
+        if ln.strip():
+            rows.setdefault(ln.split()[0], ln)
+    for card in cards:
+        row = rows.get(card["label"])
+        assert row is not None, (card["label"], r.output)
+        assert card["metrics_words"]["mem_peak_gb"] in row, (card, row)
+        assert card["machine_brief"] in row, (card, row)
+        # ...the machine's memory in the same spelling: *48c 500 GB A100*.
+        assert " GB " in card["machine_brief"], card["machine_brief"]

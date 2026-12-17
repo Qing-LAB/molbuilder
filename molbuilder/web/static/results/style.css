@@ -176,10 +176,11 @@
     text-align: right;
 }
 /* A stage's name is one word -- letters, digits, underscores
- * (`engines/stages.md` § 2) -- and is read whole: the detail beside it
- * gives way (it breaks anywhere), and a ladder whose names are too wide for
- * the card scrolls inside its box rather than break one. */
-.results-ladder-table td:nth-child(2) { overflow-wrap: break-word; }
+ * (`engines/stages.md` § 2) -- of any length a person types (results.md
+ * § 2.4): read whole up to the column's floor, so an ordinary name
+ * (`electrode_L`, `transmission`) never breaks, and a longer one breaks
+ * inside its own cell, so its length never widens the table. */
+.results-ladder-table td:nth-child(2) { overflow-wrap: anywhere; min-width: 13ch; }
 /* The detail names runs by their paths -- a stage's name inside them -- and
  * breaks anywhere, so the names beside it keep their width. */
 .results-ladder-table td:nth-child(5) { overflow-wrap: anywhere; }

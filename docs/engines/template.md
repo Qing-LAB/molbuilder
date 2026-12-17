@@ -245,9 +245,9 @@ class reads no catalogue at import; a default written beside a field is
 refused as the class is defined. **Every reader asks the one door**,
 `template.default_of` (§ 5.4): `resolve` lays the catalogue's default for a run
 setting no card states, and a kind's recommendation is laid by the doors that
-know the kind (`stated_config`, § 6.3a), never by the class. The merged items
-(`net_charge`, `spin_treatment`, `unpaired_electrons`) are declared once in the
-catalogue for both engines, with no default: blank is *auto*, answered by the
+know the kind (`stated_config`, § 6.3a), never by the class. The electronic
+state's merged items (`net_charge`, `spin_treatment`, `unpaired_electrons`,
+§ 6.3) are declared once in the catalogue for both engines, with no default: blank is *auto*, answered by the
 electronic state before any deck is written.
 
 ### 2.2 The module, what it may depend on, and what is built on it
@@ -1362,9 +1362,10 @@ reads the same whichever engine runs it, and where PySCF cannot follow a
 range it says so rather than staying silent (§ 6.2a) *(the user,
 2026-10-27)*.
 
-> **Four items are merged**: `use_gpu` *(a user ruling of 2026-08-13, marked
-> do not re-open)*, `net_charge`, `spin_treatment` and `unpaired_electrons`.
-> Each is one row, both configs spelling the field alike, which is the merge
+> **The merged items** are every row both configs hold: the table's, and
+> `restart`, `wall_slack`, `gpu_count`, `max_memory_mb`, `temperature_K` and
+> `already_relaxed`; `use_gpu`'s merge is *a user ruling of 2026-08-13, marked
+> do not re-open*. Each is one row, both configs spelling the field alike, which is the merge
 > (next section).
 
 **What does NOT merge, and the rule is what says so.** `dm_tolerance` is a
@@ -1593,8 +1594,9 @@ metal–molecule coupling, is ordinary practice and is expressible.
 The second marker exists because the transport kind's electronic contract —
 the electronic description the citation answers: basis, XC functional and
 authors, mesh, energy shift, k-grid and its displacement, electronic
-temperature, the SCF mixer and its tolerances, spin treatment and count — must
-be **one** value across the five rungs. The marker states it once, on the
+temperature, spin treatment and count — must be **one** value across the five
+rungs; the SCF mixer and its tolerances are cited too, as each SCF stage's
+starting value, which a stage may override. The marker states it once, on the
 item, and every reader asks `select(t, citation=…)`.
 
 **And it is a LIST of kinds, where `allocation` is a boolean** — the one place
@@ -1741,7 +1743,7 @@ relaxation settings declare `stages = ["relaxation"]`, which a SIESTA
 vibration's one stage renders into its `relax` phase's deck and an
 optimization reads on every rung. A name in `stages`
 must be a role of a kind that carries the item, and a kind with roles that
-carries it must find one of its own there — both refused when the catalogue is
+the item's `calculations` names must find one of its own there — both refused when the catalogue is
 read. Without roles, a vibration's force-constant rung would be offered the
 relaxation's settings, and its copy of `relax_force_tol` would become the
 finish's criterion.
@@ -1909,7 +1911,7 @@ Five obligations, each naming the reader it binds.
 | the choice | how |
 |---|---|
 | the source key on a template item, and its vocabulary | `source`, one of `cited` · `person` · `default`. The one writer (`template_with_values`) writes it from what its caller knows: a cited run's answers are `cited`, what the person's form sent `person`, and everything else `default` — *not chosen* (its value is what the writer wrote before: the documented default, or none for transport's unanswered `citation` rows, § 3.8.3). The one reader (`read_template`) reads it, and every form field carries it (`form-schema.md` § 1.1). An item without `source` — one written into the file by hand — reads as *not recorded*, said so and never guessed |
-| where a deck carries its per-parameter table | the PROVENANCE reserved block grows it — the deck is what is opened months later, `.validation.txt` is never read back, and G4's text comparison already tolerates that block's rendering moment — rather than a file beside the deck. **Its shape** *(2026-10-11)*: `parameters:`, one row per item the rung's deck is rendered from — the kind's `engine` and `deck` items the rung reads (`reads`), the scheduler's excepted — each by its name — the template's own word for it — and **who set its value**, in the words of `resolve`'s layers (*a pin · a sweep point · this stage's override · the rung · the stage's run card · the calculation's run card · the catalogue's default · not chosen*, [`execution/job-request.md`](?doc=execution/job-request.md) § 4) and, for the template's, the template's own (*the template · from the junction you cited · you set this · not chosen · not recorded*), an optional item nobody set with who answers it — the electronic state (`resolve.BLANK_ANSWERED_BY`), else the item's own blank in the catalogue's words (`null_label`, § 5) — and a `SystemLabel` prep spells as the rung's or the trial's (`resolve.SET_AFTER`); the rows a rung decided first, as the pipeline log orders them (`pipeline_log.config_rows`). `resolve` puts them on each element (`ResolvedConfig.deck_sources`), and every road that renders a deck hands them over — prep's, and the re-render the gather compares with (`job-contracts.md` § 3.2) |
+| where a deck carries its per-parameter table | the PROVENANCE reserved block grows it — the deck is what is opened months later, `.validation.txt` is never read back, and G4's text comparison already tolerates that block's rendering moment — rather than a file beside the deck. **Its shape** *(2026-10-11)*: `parameters:`, one row per item the rung's deck is rendered from — the kind's `engine` and `deck` items the rung reads (`reads`), the scheduler's excepted — each by its name — the template's own word for it — and **who set its value**, in the words of `resolve`'s layers (`template.SAID`, § 5.4's table; [`execution/job-request.md`](?doc=execution/job-request.md) § 4) and, for the template's, the template's own (*the template · from the junction you cited · you set this · not chosen · not recorded*), an optional item nobody set with who answers it — the electronic state (`resolve.BLANK_ANSWERED_BY`), else the item's own blank in the catalogue's words (`null_label`, § 5) — and a `SystemLabel` prep spells as the rung's or the trial's (`resolve.SET_AFTER`); the rows a rung decided first, as the pipeline log orders them (`pipeline_log.config_rows`). `resolve` puts them on each element (`ResolvedConfig.deck_sources`), and every road that renders a deck hands them over — prep's, and the re-render the gather compares with (`job-contracts.md` § 3.2) |
 | the deck's *not set* line for an `optional` item at `None` | a comment where the line would be, `# <keyword> not written: <not_set>` — the item's `not_set` (§ 5), written by whatever writes the item: the engine's line door, which alone knows whether an item it writes nothing for is not set or does not apply to this run (a target temperature in a CG relaxation), or the block that writes it (PySCF's solvent decoration and the vibration deck's density-fitting keywords). One helper words it for both engines (`script_emit.not_set_line`) *(2026-10-11)* |
 
 ---

@@ -1014,6 +1014,9 @@ class RecordedJunction:
     (:func:`recorded_junction`)."""
     #: every frame, in TranSIESTA's order, its order record from its sidecar
     structure: Structure
+    #: the file it was read from, whole -- what the transport report opens
+    #: (`web/results.md` § 0.3: the page composes no path)
+    path: Path
 
 
 def recorded_junction(base_dir) -> Optional[RecordedJunction]:
@@ -1058,7 +1061,7 @@ def recorded_junction(base_dir) -> Optional[RecordedJunction]:
         raise ComposeFileUnreadable(f"the composed junction, {path.name}, "
                                     f"does not read: {exc}",
                                     fact=str(exc)) from exc
-    return RecordedJunction(structure=struct)
+    return RecordedJunction(structure=struct, path=path)
 
 
 def junction_difference(recorded: Structure,

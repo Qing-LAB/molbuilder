@@ -1760,7 +1760,7 @@ def test_a_files_size_in_the_sidebar_is_the_servers_words(
         page, app_at, isolated_projects_root):
     """`web-api.md`, `/api/files/list`; `units.size_words`: the sidebar
     draws a file's size in the words every line about a file's size uses
-    -- *17.4 KiB* -- the server's.  THE FAILURE IT CATCHES: the sidebar
+    -- *17.4 KB* -- the server's.  THE FAILURE IT CATCHES: the sidebar
     wording bytes its own way (*17 K*) beside the server's spelling."""
     from molbuilder.units import size_words
     folder = isolated_projects_root / "P" / "sizes"
@@ -1772,7 +1772,7 @@ def test_a_files_size_in_the_sidebar_is_the_servers_words(
                                               has_text="notes.txt"))
     meta = row.locator(".ps-entry-meta").first
     meta.wait_for(timeout=WAIT_MS)
-    assert meta.inner_text() == size_words(17_800) == "17.4 KiB"
+    assert meta.inner_text() == size_words(17_800) == "17.4 KB"
 
 
 # --------------------------------------------------------------------- #

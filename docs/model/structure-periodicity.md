@@ -538,8 +538,8 @@ it is judged"*, and the one place atoms are placed: every emitter takes
 molbuilder writes (SIESTA `.fdf`, PySCF `.py`) carries a `molbuilder
 engine-offset` block: the cell, the correction applied (`applied_offset`),
 whether it was stated or computed, and the axis kinds, in neutral terms, to 8
-decimals (PySCF and the transport rungs write their coordinates to 8, SIESTA
-to 10: the record is inside every tolerance either way). It is what a reader
+decimals (PySCF writes its coordinates to 8, SIESTA and the transport rungs to
+10: the record is inside every tolerance either way). It is what a reader
 of a run asks, so the Results tab reads the axis kinds from the run's own deck
 (`runs.declared`). **The Results tab shows those axis kinds** — the
 structure's, as the deck was written — rather than the engine's own treatment

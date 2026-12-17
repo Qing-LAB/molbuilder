@@ -714,8 +714,11 @@ def describe_cmd(structure, bundle: str,
                                              calculation=calculation,
                                              dest_dir=out_dir)
             if _refusal:
+                # The reason first, then each error finding: what the
+                # hand-over answers, its refusal with the findings beside it.
                 raise click.ClickException("\n".join(
-                    i.message for i in _found if i.severity == "error"))
+                    [_refusal] + [i.message for i in _found
+                                  if i.severity == "error"]))
             for _issue in _found:
                 click.echo(f"note: {_issue.message}", err=True)
 

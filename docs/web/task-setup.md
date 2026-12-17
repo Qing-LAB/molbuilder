@@ -289,7 +289,7 @@ junction (`swap_electrodes`, said in words, never as the key;
 [`engines/transport.md`](?doc=engines/transport.md) § 4), and the finished
 calculation it reuses (`reuses`), whose groups its prep copies in — what is
 copied, and its size, prep's Preview says (§ 11.1) ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) — and the
-label every emitted file is stemmed on. **A calculation that extends a finished one keeps the Transport tab's limits**
+run id ([`run-identity.md`](?doc=execution/run-identity.md) § 2), whose label is the stem of every emitted file. **A calculation that extends a finished one keeps the Transport tab's limits**
 (`engines/transport.md` § 2a.16, *Extending it*): the stage table's rows of
 the rungs that run once — the seed, the leads — and the shared values
 read-only, saying *fixed by &lt;the finished calculation&gt;* (a column a kept rung
@@ -852,7 +852,7 @@ Whatever the grid varies appears here as a row, because the thing you measured
 is the thing you are deciding about — and the grid's points sit beside each
 field in grey (*measuring: 4, 8, 16*) as **information that fills nothing**.
 It carries its own *+ Add setting* for a knob no benchmark touched, since a
-run may want one a measurement did not. **The first point is typed before the row exists**: picking a setting offers its value in force in the box beside it (the calculation's card, else the catalogue's default) and a setting with neither leaves the box blank for the person to type; *+ Add setting* with an empty box is refused, saying so, and no number is invented. **Each row's class** — *chosen* (one point, the trials' value), *machine* (the grid's axis), *measured* (several points) — is the grid door's word (`/api/task-setup/bench-grid` `rows`, from prep's own split of the lane, `prep_inputs._declared_execution_pins`); the page paints it and decides none.
+run may want one a measurement did not; the picked setting comes on as an empty row. Its rows are marked by the page: *chosen* (the card states it), *inherited* (its blank shows the value behind it), *unstated*. **On the *What to measure* card the first point is typed before the row exists**: picking a setting offers its value in force in the box beside it (the calculation's card, else the catalogue's default) and a setting with neither leaves the box blank for the person to type; *+ Add setting* with an empty box is refused, saying so, and no number is invented. **Each row's class there** — *chosen* (one point, the trials' value), *machine* (the grid's axis), *measured* (several points) — is the grid door's word (`/api/task-setup/bench-grid` `rows`, from prep's own split of the lane, `prep_inputs._declared_execution_pins`); the page paints it and decides none.
 
 **The launch rows stand on every rung's card from the start** *(user,
 2026-10-11: "show them and leave blank - explicit setting is better than
@@ -1122,7 +1122,7 @@ the card states no ranks
 
 ```
   transmission   05_transmission/   MPI ranks (np) 64 · OMP threads per rank 1 · public · 0-12:00:00 · 48G
-                 memory need: at most 49.3G at 64 ranks -- held 12.31G at 16 ranks × 1 thread, 05_transmission/run-0 on sg013 (the kernel's counter, the job's; finished)
+                 memory need: at most 49.3 GB at 64 ranks -- held 12.31 GB at 16 ranks × 1 thread, 05_transmission/run-0 on sg013 (the kernel's counter, the job's; finished)
 ```
 
 **A stage whose run card states no launch value its run needs says so under
@@ -1470,8 +1470,10 @@ language is one row there rather than a second copy per surface.
 **Editing here is not saving.** The editor is where you check and correct the
 description before it is written; § 8 is what writes it. An edited buffer that
 has not been saved is said by the save bar (§ 7a). **A card never writes over text that does not
-parse**: while the editor holds something that is not valid JSON — an edit in
-progress — a card's change is refused, said at the top of the page, and the
+parse**: while a record a card writes holds text that is not valid JSON — an
+edit in progress — the card's change is refused, said at the top of the page
+(the queue and notify cards write only `job-request.json` and are refused while
+it does not parse; every other card is refused while either does), and the
 text is left as typed — **and the card shows what the text says**, never the
 refused value: a control a refused edit changed is put back. **A hand edit
 that parses is read back into the cards** after a pause in the typing, so a

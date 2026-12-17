@@ -197,7 +197,7 @@ page look (`Å`) read as its spelling (`units.unit_spelled`).
 | `cm-1` | wavenumber, per centimetre | `cm1` | cm⁻¹ |
 | `km/mol` | kilometre per mole | `km_per_mol` | km/mol |
 | `kcal/mol` | kilocalorie per mole, 4.184 kJ/mol — a chart's thermochemistry (§ 9.7) | `kcal_per_mol` | kcal/mol |
-| `GiB` | gibibyte, 2^30 bytes — a benchmark trial's memory peaks (§ 9.7) | `gib` | GiB |
+| `GB` | gigabyte, 2^30 bytes — molbuilder's sizes are 1024-based, as Slurm's G is; a benchmark trial's memory peaks (§ 9.7) | `gb` | GB |
 | `angstrom` | ångström, 10⁻¹⁰ m | `ang` | Å |
 | `angstrom^3` | cubic ångström | `ang3` | Å³ |
 | `amu` | the unified atomic mass unit (dalton), 1.66053907e-27 kg | `amu` | amu |
@@ -403,7 +403,7 @@ structure states none) and `held` (whether the atom was held — a vibration's f
 frame for one structure); `cell_ang` over `cell_vector`, `xyz`; `axis_kind`
 over **`cell_vector`** — each lattice vector's periodicity, never a Cartesian
 component's (§ 2a rule 1); and the attribute `structure_json`,
-`Structure.to_dict()` whole, **its labels among it — never a second encoding
+`Structure.to_dict(view=False)` whole, **its labels among it — never a second encoding
 of them by hand**, read back as its dict by the framework. A kind adds its
 own variables to the same group in the same write (the transport file: each
 atom's region, the basis orbitals, each frame's `weight` — a frame set's
@@ -997,7 +997,7 @@ file states it (9.6).
 |---|---|
 | `title` | which geometry this is (the file's section names it) |
 | `atoms_listed_by` · `atom_index_base` · `atom_index_why` | 9.0.3 |
-| `structure_json` | **record**: the structure whole, `Structure.to_dict()` — its elements, positions, cell, its labels (the held atoms among them as the two held labels, `frozen_atoms` and `frozen_for_spectrum`), its identity columns (each atom's name, residue and chain, as a PDB file states them) and `info` — read back by `Structure.from_dict`; a label is read from here, never encoded a second time |
+| `structure_json` | **record**: the structure whole, `Structure.to_dict(view=False)` — its elements, positions, cell, its labels (the held atoms among them as the two held labels, `frozen_atoms` and `frozen_for_spectrum`), its identity columns (each atom's name, residue and chain, as a PDB file states them) and `info` — read back by `Structure.from_dict`; a label is read from here, never encoded a second time |
 
 
 #### 9.0.6 An SCF history, one layout — `scf_cycles` and its engine's columns (§ 3a)
@@ -1296,8 +1296,9 @@ structure's own door, `postprocess.frame_rows(data_file)`
 
 #### `/points/<point>` — a point: its transmission, its DOS, its current
 
-A group per point the description asks for, named as its folder is — `v0`,
-`v0.2`; in a frame set below its frame, `f003/v0.2`.
+A group per point the description asks for, named by its voltage — `v0`,
+`v0.2`, the 0 V it runs at where no bias is swept — and in a frame set below its
+frame, `f003/v0.2`.
 
 *Axes* `energy_ev`, `spin` (home `/summary`), `region`, `lead`,
 `eigenchannel`, `atom` · *Labels* `element`, `atom_region`,
@@ -2097,7 +2098,7 @@ entry.
 | `thermo_g` · `thermo_h` · `thermo_ts` | `free_energy_above_electronic_kcal_per_mol` · `enthalpy_above_electronic_kcal_per_mol` · `temperature_times_entropy_kcal_per_mol` | the chart's: derived, kcal/mol — G − E_elec (F_vib), H − E_elec (ZPE + U_vib) and T·S (T·S_vib) from the vibration file's grid | `temperature_k`, the vibration file's (9.2) |
 | `thermo_part` | `part_kcal_per_mol` | the chart's: derived, kcal/mol — each part at the grid temperature nearest the headline one: ZPE, U_vib, trans + rot + pV (what is left of H − E_elec), −T·S, G − E_elec (F_vib) | `thermo_part` (labels): the parts' names |
 | `s_per_iter` · `cpu_mean_pct` · `gpu_sm_mean_pct` | `scf_iteration_time_s` · `cpu_busy_percent` · `gpu_busy_percent` | the chart's: derived — each trial's mean seconds per SCF iteration, and its mean CPU and GPU use in %, molbuilder's from the run's SCF timing and its utilisation log | `bench_setting` (labels): the trial's value of the setting the sweep varies |
-| `mem_peak_gb` · `gpu_vram_peak_gb` | `memory_peak_gib` · `gpu_memory_peak_gib` | the chart's: raw, GiB — each trial's memory and GPU memory peaks, 2^30 bytes despite the benchmark JSON's names, *from its utilisation log* | `bench_setting` |
+| `mem_peak_gb` · `gpu_vram_peak_gb` | `memory_peak_gb` · `gpu_memory_peak_gb` | the chart's: raw, GB — each trial's memory and GPU memory peaks, *from its utilisation log* | `bench_setting` |
 
 | mark | name | whose |
 |---|---|---|

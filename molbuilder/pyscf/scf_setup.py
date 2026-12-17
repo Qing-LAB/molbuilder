@@ -52,7 +52,8 @@ def emit_theory_configure_fn(cfg, *, verbose: bool = True) -> List[str]:
     conditional (the Raman polarizability path forces non-DF), so it
     stays at the construction sites.
 
-    EMITTED ON EVERY DECK, and every construction calls it.  On a
+    EMITTED ON THE VIBRATION DECK, and every construction there calls it;
+    the optimization deck, with its one ``mf``, applies the section inline.  On a
     Hartree-Fock deck ``line`` spells no functional and no grid -- HF has
     neither -- and the dispersion correction, which HF takes like any
     method (`engines/pyscf.md` § 7a); with dispersion "none" too, the

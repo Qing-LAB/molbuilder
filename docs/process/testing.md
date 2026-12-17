@@ -816,7 +816,7 @@ implementation, read back through its own API (`length`, `key(i)`,
 `getItem`); `tab_storage(seed)` plays one browser tab on it — what the tab
 already holds when a test plays it reloaded, written in, and `tabStorage()`,
 what it holds now. **A full quota is made for real**: Node enforces one (about
-5 MiB a storage), and `TO_THE_BRIM` fills a storage until it takes not one
+5 MB a storage), and `TO_THE_BRIM` fills a storage until it takes not one
 character more, so the next write that grows it is refused with Node's own
 error. A private window refusing each call, or storage blocked outright, are
 not states Node can be brought to: there the real `Storage` — or the window's

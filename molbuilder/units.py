@@ -165,11 +165,11 @@ TEMPERATURE_K: Mapping[str, float] = {
 
 
 def size_words(n_bytes: float) -> str:
-    """A size in bytes as a person reads it -- ``49.2 GiB``, ``245.0 KiB``
-    -- in the largest binary unit it reaches, one decimal: the one spelling
-    every line about a file's size uses."""
-    for unit, power in (("PiB", 5), ("TiB", 4), ("GiB", 3), ("MiB", 2),
-                        ("KiB", 1)):
+    """A size in bytes as a person reads it -- ``49.2 GB``, ``245.0 KB``
+    -- in the largest unit it reaches, one decimal, KB to PB 1024-based
+    (`execution/architecture.md` § 3.2's size row)."""
+    for unit, power in (("PB", 5), ("TB", 4), ("GB", 3), ("MB", 2),
+                        ("KB", 1)):
         if n_bytes >= 1024 ** power:
             return f"{n_bytes / 1024 ** power:.1f} {unit}"
     return f"{int(n_bytes)} B"
@@ -511,7 +511,8 @@ _TABLE: Tuple[Tuple[str, str, str, str], ...] = (
                       "as Gaussian prints it", "mdyn_per_ang", "mdyn/Å"),
     ("kcal/mol", f"kilocalorie per mole, {_C.CALORIE_J:g} kJ/mol",
      "kcal_per_mol", "kcal/mol"),
-    ("GiB", "gibibyte, 2^30 bytes", "gib", "GiB"),
+    ("GB", "gigabyte, 2^30 bytes -- molbuilder's sizes are 1024-based, as "
+           "Slurm's G is", "gb", "GB"),
 )
 #: EACH UNIT'S ONE SPELLING, with what it means in words (:data:`_TABLE`):
 #: what a data file states a number in (`ncdata.check_said`).  A

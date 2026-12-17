@@ -694,7 +694,8 @@ and why — *&lt;words&gt;: failed -- &lt;why&gt;*, *&lt;words&gt;: not done -- 
   TBtrans's k-averaged text files (`tbtrans.averaged_files`, `read_averaged`, which travel) — the point's own and,
   for a point that shares energies with a finished point, its `shared/`'s, joined by the record's one join
   (`energies.joined`; [`engines/transport.md`](?doc=engines/transport.md) § 2a.16) — each printed energy put on the
-  point's grid within half the printed last decimal (`tbtrans.PRINTED_HALF_DECIMAL_EV`); the leads' pair, the spin,
+  point's grid within half the printed last decimal (`tbtrans.PRINTED_HALF_DECIMAL_EV`, the half decimal the record's reader
+  matches the text files to the data file by, [`model/parse.md`](?doc=model/parse.md) § 5e); the leads' pair, the spin,
   the weights and each point's grid come from the index.
 
 A relaxation is done whether or not it converged (done is finished for it,
@@ -811,8 +812,9 @@ states.
 **A named channel this machine does not have is skipped, and said in the monitor log.** That is the travelling
 case: a job request written at a desk, opened on a cluster. It cannot be an error — the run is not wrong — and it
 must not be silent, because silence here is indistinguishable from working. **A machine with no channels file at
-all is said the same way**, once per run (`[NOTIFY] no channels set up on this machine (<path>): nothing is sent
-…`): channels live on the machine that runs the job, where its monitor reads them — its own This machine tab, or
+all is said the same way**, by each monitor that would send (`[NOTIFY] no channels set up on this machine (<path>):
+nothing is sent …`) — a run's once; a run of points', once in each point's log and once for each report the run
+sends, in its own: channels live on the machine that runs the job, where its monitor reads them — its own This machine tab, or
 the file copied there — never on the machine the calculation was prepared on. A transport ladder prepared at a
 desk with channels and run on a cluster with none would otherwise report nothing, and say nothing about it.
 

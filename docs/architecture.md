@@ -217,19 +217,16 @@ was first needed; `design.md` records what it cost the one time that rule was
 not applied.
 
 The four core types (`Structure`, `Frame`, `Config`, `Issue`) are the wire
-between subsystems: construction emits a `Structure`; validation reads a
-`Structure`+`Config` and returns `List[Issue]`; the engine emitters render a
-job from `Structure`+`Config`; data management owns the round-trip of all of
-them to and from disk. (For the same backend seen through the *functional-
-concern* lens — data · construction · validation · execution, and where those
-concerns leak into each other — see
-[`backend-architecture.md`](?doc=backend-architecture.md).)
+between subsystems. What each part hands the next, and the same backend seen
+through the *functional-concern* lens — data · construction · validation ·
+execution, and where those concerns leak into each other — are
+[`backend-architecture.md`](?doc=backend-architecture.md)'s.
 
 ### Execution & scheduling
 
 | Module | L | Role | Public API entry points | Doc |
 |---|---|---|---|---|
-| `jobset/` | L2 | engine-agnostic **staged execution**: a set of related jobs sharing a package | `prep_task` / `prep_bench` (the prep entries, both doors — the five steps, `plan_stage`, `prep_calculation` and its tail `prep_jobset`, take only their answer); `plan_launch` → `send_launch` (the one launch entry: the plan, shown and asked, then sent as shown); `jobset_status`; `render_plan`; `JobSet.of` / `write`; CLI `molbuilder jobset {prep,launch,status,summarize,scratch,probe,machines,export}` (describing is `molbuilder describe`, out of the group) | [`execution/job-system.md`](?doc=execution/job-system.md) |
+| `jobset/` | L2 | engine-agnostic **staged execution**: a set of related jobs sharing a package | `prep_task` / `prep_bench` (the prep entries, both doors — the five steps, `plan_stage`, `prep_calculation` and its tail `prep_jobset`, take only their answer); `plan_launch` → `send_launch` (the one launch entry: the plan, shown and asked, then sent as shown); `jobset_status` (`jobset/runstatus`: each stage's status — writing a run's ending, once, when it finds it — and the warm-file inventory); `render_plan`; `JobSet.of` / `write`; CLI `molbuilder jobset {prep,launch,status,summarize,scratch,probe,machines,export}` (describing is `molbuilder describe`, out of the group) | [`execution/job-system.md`](?doc=execution/job-system.md) |
 | `bench/` | L2 | a benchmark's result: each trial's point, what it asked against what it ran, the winner, written as `bench-result.json` (read back by no code) | `BenchPoint`, `build_bench_result`, `choose_winner`; the sweep itself is `molbuilder jobset prep bench`, its summary `molbuilder jobset summarize` | [`execution/generator.md`](?doc=execution/generator.md), [`execution/job-system.md`](?doc=execution/job-system.md) |
 | `runwrap` | L2 | **launcher** emitter: `.run.sh` + `.sbatch` (env activation, MPI/OMP, memory, GPU pinning), and the bundles that travel beside a job — the monitor's, a SIESTA vibration's Python (`mb_vibration.pyz`, the steps around each call and the finish, `engines/vibration.md` § 5.11, part 3), and the code a PySCF script imports (`mb_pyscf.pyz`, `engines/pyscf.md` § 3) | `render_wrappers`, `write_run_wrapper`, `render_sbatch`; `BUNDLES` (one row per bundle) and its doors `bundle`, `members`, `build`, `verbs` | [`execution/running-a-job.md`](?doc=execution/running-a-job.md), [`execution/job-system.md`](?doc=execution/job-system.md) |
 | `runtime_config` | L2 | reader for `molbuilder.json` (launch / envs / paths / the server's sections) | `get_launch_mode`, `get_envs`, `get_paths`, `write_config_scope` | [`configuration.md`](?doc=configuration.md) § 4 |
@@ -247,8 +244,10 @@ found by question.
 | `persist` | L1 | the **reading framework** — every file read by key, its version a note — and atomic JSON IO | `Family`, `KeyChange`, `Retired`, `by_key`, `read_record`, `check_keys`, `said`/`notes`, `acting`/`reading`, `file_label`, `ActingRefused`, `write_json` | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b |
 | `parse/` | L2 | unified **read stack**: FileParsers → typed `ParseResult`; under the engine parsers, stdlib grammar tables and reading passes that travel with the monitor | `parse.{detect,parse}`; `parse.dirs.job.run_status`; `parse.engines._run_ending.ending_of` | [`model/parse.md`](?doc=model/parse.md) |
 | `runs` | L2 | **the run a file belongs to, and its files** — what a folder is in its calculation, the run it speaks for, what each file is (the catalogue's row, read back with the run's label), and the directory door the Results tab asks | `runs.{place_of,run_of,state_of,record_of,about,openable,engine_at,folder_answer}` — one folder each (floor 2) | [`execution/architecture.md`](?doc=execution/architecture.md) § 3.2; [`model/parse.md`](?doc=model/parse.md) § 5 |
-| `sidecars/`, `script_emit` | L2 | write-side JSON sidecars + the reserved-block emitter | `sidecars.molstruct.{to_dict,dumps,load,apply_to_structure}`; `script_emit.emit_*` | sidecar → [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md); blocks → [`execution/job-contracts.md`](?doc=execution/job-contracts.md) |
-| `config/` | L1 | the engine-knob **dataclasses** (`SiestaConfig` / `PySCFConfig`) — the lingua franca | `config.siesta.SiestaConfig`, `config.pyscf.PySCFConfig` | [`engines/`](?doc=engines/overview.md); the JS form, built from the catalogue → [`web/form-schema.md`](?doc=web/form-schema.md) |
+| `sidecars/`, `script_emit` | L2 | write-side JSON sidecars + the reserved-block emitter, and the deck conductor every engine's deck goes through | `sidecars.molstruct.{to_dict,dumps,load,apply_to_structure}`; `script_emit.{DeckSpec,render_deck,prepare_deck,write_script}`, `script_emit.emit_*` | sidecar → [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md); blocks → [`execution/job-contracts.md`](?doc=execution/job-contracts.md) |
+| `workingcopy_structure` | L2 | the paired `.xyz` + `.molstruct.json` file door — one generator, one adapter per destination | `StructureCodec.{pair,files,write,load}` | [`model/structure.md`](?doc=model/structure.md) § 2.4 |
+| `projects` | L2 | the projects tree's layout and naming authority | `validate_name`, `projects_root`, `project_dir`, `list_structures` | [`web/projects.md`](?doc=web/projects.md); [`execution/project-layout.md`](?doc=execution/project-layout.md) |
+| `config/` | L1 | the engine-knob **dataclasses** (`SiestaConfig` / `PySCFConfig`) — the lingua franca | `config.siesta.SiestaConfig`, `config.pyscf.PySCFConfig`; `config/stages.py`, the stage strategies both share | [`engines/`](?doc=engines/overview.md); the JS form, built from the catalogue → [`web/form-schema.md`](?doc=web/form-schema.md) |
 
 ### Safety, checkpoints, validation
 
@@ -267,6 +266,7 @@ found by question.
 | `envs/` | L2 | the **environments toolkit** (presence + verify-cmd + GPU / CUDA / ELPA readiness) | `molbuilder envs {bootstrap,clean,doctor,init-config,install,list,repair,validate}` | [`ops/installation.md`](?doc=ops/installation.md); NEVER build a new doctor |
 | `siesta/`, `pyscf/` | L2 | per-engine input emitters + stage rendering | `siesta.input.spec_for` · `pyscf.input.spec_for` → a `script_emit.DeckSpec`, which `jobset prep` renders, writes and checks (`script_emit.prepare_deck`); both package markers re-export nothing, so a reader of what travels beside a job loads no deck writer | [`engines/siesta.md`](?doc=engines/siesta.md), [`engines/pyscf.md`](?doc=engines/pyscf.md) |
 | `builders/`, `peptide`, `nucleic`, `smiles`, `pubchem` | L2 | structure synthesis | `build_peptide` / `build_dna` / `build_rna` / `build_from_smiles` / `build_from_name` | [`engines/builders.md`](?doc=engines/builders.md) |
+| `modify` | L2 | atom-level edits of a structure, each returning a new `Structure` | `delete_atoms`, `add_atom`, `orient_along_axis`, `add_slab`, … | [`web/tabs.md`](?doc=web/tabs.md) § 2 |
 | `oscillator` | L2 | one harmonic oscillator of a frequency, in its own unit $x = Q/Q_{\mathrm{zp}}$: its zero-point amplitude, Bose–Einstein's mean and its inverse, the classical spread; its quantum; its levels' wavefunctions, densities and averages; the ladder and position operators on a window of levels — and the mechanics every mode's numbers take (`zero_point_amplitude_amu12_ang`, `bose_einstein_mean_quanta`, `bose_einstein_temperature`, `spread_of_quanta`, `thermal_spread_amu12_ang`, `classical_spread_amu12_ang`, `checked_temperature_k`) — each number it takes read by `units`' rule of a number (`units.finite_number`, `units.whole_number`), an array of them one finite real each; numpy, `math`, the constants and of `units` the table's spelling of a unit (`units.UNIT_ON_A_PAGE`), the rule of a number and its quoting of a value (`given_words`), travelling with `vibration` | `Oscillator`, `level_wavefunction`, `level_density`, `level_moment`, `lowering_matrix`, `raising_matrix`, `position_matrix` | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1 |
 | `oscillator_state` | L2 | a mode's state built in steps — the starts and the events of [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2e, a chain of them, reduced, placed on an `Oscillator` as a state with its list, its words and its record; numpy, `math`, `oscillator` and `units`' rule of a count and its quoting of a value (`given_words`), travelling with `vibration`, which binds a chain to a mode | `Chain` (`words`, `to_record`, `from_record`), `ground`, `level`, `thermal`, `classical_thermal`, `OscillatorState` | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1 |
 | `distribution` | L2 | one coordinate's distribution — made from a state by its route, or a person's own — and every number taken from it: density, distribution function, averages, quantile, Gauss rule and the degree an m-point rule is exact to, draws, words, record, the distribution in another unit, weights for points placed elsewhere — the one weights result, the one reading of points' coordinates, and the one check of points no weights separate; numpy, `math`, `oscillator` and `units`' rule of a count and its quoting of a value (`given_words`), travelling with `vibration` | `of_state`, `Distribution`, `Gaussian`, `QuantumAdded`, `Level`, `LevelList`, `Scaled`, `from_record`, `points_weights` → `PointWeights`, `rule_degree`, `rule_nodes` | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1 |
@@ -282,7 +282,12 @@ found by question.
 ### Core types (L1) & surfaces (L3)
 
 - **L1 core types**: `structure`, `frame`, `issues`, `selection`,
-  `runtime_info`, `trajectory_log` — the data model.
+  `runtime_info`, `trajectory_log` — the data model: `Structure`, the one
+  structure codec and key-namer (`to_dict` / `from_dict` / `to_wire`,
+  `from_xyz` / `to_xyz` / `from_pdb`, `resolve_cell`); `Frame`, a step's
+  physics; `selection`'s rule algebra (`Rule`, `evaluate`, `to_json` /
+  `from_json`); `trajectory_log`'s progress-log format (`format`, `keys`,
+  `emitter`).
   See [`model/overview.md`](?doc=model/overview.md) and
   [`model/structure.md`](?doc=model/structure.md).
 - **L3 surfaces**: `cli` (`molbuilder …`; the thin-shell-over-the-web-API

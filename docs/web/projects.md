@@ -266,8 +266,9 @@ touch it. The parts:
 
 - **Breadcrumb** — the folder path as clickable chips (home chip has a ⌂; the
   last chip is the current folder). Click a chip to jump there.
-- **The tree** — one row per item, with folders, symlinks, and files marked
-  differently and each file showing a human-readable size. Single-click a file
+- **The tree** — one row per item, folders and files marked differently and
+  each file showing a human-readable size; a link reads as what it points to,
+  and one that points nowhere as an item with no size. Single-click a file
   to preview, double-click to commit, single-click a folder to open it. The
   selected file's row is highlighted.
 - **The filter box** — type to hide non-matching files (folders always stay);
@@ -283,7 +284,7 @@ touch it. The parts:
   names and sizes only — nothing is read, compressed or written — and the
   page puts what it found in the one confirm (`warningModal.confirm`,
   [`ui-contract.md`](?doc=web/ui-contract.md) § 11): the archive's name, its
-  file count and its exact size; what is left out and how much (below); the
+  file count and its size in the one spelling of a size (*49.2 GB*); what is left out and how much (below); the
   links that cannot travel, counted — a symlink whose target sits outside the
   projects tree, never dropped in silence; and the line that copies the same
   folder without a zip, `rsync -a` with the same exclusions from this
@@ -432,7 +433,8 @@ a uniform `{ ok, … }` result — they never throw.
 results)*: every file call answers `{ok: true, …the route's fields}` — `text`,
 `entries`, `path` — or `{ok: false, error, …the refusal's fields}`
 (`actual_mtime`, `needsOverwrite`, `replaces`), with `aborted` for a request
-cancelled; `upload`, asked and told no, answers `{ok: false, cancelled: true}`.
+cancelled — `writeFile` keeps of a refusal only `error`, `actual_mtime` and
+`aborted`, and `readCurrentFile` only `error`; `upload`, asked and told no, answers `{ok: false, cancelled: true}`.
 The server's answer is read in one place, `projects/api.js` — the only place
 the files routes are asked from — and the calls below add what is theirs: a
 written file's `relPath`, and `readCurrentFile`'s `{ok, path, text}` (`null`
@@ -508,7 +510,7 @@ one it took away — § 2; the sidebar showing one re-lists it)
 | `mkdir(parent, name)` | `POST /api/files/mkdir` |
 | `deleteEntry(path, recursive)` | `DELETE /api/files/delete` |
 | `rename(path, newName)` / `move(path, dest)` / `copy(path, dest)` | rename / move / copy |
-| `upload(dir, file)` | `POST /api/files/upload` — a structure file written as a pair (§ 4.1). A name already in the folder answers `409 {needsOverwrite, replaces}`, and **the door itself asks**, as the save door does (§ 3; `dialogs.confirmOverwrite`, one question naming what a yes replaces), posting again with `overwrite` on a yes and answering `cancelled` on a no — the caller never sees the 409. The sidebar's Upload button **says where the file landed** — its path as the server wrote it, a `.pdb` imported as its `.xyz` — and what the server said of it, the gate's `notices` verbatim, in one notification, a warning when there are notices, as the Molbuilder save says them ([`tabs.md`](?doc=web/tabs.md) § 6 step 4) |
+| `upload(dir, file)` | `POST /api/files/upload` — a structure file written as a pair (§ 4.1). A name already in the folder answers `409 {needsOverwrite, replaces}`, and **the door itself asks**, as the save door does (§ 3; `dialogs.confirmOverwrite`, one question naming what a yes replaces), posting again with `overwrite` on a yes and answering `cancelled` on a no — the caller never sees the 409. The sidebar's Upload button **says where the file landed** — its path as the server wrote it, a `.pdb` imported as its `.xyz` — and what the server said of it, the gate's `notices` verbatim, in one notification in the tone of the most severe notice, as the Molbuilder save says them ([`tabs.md`](?doc=web/tabs.md) § 6 step 4) |
 
 **One operation at a time** is the page's busy fence, not this door's:
 `pageBusy.claim(reason, cancelers)` / `release()` / `run(…)` / `say(words)` /

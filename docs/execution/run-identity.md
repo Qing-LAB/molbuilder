@@ -287,8 +287,8 @@ sanitiser for a calculation's or a stage's name.
      above binds it.
 
 Each refusal says what failed — the letter or digit, nothing left, or the
-length against the cap — and cites § 3; a description whose name, formula and
-id disagree is refused citing § 2.0a and § 3, rule 1 (`Task._check_id`).
+length against the cap; a description whose name, formula and id disagree is
+refused, naming the id they give (`Task._check_id`).
 
 ### 3.0 The calculation folder is not named by the label
 

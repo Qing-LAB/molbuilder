@@ -155,8 +155,9 @@ time and out of step exactly when a selection is refused.
 does this broadening make, and how wide may each band be — with numbers, for
 anyone who asks.
 
-**Nothing flows back up past the seal** except a click — and, asked, the drawing
-as an image, for the chart's own Export (§ 8.4). The sealed layer is never asked
+**Nothing flows back up past the seal** but the pointer — a click, and where it
+is as it moves (§ 8.4) — and, asked, the drawing as an image, for the chart's
+own Export (§ 8.4). The sealed layer is never asked
 what is drawn, what the axes are, or where a point landed on screen; what is
 drawn is read from the handle's one read-only door, `drawn` (§ 8.3).
 
@@ -197,11 +198,10 @@ module, not found a shortcut.
   `mount` and `strengthsKnown`, and there is nothing else on it to find.
 - **Every internal file is underscore-prefixed** — `_maths.js`, `_seal.js`. An
   import of `_maths.js` reads as a violation where it is written.
-- **Review guards the boundary** — nothing outside the package may name any
-  path inside it but `index.js`. A test that read the source for it would
-  measure spelling, not behaviour, so it is review's
-  ([`process/code-audit.md`](?doc=process/code-audit.md) § 1c,
-  [`process/testing.md`](?doc=process/testing.md) § 3a).
+- **Nothing in the app outside the package names any path inside it but
+  `index.js`** —
+  review guards it, as every sealed viewer's boundary
+  ([`overview.md`](?doc=web/overview.md) § 1.1).
 
 **Nothing it needs comes from the app's globals, and nothing it holds is published
 to one.** It does not read `window.molbuilder` and it does not write to it. A chart
@@ -568,22 +568,10 @@ const chart = await mount(hostEl, { onSelect: (index) => …, broadening: 20 });
 The options are written out in § 8.2; this section is about what `mount` *gives
 back* and how it ends.
 
-**`mount` is asynchronous and always resolves.** The handle it returns is live:
-the surface is built, and every door works from the first call. There is no
-readiness flag — a chart that is not ready yet is a state a caller can get wrong,
-so it is not offered.
+**`mount` answers as every sealed viewer's does** ([`overview.md`](?doc=web/overview.md)
+§ 1.1).
 
-**Failure is a handle, never a rejection and never `null`:**
-
-```js
-{ ok: false, error: "…", dispose() {} }
-```
-
-so a caller branches on `ok` and can call `dispose()` unconditionally. A live
-handle carries `ok: true`. Same mount contract as MolView and VibrationView, for
-the same reason: teardown must never have to ask whether setup worked.
-
-**A failed handle carries those three keys and no others** — no inert `setModes`,
+**A failed handle carries the three keys § 1.1 names (`ok`, `error`, `dispose`) and no others** — no inert `setModes`,
 no `setSelected` that quietly does nothing. A caller that skipped the `ok` branch
 then fails at its first door, loudly and at the line that made the wrong
 assumption, instead of feeding data to a chart that was never there.
@@ -1099,9 +1087,8 @@ repository's existing CSS audits can read it.
 
 ## 12. How the tests are designed
 
-**Every test is derived from this document, never from the source.** A test that
-reads the implementation to build its assertion can only confirm that the code
-still says what it said.
+**How the tests are designed is the sealed viewers' rule**
+([`overview.md`](?doc=web/overview.md) § 1.1), applied below.
 
 | Level | Runs | Derived from | Shows |
 |---|---|---|---|
@@ -1115,8 +1102,6 @@ for a page (§ 4). The stand-in stands where Plotly stands; the module cannot te
 the difference, because § 8.4 is the whole of what it asks of that library.
 
 ### What each rule obliges a test to show
-
-**A rule with no row here is a rule nothing guards.**
 
 | The rule | A test must show |
 |---|---|

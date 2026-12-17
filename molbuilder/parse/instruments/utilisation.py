@@ -24,8 +24,8 @@ each call site, so there is exactly one thing to be wrong.  Neither parser
 reads the other's file (`parse.md` § 5a).
 
 **And a memory figure in words**, :func:`memory_words`: the monitor's figures
-are GiB, said as every page says a size -- the run record's and the bench
-card's alike.
+are GB, 1024-based, said as every page says a size -- the run record's and the
+bench card's alike.
 """
 from __future__ import annotations
 
@@ -86,10 +86,10 @@ def utilisation(monitor: Dict[str, Any], csv: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def memory_words(gib: float) -> str:
-    """A MEMORY FIGURE OF THE MONITOR'S IN WORDS: GiB, as the monitor reads
+def memory_words(gb: float) -> str:
+    """A MEMORY FIGURE OF THE MONITOR'S IN WORDS: GB, as the monitor reads
     every memory figure (bytes / 2**30, `monitor.py`), in the one spelling of
     a size (`units.size_words`) -- how the Run panel and the bench card say a
     run's memory."""
     from molbuilder.units import size_words
-    return size_words(float(gib) * 1024 ** 3)
+    return size_words(float(gb) * 1024 ** 3)

@@ -18,7 +18,7 @@ ROLE    one NetCDF-4 file per transport calculation, in groups -- the
         task` writes the JSON record from -- each value copied from the
         record at the record key its variable states (`ncdata.copy_stated`)
         -- :func:`write_data_file` writes it; :func:`read_data_file` is its
-        door, :func:`point_groups` its points by folder
+        door, :func:`point_groups` its points by group (`v0.2`, `f001/v0.2`)
 USED-BY `jobset summarize task`, beside `record.write_record`; an export
         (`transport.export`), which hands the bytes out; a person's script
         through `postprocess.read_transport_data`; the PDOS from the files
@@ -79,9 +79,9 @@ STRUCTURE_GROUP, STAGES_GROUP, POINTS_GROUP, SUMMARY_GROUP, DEVICE_GROUP = (
     "structure", "stages", "points", "summary", "device")
 
 #: EVERY POINT'S GROUP, as a path of the file's groups matches it
-#: (`persist.KeyChange`'s ``*``): below ``points``, named as its folders
-#: are, its bias's token last (`task.bias_token`, ``v<volts>``, a digit at
-#: its end) -- never a frame's group of points, nor a point's device run.
+#: (`persist.KeyChange`'s ``*``): below ``points``, named by its frame and
+#: its voltage, its bias's token last (`task.bias_token`, ``v<volts>``, a
+#: digit at its end, the 0 V it runs at where no bias is swept) -- never a frame's group of points, nor a point's device run.
 _POINT_GROUP = f"{POINTS_GROUP}/*v*[0-9]"
 
 #: A FRAME SET'S ROWS A FILE BEFORE VERSION 14 (2.81.0) HELD -- the
@@ -885,10 +885,11 @@ def data_file_bytes(calc, record: Dict, *,
     # THE JUNCTION WHOLE through the framework's one structure door, the
     # user order's, as the restored junction states it -- no masses: a
     # transport calculation uses none, and a frame set's are its maker's,
-    # in ``structure_json`` (`model/datafiles.md` § 9.1).
-    values.update(structure_values(
-        junction.to_dict() if junction is not None else None, atoms,
-        frames=n_frames))
+    # in ``structure_json`` (`model/datafiles.md` § 9.1) -- as a result file
+    # embeds a structure, the view's own mark left out
+    # (`model/structure.md` § 2.2), written once for both its places.
+    stated = junction.to_dict(view=False) if junction is not None else None
+    values.update(structure_values(stated, atoms, frames=n_frames))
     if junction is not None:
         from .record import device_regions
         for name, members in device_regions(junction).items():
@@ -1043,9 +1044,7 @@ def data_file_bytes(calc, record: Dict, *,
                       n_frames=n_frames, versions=versions,
                       group_words={STRUCTURE_GROUP: {
                           "orbitals_why": orbitals_why,
-                          **structure_attrs(junction.to_dict()
-                                            if junction is not None
-                                            else None)},
+                          **structure_attrs(stated)},
                             SUMMARY_GROUP: json_attrs(
                                 {k: attrs[k] for k in ("iv_computed",
                                                        "iv_notes")},
@@ -1136,9 +1135,9 @@ def _write_groups(ds, dims: Dict[str, Any], variables: Sequence[Var],
     points = ds.createGroup(POINTS_GROUP)
     write_group(points, {}, (), {}, title=(
         "every point the description asks for, done or not, a group each, "
-        "named as its folders are"))
+        "named by its frame and its voltage"))
     # A FRAME SET'S POINTS ARE GROUPED BY FRAME, each frame's group named as
-    # its folder is and saying what it holds.
+    # its frame's folder is and saying what it holds.
     if n_frames >= FEWEST_FRAMES:
         for f in range(n_frames):
             write_group(points.createGroup(frame_token(f)), {}, (), {},
@@ -1149,7 +1148,8 @@ def _write_groups(ds, dims: Dict[str, Any], variables: Sequence[Var],
                        volts=volts,
                        of=n_frames if n_frames >= FEWEST_FRAMES else None)
             said = pt.words()
-            # NAMED AS ITS FOLDERS ARE: the point's own path (`Point.rel`).
+            # NAMED BY ITS FRAME AND ITS VOLTAGE (`Point.rel`), the 0 V it
+            # runs at where no bias is swept.
             g = points.createGroup(pt.rel)
             put(g, members("point"), {"frame": f, "bias_v": b},
                 _PREFIX["point"],
@@ -1251,7 +1251,7 @@ def read_data_file(path) -> Dict[str, Any]:
 
 def point_groups(groups: Dict[str, Any]) -> Dict[str, Any]:
     """THE POINTS of a data file read back (:func:`read_data_file`'s
-    ``groups``), each by its folder below the run (``v0.2``, ``f001/v0.2``):
+    ``groups``), each by its group's name (``v0``, ``v0.2``, ``f001/v0.2``):
     a group :data:`_POINT_GROUP` names -- the one rule its family's keys
     added match by too -- never a frame's group of points, nor a point's
     device run."""

@@ -72,7 +72,7 @@ section named in the last column.
 | 4 | the launch-door gate | `MB_LAUNCHED_BY` must be `jobset-launch`; anything else is refused (exit 2) | § 5.5 |
 | 5 | the session log | opens `<stem>.runwrap.log`, its stdout and stderr teed into it, and prints `launched-by: jobset-launch` | § 4.1 |
 | 6 | the exit trap | sets one EXIT trap and one handler for every signal that stops a run; logs its start (time, host, user, folder, arguments) and what the scheduler told the job | § 2.0a |
-| 7 | the environment | checks each file the preamble sources, then runs the target record's preamble and activation verbatim, with `set +u` around them; sets the job's python, `$_mb_py`, and logs it; logs the node's physical cores and sockets | § 2.0a, § 2.2, § 5.2 |
+| 7 | the environment | checks each file a preamble line sources on its own, then runs the target record's preamble and activation verbatim, with `set +u` around them; sets the job's python, `$_mb_py`, and logs it; logs the node's physical cores and sockets | § 2.0a, § 2.2, § 5.2 |
 | 8 | the job's python | checks that `CONDA_PREFIX` names its environment and `$_mb_py` is there; otherwise it concludes `no env python (<path>)` | § 2.2a |
 | 9 | the counts | resolves the rank and thread counts (flag, then environment, then the stated value); one that is not a positive integer stops the start, concluding `a count that is not a positive integer (<flag>)` | § 3.1, § 3.2 |
 | 10 | threads, GPUs, memory | exports the thread count; where the engine runs ranks, pins BLAS to one thread, balances the ranks over the GPUs of a job that uses one, starting MPS where ranks share a GPU, and prints the occupancy notice; sets the memory cap the run states, unless its engine's deck applies it | § 3.1a, § 3.2, § 3.3 |
@@ -180,7 +180,7 @@ What follows, each checked in the rendered script:
 | the situation demands | the run script does |
 |---|---|
 | nothing is on `PATH` before it acts | runs the target's preamble and activation, baked verbatim |
-| a preamble may source a file this machine lacks | checks each absolute path the preamble sources before it runs; a missing one stops the script (exit 78), naming the file and the record it came from |
+| a preamble may source a file this machine lacks | checks each absolute path a preamble line sources on its own (`source /path`, `. /path`) before it runs; a missing one stops the script (exit 78), naming the file and the record it came from. A source inside a longer line runs as written, and a missing file stops the script at that line, in the shell's words |
 | conda's `activate.d` hooks read unset variables | `set +u` around the preamble and activation **only**, restored right after |
 | `--help` must answer without a working environment | reads its arguments before any of the bootstrap |
 | the scheduler stops it with `SIGTERM` at the wall — or Ctrl-C, a lost terminal, a limit reached | one handler for every signal that stops a run (below) |
@@ -1139,7 +1139,7 @@ rendered with the TARGET's two, this machine included (§ 2.2), and runs them ve
 
 - `activation` is `"source activate"` or `"conda activate"`, and has **no default**: a target whose record
   carries none is refused at prep, saying where to declare it.
-- `preamble` is any shell, run before the activation; each absolute path it sources is checked on the node
+- `preamble` is any shell, run before the activation; each absolute path a line of it sources on its own is checked on the node
   first (§ 2.0a).
 - Where the two are declared — that machine's own `molbuilder.json`, asked by `envs init-config` at install —
   and how they reach a record (`jobset probe --write` copies them as they stand, asking nothing, and says when the

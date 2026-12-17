@@ -315,3 +315,40 @@ def test_from_naming_a_run_of_a_stage_taken_out_is_refused_saying_so(
             "description no longer holds -- nothing continues from a stage "
             "removed; describe it again, or name a run of a stage it "
             "holds.") in words, words
+
+
+def test_from_on_a_pyscf_stage_set_clean_is_refused_in_no_other_engines_words(
+        tmp_path, monkeypatch):
+    """`job-system.md` § 5.4: a stage whose description says `restart: clean`
+    carries none of the files a continuation copies, so `--from` naming a run
+    for it is refused before anything is sent, saying why and the ways on --
+    in words that hold for the stage's own engine.  A PySCF optimization's
+    second stage, set clean on Task setup's stage table, `--from` its first
+    stage's run.  THE SILENT FAILURE (the F12 review, r2-1 F3): the refusal
+    telling a PySCF person their deck omits `MD.UseSaveXV / DM.UseSaveDM /
+    MD.UseSaveCG`, SIESTA's keywords, which no PySCF deck has."""
+    from molbuilder.jobset.materialize import latest_attempt
+    from molbuilder.runrecord import write_launch
+    from support.road import description_with_overrides, save_both
+    bundle = described(road_tree(tmp_path, monkeypatch), engine="pyscf",
+                       stage_strategy="publishable")
+    names = [st["name"] for st in
+             json.loads((bundle / "task.json").read_text())["stages"]]
+    assert len(names) >= 2, names
+    first, second = names[:2]
+    task = description_with_overrides(bundle, {second: {"restart": "clean"}})
+    assert save_both(bundle, task, read_request(bundle)).status_code == 200
+    prep_groups(bundle, stages=(first,))
+    prep_groups(bundle, stages=(second,))
+    first_dir = next(p for p in bundle.iterdir()
+                     if p.is_dir() and p.name.endswith("_" + first))
+    write_launch(latest_attempt(first_dir), mode="here",
+                 command=["bash", "run.sh"])
+    r = jobset("launch", "task", "--stage", second, "--from",
+               f"{first_dir.name}/run-0", "--bundle", bundle, "--mode",
+               "direct", "--dry-run", "--yes")
+    words = " ".join(r.output.split())
+    assert r.exit_code != 0, r.output
+    assert "`restart: clean`" in words, words
+    assert not any(k in words for k in ("MD.UseSaveXV", "DM.UseSaveDM",
+                                        "MD.UseSaveCG")), words

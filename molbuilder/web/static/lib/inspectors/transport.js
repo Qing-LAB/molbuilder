@@ -28,7 +28,6 @@
  */
 import { mount, toDisplay } from "/static/lib/molview/index.js";
 import { molviewDoors } from "../projects/molview-doors.js";
-import { dirname, join } from "../path-utils.js";
 import { ALL, ONE, frameAxisControl } from "../frame-axis.js";
 import { frameWords, pointWords } from "../results/point-words.js";
 import { renderFrameSet } from "../frameset/card.js";
@@ -289,8 +288,8 @@ const WORKSPACE_TAG = "results:transport";
         wrap.appendChild(_rungs(rec, stages, state));
         host.appendChild(wrap);
 
-        if (rec.junction_file) {
-            _mountDevice(molHost, state, rec.junction_file);
+        if (state.junctionPath) {
+            _mountDevice(molHost, state, state.junctionPath);
         } else {
             /* A JUNCTION THAT DOES NOT READ is said in its reader's words
              * (`record.junction_unread`); none composed yet, when. */
@@ -1405,7 +1404,7 @@ const WORKSPACE_TAG = "results:transport";
     /* THE DEVICE, read-only -- the structure presenter's door: MolView
      * mounted with its own owner, the composed junction opened through the
      * one file door (its sidecar brings the labels and the cell). */
-    async function _mountDevice(molHost, state, junctionFile) {
+    async function _mountDevice(molHost, state, junctionPath) {
         const ws = root.molbuilder && root.molbuilder.workspace;
         const proj = root.molbuilder && root.molbuilder.projects;
         if (!ws || !proj || !proj.parser) {
@@ -1439,8 +1438,7 @@ const WORKSPACE_TAG = "results:transport";
          * so to the PDOS door, which crosses them into the junction's
          * order. */
         const res = await proj.parser.openMolecule(
-            handle, state.dir ? join(state.dir, junctionFile) : junctionFile,
-            { restore: true });
+            handle, junctionPath, { restore: true });
         if (state.disposed) return;
         if (res && res.ok === false) {
             molHost.appendChild(_el("p", "transport-note",
@@ -1503,7 +1501,7 @@ const WORKSPACE_TAG = "results:transport";
             const state = { bias: null, points: [], pdos: [], nodes: {},
                             conv: null, handle: null, frames: null,
                             unsubFrame: null, unsubPlay: null, drawn: false,
-                            disposed: false, file: file, dir: dirname(file),
+                            disposed: false, file: file, junctionPath: null,
                             nFrames: 1, average: {}, pendingFrame: null,
                             frameMode: { te: ONE, dos: ONE, iv: ONE, conv: ONE } };
             /* THE POINTS READ AGAIN -- once a data file's DOS per orbital
@@ -1541,6 +1539,10 @@ const WORKSPACE_TAG = "results:transport";
                      * how to read its export (`export_doc`). */
                     state.frameSet = a.body.frame_set || null;
                     state.exportDoc = a.body.export_doc;
+                    /* THE COMPOSED JUNCTION'S WHOLE PATH, as the server
+                     * resolved it -- the page joins none (`results.md`
+                     * § 0.3). */
+                    state.junctionPath = a.body.junction_path || null;
                 } catch (e) {
                     if (state.disposed) return;
                     if (ctx && ctx.showError) ctx.showError(String(e));

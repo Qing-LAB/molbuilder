@@ -33,10 +33,8 @@ from .siesta_eig import SiestaEigFileParser
 
 
 register(MolwatchLogFileParser)
-# Ahead of the text parsers: it claims a file by EXTENSION plus a netCDF
-# magic number, so it decides in a few bytes and can never false-match a
-# text .out.  Putting it after would cost every .MD.nc a content scan by
-# parsers that were always going to decline it.
+# By EXTENSION plus a netCDF magic number: it decides in a few bytes and
+# can never false-match a text .out.
 register(SiestaMdNcFileParser)
 # By name and the HDF5 magic, as the history is: TBtrans's data file
 # (`model/parse.md` § 5e).

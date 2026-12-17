@@ -158,7 +158,7 @@ def test_the_run_record_states_the_forces_the_relaxation_judged(
     numbers.  The silent failure: the held atoms' force read and dropped,
     a run whose held atoms carry the larger force showing the moved one's
     alone.  And beside a figure the record words, its words (§ 5d.1a,
-    ``<field>_words``): the run's peak memory, in GiB, in the one spelling
+    ``<field>_words``): the run's peak memory, in GB, in the one spelling
     of a size (`units.size_words`), the solver's parallel-over-k switch in
     the catalogue's words (`template.choice_words`)."""
     from molbuilder.parse.contract import relaxation_of

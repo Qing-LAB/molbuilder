@@ -687,10 +687,11 @@ repeat only when the layer count is a whole stacking period, which the lead's
 seam verdict says (§ 7.1). Nothing about a lead is typed
 by a person: it is derived from the labels (§ 4). The composition is written as
 a record beside `task.json`, and **every later prep reads that record** while
-it is for the cited junction. **No usable record** is one of three: none yet
-(before the first prep); one composed for another citation or with the
-leads named the other way round (`swap_electrodes`); or one whose composed
-junction does not read (`compose.load_compose_record`). A prep composes
+it is for the cited junction. **No usable record** is one of these, each said in its words
+(`compose.load_compose_record`): none yet (before the first prep); one
+composed for another citation or with the leads named the other way round
+(`swap_electrodes`); one that does not say what it cites, or misses a file;
+or one whose composed junction does not read. A prep composes
 afresh — and writes the record again — only when there is no usable one and
 no stage is launched (`gather.composed_for_prep`): such a calculation's next
 prep, while none of its stages is launched, composes its junction again from
@@ -1302,15 +1303,22 @@ below is read from its files — the engine's matrices with `sisl`, the results
 from the data file — as the notebook's last cells do.
 
 ```
-molbuilder describe --calculation optimization … --name J --psml-lib pseudopotential   # basis SZ, 150 Ry
-molbuilder jobset prep task --group 1 --target this;  launch task --stage coarse      # 6 s, geometry converged
+molbuilder describe --structure claude-transport-by-hand/structure/<the chain>.xyz --engine siesta \
+                    --calculation optimization --name J --bundle claude-transport-by-hand/opt/J \
+                    --psml-lib pseudopotential
+# its template set on Task setup, as a person sets it: basis SZ, mesh cutoff 150 Ry
+molbuilder jobset prep task --group 1 --bundle claude-transport-by-hand/opt/J --target this --np 1 --cpus-per-task 1
+molbuilder jobset launch task --stage coarse --bundle claude-transport-by-hand/opt/J      # 6 s, geometry converged
 molbuilder describe --calculation transport --engine siesta \
                     --slot junction=claude-transport-by-hand/opt/J/01_coarse/run-0 \
                     --bias 0,0.2 --no-low-bias-approximation --bundle claude-transport-by-hand/transport/T
-molbuilder jobset prep task --group 1; launch task --group 1      # seed, both leads: one job
-molbuilder jobset prep task --group 2; launch task --stage device # the 0 V and 0.2 V points: one walk
-molbuilder jobset prep task --group 3; launch task --stage transmission
-molbuilder jobset summarize task                                   # -> T.transport.json, T.transport.nc
+molbuilder jobset prep task --group 1 --bundle claude-transport-by-hand/transport/T --target this --np 1 --cpus-per-task 1
+molbuilder jobset launch task --group 1 --bundle claude-transport-by-hand/transport/T         # seed, both leads: one job
+molbuilder jobset prep task --group 2 --bundle claude-transport-by-hand/transport/T --target this --np 1 --cpus-per-task 1
+molbuilder jobset launch task --stage device --bundle claude-transport-by-hand/transport/T    # the 0 V and 0.2 V points: one walk
+molbuilder jobset prep task --group 3 --bundle claude-transport-by-hand/transport/T --target this --np 1 --cpus-per-task 1
+molbuilder jobset launch task --stage transmission --bundle claude-transport-by-hand/transport/T
+molbuilder jobset summarize task --bundle claude-transport-by-hand/transport/T                # -> T.transport.json, T.transport.nc
 ```
 
 **Steps 2–3 · each lead → `02_electrode_L/run-0/T_L-electrode.TSHS`** (3 SCF
@@ -2600,8 +2608,8 @@ voltage needs the same two files, and two voltages never share one.
 
 **What it costs.** The size is the count of those matrices times the size of
 one, as the engine itself estimates it (`m_ts_electrode.F90`
-`print_Elec_Green`; its "GB" is 1024-based, `byte_count.F90`, so GiB
-throughout here):
+`print_Elec_Green`; its "GB" is 1024-based, `byte_count.F90`, as molbuilder's
+is — GB throughout here):
 
 $$
 \text{size} \approx 16\ \text{bytes} \times (\text{lead orbitals})^2 \times \text{spins} \times \text{k-points} \times (\text{energy points} + 2)
@@ -2612,11 +2620,11 @@ The Au–BDT–Au junction, from its own lead and device outputs:
 | factor | value | where it comes from |
 |---|---|---|
 | lead orbitals | 1425 | the orbitals of the lead's `used-atoms`, which is the whole lead run (75 Au atoms, 19 orbitals each with this basis): the lead run's `initatomlists:` line |
-| one matrix | $16 \times 1425^2\ \text{bytes} = 31.0\ \mathrm{MiB}$ | complex numbers |
+| one matrix | $16 \times 1425^2\ \text{bytes} = 31.0\ \mathrm{MB}$ | complex numbers |
 | spins | 1 | a restricted junction; a polarized one doubles the file |
 | k-points | 13 | the 5×5×1 grid in the electrode plane, k and −k counted once (time reversal, the only symmetry TranSIESTA's grid uses): 25 → 13 |
 | energy points at 0 V | 123 | the equilibrium contour: a 10 eV pole energy at 300 K gives $\mathrm{int}(10 / (\pi\, kT)) = 123$ poles |
-| per lead | $31.0\ \mathrm{MiB} \times 13 \times 125 = 49.2\ \mathrm{GiB}$ | what SIESTA printed: *Estimated file size: 49.170 GB* |
+| per lead | $31.0\ \mathrm{MB} \times 13 \times 125 = 49.2\ \mathrm{GB}$ | what SIESTA printed: *Estimated file size: 49.170 GB* |
 
 At a finite bias the contour holds a second set of poles (one per reservoir)
 and a **line through the bias window**, from $-\lvert V\rvert/2 - \textit{cutoff} \cdot kT$ to
@@ -2695,7 +2703,7 @@ walk's end:  tsgf/ emptied
   when it found none, or `[walk] <time> tsgf/ not there -- nothing
   emptied` when the run has no such folder. At every moment the folder holds
   the pair of the voltage being worked on, or nothing. A hundred voltages
-  at 40 GiB a lead cost 80 GiB on disk, never 8 TiB, and a walk that reaches
+  at 40 GB a lead cost 80 GB on disk, never 8 TB, and a walk that reaches
   its end leaves nothing behind.
 - **The pair's writer is the round's first point this walk runs** — when
   `f000/v0.2` was taken over from an earlier run, `f001/v0.2` writes.
@@ -2769,19 +2777,19 @@ first. The lines, as the door prints them:
 | the device | the line |
 |---|---|
 | prepared, its leads not yet run | `tsgf/: one pair at a time; the size is known once the leads have run` |
-| prepared, its leads run | `tsgf/: one pair at a time, about 49.2 GiB a lead at 0 V and 115.6 GiB a lead at 0.2 V (1425 orbitals × 13 k-points × 123 and 292 energies, with the lead's H and S)`. The orbital count is read from each lead's newest run's output (the reading pass's `n_orbitals`). The rest is read from the device's prepared deck — any frame's at each voltage, the decks being the same across frames: the k-grid, counted as TranSIESTA counts it (k and −k once), the pole energy and the temperature, the cutoff and the spacing, the spin. A frames-only or low-bias device has the 0 V number alone. Two leads that differ are said each: `L 49.2 GiB, R 31.0 GiB a lead at 0 V` and `(L 1425, R 1100 orbitals × …)`. A lead's output that does not give its orbital count: `tsgf/: one pair at a time; the size cannot be said -- L: <its output's name> states no orbital count` (or `does not read: <why>`). With the file switched off: `tsgf/: none -- the self-energies are kept in memory` |
-| launched, a run going or done | `tsgf/: the electrodes' Green's functions at 0.2 V, 2 files, 231.3 GiB` · one file: `tsgf/: one file, AuBDT.v0.2.TSGFL, 115.6 GiB -- the round's pair being written` while the run is queued or running, `tsgf/: one file, AuBDT.v0.2.TSGFL, 115.6 GiB -- a walk that did not reach its end; yours to remove` once it has ended — the newest run's by its state as `status` reads it (`gf_files.status_line`'s `going`), an older run's, which has ended, always the second · `tsgf/: 4 files, 478.3 GiB -- AuBDT.v0.2.TSGFL, AuBDT.v0.2.TSGFR, AuBDT.v0.4.TSGFL, AuBDT.v0.4.TSGFR; the walk leaves one pair at most, so these are an edit's` · `tsgf/: empty` · `tsgf/: none -- the self-energies are kept in memory` · `tsgf/: not there`. A file counts when the one answer names it an engine's scratch (`warmfiles.is_scratch`: `*.TSGFL`, `*.TSGFR`). A stage with several runs says each run's, newest first, each after its run's name: `run-1: tsgf/: the electrodes' Green's functions at 0.2 V, 2 files, 231.3 GiB; run-0: tsgf/: empty` |
+| prepared, its leads run | `tsgf/: one pair at a time, about 49.2 GB a lead at 0 V and 115.6 GB a lead at 0.2 V (1425 orbitals × 13 k-points × 123 and 292 energies, with the lead's H and S)`. The orbital count is read from each lead's newest run's output (the reading pass's `n_orbitals`). The rest is read from the device's prepared deck — any frame's at each voltage, the decks being the same across frames: the k-grid, counted as TranSIESTA counts it (k and −k once), the pole energy and the temperature, the cutoff and the spacing, the spin. A frames-only or low-bias device has the 0 V number alone. Two leads that differ are said each: `L 49.2 GB, R 31.0 GB a lead at 0 V` and `(L 1425, R 1100 orbitals × …)`. A lead's output that does not give its orbital count: `tsgf/: one pair at a time; the size cannot be said -- L: <its output's name> states no orbital count` (or `does not read: <why>`). With the file switched off: `tsgf/: none -- the self-energies are kept in memory` |
+| launched, a run going or done | `tsgf/: the electrodes' Green's functions at 0.2 V, 2 files, 231.3 GB` · one file: `tsgf/: one file, AuBDT.v0.2.TSGFL, 115.6 GB -- the round's pair being written` while the run is queued or running, `tsgf/: one file, AuBDT.v0.2.TSGFL, 115.6 GB -- a walk that did not reach its end; yours to remove` once it has ended — the newest run's by its state as `status` reads it (`gf_files.status_line`'s `going`), an older run's, which has ended, always the second · `tsgf/: 4 files, 478.3 GB -- AuBDT.v0.2.TSGFL, AuBDT.v0.2.TSGFR, AuBDT.v0.4.TSGFL, AuBDT.v0.4.TSGFR; the walk leaves one pair at most, so these are an edit's` · `tsgf/: empty` · `tsgf/: none -- the self-energies are kept in memory` · `tsgf/: not there`. A file counts when the one answer names it an engine's scratch (`warmfiles.is_scratch`: `*.TSGFL`, `*.TSGFR`). A stage with several runs says each run's, newest first, each after its run's name: `run-1: tsgf/: the electrodes' Green's functions at 0.2 V, 2 files, 231.3 GB; run-0: tsgf/: empty` |
 
 **The levers** — two on the device's tab, one on the device's run card
 (Task setup, `task-setup.md` § 6.2b: a run setting, the catalogue's
 `execution` category, which no rung's tab offers) and the k-grid on the shared
 panel (§ 2a.13); every one written explicitly, never left to the engine:
 
-| lever | item | what it moves | a 49.2 GiB lead, as an example |
+| lever | item | what it moves | a 49.2 GB lead, as an example |
 |---|---|---|---|
-| the k-points in the electrode plane | `kgrid` (the shared panel: one grid for every SCF rung) | the k-point count, linearly; it also converges the density and the transmission | 3×3×1 → 5 k-points: 18.9 GiB |
-| the equilibrium contour's poles | `negf_eq_pole_ev` | the pole count, $\mathrm{int}(E / (\pi\, kT))$: 10 eV at 300 K is 123 poles; fewer poles integrate the equilibrium density less finely; TranSIESTA refuses fewer than 20 | 5 eV → 61 poles: 24.8 GiB |
-| the bias window's spacing | `negf_neq_spacing_ev` — the `delta` of `%block TS.Contour.nEq.line`, 0.01 eV, TranSIESTA's own default | the line's point count, $(\lvert V\rvert + 2 \cdot \textit{cutoff} \cdot kT) / \textit{delta}$, rounded; coarser integrates the non-equilibrium density less finely | at 0.2 V, 0.02 eV → 23 line points in place of 46: 106.6 GiB in place of 115.6 |
+| the k-points in the electrode plane | `kgrid` (the shared panel: one grid for every SCF rung) | the k-point count, linearly; it also converges the density and the transmission | 3×3×1 → 5 k-points: 18.9 GB |
+| the equilibrium contour's poles | `negf_eq_pole_ev` | the pole count, $\mathrm{int}(E / (\pi\, kT))$: 10 eV at 300 K is 123 poles; fewer poles integrate the equilibrium density less finely; TranSIESTA refuses fewer than 20 | 5 eV → 61 poles: 24.8 GB |
+| the bias window's spacing | `negf_neq_spacing_ev` — the `delta` of `%block TS.Contour.nEq.line`, 0.01 eV, TranSIESTA's own default | the line's point count, $(\lvert V\rvert + 2 \cdot \textit{cutoff} \cdot kT) / \textit{delta}$, rounded; coarser integrates the non-equilibrium density less finely | at 0.2 V, 0.02 eV → 23 line points in place of 46: 106.6 GB in place of 115.6 |
 | no file at all | `ts_elecs_out_of_core` (the device's run card) — `TS.Elecs.Out-of-core`, true by default | false keeps the self-energies in memory and recomputes them at every SCF iteration: the disk to nothing, the time per iteration up by the recursion's cost; `tsgf/` stays empty | — |
 
 The spacing's block is written at every device point, with the window the
@@ -3100,8 +3108,9 @@ records; `/structure` — the junction as the calculation composed it,
 own regions, basis orbitals and each frame's `weight` — the set's other rows
 in its `structure_json`; `/stages/<stage>` — each stage
 that runs once (`seed`, `electrode_L`, `electrode_R`); `/points/<point>` —
-**each point the description asks for, done or not**, named as its folders
-are (`/points/v0.2`; a frame set's `/points/f003/v0.2`, `task.bias_token`,
+**each point the description asks for, done or not**, named by its frame
+and its voltage, the 0 V it runs at where no bias is swept (`/points/v0`,
+`/points/v0.2`; a frame set's `/points/f003/v0.2`, `task.bias_token`,
 `paths.frame_token`); `/points/<point>/device` — that point's device run,
 the one its transmission gathered; and `/summary` — **what is compared
 across the points**, the I–V among it. Every name each holds: [`model/datafiles.md`](?doc=model/datafiles.md) § 9.1.
@@ -3170,7 +3179,7 @@ data file shares (`ncdata.structure_vars`,
 composed junction states them — the same for every frame) and `axis_kind`,
 each cell vector's periodicity — `periodic`, `isolated`, `transport`; which
 atoms were `held`; and `structure_json`, the junction whole
-(`Structure.to_dict()`) — **every label it carries among it**, the
+(`Structure.to_dict(view=False)`) — **every label it carries among it**, the
 regions' with the person's own, read back by `Structure.from_dict` and never
 encoded a second time. Beside it each atom's `atom_region` — `L-electrode`,
 `bridge`, `R-electrode`, or empty for an atom in none: the regions molbuilder
@@ -3257,8 +3266,9 @@ xarray of its own. A point the file does not hold, a point not done, a
 selection that is empty, a label no atom carries, a region not one of the
 three, a point whose readings were not all kept when the file was written,
 or an orbital type where the file holds no orbital table (its
-`orbitals_why`) is refused by name. A chart's own export of the report's PDOS of a
-selection, when it is built, writes it through the same function.
+`orbitals_why`) is refused by name. A chart's export of a selection's PDOS writes the
+curves the page drew (`chartdata.data_file_bytes`), which the report summed
+with this same function (`tbtnc.summed_pdos`).
 
 Each variable — by its name in the group that holds it, the axes it
 runs over, its kind, its units and what it is: [`model/datafiles.md`](?doc=model/datafiles.md) § 9.1.
@@ -4178,8 +4188,8 @@ value the person emptied — stays not chosen, blank (the lock's `blank`):
 what an extension is not for is
 never edited inside one. **The Transport tab's Describe holds the limits**:
 the fixed rungs keep the finished calculation's own values, and a changed
-fixed value, or its rename or its label changed is refused by name beside
-the control it names, nothing written
+fixed value, its rename or its label changed is refused by name, nothing
+written
 (`transport.reuse.Extension.refusal`).
 The junction is the finished one or a frame set whose first frame is it:
 Describe refuses any other, nothing written (`transport.reuse.write_reusing`,
@@ -4449,15 +4459,15 @@ will copy into its points' `shared/`, and what the next save stores again.
 ```text
 reuses AuBDTAu/transport/lowbias_local -- what this calculation copies, and what it runs
   group 1  seed, electrode_L, electrode_R  copied in
-           01_seed/run-0         <-  lowbias_local/01_seed/run-0         finished  409.6 MiB
-           02_electrode_L/run-0  <-  lowbias_local/02_electrode_L/run-0  finished  102.4 MiB
-           03_electrode_R/run-0  <-  lowbias_local/03_electrode_R/run-0  finished  102.4 MiB
+           01_seed/run-0         <-  lowbias_local/01_seed/run-0         finished  409.6 MB
+           02_electrode_L/run-0  <-  lowbias_local/02_electrode_L/run-0  finished  102.4 MB
+           03_electrode_R/run-0  <-  lowbias_local/03_electrode_R/run-0  finished  102.4 MB
   group 2  device                          copied in
-           04_device/run-0       <-  lowbias_local/04_device/run-0       finished  2.6 GiB  (tsgf/ left behind)
+           04_device/run-0       <-  lowbias_local/04_device/run-0       finished  2.6 GB  (tsgf/ left behind)
   group 3  transmission                    prepared here -- transmission: lowbias_local/05_transmission/run-0 ran another calculation -- block TBT.Contour.window, row 2: the run had from -2.0 eV to 2.0 eV, it renders from -2.997506234413965 eV to 2.997506234413965 eV now; block TBT.Contour.window, row 3: the run had points 401, it renders points 601 now
            its energies:
              0 V    shares 401 of 601 energies with lowbias_local/05_transmission/run-0 -- computes 200 here
-  copied now: 3.2 GiB -- the transmission's first launch copies 819.2 MiB into its points' shared/ -- the next save stores it again: 4.0 GiB
+  copied now: 3.2 GB -- the transmission's first launch copies 819.2 MB into its points' shared/ -- the next save stores it again: 4.0 GB
 ```
 
 - **On the terminal**, bare `prep task` lists it with the groups it offers, so
@@ -6910,7 +6920,8 @@ crystal rather than bulk gold. Six layers in the electrode region satisfies it;
 four does not. **This is measured and reported, never enforced** (the rule the
 electrode orientation follows): one rule classifies the lead's periodic seam
 and words it (`wizard.seam_finding`) — *continues* as information; *eclipsed*,
-*twin*, or undetermined (a block thinner than one period) as a warning, naming
+*twin*, or undetermined (a block of fewer than three layers, on any plane: the
+lead path does not know the plane) as a warning, naming
 the layer count as the cause — said on the Transport card and by the lead rung's
 settings gate at every prep, printed and written into the lead deck's
 `.validation.txt`. A faulted seam composes — you may mean it — but it is

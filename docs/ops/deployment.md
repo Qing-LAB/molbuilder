@@ -508,7 +508,7 @@ using `setdefault`, so a route's own header wins: the notebook passed through at
   `'self'`.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: same-origin`, and **HSTS only when served over HTTPS**.
-- a **50 MiB request cap** — over it, a JSON `413` naming the cap, not Flask's HTML default.
+- a **50 MB request cap** — over it, a JSON `413` naming the cap, not Flask's HTML default.
 - **no CSRF token layer**: cross-site request forgery is defended by
   **`SameSite=Lax` cookies** (a third-party page can't ride your session on a
   state-changing request); no CORS headers are emitted (same-origin only).
@@ -662,7 +662,6 @@ The server reads these environment variables: `MOLBUILDER_CONFIG_DIR` /
 `XDG_STATE_HOME` / `XDG_RUNTIME_DIR` (logs and pidfiles, § 1.0a),
 `MOLBUILDER_PROJECTS` (the projects tree, ahead of `paths.projects`), and
 `MOLBUILDER_SERVE_PORT` (which molbuilder this is, when wrapped, § 1.1).
-`MOLBUILDER_LOG` appears in a code comment but is *not* wired, so don't rely on it.
 
 **No config file ships in this repository, deliberately**: a configuration
 file is **yours**, and a repository that keeps a copy keeps somebody's machine

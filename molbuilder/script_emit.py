@@ -338,8 +338,8 @@ def emit_engine_offset(frame: Any, axis_kind: Any) -> str:
     it is what a reader of the run asks instead of deriving a corner of its
     own.
     """
-    # AT 8 DECIMALS -- the transport rungs' geometry block (SIESTA's writes
-    # 10) -- and never -0.0.  A re-prep that reloads the composed junction
+    # AT 8 DECIMALS -- inside every tolerance, the coordinates being written
+    # to 8 (PySCF) or 10 (SIESTA and the transport rungs) -- and never -0.0.  A re-prep that reloads the composed junction
     # moves the tenth digit (2.849999999902925 then 2.8499999999983694,
     # measured 2026-09-25), and full precision made the gate's "same
     # calculation" refuse a re-prepared seed whose coordinates were identical.

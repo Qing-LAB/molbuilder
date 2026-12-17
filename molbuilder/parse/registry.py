@@ -29,10 +29,9 @@ def register(parser: Type[FileParser]) -> None:
     request handling.  Idempotent — re-registration of the same
     class is a no-op.
 
-    Order matters: the dispatcher tries registered parsers in
-    insertion order, so more-specific parsers should be registered
-    first.  Per-package ``__init__.py`` files own the registration
-    order for their parsers.
+    Order confers nothing: :func:`detect` asks every registered parser
+    and refuses a file two of them claim (`model/parse.md` § 3), so each
+    parser claims only what it is for.
     """
     if issubclass(parser, FileParser):
         if parser not in _FILE_PARSERS:
@@ -56,7 +55,7 @@ def directory_refusal(path) -> str:
 def detect(path: Path) -> Type[FileParser]:
     """Return the ONE parser whose ``can_parse(path)`` is True.
 
-    **Exactly one, not the first.**  ``_detect_one`` collects every
+    **Exactly one, not the first.**  ``_detect_one`` asks every
     match and raises :exc:`AmbiguousFormatError` when more than one
     parser claims the path -- registration order confers no
     precedence, and a parser added later cannot quietly shadow one
@@ -66,21 +65,17 @@ def detect(path: Path) -> Type[FileParser]:
     run door's (`molbuilder.runs.folder_answer`).
 
     Raises :exc:`UnknownFormatError` when no parser matches, with
-    a tailored error message listing every registered parser of
-    the appropriate kind.
+    a message listing every registered parser.
     """
     path = Path(path)
     if path.is_dir():
         raise UnknownFormatError(directory_refusal(path))
-    return _detect_one(path, _FILE_PARSERS, "file")
+    return _detect_one(path)
 
 
-def _detect_one(path: Path,
-                pool: List[Type[FileParser]],
-                kind_label: str
-                ) -> Type[FileParser]:
+def _detect_one(path: Path) -> Type[FileParser]:
     matches: List[Type[FileParser]] = []
-    for cls in pool:
+    for cls in _FILE_PARSERS:
         try:
             if cls.can_parse(path):
                 matches.append(cls)
@@ -93,31 +88,28 @@ def _detect_one(path: Path,
     if len(matches) > 1:
         names = ", ".join(c.name for c in matches)
         raise AmbiguousFormatError(
-            f"Multiple {kind_label} parsers claim "
+            f"Multiple file parsers claim "
             f"{os.path.basename(str(path))!r}: {names}.  Check the "
             f"can_parse implementations for overlap."
         )
     # No matches.
     base = os.path.basename(str(path))
-    lines = [f"No registered {kind_label} parser knows how to handle {base!r}."]
-    if pool:
-        lines.append(f"Supported {kind_label} formats:")
-        for c in pool:
+    lines = [f"No registered file parser knows how to handle {base!r}."]
+    if _FILE_PARSERS:
+        lines.append("Supported file formats:")
+        for c in _FILE_PARSERS:
             hint = f" -- {getattr(c, 'hint', '')}" if getattr(c, "hint", "") else ""
             lines.append(f"  * {c.label}{hint}")
     else:
-        lines.append(f"(no {kind_label} parsers registered)")
+        lines.append("(no file parsers registered)")
     # Foot-gun nudges: each registered parser exposes its own
     # ``footgun_hint_for(filename)`` (default returns ``None``),
     # so engine-specific knowledge (".fdf is INPUT not OUTPUT")
     # stays in the engine module per model/parse.md § 7 #7.
     nudges = []
-    for c in pool:
-        hint_fn = getattr(c, "footgun_hint_for", None)
-        if hint_fn is None:
-            continue
+    for c in _FILE_PARSERS:
         try:
-            nudge = hint_fn(base)
+            nudge = c.footgun_hint_for(base)
         except Exception:
             nudge = None
         if nudge:

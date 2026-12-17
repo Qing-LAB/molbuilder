@@ -432,14 +432,16 @@ def _point_table(points: List[BenchPoint]):
          lambda p: (_fmt_duration(p.metrics["monitored_elapsed_s"])
                     if isinstance(p.metrics.get("monitored_elapsed_s"), (int, float))
                     else "--")),
+        # EACH MEMORY FIGURE IN THE CARD'S WORDS (`metrics_words`): the
+        # terminal and the page say a trial's memory one way.
         ("peak-mem", "r",
-         lambda p: _num(p.metrics.get("mem_peak_gb"), "{:.1f}G")),
+         lambda p: metrics_words(p.metrics).get("mem_peak_gb", "--")),
         ("cpu%", "r",
          lambda p: _num(p.metrics.get("cpu_mean_pct"), "{:.0f}")),
         ("gpu-sm%", "r",
          lambda p: _num(p.metrics.get("gpu_sm_mean_pct"), "{:.0f}")),
         ("vram", "r",
-         lambda p: _num(p.metrics.get("gpu_vram_peak_gb"), "{:.1f}G")),
+         lambda p: metrics_words(p.metrics).get("gpu_vram_peak_gb", "--")),
         ("bound", "l", lambda p: p.bound or "--"),
         ("state", "l", lambda p: p.state),
     ]

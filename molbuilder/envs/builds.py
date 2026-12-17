@@ -41,6 +41,7 @@ import subprocess
 import sys
 import threading
 from dataclasses import dataclass
+from fractions import Fraction
 from pathlib import Path
 from typing import (Any, Callable, Dict, List, Mapping, Optional, Sequence,
                     Set, TextIO, Tuple)
@@ -987,10 +988,22 @@ class ToolchainProbe:
     env_prefix: str
     cuda_home: Optional[str]
     cuda_version: Optional[str]
-    cuda_compute_cap: Optional[str]   # e.g. "8.0"; numeric form
+    #: the capability found or named (``"8.0"``), ``None`` for neither --
+    #: the build's target is :attr:`cuda_capability`
+    cuda_compute_cap: Optional[str]
     gcc_version: Optional[str]
     openmpi_version: Optional[str]
     jobs: int
+    #: Where the target came from: :data:`CC_NAMED` (the person named one),
+    #: :data:`CC_FOUND` (the card here), or ``None`` (neither: the build
+    #: targets :data:`FALLBACK_COMPUTE_CAP`).
+    cuda_cc_from: Optional[str] = None
+
+    @property
+    def cuda_capability(self) -> str:
+        """THE CAPABILITY THE BUILD TARGETS, dotted (``"8.6"``): the one
+        found or named, else :data:`FALLBACK_COMPUTE_CAP`."""
+        return self.cuda_compute_cap or FALLBACK_COMPUTE_CAP
 
     @property
     def cuda_cc_numeric(self) -> str:
@@ -998,9 +1011,7 @@ class ToolchainProbe:
 
         ``8.0`` -> ``"80"``; ``9.0`` -> ``"90"``.
         """
-        if not self.cuda_compute_cap:
-            return "80"  # documented fallback
-        return self.cuda_compute_cap.replace(".", "")
+        return self.cuda_capability.replace(".", "")
 
     @property
     def cuda_cc_sm(self) -> str:
@@ -1058,11 +1069,21 @@ def _detect_cuda_version(cuda_home: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def _detect_compute_cap() -> Optional[str]:
+#: The capability built for where none is found and none named: an A100's,
+#: `sm_80` (`ops/installation.md` § 6, *CUDA target architecture*).
+FALLBACK_COMPUTE_CAP = "8.0"
+
+#: Where the target capability came from (`ToolchainProbe.cuda_cc_from`).
+CC_NAMED = "MOLBUILDER_CUDA_CC"
+CC_FOUND = "nvidia-smi"
+
+
+def _detect_compute_cap() -> Tuple[Optional[str], Optional[str]]:
     """Detect the host GPU's compute capability via ``nvidia-smi``.
 
-    Returns the capability as a dotted string (``"8.0"``) or ``None``
-    if no GPU is reachable.
+    Returns ``(capability, where it came from)`` -- the capability as a
+    dotted string (``"8.0"``) and :data:`CC_NAMED` or :data:`CC_FOUND` --
+    or ``(None, None)`` if no GPU is reachable and none is named.
 
     ``MOLBUILDER_CUDA_CC`` forces a build target even on a host with no
     visible GPU -- which is what the preflight message tells the user to set
@@ -1070,25 +1091,25 @@ def _detect_compute_cap() -> Optional[str]:
     beside `_default_jobs`'s own override, so every
     caller gets it.
     """
-    env_cc = os.environ.get("MOLBUILDER_CUDA_CC", "").strip()
+    env_cc = os.environ.get(CC_NAMED, "").strip()
     if env_cc:
-        return env_cc
+        return env_cc, CC_NAMED
     smi = shutil.which("nvidia-smi")
     if not smi:
-        return None
+        return None, None
     cp = run_capture([
         smi, "--query-gpu=compute_cap", "--format=csv,noheader",
     ])
     if cp.returncode != 0:
-        return None
+        return None, None
     first = (cp.stdout or "").strip().splitlines()
     if not first:
-        return None
+        return None, None
     cap = first[0].strip()
     # Validate shape: digit(s).digit(s)
     if not re.fullmatch(r"\d+\.\d+", cap):
-        return None
-    return cap
+        return None, None
+    return cap, CC_FOUND
 
 
 def _detect_gcc_version(env_prefix: str) -> Optional[str]:
@@ -1162,7 +1183,7 @@ def probe_toolchain(env_prefix: str) -> ToolchainProbe:
     """
     cuda_home = _detect_cuda_home(env_prefix)
     cuda_version = _detect_cuda_version(cuda_home) if cuda_home else None
-    cuda_cc = _detect_compute_cap()
+    cuda_cc, cuda_cc_from = _detect_compute_cap()
     gcc = _detect_gcc_version(env_prefix)
     ompi = _detect_openmpi_version(env_prefix)
     return ToolchainProbe(
@@ -1173,6 +1194,7 @@ def probe_toolchain(env_prefix: str) -> ToolchainProbe:
         gcc_version=gcc,
         openmpi_version=ompi,
         jobs=_default_jobs(),
+        cuda_cc_from=cuda_cc_from,
     )
 
 
@@ -1197,6 +1219,39 @@ def detect_gpu_name() -> Optional[str]:
         return None
     first = (cp.stdout or "").strip().splitlines()
     return first[0].strip() if first else None
+
+
+def gpu_codes(cuda_home: str) -> Optional[Tuple[str, ...]]:
+    """The real architectures this env's CUDA compiler builds for -- its
+    ``nvcc --list-gpu-code`` (``sm_75 sm_80 ...``), or ``None`` where it does
+    not answer (`ops/installation.md` § 6)."""
+    nvcc = Path(cuda_home, "bin", "nvcc")
+    if not nvcc.exists():
+        return None
+    cp = run_capture([str(nvcc), "--list-gpu-code"])
+    if cp.returncode != 0:
+        return None
+    codes = tuple(w for w in (cp.stdout or "").split()
+                  if re.fullmatch(r"sm_\d+[a-z]?", w))
+    return codes or None
+
+
+#: The double-precision share at or below which the preflight says a card
+#: is unlikely to beat the CPU build (`ops/installation.md` § 6).
+SLOW_DOUBLE_PRECISION = Fraction(1, 32)
+
+
+def double_precision_share(capability: str) -> Optional[Fraction]:
+    """A compute capability's (``"8.6"``) double-precision throughput
+    against its single-precision one, as NVIDIA's table states them
+    (`data/gpu_double_precision.toml`) -- ``None`` for one it does not
+    list."""
+    import tomllib
+    from .. import data_dir
+    rows = tomllib.loads((data_dir() / "gpu_double_precision.toml")
+                         .read_text(encoding="utf-8"))["capability"]
+    row = rows.get(capability)
+    return None if row is None else Fraction(row["fp64"], row["fp32"])
 
 
 def disk_free_bytes(path: str) -> Optional[int]:
@@ -1530,23 +1585,59 @@ def preflight(spec: BuildSpec, probe: ToolchainProbe,
         # genuinely constrains the pair is whether nvcc accepts the chosen
         # gcc, and `check_cuda_gcc_compat` below asks exactly that.
 
-    # GPU + compute capability
+    # GPU + compute capability -- the card named only where the card set the
+    # target; a target the person named is said as theirs.
+    gpu_name = (detect_gpu_name() if probe.cuda_cc_from == CC_FOUND
+                else None)
     if probe.cuda_compute_cap:
-        gpu_name = detect_gpu_name() or "(GPU name unavailable)"
+        whose = (CC_NAMED if probe.cuda_cc_from == CC_NAMED
+                 else gpu_name or "(GPU name unavailable)")
         info.append(
-            f"GPU compute cap    {probe.cuda_cc_sm:<10s}  ({gpu_name})"
+            f"GPU compute cap    {probe.cuda_cc_sm:<10s}  ({whose})"
         )
     elif spec.cuda_required:
         info.append(
-            "GPU compute cap    sm_80 (fallback; no GPU detected via nvidia-smi)"
+            f"GPU compute cap    {probe.cuda_cc_sm} (fallback; no GPU "
+            f"detected via nvidia-smi)"
         )
         warnings.append(
-            "GPU compute capability not detected on this host.  Build will "
-            "target sm_80; the resulting binary will run on Ampere GPUs "
+            f"GPU compute capability not detected on this host.  Build will "
+            f"target {probe.cuda_cc_sm}; the resulting binary will run on Ampere GPUs "
             "(A100, RTX 30-series) but may underperform or fail on other "
-            "architectures (Hopper sm_90, Ada sm_89, Volta sm_70).  Set "
-            "MOLBUILDER_CUDA_CC=<x.y> before re-running to override."
+            "architectures (Hopper sm_90, Ada sm_89).  Set "
+            f"{CC_NAMED}=<x.y> before re-running to override."
         )
+
+    # A CARD THIS CUDA CANNOT BUILD FOR, OR ONE IT WOULD NOT HELP
+    # (`ops/installation.md` § 6) -- asked of the env's own compiler, before
+    # ELPA's build: the first stops the install, the second is said.
+    codes = (gpu_codes(probe.cuda_home)
+             if spec.cuda_required and probe.cuda_home else None)
+    if codes:
+        from .recipes import recipe_of_category
+        target = probe.cuda_cc_sm
+        card = (f"the GPU here, {gpu_name}, is {target}" if gpu_name
+                else f"the target {CC_NAMED} names is {target}"
+                if probe.cuda_cc_from == CC_NAMED
+                else f"the target is {target}")
+        cpu_build = recipe_of_category("siesta").name
+        if target not in codes:
+            errors.append(
+                f"{card}, and this env's CUDA "
+                f"({probe.cuda_version or 'version unknown'}) builds for "
+                f"{' '.join(codes)} -- not for it, so ELPA's build would stop "
+                f"at its first CUDA file.  The CPU build runs SIESTA on this "
+                f"machine: {_hints.install_cmd(cpu_build)}")
+        else:
+            share = double_precision_share(probe.cuda_capability)
+            if share is not None and share <= SLOW_DOUBLE_PRECISION:
+                warnings.append(
+                    f"{card}, which works in double precision at {share} of "
+                    f"its single precision (NVIDIA's throughput table); "
+                    f"SIESTA's GPU solver works in double precision, so a "
+                    f"run on this card is unlikely to beat the CPU build "
+                    f"({cpu_build}) -- a bench of both tells.  The build "
+                    f"goes on; the card is yours to use.")
 
     # CUDA + gcc pairing
     if probe.gcc_version:

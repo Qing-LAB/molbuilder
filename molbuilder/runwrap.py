@@ -1652,8 +1652,8 @@ def env_entry(machine_record, env_name: str) -> Tuple[str, str]:
     (`job-system.md` § 6.0, *The walk*) -- off THAT MACHINE'S RECORD
     (``machine_record.env_init``, `configuration.md` § 4; `running-a-job.md`
     § 5.2).  Returns ``(preamble, activation)``: the record's preamble,
-    every absolute path it sources checked before it is sourced (``exit
-    78``, naming it), and the record's activation of ``env_name``, the line
+    every absolute path a line of it sources on its own checked before it is
+    sourced (``exit 78``, naming it), and the record's activation of ``env_name``, the line
     to run.  The script defines ``_log`` (:data:`LOG_FUNCTION`).  Refused
     when no record states the activation: it has no default."""
     env_init = dict(getattr(machine_record, "env_init", None) or {})
@@ -1679,8 +1679,8 @@ def env_entry(machine_record, env_name: str) -> Tuple[str, str]:
             f"# === {_scope_labels.get(scope, scope.upper())} ===\n{text}\n"
             for scope, text in _preamble_chunks
         ]
-        # EVERY ABSOLUTE PATH THE PREAMBLE SOURCES IS CHECKED BEFORE IT IS
-        # SOURCED (2026-08-24, live hit on Sol).
+        # EVERY ABSOLUTE PATH A PREAMBLE LINE SOURCES ON ITS OWN IS CHECKED
+        # BEFORE IT IS SOURCED (2026-08-24, live hit on Sol).
         #
         # The preamble is baked VERBATIM from the machine that ran `prep`.
         # A bundle travels -- that is the whole point of it naming no

@@ -1,0 +1,41 @@
+# DOUBLE PRECISION AGAINST SINGLE PRECISION, per NVIDIA compute capability:
+# the results per clock cycle per multiprocessor of 32-bit and 64-bit
+# floating-point add, multiply and multiply-add, as NVIDIA's table states
+# them ("Throughput of Native Arithmetic Instructions").  Sources and every
+# value: molbuilder/data/README.md, `gpu_double_precision.toml`.
+#
+# Read by `envs.builds.double_precision_share`, which `preflight` asks before
+# the GPU SIESTA build (`ops/installation.md` § 6).  A capability not listed here is
+# said nothing of.
+
+[capability."7.5"]
+fp32 = 64
+fp64 = 2
+
+[capability."8.0"]
+fp32 = 64
+fp64 = 32
+
+[capability."8.6"]
+fp32 = 128
+fp64 = 2
+
+[capability."8.9"]
+fp32 = 128
+fp64 = 2
+
+[capability."9.0"]
+fp32 = 128
+fp64 = 64
+
+[capability."10.0"]
+fp32 = 128
+fp64 = 64
+
+[capability."10.3"]
+fp32 = 128
+fp64 = 2
+
+[capability."12.0"]
+fp32 = 128
+fp64 = 2

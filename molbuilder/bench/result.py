@@ -69,7 +69,7 @@ def machine_kind(machine: Dict) -> Optional[Tuple[str, str, str]]:
 
 
 def machine_brief(machine: Dict) -> str:
-    """One short human spelling of a machine's KIND -- ``48c 500G A100`` --
+    """One short human spelling of a machine's KIND -- ``48c 500 GB A100`` --
     used by every surface that names one, so the table and the web page
     cannot drift into two spellings of one node.
 
@@ -78,7 +78,7 @@ def machine_brief(machine: Dict) -> str:
     ``NVIDIA A100-SXM4-80GB`` and ``NVIDIA A100-PCIE-40GB`` are different
     THINGS but the same reading effort, and the full model stays in the
     record for anyone who needs the distinction.  ``""`` when the record
-    predates the ``[MACHINE]`` line: absent is absent, never ``"?c ?G"``.
+    predates the ``[MACHINE]`` line: absent is absent, never ``"?c ? GB"``.
     """
     kind = machine_kind(machine)
     if kind is None:
@@ -92,7 +92,8 @@ def machine_brief(machine: Dict) -> str:
             g = re.sub(r"^(NVIDIA|AMD|Intel)\s+", "", g)
             names.append(g.split("-", 1)[0] or g)
         dev = "+".join(names)
-    return f"{cores}c {mem}G {dev}"
+    from ..units import UNIT_ON_A_PAGE
+    return f"{cores}c {mem} {UNIT_ON_A_PAGE['GB']} {dev}"
 
 
 def machine_census(points) -> List[Tuple[str, int]]:

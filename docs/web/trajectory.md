@@ -113,8 +113,9 @@ is from the goal. You don't have to keep the input file around: the targets come
 from the run's own **output**. A SIESTA run echoes them into its `.out` (the
 `redata:` preamble), and a PySCF/geomeTRIC run — whose bare `*_optim.xyz` carries
 no targets — gets them from the sibling `*.molwatch.log` the builder writes next
-to it. A small label under the plot even says which of these it read them from
-("from SIESTA input echo", "from the run log's header").
+to it. The *Convergence targets* band above the viewer says beside its title which
+of these it read them from ("from SIESTA input echo (redata:)", "from the run
+log's header").
 A run that relaxes nothing chases no force target, so none is drawn and no band
 is shown: a SIESTA single point's or force-constant run's seeded log carries no
 targets, because `prep` writes them only for a deck that relaxes
@@ -157,13 +158,13 @@ is quoted by the run's report and not drawn.
 
 ## 4. Is it done, and how fast?
 
-**First, the panel's own status line** (`#trajectory-status`, above the
-badge). It carries what nothing else on the panel says: a load that was
+**First, the panel's own status line** (`#trajectory-status`, below the
+badge, above the convergence targets). It carries what nothing else on the panel says: a load that was
 refused and why, a viewer that could not mount, a poll that failed (until the
 next poll is answered) — and, on
 an ordinary load, only where the unit cell came from when the run supplied
 it. It is otherwise empty. It does not repeat the file's modification time or a
-frame count — the badge below carries the run's time, and the frame bar its
+frame count — the badge above carries the run's time, and the frame bar its
 frames.
 
 The **run badge** reads **the run** the file belongs to — the state the server

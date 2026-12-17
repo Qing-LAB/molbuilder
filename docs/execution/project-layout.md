@@ -1583,10 +1583,11 @@ repeated.
 **History**
 
 14. **One history per calculation**, rooted at ③ (§ 6).
-15. **Every big regular file is in git or in the archive, never both, never
-    neither** — but an engine's scratch, which is in neither and which a restore
-    removes ([`checkpointing.md`](?doc=execution/checkpointing.md) § 11, S1;
-    `warmfiles.is_scratch`).
+15. **Every regular file is in git or in the archive, never both, never
+    neither** — but an engine's scratch and molbuilder's temporary files, which
+    are in neither and which a restore removes
+    ([`checkpointing.md`](?doc=execution/checkpointing.md) § 11, S1;
+    `warmfiles.never_carried`).
 16. **The saved history reaches every depth.** A save sorts each file by its
     size wherever it lies; a benchmark trial's `.DM` is archived like any other
     ([`checkpointing.md`](?doc=execution/checkpointing.md) § 11, S1b).

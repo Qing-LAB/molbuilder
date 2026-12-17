@@ -67,8 +67,9 @@ _log = logging.getLogger(__name__)
 import threading as _threading
 import time as _time
 
-#: One row per GPU, comma-separated, no units -- the same invocation
-#: shape the compute-node monitor has always used.
+#: One row per GPU, comma-separated, no units -- the load widget's own
+#: fields; the compute-node monitor asks its own (`monitor._GPU_QUERY`), and
+#: each field is read by the one reader, `runtime_info.gpu_reading`.
 _SMI_QUERY = ("nvidia-smi",
               "--query-gpu=name,utilization.gpu,utilization.memory,"
               "memory.used,memory.total,power.draw,temperature.gpu,"

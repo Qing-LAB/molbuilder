@@ -43,15 +43,15 @@ Sol is the machine molbuilder is used on. Two of its facts shaped the design:
 
 | node type | CPU | cores | memory | accelerator |
 |---|---|--:|--:|---|
-| **Standard Compute** | 2× AMD EPYC 7713 Zen3 | **128** | 512 GiB | — |
-| **High Memory** | 2× AMD EPYC 7713 Zen3 | **128** | **2048 GiB** | — |
-| **GPU A100** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GiB | 4× NVIDIA A100 80 GiB |
-| **GPU A30** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GiB | 3× NVIDIA A30 24 GiB |
-| **GPU MIG** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GiB | 16× A100 sliced (20/10 GiB) |
-| GraceHopper | NVIDIA Grace (aarch64) | 72 | 512 GiB | 1× GH200 480 GB |
-| Xilinx FPGA | 2× AMD EPYC 7443 Zen3 | 48 | 256 GiB | 1× Xilinx U280 |
-| NEC | 2× AMD EPYC 9274F Zen4 | 48 | 512 GiB | 1× NEC Vector Engine |
-| GPU MI200 | AMD EPYC 9254 | 24 | 77 GiB | 2× AMD MI200 |
+| **Standard Compute** | 2× AMD EPYC 7713 Zen3 | **128** | 512 GB | — |
+| **High Memory** | 2× AMD EPYC 7713 Zen3 | **128** | **2048 GB** | — |
+| **GPU A100** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GB | 4× NVIDIA A100 80 GB |
+| **GPU A30** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GB | 3× NVIDIA A30 24 GB |
+| **GPU MIG** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GB | 16× A100 sliced (20/10 GB) |
+| GraceHopper | NVIDIA Grace (aarch64) | 72 | 512 GB | 1× GH200 480 GB |
+| Xilinx FPGA | 2× AMD EPYC 7443 Zen3 | 48 | 256 GB | 1× Xilinx U280 |
+| NEC | 2× AMD EPYC 9274F Zen4 | 48 | 512 GB | 1× NEC Vector Engine |
+| GPU MI200 | AMD EPYC 9254 | 24 | 77 GB | 2× AMD MI200 |
 
 **Totals, as published:** 21,000+ cores, 113+ TB RAM, 290+ GPUs, seven 2 TB
 high-memory nodes.

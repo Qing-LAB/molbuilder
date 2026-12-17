@@ -312,7 +312,7 @@ a reader**, and nothing else.
 |---|---|---|
 | `siesta/input.py` | ✅ | the SIESTA deck's `ChemicalSpeciesLabel`, asked of the one entry — no wrapper: a second name for one answer is how a second rule appears |
 | `transport/transiesta.py::_emit_geometry` | ✅ | every transport rung, **override included** — it takes the config and hands `species_order` to the one entry |
-| `describe.pseudo_species`, `prep`'s pseudopotential copy | ✅ | so the pseudos a description names are listed in deck order |
+| `describe.pseudo_species`, `prep`'s pseudopotential copy | ✅ the default | they copy one file per species, an order nobody sees, so they ask the one entry without the override |
 | PySCF's emitters | — | they write atoms in the structure's own order and declare no species table. Nothing to order |
 | **`Structure.formula`** | ❌ **never** | it is an **identifier**, not chemistry: compared for equality, normalised into a run id (`run-identity.md` § 2.0a) and recorded in `task.json` as a witness. Its own docstring says so. Re-ordering it would change every run id, and the alphabetical order is what makes it a stable key |
 | `chemistry.analyze_structure` | ❌ | its sort exists to make a **pick** deterministic — the first open-d metal decides the detection table's row (`electronic_state.recommend`), and a frozenset's hash order varies per process. Reordering would change which metal decides, for no gain |
@@ -325,8 +325,9 @@ be stable? Then it is not, and forcing the rule on it would be churn.
 **The person may override it.** `species_order` is a catalogue row
 (`engine_key = "(molbuilder: the order of the ChemicalSpeciesLabel block)"`); set, it
 is honoured verbatim, and the rule above is the default beneath it. The
-override is resolved **inside the one entry**, not at each call site, so no
-emitter can honour it alone.
+override is resolved **inside the one entry**: the two deck writers
+(`siesta/input.py`, `transport/transiesta.py`) hand it the person's
+`species_order`, and no emitter orders species itself.
 
 An override that omits a species the structure uses is refused by the one
 entry, naming it, before any deck exists: *"species_order does not list X,

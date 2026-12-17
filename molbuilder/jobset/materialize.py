@@ -863,9 +863,8 @@ def continuation_files(calc, stage_name: str, continue_from: str, *,
             f"{said}: {stage_name!r} declares no "
             f"warm-restart files, so there is nothing to continue.\n"
             f"  A stage whose description says `restart: clean` carries "
-            f"none of the group -- its deck omits MD.UseSaveXV / "
-            f"DM.UseSaveDM / MD.UseSaveCG, so files copied in would sit "
-            f"there unread.  A stage continues when its `restart` is "
+            f"no warm-restart file -- its deck reads none, so files copied "
+            f"in would sit there unread.  A stage continues when its `restart` is "
             f"`continue` in {runfiles.TASK_FILE} at its prep; or start it "
             f"cold.")
     if not any((src / name).is_file() for name in names):

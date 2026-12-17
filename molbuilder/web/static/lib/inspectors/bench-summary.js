@@ -37,7 +37,7 @@
             ? v.toFixed(digits === undefined ? 1 : digits) + unit : null;
     }
 
-    /** "peak 101.2 GiB · cpu 31% · gpu 23% · vram 14.0 GiB · 275 s"
+    /** "peak 101.2 GB · cpu 31% · gpu 23% · vram 14.0 GB · 275 s"
      *
      *  Order is the order a person reads it in: what it needed, what it
      *  used, how long.  A size in the server's words (`metrics_words`, the
@@ -74,7 +74,7 @@
      * never has to work out what the sweep was about.
      *
      * THREE PANELS, ONE X AXIS, because the quantities do not share a
-     * scale: s/iter runs 60-135, memory 7-101 GiB, utilisation 0-100 %.
+     * scale: s/iter runs 60-135, memory 7-101 GB, utilisation 0-100 %.
      * Drawn on one axis the percentages would be a flat line along the
      * bottom.  Stacked and aligned, a person reads DOWN a coordinate --
      * "at G=4 it got faster, used less memory, and the GPU still sat at
@@ -89,7 +89,7 @@
         { title: "s / iter", series: [
             { key: "s_per_iter", name: "s/iter", digits: 1,
               from: (t) => t.s_per_iter } ] },
-        { title: "GiB", series: [
+        { title: "GB", series: [
             { key: "mem_peak_gb", name: "peak RAM", digits: 1,
               from: (t) => (t.metrics || {}).mem_peak_gb },
             { key: "gpu_vram_peak_gb", name: "peak VRAM", digits: 1,
@@ -368,8 +368,8 @@
          * from the monitor's `<label>.util.csv`.  These are the numbers a
          * person writes the RUN script
          * from: how much memory to ask for (peak, not the request), and
-         * whether the accelerator paid for itself.  A 256 G ask that
-         * peaked at 101 G with the GPU at 23% is a different script.
+         * whether the accelerator paid for itself.  A 256 GB ask that
+         * peaked at 101 GB with the GPU at 23% is a different script.
          *
          * B1 holds: every value is the server's, printed, not recomputed.
          * A field the monitor could not collect (no GPU on that shelf) is
@@ -522,7 +522,7 @@
         caption.appendChild(el(
             "div", null,
             "s/iter — lower is better; it is what the verdict ranks on. "
-            + "GiB — the PEAK reached, not what was requested. "
+            + "GB — the PEAK reached, not what was requested. "
             + "% busy — the share of wall time the device had work to do, "
             + "so a low GPU beside a high CPU means the host could not feed "
             + "it, and adding cards will not help."));

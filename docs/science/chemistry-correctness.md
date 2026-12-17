@@ -49,10 +49,11 @@ flowchart TB
 | 4 | Facts, the electronic state, the checks | `chemistry.py` · `electronic_state.py` · `validation/` | § 2a · [`validation.md`](?doc=science/validation.md) |
 | 5 | Engine emission + pre-emit validate | `siesta/input.py` · `pyscf/input.py` · `script_emit.py` | `engines/{siesta,pyscf}.md` |
 
-The user doesn't pick a backend — they choose `--backend auto` (or accept the
-form default) and `builders.backends.dispatch(kind, sequence, *, backend="auto", …)`
+`auto` is the default, on the command line (`--backend`) and in the panel's
+Backend menu: `builders.backends.dispatch(kind, sequence, *, backend="auto", …)`
 runs the cascade **3DNA → AmberTools →
-RDKit** (first-available wins). `available_backends()` reports what's
+RDKit** (first-available wins); a person may name one of the three instead
+(`threedna`, `amber`, `rdkit`). `available_backends()` reports what's
 installed; `auto_backend_name()` reports what `auto` would pick (or
 `None` if nothing is available).
 
@@ -738,8 +739,8 @@ correctly (`tests/test_backends.py`);
 backend doesn't break the cascade (3DNA still wins for DNA when present).
 
 **3.2 At the backend** — each backend strips/re-adds hydrogens consistently with
-the shared `add_hydrogens` (X3DNA's raw output has stylised hydrogens that need
-replacement); AmberTools/tleap runs the methylene-hydrogen fix
+the shared `add_hydrogens` (3DNA's `fiber` writes heavy atoms only; every hydrogen is
+added by `add_hydrogens`); AmberTools/tleap runs the methylene-hydrogen fix
 (`builders.backends._amber._fix_methylene_hydrogens`); RDKit builds the
 polymer from the one-letter sequence (`MolFromSequence`), adds Hs with
 `Chem.AddHs(addResidueInfo=True)`, each in its anchor's residue, embeds a conformer with ETKDGv3, and minimises with **UFF** — MMFF

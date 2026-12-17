@@ -3198,9 +3198,9 @@ def test_a_files_stat_says_its_size_and_the_largest_read_in_words(
     f = picker_root / "P" / "notes.txt"
     f.write_bytes(b"x" * 17_800)
     said = web_client.get("/api/files/stat", query_string={"path": str(f)}).get_json()
-    assert said.get("size_words") == "17.4 KiB", said
+    assert said.get("size_words") == "17.4 KB", said
     assert said.get("read_max_bytes") == 16 * 1024 * 1024, said
-    assert said.get("read_max_words") == "16.0 MiB", said
+    assert said.get("read_max_words") == "16.0 MB", said
 
 
 def test_every_page_header_states_the_rules_its_sentences_compose_from(web_client):

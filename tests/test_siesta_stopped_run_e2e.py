@@ -455,3 +455,23 @@ def test_a_count_siesta_cannot_hold_is_said_written_and_stopped_by_siesta(
     assert (status.detail or "").startswith("stopped before its end: ") and (
         "You can only fix the spin of the system for collinear spin "
         "polarized calculations" in status.detail), status.detail
+
+
+def test_a_stopped_runs_memory_is_said_as_held_before_it_ended(
+        real_h2_stopped):
+    """`execution/job-request.md` § 3.1a: a run that ended without finishing
+    gives no bound, and the stage's need says what it held before it ended,
+    in GB as the scheduler's `G` -- prep's answer, previewed, nothing
+    written.  THE SILENT FAILURE (2.110.2's review, round 2): the words of a
+    run that did not finish spelled by a rule of their own, *0.23G*, beside
+    the finished run's *GB*."""
+    import re
+    from molbuilder import calculation
+    from molbuilder.jobset.model import Resources
+    from molbuilder.jobset.prep import prep_task
+    answer, = prep_task(calculation.open(real_h2_stopped.bundle), "task",
+                        groups=[1], target="this",
+                        allocation=Resources(mpi_np=1), preview=True)
+    line = answer.need.line
+    assert re.search(r"01_coarse/run-0 held \d+\.\d\d GB before it ended",
+                     line), line

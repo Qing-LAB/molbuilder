@@ -29,8 +29,9 @@ def contract_of(deck, *, source: str) -> Optional[Dict[str, Any]]:
 
     Shape (the ``info.calculation`` block):
     ``{"engine", "contract": {catalogue name -> value},
-    "source", "source_sha256", "said"}`` — only fields the deck actually
-    states appear in ``contract``; ``source`` the deck as the caller names
+    "source", "source_sha256", "said"}`` — ``contract`` the fields the deck
+    states, and its electronic state, which SIESTA's defaults answer where the
+    deck is silent (`model/parse.md` § 5b); ``source`` the deck as the caller names
     it, so it names its run (`model/parse.md` § 5b: the run door, by its
     place in the projects tree), ``said`` the record in words
     (:func:`calculation_record_said`).

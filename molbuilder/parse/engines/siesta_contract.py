@@ -38,7 +38,8 @@ _FDF_ATTRIBUTE = {
 
 def contract_fields(deck: Path) -> Optional[Dict[str, Any]]:
     """The settings ``deck`` states, ``{catalogue name: value}`` in the
-    catalogue's units -- only the fields it states -- or ``None`` for a deck
+    catalogue's units -- the fields it states, and its electronic state, which
+    SIESTA's defaults answer where it is silent -- or ``None`` for a deck
     that does not read, or states a unit this build cannot convert: no
     contract rather than a wrong one."""
     from ..fdf import parse_fdf_params, read_deck

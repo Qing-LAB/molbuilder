@@ -527,7 +527,9 @@ def api_transport_record() -> Any:
     pinned (:func:`cited_pair_said`); ``null`` for one structure, before the
     first prep composes the junction and while it does not read.  And
     ``export_doc``, the kind's document of how to read its export
-    (`kind_table`), which the report links.
+    (`kind_table`), which the report links.  And ``junction_path``, the
+    composed junction's whole path, which the report draws (`web/results.md`
+    § 0.3: the page composes no path); ``null`` where the record names none.
 
     Errors: 400 for a path outside the projects tree, or one that is not a
     transport calculation's; 404 for nothing there.
@@ -565,7 +567,9 @@ def api_transport_record() -> Any:
                  else None)
     return jsonify({
         "ok": True, "record": record, "frame_set": frame_set,
-        "export_doc": kind(calc.task.calculation).export_doc})
+        "export_doc": kind(calc.task.calculation).export_doc,
+        "junction_path": (str(recorded.path) if recorded is not None
+                          else None)})
 
 
 def _transport_calc(raw: str):

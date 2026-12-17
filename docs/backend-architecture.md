@@ -30,12 +30,9 @@ intro and cites this doc); [`README.md`](?doc=README.md) — the doc index.
 
 The backend is organised on **two orthogonal axes**, and both matter:
 
-- **Layer** (reviewed): *import direction.* L1 core types import nothing above
-  them; L2 domain verbs may import L1; L3 surfaces (`cli` / `web`) may import
-  both. This is the invariant that stops the registry/abstraction tangle from
-  growing back — review keeps it (`process/code-audit.md` § 1c (e)) against the
-  index [`architecture.md`](?doc=architecture.md) § 3 holds; this is the axis it
-  indexes.
+- **Layer** (reviewed): *import direction* — the rule, the L1 index it is
+  reviewed against and each indexed module's role and doors are
+  [`architecture.md`](?doc=architecture.md) § 3's.
 - **Concern** (this doc): *functional responsibility.* Every L2 verb belongs to
   exactly one of four concerns. The concern is **not** enforced by a test — it
   is a design intent this document records so new code lands in the right
@@ -68,19 +65,8 @@ its serialization — in memory (the dataclasses), on the wire (`to_dict`, and
 disk (the codecs). No domain logic: a data module never validates chemistry,
 builds geometry, or runs a job.
 
-| Module | L | Role | Public entry points |
-|---|---|---|---|
-| `structure.py` | L1 | the **one** structure codec + key-namer (coords + metadata) | `Structure`; `to_dict` / `from_dict` / `to_wire`; `from_xyz` / `to_xyz` / `from_pdb`; `resolve_cell` — full codec in [`model/structure.md`](?doc=model/structure.md) |
-| `frame.py` | L1 | `Frame` per-step physics | `Frame` |
-| `selection.py` | L1 | atom-selection rule algebra (duck-typed on `struct`) | `Rule`, `evaluate`, `to_json` / `from_json` |
-| `config/` | L1 | the engine-knob **dataclasses** (the lingua franca): a field's name, type and validators — its default and every other fact the catalogue's (`engines/template.md` § 2.1a) | `SiestaConfig`, `PySCFConfig` (the two engine configs; `config/stages.py` the stage strategies both share) |
-| `trajectory_log/` | L1 | the molwatch progress-log format, its vocabulary + writer | `format`, `keys`, `emitter` |
-| `persist.py` | L1 | the **reading framework** — every file read by key, its version a note — and atomic JSON IO | `Family`, `KeyChange`, `Retired`, `by_key`, `read_record`, `check_keys`, `said`/`notes`, `acting`/`reading`, `file_label`, `ActingRefused`, `write_json` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
-| `parse/` | L2 | the single **read-side** stack: File → typed `ParseResult`; a folder is the run door's (`runs.folder_answer`, `model/parse.md` § 5) | `parse.{detect,parse}`; `parse.dirs.job.run_status` — see [`model/parse.md`](?doc=model/parse.md) |
-| `sidecars/` | L2 | write-side `.molstruct` / `.spectra` JSON | `molstruct.{to_dict,dumps,load,apply_to_structure}` |
-| `workingcopy_structure.py` | L2 | the paired `.xyz`+`.molstruct.json` file door — one generator, one adapter per destination | `StructureCodec.{pair,files,write,load}` — see [`model/structure.md`](?doc=model/structure.md) § 2.4 |
-| `script_emit.py` | L2 | write-side of the generated-script reserved blocks, and the deck conductor every engine's deck goes through | `DeckSpec`, `render_deck`, `prepare_deck`, `write_script`; `emit_*` |
-| `projects.py` | L2 | filesystem layout / naming authority | `validate_name`, `projects_root`, `project_dir`, `list_structures` |
+**Its modules**: `structure.py` · `frame.py` · `selection.py` · `config/` · `trajectory_log/` · `persist.py` · `parse/` · `sidecars/` · `workingcopy_structure.py` · `script_emit.py` · `projects.py` — each one's role and doors in
+[`architecture.md`](?doc=architecture.md) § 3.
 
 **Assessment: clean.** No data module imports execution, validation, or
 construction code; every dependency points *down* to the L1
@@ -105,14 +91,9 @@ included.
 persists to a project file (the codec does that) and never runs the formal
 validation pass (that gate is at generation time).
 
-| Module | L | Role | Yields |
-|---|---|---|---|
-| `peptide.py` | L2 | peptide builder | `Structure` |
-| `nucleic.py` | L2 | DNA / RNA builders (dispatch to backends) | `Structure` |
-| `builders/backends/` | L2 | per-tool backends: `_rdkit` / `_amber` / `_threedna` | `Structure` (or `BackendUnavailable`) |
-| `smiles.py` | L2 | SMILES → `Structure` (RDKit + OpenBabel fallback) | `Structure` |
-| `pubchem.py` | L2 | name → SMILES → `Structure` | `Structure` |
-| `modify.py` | L2 | atom-level edits (`delete_atoms` / `add_atom` / `orient_along_axis` / …) | `Structure` |
+**Its modules**: `peptide.py` · `nucleic.py` · `builders/backends/` · `smiles.py` · `pubchem.py` · `modify.py` — each yields a `Structure`
+(a backend that cannot run, `BackendUnavailable`); each one's role and
+doors in [`architecture.md`](?doc=architecture.md) § 3.
 
 The construction surfaces are in [`engines/builders.md`](?doc=engines/builders.md).
 
@@ -188,17 +169,19 @@ The design intent ([`execution/job-system.md`](?doc=execution/job-system.md)):
 **everything after the *producer* is engine-agnostic** — the core never parses a
 `.fdf`, and sees only opaque script filenames.
 
-| Module | L | Role | Engine knowledge? |
-|---|---|---|---|
-| `jobset/` (`model` / `materialize` / `prep` / `plan` / `submit` / `summarize` / `agreement` / `ledger` / `_cli`) | L2 | engine-agnostic staged-execution core | **none** (correct) |
-| `jobset/runstatus.py` | L2 | per-stage status (writing a run's ending, once, when it finds it) + warm-file inventory | none — derives from the engines' `warm-files.toml` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
-| `bench/` | L2 | the benchmark's result reader (`result.py`); `prep bench` is the producer ([`execution/architecture.md`](?doc=execution/architecture.md) § 0) | none of its own — the result reader reads a run through `parse/` |
-| `runwrap.py` | L2 | the `.run.sh` / `.sbatch` launcher emitter | none of its own — every block is the engine record's (`engine_table`) |
-| `runtime_config.py` | L2 | `molbuilder.json` reader — one registry row per section (`configuration.md` § 4) | — (see W3) |
-| `diagnostics.py` | L2 | host capability snapshot + env-for-category routing | env-category tables (config, fine) |
-| `envs/` | L2 | conda-env dispatch + doctor / validate / install toolkit | — (clean) |
-| `checkpoint.py` | L2 | git-backed run-dir snapshot/restore + binary archiving | engine glob tables, *parameterized* (fine) |
-| `monitor.py` | L2 | shipped standalone job-status tailer | siesta `.out` markers (by design — bare-env) |
+| Module | Engine knowledge? |
+|---|---|
+| `jobset/` (`model` / `materialize` / `prep` / `plan` / `submit` / `summarize` / `agreement` / `ledger` / `_cli`) | **none** (correct) |
+| `jobset/runstatus.py` | none — derives from the engines' `warm-files.toml` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
+| `bench/` | none of its own — its result reader, `bench/result.py`, reads a run through `parse/` |
+| `runwrap.py` | none of its own — every block is the engine record's (`engine_table`) |
+| `runtime_config.py` | — (see W3) |
+| `diagnostics.py` | env-category tables (config, fine) |
+| `envs/` | — (clean) |
+| `checkpoint.py` | engine glob tables, *parameterized* (fine) |
+| `monitor.py` | siesta `.out` markers (by design — bare-env) |
+
+Each one's role and doors: [`architecture.md`](?doc=architecture.md) § 3.
 
 **Assessment: the core is exemplary; the edges couple to a specific engine.**
 The `jobset/` core is a model of the separation — pure engine-agnostic verbs, no

@@ -125,8 +125,9 @@ export function clone(v) {
  * `boxKeys`.  EVERY OTHER KEY of the structure's metadata -- today its order
  * record, `atom_order` (`model/overview.md` § 2.2a) -- rides whole in
  * `otherMetadata`, carried and never opened, so a key the server adds
- * reaches every road with no edit here.  The one list both translators
- * read. */
+ * reaches every road with no edit here.  The inbound translator reads it;
+ * the outbound one writes `otherMetadata` back whole beside the keys it
+ * unfolds. */
 const shapedMetadataKeys = (boxKeys) =>
     ["regions", "annotations", "customized", ...boxKeys];
 

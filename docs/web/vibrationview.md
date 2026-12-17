@@ -142,13 +142,12 @@ URL.
 - **Every internal file is underscore-prefixed** — `_maths.js`, `_export.js`. An
   import of `_maths.js` reads as a violation where it is written; an import of
   `maths.js` reads as ordinary code. The door is the one file without the mark.
+- **Nothing in the app outside the package names any path inside it but
+  `index.js`** —
+  review guards it, as every sealed viewer's boundary
+  ([`overview.md`](?doc=web/overview.md) § 1.1).
 - **The module links its own stylesheet** (§ 13). No template names it, so no page
   can forget it and no page has to know it exists.
-- **Review guards the boundary** — nothing outside the package may name any path
-  inside it but `index.js`. A test that read the source for it would measure
-  spelling, not behaviour, so it is review's
-  ([`process/code-audit.md`](?doc=process/code-audit.md) § 1c,
-  [`process/testing.md`](?doc=process/testing.md) § 3a).
 
 **Nothing it needs comes from an app global, and nothing a viewer holds is
 published to one.** It does not read `window.molbuilder` and it does not write to
@@ -404,20 +403,8 @@ knowledge about a graphics library — it is knowledge about GIFs.
 const vib = await mount(hostEl, { amplitude: 0.15, fps: 30, showLabel: true });
 ```
 
-**`mount` is asynchronous and always resolves.** The handle it returns is live: the
-surface is built, and every door works from the first call. There is no readiness
-callback and no readiness flag — a viewer that is not ready yet is a state a
-caller can get wrong, so it is not offered.
-
-**Failure is a handle, never a rejection and never `null`:**
-
-```js
-{ ok: false, error: "…", dispose() {} }
-```
-
-so a caller branches on `ok` and can call `dispose()` unconditionally. A live
-handle carries `ok: true`. This is the same mount contract MolView uses, for the
-same reason: teardown must never have to ask whether setup worked.
+**`mount` answers as every sealed viewer's does** ([`overview.md`](?doc=web/overview.md)
+§ 1.1).
 
 `dispose()` stops the clock, gives the drawing surface back to the sealed layer
 with everything drawn removed (§ 9.3a), and leaves the host element empty.
@@ -883,8 +870,7 @@ reports it as a bug.
 | `"transparent"` | alpha, so the molecule drops onto any slide or page |
 
 There is no background control **on screen** — the module has no menu (§ 5.4), and
-its ground is the stylesheet's one dark ground, the same in the app's light and
-dark themes. The choice
+its ground is the stylesheet's one dark ground. The choice
 appears at export, which is the only place it changes an outcome.
 
 **Transparency and format interact, and only one pairing is clean.** A transparent
@@ -1088,8 +1074,7 @@ inside it is the module's. A host stylesheet that knew how the canvas positions
 itself would be the seal leaking into another language.
 
 **The on-screen background lives here and only here** — declared in this
-stylesheet, read by the sealed layer when a viewer is mounted, and the same in the
-app's light and dark themes. There is no background setting on the handle and no
+stylesheet and read by the sealed layer when a viewer is mounted. There is no background setting on the handle and no
 picker in the viewer, because there is no menu to put one in (§ 5.4). The one place a background
 is chosen rather than inherited is an export (§ 12.1), and that choice lasts as
 long as the capture does.
@@ -1098,14 +1083,8 @@ long as the capture does.
 
 ## 14. How the tests are designed
 
-**Every test is derived from this document, never from the source.** A test that
-reads the implementation to build its assertion can only confirm that the code
-still says what it said — it passes for a surface that has drifted from this
-document and fails for a rename that changed nothing.
-
-A stand-in takes the place of a level, so it must obey **that level's rules from
-this document**. A stand-in for the sealed layer that answers a question the
-sealed layer refuses to answer describes something this design forbids.
+**How the tests are designed is the sealed viewers' rule**
+([`overview.md`](?doc=web/overview.md) § 1.1), applied below.
 
 No test reads the source. A **structural invariant** — "this module names no
 physical constant", "nothing above the seal names a colour for a held-still atom,
@@ -1121,8 +1100,6 @@ the package" — is review's ([`process/code-audit.md`](?doc=process/code-audit.
 | **End to end** | a real page | § 1, § 12 | clicking a mode makes it move; exporting produces a file that plays |
 
 ### What each rule obliges a test to show
-
-**A rule with no row here is a rule nothing guards.**
 
 | The rule | A test must show |
 |---|---|

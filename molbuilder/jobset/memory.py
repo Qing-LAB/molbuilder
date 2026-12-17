@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
 
 from ..monitor_log import PEAK_KERNEL, PEAK_SAMPLED
+from ..units import UNIT_ON_A_PAGE
 
 #: The record's paths the door reads of a run -- its peak and where the peak
 #: was read, the ranks and threads its wrapper launched, the node it ran on
@@ -43,6 +44,10 @@ FIELDS = ("computation.memory.mem_peak_gb", "computation.memory.mem_peak_from",
 #: under a scheduler the kernel's counter is the job's, since the job began.
 _FROM_WORDS = {PEAK_KERNEL: "the kernel's counter, the job's",
                PEAK_SAMPLED: "the largest sample"}
+
+
+#: A memory figure's unit, as a page shows it (`units.UNIT_ON_A_PAGE`).
+_GB = " " + UNIT_ON_A_PAGE["GB"]
 
 
 @dataclass(frozen=True)
@@ -78,7 +83,7 @@ class Held:
         return self.gb * max(1.0, ranks / self.ranks)
 
     def words(self) -> str:
-        """``held 12.31G at 16 ranks × 1 thread, 05_transmission/run-0 on
+        """``held 12.31 GB at 16 ranks × 1 thread, 05_transmission/run-0 on
         qlabsrv (the largest sample; finished)``."""
         at = (f" at {self.ranks} rank{'s' if self.ranks != 1 else ''}"
               if self.ranks else "")
@@ -88,7 +93,7 @@ class Held:
         how = "; ".join(w for w in (_FROM_WORDS.get(self.read_from or "",
                                                     self.read_from),
                                     self.how_it_stands()) if w)
-        return f"held {self.gb:.2f}G{at}, {self.run}{where} ({how})"
+        return f"held {self.gb:.2f}{_GB}{at}, {self.run}{where} ({how})"
 
     def how_it_stands(self) -> str:
         if self.finished:
@@ -100,11 +105,11 @@ class Held:
         holds so far; one that ended otherwise held it before it ended."""
         from ..parse.dirs.job import LIVE_STATES
         if self.state in LIVE_STATES:
-            return (f"{self.run} holds {self.gb:.2f}G so far "
+            return (f"{self.run} holds {self.gb:.2f}{_GB} so far "
                     f"({self.how_it_stands()})")
         if self.state == "unreadable":
-            return f"{self.run} held {self.gb:.2f}G ({self.how_it_stands()})"
-        return (f"{self.run} held {self.gb:.2f}G before it ended "
+            return f"{self.run} held {self.gb:.2f}{_GB} ({self.how_it_stands()})"
+        return (f"{self.run} held {self.gb:.2f}{_GB} before it ended "
                 f"({self.how_it_stands()})")
 
 
@@ -152,7 +157,7 @@ class Need:
             # run's true peak (`execution/job-request.md` § 3.1a).
             bound = ("at most" if self.held.read_from == PEAK_KERNEL
                      else "about")
-            said = f"{bound} {_up(self.gb)}G{at} -- {self.held.words()}"
+            said = f"{bound} {_up(self.gb)}{_GB}{at} -- {self.held.words()}"
         if self.of_job and (self.held is not None or self.unread):
             said = f"{self.stage}: {said}"
         if self.unfinished is not None:

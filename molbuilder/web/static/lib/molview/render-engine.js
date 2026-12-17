@@ -524,9 +524,9 @@ export function createRenderEngine(embed) {
     function applyScene() {
         const sw = switches();
         const scene = sceneNow();
-        // Geometry travels unconditionally; the switch carries only a boolean
-        // (§ 10.3). So the box is handed down whenever it changes and the
-        // SWITCH decides whether it is drawn — which is why turning the cell on
+        // The box is worked out from the structure whether the cell is shown
+        // or hidden (§ 10.3); the SWITCH decides only whether the drawing
+        // command is handed it — which is why turning the cell on
         // after a hidden load draws it at the structure's corner and not at the
         // world origin.
         embed.setCell(sw.showCell ? scene.cellBox : null);

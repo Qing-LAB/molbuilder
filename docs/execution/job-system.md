@@ -1346,7 +1346,7 @@ its copy of the machine's record. **In the order the plan holds them**: each
 member's files — a run of points' walk header in its stage's `launch/`, a
 benchmark's shelves' headers in its own, among them — then its pipeline log,
 then its row in `job-set.json`, the moment that stage is prepared
-(`prep.prep_jobset`); then each group's header and a sequence's, in the
+(`prep._plan_calculation`); then each group's header and a sequence's, in the
 calculation's `launch/` folder; then the runs a reused calculation copies in;
 then `job-set.json` merged with the plan's numbers (§ 3), `prepared-with.json`, and
 `STAGE-PLAN.md` last (`prep._prep_groups`; `planned.Plan.carry_out` writes in
@@ -1797,7 +1797,7 @@ keeps beside a run's own files stays until `jobset scratch --empty`.
 - **`--empty` removes the free files** after one question naming how many and
   how much, *remove them? [y/N]*; `--yes` answers it. With nobody to ask
   nothing is removed and the verb refuses. With none free it says *nothing to
-  remove.*; after removing, *removed N file(s), X GiB.* The question, its
+  remove.*; after removing, *removed N file(s), X GB.* The question, its
   answer and what was removed are written to the ledger. Nothing but what the
   vocabularies name scratch is ever touched.
 
@@ -1839,7 +1839,7 @@ it takes is copied when the run it comes from exists.
 | what they are | one calculation tuned several ways — an optimization's `coarse → medium → tight` | different jobs, each using another's output — transport's seed and leads → device → transmission |
 | the stages | named by you, as many as you like ([`engines/stages.md`](?doc=engines/stages.md) § 2) | the kind's own, each by its role ([`engines/template.md`](?doc=engines/template.md) § 6.4) |
 | what a stage starts from | **the stage before it**: its newest run's geometry, density and — for the same optimiser — history. The first stage, and a stage whose `restart` is `clean`, start from the calculation's structure | **the kind's inputs** (below) |
-| when what it builds on has not finished | prepared all the same; its launch refuses before anything is sent, names what to do, and offers the choice of `--from` or `--cold` — a launch says these for one stage, so a member of a group of several is told to give it a group of its own. A run that finished without converging is taken, with a warning | its launch refuses before anything is sent, naming the stage to run first |
+| when what it builds on has not finished | prepared all the same; its launch refuses before anything is sent, names what to do, and offers the choice of `--from` or `--cold` — a launch says these for one stage, so a member of a group of several is told to give it a group of its own. A run that finished without converging is taken; the launch says what it converged (*geometry NO*) | its launch refuses before anything is sent, naming the stage to run first |
 | another source | any run by `--from`, none by `--cold`, at the launch | none — see below |
 
 **A linked kind's inputs**, by kind:
@@ -1892,7 +1892,8 @@ its output says the engine stopped
 - **The launch reads that run before sending anything.** One still running,
   stopped without its conclusion marker, or failed is refused in the run
   door's words, naming what to do (R-L11). One that finished without
-  converging is taken, with a warning.
+  converging is taken, and the launch says what it converged, in the status
+  column's words (*geometry NO*).
 - **A transport rung's gather keeps a second check**: the upstream run ran the
   same engine input as the deck prep wrote for that rung, comments and
   molbuilder's records aside
@@ -2422,7 +2423,7 @@ group's launch (a `WalkCommand`). **It runs molbuilder in molbuilder's own
 environment, entered as every job enters its environment**
 (`runwrap.env_bootstrap`; [`running-a-job.md`](?doc=execution/running-a-job.md)
 § 2.2a): before its first step it runs the preamble of the machine record the
-calculation was prepared with — every path it sources checked first, a line
+calculation was prepared with — every path a line of it sources on its own checked first, a line
 that fails stopping the walk — and that record's activation of `molbuilder`.
 molbuilder's python is then the environment's own, `$_mb_py`; a walk whose
 activation did not give it — `CONDA_PREFIX` not naming `molbuilder`, or no

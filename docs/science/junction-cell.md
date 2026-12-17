@@ -489,8 +489,8 @@ lead (`ElectrodeModel.said`) and in the composition's record.
 > So a 4-layer lead is not bulk, and it composes. One rule,
 > `wizard.seam_finding`, runs `cell.classify_seam` on every lead and words the
 > verdict — with the layer count named as the cause — as a finding:
-> information where the seam continues, a warning where it does not or a
-> block thinner than one period cannot say. `extract_electrode_model` keeps
+> information where the seam continues, a warning where it does not, or where a
+> block of fewer than three layers cannot say. `extract_electrode_model` keeps
 > it in `ElectrodeModel.notes`, which `/api/transport/describe_attempt`
 > prefixes with the block name and draws on the card at its weight; the lead
 > rung's settings gate asks the same rule at every prep, which prints it and

@@ -2958,7 +2958,7 @@ label = "Keep the electrodes' Green's functions as files"
 tier = "advanced"
 help = """
 Whether TranSIESTA writes each lead's surface Green's function to a file before its first SCF iteration and reads it back at every iteration (true, TranSIESTA's own default), or keeps the self-energies in memory and recomputes them at every iteration (false).
-The files are large -- 16 bytes per lead orbital squared, per k-point, per energy point: 49 GiB a lead on the Au-BDT-Au junction -- and live in the run's tsgf/ folder, one voltage's pair at a time.  False costs the recursion's time at every iteration and keeps the folder empty.
+The files are large -- 16 bytes per lead orbital squared, per k-point, per energy point: 49 GB a lead on the Au-BDT-Au junction -- and live in the run's tsgf/ folder, one voltage's pair at a time.  False costs the recursion's time at every iteration and keeps the folder empty.
 """
 
 [item.ts_scf_dq_converge]
@@ -3188,7 +3188,7 @@ label = "Optical resolution"
 tier = "advanced"
 help = """
 THE RUN'S RESOLUTION, not the width you will read the spectrum at.  SIESTA spreads every transition as a Gaussian of this width, on an energy grid a tenth of it, and writes only the spread spectrum (<label>.EPSIMG).  The width a person reads the Raman strength at -- 0.1 eV, 0.5 eV -- is applied when the result is read -- in the bar above the Results tab's spectrum, or by a script -- by spreading SIESTA's spectrum with one more Gaussian: two Gaussians compose into one, so it is the spectrum SIESTA would have written at that width, but for the few widths nearest the ends of its energy grid.  This number only sets the finest width you can ask for later, and the size of the file.
-0.027 eV gives 7,408 energies up to the 20 eV cutoff (Optical spectrum cutoff): 383.4 KiB of text per optical call, 45.3 MiB over a junction's 121 calls.  Halving it doubles both.
+0.027 eV gives 7,408 energies up to the 20 eV cutoff (Optical spectrum cutoff): 383.4 KB of text per optical call, 45.3 MB over a junction's 121 calls.  Halving it doubles both.
 """
 
 [item.optical_energy_max]

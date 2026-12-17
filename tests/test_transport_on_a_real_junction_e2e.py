@@ -2481,7 +2481,7 @@ def test_the_leads_greens_functions_are_the_rounds_one_pair(junction):
     import re
     assert line.startswith("tsgf/: one pair at a time, about ") and \
         f"({n_orb} orbitals × " in line and re.search(
-            r"about [0-9.]+ (B|KiB|MiB|GiB) a lead at 0 V", line), line
+            r"about [0-9.]+ (B|KB|MB|GB|TB) a lead at 0 V", line), line
 
 
 def test_a_leads_used_atoms_is_a_setting_the_engine_read(junction):
@@ -3220,11 +3220,13 @@ def test_the_data_file_holds_every_point_beside_its_frames_definition(
     for a in range(cited.n_atoms):
         want = next((n for n, m in regions.items() if a in m), "")
         assert J["atom_region"][a] == want, a
-    # EVERY LABEL, in the structure whole -- never a second encoding.
+    # EVERY LABEL, in the structure whole -- never a second encoding; as a
+    # result file embeds a structure, the view's own mark left out
+    # (`model/structure.md` § 2.2: `to_dict(view=False)`).
     from molbuilder.ncdata import json_attr, unjson_attr
     stated = G["structure"]["attrs"]["structure_json"]
-    assert stated == unjson_attr(json_attr(composed.to_dict())), (
-        "the structure is not the junction")
+    assert stated == unjson_attr(json_attr(composed.to_dict(view=False))), (
+        "the structure is not the junction as a result file states one")
     assert [a for a, h in enumerate(J["held"]) if h == 1] == sorted(
         composed.label(FROZEN_LABEL) or ()), J["held"]
     # EACH VALUE PLACED BY ITS OWN POINT, as the record states it: the
@@ -6980,3 +6982,25 @@ def test_extending_what_an_older_molbuilder_finished_names_no_scratch_folder(
     said = json.loads(r.headers.get("X-Molbuilder-Said") or "[]")
     assert [n for n in said if template.name in n and "template@2" in n], said
     assert not [n for n in said if ".molbuilder-plan-" in n], said
+
+
+def test_the_report_is_handed_its_junction_by_its_whole_path(junction,
+                                                             monkeypatch):
+    """`web/results.md` § 0.3: the page shows what it is sent and composes
+    no path.  The Results tab's record answer names the composed junction
+    the report draws by its whole path, beside the record
+    (`/api/transport/record`, ``junction_path``), so the report opens it as
+    sent.  THE SILENT FAILURE (the F12 review, J2-U1): the page joining the
+    report's folder and the record's bare file name itself -- the one path
+    the page composed."""
+    from conftest import point_the_one_door_at
+    from support.road import served
+    from molbuilder.runfiles import JUNCTION_FILE
+    point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
+    got = served().get("/api/transport/record?path="
+                       f"{junction.from_pair.bundle}").get_json()
+    path = got.get("junction_path")
+    assert path is not None and Path(path).is_absolute(), sorted(got)
+    assert Path(path).resolve() == (
+        junction.from_pair.bundle / JUNCTION_FILE).resolve(), path
+    assert Path(path).is_file(), path

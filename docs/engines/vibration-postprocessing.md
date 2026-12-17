@@ -1158,11 +1158,11 @@ export writes too:
 
 ```console
 $ molbuilder jobset export --bundle P/spectrum/CO2 --format netcdf --to exports --laser-nm 633 --activity-share 1e-4
-wrote …/exports/CO2.vibration-netcdf (1.2 MiB, 3 files)
+wrote …/exports/CO2.vibration-netcdf (1.2 MB, 3 files)
 note: read CO2/01_freq/run-0, the newest run of CO2's first stage
 note: no CO2.steps.nc: it is made from the runs' own output files, and none of CO2's runs has one with a step in it
 $ molbuilder jobset export --bundle mine/spectrum/CO2 --format netcdf --to exports-mine --laser-nm 633
-wrote …/exports-mine/CO2.vibration-netcdf (1.4 MiB, 4 files)
+wrote …/exports-mine/CO2.vibration-netcdf (1.4 MB, 4 files)
 note: read CO2/01_freq/run-0, the newest run of CO2's first stage
 ```
 

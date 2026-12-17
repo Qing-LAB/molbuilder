@@ -108,7 +108,7 @@ def test_t3_protonate_noop_on_peptide():
 
 
 def test_s6_web_app_caps_upload_size(web_client):
-    """The unified Flask app caps uploads at 50 MiB.
+    """The unified Flask app caps uploads at 50 MB.
 
     Flask's MAX_CONTENT_LENGTH is a single global setting, sized so
     realistic SIESTA / PySCF logs can be uploaded; /api/build/load rejects
@@ -117,8 +117,8 @@ def test_s6_web_app_caps_upload_size(web_client):
     """
     app_cfg = web_client.application.config
     assert app_cfg.get("MAX_CONTENT_LENGTH") == 50 * 1024 * 1024
-    big = "x" * (51 * 1024 * 1024)   # 51 MiB > the 50 MiB cap
+    big = "x" * (51 * 1024 * 1024)   # 51 MB > the 50 MB cap
     r = web_client.post("/api/build/load",
                         json={"text": big, "filename": "big.xyz"})
     assert r.status_code == 413
-    assert "the 50.0 MiB cap" in r.get_json()["error"], r.get_json()
+    assert "the 50.0 MB cap" in r.get_json()["error"], r.get_json()

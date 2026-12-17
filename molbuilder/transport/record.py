@@ -1396,8 +1396,9 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
         # EVERY RUNG'S E_F, said in its frame (`fermi_frames`).
         "fermi_frames": fermi_frames(stages),
         # THE COMPOSED JUNCTION the device was built from, by its catalogue
-        # name (`runfiles.JUNCTION_FILE`) -- what the report draws; ``None``
-        # until a prep has composed it.
+        # name (`runfiles.JUNCTION_FILE`); ``None`` until a prep has composed
+        # it.  The report draws it by its whole path, which the record route
+        # answers beside the record (`compose.RecordedJunction.path`).
         "junction_file": JUNCTION_FILE if recorded is not None else None,
         # ...OR WHY IT DOES NOT READ, in its reader's words, where the
         # report would draw it; ``None`` when it reads or none is composed.

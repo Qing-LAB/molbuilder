@@ -400,8 +400,10 @@ two (`channels.txt`, § 3.5).
   host's (§ 3.2b) — the shim needs it before any Python exists, so it lives
   where the shim can read it. `--python` / `MOLBUILDER_PYTHON` overrides it
   for both readers.
-* **A line neither reader understands is refused**, naming the file — by the
-  shim before it creates anything, by `recipes.py` at import.
+* **A line of a kind neither reader knows is refused**, naming the file — by
+  the shim before it creates anything, by `recipes.py` at import; `recipes.py`
+  also refuses a line whose words do not fit its kind (a `pip` line with no
+  reason), naming the line.
 
 *(User: "both bash and recipes.py can read one ... well formatted file that
 has one ... list" — no second copy is kept equal by a test.)*
@@ -830,7 +832,7 @@ an env the recipe calls usable without it.
 `doctor` also runs the recipe's **verify** step, and it runs the same step the
 installer does — built by `verify_step_for`, dispatched by `run_step`, judged by
 `accepts`. That is the only way the health report can agree with what `install`
-just said. It trims its excerpt tighter (2 KiB against the installer's 4) because
+just said. It trims its excerpt tighter (2 KB against the installer's 4) because
 it prints one block per env, six at most; that is a display choice,
 not a second rule.
 

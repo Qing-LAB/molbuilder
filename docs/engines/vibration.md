@@ -1759,8 +1759,9 @@ result records `pressure_atm: null`, on both engines. The file's `note` says
 this beside the numbers, on both engines and in both regimes: what they are
 good for and where they stop — the entropy's caveat in one wording,
 `normal_modes.LOW_MODES_CAVEAT` — and, for a vibrational-only answer, why it
-is one — atoms held, or a free molecule whose full RRHO PySCF could not
-give.
+is one — on SIESTA, that its route hands in the force constants alone and
+carries no electronic energy; on PySCF, atoms held, or a free molecule whose
+full RRHO PySCF could not give.
 **Near 0 K** every sum is the zero-point energy: the thermal energy and the
 entropy go to zero and the ZPE does not, which is what `vibrational_thermo`
 returns at $T \le 0$; the item itself starts at 1 K, because the free
@@ -3954,7 +3955,7 @@ variable and attribute it holds is § 9.3 there.
   the leads' Fermi level ([`model/datafiles.md`](?doc=model/datafiles.md)
   § 2a). Its length is set by the run's resolution (part 9).
 - **The disk it costs**, the person's to own: at the default resolution and
-  cutoff each `.EPSIMG` is about 383.4 KiB of text (part 9), 45.3 MiB for a
+  cutoff each `.EPSIMG` is about 383.4 KB of text (part 9), 45.3 MB for a
   junction's 121 frames, carried with every done call and saved by every checkpoint.
   `.contrib.EPSIMG` — each pair of electronic states' share at each energy
   (SIESTA's `Src/optical.F`) — is SIESTA's scratch (`[optical]`'s
@@ -4010,7 +4011,7 @@ written (§ 7, I21):
   it, and writes only the spread spectrum (`Src/optical.F`). The width a
   person reads is applied when the result is presented, never narrower than
   this (part 10). At the defaults: 7,408 photon energies up to the cutoff,
-  about 383.4 KiB of `.EPSIMG` text a call, and 57.9 KiB in the data file per
+  about 383.4 KB of `.EPSIMG` text a call, and 57.9 KB in the data file per
   spin channel. It shares the cutoff's unit, so the count line divides one by
   the other (`siesta.vibration_phases.run_size_words`).
 - **Optical spectrum cutoff**, `optical_energy_max` —
@@ -4181,7 +4182,7 @@ prep prints:
 
 ```text
   one job walking its calls -- 2 prepared, the rest planned by the job (one time limit for the whole run)
-  the run: relax up to 100 geometry steps · fc 13 SCFs (1 + 6 × 2 free atoms) · optical 9 calls (1 + 2 × 4 modes, each mode's two pushed by half of each mode's zero-point amplitude), each .EPSIMG about 383.4 KiB (7,408 photon energies, one spin channel; 188.1 KiB more with two)
+  the run: relax up to 100 geometry steps · fc 13 SCFs (1 + 6 × 2 free atoms) · optical 9 calls (1 + 2 × 4 modes, each mode's two pushed by half of each mode's zero-point amplitude), each .EPSIMG about 383.4 KB (7,408 photon energies, one spin channel; 188.1 KB more with two)
 ```
 
 - **2 prepared**: the `relax` and `fc` calls, opened by prep; the optical
@@ -8155,8 +8156,9 @@ list maps the rest.
 - **`tests/spectra/test_activity.py` · `test_motion_share.py` ·
   `test_selection.py` · `test_methods.py` · `test_config.py` ·
   `test_blueprint.py`**:
-  - the derived classes; the element shares; the selector's four rules —
-    the one the script imports — and the order of the optical calls
+  - the derived classes; the element shares; the selector's rules — `skip`
+    none, `all` every mode inside the window (`range` the same arm), an explicit
+    list ignoring it — the one the script imports — and the order of the optical calls
     (`read_order`, `next_optical`, § 5.12); the prose, its citations and the
     provenance rows of § 6.4; the run's Raman sentence for each step; the
     defaults; the page and the load's refusals;

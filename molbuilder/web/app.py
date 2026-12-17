@@ -795,8 +795,10 @@ def create_app(*, config=None) -> Flask:
 
         A separate, always-present read so the page can decide whether to draw
         the button.  Answering "no" is not a refusal -- it is the honest state
-        of a server started without a supervisor, or of a caller who has not
-        signed in (or whom a narrowing `admin` section leaves out).
+        of a server started without a supervisor, or of a signed-in caller
+        whom a narrowing `admin` section leaves out.  With sign-in configured,
+        a caller with no session gets the sign-in gate's 401 first, as at
+        every route the gate guards (it leaves a few public: `auth.py`).
         """
         return jsonify({
             "ok": True,

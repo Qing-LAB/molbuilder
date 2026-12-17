@@ -873,7 +873,7 @@ pair loses none of them.
 
 **`from_xyz` requirements:** a document ASE's extended-XYZ reader reads; one
 it cannot read → `ValueError` carrying ASE's own diagnosis (*could not read
-XYZ: …*), an empty one *XYZ is empty: …*; a frame whose atom count, species
+XYZ: …*), an empty one *XYZ holds no frames*; a frame whose atom count, species
 or order differs from frame 0's → `ValueError` naming that frame.
 
 **A document of several frames is read whole, as one frame set** (§ 2.2e),

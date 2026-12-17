@@ -282,11 +282,11 @@ y = { name = "scf_iteration_time_s", kind = "derived", units = "s", long_name = 
 
 [tags.mem_peak_gb]
 x = "bench_setting"
-y = { name = "memory_peak_gib", kind = "raw", units = "GiB", long_name = "the memory peak", definition = "the trial's memory peak (its record's mem_peak_gb, 2^30 bytes despite the name)", source = "the trial's utilisation log" }
+y = { name = "memory_peak_gb", kind = "raw", units = "GB", long_name = "the memory peak", definition = "the trial's memory peak (its record's mem_peak_gb)", source = "the trial's utilisation log" }
 
 [tags.gpu_vram_peak_gb]
 x = "bench_setting"
-y = { name = "gpu_memory_peak_gib", kind = "raw", units = "GiB", long_name = "the GPU memory peak", definition = "the trial's GPU memory peak (its record's gpu_vram_peak_gb, 2^30 bytes despite the name)", source = "the trial's utilisation log" }
+y = { name = "gpu_memory_peak_gb", kind = "raw", units = "GB", long_name = "the GPU memory peak", definition = "the trial's GPU memory peak (its record's gpu_vram_peak_gb)", source = "the trial's utilisation log" }
 
 [tags.cpu_mean_pct]
 x = "bench_setting"

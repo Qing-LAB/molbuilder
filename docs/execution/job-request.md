@@ -206,8 +206,8 @@ the calculation is § 6's.
   other.** Each entry's `group` is required, its `execution` optional. A name
   is matched as every stage name is, case aside (`identity.stage_key`). Two
   keys that are one name, an entry for a stage the description does not hold,
-  and a stage of the description with no entry are each refused by the reader,
-  naming both files: one Save writes both (§ 7), so a difference is an edit of
+  and a stage of the description with no entry are each refused by the reader:
+  one Save writes both files (§ 7), so a difference is an edit of
   one without the other.
 - **A description with no job request beside it** is said when the
   calculation is opened to be read, and refused by prep, naming Task setup's
@@ -286,8 +286,8 @@ nowhere: it follows the runs and the ranks, so a stored copy would be a second
 source, and one key could not hold a ladder whose rungs each need their own.
 
 ```text
-transmission  about 49.3G at 64 ranks -- held 12.31G at 16 ranks × 1 thread, 05_transmission/run-0 on qlabsrv (the largest sample; finished)
-device        at most 9.6G at 32 ranks -- held 9.58G at 32 ranks × 1 thread, 04_device/run-1/v0.2 on sg013 (the kernel's counter, the job's; finished)
+transmission  about 49.3 GB at 64 ranks -- held 12.31 GB at 16 ranks × 1 thread, 05_transmission/run-0 on qlabsrv (the largest sample; finished)
+device        at most 9.6 GB at 32 ranks -- held 9.58 GB at 32 ranks × 1 thread, 04_device/run-1/v0.2 on sg013 (the kernel's counter, the job's; finished)
 seed          nothing measured -- no finished run of seed has stated its memory
 ```
 
@@ -333,7 +333,8 @@ never scaled; its own cap (`max_memory_mb`) is what it was let hold.
 
 **How it is said.** In tenths of a GB, rounded up — the side that asks for no
 less than a run needs — what a run held in hundredths as its record states it;
-in the scheduler's units and spelling, 1024-based, as `--mem` asks (`48G`). It
+in GB, 1024-based as the scheduler's `G` is, so *49.3 GB* is what `--mem` asks
+as `49.3G`. It
 is the host's memory: a GPU's own is not in it.
 
 **Where it is shown, and nowhere else** — never in a header, a deck, the job

@@ -1269,7 +1269,9 @@ only — a fixture must be allowed to spell a real filename.
 
 `contract.contract_of(deck, source=…)` reads back **what a run was actually
 run with** — the `info.calculation` block: the engine, the fields the deck
-states (and only those), the deck named so it names its run (`source`, below),
+states (and only those) and its electronic state, which SIESTA's defaults
+answer where the deck is silent (no `NetCharge`: 0; no `Spin`: restricted, 0
+unpaired), the deck named so it names its run (`source`, below),
 its `sha256`, and the record in words (`said`).
 
 **The run's own deck, handed by its caller** — the run door's
@@ -1662,7 +1664,7 @@ in the one composer's words, `continued_from_none`
 none is the server's sentence carries it so, `<field>_none`, and the panel
 draws it in its field's row; a field the server words beside it carries
 `<field>_words` — a memory figure in the one spelling of a size
-(`parse.instruments.utilisation.memory_words`: the monitor's figures are GiB,
+(`parse.instruments.utilisation.memory_words`: the monitor's figures are GB,
 said by `units.size_words`), a switch in the catalogue's *on* /
 *off* (`template.choice_words`) — drawn in its row in place of the value.
 
@@ -2105,7 +2107,10 @@ their order within half the printed decimal (`tbtrans.PRINTED_HALF_DECIMAL_EV`)
 and refused when the two are not one grid; the printed energies where the
 folder holds no data file. They are the data file's own averages to the
 text's printed precision — 5×10⁻⁸ relative on that point — and cost a few
-kilobytes. **The DOS per orbital** — a region's DOS, a selection's PDOS — has
+kilobytes. The run's transmission round reads the same text files with no data
+file, and puts each printed energy on the point's grid by the same half decimal
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9,
+`transport.run_words`). **The DOS per orbital** — a region's DOS, a selection's PDOS — has
 no text file: it is the `TransmissionResult`'s.
 
 **Both ascending, one order for every reader.** TBtrans prints every

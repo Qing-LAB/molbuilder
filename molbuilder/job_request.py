@@ -397,8 +397,8 @@ def _stages_from_obj(obj: Mapping[str, Any], description: "Task"
                      ) -> Dict[str, StageRequest]:
     """``stages`` -> every stage of the description, in its order, by the
     description's own spelling of its name; a key that is no stage of it,
-    two keys that are one name, or a stage with no entry, each refused
-    naming both files -- one Save writes both (§ 7)."""
+    two keys that are one name, or a stage with no entry, each refused --
+    one Save writes both files (§ 7)."""
     from .task import FILENAME as DESCRIPTION
     raw = _as_object(obj.get("stages", {}), where="stages")
     if "stages" not in obj:

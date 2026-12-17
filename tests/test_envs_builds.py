@@ -23,6 +23,7 @@ from molbuilder.envs import builds as B
 from molbuilder.envs.recipes import (
     BuildComponent, BuildSpec, recipe_by_name,
 )
+from support.tooling import needs
 
 #: The recipe a source build's checks run for, named in every fix they print.
 _SOURCE_BUILT = DEFAULT_ENV_NAMES["siesta-gpu"]
@@ -467,20 +468,20 @@ def test_check_disk_reminds_and_never_refuses(tmp_path, monkeypatch):
             self.used = 0
             self.free = int(free_gib * 1024 ** 3)
 
-    # Plenty of room against a 4 GiB reference: it still says what it
+    # Plenty of room against a 4 GB reference: it still says what it
     # measured.
     monkeypatch.setattr("shutil.disk_usage", lambda p: FakeUsage(500))
     free, msg = B.check_disk(str(tmp_path), reference_bytes=4 * 1024 ** 3)
     assert free == 500 * 1024 ** 3
     assert msg is not None, "silence above a number is a threshold"
-    assert "500.0 GiB free" in msg, msg
+    assert "500.0 GB free" in msg, msg
 
     # Tight against the same reference: the same reminder, naming both numbers
     # and disclaiming itself.  And NOT an error -- there is no error to return.
     monkeypatch.setattr("shutil.disk_usage", lambda p: FakeUsage(5))
     free, msg = B.check_disk(str(tmp_path), reference_bytes=4 * 1024 ** 3)
     assert msg is not None
-    assert "4.0 GiB" in msg and "8.0 GiB" in msg, msg
+    assert "4.0 GB" in msg and "8.0 GB" in msg, msg
     assert "NOT a requirement" in msg, msg
 
     # No reference to offer: still reminds, just without a figure.
@@ -510,9 +511,9 @@ def test_disk_is_never_a_preflight_WARNING_either(tmp_path, monkeypatch,
                          check_network=False, recipe=_SOURCE_BUILT)
 
     joined = " ".join(report.warnings) + " ".join(report.errors)
-    assert "GiB free" not in joined, (
+    assert "GB free" not in joined, (
         f"the disk reminder is gating the install:\n{report.warnings}")
-    assert any("GiB free" in line for line in report.info), report.info
+    assert any("GB free" in line for line in report.info), report.info
 
 
 def test_disk_is_never_a_preflight_ERROR(tmp_path, monkeypatch, tiny_spec):
@@ -533,7 +534,7 @@ def test_disk_is_never_a_preflight_ERROR(tmp_path, monkeypatch, tiny_spec):
     probe = B.probe_toolchain(str(env_prefix))
     report = B.preflight(tiny_spec, probe, str(env_prefix),
                          check_network=False, recipe=_SOURCE_BUILT)
-    assert not any("free" in e or "GiB" in e for e in report.errors), (
+    assert not any("free" in e or "GB" in e for e in report.errors), (
         f"disk put a hard stop in errors: {report.errors}")
 
 
@@ -876,3 +877,106 @@ def test_preserves_innocuous_env_vars():
         assert k in sanitized, (
             f"build_subprocess_env should NOT strip {k}"
         )
+
+
+# --------------------------------------------------------------------- #
+#  The card: one this CUDA cannot build for, one it would not help       #
+# --------------------------------------------------------------------- #
+
+
+def _card_report(monkeypatch, capability):
+    """The GPU SIESTA build's preflight on this machine's own GPU env --
+    its real compiler asked -- for a target of ``capability`` named as a
+    person names one (`MOLBUILDER_CUDA_CC`), or, ``None``, for the card this
+    machine's ``nvidia-smi`` reports (`ops/installation.md` § 6)."""
+    from support.real_engine import env_bin
+    prefix = str(env_bin(_SOURCE_BUILT).parent)
+    if capability is None:
+        monkeypatch.delenv("MOLBUILDER_CUDA_CC", raising=False)
+    else:
+        monkeypatch.setenv("MOLBUILDER_CUDA_CC", capability)
+    return B.preflight(recipe_by_name(_SOURCE_BUILT).build_spec,
+                       B.probe_toolchain(prefix), None,
+                       recipe=_SOURCE_BUILT, check_network=False)
+
+
+@needs(_SOURCE_BUILT)
+def test_a_card_this_cuda_cannot_build_for_stops_the_install_naming_the_cpu_build(
+        monkeypatch):
+    """`ops/installation.md` § 6: the env's own compiler lists the
+    architectures it builds for, and a card it does not list stops the
+    install before anything is built -- the card's architecture and what
+    this CUDA builds for named, and the CPU build's install.  A GTX 1080,
+    6.1, under this machine's GPU env.  THE SILENT FAILURE (the user,
+    2026-12-16, a GTX 1080 under WSL): `nvcc fatal : Unsupported gpu
+    architecture 'sm_61'`, twenty minutes into ELPA's build."""
+    report = _card_report(monkeypatch, "6.1")
+    stop = [e for e in report.errors if "sm_61" in e]
+    assert stop, report.errors
+    assert "builds for sm_" in stop[0] and "not for it" in stop[0], stop[0]
+    assert "install molbuilder-siesta --yes" in stop[0], stop[0]
+
+
+@needs(_SOURCE_BUILT)
+@pytest.mark.parametrize("capability, said", [
+    ("7.5", "1/32"),     # a T4, an RTX 20xx
+    ("8.6", "1/64"),     # an RTX 30xx
+    ("8.0", None),       # an A100: half its single precision, nothing said
+])
+def test_a_card_slow_in_double_precision_is_said_and_built_for(
+        monkeypatch, capability, said):
+    """`ops/installation.md` § 6: SIESTA's GPU solver works in double
+    precision, so a card whose double precision runs at 1/32 of its single
+    precision or slower is said to be unlikely to beat the CPU build -- a
+    warning, the build going on; a card fast in double precision is said
+    nothing of.
+    The rates are NVIDIA's (`data/gpu_double_precision.toml`).  THE
+    FAILURE IT PREVENTS: a person waiting forty minutes for a build that
+    runs slower than the CPU build they already had."""
+    report = _card_report(monkeypatch, capability)
+    target = "sm_" + capability.replace(".", "")
+    assert not [e for e in report.errors if target in e], report.errors
+    slow = [w for w in report.warnings if "double precision" in w]
+    if said is None:
+        assert slow == [], slow
+    else:
+        assert len(slow) == 1 and f"at {said} of" in slow[0], slow
+        assert "molbuilder-siesta" in slow[0], slow[0]
+
+
+def _a_card(tmp_path, monkeypatch, capability, name):
+    """This machine's ``nvidia-smi`` answering for one card -- its compute
+    capability, its name and a driver -- as the build's probe asks it."""
+    from support.machines import a_gpu_tool
+    a_gpu_tool(tmp_path, monkeypatch, "\n".join([
+        'case "$*" in',
+        f'  *compute_cap*) echo "{capability}" ;;',
+        f'  *driver_version*) echo "550.54" ;;',
+        f'  *name*) echo "{name}" ;;',
+        "esac"]))
+
+
+@needs(_SOURCE_BUILT)
+@pytest.mark.parametrize("card, named, said, unsaid", [
+    (("6.1", "NVIDIA GeForce GTX 1080"), None,
+     "the GPU here, NVIDIA GeForce GTX 1080, is sm_61", None),
+    (("8.6", "NVIDIA GeForce RTX 3080"), "6.1",
+     "the target MOLBUILDER_CUDA_CC names is sm_61", "RTX 3080"),
+], ids=["the card the machine reports (a guard)",
+        "a target the person named, over the machine's card"])
+def test_the_stop_names_the_target_by_who_set_it(tmp_path, monkeypatch,
+                                                 card, named, said, unsaid):
+    """`ops/installation.md` § 6: the target is `MOLBUILDER_CUDA_CC` where
+    it is set, else the card `nvidia-smi` reports, and a stop names the card
+    only where the card set the target.  The user's GTX 1080 (6.1), as its
+    machine reports it, is named -- a guard: no code that had the stop said
+    otherwise.  A target named over an RTX 3080 is said as the person's.
+    THE SILENT FAILURE (2.110.2's review, round 1): *the GPU here, NVIDIA
+    GeForce RTX 3080, is sm_61* -- a card said to be what it is not."""
+    _a_card(tmp_path, monkeypatch, *card)
+    report = _card_report(monkeypatch, named)
+    stop = [e for e in report.errors if "sm_61" in e]
+    assert stop, report.errors
+    assert said in stop[0], stop[0]
+    if unsaid:
+        assert unsaid not in stop[0], stop[0]

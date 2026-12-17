@@ -67,6 +67,9 @@ tests/parse/fixtures/**/*.parse.log
 # § 2.6) -- a SIESTA run's decks among them, which `*.fdf` above would leave
 # out of a commit, and a fresh checkout's notebook with nothing to open.
 !molbuilder/data/examples/**
+# ...but not the checkpoints Jupyter writes beside a notebook opened in
+# place: the line above would let `git add` carry them in.
+molbuilder/data/examples/**/.ipynb_checkpoints/
 
 # 3DNA archive / extracted tree if a user drops it next to the package
 # during local install.  3DNA is distributed under a non-commercial-use

@@ -6,7 +6,7 @@ the memory figures beside it in words (`summarize.metrics_words`), and
 `bench-summary.js::_usageLine` reads them back.  A key renamed at one end
 and not the other makes the card simply stop showing it — no error, no
 failing test, just a shorter line that still looks right; a memory figure
-worded by the page would say *GB* of a binary figure.
+worded by the page would be a second spelling of a size.
 
 That is the write-then-read shape this project keeps getting caught by, so
 it gets the same treatment as the rest: the REAL function runs, on the REAL
@@ -71,7 +71,7 @@ def _real_trial() -> dict:
 def test_the_card_draws_each_measured_figure_in_its_own_piece():
     """Each key the parser emits reaches the card as its own piece of the
     line, in the contract's words -- the peak and the accelerator's peak in
-    the one spelling of a size (GiB, the figures binary), the shares in
+    the one spelling of a size (GB, the figures binary), the shares in
     whole per cent, the monitored time in seconds -- or the card drops it,
     or words it a second way, silently."""
     from molbuilder.units import size_words

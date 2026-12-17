@@ -1188,7 +1188,7 @@ def structure_values(structure: Optional[Mapping[str, Any]],
                      frames: Optional[int] = None,
                      for_spectrum: bool = False) -> Dict[str, np.ndarray]:
     """:func:`structure_vars`' values from ``structure`` -- its
-    ``Structure.to_dict()`` -- read through the structure's own door, never a
+    ``Structure.to_dict(view=False)`` -- read through the structure's own door, never a
     hand-walk of the dict: ``masses`` each atom's number (``None`` where it
     states none), or ``None``; ``held`` the held atoms where no structure is
     stated (a result written before one existed); ``frames`` the file's
@@ -1226,7 +1226,7 @@ def structure_values(structure: Optional[Mapping[str, Any]],
 
 
 def structure_attrs(structure: Optional[Mapping[str, Any]]) -> Dict[str, str]:
-    """``/structure``'s attribute: ``structure_json``, ``Structure.to_dict()``
+    """``/structure``'s attribute: ``structure_json``, ``Structure.to_dict(view=False)``
     whole -- its labels among it, never a second encoding of them."""
     return {STRUCTURE_JSON: json_attr(structure)}
 

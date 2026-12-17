@@ -65,9 +65,9 @@ address is the credential and would be readable by anyone signed in to the
 server.
 
 **And it covers every address, not just a webhook's.** Masking only the kind
-that needs it means asking *which kind is this*, and § 3's answer is derived
-from whether a key is stored — so a Slack URL saved with a key in the box would
-be classed a listener and printed whole. A rule mislabelling can defeat is not
+that needs it means asking *which kind is this*, and § 3's answer is the kind
+ticked at the save — so a Slack URL saved under the listener's tick would be
+classed a listener and printed whole. A rule mislabelling can defeat is not
 a rule. A listener address loses nothing: the tail still names the segment, § 4
 shows the route in full, and an address is proved by **testing** it, which is
 better evidence than reading it.
@@ -91,10 +91,11 @@ is no finding.
 Each row shows the name, the kind, the address under § 2's rule, and how the
 last test went. The actions are **Add**, **Test**, **Remove**.
 
-*Whether a key is stored* is not a separate column, because the kind already
-says it: a channel with a key is a listener and one without is a webhook (§ 3
-of [`run-reports.md`](?doc=execution/run-reports.md)). Two columns for one fact
-would be free to disagree.
+*Whether a key is stored* is not shown. The kind is the one ticked when the
+channel was saved, else read from its address's host (`monitor.channel_kind`,
+[`run-reports.md`](?doc=execution/run-reports.md) § 4.1b), and a key plays no
+part in it: a listener added with no key is listed as a listener, and its
+reports go unsigned (a later save with the box empty keeps a key stored, § 3).
 
 **Two kinds, and the page asks which**, because the two are authorized
 differently and a person cannot be expected to infer it from a URL:

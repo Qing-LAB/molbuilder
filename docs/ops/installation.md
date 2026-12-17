@@ -332,9 +332,10 @@ have to discover:
 
 ```
 ~/.config/molbuilder/              0700
-├── molbuilder.json                0600 -- a TEMPLATE: every section present
-│                                  and empty, each with a comment saying who
-│                                  fills it (you, or a command)
+├── molbuilder.json                0600 -- a TEMPLATE: env_init as you
+│                                  answered, every section that can be empty
+│                                  present and empty, each with a comment
+│                                  saying who fills it (you, or a command)
 ├── environment.json               this machine, probed -- env_init copied in
 ├── environments/                  0700 -- records for machines you prep FOR
 │   └── README                     that the probe runs on the TARGET and the
@@ -657,6 +658,8 @@ activate those yourself.
 > | **CUDA installed on the host** | **No, and it is never read.** The CUDA toolkit is a conda package and lives inside `$CONDA_PREFIX`. |
 > | **A minimum CUDA version** | **None is declared.** The toolkit version is the recipe's own pin (`cuda-version=` — `MOLBUILDER_CUDA_VERSION`, else the major the driver reports, else `13.*`; [`env-framework.md`](?doc=ops/env-framework.md) § 3), so there is nothing to check it against. ELPA documents no minimum either — the only CUDA version in its changelog is a workaround *for* versions below 12.1. |
 > | **A driver, to RUN on the GPU** | **Yes** — on the machine that runs the job, and only for the GPU path. That is why it is listed as an *optional* system precondition, which `install --dry-run` prints. |
+> | **A card this CUDA builds for** | **Yes — checked before ELPA's build.** The env's own compiler lists the architectures it builds for (`nvcc --list-gpu-code`, asked once the env is made; no list of the architectures a CUDA builds for is typed into molbuilder). The target is `MOLBUILDER_CUDA_CC` where it is set, else the card `nvidia-smi` reports, else `sm_80` (*CUDA target architecture*, below); the card is named only where it set the target. A card the list does not hold — a GTX 1080, `sm_61`, under CUDA 13, whose oldest is `sm_75` — stops the install before anything is built, naming the card, its architecture and what this CUDA builds for, and points to the CPU build, `molbuilder-siesta` (`builds.preflight`). No older CUDA is offered. |
+> | **A card that would help** | **Said, never required.** SIESTA's GPU solver works in double precision. A card whose double precision runs at 1/32 of its single precision or slower — a T4 or an RTX 20xx at 1/32, an RTX 30xx, 40xx or 50xx at 1/64 — is unlikely to beat the CPU build, and the install says so as a warning before the build, *Proceed despite warnings?* answered yes by default and by `--yes`: a bench of both tells, and the card is yours to use. The cards fast in double precision (A100, A30, H100, B200, at 1/2) are said nothing of, nor is a card the table does not list. The rates: `molbuilder/data/gpu_double_precision.toml`, from NVIDIA's own throughput table. |
 > | **gcc pinned to 14.3** | **Yes, and not because of CUDA** — SIESTA 5.4.2's `Src/kpoint_t.F90` miscompiles under gcc 14.4. The pin is keyed by SIESTA tag (§ 6.1). CUDA↔gcc pairing is a *separate* check. |
 >
 > **ELPA is not a CUDA application.** It is a dense-eigensolver library whose
@@ -839,7 +842,7 @@ env reaches.
 capability `nvidia-smi` reports on the machine you install from; with no GPU
 there (a login node) the build targets `sm_80` (A100, A30). To compile for
 another card set `MOLBUILDER_CUDA_CC=<x.y>` before the install — `9.0` for
-H100, `8.9` for L40/Ada, `7.0` for V100. Whether a run uses the GPU is the
+H100, `8.9` for L40/Ada. Whether a run uses the GPU is the
 person's choice on its run card (`use_gpu`,
 [`execution/gpu.md`](?doc=execution/gpu.md)), not the env's premise; this knob
 is there if it is needed.

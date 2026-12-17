@@ -319,7 +319,9 @@ This is worth stating on its own, because everything else depends on it.
 
 **MolView is one ES module, sealed at every edge.** It is imported by name, it
 reaches nothing else in the app by name, and nothing in the app can reach inside
-it.
+it. Two of its files a page names by path, each a page's own business: its
+stylesheet, `molview.css`, which every page that mounts a viewer links, and its
+demo, `demo.js`, which the demo page loads.
 
 **One entry point, and nothing else is importable.**
 
@@ -352,8 +354,9 @@ bundle, `molviewDoors` in `lib/projects/molview-doors.js`, which every page that
 mounts a viewer hands it whole. It does not look up the tab it is inside, does
 not read app configuration, and does not consult any other module by name.
 
-**Nothing leaks out.** No 3Dmol object, no store, no DOM node, and no internal
-function ever appears on the handle. Within this module the name `3Dmol` occurs
+**Nothing leaks out.** No 3Dmol object, no store and no DOM node appears on the
+handle: `data` carries surfaces over the three stores, and every other door of
+the model passes through it (§ 9.2a). Within this module the name `3Dmol` occurs
 in exactly one file — the sealed layer — which is also the only place that fails
 with a clear error if the library is missing. Swapping the drawing library
 touches that one file and reaches no consumer of MolView.
@@ -517,7 +520,9 @@ keys this module edits keep the shapes below (the box keys in `periodicity`,
 the named values in `customized` and `rowsPerFrame`); **every other metadata
 key rides whole in `otherMetadata`**, carried and never opened. One list names
 the shaped keys (`model-jobs.js`'s `shapedMetadataKeys`, the box keys among
-them the ones the answer names, `box_fields`), read by both translators, and `getStructure` lists no field of its own — so a key the
+them the ones the answer names, `box_fields`): the inbound translator reads it
+to set every other key aside as `otherMetadata`, the outbound one writes
+`otherMetadata` back whole beside the keys it unfolds, and `getStructure` lists no field of its own — so a key the
 server adds reaches every road with no edit here. One list, so a key no
 translator names is carried rather than dropped on every save. An editor's
 model never holds a remapped structure — the Molbuilder tab asks the load to
@@ -1530,10 +1535,8 @@ door an export leaves through.
 
 **`mode: "readonly"`** freezes the master copy and changes nothing else — § 9.4.
 
-**Mount always resolves; it never rejects and never returns nothing.** It always
-gives back an object with `ok` and a real `dispose`. On success `ok` is true; on
-failure `ok` is false and `error` says why, and `dispose` still works. A viewer
-that cannot fit — a host narrower than the card's minimum width — renders a blank
+**Mount answers as every sealed viewer's does** ([`overview.md`](?doc=web/overview.md)
+§ 1.1). A viewer that cannot fit — a host narrower than the card's minimum width — renders a blank
 card with the error written in it, rather than a half-built viewer.
 
 ### 8.1 What the card is made of
@@ -1993,8 +1996,8 @@ it; nonsense leaves the speed alone instead of stopping the timer.
 have them?"*
 
 `mount` returns `data`, and it is not the model: its `selection`, `view` and
-`measurement` are surfaces over the stores, not the stores, so a tab reaches no
-internal door.
+`measurement` are surfaces over the stores, not the stores, so a tab reaches a store's reads
+and only the writes a surface carries.
 
 The module's own pieces — the panel, the view context, the render engine — are
 still handed the model itself, because **they are the module**. A tab is not,
@@ -2968,13 +2971,13 @@ stays correct under isolate, where the drawn numbering has changed.
 
 > **The cell's geometry and the cell's visibility travel separately.**
 >
-> The box's vectors and its anchor corner are **structure** data. They are handed
-> down **unconditionally** whenever they change — at load, and again when the cell
-> is edited, through their own command (§ 9.8) — **even while the cell is
-> hidden**. So the anchor is always current.
+> The box's vectors and its anchor corner are **structure** data. The render
+> engine works them out from the cell the structure holds, at load and again when
+> the cell is edited, **whether the cell is shown or hidden**, so the anchor is
+> always current.
 >
-> The visibility switch carries **only a boolean**: show it or don't. It never
-> carries geometry.
+> The visibility switch decides only whether the drawing command (§ 9.8) is
+> handed that box or nothing. It never changes the box.
 >
 > Keeping those two apart is what makes a cell edit an overlay refresh rather than
 > a rebuild (§ 10.5): the atoms did not move, so only the box and the axes need
@@ -4032,7 +4035,7 @@ So the menu offers **two** things, and each asks **which frames** as a range:
 at the size asked")*: the drawing library keeps its canvas at its own pixel
 count -- the screen's ratio, doubled below 2 -- and its picture call takes
 no size, so a size the canvas does not hold is drawn at that size for the
-picture and put back, in one step the page never shows (`3dmol-embed.js`
+picture and put back, in one step the page never shows (the sealed layer's
 `capture`).
 
 *(The resolution and the movie-format choice are the user's additions,
@@ -4838,21 +4841,19 @@ handle you were handed (§ 5.6).
 
 ## 13. How the tests are designed
 
-**Every test is derived from this document, never from the source.** That is the
-project's testing rule applied here.
+**How the tests are designed is the sealed viewers' rule**
+([`overview.md`](?doc=web/overview.md) § 1.1), applied below.
 
 ### 13.1 What that rules out
 
-- **Reading the implementation to build the assertion.** A test that picks apart
-  a file's returned object and asserts the names it finds can only ever confirm
-  that the code still says what it said. It passes for a surface that has drifted
-  away from this document, and it fails for a rename that changed nothing.
+- **Reading the implementation to build the assertion** (§ 1.1 of the overview
+  says why).
 - **Lists of names copied out of the code.** A pinned list of method names is a
   transcription, not a contract. The contract is *what a surface must be able to
   do and must refuse to do* — the "never" column of § 7, not a spelling.
-- **Stand-ins that copy how the code happens to work.** A stand-in takes the
-  place of a level, so it must obey **that level's rules from this document**. A
-  stand-in for the sealed layer that claims a two-frame movie loaded while also
+- **Stand-ins that copy how the code happens to work.** A stand-in obeys the
+  rules of the level it stands for (the overview's § 1.1). A stand-in for the
+  sealed layer that claims a two-frame movie loaded while also
   reporting that no movie exists describes something this design forbids — and a
   suite built on it will confirm behaviour that cannot happen while missing
   behaviour that does.
@@ -4876,7 +4877,7 @@ project's testing rule applied here.
 
 ### 13.3 What each rule obliges a test to show
 
-This table is the test plan. **A rule with no row here is a rule nothing guards.**
+This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 
 | The rule | A test must show |
 |---|---|
@@ -4923,7 +4924,7 @@ This table is the test plan. **A rule with no row here is a rule nothing guards.
 | § 8.2 — the panel is not measured, it is given the same extent as its minimum | the panel's minimum height and the window's square edge come from one value; no script reads one to set the other; the panel's bottom is at or below the window's, equal when its content fits |
 | § 8.2 — the floor is the stacked minimum, not the row sum | a host narrower than the side-by-side sum still mounts, and stacks; only one narrower than the wider single piece gets the blank card and the error |
 | § 8.3 — the arrow turns, the handle does not | folding rotates the glyph only, so the handle's box keeps its shape in both layouts |
-| § 8.4 — the panel is handed one settled state, whole | every fact the panel draws arrives in one snapshot, including the pick order; a fact the store keeps but omits from it is the failure this guards |
+| § 8.4 — the panel is handed one settled state, whole | every fact the panel draws arrives in one snapshot; a fact the store keeps but omits from it is the failure this guards |
 | § 8.4 — a filter row is edited one at a time | adding, retyping, re-kinding and removing a row are each their own change; nothing requires re-sending the whole set |
 | § 8.5 — a control reads a fact from where it lives | the frame bar takes the frame and the count from the model and playback from the handle; no control reads a forwarded mirror of either |
 | § 8.5 — a switch and a drawing setting cost different things | turning on atom numbers re-derives frames; changing the style does not — the rail writes the first, the View menu the second, and § 9.6's question is what sorts them |

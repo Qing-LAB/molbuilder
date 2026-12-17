@@ -194,8 +194,9 @@ bands below*, hides bands under a percentage of the strongest peak *in each
 channel* (0–25 %) — the rug is never filtered.
 
 **Picking a mode does not mean hitting the line.** Each mode carries an invisible
-band, as wide as the broadening you set (with a floor of 8 cm⁻¹ so bare sticks
-stay reachable), and a click anywhere inside it selects that mode. Bands
+band reaching the broadening you set on either side of its stick (at least
+8 cm⁻¹, so bare sticks stay reachable), and a click anywhere inside it selects
+that mode. Bands
 overlap where modes crowd, and a click takes the nearest mode; no band is
 narrower than 8 pixels on screen (`spectrumchart.md` § 6.3). Two modes at the
 same wavenumber — the carried CO₂'s two bends, modes 1 and 2, both at

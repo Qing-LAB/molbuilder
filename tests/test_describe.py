@@ -208,6 +208,13 @@ _REFUSED = [
     # a calculation found unable to start at prep.
     ("a species with no pseudopotential", {"psml-lib": "P/structure"},
      "no .psml file for H", H2),
+    # ...and in the words the hand-over refuses it with, its reason beside the
+    # findings (`web/handover-procedure.md` § 2.2): one refusal, said alike on
+    # both surfaces.
+    ("a species with no pseudopotential, said as the page says it",
+     {"psml-lib": "P/structure"},
+     "the pseudopotentials are not settled, so this would write a "
+     "calculation that cannot start", H2),
     # One calculation per folder (user, 2026-10-01), naming where the
     # description is changed.  PREVENTS (the W52 review, P1a-12): describing
     # again, silently, under whatever had been prepared from it.

@@ -125,6 +125,7 @@ by the config flag in column 2):
 | `<job>_optimized.xyz` | `save_optimized_xyz` AND `optimize` | the final relaxed geometry, as a pair — its `.molstruct.json` carries the structure's own facts (cell, kinds, regions, the engine's origin 0) and **no run record of the input's**: `info.relaxation` and `info.calculation` describe the run the input came out of, not this one, so they stay behind, with the input's record history; this run's relaxation record (`info.relaxation`) is read from its own output by the one reader when the run is exported from the Results tab ([`model/parse.md`](?doc=model/parse.md) § 5b) — the deck writes no copy of it: one reader, one record, so a PySCF-relaxed geometry never carries another run's tolerance, force or level of theory. **Its level of theory is recorded by no door yet**: `info.calculation` (the charge, spin, basis and functional a run carried) is read from a SIESTA deck only (`parse.contract.contract_of`), so neither this pair nor the Results tab's export of a PySCF run carries one, and a later calculation with a blank charge or spin works them out from the structure (`science/chemistry-correctness.md` § 2a) — state them when the molecule is charged or open-shell. No reader of a PySCF script's level of theory is built. |
 | `<job>_<NN>_<stage>_geom_optim.xyz` | `optimize` + `write_trajectory` | streaming per-stage trajectory (multi-frame XYZ, one frame per accepted step) |
 | `<job>_<NN>_<stage>.molwatch.log` | `write_molwatch_log` + `optimize` | the per-step trajectory log (§ 4), one per rung; the Results-tab inspector's single-file input |
+| `<job>.constraints.txt` | `optimize` AND atoms are held | the held atoms, in geomeTRIC's own format (`$freeze`, `xyz <1-based>`) |
 
 > **The stage token sits immediately after the label, never inside the role**
 > ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a):
@@ -188,8 +189,9 @@ forced rather than chosen.
 
 **There is no CPU fallback** *(user, 2026-08-17)*. All three failure paths —
 `gpu4pyscf` not importable, no usable device, a failed `.to_gpu()` promotion —
-**exit**, with a message naming the cause and the two ways out (run where the
-GPU is, or set `use_gpu` to false on its run card). A fallback would make a GPU
+**exit**, with a message naming the cause and the way out — run where the GPU
+is, or set `use_gpu` to false on its run card; a failed promotion, where the GPU
+is there, names the second alone. A fallback would make a GPU
 run and a CPU run indistinguishable without reading the log, and a benchmark
 dishonest. **What the run did is recorded**: `gpu_used`, `gpu_name`,
 `gpu_compute_capability` and `cuda_version` go into `_RUNTIME_INFO`, so a
@@ -423,7 +425,8 @@ asked from `validate`.
 stated `net_charge` wins (including `0`); otherwise the charge of the run the
 structure came out of (ES7); otherwise `formal_charge_from_phosphates(struct)`
 (the backbone phosphate rule — charged side chains Asp/Glu/Lys/Arg/His are **not**
-counted: state the charge). The deck writes each value beside its source.
+counted: state the charge). The deck writes each value beside its source (the
+optimization deck only with *Verbose inline comments* on).
 
 **ECP — two plain fields, and nothing is chosen for you.** `cfg.ecp` names the
 potential (`"lanl2dz"`); `cfg.ecp_atoms` names which elements get it, as element
@@ -884,9 +887,11 @@ generator.  **The level of theory has its symmetric dresser since 2026-08-21
 (M1.2)**: `_mb_configure_theory(mf)`, generated from `THEORY_SECTION` +
 `layout.line` (minus `density_fit`, which rebinds `mf` and is per-site
 conditional — the Raman polarizability path forces non-DF), so the
-functional / grid / dispersion spellings cannot fork either. It is emitted
-on **every** deck and every construction calls it; on a Hartree–Fock deck it
-holds the dispersion line alone, or an explicit `pass` when that is `none`.
+functional / grid / dispersion spellings cannot fork either. The vibration
+deck emits it beside `_mb_configure_scf`, and every construction there calls
+it; the optimization deck, with its one `mf`, applies `THEORY_SECTION` inline.
+On a Hartree–Fock deck it holds the dispersion line alone, or an explicit
+`pass` when that is `none`.
 
 **Hartree–Fock has no functional and no grid; it takes the dispersion
 correction like any method.** Whether the method is a density functional is

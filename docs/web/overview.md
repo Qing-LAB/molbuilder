@@ -49,6 +49,41 @@ handle method, or data field it must add; the tab consumes it once the module
 ships it. Every shortcut becomes permanent, and one tab reaching past the door
 is how a reusable module quietly turns back into five copies.
 
+### 1.1 What every sealed viewer keeps
+
+Three modules are sealed viewers — MolView ([`molview.md`](?doc=web/molview.md)),
+the mode animator ([`vibrationview.md`](?doc=web/vibrationview.md)) and the
+spectrum chart ([`spectrumchart.md`](?doc=web/spectrumchart.md)) — each wrapping
+one drawing library behind its own seal. Each chapter says what is its own: its
+doors, the library its sealed layer names, its levels of test and the rules each
+test shows. These rules they keep alike:
+
+- **The boundary.** The module's `index.js` exports its doors, and no script
+  of the app outside the module imports any other file of it (a test at a
+  level its chapter names may). **Review guards the
+  boundary**: a test that read the source for it would measure spelling, not
+  behaviour ([`process/code-audit.md`](?doc=process/code-audit.md) § 1c,
+  [`process/testing.md`](?doc=process/testing.md) § 3a). How each module marks
+  its other files, and what a page may still name of it (MolView's stylesheet,
+  its demo), is its chapter's.
+- **`mount` is asynchronous and always resolves.** The handle it returns is
+  live: the surface is built, and every door works from the first call. There is
+  no readiness callback and no readiness flag — a viewer that is not ready yet is
+  a state a caller can get wrong, so it is not offered. **Failure is a handle, never a rejection and never
+  `null`:** `{ ok: false, error: "…", dispose() {} }`, so a caller branches on
+  `ok` and calls `dispose()` unconditionally; a live handle carries `ok: true`.
+  Teardown never has to ask whether setup worked.
+- **How its tests are designed** — the project's testing rule
+  ([`process/testing.md`](?doc=process/testing.md) § 0, § 3a), applied: every
+  test is derived from the chapter, never from the source: a test that reads the implementation to build its assertion
+  can only confirm that the code still says what it said — it passes for a
+  surface that has drifted from the chapter and fails for a rename that changed
+  nothing. A stand-in takes the place of a level, so it obeys **that level's
+  rules from the chapter**; a stand-in that answers what the level refuses to
+  answer describes something the design forbids. The chapter's table of what
+  each rule obliges a test to show is the test plan: **a rule with no row is a
+  rule nothing guards.**
+
 ## 2. The layers
 
 ```mermaid
@@ -86,7 +121,7 @@ Two conventions recur in every module, so learn them once:
 - **The `{ok, …}` envelope.** Every server call returns `{ok: true, …}` or
   `{ok: false, error}`, and every answer is read by the one reader, `ask` in
   `lib/server.js` ([`ui-contract.md`](?doc=web/ui-contract.md) § 12). A
-  molecule always crosses the wire in the one shape `_shared.structure_answer` builds, the structure sent once. Details
+  molecule an answer is about crosses the wire in the one shape `_shared.structure_answer` builds, the structure sent once; a run's frame 0 (`/api/watch/load`) and a cited junction (`/api/transport/describe_attempt`) come as the structure's own dict alone, which the page puts back through `/api/build/load` to show. Details
   in [`web-api.md`](?doc=web/web-api.md).
 - **The runtime registry.** Classic `<script>`s and `type="module"` scripts load
   in an unpredictable order, so a module never *grabs* another module — it
@@ -144,7 +179,7 @@ contrast, at a glance (each door's full contract is in its own doc):
 
 | Door | On failure | "Nothing there" | Cancellation |
 |---|---|---|---|
-| **`mount()`** — [molview](?doc=web/molview.md), [vibrationview](?doc=web/vibrationview.md) | returns `{ ok:false, error, dispose(){} }` — **never a null sentinel**; success is `{ ok:true, … }`. Branch on `.ok`; call `.dispose()` unconditionally | — | — |
+| **`mount()`** — [molview](?doc=web/molview.md), [vibrationview](?doc=web/vibrationview.md), [spectrumchart](?doc=web/spectrumchart.md) | a handle, never a rejection or `null` — the sealed viewers' mount answer, § 1.1 | — | — |
 | **`molview.data`** | **`Promise.reject(Error)`** from the doors that change the structure through the server — `installMolecule` / `applyOp` / `commitPeriodicityOp` — carrying **the server's own sentence**, never a status code ([molview](?doc=web/molview.md) § 6.9). `null` from those same doors means only *there was nothing to do* (nothing loaded, a read-only viewer, an op the controls rule out, an edit already in flight) and is never a failure. `save` answers whether it landed; **validate-and-throw** on bad frame ops | reads return `null` / empty defaults | — |
 | **[workspace](?doc=web/workspace.md)** | **never rejects** — `readState` and `readDraft` resolve `null` on *any* failure (a miss, a network drop, and malformed data are indistinguishable **to the caller, by design**: it treats every miss as "re-anchor"), and the failure itself is said on `onPersistError`; `persist` and `persistDraft` are fire-and-forget | `null` | — |
 | **[projects](?doc=web/projects.md)** (files) | a uniform `{ ok:false, error }` envelope — **never throws** | `null` = a deliberate third state ("no file selected") | **yes** — every file op threads `opts.signal`; an abort answers `aborted: true` ([`ui-contract.md`](?doc=web/ui-contract.md) § 12) |

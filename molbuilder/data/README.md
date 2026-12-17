@@ -58,6 +58,7 @@ calculation.
 | `chart_table.toml` | — (a rule table) | `molbuilder.chartdata.table` | what each chart on the Results page draws, as a data file holds it (`model/datafiles.md` § 5b, § 9.7) |
 | `kind_table.toml` | — (a rule table) | `molbuilder.kind_table` | the calculation kinds: each one's stages, parts and words (`execution/architecture.md` § 3.3) |
 | `engine_table.toml` | — (a rule table) | `molbuilder.engine_table` | the engines: what each computes in, its words, its config class (§ 3.3) |
+| `gpu_double_precision.toml` | — (a measured table) | `molbuilder.envs.builds.double_precision_share`, asked by `preflight` | each compute capability's double- against single-precision throughput, for the GPU SIESTA build's note (`ops/installation.md` § 6) |
 | `item_history.toml` | — (a rule table) | `molbuilder.template.item_history` | every template item a release renamed or retired (`execution/job-contracts.md` § 6.1b) |
 | `jupyter_server_config.py` | — (executed Python) | **nothing imports it** — `molbuilder.jupyter.prepare_lab_home` COPIES it into the Lab home at every notebook start | the framed Lab's server settings, copied |
 
@@ -218,6 +219,39 @@ whole. The page puts a tag on what it draws and names nothing else;
 data-file rules as it loads, and lays a chart's drawn data out by it
 (`model/datafiles.md` § 5b, § 9.7). A new chart or curve is a row here and
 its row in § 9.7, in the same change.
+
+---
+
+## `gpu_double_precision.toml` — double against single precision, per GPU
+
+**What it holds.** For each NVIDIA compute capability, the results per clock
+cycle per multiprocessor of 32-bit (`fp32`) and 64-bit (`fp64`)
+floating-point add, multiply and multiply-add. Their ratio is how fast the
+card works in double precision against single precision.
+
+**Why molbuilder reads it.** SIESTA's GPU solver works in double precision,
+so on a card slow in double precision (`envs.builds.SLOW_DOUBLE_PRECISION`), a
+run is unlikely to beat the CPU build. The GPU SIESTA install says
+so before it builds (`envs.builds.preflight`, `ops/installation.md` § 6), and
+builds all the same. A capability not listed is said nothing of.
+
+| capability | `fp32` | `fp64` | ratio | cards (examples) |
+|---|---|---|---|---|
+| 7.5 | 64 | 2 | 1/32 | T4, RTX 20xx |
+| 8.0 | 64 | 32 | 1/2 | A100, A30 |
+| 8.6 | 128 | 2 | 1/64 | RTX 30xx, A40 |
+| 8.9 | 128 | 2 | 1/64 | RTX 40xx, L40 |
+| 9.0 | 128 | 64 | 1/2 | H100, H200, GH200 |
+| 10.0 | 128 | 64 | 1/2 | B200 |
+| 10.3 | 128 | 2 | 1/64 | B300 |
+| 12.0 | 128 | 2 | 1/64 | RTX 50xx |
+
+**Sources.** NVIDIA, *CUDA C++ Best Practices Guide* 13.5, § 12.1.1,
+Table 5, "Throughput of Native Arithmetic Instructions (Number of Results per
+Clock Cycle per Multiprocessor)" — the columns 7.5, 8.0, 8.6/8.9, 9.0, 10.0
+and 10.3; its 12.0/12.1 cell for 64-bit is blank, and 12.0's 2 is from the
+*CUDA C++ Programming Guide* 12.9.1, § 8.4.1, the same table. 12.1 is not
+listed for that reason. Read 2026-12-17.
 
 ---
 
