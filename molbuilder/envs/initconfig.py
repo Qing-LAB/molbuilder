@@ -74,10 +74,11 @@ class Step:
     """One thing the seeding either made or found already there.
 
     ``action`` is ``"created"``, ``"kept"`` or ``"rewritten"``.  The third
-    is for the two READMEs this module authors, and for a ``molbuilder.json``
+    is for the READMEs molbuilder authors, and for a ``molbuilder.json``
     written into as `configuration.md` § 3.2 allows (see the note at the
-    top): the module never deletes.  ``"not written"`` is the examples' step
-    where the projects tree could not be written -- said, never fatal
+    top): the module never deletes.  ``"not written"`` is the projects
+    tree's steps -- its pseudopotential library, its example notebooks --
+    where the tree could not be written: said, never fatal
     (`project-layout.md` § 2.6).  ``note`` carries what a person needs to
     act on: which activation form was written, or why a preamble was not;
     what a key was and what it is now.
@@ -669,10 +670,11 @@ def init_config(activation: str,
                 probe: bool = True,
                 projects: Optional[Path] = None, *,
                 typed: "frozenset" = frozenset()) -> List[Step]:
-    """Seed the whole directory, then, last, write molbuilder's example
-    notebooks into the projects tree it answers (:func:`_examples_steps`, the
-    door `molbuilder examples` asks; never fatal).  Idempotent; returns what
-    it did.
+    """Seed the whole directory, then, last, the projects tree's own folders
+    in the tree it answers: its pseudopotential library
+    (:func:`_library_steps`) and molbuilder's example notebooks
+    (:func:`_examples_steps`, the door `molbuilder examples` asks) -- each
+    never fatal.  Idempotent; returns what it did.
 
     ``activation`` and ``preamble`` go into ``molbuilder.json``'s
     ``env_init``, and the record the probe writes carries a copy
@@ -698,8 +700,29 @@ def init_config(activation: str,
                                      typed=typed))
     if probe:
         steps.append(seed_environment_record())
+    steps.extend(_library_steps())
     steps.extend(_examples_steps())
     return steps
+
+
+def _library_steps() -> List[Step]:
+    """THE PROJECTS TREE'S OWN PSEUDOPOTENTIAL LIBRARY, made in the tree the
+    config now answers (`projects.make_library`; `job-contracts.md` § 2.5):
+    a folder at the tree's root no sidebar makes, so installation does.
+    NEVER FATAL, as the examples' step: a tree that cannot be written is this
+    step's own line, naming the command that makes it once it can."""
+    from ..projects import library_dir, make_library
+    try:
+        readme, action = make_library()
+    except OSError as exc:
+        return [Step(library_dir(), "not written",
+                     f"the projects tree's pseudopotential library could not "
+                     f"be made ({exc.strerror or exc}) -- "
+                     f"`{as_typed('envs', 'init-config')}` makes it once it "
+                     f"can")]
+    return [Step(readme, action,
+                 "the projects tree's pseudopotential library -- put one set "
+                 "of .psml files here")]
 
 
 def _examples_steps() -> List[Step]:

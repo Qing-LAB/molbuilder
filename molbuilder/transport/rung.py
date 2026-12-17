@@ -156,7 +156,7 @@ def transport_parts(task, stage: str, composed, config):
     # junction, and the lead taken out of it by its region label -- same
     # atoms, same relaxation, a subset rather than a geometry derived from
     # anywhere else.  That is what lets the seam stay `spec_for(struct,
-    # cfg, ...)`: a deck describes a structure, and these are two.
+    # config, ...)`: a deck describes a structure, and these are two.
     region = lead_of(stage)
     if region is not None:
         # THE LEAD BY ITS REGION, as the kind table names it (`leads`).

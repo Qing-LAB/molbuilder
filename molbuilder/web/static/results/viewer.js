@@ -44,12 +44,6 @@
     // can't leak into the new one.
     let currentHandle = null;
 
-    // Inspectors that load ASYNC (fetch + parse + 3D mount) and dispatch
-    // ``molbuilder:inspector:ready`` when their first render is on screen.  ONLY
-    // these get the loading lock-down: while one loads, the PREVIOUS scene must not
-    // stay interactive (the user would mistake it for the new result).  Sync text
-    // inspectors (source / markdown) render instantly, so they need no cover.
-    const ASYNC_VIEWER_INSPECTORS = { trajectory: 1, structure: 1, spectra: 1 };
     // Safety net: never leave the cover up forever if a ready event never lands.
     let loadingTimer = null;
     const LOADING_TIMEOUT_MS = 15000;
@@ -407,8 +401,8 @@
                 s.standing && s.standing.say, s.scratch,
                 // A RUN COPIED IN from a finished calculation this one
                 // reuses (engines/transport.md \u00a7 2a.16), the server's
-                // words.
-                s.copied_said,
+                // words -- or its record of it not read, the reader's.
+                s.copied_said, s.start_unread,
             ].filter(Boolean).join(" \u00b7 ")));
             tr.appendChild(td(""));
             tr.appendChild(td(""));
@@ -441,7 +435,8 @@
                 // WHERE IT CAME FROM, in the server's words: a run, the run
                 // it continued from, or the one it is a copy of; a point
                 // taken over, from where (execution/job-system.md \u00a7 5.4).
-                row.appendChild(tdWords([r.detail, r.came_from, r.copied_said]
+                row.appendChild(tdWords([r.detail, r.came_from, r.copied_said,
+                                         r.start_unread]
                     .filter(Boolean).join(" \u00b7 ")));
                 const result = td("");
                 if (r.opens) {
@@ -487,9 +482,10 @@
                             // THE REPORT IS NOT ON SCREEN -- another file
                             // of the calculation is -- so say how to get there.
                             _sayOnLadder("To see this point, open the report "
-                                + "first: choose task.json in the Result "
-                                + "file menu above, then click \u201copen\u201d "
-                                + "on this row again.", "warn");
+                                + "first: choose " + _shown(r.opens)
+                                + " in the Result file menu above, then "
+                                + "click \u201copen\u201d on this row "
+                                + "again.", "warn");
                         }
                     });
                     result.appendChild(open);
@@ -597,7 +593,8 @@
     }
 
     // ---- Loading lock-down ------------------------------------------------ //
-    // While an async inspector loads, cover the host with an opaque "Loading /
+    // While a presenter that covers while it loads (`coverWhileLoading`) loads,
+    // cover the host with an opaque "Loading /
     // parsing…" overlay that BLOCKS interaction (pointer-events).  This kills the
     // confusion the user hit: the previous scene staying live + interactive during
     // the load, so a click/scrub reads as the new result until the view suddenly
@@ -691,14 +688,11 @@
                  && !(sel && sel.force)) {
             _renderStatus(file, mountedName, scope);
             _selectPoint(scope.point, scope.dir, true);
-            // ...and what is on screen IS the answer: say so, or the picker's
-            // "Parsing <file>..." line waits out its fallback timer over a
-            // view that never went away.
-            try {
-                document.dispatchEvent(new CustomEvent(
-                    window.molbuilder.constants.EVENT_INSPECTOR_READY,
-                    { detail: { inspector: mountedName, unchanged: true } }));
-            } catch (_) { /* older headless runners */ }
+            // ...and what is on screen IS the answer: say so, through the
+            // inspectors' one door, or the picker's "Parsing <file>..." line
+            // waits out its fallback timer over a view that never went away.
+            window.molbuilder.inspectorLifecycle.announceReady(
+                mountedName, { unchanged: true });
             return;
         }
         _drawExport(file || scope.dir);
@@ -715,9 +709,12 @@
             return;
         }
         // Lock the view down BEFORE disposing the old inspector, so there is no
-        // window where the stale scene is live + interactive.  Only for async
-        // inspectors (the ready event lifts the cover); sync ones render instantly.
-        if (ASYNC_VIEWER_INSPECTORS[inspector.name]) _showLoading(scope.name || _shown(file));
+        // window where the stale scene is live + interactive.  Only for a
+        // presenter that says its first paint comes late (`coverWhileLoading`,
+        // its record's; its word that the load ended lifts the cover): while
+        // one loads, the PREVIOUS scene must not stay interactive (the user
+        // would mistake it for the new result); the others draw at once.
+        if (inspector.coverWhileLoading) _showLoading(scope.name || _shown(file));
         else _hideLoading();
         // Dispose the previous inspector BEFORE handing the host
         // to the next one -- listeners / timers / 3Dmol viewers
@@ -780,8 +777,8 @@
             wrap.appendChild(overlay);
             els.loadingOverlay = overlay;
         }
-        // Lift the lock-down when the async inspector signals its first render is on
-        // screen (frame bar populated / plots drawn / viewer non-blank).
+        // Lift the lock-down when the presenter signals its first render is on
+        // screen, or that it could not draw (`announceReady`).
         document.addEventListener(
             window.molbuilder.constants.EVENT_INSPECTOR_READY, _hideLoading);
 

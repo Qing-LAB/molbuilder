@@ -224,17 +224,19 @@ WEBPDF_TEMPLATE = "molbuilder-webpdf"
 @dataclass(frozen=True)
 class _HostEnv:
     """What `host-env.txt` states: the python every env is built on, the
-    host env's conda specs, and its pip packages with each one's reason."""
+    host env's channels, its conda specs, and its pip packages with each
+    one's reason."""
     python: str
+    channels: Tuple[str, ...]
     conda: Tuple[str, ...]
     pip: Tuple[Tuple[str, str], ...]
 
 
 def _read_host_env(path: Path = _HOST_ENV_FILE) -> _HostEnv:
     """``<kind> <value> [<reason>]`` per line, ``#`` a comment -- the file's
-    own header states the three kinds.  A line that is none of them is
+    own header states the four kinds.  A line that is none of them is
     refused, naming the file and the line."""
-    python, conda, pip = None, [], []
+    python, channels, conda, pip = None, [], [], []
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(),
                              1):
         words = line.split(None, 2)
@@ -243,17 +245,19 @@ def _read_host_env(path: Path = _HOST_ENV_FILE) -> _HostEnv:
         kind = words[0]
         if kind == "python" and len(words) == 2:
             python = words[1]
+        elif kind == "channel" and len(words) == 2:
+            channels.append(words[1])
         elif kind == "conda" and len(words) == 2:
             conda.append(words[1])
         elif kind == "pip" and len(words) == 3:
             pip.append((words[1], words[2]))
         else:
             raise ValueError(
-                f"{path}:{n}: not `python <X.Y>`, `conda <spec>` or "
-                f"`pip <name> <reason>`: {line!r}")
+                f"{path}:{n}: not `python <X.Y>`, `channel <name>`, "
+                f"`conda <spec>` or `pip <name> <reason>`: {line!r}")
     if python is None:
         raise ValueError(f"{path}: no `python <X.Y>` line")
-    return _HostEnv(python, tuple(conda), tuple(pip))
+    return _HostEnv(python, tuple(channels), tuple(conda), tuple(pip))
 
 
 _HOST_ENV = _read_host_env()
@@ -1285,7 +1289,7 @@ _HOST = Recipe(
     category=None,
     description="Host env: its Python runs molbuilder (`-m molbuilder`), build-time "
                 "chemistry, and the web UI.",
-    channels=("conda-forge",),
+    channels=_HOST_ENV.channels,
     # THE DEFAULT PACKAGES ARE THE FILE'S (`host-env.txt`), each one's reason
     # beside it there; what follows them is the opt-in test tooling, which a
     # default install -- the shim's -- leaves out.
@@ -1296,7 +1300,7 @@ _HOST = Recipe(
         # thing conda cannot provide and this project cannot assume -- the
         # same error as reading the host's /usr/bin/python3 and calling an
         # env fine (user, 2026-09-18).  The Node tests run on THIS env's
-        # Node (`tests/_node_esm.node`), never whatever is first on PATH.
+        # Node (`tests/support/node_esm.node`), never whatever is first on PATH.
         CondaPackage("nodejs", opt_in='test tooling -- runs the shipped ES modules directly; without it every Node test SKIPS, and pytest counts a skip toward a green run'),
     ),
     # The file's pip packages are OPTIONAL -- UI-only conveniences, the env

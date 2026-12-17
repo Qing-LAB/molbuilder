@@ -19,13 +19,6 @@ from support.task_setup_page import task_setup_on
 _CELL = "#ts-stage-0-optical_energy_max"
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _vibration(root, values):
     """A described SIESTA vibration of CO2 in ``root``, the person's
     ``values`` in its template."""
@@ -39,7 +32,7 @@ def _vibration(root, values):
 
 @pytest.mark.parametrize("raman", [False, True], ids=["raman-off", "raman-on"])
 def test_a_vibration_opens_on_its_cutoff_and_its_own_tiers(
-        page, flask_server, isolated_projects_root, raman):
+        page, app_at, isolated_projects_root, raman):
     """The table starts with *Optical spectrum cutoff*, greyed while the row
     runs with Raman off -- saying what it waits on, in its title and to a
     screen reader in its name -- live with it on; the row's preset menu holds the
@@ -47,7 +40,7 @@ def test_a_vibration_opens_on_its_cutoff_and_its_own_tiers(
     rest by card.  On 2.100.2 the table started empty and the menu held the
     relaxation's tiers, named only *coarse*, *medium*, *tight*."""
     bundle = _vibration(isolated_projects_root, {"compute_raman": raman})
-    task_setup_on(page, flask_server, bundle)
+    task_setup_on(page, app_at, bundle)
     page.wait_for_selector("#ts-stage-0-preset", state="attached")
     assert page.query_selector(_CELL), "the table has no cutoff column"
 

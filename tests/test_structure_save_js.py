@@ -33,16 +33,15 @@ from pathlib import Path
 import pytest
 
 from support import molview_page
+from support.node_esm import LIB, STATIC
 from support.road import (H2, WATER, saved_by_name,
                           water_with_an_assigned_origin)
 
-ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "molbuilder/web/static"
 SAVE_JS = STATIC / "modify/structure/save.js"
 PAGE_JS = STATIC / "modify/structure/page.js"
-STATE = STATIC / "lib/projects/state.js"
-DOORS = STATIC / "lib/projects/molview-doors.js"
-FINDINGS = STATIC / "lib/validation-findings.js"
+STATE = LIB / "projects" / "state.js"
+DOORS = LIB / "projects" / "molview-doors.js"
+FINDINGS = LIB / "validation-findings.js"
 
 #: A PDB a person brings in from another program (`tests/data`, conftest's
 #: ``data_dir``): molbuilder reads a `.pdb` and never writes one

@@ -13,7 +13,6 @@ import pathlib
 import shutil
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 # ===================================================================== #
@@ -52,6 +51,7 @@ from molbuilder.config_dir import config_dir as _config_dir  # noqa: E402
 from molbuilder.monitor import (NOTIFY_CHANNELS_VAR, NOTIFY_KEY_VAR,  # noqa: E402
                                 NOTIFY_REPORT_VAR, NOTIFY_URL_VAR)
 from molbuilder.projects import PROJECTS_ROOT_ENV  # noqa: E402
+from molbuilder.pseudos import CONVENTIONAL_LIBRARY  # noqa: E402
 
 #: The person's own folders -- what the guards protect and the canaries
 #: fingerprint -- recorded by the run's first process before its sandbox
@@ -70,6 +70,10 @@ _REPO = pathlib.Path(__file__).resolve().parent.parent
 if os.environ.get("MOLBUILDER_FIELD_RECORD"):
     os.environ["MOLBUILDER_FIELD_RECORD"] = os.path.expanduser(
         os.environ["MOLBUILDER_FIELD_RECORD"])
+#: THE FIELD RECORD the field tests read, as placed; ``None`` when none is
+#: named, and then no field test is collected (``collect_ignore_glob``).
+FIELD_RECORD = (pathlib.Path(os.environ["MOLBUILDER_FIELD_RECORD"])
+                if os.environ.get("MOLBUILDER_FIELD_RECORD") else None)
 # THE BROWSERS Playwright installed are read where they are, as the engines'
 # environments are.
 _BROWSERS = _REAL_HOME / ".cache" / "ms-playwright"
@@ -171,8 +175,8 @@ def config_root(tmp_path, monkeypatch) -> Path:
     that**, which is why the arrangement belongs in one named place.
 
     Returns the directory.  Combine with :func:`machine_config` to write into
-    it, or write ``config_root / "molbuilder.json"`` yourself when the test is
-    about the file rather than its contents.
+    it, or write where the reader looks (`runtime_config.machine_config_path`)
+    yourself when the test is about the file rather than its contents.
     """
     root = tmp_path / "config-root"
     root.mkdir(exist_ok=True)
@@ -192,41 +196,31 @@ def machine_config(config_root):
     merged would let a test believe it had cleared a section it had only
     stopped mentioning.
     """
+    from molbuilder.runtime_config import machine_config_path
+
     def _write(obj) -> Path:
-        target = config_root / "molbuilder.json"
+        target = machine_config_path()
         target.write_text(json.dumps(obj))
         return target
     return _write
 
 
 @pytest.fixture
-def checkpoint_config(tmp_path, monkeypatch):
+def checkpoint_config(machine_config):
     """Set the checkpoint classification for one test, where it really lives.
 
     **S1c: the classification has one home, and it is not beside the folder
     being saved.**  The one home is this machine's molbuilder.json, and it has
     ONE location -- the config directory, with no working-directory step
-    (`configuration.md` § 2.1a).  So this points ``MOLBUILDER_CONFIG_DIR`` at
-    the test's own sandbox and writes the real file there: the same resolution
-    path production takes, with nothing mocked (checkpointing.md § 4, S1c).
+    (`configuration.md` § 2.1a).  So this writes the real file in the test's
+    own config root (:func:`machine_config`): the same resolution path
+    production takes, with nothing mocked (checkpointing.md § 4, S1c).
 
     Returns a setter, because several tests change the classification *during*
     a test -- narrowing it between a save and a restore is I2c's own scenario.
     """
-    home = tmp_path / "config-home"
-    home.mkdir()
-    # THE SANDBOX IS THE CONFIG ROOT.  One variable answers for every door
-    # (§ 2.1c); HOME and XDG move too, because a test that reads $HOME for
-    # something else should still not find the developer's.
-    monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(home))
-    monkeypatch.setenv("HOME", str(tmp_path / "user-home"))
-    (tmp_path / "user-home").mkdir()
-    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
-
     def _set(**section) -> Path:
-        target = home / "molbuilder.json"
-        target.write_text(json.dumps({"checkpoint": section}))
-        return target
+        return machine_config({"checkpoint": section})
     return _set
 
 
@@ -287,7 +281,7 @@ def isolated_projects_root_module(tmp_path_factory):
 def app_at(isolated_projects_root_module):
     """The app serving on a live server over the module's tree
     (`support.live_server.serve`): its base URL, what a page test's requests
-    go to (`_node_esm.served`).  ONE fixture for every file (`process/
+    go to (`support.node_esm.served`).  ONE fixture for every file (`process/
     testing.md` § 2a); the projects root is read at each request, so a test
     that points the door at a tree of its own is answered from that tree."""
     from support.live_server import serve
@@ -295,16 +289,40 @@ def app_at(isolated_projects_root_module):
         yield base
 
 
-def outside_the_developers_folders(setenv, delenv, tmp_path_factory) -> None:
-    """THE SUITE'S RULE FOR A MODULE'S OWN SETUP, which the autouse fixture
-    (`config_root_is_never_the_developers`) applies per test and so not to a
-    module-scoped fixture: no read of the developer's config directory, and
-    no write into their state folder -- a launch leaves its address there
-    (`config_dir.jobs_dir`).  ``setenv`` / ``delenv`` are the caller's
-    monkeypatch's, undone with it."""
+@pytest.fixture
+def app_per_test(isolated_projects_root):
+    """:func:`app_at` started for ONE test, on the test's own tree
+    (:func:`isolated_projects_root`): its base URL -- for a test whose
+    server must begin with it.  ONE fixture for every such file."""
+    from support.live_server import serve
+    with serve() as base:
+        yield base
+
+
+#: THE FOLDERS A SCOPE HOLDS OF ITS OWN -- one test's, or a module's own
+#: setup -- each made fresh: its home, its machine config, its state (where a
+#: launch leaves its job's address, `config_dir.jobs_dir`) and its runtime
+#: folder (a server's pidfile).  The person's own are out of reach already:
+#: the sandbox at the top of this file moved every one of them for the whole
+#: run (`testing.md` § 2b); these keep one scope from meeting another's
+#: records.
+_FOLDERS_OF_ITS_OWN = (("HOME", "home"), ("XDG_CONFIG_HOME", "xdg-config"),
+                       ("XDG_STATE_HOME", "xdg-state"),
+                       ("XDG_RUNTIME_DIR", "xdg-runtime"))
+
+
+def folders_of_its_own(setenv, delenv, tmp_path_factory) -> None:
+    """THE ONE LAYOUT OF A SCOPE'S OWN FOLDERS (:data:`_FOLDERS_OF_ITS_OWN`),
+    each made fresh, and no config directory named, so the machine config is
+    the fresh config folder's: applied to every test (the autouse
+    :func:`each_test_has_folders_of_its_own`) and by a module's own setup
+    (`support.real_engine._live`), which a function-scoped fixture does not reach.
+    ``setenv`` / ``delenv`` are the caller's monkeypatch's, undone with
+    it."""
     delenv("MOLBUILDER_CONFIG_DIR", raising=False)
-    setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("xdg")))
-    setenv("XDG_STATE_HOME", str(tmp_path_factory.mktemp("xdg-state")))
+    for var, name in _FOLDERS_OF_ITS_OWN:
+        setenv(var, str(tmp_path_factory.mktemp(name)))
+    setenv("USERPROFILE", os.environ["HOME"])      # the Windows spelling
 
 
 @pytest.fixture
@@ -368,7 +386,7 @@ _DELEGATING = ("conda", "mamba")
 #: -- a run script it executed, a launch it sent, a version it asked -- is
 #: failed by `the_engines_are_a_tripwire`, naming the call; the real SIESTA
 #: and TBtrans installed on this machine are never reached.  An end-to-end
-#: test puts its engine env's own `bin` ahead of these (`_road.live_siesta`).
+#: test puts its engine env's own `bin` ahead of these (`support.real_engine.live_siesta`).
 _TRIPWIRE = (
     'echo "tripwire: a basic test reached the engine: $(basename "$0") $*" >&2\n'
     'if [ -n "${MB_TRIPWIRE_LOG:-}" ]; then\n'
@@ -630,8 +648,8 @@ def the_suite_leaves_your_config_alone():
     It exists because the construction argument was already believed once and
     was wrong.  `test_choosing_a_machine_shows_what_a_prep_would_resolve`
     wrote `molbuilder.json` into the real directory for weeks -- a whole-file
-    REPLACE -- while `config_root_is_never_the_developers` sat directly above
-    it in this file promising that no test may.  The promise was true of the
+    REPLACE -- while the per-test isolation sat directly above it in this
+    file promising that no test may.  The promise was true of the
     mechanism and false of the suite, and nothing measured the difference.
 
     Session-scoped, so it costs two directory walks for the whole run.
@@ -648,88 +666,24 @@ def the_suite_leaves_your_config_alone():
             f"  changed: {changed}\n"
             "A test is reaching past the isolation in this file -- most "
             "likely by setting HOME or XDG_CONFIG_HOME in a fixture of its "
-            "own (which runs after `config_root_is_never_the_developers`) "
+            "own (which runs after `each_test_has_folders_of_its_own`) "
             "and pointing it somewhere real, or by writing an absolute path "
             "it built itself.  Ask for `config_root` instead.")
 
 
 @pytest.fixture(autouse=True)
-def config_root_is_never_the_developers(tmp_path_factory, monkeypatch):
-    """**No test may read or write the real per-user config directory.**
+def each_test_has_folders_of_its_own(tmp_path_factory, monkeypatch):
+    """**Every test starts in folders of its own** (:func:`folders_of_its_own`):
+    a fresh home, machine config, state and runtime folder, and no config
+    directory named -- so no test reads what an earlier one left: a machine
+    record, a job's address, a server's pidfile.  A test that sets one of
+    them itself still wins -- its fixture runs after this one.
 
-    `config_dir()` resolves ``$MOLBUILDER_CONFIG_DIR`` FIRST and does not fall
-    back past it (`configuration.md` § 2.1c), so pinning that one variable
-    isolates every door at once: the machine config, the session key, the
-    provider secret, `environment.json`, the notify tokens.
-
-    Isolating by ``HOME`` and ``XDG_CONFIG_HOME`` alone leaves this variable inherited from the shell, and a
-    developer who has set it would have the suite read their own machine's
-    config.  Worse than reading: `web.auth._install_secret_key` CREATES a
-    session key when none exists, so an unisolated test could write into a
-    real config directory.
-
-    **It CLEARS the override and redirects the fallback, rather than pinning
-    the override itself.**  Pinning it looked simpler and was wrong: a test
-    that isolates by setting ``XDG_CONFIG_HOME`` -- which many do, and which
-    is where machine-scope records like `environment.json` are written -- would
-    have that isolation silently outranked, because the override wins over XDG
-    by design.  The suite would then be isolated from the developer and from
-    the test's own arrangement at the same time.
-
-    Clearing leaves each test's chosen mechanism working, and closes both
-    leaks: the variable cannot arrive from the developer's shell, and the XDG
-    fallback lands in a temporary directory rather than ``~/.config``.
-    """
-    monkeypatch.delenv("MOLBUILDER_CONFIG_DIR", raising=False)
-    # `tmp_path_factory`, NOT `tmp_path`: a config root inside the
-    # directory a test builds and then WALKS shows up in that test's own
-    # listing, because the machine record is written into it.
-    monkeypatch.setenv("XDG_CONFIG_HOME",
-                       str(tmp_path_factory.mktemp("xdg-config")))
-
-    # AND THE LAST FALLBACK, so forgetting is not enough to leak.
-    # `config_dir()` resolves $MOLBUILDER_CONFIG_DIR, then
-    # $XDG_CONFIG_HOME/molbuilder, then ~/.config/molbuilder.  Clearing the
-    # first and redirecting the second leaves the THIRD pointing at the
-    # developer, and a test that reached it REPLACED this developer's
-    # `molbuilder.json` (2026-09-11); the value then travelled into
-    # `environment.json` through `jobset probe --write` and baked a
-    # nonexistent conda hook into every wrapper.
-    #
-    # Redirecting HOME closes the fallback so the guarantee holds by
-    # construction rather than by each test's habit.  A test that sets its
-    # own HOME still wins -- its fixture runs after this one -- which is the
-    # same deference the XDG line above keeps.
-    home = tmp_path_factory.mktemp("home")
-    monkeypatch.setenv("HOME", str(home))
-    monkeypatch.setenv("USERPROFILE", str(home))   # the Windows spelling
-
-    # AND THE RUNTIME ROOT.  `runtime_dir()` is
-    # `$XDG_RUNTIME_DIR/molbuilder` when that variable is set -- which it is
-    # on any desktop session -- and redirecting HOME does NOT reach it.  It
-    # holds the live `serve-<port>.pid` and `jupyter-<port>.pid` of the
-    # developer's own servers.
-    #
-    # `config_dir.ports_with_pidfile` GLOBS it -- the status surveys, the
-    # "but a server IS running on ..." hints, and `jupyter.port_clash`, which
-    # `serve start` calls before detaching -- and one of those then makes a
-    # REAL HTTP request to every port it finds, which on this machine is the
-    # developer's dev server.
-    #
-    # So a test could read found state and prove nothing, which is the one
-    # thing `feedback_confirm_data_relevance` forbids.  Pinned here so the
-    # guarantee holds by construction rather than by each test remembering
-    # -- the same reasoning as the HOME line above.
-    monkeypatch.setenv("XDG_RUNTIME_DIR",
-                       str(tmp_path_factory.mktemp("xdg-runtime")))
-
-    # AND THE STATE ROOT, which a set `$XDG_STATE_HOME` keeps away from the
-    # HOME redirected above.  It holds the addresses of the jobs launched
-    # from this machine (`config_dir.jobs_dir`): a launch under test would
-    # leave one among the developer's own, and `molbuilder jobs status`
-    # would read theirs.  CLEARED, so the state root is HOME's -- the one
-    # above, or a test's own, which still wins.
-    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
+    `tmp_path_factory`, NOT `tmp_path`: a config root inside the directory a
+    test builds and then WALKS shows up in that test's own listing, because
+    the machine record is written into it."""
+    folders_of_its_own(monkeypatch.setenv, monkeypatch.delenv,
+                       tmp_path_factory)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -817,77 +771,44 @@ def data_dir() -> Path:
 
 @pytest.fixture
 def water_structure() -> Structure:
-    """Tiny three-atom Structure (H2O) used by several modules."""
-    return Structure(
-        elements=["O", "H", "H"],
-        positions=np.array([
-            [0.000, 0.000, 0.000],
-            [0.957, 0.000, 0.000],
-            [-0.240, 0.927, 0.000],
-        ]),
+    """The road's water (`support.road.water_in_vacuum`) in 12 Å of vacuum,
+    its atoms named as a PDB names them -- residue HOH 1, chain A -- for the
+    readers and writers that carry those columns."""
+    from support.road import water_in_vacuum
+    return water_in_vacuum(12.0).replace(
         atom_names=["O", "H1", "H2"],
         residue_ids=[1, 1, 1],
         residue_names=["HOH", "HOH", "HOH"],
-        chain_ids=["A", "A", "A"],
-        title="water",
-        vacuum=(12.0, 12.0, 12.0),
-    )
+        chain_ids=["A", "A", "A"])
 
 
 @pytest.fixture
 def deprotonated_diester() -> Structure:
-    """Synthetic R-O-P(=O)(O-)-O-R' phosphate diester with no Hs on
-    either non-bridging oxygen.  Heuristic charge -> -1.
-
-    Used by the chemistry / siesta / pyscf charge-detection tests.
-    """
-    elements  = ["C", "O", "P", "O", "O", "O", "C"]
-    positions = np.array([
-        [-2.5, 0.0, 0.0],   # C5'
-        [-1.4, 0.0, 0.0],   # O5' (bridge)
-        [ 0.0, 0.0, 0.0],   # P
-        [ 0.0, 1.5, 0.0],   # OP1 (non-bridging)
-        [ 0.0, -0.8, 1.3],  # OP2 (non-bridging)
-        [ 1.4, 0.0, 0.0],   # O3' (bridge)
-        [ 2.5, 0.0, 0.0],   # C3'
-    ])
-    return Structure(
-        elements=elements, positions=positions,
-        atom_names=["C5'", "O5'", "P", "OP1", "OP2", "O3'", "C3'"],
-        residue_ids=[1] * 7, residue_names=["DA"] * 7, chain_ids=["A"] * 7,
-        vacuum=(12.0, 12.0, 12.0),
-    )
+    """The road's phosphate diester (`support.road.phosphate`), no H on
+    either non-bridging oxygen: its charge by the rule, -1."""
+    from support.road import phosphate
+    return phosphate()
 
 
 @pytest.fixture
 def web_client():
-    """Flask test client -- Flask is a required package of the host env, so
-    a test whose Flask is missing fails rather than skips.
-
-    Passes ``config={}`` explicitly so ``create_app`` takes its sections
-    (auth, admin, rate_limit) from no file at all -- the developer's own
-    may have auth/TLS enabled.  Tests against the
-    no-auth/no-TLS default isolate the page-render + API surface
-    from per-machine config state.  Tests that need an auth-enabled
-    or otherwise non-default app build their own fixture and pass
-    the matching ``config`` dict.
-    """
-    from molbuilder.web.app import create_app
-    # rate_limit.enabled=false in the default test client because
-    # several test files fire 60+ requests within the rolling
-    # window and would otherwise hit the total-burst threshold.
-    # tests/test_rate_limit.py builds its own client with the
-    # limiter enabled to exercise the module directly.
-    app = create_app(config={"rate_limit": {"enabled": False}})
-    return app.test_client()
+    """A test client of the app as a test serves it (`support.road.served`,
+    the one maker) -- Flask is a required package of the host env, so a test
+    whose Flask is missing fails rather than skips.  A test whose app needs
+    a section of its own the app reads at start -- sign-in (``auth``),
+    ``admin``, ``rate_limit`` -- builds it with ``create_app(config=...)``
+    and says which."""
+    from support.road import served
+    return served()
 
 
-# --------------------------------------------------------------------- #
-#  Marker auto-application by file pattern                              #
-#  Implements the marker discipline documented in                       #
-#  docs/process/testing.md  Tests can override at the     #
-#  function level by carrying an explicit @pytest.mark.<X>.            #
-# --------------------------------------------------------------------- #
+@pytest.fixture
+def app():
+    """The app :func:`web_client` is a client of, for a test that needs the
+    app object itself."""
+    from support.road import served
+    return served().application
+
 
 # --------------------------------------------------------------------- #
 #  No test touches your projects/ tree                                   #
@@ -901,7 +822,7 @@ def web_client():
 #: (the write guard below).
 _REAL_PROJECTS = os.path.join(str(_REPO), "projects")
 _REAL_PROJECTS_RESOLVED = os.path.realpath(_REAL_PROJECTS)
-_INPUT_LIBRARY = ("pseudopotential",)
+_INPUT_LIBRARY = (CONVENTIONAL_LIBRARY,)
 
 #: The events that read or change what a directory holds -- every road to
 #: a file's contents or a directory's listing, whatever spells the path --
@@ -1001,8 +922,8 @@ _sys.addaudithook(_guard_your_projects_tree)
 # --------------------------------------------------------------------- #
 
 #: WHERE A TEST MAY WRITE: the temp folder (the sandbox at the top of this
-#: file and pytest's own folders are both in it), the checkout's caches,
-#: progress logs and failure artifacts -- never its own files, its projects/
+#: file and pytest's own folders are both in it), the checkout's caches
+#: and progress logs -- never its own files, its projects/
 #: and input library included (a docs test once rebuilt `docs/toc.json` in
 #: place, 2026-11-02) -- and devices.  Everything else -- the person's home,
 #: config, state, their engines' environments, a cluster's /scratch -- is
@@ -1011,7 +932,7 @@ _sys.addaudithook(_guard_your_projects_tree)
 #: sandbox's variables instead.
 _WRITABLE = (os.path.realpath(_tempfile.gettempdir()), "/dev") + tuple(
     os.path.realpath(str(_REPO / name))
-    for name in (".pytest_cache", ".test-progress", "test-artifacts"))
+    for name in (".pytest_cache", ".test-progress"))
 
 #: The audit events that change a place, and which arguments name it (the
 #: places' descriptors are `_TOUCHES`'s).  ``open`` changes one when it opens
@@ -1094,15 +1015,9 @@ def pytest_runtest_protocol(item, nextitem):
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """Stash each phase's report on the item so fixtures can tell, at
-    teardown, whether the test failed.  Used by the ``capture_on_fail``
-    diagnostic harness (a test flagged with @pytest.mark.capture_on_fail
-    dumps browser state + console to a PERSISTENT ``test-artifacts/`` dir
-    when it fails -- so a rare intermittent E2E failure is inspectable
-    after the fact instead of needing a re-repro).
-
-    And a phase that touched the real projects tree fails, even when the
-    code under test swallowed the refusal."""
+    """A phase that touched the real projects tree, or reached past the
+    suite's sandbox, fails -- even when the code under test swallowed the
+    refusal."""
     outcome = yield
     rep = outcome.get_result()
     if _TOUCHED and rep.passed:
@@ -1120,59 +1035,6 @@ def pytest_runtest_makereport(item, call):
                         + "\nwrite under tmp_path and connect only to this "
                           "machine (docs/process/testing.md § 2b)")
     _REACHED.clear()
-    setattr(item, "rep_" + rep.when, rep)
-
-
-@pytest.fixture(autouse=True)
-def _capture_on_fail(request):
-    """Persistent failure diagnostics for ``@pytest.mark.capture_on_fail``
-    tests (any file).  On failure of a flagged test, dump the browser state
-    + the console to a PERSISTENT ``test-artifacts/``
-    dir -- so a rare intermittent E2E is inspectable after the fact without
-    a re-repro.  No-op (and no ``page`` dependency) for unflagged tests."""
-    marked = request.node.get_closest_marker("capture_on_fail") is not None
-    page = None
-    msgs: list = []
-    if marked:
-        try:
-            page = request.getfixturevalue("page")
-            page.on("console", lambda m: msgs.append(m.text))
-        except Exception:
-            page = None
-    yield
-    if not marked:
-        return
-    rep = getattr(request.node, "rep_call", None)
-    if not (rep and rep.failed):
-        return
-    import json as _json
-    import datetime as _dt
-    import pathlib as _pl
-    art = _pl.Path(__file__).resolve().parent.parent / "test-artifacts"
-    art.mkdir(exist_ok=True)
-    snap = {"note": "no page for this test"}
-    if page is not None:
-        try:
-            # WHAT A PERSON SEES: the address and the page's visible text --
-            # the status lines, the viewer's counts, a refusal's words.  No
-            # page hands a test anything of its own.
-            snap = page.evaluate("""() => ({
-                url: location.href,
-                title: document.title,
-                visible_text: (document.body ? document.body.innerText
-                                             : "").slice(0, 4000),
-            })""")
-        except Exception as e:  # noqa: BLE001
-            snap = {"evaluate_error": str(e)}
-    ts = _dt.datetime.now().strftime("%Y%m%dT%H%M%S")
-    out = art / f"fail-{request.node.name}-{ts}.log"
-    out.write_text(
-        "test:  " + request.node.nodeid + "\n\n"
-        "PAGE STATE:\n" + _json.dumps(snap, indent=2) + "\n\n"
-        "ERROR:\n" + str(rep.longrepr)[:3000] + "\n\n"
-        "CONSOLE (last 300):\n" + "\n".join(msgs[-300:]) + "\n",
-        encoding="utf-8")
-    print(f"[capture_on_fail] diagnostic written -> {out}")
 
 
 #: Fixture scopes wider than one test: a file whose tests share one is kept
@@ -1227,7 +1089,8 @@ def _worker_group(item, engine_files, whole_files) -> "str | None":
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_collection_modifyitems(config, items):
-    """Auto-apply ``e2e`` to ``*_e2e.py`` files + ``integration`` and
+    """Auto-apply ``e2e`` to an e2e file (its name's end,
+    `tools.testrun.E2E_FILE`) + ``integration`` and
     ``smoke`` to ``*_smoke*`` files, and ``engine`` to every test that asks
     for a fixture that makes a real run (`testing.md` § 6.1a, rule 2).
 
@@ -1252,6 +1115,7 @@ def pytest_collection_modifyitems(config, items):
     """
     import pytest as _pt
     from support import tooling
+    from tools.testrun import E2E_FILE
 
     # THE ONE RULE FOR MISSING TOOLING (`testing.md` § 4), for a test that
     # drives a browser: it asks for a fixture of the browser plugin
@@ -1281,11 +1145,10 @@ def pytest_collection_modifyitems(config, items):
                     if item.get_closest_marker("engine") is not None}
     whole_files = {item.nodeid.split("::", 1)[0] for item in items
                    if _shares_a_fixture(item)
-                   or item.fspath.basename.endswith("_e2e.py")
-                   or "_e2e_" in item.fspath.basename}
+                   or item.fspath.basename.endswith(E2E_FILE)}
     for item in items:
         fn = item.fspath.basename
-        if fn.endswith("_e2e.py") or "_e2e_" in fn:
+        if fn.endswith(E2E_FILE):
             item.add_marker(_pt.mark.e2e)
         if _no_browser is not None and tooling.browser_fixtures_asked(item):
             # Added before the needs skip below, so its reason is the one a
@@ -1300,7 +1163,7 @@ def pytest_collection_modifyitems(config, items):
         why = tooling.why_unmet(stated) if stated else ""
         if why:
             item.add_marker(_pt.mark.skipif(True, reason=why))
-        if "_smoke" in fn or "_smoke_l4" in fn:
+        if "_smoke" in fn:
             item.add_marker(_pt.mark.integration)
             item.add_marker(_pt.mark.smoke)
         group = (_worker_group(item, engine_files, whole_files)
@@ -1361,7 +1224,7 @@ def write_pseudos(dest, elements) -> None:
     screening in `science/pseudopotentials.md` § 1 reads what it reads on a
     person's machine.
     """
-    from _road import PSML_DIR
+    from support.real_engine import PSML_DIR
     for el in elements:
         real = next(p for p in (PSML_DIR / f"{el}.psml",
                                 PSML_DIR / "pseudodojo-v0.4" / f"{el}.psml")
@@ -1370,7 +1233,7 @@ def write_pseudos(dest, elements) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _this_machine_has_been_probed(config_root_is_never_the_developers):
+def _this_machine_has_been_probed(each_test_has_folders_of_its_own):
     """**The box has a machine record**, as a real one does after one
     ``jobset probe --write``.
 
@@ -1382,7 +1245,7 @@ def _this_machine_has_been_probed(config_root_is_never_the_developers):
     § 3.1)*.
 
     **It asks `machine_scope_path()` where to write** rather than composing
-    the path, and runs after `config_root_is_never_the_developers`, which
+    the path, and runs after `each_test_has_folders_of_its_own`, which
     decides where that is.
 
     Deliberately MODEST -- two sockets, eight cores each, no scheduler -- so
@@ -1392,8 +1255,12 @@ def _this_machine_has_been_probed(config_root_is_never_the_developers):
     write_machine_record()
 
 
-def write_machine_record(at=None, **over):
-    """Write the machine-scope record, wherever the scope currently resolves.
+def write_machine_record(at=None, *, name=None, **over):
+    """Write the machine-scope record, wherever the scope currently resolves
+    -- or, given ``name``, the record of a machine called so, prepared for
+    from here (`scheduler.named_environment_path`), as `jobset probe --write
+    --name` leaves it.  THE ONE WRITER of a test's machine record: a test
+    about the record file's own shape alone types it.
 
     Exposed for the files that move the config root themselves -- the ones
     that test those variables, or point a child process at a directory of its
@@ -1412,7 +1279,9 @@ def write_machine_record(at=None, **over):
     that preps.
     """
     from molbuilder.scheduler import (Environment, Scheduler, Topology,
-                                      machine_scope_path, write_environment)
+                                      machine_scope_path,
+                                      named_environment_path,
+                                      write_environment)
     # HOW A SHELL ENTERS AN ENVIRONMENT HERE, as a probed record carries it
     # -- the probe's copy of `env_init` (`configuration.md` § 4): `conda
     # activate`, behind a preamble that does nothing.  A test that runs a
@@ -1429,7 +1298,9 @@ def write_machine_record(at=None, **over):
     # that directory joined with the record's own filename.
     from molbuilder.config_dir import ensure_private_dir
     from molbuilder.scheduler.record import FILENAME
-    out = (Path(at) / FILENAME) if at else Path(machine_scope_path())
+    out = (Path(at) / FILENAME if at
+           else named_environment_path(name) if name
+           else Path(machine_scope_path()))
     ensure_private_dir(out.parent)
     return write_environment(Environment(**fields), out)
 
@@ -1453,11 +1324,7 @@ def _isolated_workspace_store(tmp_path, monkeypatch):
     test that wants the store elsewhere (test_workspace_storage_api)
     applies its own later patch, which wins.
     """
-    try:
-        from molbuilder.web.blueprints import workspace_storage as _ws
-    except Exception:
-        yield          # no flask in this env; nothing to isolate
-        return
+    from molbuilder.web.blueprints import workspace_storage as _ws
     monkeypatch.setattr(_ws, "projects_root",
                         lambda: tmp_path / "_workspace_store_root")
     yield

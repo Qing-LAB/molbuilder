@@ -72,10 +72,13 @@ const SELECTION_GLOW = { color: "#ffd54a", radius: 0.7, opacity: 0.5 };
  * Two draw one arrow, three draw two -- first->second, second->third -- which
  * is also exactly the angle's vertex at the tail of the second arrow.
  *
- * Cool blue in both, the hue the ruler already is elsewhere: the chip's border
- * takes `--molviewer-color-accent`. */
-const MEASURE_MARK  = { color: "#5ad2ff", radius: 0.55, opacity: 0.55 };
-const MEASURE_ARROW = { color: "#5ad2ff", radius: 0.07 };
+ * One colour in both, the ruler's: the card's `--molviewer-scene-measure-color`,
+ * read at each draw as the cell's colour is (`MEASURE_COLOR`). */
+const MEASURE_MARK  = { radius: 0.55, opacity: 0.55 };
+const MEASURE_ARROW = { radius: 0.07 };
+// The literal is the last resort for a page with no stylesheet at all — a node
+// test — not a second palette.
+const MEASURE_COLOR = { name: "--molviewer-scene-measure-color", fallback: "#5ad2ff" };
 
 const LABEL_STYLE = {
     fontSize:          12,
@@ -133,11 +136,12 @@ function sceneBackground(el) {
 /* ── The style spec ──────────────────────────────────────────────────────────
  *
  * § 9.6's four drawing settings turned into what the library wants. The only
- * place a representation name becomes a library concept.
+ * place a representation name becomes a library concept.  The settings are
+ * the ones handed down (`setStyle`), with no default of this layer's.
  */
 function styleSpec(view) {
-    const rep   = view.rep || "stick";
-    const scale = view.radiusScale || 1.0;
+    const rep   = view.rep;
+    const scale = view.radiusScale;
     const cs    = view.colorScheme;
     // Drop the colorscheme key when absent so the library falls back to its
     // viewer-level defaultcolors rather than being handed an empty one.
@@ -247,14 +251,20 @@ function returnSurface(surface) {
 }
 
 
-export function create(hostEl, opts) {
-    if (!root.$3Dmol) {
-        throw new Error("3dmol-embed: 3Dmol-min.js must be loaded first");
-    }
-    opts = opts || {};
+/* WHY A START FAILED WHEN THE DRAWING LIBRARY IS NOT ON THE PAGE -- the
+ * `reason` of `create`'s refusal, which the mount tells apart from a
+ * browser that cannot draw (§ 8) by this word, never by the sentence. */
+export const LIBRARY_MISSING = "library-missing";
 
-    const surface = takeSurface(
-        hostEl, (opts.view && opts.view.background) || sceneBackground(hostEl));
+export function create(hostEl) {
+    if (!root.$3Dmol) {
+        const missing = new Error(
+            "3dmol-embed: 3Dmol-min.js must be loaded first");
+        missing.reason = LIBRARY_MISSING;
+        throw missing;
+    }
+
+    const surface = takeSurface(hostEl, sceneBackground(hostEl));
     const viewer = surface.viewer;
 
     // Everything this layer holds. Note what is NOT here: a frame number. The
@@ -264,11 +274,12 @@ export function create(hostEl, opts) {
         viewer:      viewer,
         hostEl:      hostEl,
         disposed:    false,
-        // `background: null` means THE CARD'S OWN GROUND, resolved at paint time
-        // — not "no background". A concrete colour here would be a second home
-        // for a value the stylesheet already declares.
-        view:        Object.assign({ rep: "stick", radiusScale: 1, background: null },
-                                   opts.view || {}),
+        // THE DRAWING SETTINGS, AS HANDED DOWN (`setStyle`): the mount hands
+        // the view store's at once (§ 9.6), so this layer keeps no default of
+        // its own -- two sets of defaults is the second home § 7 forbids.
+        // `background` unset means THE CARD'S OWN GROUND, resolved at paint
+        // time — not "no background".
+        view:        {},
         // Shape handles we own and must remove before redrawing.
         cellShapes:      [],
         arrowShapes:     [],
@@ -359,7 +370,7 @@ export function create(hostEl, opts) {
         // the one shipped rep that draws only bonds; `line` already marks
         // lone atoms with the library's native crosses, and the sphere /
         // ball-and-stick reps draw every atom by construction.
-        if ((state.view.rep || "stick") === "stick") {
+        if (state.view.rep === "stick") {
             try {
                 state.viewer.setStyle({ model: 0, bonds: 0 },
                                       { sphere: BONDLESS_MARKER });
@@ -403,30 +414,34 @@ export function create(hostEl, opts) {
         }
     }
 
-    /* ONE GLOW PRIMITIVE, two callers (§ 10.7).
+    /* ONE GLOW PRIMITIVE, two callers (§ 10.7): the selection's glow
+     * (`redrawGlow`) and the ruler's marks (`redrawMeasurement`).
      *
      * A glow is a SHAPE, never a restyle: restyling to show a selection
      * rebuilds the whole model's geometry, so its cost grows with the
      * structure; a sphere per atom does not.
      *
-     * It takes a list of atoms and a style THIS FILE owns (§ 6.5: "this says
+     * It takes a drawn atom and a style THIS FILE owns (§ 6.5: "this says
      * WHICH atoms, and what a highlight looks like is a constant owned by the
-     * sealed layer.").
+     * sealed layer."), and keeps the sphere in `bucket`.
      */
+    function glowOn(bucket, a, style) {
+        try {
+            state[bucket].push(state.viewer.addSphere({
+                center:  { x: a.x, y: a.y, z: a.z },
+                radius:  style.radius,
+                color:   style.color,
+                opacity: style.opacity,
+            }));
+        } catch (_) {}
+    }
+
     function redrawGlow(bucket, indices, style) {
         state[bucket] = clear(state[bucket]);
         const atoms = drawnAtoms();
         for (const i of indices) {
             const a = atoms[i];
-            if (!a) continue;
-            try {
-                state[bucket].push(state.viewer.addSphere({
-                    center:  { x: a.x, y: a.y, z: a.z },
-                    radius:  style.radius,
-                    color:   style.color,
-                    opacity: style.opacity,
-                }));
-            } catch (_) {}
+            if (a) glowOn(bucket, a, style);
         }
     }
 
@@ -455,20 +470,13 @@ export function create(hostEl, opts) {
         }
         if (!pts.length) return;
 
-        const mark = (a) => {
-            try {
-                state.measuredShapes.push(state.viewer.addSphere({
-                    center:  { x: a.x, y: a.y, z: a.z },
-                    radius:  MEASURE_MARK.radius,
-                    color:   MEASURE_MARK.color,
-                    opacity: MEASURE_MARK.opacity,
-                }));
-            } catch (_) {}
-        };
+        const color = cssVar(MEASURE_COLOR.name, MEASURE_COLOR.fallback);
 
         // One pick, or a broken chain: there is no direction to draw.
         if (pts.length === 1 || !allDrawn) {
-            for (const a of pts) mark(a);
+            for (const a of pts) {
+                glowOn("measuredShapes", a, { ...MEASURE_MARK, color: color });
+            }
             return;
         }
 
@@ -481,7 +489,7 @@ export function create(hostEl, opts) {
                     radius:      MEASURE_ARROW.radius,
                     radiusRatio: 2.5,
                     mid:         0.85,
-                    color:       MEASURE_ARROW.color,
+                    color:       color,
                 }));
             } catch (_) {}
         }
@@ -560,13 +568,10 @@ export function create(hostEl, opts) {
                 }
             } catch (_) { continue; }
             if (a.label) {
-                /* WHERE THE CALLER SAYS, when it says. `labelEnd` is the point
-                 * just past the tip, worked out from the arrow's own base;
-                 * scaling `end` FROM THE WORLD ORIGIN is right only for an
-                 * arrow based at the origin. */
-                const at = (Array.isArray(a.labelEnd) && a.labelEnd.length === 3)
-                    ? a.labelEnd
-                    : [a.end[0] * 1.05, a.end[1] * 1.05, a.end[2] * 1.05];
+                /* WHERE THE CALLER SAYS: a labelled arrow -- a triad's --
+                 * carries `labelEnd`, the point just past its tip, worked out
+                 * from its own base above (`render-engine.js`). */
+                const at = a.labelEnd;
                 try {
                     state.arrowLabels.push(state.viewer.addLabel(String(a.label), {
                         position: { x: at[0], y: at[1], z: at[2] },

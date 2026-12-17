@@ -200,7 +200,7 @@ def test_the_carried_co2_is_the_run_the_raman_step_test_makes_again(
             if it.source == "person"}
     assert mine.pop("psml_lib"), mine
     assert mine == {"system_label": "CO2", **CO2_SETTINGS, **AT_500}, mine
-    from _road import PSML_DIR
+    from support.real_engine import PSML_DIR
     from support.road import library_of
     for psml in sorted(PSML_DIR.glob("*.psml")):      # as the road lays them
         shutil.copy(psml, library_of(isolated_projects_root) / psml.name)

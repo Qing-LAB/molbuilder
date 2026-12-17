@@ -118,7 +118,7 @@ on them:
 |---|---|---|
 | `Structure` | geometry + metadata (the one codec + key-namer) | L1 |
 | `Frame` | a per-step physics record (energy / forces / lattice / scf) | L1 |
-| `Config` (`SiestaConfig` / `PySCFConfig` / …) | the engine-knob **dataclasses** — a field's name, type, default and validators; every other fact is the catalogue's | L1 |
+| `Config` (`SiestaConfig` / `PySCFConfig` / …) | the engine-knob **dataclasses** — a field's name, type and validators; its default and every other fact the catalogue's (`engines/template.md` § 2.1a) | L1 |
 | `Issue` | a validation finding (`error` / `warn` / `info`) | L1 |
 
 Read the flow as: **construction** emits a `Structure`; **validation** reads a
@@ -174,7 +174,8 @@ These are load-bearing. Don't violate one without updating this document.
    yields a `Structure`; every generator consumes a `Structure`+`Config`; every
    validator returns `List[Issue]`. A parameter's label, unit, range, choices
    and help live in `data/catalogue.template.toml`, and the form is generated
-   from it; a config class holds a field's name, type, default and validators.
+   from it; a config class holds a field's name, type and validators, its
+   default the catalogue's (`engines/template.md` § 2.1a).
    This extends to the client and wire: **one**
    workspace store and **one** server response shape
    (`_shared.structure_answer`) — no code path may update part of the

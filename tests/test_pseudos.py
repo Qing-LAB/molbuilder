@@ -19,7 +19,7 @@ import pytest
 
 import shutil
 
-from _road import PSML_DIR
+from support.real_engine import PSML_DIR
 
 
 #: What a folder of a test holds: an element's real file, v0.4's set unless a

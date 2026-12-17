@@ -175,8 +175,8 @@ not change the selection:
 
 **Tagging atoms.** In an editable view the panel tags the selected atoms with a
 label — one a calculation reads (a transport calculation's `L-electrode`,
-`R-electrode`, `bridge`, `buffer`), MolView's own `interface`, `frozen_atoms`
-and `frozen_for_spectrum`, or a name you type. They show as chips you can remove, each spelled as it is stored — case
+`R-electrode`, `bridge`, `buffer`), MolView's own `interface`, the held labels
+`frozen_atoms` and `frozen_for_spectrum`, or a name you type. They show as chips you can remove, each spelled as it is stored — case
 kept, never set in capitals. These are not decoration: they are
 written into the structure's sidecar file and into the generated input script, so
 the calculation and the results view both see what was set here.
@@ -516,8 +516,8 @@ channel's values — what lets an edit move a label with its atom), and the
 keys this module edits keep the shapes below (the box keys in `periodicity`,
 the named values in `customized` and `rowsPerFrame`); **every other metadata
 key rides whole in `otherMetadata`**, carried and never opened. One list names
-the shaped keys (`model-jobs.js`'s `SHAPED_METADATA_KEYS`), read by both
-translators, and `getStructure` lists no field of its own — so a key the
+the shaped keys (`model-jobs.js`'s `shapedMetadataKeys`, the box keys among
+them the ones the answer names, `box_fields`), read by both translators, and `getStructure` lists no field of its own — so a key the
 server adds reaches every road with no edit here. One list, so a key no
 translator names is carried rather than dropped on every save. An editor's
 model never holds a remapped structure — the Molbuilder tab asks the load to
@@ -535,7 +535,9 @@ classDiagram
       +Row[] customized
       +Map otherMetadata
       +string orderSaid
+      +string[] boxKeys
       +Label[] labelsOffered
+      +ContactDistance[] contactDistances
     }
     class AtomFacts {
       +string[] labels
@@ -604,13 +606,15 @@ classDiagram
 |---|---|---|
 | `elements` | `string[]` | element per atom. **Shared by every frame.** |
 | `annotations` | per atom: the labels it carries, its identity — residue name, atom name, residue id, chain, real ones from a format that has them or the server's synthesized placeholders from one that does not (§ 6.1) — and its per-atom channel values (the sidecar's `annotations` block, atom-indexed half) | **Shared by every frame.** These are facts about the molecule, not switches — the panel reads them, writes them and filters on them (§ 9.5); the drawing does not use them. Writing one is a change to the structure, gated like any other (§ 9.4). Some label names are **reserved** and mean something downstream (§ 6.6) |
-| `periodicity` | the a/b/c vectors, the offset the structure states (if any) and the corner the box is drawn at, how each axis is treated — repeating, isolated, or a transport lead — how much empty space an isolated axis should have, and beside each of those the **resolved** answer the server worked out. Every structure has one — an isolated molecule's states each axis isolated | **One fact that travels together**, which is why there is one door to change it (§ 9.3). **Carried under the server's field names** — `cell`, `engine_offset` with its `offset_by`, `axis_kind`, `vacuum`, the same names the sidecar on disk uses, because both are the codec's — composed by the inbound translator from the box keys of the structure's `metadata` (`BOX_METADATA_KEYS`) and, beside them, the answer's `resolved_box` (`resolved_cell`, `box_corner`, `resolved_vacuum`, `outside`), the one shape every answer carries, the cell door's included (`web-api.md` § 1). MolView holds the block, offers it, edits it through that one door, and interprets none of it. Those names and the rules for resolving them belong to [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) |
+| `periodicity` | the a/b/c vectors, the offset the structure states (if any) and the corner the box is drawn at, how each axis is treated — repeating, isolated, or a transport lead — how much empty space an isolated axis should have, and beside each of those the **resolved** answer the server worked out. Every structure has one — an isolated molecule's states each axis isolated | **One fact that travels together**, which is why there is one door to change it (§ 9.3). **Carried under the server's field names** — `cell`, `engine_offset` with its `offset_by`, `axis_kind`, `vacuum`, the same names the sidecar on disk uses, because both are the codec's — composed by the inbound translator from the box keys of the structure's `metadata` (`boxKeys`, below) and, beside them, the answer's `resolved_box` (`resolved_cell`, `box_corner`, `resolved_vacuum`, `outside`), the one shape every answer carries, the cell door's included (`web-api.md` § 1). MolView holds the block, offers it, edits it through that one door, and interprets none of it. Those names and the rules for resolving them belong to [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) |
 | `title` + `channelDefs` | the structure's title, and per channel its `kind`/`color`/`fdf` — the channel-LEVEL half of the sidecar's `annotations` block | **Carried verbatim** *(2026-08-20)*: the viewer edits neither, so neither is per-atom — the atom-indexed half of each channel rides on the atoms (above), and the two doors (§ 11.1's adoption, the one outbound read) fold and unfold between this split and the wire's shape. Whether an identity value is a placeholder is the **server's** judgment; this module carries what it is given |
 | `info` | the records that describe the structure without being it (§ 8.4a) | **Shared by every frame**, carried verbatim; never hashed, never gated for the host's writes |
 | `customized` | `Row[]` — `{name, value, unit?, note?}`, the structure's named values (`model/structure.md` § 2.2d) | **Shared by every frame.** Part of the structure: written only through `data.customized` (§ 9.3), gated like any edit (§ 9.4) |
 | `otherMetadata` | every other key of the structure's metadata, as the server stated it — today `atom_order`, the order record (`model/overview.md` § 2.2a) | **Shared by every frame**, carried whole and never opened: in from the envelope's `metadata`, back out into it |
 | `orderSaid` | the order the atoms are in, in the server's words — *in the engine's order (held atoms first)* — or `null` in the user order | **Worked out by the server** from the order record, like the resolved box (`atom_order_said` on the answer); shown, never sent back (§ 6.8) |
-| `labelsOffered` | `{name, description}[]` — the labels a calculation kind reads, each with what it is for, `[]` when the answer carried none | **Served beside the structure** (the answer's `labels`, the kind table's): the palette offers them first (*The viewer does hold the SPELLINGS*); kept with the structure, so a state restored from the workspace offers the ones its last answer carried until the next answer brings the table's again (a state that carries none offers MolView's own three until then); never sent back |
+| `boxKeys` | `string[]` — the keys of the structure's metadata that make its box, as the answer names them (`box_fields`, `Structure.to_wire`) | **Served beside the structure**: the inbound translator composes `periodicity` from them and the outbound writes the box back under them, so MolView names none of them; never sent back |
+| `labelsOffered` | `{name, description, held}[]` — the labels a calculation kind reads, each with what it is for, then the held labels, each with what it does and `held`, `[]` when the answer carried none | **Served beside the structure** (the answer's `labels`: the kind table's, then the structure model's held labels): the palette offers them (*The viewer does hold the SPELLINGS*); a state put back offers what the load door answers for it today (§ 11.2), and with nothing loaded the palette offers MolView's own `interface`; never sent back |
+| `contactDistances` | `{metal, anchor, d}[]` — the measured metal-to-anchor contact distances, `d` in Å, `[]` when the answer carried none | **Served beside the structure** (the answer's `contact_distances`, the package's `data/contact_distance.json`): what a two-atom measurement is read against (§ 11.6); never sent back |
 | `frames` | `Vec3[][]` | `frames[f]` = the coordinates of frame `f`. At least one. **Coordinates only** — no elements, no labels |
 | `forcesPerFrame` | `Vec3[][]` or `null` | `forcesPerFrame[f]` = the forces of frame `f` |
 | `rowsPerFrame` | `Row[][]` or `null` | `rowsPerFrame[f]` = frame `f`'s own `customized` rows; `null` when no frame has one, otherwise exactly one entry per frame. Folded in from the envelope's `metadata.customized.frames` and out again only by the two translators (§ 11.1), as the annotations are |
@@ -628,9 +632,10 @@ classDiagram
 Atom **count**, `elements` and `annotations` are fixed when the structure loads
 and are identical for every frame. That *is* the same-atoms rule of § 10.8.
 
-Those three — element, labels, residue — are exactly what the filter enumerates
-from an atom (§ 9.5). They are the same list, which is why filtering needs no
-case per property.
+A filter row matches on these facts — an element, a label, a residue — and the
+server evaluates its rule against the structure the viewer sends whole
+(§ 9.5), so a fact the structure carries is one a rule can match on with no
+case of its own here.
 
 **The switches.** Only `selection` and `isolate` change which atoms are drawn at
 all; every other switch adds or removes something drawn alongside them. That is
@@ -751,7 +756,8 @@ and are not recomputed per frame.
 **`selection` and `measured` here are content, not styling.** They say *which*
 atoms. What each looks like is a fixed constant owned by the sealed layer — a
 translucent amber sphere (`#ffd54a`, r0.7) on each selected atom; for the ruler,
-cool-blue (`#5ad2ff`) arrows from the first pick to the second and the second to
+cool-blue arrows (the card's `--molviewer-scene-measure-color`, `#5ad2ff`, read
+as the cell's colour is) from the first pick to the second and the second to
 the third, or a translucent cool-blue sphere (r0.55) when one atom is picked or a
 pick is not drawn — re-placed each frame so both follow moving atoms. Keeping
 the appearance out of the per-frame data is what keeps every frame's data
@@ -783,10 +789,10 @@ examples, not as a list this document keeps: **what each one MEANS lives with th
 themselves** — a calculation kind's in the kind table, each beside the sentence
 its chip shows a user
 ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 5),
-and the held labels in the structure model (§ 2 there). That is deliberate, so
-that adding a reserved MEANING touches that table and its translator and nothing
-else in the viewer — but a label that holds atoms, which is no kind's, is also
-one of MolView's own spellings, with a warning's tone of its own (below).
+and the held labels in the structure model (§ 2 there), each beside the
+sentence that says what it does. That is deliberate, so that adding a reserved
+MEANING touches that table or that model and nothing else in the viewer — a
+label that holds atoms wears a warning's tone of its own (below).
 
 The viewer offers them, and its own `interface`, as **spellings** (below). The two are
 different things and they are allowed to be in different places: a spelling costs
@@ -800,20 +806,20 @@ generates the input, not here. The viewer's job ends at "these atoms carry this
 name".
 
 **The viewer does hold the SPELLINGS, and only the spellings.** Seven names are
-offered before anyone has used them. **Four are a calculation kind's, and come
-with the structure**: the labels a kind reads — a transport calculation's two
-leads, `L-electrode` and `R-electrode`, and its `bridge` and `buffer` — each
-with the sentence its chip shows on hover, arrive beside every structure the
-server hands MolView (the structure answer's `labels`, read from the kind
-table, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3;
-*Decided* 6, 2.65.0), so a rename happens in the table, once. **Three are
-MolView's own**, `interface`, `frozen_atoms` and `frozen_for_spectrum` —
-`PREDEFINED_LABELS` in `model-jobs.js`, the two held labels built from their
-constants (`FROZEN_LABEL`, `FROZEN_FOR_SPECTRUM_LABEL`) rather than repeating
-them — offered after the kind's. **Each
-entry carries the sentence its chip shows on hover** — a kind's label the
-sentence its record gives (`about`), MolView's own the sentence MolView keeps —
-**and the colour it wears by its place in the list** (`offeredLabels`).
+offered before anyone has used them. **Six come with the structure**: the
+labels a calculation kind reads — a transport calculation's two leads,
+`L-electrode` and `R-electrode`, and its `bridge` and `buffer` — each with the
+sentence its chip shows on hover, read from the kind table
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3;
+*Decided* 6, 2.65.0), and the two held labels, `frozen_atoms` and
+`frozen_for_spectrum`, each with what it does and marked `held`, read from the
+structure model (`structure._HELD_LABELS`) — all in the structure answer's
+`labels`, beside every structure the server hands MolView, so a rename happens
+there, once. **One is MolView's own**, `interface` — `PREDEFINED_LABELS` in
+`model-jobs.js` — offered after the kind's and before the held ones. **Each
+entry carries the sentence its chip shows on hover** — a served label the
+sentence its record gives, MolView's own the sentence MolView keeps — **and the
+colour it wears by its place in the list** (`offeredLabels`).
 
 > The kind's labels come with the structure, never as a mount option: every
 > page MolView is on gets them through the one answer every structure crosses.
@@ -841,8 +847,8 @@ same, nor *"held in every run"* and *"held in the spectrum only"*. A name the us
 invented reads as an ordinary label, which is what it is.
 
 **Where a label can be chosen, the choice is the same list.** The offered
-names first — the kind's labels in its table's order, then MolView's own
-(`offeredLabels`); then whatever the loaded structure carries that is not
+names first — the kind's labels in its table's order, then MolView's own, then
+the held labels (`offeredLabels`); then whatever the loaded structure carries that is not
 already among them; and a name appears once however many
 sources name it. Two controls ask this question — the Assign chooser and the
 filter's `by label` row — and both read the one list, redrawn when it changes
@@ -899,14 +905,14 @@ label already expresses.
 **A reserved label is read and written as every label is.** It has no door of
 its own: the viewer reads it through the same read as any label (`getRegions()`),
 and the structure model the same (`model/structure-annotations.md` § 3, the label
-store's doors). Its name is spelled once — the constant beside the offered names
-in `model-jobs.js`, the structure model's in `structure.py` — and what it means,
+store's doors). Its name is spelled once — the structure model's constant in
+`structure.py`, served to the viewer with its sentence — and what it means,
 the atoms a calculation holds, is one rule at the structure model's end
 (`Structure.held_atoms`), never re-derived in the viewer.
 
 So adding a reserved meaning later is a name and its rule — and, for a label
-that holds atoms, its spelling and its tone in the offered list (above). It
-changes neither what a viewer holds nor how an atom is drawn.
+that holds atoms, its sentence beside it and a tone in the offered list
+(above). It changes neither what a viewer holds nor how an atom is drawn.
 
 > **Both ends hold this.** `frozen_atoms` is a label in the one label store at
 > the structure model's end too
@@ -1998,10 +2004,12 @@ and it gets surfaces instead, under the rule the code states:
 > found to need.**
 
 Each surface reads through its store's snapshot (`getState`) and `subscribe`,
-and carries the writes a consumer uses. What stays inside, as the code has it:
-`selection.toggle`, `selection.applyFilter` and `selection.switches()` (the
-switches are in the snapshot); `view.reset`; `measurement.get` and
-`measurement.toggle`. The two `toggle`s have a ROUTER: a pick is written by
+and carries the writes a consumer uses. The selection's is `get`, `getState`,
+`subscribe` and one write, `setSwitch` (a tab's arrow scale); picking,
+filtering, labelling and the rest of the selection's writes are the panel's,
+and stay inside, as do `selection.switches()` (the switches are in the
+snapshot); `view.reset`; `measurement.get` and `measurement.toggle`. The two
+`toggle`s have a ROUTER: a pick is written by
 `pickAtom`, which decides whether a click means measuring or selecting (§ 11.6)
 — so a consumer calling `toggle` beside it writes straight past the rule.
 Anything wanting to toggle an atom calls `pickAtom`.
@@ -2078,15 +2086,16 @@ has no single answer.
 The table above is the *needs*. This is the same surface written out as calls, so
 a caller does not have to infer an argument. **With nothing loaded every data
 read answers `null`** — "there is nothing here", which is a different answer from
-"a structure with no atoms" — and the four below that do not are marked.
+"a structure with no atoms" — and those below that do not are marked.
 
 | Call | Parameters | Answers |
 |---|---|---|
-| `getStructure()` | — | the master copy whole: `{elements, annotations, periodicity, title, channelDefs, info, customized, otherMetadata, orderSaid, labelsOffered, frames, forcesPerFrame, rowsPerFrame}` |
+| `getStructure()` | — | the master copy whole, every frame, in this module's words — its fields § 6.2's |
 | `getAtoms()` | — | `[{index, element, labels, residue}]` |
 | `getElements()` · `getCoordinates()` | — | the elements; `{frames, forcesPerFrame}` |
 | `getRegions()` | — | `{label: [atom…]}` |
-| `getLabelsOffered()` | — | the labels a calculation kind reads that the structure arrived with, `[{name, description}]` (*The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
+| `getLabelsOffered()` | — | the labels the structure arrived with, as the server served them: the kind's, then the held ones marked `held`, `[{name, description, held?}]` (§ 6.6; *The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
+| `getContactDistances()` | — | the measured metal-to-anchor contact distances the structure arrived with, `[{metal, anchor, d}]`, as the server served them (§ 11.6) — `[]` with nothing loaded |
 | `getNotices()` | — | what the server said about the answer now showing — or the label write's own notice (§ 6.8) — `[{severity, message, about}]`, or `null` |
 | `getFrameAllAtoms(i)` | `i` — frame index, 0-based | every atom of that frame, original order |
 | `getUnitCellInfo()` | — | the cell **as it will be used** — `{cell, box_corner, axis_kind, vacuum, outside}`, each `null` where there is nothing; `box_corner` is the server's, where the box is drawn (`structure-periodicity.md` § 6.0), never worked out here; `outside`, the box's own findings that atoms lie outside the cell or past a face, `[]` when every atom is inside — the server's, for this structure as it stands (`web-api.md` § 1). **Never `null` itself** |
@@ -2110,8 +2119,8 @@ read answers `null`** — "there is nothing here", which is a different answer f
 | `beginChange()` · `endChange()` | — | the bracket (§ 11.2) |
 | `selection.writeLabel(name, verb, atoms?)` | `verb` — `replace` · `add` · `remove`. `atoms` defaults to the selection | did it apply |
 | `data.customized.list(frame?)` | `frame` — omitted, the structure's rows; an index, that frame's (0-based) | a copy of the rows, `[]` when there are none |
-| `data.customized.made(name, value, opts?)` | `opts` — `{unit?, note?}`; asks `/api/structure/row` (§ 11.1) | a promise of the row as the server makes it — its unit said in one place (`model/structure.md` § 2.2d) · **rejects** with the rule's refusal in its words; changes nothing, so it runs on a read-only viewer too |
-| `data.customized.set(name, value, opts?)` · `data.customized.remove(name, opts?)` | `value` — a number, text or true/false; `opts` — `{unit?, note?, frame?}`. A frame outside the range is refused naming the count; a name the structure's rows hold may not also be a frame's | `true` when it applied (or there was nothing to change) · `false` read-only, nothing loaded, or (`remove`) no such row · **throws** with the reason when the row is refused, which the Metadata page says |
+| `data.customized.made(name, value, opts?)` | `opts` — `{unit?, note?, frame?}`; asks `/api/structure/row` (§ 11.1) with the structure on screen | a promise of the row as the server writes it into that structure — every rule of a named value asked there (`model/structure.md` § 2.2d) · **rejects** with the rule's refusal in its words; changes nothing, so it runs on a read-only viewer too |
+| `data.customized.set(name, value, opts?)` · `data.customized.remove(name, opts?)` | `value` — a number, text or true/false; `opts` — `{unit?, note?, frame?}`. `set` lays the row `made` answered, every rule of a named value asked there; a frame outside the range is refused naming the count | `true` when it applied (or there was nothing to change) · `false` read-only, nothing loaded, or (`remove`) no such row · **throws** for a frame outside the range |
 
 > **`getStructure` lists no field of its own**: it returns every field the
 > structure carries, so a field is never dropped on a read. A cut documented as
@@ -2188,17 +2197,18 @@ The person's are gated and recorded on the history, and stamp
 is their caller.
 
 **The `customized` doors** (§ 8.4a; `model/structure.md` § 2.2d): `data.customized.list(frame?)`,
-`made(name, value, {unit, note})`, `set(name, value, {unit, note, frame})`,
+`made(name, value, {unit, note, frame})`, `set(name, value, {unit, note, frame})`,
 `remove(name, {frame})` — `frame` omitted, the structure's rows; an index,
 that frame's. `set` and `remove` are the model's only writers of either list,
 both of them gated (a row is the structure, not a note about it) and recorded
-on the history; `set` checks the row's shape (`customizedRow`, the shape
-`Structure`'s `_customized_row` reads: a name, a number, text or true/false, a
-unit and a note that are text). **The unit rule** — a name that carries its
-unit leaves `unit` blank, any other number states one, a text none — is the
-server's, asked where a person makes a row: `made` sends the named value to
-`/api/structure/row` (§ 11.1) and answers the row as the server makes it —
-its unit said in one place — or throws the rule's refusal in its words
+on the history; `set` lays the row as it is handed — the row `made` answered —
+and checks nothing of it. **Every rule of a named value is the server's,
+asked where a person makes a row** — its form, its unit (a name that carries
+its unit leaves `unit` blank, any other number states one, a text none), a
+name the structure's or a frame's, never both: `made` sends the structure on
+screen and the named value to `/api/structure/row` (§ 11.1), which writes it
+through the structure's one door (`Structure.set_customized`), and answers the
+row as the server writes it — or throws the rule's refusal in its words
 ([`model/structure.md`](?doc=model/structure.md) § 2.2d); it changes
 nothing. The Info page's *Apply* asks `made`, says a refusal (*Not applied
 -- …*), and `set`s what it answers; its unit field says the rule in its own
@@ -2220,7 +2230,7 @@ structure**, so one read holds them all.
 
 | You want… | Ask | You get |
 |---|---|---|
-| to **look at** the structure — how many atoms, what is labelled, is there a cell, how many frames | `getStructure()` | the master copy whole, **in this module's words**: `{elements, annotations, periodicity, title, channelDefs, info, customized, otherMetadata, orderSaid, labelsOffered, frames, forcesPerFrame, rowsPerFrame}` — *every* frame |
+| to **look at** the structure — how many atoms, what is labelled, is there a cell, how many frames | `getStructure()` | the master copy whole, **in this module's words** — its fields § 6.2's — *every* frame |
 | to **send** the structure to the server | `exportFile(range)` | the same facts **in the server's words**, for **one frame** (the one on screen, unless a range says otherwise), plus the name it came in under |
 
 **A tab never converts between them.** The renaming is a translation, and this
@@ -2583,7 +2593,7 @@ from the snapshot.
   | by element | atoms of those elements | `Au,C` |
   | by atom number | atoms at those positions | `1-4, 6, 10-11` |
   | by residue | atoms in residues of those names | `ALA,DA` |
-  | by label | atoms carrying that label — reserved names included (§ 6.6) | picked from the names offered for this structure — the calculation kind's, then MolView's own — followed by the labels its atoms carry |
+  | by label | atoms carrying that label — reserved names included (§ 6.6) | picked from the names offered for this structure — the calculation kind's, then MolView's own, then the held labels — followed by the labels its atoms carry |
 
   Several rows combine under one **Match all** (and), **Match any** (or) or
   **Match none** (NOT(a or b)). One row is the rule by itself, negated under
@@ -2604,7 +2614,8 @@ from the snapshot.
 
 - **The four kinds are always offered; what a by-label row offers is read from
   the structure.** The label names in the by-label list are the names offered
-  for this structure — the calculation kind's, then MolView's own — followed by
+  for this structure — the calculation kind's, then MolView's own, then the
+  held labels — followed by
   the labels its atoms carry. That reading decides *what to offer*;
   the four rules above decide *how to match*. Keeping those apart is why a new
   label needs no panel change, and why filtering for frozen atoms needs no case
@@ -3234,7 +3245,7 @@ flowchart LR
 | a **switch** change | nothing is held. The rebuild reads the switches *when it runs*, not when it was scheduled | the latest value is the one it should use, so there is nothing to replay |
 | a **seek** — a new displayed frame | held; only the last one survives | only the frame you end on matters |
 | **new forces** | held; only the last set survives | the same: only the last is the current answer |
-| a **cell edit** | held, and replayed as an overlay refresh (§ 10.5) | the scene is worked out again from the cell when the command arrives; the box and the axes are re-applied on the drawn structure (`render-engine.js` `cellChanged`) |
+| a **cell edit** | held, and replayed as an overlay refresh (§ 10.5) | the scene is worked out again from the new cell — the scene is held for the cell it was worked out from (`render-engine.js` `sceneNow`); the box and the axes are re-applied on the drawn structure (`cellChanged`) |
 | a **camera action** — Reset, *look along this axis*, *point the camera here* | held; only the last survives, and it lands **after** the rebuild's own fit | a load's rebuild runs in a later turn than the load, so a camera action issued right after a load would land on the drawing being replaced and be undone by the load's fit (§ 9.6); replayed afterwards it lands on the drawn structure. Only the pose you end on matters |
 | **appended frames** | nothing is held | the rebuild reads the frames when it runs, so every frame that arrived is drawn by it — none lost, none drawn twice |
 | a **full load** | everything held is dropped, and the load supersedes the rebuild under way | it replaces the atom set, so anything held refers to atoms or frames that no longer exist. A full load is never itself refused: it is the more authoritative statement about what the structure is |
@@ -3379,8 +3390,8 @@ exactly.
 **The five routes MolView calls** are: load a structure, perform one geometry
 edit, resolve a cell, resolve a filter, and make a named value's row. The fourth
 is § 9.5's — "filtering is a question asked of the server, not a scan done
-here"; the fifth is § 9.3's — the unit rule is the server's, asked where a
-person makes a row (`model/structure.md` § 2.2d). The list names every route
+here"; the fifth is § 9.3's — every rule of a named value is the server's,
+asked where a person makes a row (`model/structure.md` § 2.2d). The list names every route
 the module calls, so a sixth cannot appear unnoticed. On the way in, the server's payload is normalised into
 the shapes of § 6.2 — the server's names become this module's names, in one
 place, so nothing downstream has to know both.
@@ -3395,15 +3406,15 @@ MolView calls are listed there with their bodies and answers:
 | `installMolecule` | `/api/build/load` | `{path}`, `{structure}`, or `{text, filename}` | the structure payload this module normalises (§ 6.2), with the notices the check on the way out produced (§ 6.8) |
 | `applyOp(name, args)` | `/api/modify/<name>` | the envelope + the op's arguments + the selection under § 11.1's key | the structure, with the same notices beside it — both routes leave through the one helper that validates what it sends |
 | `commitPeriodicityOp(op, payload)` | `/api/structure/periodicity` | the envelope + `op`, `payload` | the structure in the one shape a load answers with, and its notices — read by the same translator, which takes the cell block and `info` from it |
-| the filter (§ 9.5) | `/api/selection/eval` | `{atoms, rule}` — no coordinates, because no rule matches on position | `{selected_indices}` |
-| `customized.made(name, value, {unit, note})` (§ 9.3) | `/api/structure/row` | `{name, value, unit, note}` — the named value alone, no structure | `{row}`, the row as it is made — its unit said in one place — or the rule's refusal |
+| the filter (§ 9.5) | `/api/selection/eval` | the envelope + `rule` — the structure at the frame on screen, the same read an edit sends | `{selected_indices}` |
+| `customized.made(name, value, {unit, note, frame})` (§ 9.3) | `/api/structure/row` | `{structure, name, value, unit, note, frame}` — the structure on screen (`readData`, the frame the row is for as its frame 0) and the named value | `{row}`, the row as the structure's one door writes it — every rule of a named value asked — or the rule's refusal |
 
 The **export** door is not in that list because MolView does not call it: it
 hands the structure to the `files` door, and turning it into bytes is that door's
 business (§ 6.7, § 11.7).
 
-> The **field-level** JSON of those payloads — the structure envelope, the atom
-> row, the error envelope — belongs to [`web-api.md`](?doc=web/web-api.md). This
+> The **field-level** JSON of those payloads — the structure envelope, a named
+> value's row, the error envelope — belongs to [`web-api.md`](?doc=web/web-api.md). This
 > document names the routes and the direction data flows; copying the schemas
 > into two documents is how two documents come to disagree.
 
@@ -3493,6 +3504,22 @@ thing that writes the state has to include it.
 Which is why this section lists no exclusions of its own. Nothing is left out by
 the saving machinery. Things are left out because they are not the truth, and
 that is one rule rather than a list to maintain.
+
+**A saved state is a crossing like any other** (`web-api.md` § 1, *The rule*).
+The structure in it is kept as it leaves for every door — the one envelope an
+edit sends, every frame, its rows and metadata (`readData`, § 9.3) — and it comes
+back as a structure opened does: the load door answers it whole (`/api/build/load`,
+a structure put back), and the viewer installs that answer. So no state holds
+the viewer's own working copy: what a structure holds is read by the server's
+one reader when the state is put back — a state written by an earlier release
+by that reader's rules — and what the server owns about a structure (the labels
+it offers, its contact table, its box's fields) is its answer of today, never a
+copy kept from the day the state was written. The state's version stamp is
+the history's own (§ 11.2a): what the history and the model write around the
+envelope. Putting a state back is one round trip to the server, as every edit
+is; a state the server cannot be reached for, or will not read, is *nothing to
+put back*. The empty viewer (`clear()`'s point) holds no structure and goes
+back without one.
 
 **This is true of the code today.** A saved state carries the structure with
 every frame it had and the selection, and nothing about looking: there is no
@@ -3830,7 +3857,8 @@ structure, same selection, same place on the sequence, same badge. Which is what
 first visit — `load(0)` answers `null` and the viewer stays EMPTY, ready for an
 install. A draft this code cannot read (a version it does not know) is also
 `null`: bytes from a layout this build does not understand are not something to
-guess at (§ 11.2's version stamp).
+guess at (§ 11.2's version stamp, the history's own — the wrapper and the state's
+two fields; the structure inside is the server's reader's to read, § 11.2).
 
 **A read-only viewer adopts nothing.** It has no history at all (§ 9.4), so there
 is nothing to come back to, and `load` stays a no-op in every form.
@@ -4376,9 +4404,9 @@ Au–S reference: 2.40 Å
 
 **A reference, not a default and not a verdict.** Junctions are no longer built
 from bond distances — metal is added by hand and a slab is placed by its z
-offset — so the measured table (`data/contact_distance.json`: Au–S 2.40, Ag–S
-2.50, Cu–S 2.30, Ni–S 2.20, Pt–N 2.05, Pd–S 2.30, each with its literature
-source) has one job left: answering *what is this bond usually* at the moment
+offset — so the measured table (`data/contact_distance.json`: a metal, its
+anchor atom and their measured distance in Å, each row with its literature
+source in the file's `_sources`) has one job left: answering *what is this bond usually* at the moment
 you are looking at one.
 
 Three rules follow, and each is the opposite of a plausible alternative:
@@ -4392,10 +4420,10 @@ Three rules follow, and each is the opposite of a plausible alternative:
   clicked first. One reference, one name.
 
 The anchor element is half the key: Pt–N is 2.05 Å and Pt–S is 2.30, so a table
-keyed by the metal alone answers the wrong bond. `molview/ui.js` carries
-the six numbers rather than fetching them per measurement (`CONTACT_REFERENCE`),
-and that copy is kept in line with the JSON by review
-([`process/code-audit.md`](?doc=process/code-audit.md) § 1c).
+keyed by the metal alone answers the wrong bond. The server reads the table
+once and sends it beside every structure (the answer's `contact_distances`,
+`{metal, anchor, d}`; § 6.2's `contactDistances`), so the readout holds no
+number of its own.
 
 **And the marks carry the ORDER** *(user, 2026-08-30: "the measurement
 selection need some indicator at the atom?"; 2026-08-31: "using arrows to show
@@ -4556,7 +4584,7 @@ should go.
 
 | | what crosses | who makes the file |
 |---|---|---|
-| **in** | a path, a text with its file name, or a structure envelope a tab is putting back | the server reads or rebuilds it, and answers with a structure |
+| **in** | a path, a text with its file name, or a structure envelope a tab or a saved state is putting back (§ 11.2) | the server reads or rebuilds it, and answers with a structure |
 | **out** | what the viewer holds — the atoms, their positions, and the facts about them | the server, from that |
 
 **Why this is a rule and not a preference.** A second writer in the browser is a
@@ -4565,8 +4593,9 @@ the moment either changes: a title line here, a decimal place there, a metadata
 field only the newer one knows about. Which bytes a user gets then depends on
 *which half of the application wrote them*.
 
-Three different things send the structure somewhere: an export, a cell edit, a
-geometry edit. They all send the same thing, and it is the row above.
+Everything that sends the structure somewhere — an export, a cell edit, a
+geometry edit, the filter, a named value at Apply, a saved state — sends the same
+thing, and it is the row above.
 
 **A geometry edit sends the whole structure and gets the whole structure back.**
 There is no partial send. Moving part of a structure is an argument — the atoms
@@ -4678,8 +4707,9 @@ never becomes a second question.
 **What a load brings back.** The server answers with the structure in its one
 shape — the atoms and their facts, the cell block, the per-atom identity columns
 a coordinate file cannot hold (atom names, residue ids, chain ids) and the
-annotation channels — and beside it the box as it will be used, the order its
-atoms are listed in, the labels a calculation kind reads, and its notices.
+annotation channels — and beside it what the server says of it: the one answer
+every structure-returning route gives (`web-api.md` § 1, *The structure
+answer*).
 
 > MolView carries the identity columns and the annotation channels verbatim,
 > never read and never interpreted (`model-jobs.js`), because a structure that
@@ -4829,7 +4859,7 @@ project's testing rule applied here.
 - **A stand-in for what is real and reachable** *(the user, 2026-11-14:
   "otherwise you are maintaining two sets of facts and tests are not actively
   reviewed so it will desync easily")*. The server is the app's own routes,
-  answering in node (`_node_esm.served`, `process/testing.md` § 3b, § 4): a
+  answering in node (`support.node_esm.served`, `process/testing.md` § 3b, § 4): a
   stand-in server that answered every route alike passed an operation the
   route refuses. A stand-in stays only where a named need asks for one
   (`testing.md` § 3b) — in these tests, what node cannot run: the drawing
@@ -4853,7 +4883,6 @@ This table is the test plan. **A rule with no row here is a rule nothing guards.
 | § 4 — the module is self-contained | nothing outside is importable but the entry point; the module mounts given only a host element, something that satisfies the workspace door, and the server door — and refuses a mount without the server door |
 | § 5.6 — a viewer is owned | two mounts hold two structures, two selections, two displayed frames, two points of view; changing one leaves the other untouched, and neither is reachable from the other's handle |
 | § 6.1 — one frame is not a special case | no read, edit, export or save path treats a single frame differently from four hundred |
-| § 6.2 — the data holds what the filter enumerates | every property the filter enumerates from an atom — element, labels, residue — is a property the structure actually carries; neither list can grow without the other |
 | § 6.3 — each question goes to the copy that can answer it | measurement, export and a server request all read the master copy; nothing outside the renderEngine reads the drawing, and nothing reads coordinates out of it at all |
 | § 6.4 — nothing keeps its own copy | exactly one place answers "which frame"; one write reaches **every** subscriber, whatever moved it |
 | § 6.4 — master copy, then range, then frame, then notify | after a load that shortens a trajectory, no subscriber ever sees a range from the new structure beside a frame number from the old one; an out-of-range write is resolved against the range, not accepted |
@@ -4879,7 +4908,7 @@ This table is the test plan. **A rule with no row here is a rule nothing guards.
 | § 11.3 — the draft and a saved point are separate files | a change rewrites the draft and never a point already laid, so Retract returns you to a point exactly as it was laid; and the badge answers only whether work is on the sequence |
 | § 6.7 — a viewer holds no file path | nothing a viewer answers, saves or restores names a file it was read from; a structure built with no file behaves exactly like one read from disk, and the only name kept is what an export gets called |
 | § 11.2 — a read waits for a write that has not finished | "put me back where I am", asked while a save is on its way, answers about the point that save creates and returns its bytes — not the point before it; and a write that failed ends the wait too, rather than leaving the read hanging |
-| § 6.6 — the predefined names are offered, not typed | the kind's four, which come with the structure the server hands over, then MolView's own three, appear in the label chooser and in a `by label` row before any atom carries them, in that order, once each however many sources name them, and a user's own name is offered beside them |
+| § 6.6 — the predefined names are offered, not typed | the kind's four, then MolView's own `interface`, then the two held labels — the kind's and the held ones coming with the structure the server hands over — appear in the label chooser and in a `by label` row before any atom carries them, in that order, once each however many sources name them, and a user's own name is offered beside them |
 | § 9.5 — `by label` chooses from what is defined | the value control is a chooser for that rule and a text box for the other three, and re-kinding a row swaps it |
 | § 6.6 — what the colours say | every offered name a kind reads, and MolView's own `interface`, wears a tone by its place in the list; each held label a warning's tone of its own, `frozen_atoms`' apart from `frozen_for_spectrum`'s; a name the user invented the ordinary label's |
 | § 6.6 / § 9.3 — a reserved label is read as every label is | it arrives in the label store, reads through `getRegions()` like any label, and a read of it cannot be used to write |
@@ -4942,6 +4971,7 @@ This table is the test plan. **A rule with no row here is a rule nothing guards.
 | § 11.1 — the count requirement is checked first | `orient` with one atom and `delete` with none answer `null` locally, with no request sent |
 | § 11.1 — an empty selection means what the table says | with nothing selected, `translate` acts on every atom, `orient` refuses, `delete` refuses and `slab` acts anyway — each read from the table rather than hand-coded per operation |
 | § 11.1 — a failed edit changes nothing | when the server refuses, the structure is exactly as it was and no history state is recorded |
+| § 11.2 — a saved state is a crossing like any other | a state put back comes back as the load door answers it today — the structure it held, its labels and box, with what the server owns about it (the labels it offers, its notices) as the server says them now, never as the state was written |
 | § 11.2 — state is the truth, not the view of it | restoring brings back the structure and the selection; it does not bring back the camera, the displayed frame or the switches — and the saving mechanism itself excludes nothing |
 | § 11.2 — a new structure invalidates the old one's pending writes | a save still in flight when a new structure is opened does not apply its state over the new one |
 | § 11.2 — there is no automatic write | no point is laid on a timer: the sequence grows only by anchoring a structure (an install or `clear()`), an edit and Save state, and each moves the history position once its write is handed to storage |
@@ -5037,7 +5067,7 @@ below lives under `lib/molview/`.
 | `ui-context.js` | the view context — one workspace slot per viewer, `<owner>:ui`: how you were looking, kept beside the truth (§ 11.2b) |
 | `render-engine.js` | the renderEngine and the drawing commands beneath it — what to redraw, the per-frame maths (§ 9.7–9.8) |
 | `ui.js` | every control MolView draws: the rail, the frame bar, the View and Export menus, the selection panel, the measurement readout, the badge (§ 8.5) |
-| `_atom.js` | the one atom-numbering translation (§ 11.5), the channels an atom can be filtered by (§ 9.5), and the Hill formula |
+| `_atom.js` | the one atom-numbering translation (§ 11.5), and the Hill formula |
 | `molview.css` | the carried stylesheet — the card, its sizing and its fold (§ 8.1–8.3) |
 | `demo.js` | the in-repo multi-frame demo page (§ 13.4) |
 

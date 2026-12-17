@@ -38,20 +38,12 @@ function _unit(u) {
     return u && u !== "1" ? u : "";
 }
 
-function _el(doc, tag, cls, text) {
-    const e = doc.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    return e;
-}
-
-/** A warning line, in the warning tone every surface gives a warning
- *  (`web/ui-contract.md` § 5, `status.tone`). */
-function _warning(doc, words) {
-    const p = _el(doc, "p", "frameset-line", "Warning: " + words);
-    const status = doc.defaultView && doc.defaultView.molbuilder
-        && doc.defaultView.molbuilder.status;
-    if (status) status.tone(p, "warn");
+/** A warning line -- transport's words, drawn as the server's
+ *  (`web/ui-contract.md` § 12.1) -- in the warning tone every surface gives
+ *  a warning (§ 5, `status.tone`). */
+function _warning(mb, words) {
+    const p = mb.dom.wordsEl("p", "frameset-line", "Warning: " + words);
+    mb.status.tone(p, "warn");
     return p;
 }
 
@@ -74,22 +66,25 @@ function _named(name, unit) {
  */
 export function renderFrameSet(host, frameSet) {
     if (!host) return;
-    const doc = host.ownerDocument;
     host.replaceChildren();
     // A CITATION THAT DOES NOT READ draws nothing here: the page that shows
     // the citation says why, once (`task-setup.md` § 3, its facts' row).
     const n = frameSet && frameSet.n_frames != null ? Number(frameSet.n_frames) : 1;
     host.hidden = !(n > 1);
     if (host.hidden) return;
+    // ITS PAGE'S ELEMENT BUILDERS AND STATUS WRITER (`lib/dom.js`,
+    // `lib/status.js`), each page's one copy, loaded by its header.
+    const mb = host.ownerDocument.defaultView.molbuilder;
+    const el = mb.dom.el;
     const def = frameSet.definition;
     // WHAT TRANSPORT SAYS OF THE CITATION -- a calculation's pair no longer
     // as its record pinned it -- under whatever the card shows.
     const citationSaid = () => {
         for (const w of frameSet.said || []) {
-            host.appendChild(_warning(doc, w));
+            host.appendChild(_warning(mb, w));
         }
     };
-    host.appendChild(_el(doc, "p", "frameset-line", n + " frames"));
+    host.appendChild(el("p", "frameset-line", n + " frames"));
     if (!def) {
         citationSaid();
         return;
@@ -97,41 +92,41 @@ export function renderFrameSet(host, frameSet) {
     // THE SET'S ROWS, AS STORED: name, value, unit -- in the order the set
     // writes them, none put in other words.
     if (def.structure.length) {
-        const rows = _el(doc, "table", "num-table frameset-rows");
-        const head = _el(doc, "tr");
+        const rows = el("table", "num-table frameset-rows");
+        const head = el("tr");
         for (const h of ["Name", "Value", "Unit"]) {
-            head.appendChild(_el(doc, "th", null, h));
+            head.appendChild(el("th", null, h));
         }
-        rows.appendChild(_el(doc, "thead")).appendChild(head);
-        const body = rows.appendChild(_el(doc, "tbody"));
+        rows.appendChild(el("thead")).appendChild(head);
+        const body = rows.appendChild(el("tbody"));
         for (const r of def.structure) {
-            const tr = _el(doc, "tr");
-            tr.appendChild(_el(doc, "td", "frameset-name", r.name));
-            tr.appendChild(_el(doc, "td", "frameset-value", _fmt(r.value)));
-            tr.appendChild(_el(doc, "td", "frameset-unit", _unit(r.unit)));
+            const tr = el("tr");
+            tr.appendChild(el("td", "frameset-name", r.name));
+            tr.appendChild(el("td", "frameset-value", _fmt(r.value)));
+            tr.appendChild(el("td", "frameset-unit", _unit(r.unit)));
             body.appendChild(tr);
         }
         host.appendChild(rows);
     }
-    const table = _el(doc, "table", "num-table frameset-table");
-    const head = _el(doc, "tr");
-    head.appendChild(_el(doc, "th", null, "Frame"));
+    const table = el("table", "num-table frameset-table");
+    const head = el("tr");
+    head.appendChild(el("th", null, "Frame"));
     for (const c of def.columns) {
-        head.appendChild(_el(doc, "th", null, _named(c.name, c.unit)));
+        head.appendChild(el("th", null, _named(c.name, c.unit)));
     }
-    table.appendChild(_el(doc, "thead")).appendChild(head);
-    const body = table.appendChild(_el(doc, "tbody"));
+    table.appendChild(el("thead")).appendChild(head);
+    const body = table.appendChild(el("tbody"));
     def.frames.forEach((values, f) => {
-        const tr = _el(doc, "tr");
-        tr.appendChild(_el(doc, "td", "frameset-frame", String(toDisplay(f))));
-        values.forEach((v) => tr.appendChild(_el(doc, "td", null, _fmt(v))));
+        const tr = el("tr");
+        tr.appendChild(el("td", "frameset-frame", String(toDisplay(f))));
+        values.forEach((v) => tr.appendChild(el("td", null, _fmt(v))));
         body.appendChild(tr);
     });
     host.appendChild(table);
     // HOW THE WEIGHTS BREAK THEIR RULE, where they do -- a frame with none,
     // a sum off 1 -- and WHAT IS SAID OF THE CITATION.
     for (const w of def.warnings || []) {
-        host.appendChild(_warning(doc, w));
+        host.appendChild(_warning(mb, w));
     }
     citationSaid();
 }

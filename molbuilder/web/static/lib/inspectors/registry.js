@@ -61,6 +61,14 @@
  *                                         //   leaves its satellites reachable.
  *                                         //   Engine naming lives here, with
  *                                         //   the presenter that knows it.
+ *     coverWhileLoading: true,            // optional, default false.  A
+ *                                         //   presenter whose first paint
+ *                                         //   comes late -- it fetches and
+ *                                         //   mounts a 3D viewer -- says so,
+ *                                         //   and the Results controller
+ *                                         //   covers the panel until it
+ *                                         //   announces its load ended
+ *                                         //   (results.md § 3).
  *   };
  *
  * Handle contract (returned by mount; required cleanup point):
@@ -238,16 +246,13 @@
                 div.className = "inspector-error tone error";
                 div.appendChild(root.molbuilder.dom.codeWords(message));
                 host.appendChild(div);
-                // The load has ended, in this error: say so, as a render
-                // does, so neither the tab's cover nor the picker's
-                // "Parsing…" waits out its timer over it (2026-09-28).
-                try {
-                    document.dispatchEvent(new CustomEvent(
-                        ((root.molbuilder || {}).constants || {})
-                            .EVENT_INSPECTOR_READY
-                            || "molbuilder:inspector:ready",
-                        { detail: { error: String(message || "") } }));
-                } catch (_) { /* older headless runners */ }
+                // The load has ended, in this error: say so through the
+                // inspectors' one door, as a render does, so neither the
+                // tab's cover nor the picker's "Parsing…" waits out its
+                // timer over it (2026-09-28).  The context serves whichever
+                // presenter the panel holds, so it names none.
+                root.molbuilder.inspectorLifecycle.announceReady(
+                    null, { error: String(message || "") });
             },
             // Read a file's bytes as text.  ``opts.maxBytes`` raises the read budget
             // (source inspector does this for multi-MB .out/.log); the server caps at 16

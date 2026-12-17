@@ -7,30 +7,28 @@ every async function in api.js returns ``{ok: bool, ...}`` and NEVER
 throws.  Network failures and AbortErrors surface as ``{ok: false,
 error: "..."}``; a server's answer is handed back as it came.
 
-The module runs under node (`_node_esm.run_node`) with each request answered
+The module runs under node (`support.node_esm.run_node`) with each request answered
 by the app's own files routes on a tree of the test's own
-(`_node_esm.served`); the browser's own failures -- a network drop, a
+(`support.node_esm.served`); the browser's own failures -- a network drop, a
 cancel -- are raised where the browser raises them.  An answer that is not
 JSON is no route's of ours (a proxy's error page), and is not asked here.
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from urllib.parse import quote
 
 import pytest
 
-from tests._node_esm import run_node, served
+from support.node_esm import LIB, run_node, served
 
 
-ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/lib/projects/api.js"
+MODULE = LIB / "projects" / "api.js"
 
 
 def _run(snippet: str, app_at: "str | None" = None) -> object:
     """``snippet`` with api.js imported as ``api``.  With ``app_at``, each
-    request goes to the app serving there (`_node_esm.served`: each request
+    request goes to the app serving there (`support.node_esm.served`: each request
     kept as it left in ``__calls``, its options as ``init``, and each
     answer, read, in ``__answered``)."""
     return run_node(
@@ -41,12 +39,10 @@ def _run(snippet: str, app_at: "str | None" = None) -> object:
 
 @pytest.fixture
 def tree(isolated_projects_root):
-    """This test's projects tree (`isolated_projects_root`): a project
-    folder holding a note and a megabyte log."""
-    (isolated_projects_root / "P").mkdir()
-    (isolated_projects_root / "P" / "notes.txt").write_text("hello\n")
-    (isolated_projects_root / "P" / "big.log").write_text("x" * 1_000_000)
-    return isolated_projects_root
+    """This test's projects tree (`isolated_projects_root`), its project
+    holding a note and a megabyte log (`support.road.a_note_and_a_log`)."""
+    from support.road import a_note_and_a_log
+    return a_note_and_a_log(isolated_projects_root)
 
 
 def _js(path) -> str:

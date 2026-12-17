@@ -451,19 +451,27 @@ def api_structure_export():
 def api_structure_row():
     """A NAMED VALUE AS A ROW IS MADE (`model/structure.md` § 2.2d), asked
     by MolView's Info page at *Apply* -- the one place a person makes a row
-    in the browser (`web/molview.md` § 9.3).  Body ``{name, value, unit?,
-    note?}``; answers ``{ok, row}``, the row in its one form -- its unit
-    said in one place: blank where the name carries it, a text's ``1`` not
-    kept -- or the rule's refusal in its words (400).  The one rule every
-    maker asks (`structure.made_row`); nothing is written, and the save,
-    the export and the hand-over carry a structure's rows as they are."""
-    from molbuilder.structure import made_row
+    in the browser (`web/molview.md` § 9.3).  Body ``{structure, name,
+    value, unit?, note?, frame?}``: the structure on screen (§ 1's
+    envelope) and the row, the structure's own (``frame`` null) or that
+    frame's -- written through the structure's one door,
+    ``Structure.set_customized``, so every rule of a named value is asked
+    here, at Apply: its form, its unit said in one place (blank where the
+    name carries it, a text's ``1`` not kept), a name the structure's or
+    the frames', never both.  Answers ``{ok, row}``, the row in its one
+    form, or the rule's refusal in its words (400).  Nothing is written to
+    disk; the viewer sets the row as answered."""
     body = request.get_json(silent=True) or {}
+    frame = body.get("frame")
     try:
-        row = made_row(body.get("name"), body.get("value"), body.get("unit"),
-                       body.get("note"), where="the named value")
+        whole = _struct_from_body(body)
+        whole.set_customized(body.get("name"), body.get("value"),
+                             body.get("unit"), body.get("note"), frame=frame,
+                             where="the named value")
     except ValueError as exc:
         return err(str(exc), 400)
+    row = next(r for r in whole.customized_rows(frame)
+               if r["name"] == body.get("name"))
     return jsonify({"ok": True, "row": row})
 
 
@@ -2760,12 +2768,14 @@ def _folder_ladder(calc) -> dict:
         # finished calculation (`.copied-from`) -- every run, each by its
         # folder and in the ladder's words (``copied_said``: a run, never a
         # point of one; `task-setup.md` § 3: a group copied in says where
-        # each run came from).
+        # each run came from) -- or, a run whose record of it does not read,
+        # the reader's words (``start_unread``), *copied in from* left blank.
         ladder = ladder_view(calc, state=state)
         copied = {s["name"]: [{"dir": r["dir"],
                                "copied_from": r["copied_from"],
-                               "said": r["copied_said"]}
-                              for r in s["runs"] if r["copied_said"]]
+                               "said": r["copied_said"] or r["start_unread"]}
+                              for r in s["runs"]
+                              if r["copied_said"] or r["start_unread"]]
                   for s in ladder["stages"]}
         # ...and each stage's one line about the scratch folder its run keeps
         # (`engines/transport.md` § 2a.11), as `status` says it.

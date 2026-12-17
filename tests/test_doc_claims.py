@@ -1,44 +1,7 @@
-"""What a contract states, run through the code: `block_size`'s two states,
-the vocabulary a declared type must come from, and the Task setup tab
+"""What a contract states, run through the code: the Task setup tab
 refusing a folder with two templates.
 """
 from __future__ import annotations
-
-
-from molbuilder import template
-
-
-# --------------------------------------------------------------------- #
-#  Gate A -- a worked example must be a VALID example                    #
-#                                                                        #
-#  audit-2026-08-14 3.1/3.2: the contract's own TOML carried a DUPLICATE  #
-#  KEY (so it did not parse at all), one example omitted `category` and   #
-#  two omitted `type` and `help` -- all four of them keys 3 calls         #
-#  REQUIRED on every item.  A contract whose illustrations its own reader #
-#  would refuse teaches the wrong shape to everyone who copies one.       #
-# --------------------------------------------------------------------- #
-
-
-def test_block_size_is_a_plain_int():
-    """The two states of ``block_size`` (tuning.md § 2.11, revised
-    2026-08-15): absent = *auto*, the keyword is not emitted and SIESTA uses
-    its own automatic; ``N`` = use N, verbatim.
-
-    IT IS NOT ``pow2``, and that is the point of this test.  ``pow2`` does not
-    check -- ``template._shape`` SNAPS the value down to the nearest power of
-    two -- so a benchmarked 24 silently became 16 and nothing recorded why.
-    The power-of-two rule is real but belongs to a different keyword under a
-    narrower condition: the manual states it for ``Diag.BlockSize``, only with
-    a GPU-enabled ELPA, where breaking it is not even an error (ELPA falls
-    back to the CPU).  `prep` realigns it there, where the GPU flag and the
-    rank count are both known; `pow2` survives in BENCH-MARKS, a constraint
-    the benchmark puts on its own sweep.
-    """
-
-    item = template.one(template.catalogue(), "block_size", engine="siesta")
-    assert item.type == "int", (
-        "block_size must be a plain int -- `pow2` silently rewrites "
-        "a measured value, which is the opposite of honouring a benchmark")
 
 
 # --------------------------------------------------------------------- #

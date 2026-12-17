@@ -38,8 +38,8 @@ from typing import TYPE_CHECKING
 try:                                        # inside molbuilder
     from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
                                                 charge_partition)
-    from .results import (ROUTE_ANALYTIC, ROUTE_FINITE_DIFFERENCE,
-                          ROUTE_OPTICAL)
+    from .results import (ROUTE_ANALYTIC, ROUTE_CHARGES,
+                          ROUTE_FINITE_DIFFERENCE, ROUTE_NONE, ROUTE_OPTICAL)
     from .selection import frequency_range_words, listed_modes
     from ..vibration import modes_words, raman_step_words
     from ..references import cited_keys
@@ -47,7 +47,8 @@ except ImportError:                         # beside a job, in a bundle
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, charge_partition)
     from results import (  # type: ignore[no-redef]
-        ROUTE_ANALYTIC, ROUTE_FINITE_DIFFERENCE, ROUTE_OPTICAL)
+        ROUTE_ANALYTIC, ROUTE_CHARGES, ROUTE_FINITE_DIFFERENCE, ROUTE_NONE,
+        ROUTE_OPTICAL)
     from mode_selection import (  # type: ignore[no-redef]
         frequency_range_words, listed_modes)
     from vibration import (  # type: ignore[no-redef]
@@ -186,6 +187,38 @@ def with_ir_route(methods_md: str, ir_route: str,
     """
     return _with_sentence(methods_md, ir_route_sentence(ir_route,
                                                          fd_step_ang))
+
+
+#: HOW A RESULT'S STRENGTHS WERE OBTAINED, in the run summary's words
+#: (`web/spectra.md` § 9b.3) -- a row for each route a result records
+#: (`results.IR_ROUTES`, `results.RAMAN_ROUTES`), beside the Methods
+#: paragraph's sentences for the same routes: one home for the wording, so
+#: the summary a reader sees and the paragraph a reader copies name one
+#: route.  The load door serves them (`ir_route_words`, `raman_route_words`)
+#: and the page draws them.
+IR_ROUTE_WORDS = {
+    ROUTE_CHARGES: "from the run's charges",
+    ROUTE_ANALYTIC: "computed — analytic ∂μ/∂R (no extra SCFs)",
+    ROUTE_FINITE_DIFFERENCE: "computed — finite-difference dipoles",
+    ROUTE_NONE: "computed — route not recorded",
+}
+RAMAN_ROUTE_WORDS = {
+    ROUTE_OPTICAL: ("SIESTA's optical calculation at ±δQ along each picked "
+                    "mode"),
+    ROUTE_FINITE_DIFFERENCE: "computed — finite-difference polarizabilities",
+    ROUTE_NONE: "none computed — the Methods paragraph says why",
+}
+
+
+def raman_route_words(raman_route: str,
+                      fd_step_ang: Optional[float] = None) -> str:
+    """The run summary's words for a result's Raman route
+    (:data:`RAMAN_ROUTE_WORDS`), the step of its finite differences beside
+    them where the result states one."""
+    step = (f" (±{fd_step_ang:g} Å)"
+            if raman_route == ROUTE_FINITE_DIFFERENCE and fd_step_ang is not None
+            else "")
+    return RAMAN_ROUTE_WORDS[raman_route] + step
 
 
 def _with_sentence(methods_md: str, sentence: str) -> str:

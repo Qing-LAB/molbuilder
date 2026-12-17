@@ -19,7 +19,7 @@ what SIESTA wrote: its output lines § 5d.5, the run record § 5d).
 This is how molbuilder turns a `Structure` + a `SiestaConfig` into a
 **SIESTA-runnable `.fdf` text**. SIESTA is a periodic-DFT code (Soler et al. 2002 — see References); a `.fdf`
 ("Flexible Data Format") is its plain-text input file. The engine describes the
-deck — `spec_for(struct, config=None, *, names, calculation=…, …) ->
+deck — `spec_for(struct, config, *, names, calculation=…, …) ->
 DeckSpec` (`siesta/input.py`) — and `jobset prep` hands that spec to
 `script_emit.prepare_deck`, which validates, renders (`script_emit.render_deck`),
 writes and checks it.
@@ -99,7 +99,7 @@ the framework renders, writes and checks it
 > which `prep` hands to `spec_for`.
 
 **The seam does not move, and that is the point.** In
-`spec_for(struct, config=None, *, names, …)` the config dataclass
+`spec_for(struct, config, *, names, …)` the config dataclass
 stays the one object of settings handed to the engine — `names`, the stage's
 (`runfiles.RunNames`), give its stage token and every name the deck prints —
 and `prep` hands the same object to `script_emit.prepare_deck`, which is what
@@ -149,7 +149,7 @@ the plan holds the order).
 @dataclass
 class SiestaConfig: ...                                             # config/siesta.py
 
-spec_for(struct, config=None, *, names,
+spec_for(struct, config, *, names,
          calculation, vibration=None,
          part=None, state=None, trial=None,
          point=None, scratch_dir=None, contours=None) -> DeckSpec   # siesta/input.py

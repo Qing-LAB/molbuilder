@@ -75,7 +75,10 @@ by it ([`engines/overview.md`](?doc=engines/overview.md) § 3); neither sees
 `frozen_for_spectrum`. Its name is spelled once
 (`structure.FROZEN_FOR_SPECTRUM_LABEL`), in the structure model with
 `frozen_atoms`' — not in the kind table — because the vibration's finish reads
-it beside the job, where the table is not.
+it beside the job, where the table is not. **What each held label does, in the
+words its chip shows**, lives beside its name there too (`structure._HELD_LABELS`),
+served with every structure as the kind's labels are
+(`web/blueprints/_shared.structure_answer`), so no page types it.
 
 > One store means one validator, one remap on every atom-count change, one key
 > in the saved file, and one answer on every route.
@@ -360,41 +363,31 @@ whose readers strip a prefix rather than splitting on the character.
 
 ---
 
-## 6. Frontend surface (JS) — the channel model + always-on filter
+## 6. Frontend surface (JS) — the always-on filter
 
-The JS mirrors § 2: everything filterable is a **channel**. A pure
-channel-model layer sits below the store and the panel, all three inside
-MolView (`web/molview.md` § 9.5).
+The filter is MolView's (`web/molview.md` § 9.5): a row kind and its value in
+the browser, the rule evaluated by the server against the structure the
+viewer sends.
 
 | Layer | Module | Owns |
 |---|---|---|
-| **L1** low-level presentation API | `lib/molview/_atom.js` | `toDisplay` / `fromDisplay` / `shiftExpression` / `expressionToCode` (the index base), and `KIND` / `atomChannels` / `channelKinds` (the channel taxonomy and its order: element, residue, then the labels by name) — pure, no DOM/store/HTTP |
-| **L2** store | `lib/molview/stores.js` | the selection's filter rows; `buildRule` / `rowToRule` (row → server rule) |
-| **L3** UI | `lib/molview/ui.js` (the Selection page's filter rows) | renders a row per filter — a kind menu and its value |
-| server | `/api/selection/eval` | evaluates a rule over the atoms the viewer sends |
+| **L1** low-level presentation API | `lib/molview/_atom.js` | `toDisplay` / `fromDisplay` / `shiftExpression` / `expressionToCode` (the index base) — pure, no DOM/store/HTTP |
+| **L2** store | `lib/molview/stores.js` | the selection's filter rows; the row kinds, one table (`FILTER_ROWS`: each kind, what the menu calls it, and its rule); `buildRule` / `rowToRule` (row → server rule) |
+| **L3** UI | `lib/molview/ui.js` (the Selection page's filter rows) | renders a row per filter — a kind menu read from `FILTER_ROWS`, and its value |
+| server | `/api/selection/eval` | evaluates a rule over the structure the viewer sends |
 
 L1 returns **values/model**, never finished presentation (no `"#5"` string,
 no widget); L2/L3 compose its primitives and must not re-derive them — every
 atom number on screen goes through `toDisplay` (`ui.js`, `render-engine.js`),
 and no caller writes the `+1` itself.
 
-```js
-atomChannels(element, facts) -> { element:{kind:"category",value:"C"},
-                                  residue:{kind:"category",value:"ALA"},
-                                  "L-electrode":{kind:"tag"},
-                                  frozen_atoms:{kind:"tag"} }
-channelKinds(elements, annotations) -> [{name,kind}]   // every filterable channel present
-```
-
 **Filter contract:** a filter row is a kind and a value — `by_element` and
 `by_residue` match on equality, `by_label` on membership, `by_index` on an
 index range — and a reserved label is an ordinary one, so the UI special-cases
-nothing. Translation to server rules is `rowToRule` (`stores.js`):
-`by_element` → `by_element`, `by_index` → `by_index_range` (with the
-1-based→0-based shift), `by_residue` → `by_residue_name`, and `by_label` →
-`by_region`. *(Not built in the browser: a `value` channel (`charge`, …) and
-its range predicate — `KIND` holds `category` and `tag` — and the kind menu
-read from `channelKinds` instead of a literal list in `ui.js`.)*
+nothing. Translation to server rules is each kind's own in `FILTER_ROWS`
+(`stores.js`): `by_element` → `by_element`, `by_index` → `by_index_range`
+(with the 1-based→0-based shift), `by_residue` → `by_residue_name`, and
+`by_label` → `by_region`.
 
 ---
 

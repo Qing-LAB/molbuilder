@@ -127,13 +127,6 @@ def _a_described_probe(root, execution=None):
     return d
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _add_a_run_setting(page, name):
     """*+ Add setting* on the run card on show, ``name`` picked first."""
     card = page.locator(".ts-next-step:not([hidden]) .ts-runcard")
@@ -154,9 +147,9 @@ def _commands_shown(page):
 
 
 def test_the_buttons_produce_a_folder_that_carries_what_the_card_asked_for(
-        page, flask_server, calc_dir):
+        page, app_at, calc_dir):
     """Type · Save · Preview · Prep — then read the `.sbatch`."""
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_at, calc_dir)
 
     # ── the machine, because prep refuses without one ──────────────────
     picked_by_the_page(page)
@@ -248,7 +241,7 @@ def test_the_buttons_produce_a_folder_that_carries_what_the_card_asked_for(
 
 
 def test_the_wait_is_counted_and_a_lost_connection_is_not_a_lost_prep(
-        page, flask_server, isolated_projects_root_module):
+        page, app_at, isolated_projects_root_module):
     """`task-setup.md` § 11.1, § 11.2: Preview and Prep take a few seconds
     a click, and the busy cover -- what a person can read while it is up --
     counts them; a connection lost while the server prepares is said in
@@ -260,7 +253,7 @@ def test_the_wait_is_counted_and_a_lost_connection_is_not_a_lost_prep(
     from molbuilder.jobset import ledger
     calc = _a_described_probe(isolated_projects_root_module / "prep_e2e_lost",
                               execution={"omp_threads": 1, "mpi_np": 2})
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     box = ".ts-task-prep"
     route = "**/api/task-setup/prep"
@@ -318,7 +311,7 @@ _PANE_AT = ("(end) => { const p = document.querySelector("
             "p.scrollTop = end ? p.scrollHeight : 0; }")
 
 
-def test_the_whole_rail_stays_in_the_pane(page, flask_server,
+def test_the_whole_rail_stays_in_the_pane(page, app_at,
                                           isolated_projects_root_module):
     """`ui-contract.md` § 3.1: a page's rail fits the pane it sits in -- its
     room the pane's height less what lies below its column, less its `top`
@@ -331,12 +324,12 @@ def test_the_whole_rail_stays_in_the_pane(page, flask_server,
     calc = _a_described_probe(isolated_projects_root_module / "prep_e2e_rail",
                               execution={"omp_threads": 1, "mpi_np": 2})
     page.set_viewport_size({"width": 1280, "height": 800})
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     for where in ("task setup", "transport"):
         if where == "transport":
             page.set_viewport_size({"width": 1280, "height": 800})
-            page.goto(f"{flask_server}/transport-calculation")
+            page.goto(f"{app_at}/transport-calculation")
             page.wait_for_selector(".page-aside", timeout=20000)
         for height in (800, 650):
             page.set_viewport_size({"width": 1280, "height": height})
@@ -362,7 +355,7 @@ def test_the_whole_rail_stays_in_the_pane(page, flask_server,
 
 
 def test_the_tab_saves_the_folder_first_and_says_so(
-        page, flask_server, unprepped_dir):
+        page, app_at, unprepped_dir):
     """`task-setup.md` § 11.1, `checkpointing.md` § 9: Prep task here saves
     the folder's state before it writes -- always, the note led by the time
     it was taken -- and the answer says so.  An unsaved edit is not in the
@@ -378,7 +371,7 @@ def test_the_tab_saves_the_folder_first_and_says_so(
     calc = unprepped_dir
     # THE STAGE'S FOLDER, by the one door prep names it by.
     home = stage_home(calc, task_of(calc), "coarse").dir
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     box = ".ts-task-prep"
     preview = f"{box} .ts-prep button:has-text('Preview task')"
@@ -445,7 +438,7 @@ def test_the_tab_saves_the_folder_first_and_says_so(
 
     # PREPARED, NEVER LAUNCHED: the folder opened again says so, ticks
     # nothing -- a Prep again is a group picked -- and gives its launch
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     page.wait_for_function(
         "(sel) => Array.from(document.querySelectorAll(sel)).some("
         "n => /prepared, never launched/.test(n.textContent))",
@@ -461,10 +454,10 @@ def test_the_tab_saves_the_folder_first_and_says_so(
 
 
 def test_a_stage_with_no_axes_says_to_state_them(
-        page, flask_server, calc_dir):
+        page, app_at, calc_dir):
     """`generator.md` § 4.3a, on this door too: a benchmark states its grid,
     so the measure block says so, beside its Prep bench button."""
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_at, calc_dir)
     panel = "[id^=ts-steppanel]"
     page.wait_for_selector(f"{panel} .ts-prep", state="attached",
                            timeout=20000)
@@ -477,7 +470,7 @@ def test_a_stage_with_no_axes_says_to_state_them(
 
 
 def test_a_description_prep_bench_refuses_offers_no_measure_step(
-        page, flask_server, isolated_projects_root_module):
+        page, app_at, isolated_projects_root_module):
     """The Measure step is offered exactly where `prep bench` takes the
     description: a PySCF one it refuses ("Benchmarks measure SIESTA runs
     SIESTA today"), so its stage panel teaches the run and no bench -- the
@@ -485,7 +478,7 @@ def test_a_description_prep_bench_refuses_offers_no_measure_step(
     2026-09-29: the block showed on every PySCF and transport stage)."""
     d = _described_h2(isolated_projects_root_module / "prep_pyscf", "pyscf",
                       engine="pyscf")
-    task_setup_on(page, flask_server, d)
+    task_setup_on(page, app_at, d)
     panel = "[id^=ts-steppanel]"
     page.wait_for_selector(
         ".ts-task-prep .ts-prep button:has-text('Prep task here')",
@@ -557,7 +550,7 @@ def _saved_allocation(where, ok, timeout=20.0):
         time.sleep(0.1)
 
 
-def test_the_gpu_binding_box_writes_the_switch(page, flask_server,
+def test_the_gpu_binding_box_writes_the_switch(page, app_at,
                                                binding_dir):
     """`execution/gpu.md` G9, from the page's side: the queue card's GPU
     binding box writes `allocation.gpu_binding` -- unticked writes `false`,
@@ -565,7 +558,7 @@ def test_the_gpu_binding_box_writes_the_switch(page, flask_server,
     whole `allocation` block, so a switch it did not carry it would erase.
     This is the page's half; what a prep makes of the switch is the GPU
     contract's table (`test_gpu_contract.py`)."""
-    task_setup_on(page, flask_server, binding_dir)
+    task_setup_on(page, app_at, binding_dir)
     box = "#ts-ask-gpu-binding"
     picked_by_the_page(page)
     page.wait_for_selector(box, state="visible", timeout=20000)
@@ -590,7 +583,7 @@ def test_the_gpu_binding_box_writes_the_switch(page, flask_server,
 
 
 def test_the_queue_the_request_names_stays_through_a_machine_and_an_ask(
-        page, flask_server, isolated_projects_root_module):
+        page, app_at, isolated_projects_root_module):
     """`task-setup.md` § 6.1: the queue the job request names is the job
     request's -- a machine chosen changes what the queue card offers, never
     what the request says, and a queue that machine does not list is shown
@@ -610,7 +603,7 @@ def test_the_queue_the_request_names_stays_through_a_machine_and_an_ask(
         scheduler=SLURM, topology=Topology(sockets=2, cores_per_socket=32),
         domains=[Domain(name="general", partition="general", qos="public",
                         max_time="1-00:00:00")])
-    task_setup_on(page, flask_server, d)
+    task_setup_on(page, app_at, d)
     mem = "#ts-ask-mem"
     picked_by_the_page(page)
     page.wait_for_selector(mem, state="visible", timeout=20000)
@@ -625,7 +618,7 @@ def test_the_queue_the_request_names_stays_through_a_machine_and_an_ask(
                      "mem": "16G"}, alloc
 
 
-def test_a_value_put_back_on_a_card_is_no_edit(page, flask_server,
+def test_a_value_put_back_on_a_card_is_no_edit(page, app_at,
                                                 filled_dir):
     """`task-setup.md` § 8: an edit is a change of value -- a value changed
     on a card and put back leaves the page holding no edit, Save held.
@@ -637,7 +630,7 @@ def test_a_value_put_back_on_a_card_is_no_edit(page, flask_server,
 
     MUTATION THIS MUST FAIL AGAINST: `edited()` comparing the buffers'
     text."""
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     mem = "#ts-ask-mem"
     picked_by_the_page(page)
     page.wait_for_selector(mem, state="visible", timeout=20000)
@@ -673,7 +666,7 @@ def _rows(page):
 
 
 def test_a_folder_opens_showing_what_it_already_states(
-        page, flask_server, filled_dir):
+        page, app_at, filled_dir):
     """**Coming back to a folder is a LOAD, and it shows what the file says**
     (`task-setup.md` § 2.1, § 9's *open a folder* row).
 
@@ -696,7 +689,7 @@ def test_a_folder_opens_showing_what_it_already_states(
     has not, standing empty (*—*) on the card, or the structure's formula
     and atom count not drawn from the folder answer.
     """
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     # WHAT CAME OVER, every row with what the folder states for it.
     page.wait_for_selector("#ts-facts > div", state="attached",
                            timeout=20000)
@@ -772,7 +765,7 @@ def test_a_folder_opens_showing_what_it_already_states(
 
 
 def test_the_every_stage_card_writes_the_calculations_own_card(
-        page, flask_server, isolated_projects_root_module):
+        page, app_at, isolated_projects_root_module):
     """`task-setup.md` § 6.2b: the calculation-wide run card is written by
     the run card's *every stage* view -- the job request's `execution`,
     never a stage's own card -- and a group's card shows it behind its
@@ -785,7 +778,7 @@ def test_the_every_stage_card_writes_the_calculations_own_card(
     MUTATION THIS MUST FAIL AGAINST: the view's writes going to the
     members' own cards."""
     calc = _a_described_probe(isolated_projects_root_module / "every_stage")
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     page.click("#ts-groups .ts-steptab[data-tab='every']")
     field = (".ts-next-step:not([hidden]) .ts-runcard "
              "[aria-label='value for OMP threads per rank']")
@@ -803,7 +796,7 @@ def test_the_every_stage_card_writes_the_calculations_own_card(
 
 
 def test_what_you_typed_is_still_there_when_you_come_back(
-        page, flask_server, filled_dir_put_back, calc_dir):
+        page, app_at, filled_dir_put_back, calc_dir):
     """**Persistency is the files, and nothing else** (§ 7a).
 
     There is no page-level store to remember a form: the value is written to
@@ -819,7 +812,7 @@ def test_what_you_typed_is_still_there_when_you_come_back(
     the page kept of the folder (it would show 7).
     """
     filled_dir = filled_dir_put_back
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     sel = '.ts-runcard input[aria-label="value for OMP threads per rank"]'
     page.wait_for_selector(sel, timeout=20000)
 
@@ -838,9 +831,9 @@ def test_what_you_typed_is_still_there_when_you_come_back(
     write_request(filled_dir, on_disk)
 
     # 1 -- away to another tab, and back.
-    page.goto(f"{flask_server}/molbuilder")
+    page.goto(f"{app_at}/molbuilder")
     page.wait_for_load_state("domcontentloaded")
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     page.wait_for_selector(".ts-runcard .ts-row", timeout=20000)
     assert _rows(page)["omp_threads"]["value"] == "7", (
         "leaving the tab and coming back did not read the file")
@@ -868,7 +861,7 @@ def test_what_you_typed_is_still_there_when_you_come_back(
 
 
 def test_a_row_has_a_remove_button_only_where_its_blank_cannot_remove_it(
-        page, flask_server, filled_dir):
+        page, app_at, filled_dir):
     """§ 6.2b *(user, 2026-10-12: "i clicked "x" and it stayed, just the
     value being cleared")*: a row that stands -- a launch row, one the
     calculation states -- has no ×, its blank clears it; a row added by
@@ -877,7 +870,7 @@ def test_a_row_has_a_remove_button_only_where_its_blank_cannot_remove_it(
 
     MUTATIONS THIS MUST FAIL AGAINST: a × on every row (the standing rows
     carry one that can only clear); the added row's × not removing it."""
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     page.wait_for_selector(".ts-runcard .ts-row", timeout=20000)
     rows = _rows(page)
     assert {"mpi_np", "omp_threads", "time", "use_gpu"} <= set(rows), rows
@@ -894,7 +887,7 @@ def test_a_row_has_a_remove_button_only_where_its_blank_cannot_remove_it(
 
 
 def test_a_row_added_on_one_folder_does_not_follow_you_to_the_next(
-        page, flask_server, filled_dir, calc_dir):
+        page, app_at, filled_dir, calc_dir):
     """**§ 2.1: the page holds no state of its own** -- *"no in-progress
     buffer that outlives a directory change"*, and § 9: opening a folder is a
     **load, not a merge**.
@@ -904,7 +897,7 @@ def test_a_row_added_on_one_folder_does_not_follow_you_to_the_next(
     as a row waiting for a value.  Carried across a folder change it would
     show the next calculation asking for something nobody asked it for.
     """
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     page.wait_for_selector(".ts-runcard select.ts-pick", timeout=20000)
     _add_a_run_setting(page, "domain")
     page.wait_for_function(
@@ -932,7 +925,7 @@ def test_a_row_added_on_one_folder_does_not_follow_you_to_the_next(
 
 
 def test_a_folder_with_no_description_shows_no_plan_from_the_last(
-        page, flask_server, filled_dir, isolated_projects_root_module):
+        page, app_at, filled_dir, isolated_projects_root_module):
     """**§ 2.1, for the two side cards**: the prep plan and the list of files
     a prep writes belong to the folder that painted them.
 
@@ -943,7 +936,7 @@ def test_a_folder_with_no_description_shows_no_plan_from_the_last(
     """
     empty = isolated_projects_root_module / "prep_e2e" / "optimization" / "none"
     empty.mkdir(parents=True, exist_ok=True)
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     page.wait_for_selector("#ts-plan:not([hidden])", timeout=20000)
     page.wait_for_selector("#ts-written-card:not([hidden])", timeout=20000)
 
@@ -1017,7 +1010,7 @@ _CARD_EDITS = (
 
 
 def test_a_parameter_write_and_a_save_BLOCK_THE_WINDOW(
-        page, flask_server, filled_dir_put_back):
+        page, app_at, filled_dir_put_back):
     """`ui-contract.md` § 10 — **one cover for every heavy click**, and a
     card edit is one.
 
@@ -1042,7 +1035,7 @@ def test_a_parameter_write_and_a_save_BLOCK_THE_WINDOW(
     so the window is never left covered.
     """
     filled_dir = filled_dir_put_back
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     sel = '.ts-runcard input[aria-label="value for OMP threads per rank"]'
     page.wait_for_selector(sel, timeout=20000)
 
@@ -1148,7 +1141,7 @@ _CLICKED_AWAY = (
 @pytest.mark.parametrize("what,field,value,clicked", _CLICKED_AWAY,
                          ids=[r[0] for r in _CLICKED_AWAY])
 def test_a_value_typed_and_a_click_land_where_the_click_goes(
-        page, flask_server, filled_dir, what, field, value, clicked):
+        page, app_at, filled_dir, what, field, value, clicked):
     """`ui-contract.md` § 10: a click into another control while a write
     runs lands there -- found again after the write's redraw, which waits
     for the click's event to finish.
@@ -1156,7 +1149,7 @@ def test_a_value_typed_and_a_click_land_where_the_click_goes(
     THE SILENT FAILURE: the redraw inside the event takes out the control
     clicked, and the browser drops the click's focus -- the person on the
     page's body, or back in the field they left.  Never saved."""
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     target = page.locator(clicked).first
     target.wait_for(state="visible", timeout=20000)
     target.click()
@@ -1177,7 +1170,7 @@ def test_a_value_typed_and_a_click_land_where_the_click_goes(
 @pytest.mark.parametrize("what,field,value", _TABBED_FIELDS,
                          ids=[r[0] for r in _TABBED_FIELDS])
 def test_a_value_typed_and_tab_land_where_tab_goes(
-        page, flask_server, filled_dir, what, field, value):
+        page, app_at, filled_dir, what, field, value):
     """`ui-contract.md` § 10: the fence a write raises gives focus back
     where the person left it -- a value typed and Tab land on the control
     Tab lands on with nothing written, the write's redraw and the editor's
@@ -1186,7 +1179,7 @@ def test_a_value_typed_and_tab_land_where_tab_goes(
     THE SILENT FAILURE: through 2.68.2 the person was left on the page's
     body, their next keystrokes going nowhere.  Never saved: the folder on
     disk stays as the fixture wrote it."""
-    task_setup_on(page, flask_server, filled_dir)
+    task_setup_on(page, app_at, filled_dir)
     box = page.locator(field).first
     box.wait_for(state="visible", timeout=20000)
     box.focus()
@@ -1207,7 +1200,7 @@ def test_a_value_typed_and_tab_land_where_tab_goes(
 
 
 def test_a_blank_run_row_says_the_queue_cards_value_as_it_changes(
-        page, flask_server, calc_dir):
+        page, app_at, calc_dir):
     """`task-setup.md` § 6.2b, § 7a: a blank row says what the run uses --
     for a wall clock, the queue card's -- and a change on the queue card
     draws the run cards again.
@@ -1215,7 +1208,7 @@ def test_a_blank_run_row_says_the_queue_cards_value_as_it_changes(
     THE SILENT FAILURE: through 2.68.2 the queue card's write redrew
     nothing, and the row went on saying the old wall clock until another
     edit redrew the card.  Never saved."""
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_at, calc_dir)
     page.wait_for_selector(".ts-runcard .ts-row", timeout=20000)
     _add_a_run_setting(page, "time")
     page.wait_for_function(
@@ -1232,7 +1225,7 @@ def test_a_blank_run_row_says_the_queue_cards_value_as_it_changes(
 
 
 def test_a_check_that_cannot_run_SAYS_SO_rather_than_going_blank(
-        page, flask_server, filled_dir_put_back):
+        page, app_at, filled_dir_put_back):
     """**"I don't know" is an answer; a blank space is not.**
 
     The fit panels used to set `hidden` on any failure, on the reasoning
@@ -1262,7 +1255,7 @@ def test_a_check_that_cannot_run_SAYS_SO_rather_than_going_blank(
     with page.expect_response(
             lambda r: "/api/task-setup/bench-grid" in r.url,
             timeout=20000) as asked:
-        task_setup_on(page, flask_server, filled_dir)
+        task_setup_on(page, app_at, filled_dir)
     answer = asked.value.json()
     assert not answer.get("ok") and answer.get("error"), answer
     page.wait_for_function(
@@ -1322,7 +1315,7 @@ def two_stage_dir(isolated_projects_root):
     return _two_stages(isolated_projects_root / "P2")
 
 
-def test_the_commands_the_card_hands_over(page, flask_server, two_stage_dir):
+def test_the_commands_the_card_hands_over(page, app_at, two_stage_dir):
     """The commands a person copies, READ FROM THE PAGE: this reads what
     the card renders -- `task-setup.md` § 11: per member `prep bench
     <stage>` → `launch bench` → `summarize bench`, per group `prep task
@@ -1338,7 +1331,7 @@ def test_the_commands_the_card_hands_over(page, flask_server, two_stage_dir):
       * `launch` never carries `--target`, because launching happens ON the
         machine and there is nothing to target.
     """
-    task_setup_on(page, flask_server, two_stage_dir)
+    task_setup_on(page, app_at, two_stage_dir)
     # `state="attached"`: the stage blocks are TABS -- every stage renders
     # its own and all but the selected one carry `hidden`, so waiting for a
     # VISIBLE one would wait for the tab a person has not clicked.
@@ -1396,21 +1389,15 @@ def a_named_machine(two_stage_dir):
     so the page will not auto-select: a person has to click, which is exactly
     the interaction the claim is about.
     """
-    from molbuilder.config_dir import ensure_private_dir
-    from molbuilder.scheduler import (Environment, Topology, environments_dir,
-                                      named_environment_path, write_environment)
-    ensure_private_dir(environments_dir())
-    write_environment(
-        Environment(scheduler=SLURM,
-                    topology=Topology(sockets=2, cores_per_socket=64),
-                    env_init={"preamble": "true",
-                                       "activation": "conda activate"}),
-        named_environment_path("sol"))
+    from conftest import write_machine_record
+    from molbuilder.scheduler import Topology
+    write_machine_record(name="sol", scheduler=SLURM,
+                         topology=Topology(sockets=2, cores_per_socket=64))
     return "sol"
 
 
 def test_choosing_a_machine_puts_it_in_the_command_you_copy(
-        page, flask_server, two_stage_dir, a_named_machine):
+        page, app_at, two_stage_dir, a_named_machine):
     """Pick a remote machine; the prep commands gain `--target`, launch does not.
 
     `task-setup.md` § 6.4: *"They carry `--target` whenever the choice was
@@ -1420,7 +1407,7 @@ def test_choosing_a_machine_puts_it_in_the_command_you_copy(
     machine existed and kept a command with no `--target` in it.
     """
     from playwright.sync_api import expect
-    task_setup_on(page, flask_server, two_stage_dir)
+    task_setup_on(page, app_at, two_stage_dir)
     opt = machine(page, a_named_machine)
     opt.click()
     expect(opt).to_have_attribute("aria-pressed", "true", timeout=5000)
@@ -1446,14 +1433,14 @@ def test_choosing_a_machine_puts_it_in_the_command_you_copy(
 
 
 def test_a_calculation_set_to_its_machine_is_shown_so(
-        page, flask_server, two_stage_dir, a_named_machine):
+        page, app_at, two_stage_dir, a_named_machine):
     """`task-setup.md` § 6.4, *a calculation already set to its machine is
     shown so*, the page's half: a calculation is set to the machine of its
     first prep, which does not change (`configuration.md` M-3), so once a
     stage is prepared the card shows that machine chosen, offers no other,
     and says why -- the folder's own answer, `set_to`.  The answer's half
     is `test_printed_commands_run.py`'s."""
-    task_setup_on(page, flask_server, two_stage_dir)
+    task_setup_on(page, app_at, two_stage_dir)
     this = machine(page)
     this.click()
     box = ".ts-task-prep"
@@ -1475,7 +1462,7 @@ def test_a_calculation_set_to_its_machine_is_shown_so(
 
 
 def test_the_notify_card_offers_this_machines_channels(
-        page, flask_server, two_stage_dir):
+        page, app_at, two_stage_dir):
     """A channel configured on this machine appears as a tick you can see
     (`task-setup.md` § 9b: *"The list is painted from `GET
     /api/notify/channels`"*).
@@ -1501,12 +1488,12 @@ def test_the_notify_card_offers_this_machines_channels(
     # the This machine page saves a channel by (`this-machine.md`), on the
     # server the page asks.
     saved = page.request.put(
-        f"{flask_server}/api/notify/channels/lab",
+        f"{app_at}/api/notify/channels/lab",
         data={"kind": "slack",
               "url": "https://hooks.example.invalid/services/T0/B0/XyZzY"})
     assert saved.ok, saved.text()
 
-    task_setup_on(page, flask_server, two_stage_dir)
+    task_setup_on(page, app_at, two_stage_dir)
     page.wait_for_function(
         "() => { const c = document.getElementById('ts-notify-card');"
         " return c && !c.hidden; }", timeout=20000)
@@ -1523,7 +1510,7 @@ def test_the_notify_card_offers_this_machines_channels(
 
 
 def test_the_reports_card_says_when_in_one_set_of_words(
-        page, flask_server, isolated_projects_root_module):
+        page, app_at, isolated_projects_root_module):
     """`task-setup.md` § 9b, `run-reports.md` § 2: the card's head and its
     note say when a run reports in the same words -- each SCF convergence,
     every N h.  THE FAILURE IT CATCHES: the head saying *each SCF
@@ -1534,7 +1521,7 @@ def test_the_reports_card_says_when_in_one_set_of_words(
     req["notify"] = {"on_scf_converged": True, "every_hours": 6,
                      "channels": ["*"], "report": ["*"]}
     write_request(calc, req)
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     head = page.locator("#ts-notify-card-sum")
     page.wait_for_function(
         "() => (document.getElementById('ts-notify-card-sum') || {})"
@@ -1546,7 +1533,7 @@ def test_the_reports_card_says_when_in_one_set_of_words(
 
 
 def test_a_queueless_machines_memory_is_said_in_the_servers_words(
-        page, flask_server, isolated_projects_root_module):
+        page, app_at, isolated_projects_root_module):
     """`quantities.mem_range`, the one memory speller: on a machine that
     states no queues, the queue note says its probed node's memory as the
     machine's summary does -- *125.6 GB*.  THE FAILURE IT CATCHES: the page
@@ -1556,7 +1543,7 @@ def test_a_queueless_machines_memory_is_said_in_the_servers_words(
     d = _a_described_probe(isolated_projects_root_module / "prep_nodemem")
     write_machine_record(topology=Topology(sockets=2, cores_per_socket=8,
                                            mem_total_gb=125.6))
-    task_setup_on(page, flask_server, d)
+    task_setup_on(page, app_at, d)
     picked_by_the_page(page)
     page.wait_for_function(
         "() => /probed node has/.test("
@@ -1567,7 +1554,7 @@ def test_a_queueless_machines_memory_is_said_in_the_servers_words(
 
 
 def test_a_bench_grid_answer_that_arrives_late_is_dropped(
-        page, flask_server, two_stage_dir):
+        page, app_at, two_stage_dir):
     """`task-setup.md` § 6.2a, *a stale answer is dropped*: two edits, their
     replies out of order; the card keeps the LATER answer.
 
@@ -1582,7 +1569,7 @@ def test_a_bench_grid_answer_that_arrives_late_is_dropped(
     request through to the real route -- and let through only once the
     second's has painted.
     """
-    task_setup_on(page, flask_server, two_stage_dir)
+    task_setup_on(page, app_at, two_stage_dir)
     adder = '[aria-label="add a point to MPI ranks (np)"]'
     page.wait_for_selector(adder, timeout=20000)
     held = []
@@ -1648,7 +1635,7 @@ def test_a_bench_grid_answer_that_arrives_late_is_dropped(
 
 
 def test_no_rung_is_taught_a_from_by_default(
-        page, flask_server, two_stage_dir):
+        page, app_at, two_stage_dir):
     """By default the page composes no `--from`, even for a rung that
     continues (its `restart`, the default): which run a stage continues
     from is then its
@@ -1660,11 +1647,9 @@ def test_no_rung_is_taught_a_from_by_default(
     MUTATION THIS MUST FAIL AGAINST: the page composing a `--from` again --
     here, the stage before the second prepared, its run opened.
     """
-    from support.road import group_words, jobset
-    r = jobset("prep", "task", *group_words(two_stage_dir, "coarse"),
-               "--bundle", two_stage_dir, "--target", "this")
-    assert r.exit_code == 0, r.output
-    task_setup_on(page, flask_server, two_stage_dir)
+    from support.road import prep_groups
+    prep_groups(two_stage_dir, stages=("coarse",))
+    task_setup_on(page, app_at, two_stage_dir)
     cmds = _commands_shown(page)
     assert cmds, "the page taught no commands at all"
     assert not any("--from" in c for c in cmds), (
@@ -1682,7 +1667,7 @@ _LONG_STAGE = ("relaxed_again_after_the_second_gold_layer_was_added_"
 
 
 def test_a_long_stage_name_reads_whole_on_the_results_ladder(
-        page, flask_server, isolated_projects_root_module):
+        page, app_at, isolated_projects_root_module):
     """`web/results.md` § 2.4: a calculation's ladder on the Results tab
     shows each stage's name whole -- one a person typed in Task setup
     (added through its Save, `_described_h2`), longer than the card is
@@ -1697,7 +1682,7 @@ def test_a_long_stage_name_reads_whole_on_the_results_ladder(
     d = _described_h2(isolated_projects_root_module / "prep_ladder",
                       "ladder", **{_LONG_STAGE: {"mesh_cutoff": 200}})
     page.set_viewport_size({"width": 1024, "height": 900})
-    results_on(page, flask_server, d)
+    results_on(page, app_at, d)
     page.locator(".results-ladder-table").wait_for(state="visible",
                                                    timeout=20000)
     laid = page.evaluate(

@@ -25,12 +25,10 @@ it vanish under the cursor.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-REPO = Path(__file__).resolve().parents[1]
-ENGINE = REPO / "molbuilder" / "web" / "static" / "lib" / "molview" / "render-engine.js"
+ENGINE = LIB / "molview" / "render-engine.js"
 
 PRELUDE = f"""
 const E = await import({json.dumps(ENGINE.resolve().as_uri())});

@@ -30,7 +30,8 @@ JSON body shape (shared by every op): the structure envelope
 
 JSON response shape (shared): the structure in its one shape
 (`_shared.structure_answer`, `web-api.md` § 1) -- ``{ok, structure,
-resolved_box, atom_order_said, labels}`` and the call's ``notices`` -- the
+resolved_box, atom_order_said, box_fields, labels, contact_distances}`` and
+the call's ``notices`` -- the
 shape `/api/build/load` answers with, so a viewer reads an initial load and a
 modify-op's response one way.
 

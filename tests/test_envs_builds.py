@@ -387,10 +387,10 @@ def _no_nvcc(tmp_path, monkeypatch):
 def _no_manager(tmp_path, monkeypatch):
     """`install <recipe> --dry-run` on a machine with no package manager."""
     from click.testing import CliRunner
-    from molbuilder.diagnostics import Capabilities, set_capabilities
+    from molbuilder.diagnostics import set_capabilities
+    from support.machines import snapshot
     from molbuilder.envs._cli import envs_group
-    set_capabilities(Capabilities(runtime_config={}, conda_binary=None,
-                                  conda_envs={}))
+    set_capabilities(snapshot(manager=None))
     result = CliRunner().invoke(envs_group, ["install", _SOURCE_BUILT,
                                              "--dry-run"])
     assert result.exit_code == 2, result.output

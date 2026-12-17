@@ -92,9 +92,9 @@ def test_it_reaches_the_tab_before_generate():
     /api/build/preflight, so the warning has to arrive there -- before the
     click, not after.
     """
-    from molbuilder.web.app import create_app
+    from support.road import served
 
-    client = create_app(config={}).test_client()
+    client = served()
     # The structure's own canonical dict -- the envelope the browser sends.
     envelope = _struct(("periodic",) * 3).to_dict()
     r = client.post("/api/build/preflight",
@@ -126,7 +126,7 @@ def test_a_periodic_vibration_preps_as_a_cluster_and_says_so(tmp_path,
     MUTATIONS THIS MUST FAIL AGAINST: the door answering the structure's
     kinds for PySCF (the deck counts periodic axes); the Methods count or the
     note reading the structure's kinds (six modes; no note)."""
-    from support.road import described, jobset, road_tree
+    from support.road import described, prep_groups, road_tree
     water = Structure(
         elements=["O", "H", "H"],
         positions=np.array([[5.0, 5.0, 5.119], [5.0, 5.757, 4.523],
@@ -143,8 +143,7 @@ def test_a_periodic_vibration_preps_as_a_cluster_and_says_so(tmp_path,
                        engine="pyscf")
     from molbuilder.task import of as task_of
     from support.road import stage_file
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle)
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, 1)
     assert f"[{WHERE}]" in r.output, r.output
     deck = stage_file(bundle, task_of(bundle).stages[0].name,
                       ".py").read_text()
@@ -170,9 +169,9 @@ def test_a_gas_phase_script_hears_no_advice_about_a_box_it_does_not_use():
 
     MUTATION THIS MUST FAIL AGAINST: the gate giving every engine the box's
     advice."""
-    from molbuilder.web.app import create_app
+    from support.road import served
 
-    client = create_app(config={}).test_client()
+    client = served()
     atoms = dict(elements=["O", "H", "H"],
                  positions=np.array([[0.0, 0.0, 0.119], [0.0, 0.757, -0.477],
                                      [0.0, -0.757, -0.477]]))

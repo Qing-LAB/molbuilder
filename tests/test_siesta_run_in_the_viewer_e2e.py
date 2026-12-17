@@ -29,14 +29,7 @@ def finished(real_h2_layered):
     return attempt
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
-def _open(page, flask_server, folder, tree, monkeypatch):
+def _open(page, app_at, folder, tree, monkeypatch):
     """The Results tab bound to ``folder``, its output shown, in a fresh
     page -- bound as a person binds it, by the sidebar's rows and Reload
     (`support.sidebar.results_on`), in the projects ``tree`` the run was
@@ -44,7 +37,7 @@ def _open(page, flask_server, folder, tree, monkeypatch):
     from conftest import point_the_one_door_at
     from support.sidebar import results_on
     point_the_one_door_at(tree.parent, monkeypatch.setenv)
-    results_on(page, flask_server, folder)
+    results_on(page, app_at, folder)
     page.wait_for_function(
         "() => /Finished/.test((document.getElementById('run-state-label')"
         " || {}).textContent || '')"
@@ -61,7 +54,7 @@ def _the_runs_own_times(attempt):
 
 
 def test_in_its_folder_the_viewer_states_the_runs_rate_and_end(
-        finished, real_h2_layered, page, flask_server, monkeypatch):
+        finished, real_h2_layered, page, app_at, monkeypatch):
     """The SCF line's rate is the number the run record states -- the
     SCF-timing log, through one reader -- and the badge dates the run by its
     output's end and says its total as the record's engine wall, the Run
@@ -73,7 +66,7 @@ def test_in_its_folder_the_viewer_states_the_runs_rate_and_end(
     """
     from molbuilder.report_fields import span_words
     time, ended = _the_runs_own_times(finished)
-    _open(page, flask_server, finished, real_h2_layered.tree, monkeypatch)
+    _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
     scf = page.locator("#scf-status").inner_text()
     rate = re.search(r"([0-9.]+) s/iter", scf)
     assert rate, scf
@@ -85,8 +78,41 @@ def test_in_its_folder_the_viewer_states_the_runs_rate_and_end(
         detail, time)
 
 
+def test_the_scf_line_names_the_engine_in_its_tables_words(
+        finished, real_h2_layered, page, app_at, monkeypatch):
+    """`trajectory.md` § 4: the SCF line's heading and the word its steps are
+    counted by are the engine's own -- its engine table's `viewer_words`,
+    served with the file (`/api/watch/load`).  THE SILENT FAILURE: a run
+    opened in Results headed by the neutral words because the load's answer
+    reached the panel without them -- a finished run, never polled, keeping
+    them for good."""
+    from molbuilder.engine_table import engine
+    words = engine("siesta").viewer_words
+    _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
+    assert page.locator("#scf-title").inner_text() == words.scf_title
+    scf = page.locator("#scf-status").inner_text()
+    assert scf.startswith(words.step + " "), scf
+
+
+def test_a_runs_ending_names_the_phases_it_ran_alone(finished):
+    """`model/parse.md` § 2b, `phase_words`: each SCF phase the run ran, in
+    its words, so every surface names it as the SCF plot does -- a periodic
+    run's, its periodic phase alone.  THE SILENT FAILURE: a relaxation's
+    record and monitor naming a NEGF phase it never ran."""
+    from molbuilder.parse.dirs.rundir import run_state_of
+    from molbuilder.parse.engines.siesta_grammar import (PHASE_PERIODIC,
+                                                         SCF_PHASE_WORDS)
+    from molbuilder.runs import run_of
+    run = run_of(finished)
+    st = run_state_of(finished, run.names, launched_in=run.launched_in)
+    ending = st.endings[st.active_source]
+    assert set(ending.phases) == {PHASE_PERIODIC}, ending.phases
+    assert ending.phase_words == {
+        PHASE_PERIODIC: SCF_PHASE_WORDS[PHASE_PERIODIC]}, ending.phase_words
+
+
 def test_the_status_line_says_the_box_is_the_runs(
-        finished, real_h2_layered, page, flask_server, monkeypatch):
+        finished, real_h2_layered, page, app_at, monkeypatch):
     """`web/trajectory.md` § 4: on an ordinary load the panel's status line
     says where the unit cell came from when the run supplied it -- the box
     frame 0's envelope states, the structure sent once (`web-api.md` § 1).
@@ -95,14 +121,14 @@ def test_the_status_line_says_the_box_is_the_runs(
     envelope, and with the copy gone said nothing of a box drawn round the
     molecule that the person never set."""
     from playwright.sync_api import expect
-    _open(page, flask_server, finished, real_h2_layered.tree, monkeypatch)
+    _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
     # Said once the viewer holds frame 0, as a person sees it appear.
     expect(page.locator("#trajectory-status")).to_contain_text(
         "Unit cell from the run")
 
 
 def test_the_scf_plot_draws_both_tests_siesta_requires(
-        finished, real_h2_layered, page, flask_server, monkeypatch):
+        finished, real_h2_layered, page, app_at, monkeypatch):
     """A SIESTA SCF is converged when dDmax is under `DM.Tolerance` AND dHmax
     under `SCF.H.Tolerance` (`web/trajectory.md` § 3.0): the residuals plot
     draws both, each against the tolerance the run's own deck states, and
@@ -115,7 +141,7 @@ def test_the_scf_plot_draws_both_tests_siesta_requires(
     deck = parse_fdf_params(run_of(finished).deck.read_text(),
                             source="the deck")
     assert deck.dm_tolerance and deck.h_tolerance_ev, deck
-    _open(page, flask_server, finished, real_h2_layered.tree, monkeypatch)
+    _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
     drawn = page.evaluate(
         "() => { const el = document.getElementById('scf-gnorm-plot');"
         " return { names: (el.data || []).map(t => t.name),"
@@ -128,7 +154,7 @@ def test_the_scf_plot_draws_both_tests_siesta_requires(
 
 
 def test_each_chart_exports_what_it_draws(finished, real_h2_layered, page,
-                                          flask_server, monkeypatch,
+                                          app_at, monkeypatch,
                                           tmp_path):
     """`web/results.md` § 1.2, `model/datafiles.md` § 9.7: each of the
     viewer's four charts carries its own Export, and its file holds what the
@@ -155,7 +181,7 @@ def test_each_chart_exports_what_it_draws(finished, real_h2_layered, page,
     steps = read_steps(finished)
     deck = parse_fdf_params(run_of(finished).deck.read_text(),
                             source="the deck")
-    _open(page, flask_server, finished, real_h2_layered.tree, monkeypatch)
+    _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
 
     def drawn(path, group):
         """The file read back through its reader (`read_chart_data`): its
@@ -235,7 +261,7 @@ def test_each_chart_exports_what_it_draws(finished, real_h2_layered, page,
 
 
 def test_every_element_the_viewer_draws_into_is_on_its_panel(
-        finished, real_h2_layered, page, flask_server, monkeypatch):
+        finished, real_h2_layered, page, app_at, monkeypatch):
     """Every element the trajectory viewer looks up on its panel answers, one
     element, at the moment it is asked (`process/code-audit.md` § 3.4) --
     as the run opens, and as its three force controls are used
@@ -261,7 +287,7 @@ def test_every_element_the_viewer_draws_into_is_on_its_panel(
             return one.call(this, sel);
         };
     })();""")
-    _open(page, flask_server, finished, real_h2_layered.tree, monkeypatch)
+    _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
     page.locator("#force-scale").fill("2.5")
     page.locator("#force-min").fill("0.05")
     page.locator("#hide-frozen").check()
@@ -273,7 +299,7 @@ def test_every_element_the_viewer_draws_into_is_on_its_panel(
 
 
 def test_a_viewer_that_could_not_start_leaves_the_run_drawn(
-        finished, real_h2_layered, page, flask_server, monkeypatch):
+        finished, real_h2_layered, page, app_at, monkeypatch):
     """`web/trajectory.md` § 4, `web/results.md` § 3: the run's state, its
     SCF line and its plots need no 3-D viewer -- the Results tab in a window
     too narrow for MolView's card, the viewer refuses to mount and says so
@@ -282,7 +308,7 @@ def test_a_viewer_that_could_not_start_leaves_the_run_drawn(
     The silent failure (F12's review, J2-D2): the load threw on the viewer
     it did not have, the status line said "Cannot read properties of null",
     and nothing was drawn."""
-    _open(page, flask_server, finished, real_h2_layered.tree, monkeypatch)
+    _open(page, app_at, finished, real_h2_layered.tree, monkeypatch)
     page.set_viewport_size({"width": 340, "height": 900})
     page.reload()
     page.wait_for_function(

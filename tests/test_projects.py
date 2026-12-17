@@ -317,9 +317,8 @@ class TestABundleIsNamedFromTheRootAndStaysInside:
         return root
 
     def _bundle(self, args):
-        from click.testing import CliRunner
-        from molbuilder.jobset._cli import jobset_group
-        return CliRunner().invoke(jobset_group, ["status"] + args)
+        from support.road import jobset
+        return jobset("status", *args)
 
     def test_a_path_is_read_from_the_projects_root(self, tmp_path, monkeypatch):
         root = self._tree(tmp_path, monkeypatch)

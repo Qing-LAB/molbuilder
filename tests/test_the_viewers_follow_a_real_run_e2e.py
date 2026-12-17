@@ -2,7 +2,7 @@
 `web/trajectory.md` § 4, § 5; `web/spectra.md` § 3, § 3.1, § 4, § 7.
 
 The trajectory viewer's and the spectra viewer's own functions -- lifted from
-the shipped modules (`tests/_node_esm.lifted`) and run in node against fakes
+the shipped modules (`support.node_esm.lifted`) and run in node against fakes
 at the edge: timers, abort controllers, the drawing calls -- each fed what the
 viewer's routes answered of a real run made in this pass
 (`support.real_runs`; `process/testing.md` § 6): ``/api/watch/load`` and
@@ -47,7 +47,7 @@ folder the viewer opens (prep writes the run's log) and the server answers
 not launched.
 
 Beside the viewers' follow: the trajectory viewer's rebuild into a read-only
-MolView, its install answered by the app (`_node_esm.served`); the badge's
+MolView, its install answered by the app (`support.node_esm.served`); the badge's
 clocks on each answer; and the picker on real run folders' listings.
 
 WHAT NO RUN HERE REACHES GOES UNSEEN (each retired from the node files whose
@@ -84,26 +84,24 @@ import pytest
 
 from support.real_runs import (copy_of, left_to_end, makes_a_real_run, pyscf,
                                road_at, stage_status, taken)
-from tests._node_esm import lifted, run_node
+from support.node_esm import LIB, lifted, run_node
+from support.spectra_page import function_of
 
 
-_LIB = Path(__file__).resolve().parents[1] / "molbuilder/web/static/lib"
-TRAJECTORY = _LIB / "trajectory" / "core.js"
-SPECTRA = _LIB / "spectra" / "core.js"
-LIFECYCLE = _LIB / "inspectors" / "lifecycle.js"
+TRAJECTORY = LIB / "trajectory" / "core.js"
+LIFECYCLE = LIB / "inspectors" / "lifecycle.js"
 #: The page's one reader of a server's answer (`ui-contract.md` § 12): what
 #: the viewers ask through, so a route's answer reaches them as it reads it.
-SERVER = _LIB / "server.js"
+SERVER = LIB / "server.js"
 
 # --------------------------------------------------------------------- #
 #  The runs, and what the viewers' routes answered of them               #
 # --------------------------------------------------------------------- #
 
 def _web():
-    """The app's own routes, as a page reaches them (the rate limit off: a
-    viewer following a run asks often)."""
-    from molbuilder.web.app import create_app
-    return create_app(config={"rate_limit": {"enabled": False}}).test_client()
+    """The app's own routes, as a page reaches them (`support.road.served`)."""
+    from support.road import served
+    return served()
 
 
 def _launched(c, stage: str, *cold: str) -> Path:
@@ -254,7 +252,7 @@ def vibration_followed(real_water_linear, tmp_path_factory):
 
     def follow(c):
         # THE ROAD OF THE RUN'S OWN ENGINE, as the calculation states it --
-        # PySCF's, nothing put on PATH (`_road.live_pyscf`).
+        # PySCF's, nothing put on PATH (`support.real_engine.live_pyscf`).
         with road_at(c.tree.parent, tmp_path_factory,
                      engine=str(task_of(c.bundle).engine)):
             began = time.monotonic()
@@ -404,17 +402,25 @@ def test_the_trajectory_viewer_follows_the_run(case, answer, want, badge,
 def _poll_once(answer, *, held, path):
     """Run the REAL `pollOnce` -- `/api/watch/data` answering ``answer`` --
     on a viewer WATCHING ``path`` and holding ``held``, the run's state the
-    last answer that carried one said.  Faked at the edge: the transitions
+    last answer that carried one said: the viewer's REAL state, its flat
+    names wired, as the core builds it.  Faked at the edge: the transitions
     it asks for (recorded), the applier, the badge, the status line --
     except `_settlePostLoad`, lifted and run for real."""
     run_state_const = lifted(TRAJECTORY, "const RUN_STATE = Object.freeze",
                              "});") + "});"
+    state_lit = lifted(TRAJECTORY, "    const state = {",
+                       "\n    (function _wireFlatNamesToBuckets")
+    wiring = lifted(TRAJECTORY, "    (function _wireFlatNamesToBuckets",
+                    "\n    function ")
     settle = lifted(TRAJECTORY, "    function _settlePostLoad",
                     "\n    function plottableFrames")
     poll = lifted(TRAJECTORY, "    async function pollOnce()",
                   "\n    function ")
-    return run_node([], f"""
+    return run_node([LIFECYCLE], f"""
+        const root = globalThis;
         {run_state_const}
+        {state_lit}
+        {wiring}
         const _seen = [];
         function transition(name, payload) {{
             _seen.push(name);
@@ -434,16 +440,11 @@ def _poll_once(answer, *, held, path):
         let _pollSaidAFault = false;
         function _sayTheBox() {{}}
         function dispose() {{}}
-        const state = {{
-            machine: "WATCHING",
-            mtime: 1,
-            data: {{ frames: [] }},
-            fileState: {{ path: {json.dumps(path)}, mtime: 1,
-                         data: {{ run_state: "running", frames: [] }},
-                         run: {json.dumps(held)} }},
-            lifecycle: {{ pollInFlight: false, pollAbort: null }},
-            derived: {{}},
-        }};
+        state.machine = "WATCHING";
+        state.fileState.path = {json.dumps(path)};
+        state.fileState.mtime = 1;
+        state.fileState.data = {{ run_state: "running", frames: [] }};
+        state.fileState.run = {json.dumps(held)};
         const {{ ask }} = await import({json.dumps(SERVER.as_uri())});
         globalThis.fetch = async () => new Response(
             JSON.stringify({json.dumps(answer)}), {{ status: 200 }});
@@ -516,9 +517,9 @@ def _applied(answer, *, machine, path, held, movie=False):
     harness = f"""
         const root = globalThis;
         {lifted(TRAJECTORY, "    const state = {",
-                "\n    (function _wireBackcompatAliases")}
-        {lifted(TRAJECTORY, "    (function _wireBackcompatAliases",
-                "\n    // Transition orchestrator")}
+                "\n    (function _wireFlatNamesToBuckets")}
+        {lifted(TRAJECTORY, "    (function _wireFlatNamesToBuckets",
+                "\n    function ")}
         {lifted(TRAJECTORY, "    function transition(target, payload) {",
                 "\n    function ")}
         {lifted(TRAJECTORY, "    function _latticeEqual(a, b) {",
@@ -689,7 +690,8 @@ def test_after_dispose_a_late_answer_writes_nothing(followed):
 
 def _spectra_viewer(script, *, machine, path, results, run, replies=None,
                     polling=True):
-    """The spectra viewer's state -- ``machine``, showing ``path`` with
+    """The spectra viewer's state as the shipped module declares it
+    (`support.spectra_page`) -- ``machine``, showing ``path`` with
     ``results`` and holding ``run``, its poll timer running when
     ``polling`` -- driven by ``script`` through the REAL `transition`,
     `_settlePostLoad` and `watchTick`, each request for the result answered
@@ -699,14 +701,15 @@ def _spectra_viewer(script, *, machine, path, results, run, replies=None,
     Faked at the edge: the timers and the abort controllers, the drawing
     calls, and how the request is carried (``fetchResults``: the answer, and
     the ask it went with)."""
+    from support.spectra_page import constant, function_of, state_declared
     harness = f"""
         const _aborted = [];
         const _ac = (name) => ({{ abort: () => _aborted.push(name) }});
         let _polling = {json.dumps(polling)};
         globalThis.setInterval = () => {{ _polling = true; return 7; }};
         globalThis.clearInterval = () => {{ _polling = false; }};
-        {lifted(SPECTRA, "const WATCH_INTERVAL_MS", ";")};
-        {lifted(SPECTRA, "const WATCH_MAX_ERRORS", ";")};
+        {constant("WATCH_INTERVAL_MS")}
+        {constant("WATCH_MAX_ERRORS")}
         const _drawn = [];
         // THE ANSWERS, one a request in turn -- each as the route gave it --
         // then none: a request past them stays on the wire.  ``_onAsk``
@@ -738,30 +741,20 @@ def _spectra_viewer(script, *, machine, path, results, run, replies=None,
         let chart = null, chartReady = null;
         const els = {{}};
         const root = globalThis;
-        const state = {{
-            machine: {json.dumps(machine)},
-            fileState: {{ path: {json.dumps(path)},
-                         results: {json.dumps(results)},
-                         run: {json.dumps(run)} }},
-            viewState: {{ selectedMode: 3 }},
-            uiPrefs: {{}},
-            lifecycle: {{ loadAbort: _ac("load"), watchAbort: _ac("watch"),
-                         watchInFlight: false,
-                         watchTimer: {json.dumps(7 if polling else None)},
-                         watchErrors: 0 }},
-            derived: {{}},
-            vib: null,
-        }};
-        {lifted(SPECTRA, "    function transition(target, payload) {",
-                "\n    function ")}
-        {lifted(SPECTRA, "    function _abortViews() {", "\n    }")}
-        }}
-        {lifted(SPECTRA, "    function _settlePostLoad() {", "\n    }")}
-        }}
-        {lifted(SPECTRA, "    async function watchTick() {",
-                "\n    function ")}
-        {lifted(SPECTRA, "    function _askAgainIfChanged(asked) {", "\n    }")}
-        }}
+        {state_declared()}
+        state.machine = {json.dumps(machine)};
+        Object.assign(state.fileState, {{ path: {json.dumps(path)},
+                                         results: {json.dumps(results)},
+                                         run: {json.dumps(run)} }});
+        state.viewState.selectedMode = 3;
+        Object.assign(state.lifecycle, {{
+            loadAbort: _ac("load"), watchAbort: _ac("watch"),
+            watchTimer: {json.dumps(7 if polling else None)} }});
+        {function_of("transition")}
+        {function_of("_abortViews")}
+        {function_of("_settlePostLoad")}
+        {function_of("watchTick")}
+        {function_of("_askAgainIfChanged")}
         (async () => {{
         {script}
         console.log(JSON.stringify({{
@@ -884,8 +877,6 @@ def _dots(results) -> dict:
     dot per phase, each in its own `.spectra-phase` label, the indicator
     hidden as the partial ships it.  Whether it then shows, and each dot's
     class, title and whether its label shows."""
-    def fn(name):
-        return lifted(SPECTRA, f"    function {name}(", "\n    }") + "\n    }"
     return run_node([], f"""
         const dots = {json.dumps(_PHASES)}.map((phase) => {{
             const wrap = {{ hidden: false }};
@@ -897,9 +888,9 @@ def _dots(results) -> dict:
             hidden: true,
             querySelectorAll: (sel) => (sel === ".spectra-phase-dot" ? dots : []),
         }} }};
-        {fn("_routeHas")}
-        {fn("_asked")}
-        {fn("updatePhaseIndicator")}
+        {function_of("_routeHas")}
+        {function_of("_asked")}
+        {function_of("updatePhaseIndicator")}
         updatePhaseIndicator({json.dumps(results)});
         console.log(JSON.stringify({{
             hidden: els.phaseIndicator.hidden,
@@ -971,15 +962,6 @@ def test_each_dot_says_its_phase_as_the_result_records_it(
 MOLVIEW_HOST = Path(__file__).resolve().parent / "support" / "molview_host.mjs"
 
 
-@pytest.fixture(scope="module")
-def app_at(isolated_projects_root_module):
-    """The app, serving: what answers MolView's own requests
-    (`support.live_server.serve`)."""
-    from support.live_server import serve
-    with serve() as base:
-        yield base
-
-
 def test_a_rebuild_replaces_the_movie_in_a_read_only_viewer(followed, app_at):
     """A live run's poll is applied as an append when it provably extends
     the movie, and as a REBUILD otherwise; the rebuild installs the whole
@@ -992,7 +974,7 @@ def test_a_rebuild_replaces_the_movie_in_a_read_only_viewer(followed, app_at):
     read-only, its install answered by the app's own `/api/build/load`: the
     followed run's first answer holding frames, then the poll that grew it.
     The viewer holds every frame of each, where the run says it is."""
-    from tests._node_esm import served
+    from support.node_esm import served
     first, grown = _first_and_grown(followed)
     # FRAME 0 AS THE LOAD ASSEMBLES IT from the run's first frame -- a load
     # made before the run wrote a frame carries none, so the folder loaded
@@ -1160,12 +1142,12 @@ def test_the_badge_reads_each_clock_from_its_own_series(
 #  (`web/results.md` § 0.3, § 2.3)                                      #
 # --------------------------------------------------------------------- #
 
-PICKER = _LIB / "results" / "file-picker.js"
-TIME_AGO = _LIB / "time-ago.js"
-INSPECTORS = _LIB / "inspectors"
+PICKER = LIB / "results" / "file-picker.js"
+TIME_AGO = LIB / "time-ago.js"
+INSPECTORS = LIB / "inspectors"
 #: The one path door, which every page header loads before any presenter
 #: reads it (`web/runtime.md` § 3).
-PATH_DOOR = _LIB / "path-utils.js"
+PATH_DOOR = LIB / "path-utils.js"
 
 
 @makes_a_real_run("module", "molbuilder-pySCF")

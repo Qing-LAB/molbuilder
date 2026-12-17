@@ -11,9 +11,8 @@ the whole of what the CLI promises.
 from __future__ import annotations
 
 import pytest
-from click.testing import CliRunner
 
-from molbuilder.cli import cli
+from support.road import molbuilder
 
 BIG = b"\x01" * 5000
 
@@ -30,10 +29,8 @@ def calc(tmp_path, checkpoint_config):
 
 @pytest.fixture()
 def mb(calc):
-    runner = CliRunner()
-
     def invoke(*args):
-        return runner.invoke(cli, ["checkpoint", *args, "-p", str(calc)])
+        return molbuilder("checkpoint", *args, "-p", calc)
     return invoke
 
 
@@ -71,7 +68,7 @@ def test_init_twice_is_not_an_error_and_says_where_you_stand(mb):
 def test_a_calculation_name_needing_repair_is_refused(tmp_path):
     root = tmp_path / "has spaces!"
     root.mkdir()
-    result = CliRunner().invoke(cli, ["checkpoint", "init", "-p", str(root)])
+    result = molbuilder("checkpoint", "init", "-p", root)
     assert result.exit_code != 0
 
 
@@ -101,10 +98,8 @@ def test_the_remedy_a_refused_save_names_actually_works(tmp_path,
     (root / "job.fdf").write_text("SystemLabel job\n")
     subprocess.run(["git", "init", "-q", "."], cwd=root, check=True)
 
-    runner = CliRunner()
-
     def run(*args):
-        return runner.invoke(cli, ["checkpoint", *args, "-p", str(root)])
+        return molbuilder("checkpoint", *args, "-p", root)
 
     refused = run("save", "-m", "stage 1 converged")
     assert refused.exit_code == 2, (
@@ -332,8 +327,8 @@ def test_at_a_terminal_the_question_is_asked_and_yes_is_an_answer(
     # seam -- not stdin itself.  It lives in `envs.hints`, the one copy
     # below both the CLI and the envs verbs.
     monkeypatch.setattr(hints, "stdin_can_answer", lambda: True)
-    result = CliRunner().invoke(
-        cli, ["checkpoint", "restore", first, "-p", str(calc)], input="y\n")
+    result = molbuilder("checkpoint", "restore", first, "-p", calc,
+                        input="y\n")
     assert result.exit_code == 0, result.output
     assert (calc / "job.XV").read_text() == "saved\n"
 
@@ -349,8 +344,8 @@ def test_answering_no_changes_nothing(mb, calc, monkeypatch):
     (calc / "job.XV").write_text("unsaved\n")
 
     monkeypatch.setattr(hints, "stdin_can_answer", lambda: True)
-    result = CliRunner().invoke(
-        cli, ["checkpoint", "restore", first, "-p", str(calc)], input="n\n")
+    result = molbuilder("checkpoint", "restore", first, "-p", calc,
+                        input="n\n")
     assert result.exit_code != 0
     assert (calc / "job.XV").read_text() == "unsaved\n", (
         "answering no must leave the folder exactly as it was")

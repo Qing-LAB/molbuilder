@@ -61,13 +61,6 @@ _BOXED = _WATER.replace(positions=_WATER.positions + 9.0,
                         cell=[[18.0, 0, 0], [0, 18.0, 0], [0, 0, 18.0]])
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _structures(root):
     """Where a person keeps structures: ``P/structure`` under the projects
     root the server lists (`isolated_projects_root`)."""
@@ -154,7 +147,7 @@ class TestFormSchemasRender:
 
     @pytest.mark.parametrize("engine", ["siesta", "pyscf"])
     def test_no_field_renders_loose_outside_a_card(
-            self, page, flask_server, engine):
+            self, page, app_at, engine):
         """Every field the catalogue asks for lands INSIDE a card, and the
         page boots without a JS error.
 
@@ -168,7 +161,7 @@ class TestFormSchemasRender:
         asked too.
         """
         errors = _js_errors(page)
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         sel = f"#{engine}-form-container"
         page.wait_for_selector(f"{sel} input, {sel} select",
                                state="attached", timeout=WAIT_MS)
@@ -195,7 +188,7 @@ class TestFormSchemasRender:
         assert errors == [], f"JS errors during the tab's init: {errors}"
 
     def test_engine_key_badges_present_after_schema_render(
-            self, page, flask_server):
+            self, page, app_at):
         """Each engine's form draws the control's engine-key badge
         (`web/form-schema.md` § 1a: `engine_key` is the control's badge).
 
@@ -210,7 +203,7 @@ class TestFormSchemasRender:
         is the keyword.
         """
         from playwright.sync_api import expect
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         for engine in ("siesta", "pyscf"):
             expect(page.locator(
                 f"#{engine}-form-container .schema-engine-key").first,
@@ -229,12 +222,12 @@ class TestSidebarStructureFlow:
     """
 
     def test_commit_mounts_molview_card(
-            self, page, flask_server, water_xyz_file):
+            self, page, app_at, water_xyz_file):
         """structure-optimization migration: committing a structure mounts the
         FULL concealed MolView component (mode:"readonly" — the same rich card
         Modify uses, read-only) into #viewer-host, and the structure lives in
         molview.data as the single source of truth."""
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         walk_to(page, water_xyz_file, use=True)
         # The full fused card + 3Dmol canvas mount into the host -- AND the
         # count line has been filled.
@@ -268,13 +261,13 @@ class TestSidebarStructureFlow:
 
 
     def test_with_nothing_picked_the_card_says_what_it_loads(
-            self, page, flask_server, isolated_projects_root):
+            self, page, app_at, isolated_projects_root):
         """`web/projects.md` § 5: the structure card's line names the
         suffixes a structure is read under in the server's pairing rule
         (`structureSuffixes`), here with nothing picked.  A guard: the
         card's own *.xyz / .pdb* agreed."""
         from molbuilder.sidecars.molstruct import GEOMETRY_SUFFIXES
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         page.wait_for_function(
             "(w) => (document.getElementById('load-source-readout') || {})"
             "       .textContent === w",
@@ -282,13 +275,13 @@ class TestSidebarStructureFlow:
                 "sidebar.", timeout=WAIT_MS)
 
     def test_a_single_click_alone_does_NOT_load_structure(
-            self, page, flask_server, water_xyz_file):
+            self, page, app_at, water_xyz_file):
         """Pins the candidate-only contract for this tab: a single
         sidebar click sets the global pick but MUST NOT auto-
         rebuild the structure section.  Browse-clicking through
         the project tree no longer silently switches the
         molecule the form is configured for."""
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         walk_to(page, water_xyz_file)
         # THE PAGE TOOK THE PICK -- its load bar names the file as
         # selected -- and a load it began would say so at once: a commit's
@@ -302,7 +295,7 @@ class TestSidebarStructureFlow:
             f"a single click began a load: the load bar says {status!r}")
 
     def test_a_second_file_replaces_the_first_in_one_visit(
-            self, page, flask_server, two_xyz_files):
+            self, page, app_at, two_xyz_files):
         """PICK ONE FILE, THEN ANOTHER, WITHOUT LEAVING THE PAGE.
 
         THE BUG THIS EXISTS FOR (#51).  This tab mounts MolView read-only, and
@@ -321,12 +314,12 @@ class TestSidebarStructureFlow:
         thing on screen that can tell them apart.
         """
         first, second = two_xyz_files
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         _use(page, first, 3)
         _use(page, second, 5)
 
     def test_a_load_that_fails_leaves_the_readout_on_the_structure_shown(
-            self, page, flask_server, two_xyz_files):
+            self, page, app_at, two_xyz_files):
         """`tabs.md` § 3: the structure the tab sends is the one its readout
         names -- a second file's load lost on its way (the browser's own
         network refusing its one request: a connection cannot be lost on cue
@@ -337,7 +330,7 @@ class TestSidebarStructureFlow:
         stayed on the canvas and in Send."""
         from playwright.sync_api import expect
         first, second = two_xyz_files
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         _use(page, first, 3)
         page.route("**/api/build/load", lambda route: route.abort())
         walk_to(page, second, use=True)
@@ -361,7 +354,7 @@ class TestBuildSecondVisitExternalChange:
     shape (#192) that no single-page-load test could catch."""
 
     def test_external_xyz_replacement_reloads_on_explicit_load(
-            self, page, flask_server, isolated_projects_root):
+            self, page, app_at, isolated_projects_root):
         """The person loads water.xyz on /structure-optimization, leaves the
         tab, the file is REPLACED on disk (a different atom count), and
         comes back.
@@ -378,16 +371,16 @@ class TestBuildSecondVisitExternalChange:
         # The water, where the sidebar lists it.
         xyz_path = StructureCodec().write(
             _WATER, _structures(isolated_projects_root) / "structure.xyz")
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         _use(page, xyz_path, 3)
 
-        page.goto(f"{flask_server}/molbuilder")
+        page.goto(f"{app_at}/molbuilder")
         page.wait_for_selector("#projects-sidebar", timeout=WAIT_MS)
 
         # Replaced on disk by another structure: methane, 5 atoms.
         StructureCodec().write(_METHANE, xyz_path)
 
-        page.goto(f"{flask_server}/structure-optimization")
+        page.goto(f"{app_at}/structure-optimization")
         # Persistency wins: the tab KEEPS its own 3-atom data on revisit;
         # the externally-changed file is NOT auto-reloaded.
         page.wait_for_function(
@@ -416,8 +409,8 @@ class TestFindingsSitBesideTheirField:
     """
 
     def test_an_out_of_range_value_warns_beside_its_own_control(
-            self, page, flask_server, water_xyz_file):
-        _open_build(page, flask_server)
+            self, page, app_at, water_xyz_file):
+        _open_build(page, app_at)
         _use(page, water_xyz_file, 3)
 
         # 5 Ry is far below the recommended floor -> one warn on mesh_cutoff.
@@ -445,7 +438,7 @@ class TestFindingsSitBesideTheirField:
         assert in_card == 0, f"{in_card} finding(s) also sitting in a card list"
 
     def test_the_warning_clears_from_the_field_when_the_value_is_fixed(
-            self, page, flask_server, water_xyz_file):
+            self, page, app_at, water_xyz_file):
         """The half a placement change breaks quietest.
 
         Per-field lists are created on demand, so clearing has to REMOVE them,
@@ -453,7 +446,7 @@ class TestFindingsSitBesideTheirField:
         ever had a finding, and a list that is never cleared shows a warning
         about a value the user already corrected.
         """
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         _use(page, water_xyz_file, 3)
 
         committed(page, "#p-mesh-cutoff", "5")
@@ -470,13 +463,13 @@ class TestFindingsSitBesideTheirField:
 
 
     def test_a_finding_about_the_mesh_sits_beside_the_mesh(
-            self, page, flask_server, water_xyz_file):
+            self, page, app_at, water_xyz_file):
         """A triple is one field, and its finding sits beside it like any
         other's (`web/form-schema.md` § 1.1: the settings gate's refusal
         lands beside the field it names; the K3 review): the field's id was
         on its three cells alone, so the finding about `kgrid` -- placed by
         that id -- fell back to the card."""
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
         _use(page, water_xyz_file, 3)
 
         # A count of 0 is past the count's limit: one finding, on kgrid.
@@ -494,7 +487,7 @@ class TestFindingsSitBesideTheirField:
 
 
 def test_every_finding_the_live_check_returns_is_on_the_page(
-        page, flask_server, water_xyz_file):
+        page, app_at, water_xyz_file):
     """Every finding each engine's live check returns is drawn on the tab, a
     row each, in that engine's panel and form -- beside its control, on its
     card, or in the panel (`science/validation.md` § 4.1 R2, R3).
@@ -516,7 +509,7 @@ def test_every_finding_the_live_check_returns_is_on_the_page(
         return lambda r: ("/api/build/preflight" in r.url
                           and (r.request.post_data_json or {}).get("engine")
                           == engine)
-    _open_build(page, flask_server)
+    _open_build(page, app_at)
     with page.expect_response(answer_for("siesta")), \
             page.expect_response(answer_for("pyscf")) as loaded:
         walk_to(page, water_xyz_file, use=True)
@@ -595,7 +588,7 @@ class TestSendToTaskSetup:
     @pytest.mark.parametrize("boxed", [False, True],
                              ids=["notices", "clean"])
     def test_a_send_writes_the_handover_and_stays(
-            self, page, flask_server, isolated_projects_root, boxed):
+            self, page, app_at, isolated_projects_root, boxed):
         """A Send writes the structure's pair, the parameter template and
         `task.1st.json` into the folder selected in the sidebar, for the
         engine on screen, and the page stays where it is, its status naming
@@ -621,7 +614,7 @@ class TestSendToTaskSetup:
         Task setup opened `spectrum/bridge-hier`, ready to edit the wrong
         calculation."""
         calc, xyz = self._calc_dir(boxed=boxed)
-        self._open_on(page, flask_server, calc)
+        self._open_on(page, app_at, calc)
         _use(page, xyz, 3)
         with page.expect_response(
                 lambda r: "/api/task-setup/handover" in r.url,
@@ -671,7 +664,7 @@ class TestSendToTaskSetup:
             "the hand-over's provenance does not name this tab (E-B9)")
 
     def test_the_tab_says_where_a_send_writes_and_checks_that_folder(
-            self, page, flask_server, isolated_projects_root):
+            self, page, app_at, isolated_projects_root):
         """`tabs.md` § 3 *(the user, 2026-11-09)*: the line beside Send
         names the folder selected in the sidebar, and the live check asks of
         that folder -- in one holding every species' pseudopotential nothing
@@ -703,7 +696,7 @@ class TestSendToTaskSetup:
                 act()
             return answered.value.json()["issues"]
 
-        self._open_on(page, flask_server, calc)
+        self._open_on(page, app_at, calc)
         said = checked_as(calc, lambda: _use(page, xyz, 3))
         expect(page.locator("#send-where")).to_have_text(
             "Writes into proj/optimization/water-run.", timeout=WAIT_MS)
@@ -716,7 +709,7 @@ class TestSendToTaskSetup:
                 and i.get("severity") == "error"], said
 
     def test_send_keeps_what_the_live_check_says(
-            self, page, flask_server, isolated_projects_root):
+            self, page, app_at, isolated_projects_root):
         """A Send adds its findings to the live check's and clears none
         (`handover-procedure.md` § 2.1): the live check's are still true of
         the form it sent.
@@ -727,7 +720,7 @@ class TestSendToTaskSetup:
         beside = ("() => { const w = document.querySelector('#p-mesh-cutoff')"
                   "  .closest('.schema-field');"
                   "  return !!w.querySelector('.field-issues .issue-item'); }")
-        self._open_on(page, flask_server, calc)
+        self._open_on(page, app_at, calc)
         _use(page, xyz, 3)
         # 5 Ry is far below the recommended floor: one warning, beside the
         # control.
@@ -745,7 +738,7 @@ class TestSendToTaskSetup:
         assert page.evaluate(beside), (
             "the send cleared the live check's warning from the form")
 
-    def test_send_waits_for_the_pseudopotentials(self, page, flask_server,
+    def test_send_waits_for_the_pseudopotentials(self, page, app_at,
                                                   isolated_projects_root):
         """The pseudopotential folder is settled before the files are
         written (`web/handover-procedure.md` § 2.2, plan § 5w K20; user,
@@ -768,7 +761,7 @@ class TestSendToTaskSetup:
         field = ("document.querySelector('#p-psml-lib')"
                  ".closest('.schema-field')")
 
-        self._open_on(page, flask_server, calc)
+        self._open_on(page, app_at, calc)
         _use(page, xyz, 3)
         page.wait_for_function(
             f"() => [...{field}.querySelectorAll('.field-issues .issue-item')]"
@@ -796,7 +789,7 @@ class TestSendToTaskSetup:
         assert (calc / "task.1st.json").is_file()
 
     def test_send_carries_the_held_atoms_of_the_file_you_loaded(
-            self, page, flask_server, isolated_projects_root):
+            self, page, app_at, isolated_projects_root):
         """A Send writes the structure you loaded, with the atoms it holds
         still, into the folder you clicked -- not the file you clicked last.
 
@@ -832,7 +825,7 @@ class TestSendToTaskSetup:
             dest / "water.xyz")
         write_pseudos(dest, ["O", "H"])
 
-        self._open_on(page, flask_server, loaded_dir)
+        self._open_on(page, app_at, loaded_dir)
         _use(page, held, 3)
         walk_to(page, plain)
         # Whatever the clicks began has ended before the Send asks the
@@ -851,7 +844,7 @@ class TestSendToTaskSetup:
     @pytest.mark.parametrize("reloaded", [False, True],
                              ids=["as-loaded", "after-a-reload"])
     def test_send_writes_the_frame_on_screen(
-            self, page, flask_server, isolated_projects_root, reloaded):
+            self, page, app_at, isolated_projects_root, reloaded):
         """A Send writes the frame you are looking at, after the frame bar
         has moved away from the one the file opened on -- and after a
         reload, which keeps the frame set whole and the frame on screen
@@ -887,7 +880,7 @@ class TestSendToTaskSetup:
                                             calc / "relax.xyz")
         write_pseudos(calc, ["O", "H"])
 
-        self._open_on(page, flask_server, calc)
+        self._open_on(page, app_at, calc)
         _use(page, trajectory, 3)
         counter = page.locator(".molviewer-frames-counter")
         expect(counter).to_have_text("1 / 3", timeout=WAIT_MS)
@@ -915,7 +908,7 @@ class TestSendToTaskSetup:
             f"{sent.positions.tolist()}")
 
     def test_send_refuses_a_folder_that_is_already_described(
-            self, page, flask_server, tmp_path, monkeypatch):
+            self, page, app_at, tmp_path, monkeypatch):
         """A Send into a folder that already holds a calculation is refused,
         naming the folder by its address from the projects root, as every
         door that describes names it, and nothing in the folder changes (one
@@ -936,7 +929,7 @@ class TestSendToTaskSetup:
         before = {f.name: f.read_bytes() for f in calc.iterdir()
                   if f.is_file()}
         xyz = next(calc.glob("*.source.xyz"))
-        self._open_on(page, flask_server, calc)
+        self._open_on(page, app_at, calc)
         _use(page, xyz, 2)
         page.fill("#p-psml-lib", "pseudopotential")
         # The address the road described it at (`support.road`), and not
@@ -960,7 +953,7 @@ class TestSendToTaskSetup:
 
 @pytest.mark.parametrize("engine", ["siesta", "pyscf"])
 def test_a_field_off_its_recommended_value_raises_the_panel(
-        page, flask_server, engine):
+        page, app_at, engine):
     """Move one field; the panel appears and names it.  Reset; it goes.
 
     WHY IN A BROWSER.  The string `id="siesta-recommend"` in index.html and
@@ -975,7 +968,7 @@ def test_a_field_off_its_recommended_value_raises_the_panel(
     first is the schema's business, and hard-coding one would make this fail
     the day the schema is reordered.
     """
-    _open_build(page, flask_server)
+    _open_build(page, app_at)
     page.click(f'.tab-btn[data-tab="{engine}"]')
     page.wait_for_function(
         "(e) => document.querySelectorAll("
@@ -1048,7 +1041,7 @@ def test_a_field_off_its_recommended_value_raises_the_panel(
 
 
 def test_the_form_holds_only_what_the_person_gave_and_keeps_it_over_a_reload(
-        page, flask_server):
+        page, app_at):
     """`web/form-schema.md` § 1.1 (plan § 5w K7), on the real
     Structure-optimization page: a new calculation's form holds nothing
     until the person gives it something -- a field is blank, not chosen,
@@ -1064,7 +1057,7 @@ def test_the_form_holds_only_what_the_person_gave_and_keeps_it_over_a_reload(
     the answer the page received."""
     with page.expect_response(
             lambda r: "/api/build/schema/siesta?" in r.url) as served:
-        _open_build(page, flask_server)
+        _open_build(page, app_at)
     schema = served.value.json()["schema"]
     words = schema["source_words"]
     fields = {f["name"]: f for section in schema["sections"]
@@ -1115,7 +1108,7 @@ _WAITING = ("p-relax-steps", "p-relax-force-tol", "p-relax-max-displ",
             "py-solvent-method")
 
 
-def test_a_field_waits_on_the_field_the_catalogue_names(page, flask_server):
+def test_a_field_waits_on_the_field_the_catalogue_names(page, app_at):
     """`web/form-schema.md` § 1.3: *"a relaxation's step settings wait on
     Relaxation type being a relaxer (`relax_type = ["CG", "Broyden",
     "FIRE"]`), and the solvent model on a solvent being chosen (`solvent =
@@ -1140,7 +1133,7 @@ def test_a_field_waits_on_the_field_the_catalogue_names(page, flask_server):
     (the step settings greyed at load); the lock applied at render only (a
     change, or the restore's write, leaves it as it was)."""
     errors = _js_errors(page)
-    _open_build(page, flask_server)
+    _open_build(page, app_at)
     for sel in ("#p-relax-type", "#py-solvent", *(f"#{i}" for i in _WAITING)):
         page.wait_for_selector(sel, state="attached",
                                timeout=WAIT_MS)

@@ -11,6 +11,8 @@
 # comment:
 #   python <X.Y>          the python EVERY env is built on; `--python` on the
 #                         shim, or MOLBUILDER_PYTHON, overrides it
+#   channel <name>        a channel the host env is solved from, in order, as
+#                         the channel rule passes an env's own (`channels.txt`)
 #   conda <spec>          a conda package -- one conda spec, no spaces
 #   pip <name> <reason>   a pip package, installed after conda and OPTIONAL:
 #                         the env is usable without it, the reason says why
@@ -19,6 +21,8 @@
 # fallback is a record in recipes.py, not a line here.
 
 python 3.12
+
+channel conda-forge
 
 conda pip
 conda numpy

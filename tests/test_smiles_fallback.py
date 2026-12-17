@@ -51,13 +51,9 @@ def test_fullerene_cage_falls_back_to_openbabel_embed():
     """C60: RDKit PARSES it but ETKDG (even with random coords) can't embed the
     cage; OpenBabel make3D builds it.  Item 4 (the Name-lookup C60 case)."""
     from rdkit import Chem
-    from rdkit.Chem import AllChem
-    m = Chem.AddHs(Chem.MolFromSmiles(C60))
-    p = AllChem.ETKDGv3(); p.randomSeed = 0xF00D
-    r1 = AllChem.EmbedMolecule(m, p)
-    p.useRandomCoords = True
-    r2 = AllChem.EmbedMolecule(m, p) if r1 == -1 else 0
-    assert r1 == -1 and r2 == -1, "precondition: RDKit can't embed C60"
+    from molbuilder.chemistry import embed_conformer
+    assert not embed_conformer(Chem.AddHs(Chem.MolFromSmiles(C60))), (
+        "precondition: RDKit can't embed C60 by the product's one recipe")
 
     struct, backend = build_from_smiles(C60, return_backend=True)
     assert backend == BACKEND_OPENBABEL

@@ -21,19 +21,9 @@ gives.
 """
 from __future__ import annotations
 
-import pytest
 from support.road import ladder_edited
 from support.sidebar import WAIT_MS, history_shown
 from support.task_setup_page import file_text, task_setup_on, wait_for_file
-
-
-@pytest.fixture
-def flask_server(isolated_projects_root):
-    """A server for this test, on the test's own projects tree -- the one
-    its calculation is described in (`support.live_server.serve`)."""
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
 
 
 def _note(page, note):
@@ -62,7 +52,7 @@ def _rows(page):
 
 
 def test_a_restore_updates_the_tab_that_is_showing_the_folder(
-        page, flask_server, calc_dir):
+        page, app_per_test, calc_dir):
     """Restore from the sidebar; the open Task-setup tab shows the restored
     description, not the one that was on screen when the restore ran.
 
@@ -81,7 +71,7 @@ def test_a_restore_updates_the_tab_that_is_showing_the_folder(
     page.on("dialog", lambda d: (native.append(d.message), d.dismiss()))
 
     # The folder opened as a person opens it: its rows in the sidebar.
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_per_test, calc_dir)
     wait_for_file(page, "task", "coarse")
 
     # ── put the folder under checkpoint control, and save state A ───────
@@ -163,7 +153,7 @@ def test_a_restore_updates_the_tab_that_is_showing_the_folder(
 
 
 def test_a_restore_over_unsaved_work_answered_no_changes_nothing(
-        page, flask_server, calc_dir):
+        page, app_per_test, calc_dir):
     """`checkpointing.md`: a restore over work not saved names it and asks,
     and "the question is answered by you, and the answer is honoured" -- the
     page's first request does not force (`checkpoint.js` `_restore`), the
@@ -180,7 +170,7 @@ def test_a_restore_over_unsaved_work_answered_no_changes_nothing(
     asked = []
     page.on("request", lambda r: asked.append(r.post_data_json)
             if "/api/checkpoint/restore" in r.url else None)
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_per_test, calc_dir)
     wait_for_file(page, "task", "coarse")
     history_shown(page)
     page.wait_for_selector("#ps-checkpoint-init", state="visible",

@@ -11,12 +11,6 @@ from html.parser import HTMLParser
 import pytest
 
 
-@pytest.fixture
-def client():
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client()
-
-
 #: `web-api.md` § 2's Content-Security-Policy, directive by directive.
 _POLICY = {
     "default-src": ["'self'"],
@@ -39,7 +33,7 @@ _POLICY = {
     # `/jupyter/` (`web/jupyter.md` § 2): every page's policy, unchanged.
     ("/jupyternb", {}),
 ])
-def test_every_response_carries_the_security_headers(client, path, more):
+def test_every_response_carries_the_security_headers(web_client, path, more):
     """`app.py`'s `_add_security_headers`, on an API answer and on pages:
     scripts only from molbuilder's own origin and never inline, no plugins,
     no framing, no cross-origin fetch, no MIME sniffing, the referrer kept
@@ -48,7 +42,7 @@ def test_every_response_carries_the_security_headers(client, path, more):
 
     MUTATIONS THIS MUST FAIL AGAINST: a directive loosened in the policy
     every page carries; the notebook page given a policy of its own."""
-    r = client.get(path)
+    r = web_client.get(path)
     assert r.status_code == 200, (path, r.status_code)
     csp = r.headers.get("Content-Security-Policy", "")
     directives = {d.split()[0]: d.split()[1:]
@@ -114,16 +108,16 @@ def test_no_page_served_carries_inline_javascript(isolated_projects_root):
         f"web/static/ and load it with <script src>: {found}")
 
 
-def test_hsts_is_sent_over_https_and_only_over_https(client):
+def test_hsts_is_sent_over_https_and_only_over_https(web_client):
     """A browser honours HSTS only over HTTPS, and a plain-HTTP deploy that
     sent it would lock browsers out -- so it rides HTTPS answers alone:
     direct TLS, or a proxy that says it terminated TLS."""
     hsts = "Strict-Transport-Security"
-    assert hsts not in client.get("/api/health").headers
-    over_tls = client.get("/api/health", base_url="https://localhost")
+    assert hsts not in web_client.get("/api/health").headers
+    over_tls = web_client.get("/api/health", base_url="https://localhost")
     assert over_tls.headers.get(hsts) == "max-age=31536000; includeSubDomains"
-    via_proxy = client.get("/api/health",
-                           headers={"X-Forwarded-Proto": "https"})
+    via_proxy = web_client.get("/api/health",
+                               headers={"X-Forwarded-Proto": "https"})
     assert via_proxy.headers.get(hsts) == over_tls.headers.get(hsts)
 
 

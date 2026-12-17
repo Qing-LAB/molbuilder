@@ -20,25 +20,18 @@ import pytest
 pytestmark = pytest.mark.e2e
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def test_the_frame_states_its_size_and_the_surface_carries_no_padding(
-        page, flask_server):
+        page, app_at):
     """Mount a real chart on the real server; read what the browser computed.
 
     The real app is used rather than a synthetic page because the module
-    fetches two things through absolute URLs -- its own stylesheet at
-    `/static/lib/spectrumchart/_style.css` and the plotting library at
+    fetches the plotting library through an absolute URL,
     `/vendor/plotly.min.js`, which the app serves out of the installed
-    `plotly` package -- and a hand-rolled fixture would have to reproduce
-    both routes to prove anything about either.
+    `plotly` package (its stylesheet it finds beside its own file) -- and a
+    hand-rolled fixture would have to reproduce the route to prove anything
+    about it.
     """
-    page.goto(f"{flask_server}/results")
+    page.goto(f"{app_at}/results")
     got = page.evaluate("""async () => {
         const m = await import("/static/lib/spectrumchart/index.js");
         const pad = (el) => {
@@ -126,7 +119,7 @@ STRIPS = [
 @pytest.mark.parametrize("what, height, page_font, width, waits", STRIPS,
                          ids=[s[0] for s in STRIPS])
 def test_the_words_above_the_plot_keep_clear_of_the_toolbar(
-        page, flask_server, what, height, page_font, width, waits):
+        page, app_at, what, height, page_font, width, waits):
     """§ 6.3.1: the line naming the mode nearest the pointer is drawn on the
     chart's surface, "in the strip above the plot area, below the library's
     toolbar, which shows in the same corner on the same hover (§ 5.3) and
@@ -136,7 +129,7 @@ def test_the_words_above_the_plot_keep_clear_of_the_toolbar(
     toolbar and its words were covered as the pointer moved; beside the note
     on a narrow chart the two lines wrote over each other."""
     page.set_viewport_size({"width": 1200, "height": height})
-    page.goto(f"{flask_server}/results")
+    page.goto(f"{app_at}/results")
     page.evaluate("""async ([font, width, waits]) => {
         if (font) {
             document.documentElement.style.fontSize = font;
@@ -249,7 +242,7 @@ def _zoom(page, subplot):
     page.mouse.up()
 
 
-def test_a_zoom_the_person_set_stays_as_the_box_changes(page, flask_server):
+def test_a_zoom_the_person_set_stays_as_the_box_changes(page, app_at):
     """§ 5.3, § 8.4 resize: a zoom is the person's -- each lane's, the one
     with a note included -- and stays while the box changes: a narrower
     chart (a sidebar folding), then a taller one (the window).  THE SILENT
@@ -257,7 +250,7 @@ def test_a_zoom_the_person_set_stays_as_the_box_changes(page, flask_server):
     lanes back to their full height, the band being studied flat at the
     bottom of its panel."""
     page.set_viewport_size({"width": 1200, "height": 900})
-    page.goto(f"{flask_server}/results")
+    page.goto(f"{app_at}/results")
     page.evaluate(_TWO_LANES_AT_A_LASER)
     _zoom(page, "xy")
     _zoom(page, "xy2")
@@ -275,7 +268,7 @@ def test_a_zoom_the_person_set_stays_as_the_box_changes(page, flask_server):
     assert taller["tall"] > zoomed["tall"], (zoomed, taller)
 
 
-def test_a_reset_returns_the_charts_own_range(page, flask_server):
+def test_a_reset_returns_the_charts_own_range(page, app_at):
     """§ 5.3, § 6.2: the toolbar's *Reset axes* returns a zoomed lane (the
     Raman lane, the one zoomed and read here; the toolbar resets every
     lane), and a double-click the lane it lands in, to the chart's own
@@ -287,7 +280,7 @@ def test_a_reset_returns_the_charts_own_range(page, flask_server):
     bands run off the top of the panel; a double-click on a lane nobody
     zoomed fitting it to its bands, the tallest under the note."""
     page.set_viewport_size({"width": 1200, "height": 900})
-    page.goto(f"{flask_server}/results")
+    page.goto(f"{app_at}/results")
     page.evaluate(_TWO_LANES_AT_A_LASER)
     own = page.evaluate(_DRAWN)
     area = page.locator('#zoom-probe .nsewdrag[data-subplot="xy"]').bounding_box()

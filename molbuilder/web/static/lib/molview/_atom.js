@@ -1,10 +1,9 @@
-/* MolView — the pure facts about atoms: how one is numbered, what one can be
- * filtered by, and how a set of them reads as a formula.
+/* MolView — the pure facts about atoms: how one is numbered, and how a set of
+ * them reads as a formula.
  *
  * Contract: docs/web/molview.md § 11.5 (one atom-numbering translation, in one
- *           place) and § 9.5 / § 6.2 (the channels a filter row can match).
- * Owns:     the 0-based-in-code / 1-based-on-screen translation, the enumeration
- *           of what kinds of thing an atom can be filtered by, and the Hill
+ *           place).
+ * Owns:     the 0-based-in-code / 1-based-on-screen translation, and the Hill
  *           formula.
  * Called by: the model, the stores, the render engine and the UI — every level
  *           above reads it.
@@ -78,38 +77,6 @@ export function shiftExpression(expression, delta) {
     }).join(", ");
 }
 
-
-/* ══ Channels — what a filter row can match ══════════════════════════════════
- *
- * § 6.2: the facts an atom carries are its ELEMENT, the LABELS it carries, and
- * its RESIDUE name if the source had one. § 9.5 enumerates the same three from
- * the atom when it builds the filter's rows.
- *
- * "They are the same list, which is why filtering needs no case per property"
- * (§ 6.2) — and the rule that keeps it that way is that the enumerated list and
- * the carried list MOVE TOGETHER. Neither can grow without the other.
- *
- * TWO CHANNELS ARE DELIBERATELY ABSENT:
- *
- *   `frozen` — § 6.6: `frozen
- *              atoms` is an ORDINARY LABEL, stored, filtered and displayed
- *              exactly like any other, and "no code here acts on the name". It
- *              therefore arrives as a TAG through `labels` with no case of its
- *              own — which is the whole point of § 6.6, and is what makes
- *              "filtering for frozen atoms needs no case of its own" (§ 9.5)
- *              literally true rather than aspirational.
- *
- *   `values` — per-atom scalars (charge, spin). Not among § 6.2's carried facts,
- *              so by the move-together rule they cannot be among the enumerated
- *              ones either. They are task #24's programme, which extends BOTH
- *              lists in one step; adding the channel here first would break the
- *              rule in the direction it exists to prevent.
- *
- * The "by atom number" row of § 9.5 is deliberately not a channel: an index is
- * where an atom sits, not something it carries, which is why it is the one rule
- * matched against positions and the one that crosses the numbering boundary.
- */
-
 /**
  * A by-index expression as the user typed it (1-based), turned into the 0-based
  * one the server's rule expects.
@@ -125,71 +92,6 @@ export function expressionToCode(expression) {
     // a bare +1 of its own anywhere". One number, one place, including inside
     // the file that owns it.
     return shiftExpression(expression, fromDisplay(0));
-}
-
-export const KIND = {
-    CATEGORY: "category",   // one value per atom (element, residue) — matches on equality
-    TAG:      "tag",        // a named membership set (labels)       — matches on membership
-};
-
-/**
- * The channels present on ONE atom, as `{name: {kind, value?}}`.
- *
- * `element` is the atom's element symbol; `facts` is its entry from the
- * structure's `annotations` — `{labels, residue}` (§ 6.2). A CATEGORY channel
- * carries the value it matches on; a TAG channel is membership, so it carries
- * none.
- */
-export function atomChannels(element, facts) {
-    const out = {};
-    if (element != null && element !== "") {
-        out.element = { kind: KIND.CATEGORY, value: element };
-    }
-    const f = facts || {};
-    if (f.residue != null && f.residue !== "") {
-        out.residue = { kind: KIND.CATEGORY, value: f.residue };
-    }
-    const labels = Array.isArray(f.labels) ? f.labels : [];
-    for (const label of labels) {
-        if (label) out[label] = { kind: KIND.TAG };
-    }
-    return out;
-}
-
-/**
- * Every filterable channel present across a whole structure, as
- * `[{name, kind}]` in a stable order: element, then residue, then the labels
- * sorted by name.
- *
- * § 9.5: "which rows are worth offering is read from the structure, not
- * hard-coded" — this is that reading. It decides WHAT TO OFFER; the four rules
- * decide HOW TO MATCH. Keeping those apart is why a new label needs no panel
- * change.
- */
-export function channelKinds(elements, annotations) {
-    const els = elements || [];
-    const facts = annotations || [];
-    let hasElement = false;
-    let hasResidue = false;
-    const tags = new Set();
-
-    const count = Math.max(els.length, facts.length);
-    for (let i = 0; i < count; i++) {
-        const channels = atomChannels(els[i], facts[i]);
-        for (const name of Object.keys(channels)) {
-            if (name === "element") hasElement = true;
-            else if (name === "residue") hasResidue = true;
-            else tags.add(name);
-        }
-    }
-
-    const out = [];
-    if (hasElement) out.push({ name: "element", kind: KIND.CATEGORY });
-    if (hasResidue) out.push({ name: "residue", kind: KIND.CATEGORY });
-    for (const name of Array.from(tags).sort()) {
-        out.push({ name: name, kind: KIND.TAG });
-    }
-    return out;
 }
 
 

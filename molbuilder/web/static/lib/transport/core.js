@@ -114,20 +114,10 @@ const WORKSPACE_TAG = "transport";
         return (b && b.dataset.tab) || "";
     }
 
-    function _el(tag, attrs) {
-        var n = root.document.createElement(tag);
-        Object.keys(attrs || {}).forEach(function (k) {
-            if (attrs[k] !== null && attrs[k] !== undefined) {
-                n.setAttribute(k, attrs[k]);
-            }
-        });
-        for (var i = 2; i < arguments.length; i++) {
-            var kid = arguments[i];
-            if (kid === null || kid === undefined) continue;
-            n.appendChild(typeof kid === "string"
-                          ? root.document.createTextNode(kid) : kid);
-        }
-        return n;
+    /* THE ONE BUILDER THAT TAKES ATTRIBUTES (`lib/dom.js`), which the
+     * shared header loads for every page; looked up when called. */
+    function node() {
+        return root.molbuilder.dom.node.apply(null, arguments);
     }
 
     /* A card starts FOLDED when none of its fields is this rung's OWN
@@ -163,8 +153,8 @@ const WORKSPACE_TAG = "transport";
         if (!host) return;
         while (host.firstChild) host.removeChild(host.firstChild);
         rungs.forEach(function (r) {
-            host.appendChild(_el("li", null,
-                _el("strong", null, _rungLabel(r)),
+            host.appendChild(node("li", null,
+                node("strong", null, _rungLabel(r)),
                 " \u2014 " + r.note));
         });
     }
@@ -202,21 +192,21 @@ const WORKSPACE_TAG = "transport";
                 while (formContainer.firstChild) {
                     formContainer.removeChild(formContainer.firstChild);
                 }
-                var strip = _el("div", { "class": "tabs", role: "tablist",
+                var strip = node("div", { "class": "tabs", role: "tablist",
                                          "aria-label": "Rung",
                                          id: "transport-rung-tabs" });
                 var panels = [];
                 rungs.forEach(function (r) {
                     var pid = "transport-rung-panel-" + r.name;
-                    strip.appendChild(_el("button", {
+                    strip.appendChild(node("button", {
                         type: "button", "class": "tab-btn", role: "tab",
                         "data-tab": r.name, "aria-controls": pid,
                         "aria-selected": "false" }, _rungLabel(r)));
-                    var host = _el("div", { "class": "param-grid" });
-                    var panel = _el("div", { "class": "tab-panel", id: pid,
-                                             role: "tabpanel", hidden: "" },
-                        _el("p", { "class": "hint" },
-                            _el("strong", null, _rungLabel(r) + " \u2014 "),
+                    var host = node("div", { "class": "param-grid" });
+                    var panel = node("div", { "class": "tab-panel", id: pid,
+                                             role: "tabpanel", hidden: true },
+                        node("p", { "class": "hint" },
+                            node("strong", null, _rungLabel(r) + " \u2014 "),
                             r.note),
                         // THE WINDOW FITTED TO THE FINISHED GRID, beside its
                         // fields, for a calculation that reuses one
@@ -229,10 +219,10 @@ const WORKSPACE_TAG = "transport";
                         // or whose values it holds -- and, on the
                         // transmission's, what a wider window re-runs
                         // (\u00a7 2a.16; `Extension.says`, drawn as it is).
-                        _extend ? _el("p", { "class": "hint" },
+                        _extend ? node("p", { "class": "hint" },
                             _extend.says[r.name]) : null,
                         _extend && r.name === _extend.window
-                            ? _el("p", { "class": "hint" },
+                            ? node("p", { "class": "hint" },
                                   _extend.says.window) : null,
                         host);
                     panels.push({ rung: r.name, panel: panel, host: host });
@@ -546,10 +536,10 @@ const WORKSPACE_TAG = "transport";
     function _ensureViewer() {
         var ws   = root.molbuilder && root.molbuilder.workspace;
         var host = _$("transport-molview-host");
-        if (!ws || !host || typeof mount !== "function") {
+        if (!ws || !host) {
             return Promise.resolve(null);
         }
-        if (_mvHandle && _mvHandle.ok) return Promise.resolve(_mvHandle);
+        if (_mvHandle) return Promise.resolve(_mvHandle);
         /* READ-ONLY (molview.md § 9.4): this viewer shows the CITED
          * calculation's structure, and labels are assigned where the
          * junction is built -- never here (the card's own prose says so).
@@ -561,7 +551,15 @@ const WORKSPACE_TAG = "transport";
                                                owner: WORKSPACE_TAG },
                                              molviewDoors))
             .then(function (h) {
-                _mvHandle = (h && h.ok) ? h : null;
+                // MOUNT ALWAYS ANSWERS `{ok, dispose}`, its `error` saying
+                // why when not ok (molview.md § 8): said on the tab's line,
+                // and the tab still describes -- the viewer is an aid.
+                if (!h.ok) {
+                    _setStatus("The 3D viewer could not start: " + h.error,
+                               "error");
+                    return null;
+                }
+                _mvHandle = h;
                 /* THE TAB'S DEFAULT REPRESENTATION IS BALL-AND-STICK
                  * (user, 2026-08-29).  Stick draws BONDS AND NOTHING
                  * ELSE, so a junction whose atoms the library does not
@@ -666,10 +664,7 @@ const WORKSPACE_TAG = "transport";
     function _showStructure(wire) {
         if (!wire) return;
         _ensureViewer().then(function (viewer) {
-            if (!viewer || !viewer.data
-                    || typeof viewer.data.installMolecule !== "function") {
-                return;
-            }
+            if (!viewer) return;
             return viewer.data.installMolecule({
                 structure: wire,
                 enforce: true,
@@ -775,14 +770,14 @@ const WORKSPACE_TAG = "transport";
         var ran = ((_reusedAnswer || {}).frame_set || {}).n_frames || 1;
         // ...AND THE ONE CITED IN ITS PLACE: a frame set, or one geometry.
         var cited = ((_shownAnswer || {}).frame_set || {}).n_frames || 1;
-        var choice = _el("div", { "class": "choice-list",
+        var choice = node("div", { "class": "choice-list",
                                   id: "transport-extend-junction-choice" },
-            _el("strong", null, "2. The junction"));
+            node("strong", null, "2. The junction"));
         function radio(value, id, words) {
-            var input = _el("input", { type: "radio", id: id, value: value,
+            var input = node("input", { type: "radio", id: id, value: value,
                                        name: "transport-extend-junction" });
             input.checked = (value === "set") === set;
-            choice.appendChild(_el("label", null, input, " " + words));
+            choice.appendChild(node("label", null, input, " " + words));
             return input;
         }
         var ownRadio = radio("own", "transport-extend-own-btn",
@@ -790,7 +785,7 @@ const WORKSPACE_TAG = "transport";
             + (ran === 1 ? "one frame" : ran + " frames"));
         var setRadio = radio("set", "transport-extend-set",
             "a frame set of it, its first frame " + name + "'s junction");
-        var pick = _el("button", { type: "button", "class": "btn",
+        var pick = node("button", { type: "button", "class": "btn",
                                    id: "transport-extend-frameset-btn" },
                        set ? "Choose another frame set…"
                            : "Choose a frame set…");
@@ -815,7 +810,7 @@ const WORKSPACE_TAG = "transport";
                 _citeFrameSet(name);
             }
         });
-        choice.appendChild(_el("p", { "class": "hint",
+        choice.appendChild(node("p", { "class": "hint",
                                       id: "transport-extend-junction" },
             set && cited === 1
                 ? "Junction: " + _junction + " — one geometry, the "
@@ -836,12 +831,12 @@ const WORKSPACE_TAG = "transport";
         // the panels' locked fields (`_paintFixed`).
         var title = _$("transport-fixed-title");
         if (title) title.textContent = "4. Fixed by " + name;
-        var fixed = _el("details", { id: "transport-extend-fixed" },
-            _el("summary", null, "The shared values, and "
+        var fixed = node("details", { id: "transport-extend-fixed" },
+            node("summary", null, "The shared values, and "
                 + _extend.fixed.map(_rungWords).join(", ") + ", as " + name
                 + " ran them (view only) — changing one is a new "
                 + "calculation: the way out above"),
-            _el("div", { "class": "hint",
+            node("div", { "class": "hint",
                          id: "transport-extend-fixed-list" }));
         fixed.addEventListener("toggle", function () {
             if (fixed.open) _paintFixed(name);
@@ -849,7 +844,7 @@ const WORKSPACE_TAG = "transport";
         if (fixedHost) fixedHost.appendChild(fixed);
         // PART 1'S WAY OUT, on a row of its own and styled apart from what
         // stays, naming what it starts from.
-        var leave = _el("button", { type: "button", "class": "btn",
+        var leave = node("button", { type: "button", "class": "btn",
                                     id: "transport-extend-leave-btn" },
                         "Start a new calculation from "
                         + (set ? _junction : name + "'s junction")
@@ -860,9 +855,9 @@ const WORKSPACE_TAG = "transport";
         if (out) out.appendChild(leave);
         if (bias) {
             // THE BIAS LIST'S AND THE TREATMENT'S SENTENCES, as served.
-            bias.appendChild(_el("span", null, _extend.says.bias));
-            bias.appendChild(_el("br"));
-            bias.appendChild(_el("span", null, _extend.says.treatment));
+            bias.appendChild(node("span", null, _extend.says.bias));
+            bias.appendChild(node("br"));
+            bias.appendChild(node("span", null, _extend.says.treatment));
         }
     }
 
@@ -894,13 +889,13 @@ const WORKSPACE_TAG = "transport";
                 }
             });
             if (items.length) {
-                list.appendChild(_el("p", null,
-                    _el("strong", null, part[0] + " — "),
+                list.appendChild(node("p", null,
+                    node("strong", null, part[0] + " — "),
                     items.join(" · ")));
             }
         });
         if (!list.firstChild) {
-            list.appendChild(_el("p", null, "Still drawing " + name
+            list.appendChild(node("p", null, "Still drawing " + name
                                  + "'s values…"));
         }
     }
@@ -929,7 +924,7 @@ const WORKSPACE_TAG = "transport";
         host.appendChild(document.createTextNode(
             "Restored values you typed for " + _extend.name + " before: "
             + said.join(", ") + ".  "));
-        var back = _el("button", { type: "button", "class": "btn",
+        var back = node("button", { type: "button", "class": "btn",
                                    id: "transport-extend-own-values-btn" },
                        "Use " + _extend.name + "'s own values");
         back.addEventListener("click", function () {
@@ -968,12 +963,11 @@ const WORKSPACE_TAG = "transport";
             var name = _extend.name;
             var answer = _reusedAnswer || {};
             var ran = (answer.frame_set || {}).n_frames || 1;
-            var volts = (answer.bias || [0]).map(function (v) {
-                return v === 0 ? "0.0" : String(v);
-            }).join(", ");
-            line.appendChild(_el("strong", null, "EXTENDING " + name));
+            line.appendChild(node("strong", null, "EXTENDING " + name));
+            // ITS VOLTAGES IN THE SERVER'S WORDS (`bias_words`, the one
+            // spelling of a voltage, `units.volts_words`): *0 V, 0.2 V*.
             line.appendChild(document.createTextNode(
-                " — it describes " + volts + " V, "
+                " — it describes " + answer.bias_words + ", "
                 + (ran === 1 ? "one frame" : ran + " frames")
                 + (answer.window ? ", " + answer.window : "") + ".  Its "
                 + "finished results are copied wherever nothing changed "
@@ -981,7 +975,7 @@ const WORKSPACE_TAG = "transport";
                 + "below is computed, and " + name + " is never "
                 + "modified."));
         } else {
-            line.appendChild(_el("strong", null, "NEW CALCULATION"));
+            line.appendChild(node("strong", null, "NEW CALCULATION"));
             line.appendChild(document.createTextNode(
                 " from " + _junction + "."));
         }

@@ -18,16 +18,9 @@ from __future__ import annotations
 import json
 
 from support.road import (described, description_with_overrides, jobset,
-                          ladder_edited, left_in_the_background,
+                          ladder_edited, left_in_the_background, prep_groups,
                           prepared_here, read_request, road_tree, save_both,
                           write_request)
-
-
-def _prep(bundle, *groups):
-    for g in groups:
-        r = jobset("prep", "task", "--group", str(g), "--bundle", bundle,
-                   "--target", "this")
-        assert r.exit_code == 0, r.output
 
 
 def _launch_dry(bundle, *words):
@@ -65,7 +58,7 @@ def test_a_group_the_job_request_splits_after_prep_launches_as_prep_formed_it(
     request = read_request(bundle)
     request["stages"]["medium"]["group"] = 1
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     request["stages"]["medium"]["group"] = 2
     task = json.loads((bundle / "task.json").read_text())
     assert save_both(bundle, task, request).status_code == 200
@@ -96,7 +89,7 @@ def test_task_setups_prep_card_says_a_regrouped_job_by_the_diagrams_name(
     request = read_request(bundle)
     request["stages"]["medium"]["group"] = 1
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     request["stages"]["medium"]["group"] = 2
     task = json.loads((bundle / "task.json").read_text())
     assert save_both(bundle, task, request).status_code == 200
@@ -121,7 +114,7 @@ def test_a_job_holding_a_stage_the_description_dropped_is_launched_by_nothing(
     request = read_request(bundle)
     request["stages"]["medium"]["group"] = 1
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     assert ladder_edited({"removed": ["medium"]}, bundle)
 
     r = _launch_dry(bundle, "--group", "1")
@@ -147,7 +140,7 @@ def _removed_then_another_prepared(bundle):
     plan, `coarse` having never been launched."""
     assert ladder_edited({"removed": ["coarse"],
                           "added": [{"name": "tight"}]}, bundle)
-    _prep(bundle, read_request(bundle)["stages"]["tight"]["group"])
+    prep_groups(bundle, read_request(bundle)["stages"]["tight"]["group"])
 
 
 def test_a_job_whose_removed_stage_a_later_prep_dropped_is_refused_alike_everywhere(
@@ -166,7 +159,7 @@ def test_a_job_whose_removed_stage_a_later_prep_dropped_is_refused_alike_everywh
     request = read_request(bundle)
     request["stages"]["medium"]["group"] = 1
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     _removed_then_another_prepared(bundle)
 
     refused = ("group 1's job holds `coarse`, which the description no "
@@ -202,7 +195,7 @@ def test_a_stage_described_again_after_a_prep_dropped_its_row_is_refused_naming_
     request = read_request(bundle)
     request["stages"]["medium"]["group"] = 1
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     _removed_then_another_prepared(bundle)
     assert ladder_edited({"added": [{"name": "coarse", "at": 0}]}, bundle)
 
@@ -228,7 +221,7 @@ def test_task_setups_continue_from_card_says_the_launchs_refusal_for_a_removed_s
     *Continue from*; `project-layout.md` § 4.2).  THE SILENT FAILURE: the
     card showing a reader's error in place of the refusal."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     _removed_then_another_prepared(bundle)
 
     card = web_client.get("/api/task-setup/folder?dir=" + str(bundle)
@@ -257,7 +250,7 @@ def test_task_setups_continue_from_card_is_the_launchs_own_answer(
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.runrecord import write_launch
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
 
     def card():
         return web_client.get("/api/task-setup/folder?dir=" + str(bundle)
@@ -312,7 +305,7 @@ def test_task_setups_continue_from_names_the_stage_by_name_once(
     (`job-system.md` § 5.4) -- once: *stage `coarse` -- its newest run*.
     THE SILENT FAILURE: the name said twice."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     assert ladder_edited({"added": [{"name": "warmup", "at": 0},
                                     {"name": "extra", "at": 2}]}, bundle)
     got = web_client.get("/api/task-setup/folder?dir=" + str(bundle)
@@ -328,7 +321,7 @@ def test_status_of_a_prepared_stage_that_waits_gives_its_way_on(
     move it, as it does for a stage not prepared.  THE SILENT FAILURE: the
     row's first line alone, the launch of `coarse` it names left out."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     r = jobset("status", "medium", "--bundle", bundle)
     assert r.exit_code == 0, r.output
     waits = r.output.split("It waits:")[-1]
@@ -347,7 +340,7 @@ def test_a_stage_added_above_a_prepared_one_is_said_beside_it_in_one_wording(
     to launch and nothing of the stage now above it; one note worded two
     ways in one print."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     assert ladder_edited({"added": [{"name": "warmup", "at": 0}]}, bundle)
 
     st = jobset("status", "--bundle", bundle)
@@ -376,7 +369,7 @@ def test_a_stage_added_above_a_launched_one_is_no_change_since_prepared(
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.runrecord import write_launch
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     for folder in ("01_coarse", "02_medium"):
         write_launch(latest_attempt(bundle / folder), mode="here",
                      command=["bash", f"H2_{folder}.run.sh"])
@@ -395,7 +388,7 @@ def test_a_changed_value_is_said_in_one_wording_on_the_row_and_the_step(
     prepared*.  THE SILENT FAILURE: the row adding words no document gives,
     *preparing it again takes the change*, beside the step's."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     task = description_with_overrides(bundle, {"coarse": {"mesh_cutoff":
                                                           450}})
     assert save_both(bundle, task, read_request(bundle)).status_code == 200
@@ -418,7 +411,7 @@ def test_a_stage_prepared_to_continue_from_one_since_removed_is_refused(
     job request numbers it 1 now.  THE SILENT FAILURE: a launch that reads
     only the plan taking the removed stage's run."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     assert ladder_edited({"removed": ["coarse"]}, bundle)
 
     r = _launch_dry(bundle, "--group", "2")
@@ -441,7 +434,7 @@ def test_a_job_of_a_removed_stage_alone_is_not_listed_and_the_next_waits_on_its_
     again* with no line, or with prep's number 2, which prepares nothing of
     it; *removed.;* in the row."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     assert ladder_edited({"removed": ["coarse"]}, bundle)
 
     st = jobset("status", "--bundle", bundle)
@@ -462,7 +455,7 @@ def _numbered_otherwise(tmp_path, monkeypatch):
     top on Task setup, so the job request numbers them 2 and 3; `coarse`
     then changed."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     assert ladder_edited({"added": [{"name": "warmup", "at": 0}]}, bundle)
     task = description_with_overrides(bundle, {"coarse": {"mesh_cutoff":
                                                           450}})
@@ -522,7 +515,7 @@ def test_a_stage_added_inside_a_prepared_group_launches_as_prep_formed_it(
     request = read_request(bundle)
     request["stages"]["medium"]["group"] = 1
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     task = json.loads((bundle / "task.json").read_text())
     task["stages"].insert(1, {"name": "alt",
                               "overrides": {"restart": "clean"}})
@@ -531,7 +524,7 @@ def test_a_stage_added_inside_a_prepared_group_launches_as_prep_formed_it(
                                          group=1)
                          for s in task["stages"]}
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
 
     st = jobset("status", "--bundle", bundle)
     assert st.exit_code == 0, st.output
@@ -556,7 +549,7 @@ def test_a_stage_grouped_with_a_prepared_jobs_member_is_told_every_group_its_pre
     request = read_request(bundle)
     request["stages"]["medium"]["group"] = 1
     assert save_both(bundle, task, request).status_code == 200
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     task = json.loads((bundle / "task.json").read_text())
     task["stages"].append({"name": "alt", "overrides": {"restart": "clean"}})
     request = read_request(bundle)
@@ -599,7 +592,7 @@ def test_the_scratch_a_removed_stages_runs_keep_is_still_listed(tmp_path,
     ladder alone, a removed stage's scratch kept on disk and never said."""
     from molbuilder.jobset.materialize import latest_attempt
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     (latest_attempt(bundle / "02_medium") / "H2.TSGFL").write_bytes(
         b"x" * 1000)
     assert ladder_edited({"removed": ["medium"]}, bundle)
@@ -619,7 +612,7 @@ def test_a_launch_copies_the_files_prep_listed_beside_the_deck(tmp_path,
     from molbuilder.calculation import open as open_calculation
     from molbuilder.jobset.submit import plan_launch
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     monkeypatch.setattr(runfiles, "beside_the_deck", lambda *a, **k: ())
     plan = plan_launch(open_calculation(bundle, as_prepared=True),
                        mode="direct", group=1, told={}, record=False)
@@ -635,7 +628,7 @@ def test_a_job_request_that_does_not_read_after_prep_is_said_not_refused(
     SILENT FAILURE: a prepared folder that no longer launches, or shows
     nothing, because a file it does not need does not read."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     text = (bundle / "job-request.json").read_text()
     (bundle / "job-request.json").write_text(text[:len(text) // 2])
 
@@ -682,7 +675,7 @@ def test_a_stage_renamed_in_case_after_prep_is_read_in_the_folder_prep_wrote(
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.runrecord import write_launch
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1, 2)
+    prep_groups(bundle, 1, 2)
     write_launch(latest_attempt(bundle / "01_coarse"), mode="here",
                  command=["bash", "H2_01_coarse.run.sh"])
     task = json.loads((bundle / "task.json").read_text())
@@ -710,7 +703,7 @@ def test_prep_records_what_travels_beside_each_deck_and_its_run_holds_it(
     molbuilder that prepared it wrote."""
     from molbuilder.jobset.materialize import latest_attempt
     bundle = described(road_tree(tmp_path, monkeypatch))
-    _prep(bundle, 1)
+    prep_groups(bundle, 1)
     row = next(j for j in json.loads((bundle / "job-set.json").read_text())
                ["jobs"] if j["name"] == "coarse")
     assert "H2_01_coarse.run.sh" in row.get("beside_deck", []), row
@@ -738,9 +731,7 @@ def test_a_launched_group_is_prepared_again_for_its_job_request(
     execution = req["stages"]["coarse"].setdefault("execution", {})
     execution.update(mpi_np=4, omp_threads=1)
     assert save_both(calc, task, req).status_code == 200
-    r = jobset("prep", "task", "--group", "1", "--bundle", calc,
-               "--target", "this")
-    assert r.exit_code == 0, (r.output, repr(r.exception))
+    r = prep_groups(calc, 1)
     assert "a launched stage is prepared again for its job request" \
         in " ".join(r.output.split()), r.output
 
@@ -754,9 +745,7 @@ def test_a_run_card_value_a_prep_flag_gave_is_said_with_the_flag(
     it runs.  THE SILENT FAILURE: *2 → 3* alone, read as a job of two ranks
     when it runs four."""
     bundle = described(road_tree(tmp_path, monkeypatch))
-    r = jobset("prep", "task", "--group", "1", "--np", "4", "--bundle",
-               bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1, more=("--np", "4"))
     request = read_request(bundle)
     request["execution"]["mpi_np"] = 3
     task = json.loads((bundle / "task.json").read_text())

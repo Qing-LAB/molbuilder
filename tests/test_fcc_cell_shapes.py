@@ -68,7 +68,7 @@ def test_the_choice_is_real_on_exactly_one_surface():
 
 def test_the_meta_route_serves_it():
     """The panel must read the rule, not carry a copy."""
-    from molbuilder.web.app import create_app
-    j = create_app(config={}).test_client().get("/api/modify/meta").get_json()
+    from support.road import served
+    j = served().get("/api/modify/meta").get_json()
     assert j["orthogonal_choices"] == {
         p: list(v) for p, v in FCC_ORTHOGONAL_CHOICES.items()}

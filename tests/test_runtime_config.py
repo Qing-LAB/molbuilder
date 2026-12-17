@@ -8,47 +8,31 @@ Elsewhere: malformed JSON and a top level that is not an object,
 ``test_machine_config_file.py::test_no_config_files_returns_empty``; an unknown
 top-level key, ``data/molbuilder_json.toml``.
 
-Every test writes its ``molbuilder.json`` into ``tmp_path`` and the fixture
-below makes ``tmp_path`` the CONFIG ROOT, so the reader opens exactly the file
-the test wrote and nothing else.
+Every test writes its ``molbuilder.json`` through `conftest.machine_config`,
+where the reader looks for it, in a config root of its own, so the reader
+opens exactly the file the test wrote and nothing else.
 """
 
 from __future__ import annotations
 
-import json
-
 import pytest
 
-from molbuilder.runtime_config import (CONFIG_FILENAME, RuntimeConfigError,
-                                         read_config)
+from molbuilder.runtime_config import RuntimeConfigError, read_config
 
 
-@pytest.fixture(autouse=True)
-def _tmp_path_is_the_config_root(monkeypatch, tmp_path, tmp_path_factory):
-    """``tmp_path`` holds this test's machine config, and the reader knows it.
-
-    ONE variable answers for the whole lookup (`configuration.md` § 2.1c);
-    conftest's root fixture redirects HOME as well, so a test that reads
-    ``$HOME`` for another reason still does not find the developer's.
-
-    `conftest.config_root` is the general form of this fixture and is what new
-    tests should ask for; this one exists because every test in this file
-    already writes to ``tmp_path`` by name.
-    """
-    monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(tmp_path))
 # --------------------------------------------------------------------- #
 #  Existence / shape gates                                              #
 # --------------------------------------------------------------------- #
 
 
-def test_non_dict_tls_section_raises(tmp_path):
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({"tls": "string"}))
+def test_non_dict_tls_section_raises(machine_config):
+    machine_config({"tls": "string"})
     with pytest.raises(RuntimeConfigError, match="'tls' must be an object"):
         read_config()
 
 
-def test_non_dict_envs_section_raises(tmp_path):
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({"envs": ["a", "b"]}))
+def test_non_dict_envs_section_raises(machine_config):
+    machine_config({"envs": ["a", "b"]})
     with pytest.raises(RuntimeConfigError, match="'envs' must be an object"):
         read_config()
 
@@ -58,14 +42,12 @@ def test_non_dict_envs_section_raises(tmp_path):
 # --------------------------------------------------------------------- #
 
 
-def test_the_tls_section_is_read(tmp_path):
+def test_the_tls_section_is_read(machine_config):
     """The one spelling, whole and partial."""
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
-        "tls": {"cert": "/c.pem", "key": "/k.pem"}}))
+    machine_config({"tls": {"cert": "/c.pem", "key": "/k.pem"}})
     assert read_config() == {"tls": {"cert": "/c.pem", "key": "/k.pem"}}
 
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
-        "tls": {"cert": "/only.pem"}}))
+    machine_config({"tls": {"cert": "/only.pem"}})
     assert read_config() == {"tls": {"cert": "/only.pem"}}
 
 
@@ -74,37 +56,37 @@ def test_the_tls_section_is_read(tmp_path):
 # --------------------------------------------------------------------- #
 
 
-def test_admin_emails_survive_the_loader(tmp_path):
+def test_admin_emails_survive_the_loader(machine_config):
     """THE U7 regression pin: `admin` must reach `get_admin_emails`
     through read_config.  Until 2026-08-12 `_normalise` dropped it (the
     section was absent from its ad-hoc allowlist), so the web layer read
     post-strip config and NOBODY could be admin, silently."""
     from molbuilder.runtime_config import get_admin_emails
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
+    machine_config({
         "admin": {"emails": ["Operator@ASU.edu", "  second@asu.edu "]},
-    }))
+    })
     cfg = read_config()
     assert get_admin_emails(cfg) == frozenset(
         {"operator@asu.edu", "second@asu.edu"})
 
 
-def test_rate_limit_survives_the_loader(tmp_path):
+def test_rate_limit_survives_the_loader(machine_config):
     """Same defect family as admin: the tuning block must round-trip."""
     from molbuilder.runtime_config import get_rate_limit
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
+    machine_config({
         "rate_limit": {"enabled": False, "allowlist": ["10.0.0.1"]},
-    }))
+    })
     cfg = read_config()
     assert get_rate_limit(cfg) == {"enabled": False,
                                    "allowlist": ["10.0.0.1"]}
 
 
-def test_admin_with_a_broken_emails_shape_is_refused(tmp_path):
+def test_admin_with_a_broken_emails_shape_is_refused(machine_config):
     """A mistyped emails list must not fail silently into the
     safe-but-wrong 'nobody'."""
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
+    machine_config({
         "admin": {"emails": "operator@asu.edu"},
-    }))
+    })
     with pytest.raises(RuntimeConfigError, match="admin.emails"):
         read_config()
 
@@ -114,28 +96,28 @@ def test_admin_with_a_broken_emails_shape_is_refused(tmp_path):
 # --------------------------------------------------------------------- #
 
 
-def test_read_config_rejects_non_string_envs_value(tmp_path):
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
+def test_read_config_rejects_non_string_envs_value(machine_config):
+    machine_config({
         "envs": {"siesta": "molbuilder-siesta", "pyscf": 123},
-    }))
+    })
     with pytest.raises(RuntimeConfigError, match="envs"):
         read_config()
 
 
-def test_read_config_rejects_non_string_tls_value(tmp_path):
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
+def test_read_config_rejects_non_string_tls_value(machine_config):
+    machine_config({
         "tls": {"cert": 123, "key": "/k.pem"},
-    }))
+    })
     with pytest.raises(RuntimeConfigError, match="tls.cert"):
         read_config()
 
 
-def test_read_config_rejects_empty_string_envs_value(tmp_path):
+def test_read_config_rejects_empty_string_envs_value(machine_config):
     """An empty env-name override silently breaks dispatch
     (``routed_env`` returns None, the tool refused for want of its env).
     Caught at the config boundary instead."""
-    (tmp_path / CONFIG_FILENAME).write_text(json.dumps({
+    machine_config({
         "envs": {"siesta": ""},
-    }))
+    })
     with pytest.raises(RuntimeConfigError, match="cannot be empty"):
         read_config()

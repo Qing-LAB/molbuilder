@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from molbuilder.envs import builds as B
+from support.tooling import MANAGER, needs
 
 
 def _manager(tmp_path, name="mamba"):
@@ -492,10 +493,9 @@ def test_a_package_install_into_an_env_is_addressed_at_its_directory(
 # --------------------------------------------------------------------------- #
 
 def _machine_with(env_name, prefix, manager="/opt/mgr/bin/conda"):
-    from molbuilder.diagnostics import Capabilities, set_capabilities
-    set_capabilities(Capabilities(
-        runtime_config={}, conda_binary=manager,
-        conda_envs={env_name: prefix}))
+    from molbuilder.diagnostics import set_capabilities
+    from support.machines import snapshot
+    set_capabilities(snapshot(envs={env_name: prefix}, manager=manager))
 
 
 def test_the_tool_router_enters_through_the_door_addressed_by_prefix(
@@ -602,7 +602,6 @@ def test_no_sink_means_captured_only(capsys):
 # holding none AND for one holding its own.
 
 import subprocess
-import sys
 
 from molbuilder.envs import install as I
 from molbuilder.envs.recipes import builtin_recipes
@@ -610,39 +609,26 @@ from molbuilder.envs.recipes import builtin_recipes
 
 @pytest.fixture(scope="module")
 def real_manager():
-    """The manager the product would use (`diagnostics`' resolver)."""
-    from molbuilder import diagnostics as D
-    found, _source = D._find_conda_binary()
-    if not found:
-        pytest.skip("no env manager on this machine")
-    return found
-
-
-def _made_env(manager, prefix):
-    """An env this machine's manager makes holding nothing: no Python."""
-    done = subprocess.run(
-        [manager, "create", "-y", "-q", "--offline", "-p", str(prefix)],
-        capture_output=True, text=True, timeout=180)
-    assert done.returncode == 0, done.stderr
-    assert not (prefix / "bin" / "python").exists()
-    return prefix
+    """The manager the product would use (`support.tooling.manager`)."""
+    from support.tooling import manager
+    return manager()
 
 
 @pytest.fixture(scope="module")
 def env_without_python(real_manager, tmp_path_factory):
-    return _made_env(real_manager,
-                     tmp_path_factory.mktemp("m6") / "envs" / "nopython")
+    """An env the manager made holding nothing: no Python
+    (`support.tooling.scratch_env`)."""
+    from support.tooling import scratch_env
+    return scratch_env(tmp_path_factory.mktemp("m6") / "envs" / "nopython")
 
 
 @pytest.fixture(scope="module")
 def env_with_python(real_manager, tmp_path_factory):
-    """An env the manager made, its own `python` and `python3` in `bin`."""
-    prefix = _made_env(real_manager,
-                       tmp_path_factory.mktemp("m6") / "envs" / "withpython")
-    (prefix / "bin").mkdir(exist_ok=True)
-    for name in ("python", "python3"):
-        (prefix / "bin" / name).symlink_to(sys.executable)
-    return prefix
+    """An env the manager made, its own `python` and `python3` in `bin`
+    (`support.tooling.scratch_env`)."""
+    from support.tooling import scratch_env
+    return scratch_env(tmp_path_factory.mktemp("m6") / "envs" / "withpython",
+                       python=True)
 
 
 class Decoys:
@@ -699,6 +685,7 @@ DOOR_ROWS = [
 ]
 
 
+@needs(MANAGER)
 @pytest.mark.parametrize("what, cmd", DOOR_ROWS,
                          ids=[r[0] for r in DOOR_ROWS])
 def test_an_env_without_its_own_python_is_refused_and_no_other_is_tried(
@@ -714,6 +701,7 @@ def test_an_env_without_its_own_python_is_refused_and_no_other_is_tried(
     assert "doctor" in said, said
 
 
+@needs(MANAGER)
 def test_a_path_to_another_python_is_refused(real_manager, env_with_python,
                                              decoys):
     """A Python named by a path outside the env's `bin` is not the env's,
@@ -727,6 +715,7 @@ def test_a_path_to_another_python_is_refused(real_manager, env_with_python,
     assert rc is None and "not a Python of the environment" in said, said
 
 
+@needs(MANAGER)
 @pytest.mark.parametrize("word", ["python", "python3"])
 def test_an_env_s_own_python_is_the_one_started(word, real_manager,
                                                 env_with_python, decoys):
@@ -743,6 +732,7 @@ def test_an_env_s_own_python_is_the_one_started(word, real_manager,
 RECIPES_WITH_A_SELF_TEST = [r for r in builtin_recipes() if r.verify_argv]
 
 
+@needs(MANAGER)
 @pytest.mark.parametrize("recipe", RECIPES_WITH_A_SELF_TEST,
                          ids=[r.name for r in RECIPES_WITH_A_SELF_TEST])
 def test_a_recipe_s_self_test_reaches_no_other_program(
@@ -756,6 +746,7 @@ def test_a_recipe_s_self_test_reaches_no_other_program(
     assert decoys.reached() == [], done.output
 
 
+@needs(MANAGER)
 @pytest.mark.parametrize("recipe", RECIPES_WITH_A_SELF_TEST,
                          ids=[r.name for r in RECIPES_WITH_A_SELF_TEST])
 def test_a_recipe_s_self_test_reaches_no_other_python(
@@ -769,6 +760,7 @@ def test_a_recipe_s_self_test_reaches_no_other_python(
     assert not done.outcome.is_success, done.output
 
 
+@needs(MANAGER)
 def test_a_package_install_reaches_no_other_python(real_manager,
                                                    env_without_python,
                                                    decoys):
@@ -781,12 +773,14 @@ def test_a_package_install_reaches_no_other_python(real_manager,
     assert not done.outcome.is_success, done.output
 
 
+@needs(MANAGER)
 def test_an_extra_step_reaches_no_other_python(real_manager, tmp_path,
                                                decoys):
     """A step written as a shell line names the env's Python itself (the
     browser the test tooling installs).  Its own env: the step writes a hook
     into the env it is run in."""
-    prefix = _made_env(real_manager, tmp_path / "envs" / "extra")
+    from support.tooling import scratch_env
+    prefix = scratch_env(tmp_path / "envs" / "extra")
     host = next(r for r in builtin_recipes() if r.category is None)
     steps = [s for s in I.extra_steps_for(host, real_manager, "extra",
                                           include_opt_in=True)
@@ -797,6 +791,7 @@ def test_an_extra_step_reaches_no_other_python(real_manager, tmp_path,
     assert not done.outcome.is_success, done.output
 
 
+@needs(MANAGER)
 def test_the_notebook_is_started_on_no_other_python(real_manager,
                                                     env_without_python,
                                                     tmp_path, decoys, capfd):
@@ -814,6 +809,7 @@ def test_the_notebook_is_started_on_no_other_python(real_manager,
     assert said in capfd.readouterr().err
 
 
+@needs(MANAGER)
 def test_an_env_whose_folder_is_not_known_is_refused(real_manager, decoys):
     """Its Python cannot be named, so nothing starts -- not the manager's
     run by name, which would leave the word to PATH."""
@@ -824,6 +820,7 @@ def test_an_env_whose_folder_is_not_known_is_refused(real_manager, decoys):
     assert rc is None and "is not known" in said, said
 
 
+@needs(MANAGER)
 def test_a_program_the_env_holds_is_the_one_found_first(real_manager,
                                                        env_with_python,
                                                        decoys):
@@ -842,13 +839,14 @@ def test_a_program_the_env_holds_is_the_one_found_first(real_manager,
 
 
 def _routing_mdtools_to(manager, prefix):
-    from molbuilder.diagnostics import Capabilities, set_capabilities
-    set_capabilities(Capabilities(
-        runtime_config={}, conda_binary=manager,
-        conda_envs={} if prefix is None
-        else {"molbuilder-MDtools": str(prefix)}))
+    from molbuilder.diagnostics import set_capabilities
+    from support.machines import snapshot
+    set_capabilities(snapshot(
+        envs={} if prefix is None else {"molbuilder-MDtools": str(prefix)},
+        manager=manager))
 
 
+@needs(MANAGER)
 def test_a_routed_tool_runs_from_its_env_by_its_path(real_manager,
                                                      env_with_python,
                                                      decoys):
@@ -864,6 +862,7 @@ def test_a_routed_tool_runs_from_its_env_by_its_path(real_manager,
     assert done.returncode == 0 and "the env's tleap" in done.stdout
 
 
+@needs(MANAGER)
 @pytest.mark.parametrize("where", ["an env without it", "no env at all"])
 def test_a_routed_tool_its_env_lacks_is_refused(where, real_manager,
                                                 env_without_python, decoys):
@@ -923,6 +922,7 @@ def test_a_validator_probe_runs_no_other_program(program, holds, probe,
     assert "doctor" in found.detail, found.detail
 
 
+@needs(MANAGER)
 def test_elpa_s_check_runs_its_validators_under_the_env_s_mpi(
         real_manager, tmp_path, decoys):
     """ELPA's `make check` starts each validator with a bare `mpiexec` (its
@@ -931,23 +931,25 @@ def test_elpa_s_check_runs_its_validators_under_the_env_s_mpi(
     validators were not built against.  The env's `make` stood in by one
     that starts `mpiexec` as ELPA's check scripts do (a named need: a real
     check is the GPU build's thirty minutes)."""
-    from molbuilder.diagnostics import Capabilities, set_capabilities
+    from molbuilder.diagnostics import set_capabilities
+    from support.machines import snapshot
     from molbuilder.envs import validate as V
-    prefix = _made_env(real_manager, tmp_path / "envs" / "gpu")
+    from support.tooling import scratch_env
+    prefix = scratch_env(tmp_path / "envs" / "gpu")
     (prefix / "bin").mkdir(exist_ok=True)
     (prefix / "bin" / "make").write_text("#!/bin/sh\nexec mpiexec -n 2 true\n")
     (prefix / "bin" / "mpiexec").write_text(
         "#!/bin/sh\necho \"the env's mpiexec\"\n")
     for name in ("make", "mpiexec"):
         (prefix / "bin" / name).chmod(0o755)
-    set_capabilities(Capabilities(runtime_config={},
-                                  conda_binary=real_manager, conda_envs={}))
+    set_capabilities(snapshot(manager=real_manager))
     found = V._probe_elpa_make_check(str(prefix), _a_built_gpu_env(prefix))
     assert decoys.reached() == [], found
     assert found.passed is True, found
     assert "the env's mpiexec" in found.output, found.output
 
 
+@needs(MANAGER)
 def test_the_cuda_probe_reads_no_other_python(env_without_python, decoys):
     """`envs validate`'s CUDA probe loads the driver's library on the env's
     Python.  The
@@ -964,6 +966,7 @@ def test_the_cuda_probe_reads_no_other_python(env_without_python, decoys):
     assert "doctor" in found.detail, found.detail
 
 
+@needs(MANAGER)
 def test_a_written_script_starts_no_python_but_the_env_s(env_with_python,
                                                          tmp_path, decoys):
     """The Makov-Payne correction script molbuilder writes beside a charged

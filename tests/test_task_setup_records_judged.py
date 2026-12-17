@@ -201,12 +201,10 @@ def test_each_row_says_what_its_stage_continues_from(
     calculation is prepared on the road, both groups, and its first launched
     and left going once it left its first files (no engine runs).  THE
     SILENT FAILURE: no place on Task setup saying what a stage builds on."""
-    from support.road import group_words, jobset, until
+    from support.road import prep_groups, until
     calc, run, _names = prepared_here(tmp_path, monkeypatch,
                                       RUN_LEFT_ITS_FILES)
-    r = jobset("prep", "task", *group_words(calc, "medium"), "--bundle",
-               calc, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(calc, stages=("medium",))
     task, request = _records(calc)
     status, said = _judged(web_client, calc, task, request)
     assert status == 200, said
@@ -297,7 +295,7 @@ def test_a_vibration_launched_prepared_again_says_its_relaxation_continues(
     run.  Prepared on the road and its launch left going once the
     relaxation left its first files (no engine runs).  THE SILENT FAILURE:
     a relaxation cut off before it ends read as one that starts over."""
-    from support.road import group_words, jobset, until
+    from support.road import prep_groups, until
     calc, run, _names = prepared_here(tmp_path, monkeypatch,
                                       RELAXATION_LEFT_ITS_FILES,
                                       name="H2vib", calculation="vibration",
@@ -306,9 +304,7 @@ def test_a_vibration_launched_prepared_again_says_its_relaxation_continues(
                                 calc):
         until(lambda: (run / "relax" / "H2vib.DM").is_file(), within=15,
               what="the relaxation's first files")
-        r = jobset("prep", "task", *group_words(calc, "freq"),
-                   "--bundle", calc, "--target", "this")
-    assert r.exit_code == 0, r.output
+        r = prep_groups(calc, stages=("freq",))
     assert ("at its next launch: launched again, it takes over every call "
             "done in its own latest run, the relaxation, not done, "
             "continuing from it, or `--cold` runs them all again"
@@ -354,7 +350,7 @@ def test_prep_again_says_what_a_launch_again_takes(case, tmp_path,
     On the road, no engine runs (a run's activation `false`, or `sleep 60;`
     left going).  THE SILENT FAILURES: prep promising a warm launch its
     launch refuses; prep telling a person to throw away a run still going."""
-    from support.road import group_words, jobset, save_both
+    from support.road import jobset, prep_groups, save_both
     calculation, stage, run_is, said = _PREP_AGAIN[case]
     calc, _run, _names = prepared_here(
         tmp_path, monkeypatch, "sleep 60;" if run_is == "going" else "false",
@@ -366,14 +362,10 @@ def test_prep_again_says_what_a_launch_again_takes(case, tmp_path,
             "overrides", {})["restart"] = "clean"
         saved = save_both(calc, task, request)
         assert saved.status_code == 200, saved.get_json()
-        r = jobset("prep", "task", *group_words(calc, stage), "--bundle",
-                   calc, "--target", "this")
-        assert r.exit_code == 0, r.output
+        prep_groups(calc, stages=(stage,))
 
     def prepared_again():
-        r = jobset("prep", "task", *group_words(calc, stage), "--bundle",
-                   calc, "--target", "this")
-        assert r.exit_code == 0, r.output
+        r = prep_groups(calc, stages=(stage,))
         return r
     if run_is == "going":
         with left_in_the_background("task", "--stage", stage, "--bundle",

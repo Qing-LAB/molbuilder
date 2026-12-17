@@ -448,29 +448,6 @@ def test_threedna_strips_5prime_phosphate_for_terminal_oh():
     )
 
 
-# --- every DNA strand read by the one grammar ---------------------------
-# Regressions: (2026-07-27) a permissive local strand reader silently kept
-# one-sided labels and silently reversed "3'-ATGC-3'", so a duplex strand
-# could be built in the wrong 5'->3' order with no error; (F12's review,
-# 2026-11-18) it kept only the letters, so a dash, digit or bracket the
-# grammar refuses for RNA and peptides was dropped and the rest built.
-# Every strand now goes through `residues.parse_dna_sequence` whole
-# (`engines/builders.md` § 2).
-
-@pytest.mark.parametrize("bad", [
-    "5'-ATGC", "ATGC-3'", "5'-ATGC-5'", "3'-ATGC-3'",   # end labels
-    "AT-GC",                                              # not the grammar
-    "ATGC,GC-AT",                                         # a duplex strand
-])
-def test_build_dna_notation_rejects_what_the_grammar_refuses(bad):
-    """Every strand is read by the one grammar, a duplex's second strand
-    too, and what it does not take is refused -- never dropped and the
-    rest built."""
-    from molbuilder.nucleic import parse_dna_notation
-    with pytest.raises(BuildRefused):
-        parse_dna_notation(bad)
-
-
 @pytest.mark.parametrize("build, ask, takes", [
     (build_dna, {"terminal": "XX"}, ("OH", "5P", "3P", "PP")),
     (build_dna, {"form": "Q"},      ("B", "A", "Z")),
@@ -511,15 +488,6 @@ def test_a_mismatched_duplex_keeps_every_hydrogen():
              for strand in ("AAAA", "TTTG")]
     assert duplex.elements.count("H") == sum(s.elements.count("H")
                                             for s in apart)
-
-
-def test_build_dna_notation_normalises_reverse_direction():
-    from molbuilder.nucleic import parse_dna_notation
-    # 3'-CGTA-5' is the same chemical strand as 5'-ATGC-3', normalised 5'->3'.
-    assert parse_dna_notation("3'-CGTA-5'") == ("ss", "ATGC", None)
-    assert parse_dna_notation("ATGC") == ("ss", "ATGC", None)
-    # per-strand labels in a two-strand duplex are handled too
-    assert parse_dna_notation("ATGC,3'-CGTA-5'") == ("ds", "ATGC", "ATGC")
 
 
 @pytest.mark.parametrize("sequence, said", [

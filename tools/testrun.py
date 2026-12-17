@@ -55,11 +55,23 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRESS_DIR = os.path.join(REPO, ".test-progress")
 
 
+#: WHAT MAKES A TEST FILE A BROWSER OR ENGINE TEST -- the slow batch's
+#: (`testing.md` § 0, tier 3): the end of its name.  The batches below select
+#: by it, and `tests/conftest.py`'s collection hook marks such a file's tests
+#: ``e2e`` and keeps the file whole (§ 6.1a).
+E2E_FILE = "_e2e.py"
+
+#: What the progress plugin puts after a test's id for a failure in its
+#: teardown (`tools/progress_plugin.py`): a record apart from the same test's
+#: call, which ``ran`` does not count again.
+TEARDOWN = " [teardown]"
+
+
 # Batch -> pytest target selection.  ``none2e`` excludes e2e FILES (their test
 # names don't reliably contain "e2e", so -k is wrong -- ignore by glob).
 BATCHES = {
-    "none2e": ["tests/", "--ignore-glob=*_e2e.py"],
-    "e2e":    ["tests/", "-o", "python_files=*_e2e.py"],  # collect only *_e2e.py
+    "none2e": ["tests/", f"--ignore-glob=*{E2E_FILE}"],
+    "e2e":    ["tests/", "-o", f"python_files=*{E2E_FILE}"],  # those files only
     # THE FIELD TESTS: a record probed on the target machine, named by
     # MOLBUILDER_FIELD_RECORD (`testing.md` § 0, tier 2) -- collected only
     # then (`tests/conftest.py`).
@@ -266,7 +278,7 @@ def _summarise(batch, path):
     # while the dead worker's next test never ran, and the run read `done`.
     # Each still counts as a failure, because it is one.
     ran = len({e["nodeid"] for e in tests
-               if not e["nodeid"].endswith(" [teardown]")})
+               if not e["nodeid"].endswith(TEARDOWN)})
 
     if strays:
         state = "interleaved"
@@ -380,14 +392,6 @@ def cmd_run(args):
         # treat the batch token as an explicit target path
         sel = [args.batch] + list(extra)
         batch_file = "custom"
-    # A TARGETED SET IS ORDERED BY DIRECTORY, stably (plan § 5x.7 F26,
-    # diagnosed 2026-10-08): pytest parses a subdirectory's conftest once,
-    # into the first collector it builds for that directory, and a later bare
-    # file argument from the parent re-collects the parent and builds a
-    # second one -- the files after it then lack that conftest's fixtures
-    # ("fixture 'water_struct' not found").  Grouped by directory, every
-    # file of a subdirectory follows the one that bound them.
-    sel = sorted(sel, key=os.path.dirname)
     prog = _progress_path(batch_file)
     if workers > 1 and importlib.util.find_spec("xdist") is None:
         print("[testrun] REFUSING: spreading the run needs pytest-xdist, which "

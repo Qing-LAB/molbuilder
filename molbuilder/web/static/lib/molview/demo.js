@@ -120,8 +120,8 @@ function demoFiles(say) {
                  * the files are CALLED, because the extension follows the
                  * format and the format follows the frame count. */
                 body: {
+                    // The frames ride inside the envelope (web-api.md § 1).
                     structure: payload && payload.structure,
-                    frames:    (payload && payload.frames) || undefined,
                     name:      stem,
                 },
             });

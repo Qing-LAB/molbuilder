@@ -52,16 +52,14 @@ def capped(tmp_path_factory):
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.jobset.naming import stage_home
     from molbuilder.task import of as task_of
-    from support.road import described, group_words, jobset, structure_saved
+    from support.road import described, jobset, prep_groups, structure_saved
     with on_the_road(tmp_path_factory, "capped") as tree:
         bundle = described(tree, "P/optimization/H2cap",
                            structure=structure_saved(tree, H2), name="H2",
                            calculation="optimization", stage_strategy="",
                            execution={"mpi_np": 1, "omp_threads": 1})
         set_by_the_person(bundle, {"relax_steps": 1})
-        r = jobset("prep", "task", *group_words(bundle, "coarse"),
-                   "--bundle", bundle, "--target", "this")
-        assert r.exit_code == 0, r.output
+        prep_groups(bundle, stages=("coarse",))
         home = stage_home(bundle, task_of(bundle), "coarse").dir
         # A RUN OUT OF MOVES FINISHED (`running-a-job.md` § 3.5), so the
         # launch that waited on it exits 0 (`job-system.md` § 6.0, *A run
@@ -151,12 +149,12 @@ def test_the_run_reads_its_own_deck(opt, real_h2_layered, monkeypatch):
     ``H2.xyz``, opened as a structure, carries the same box at the engine's
     origin (`model/structure-periodicity.md` § 6.0)."""
     from conftest import point_the_one_door_at
-    from molbuilder.web.app import create_app
+    from support.road import served
     from molbuilder.workingcopy_structure import StructureCodec
     bundle = real_h2_layered.bundle
     # THE PROJECTS TREE THE RUN WAS MADE IN, the one door pointed at it.
     point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
-    d = create_app(config={}).test_client().post(
+    d = served().post(
         "/api/watch/load", json={"path": str(opt)}).get_json()
     assert d["ok"] is True, d
     # WHAT THE RUN SAYS OF ITS STRUCTURE rides frame 0's envelope, the

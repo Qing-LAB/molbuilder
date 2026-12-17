@@ -106,8 +106,8 @@ def test_the_export_holds_the_steps_and_says_why_a_run_holds_none(
             / "step_atom_xyz.csv").is_file()
     # THE ONE EXPORT ROUTE serves an optimization as it serves every kind
     # that exports (`model/datafiles.md` § 5a): its data file, by its name.
-    from molbuilder.web import create_app
-    answer = create_app(config={}).test_client().get(
+    from support.road import served
+    answer = served().get(
         f"/api/export?path={bundle}&format=netcdf")
     assert answer.status_code == 200, answer.get_json()
     assert f"{label}.optimization.nc" in \

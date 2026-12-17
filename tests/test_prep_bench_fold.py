@@ -18,8 +18,8 @@ from molbuilder.jobset.model import JobSet
 from molbuilder.jobset.summarize import sweep_view
 from molbuilder.scheduler import Domain, Topology
 from support.machines import SLURM
-from support.road import (RUN_CARD, declare_bench, described, group_words,
-                          jobset, read_request, road_tree, shelf_headers,
+from support.road import (RUN_CARD, declare_bench, described, jobset,
+                          prep_groups, read_request, road_tree, shelf_headers,
                           write_request)
 
 import pytest
@@ -304,9 +304,7 @@ def test_prep_run_of_a_second_stage_merges_the_root_plan(calc):
     # `medium` before `coarse` has run: it starts from the structure, said
     # out loud (`job-system.md` § 5.4) -- what this is about is the plan
     for stage in ("coarse", "medium"):
-        res = jobset("prep", "task", *group_words(calc, stage),
-                     "--bundle", calc, "--no-sbatch")
-        assert res.exit_code == 0, res.output
+        prep_groups(calc, stages=(stage,), more=("--no-sbatch",))
     js = _plan_of(calc)
     assert js["kind"] == "ladder"
     assert [j["name"] for j in js["jobs"]] == ["coarse", "medium"]
@@ -318,8 +316,7 @@ def test_a_sweeps_record_never_touches_the_root_plan(calc):
     alone -- a run prepared afterwards is a ladder, not a sweep."""
     _prep_bench(calc)
     assert JobSet.of(calc) is None
-    r = jobset("prep", "task", "--group", "1", "--bundle", calc, "--no-sbatch")
-    assert r.exit_code == 0, r.output
+    prep_groups(calc, 1, more=("--no-sbatch",))
     js = _plan_of(calc)
     assert js["kind"] == "ladder"
     assert [j["name"] for j in js["jobs"]] == ["coarse"]
@@ -425,9 +422,7 @@ class TestTheRunsOwnCondition:
         merges_the_root_plan`), so `jobs[0]` is whichever stage was prepared
         first -- which is how a per-stage assertion silently reads the
         previous rung's numbers."""
-        r = jobset("prep", "task", *group_words(calc, stage), "--bundle", calc,
-                   "--no-sbatch", *extra)
-        assert r.exit_code == 0, r.output
+        prep_groups(calc, stages=(stage,), more=("--no-sbatch", *extra))
         jobs = _plan_of(calc)["jobs"]
         mine = [j for j in jobs if stage in j["name"]]
         assert len(mine) == 1, [j["name"] for j in jobs]
@@ -464,8 +459,8 @@ class TestTheRunsOwnCondition:
             self._write(calc, bench=bench, execution={"use_gpu": True})
             # The GPU count on the prep: this calculation runs on a GPU, and
             # a GPU run states how many (`gpu.md` G5) -- a count, not a shape.
-            r = jobset("prep", "task", "--group", "1", "--bundle", calc,
-                       "--no-sbatch", "--gpus", "1")
+            r = prep_groups(calc, 1, more=("--no-sbatch", "--gpus", "1"),
+                            taken=False)
             assert r.exit_code != 0 and "ranks (mpi_np)" in r.output, (
                 bench, r.output)
 
@@ -508,10 +503,10 @@ class TestTheRunsOwnCondition:
         ``'NoneType' object has no attribute 'mpi_np'`` on 2026-09-02 for
         exactly this.  Asked of the tab's own door; the terminal's empty ask
         is every `_run` here."""
-        from molbuilder.web.app import create_app
+        from support.road import served
         self._write(calc, execution={"mpi_np": 2, "omp_threads": 2,
                                      "use_gpu": False})
-        answer = create_app(config={}).test_client().post(
+        answer = served().post(
             "/api/task-setup/prep",
             json={"dest": str(calc), "kind": "task", "groups": [1],
                   "plan": True})
@@ -625,9 +620,7 @@ def test_a_one_stage_calculation_is_one_named_stage(tmp_path, monkeypatch):
     assert not (dest / "01_coarse").exists(), \
         "the bare verb guessed the lone stage and prepared it"
 
-    res = jobset("prep", "task", "--group", "1", "--bundle", dest,
-                 "--no-sbatch")
-    assert res.exit_code == 0, res.output
+    res = prep_groups(dest, 1, more=("--no-sbatch",))
     rung = dest / "01_coarse"                 # the one rung, tokened
     assert (rung / "run-0").is_dir()          # its first run
     assert not (dest / "run-0").exists()      # never at the root
@@ -759,8 +752,7 @@ def test_a_bench_row_never_reaches_the_run_deck(cpu_calc):
     deck -- a second home for a value the card states.
     """
     declare_bench(cpu_calc, {"diag_algorithm": ["ELPA-2STAGE"]})
-    r = jobset("prep", "task", "--group", "1", "--bundle", cpu_calc)
-    assert r.exit_code == 0, r.output
+    prep_groups(cpu_calc, 1)
     deck = next((cpu_calc / "01_coarse").glob("run-*/JOB*.fdf"))
     assert not re.search(r"^Diag\.Algorithm\s+ELPA-2STAGE",
                          deck.read_text(), re.M), (

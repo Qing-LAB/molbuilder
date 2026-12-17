@@ -5,22 +5,20 @@ The page loads what a page keeps in this browser tab first (`page-prefs.js`,
 where the tab's own id lives; `_app_header.html`), then the header's other
 scripts a test names (``header``, the notification bar among them), then the
 workspace's one door (`workspace/dispatcher.js`) -- on Node's own storage,
-the tab's own (`_node_esm.tab_storage`): a test that carries one opening's
+the tab's own (`support.node_esm.tab_storage`): a test that carries one opening's
 storage into the next plays that tab reloaded.  On the page: ``ws``, the workspace's door, and
-``writes()``, its writes on the wire when the app answers (`_node_esm.served`).
+``writes()``, its writes on the wire when the app answers (`support.node_esm.served`).
 
 MolView's page builds on this one (`support.molview_page`).
 """
 from __future__ import annotations
 
-from pathlib import Path
 
-from tests._node_esm import run_node, served, tab_storage
+from support.node_esm import LIB, run_node, served, tab_storage
 
-_LIB = Path(__file__).resolve().parents[2] / "molbuilder" / "web" / "static" / "lib"
 #: What a page keeps in this browser tab, and the workspace's one door.
-KEPT = _LIB / "page-prefs.js"
-WS = _LIB / "workspace" / "dispatcher.js"
+KEPT = LIB / "page-prefs.js"
+WS = LIB / "workspace" / "dispatcher.js"
 
 #: The page's script once the workspace is loaded.
 PRELUDE = """

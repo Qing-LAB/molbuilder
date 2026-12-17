@@ -12,8 +12,9 @@
  * fast (no DOM rebuild).  When the server reports a new mtime we rebuild
  * the model with the fresh frame list.
  *
- * Polling cadence: ~15 s (CG steps from SIESTA on a real workload take
- * far longer than that, so the network traffic is negligible).
+ * Polling cadence: `lib/constants.js`'s POLL_MS (CG steps from SIESTA on a
+ * real workload take far longer than that, so the network traffic is
+ * negligible).
  *
  * --- DOM scoping convention ------------------------------------------
  * The inspector body lives inside ``mountInspector(rootEl)`` so DOM
@@ -32,17 +33,14 @@ import { outcome } from "../validation-findings.js";
 (function (root) {
     "use strict";
 
-    /* The run states the server sends, spelled once.
+    /* The file's own endings the badge names, spelled once.
      *
-     * The vocabulary is the parser's, defined at
-     * parse/engines/_helpers.py:181 and passed through the watch endpoint
-     * unchanged (web/blueprints/watch.py:728):
-     *
-     *     "running" | "ended" | "stopped" | "out_of_memory" | "unknown"
-     *
-     * -- HOW THE RUN ENDED (`model/parse.md` § 2b), not a grade.  A run
-     * that reached its end without converging is "ended"; whether the
-     * SCF converged rides beside it in `scf_converged`.
+     * The vocabulary is the parser's (`model/parse.md` § 2b, `run_state`),
+     * passed through the watch endpoint unchanged -- HOW THE RUN ENDED, not
+     * a grade.  A run that reached its end without converging is "ended";
+     * whether the SCF converged rides beside it in `scf_converged`.  Whether
+     * an ending did NOT reach its end -- stopped, or out of memory -- is the
+     * server's to say (`data.stopped`, `_run_ending.FAILED_STATES`).
      *
      * The FILE's ending -- read only for a file that belongs to no run (an
      * upload), and for the reason a stopped output states.  How the RUN is
@@ -55,8 +53,6 @@ import { outcome } from "../validation-findings.js";
     const RUN_STATE = Object.freeze({
         RUNNING:  "running",
         ENDED:    "ended",
-        STOPPED:  "stopped",
-        OOM:      "out_of_memory",
         UNKNOWN:  "unknown",
     });
 
@@ -77,30 +73,22 @@ import { outcome } from "../validation-findings.js";
      *              UI wiring is in place, so the registry-side
      *              dispatch can mount + auto-load in one call.
      *
-     * Returns a handle ``{dispose(), load(path)}``:
-     *   dispose() -- stops the polling timer, cancels any in-flight
-     *                HTTP request, disposes the embed handle (which
-     *                stops its own animation loop + tears down its
-     *                3Dmol viewer), and removes the document-level
-     *                listener (visibilitychange).  After dispose()
-     *                the rootEl's contents are no longer owned by
-     *                the inspector; caller may clear/replace freely.
-     *   load(path) -- swap the displayed trajectory to ``path``
-     *                 without re-mounting.  Used by the registry-
-     *                 side dispatch when the user picks a new
-     *                 ``.molwatch.log`` / ``.out`` while the
-     *                 inspector is already mounted -- avoids a
-     *                 full unmount/remount cycle.
+     * Returns a handle ``{dispose()}``: it stops the polling timer,
+     * cancels any in-flight HTTP request, disposes the embed handle
+     * (which stops its own animation loop + tears down its 3Dmol
+     * viewer), and removes the document-level listener
+     * (visibilitychange).  After dispose() the rootEl's contents are no
+     * longer owned by the inspector; caller may clear/replace freely.
+     * Another file is another mount: the registry disposes this one
+     * first (`presenters.md` § 3).
      */
     function mountInspector(rootEl, opts) {
     opts = opts || {};
 
-    // Poll cadence: 15 s.  Overlapping ticks SKIP (the in-flight guard in
-    // ``pollOnce``) rather than abort a TLS connection mid-response.
-    // Users watching a live SIESTA SCF run see iterations complete in
-    // 13-24 s on the standard workstation, so a slower poll lets
-    // iterations slip between polls and the plot lags the on-disk state.
-    const POLL_MS = 15000;
+    // Poll cadence: the one a result still being written is looked at
+    // again (`lib/constants.js`).  Overlapping ticks SKIP (the in-flight
+    // guard in ``pollOnce``) rather than abort a TLS connection mid-response.
+    const POLL_MS = root.molbuilder.constants.POLL_MS;
 
     // Inside-partial lookup: scoped to the inspector's root element
     // (i.e., the #inspector-host on /results after the adapter has
@@ -139,19 +127,17 @@ import { outcome } from "../validation-findings.js";
     // buckets with explicit reset semantics:
     //
     //   fileState  -- replaced atomically each LOADING -> LOADED
-    //                 (path, mtime, format, label, parsed data)
+    //                 (path, mtime, label, parsed data)
     //   viewState  -- per-file user interaction (firstFit, picks; NOT the playhead --
     //                 MolView owns that)
     //   uiPrefs    -- per-session knobs (hideFrozen etc.)
     //   lifecycle  -- controllers + timers (poll timer, abort controllers)
     //   derived    -- recomputed from fileState (none today)
     //
-    // Backward-compat aliases at the end of this block keep the
-    // existing ~3000 lines of render code working with the legacy
-    // flat ``state.X`` shape while new code reads/writes through
-    // the bucketed canonical home.  The legacy aliases are simple
-    // getter/setter properties -- no behavior change for callers,
-    // only the canonical storage moved.
+    // The flat names wired after this block (`_wireFlatNamesToBuckets`)
+    // let the render code read and write ``state.X`` while the value lives
+    // in its bucket: getter/setter properties, one value under two names
+    // (results.md § 4.2: a bridge, not a second design).
     //
     // The state machine field is the contract's enforcement point:
     // bucket mutations OUTSIDE transition() are forbidden for
@@ -165,7 +151,6 @@ import { outcome } from "../validation-findings.js";
         fileState: {
             path:   null,
             mtime:  null,
-            format: null,
             label:  null,
             // data shape: {frames, lattice, iterations, energies,
             //   max_forces, max_forces_constrained, forces,
@@ -198,6 +183,11 @@ import { outcome } from "../validation-findings.js";
             // said, the force threshold, their source) -- the page spells no
             // key.
             targets: null,
+            // WHAT THIS VIEWER SAYS OF A RUN OF ITS ENGINE -- the SCF line's
+            // heading, its step's word, what it says before the first energy
+            // -- the engine table's, served with the file (`viewer_words`);
+            // null for a run no engine of the table declares.
+            viewerWords: null,
         },
 
         viewState: {
@@ -243,31 +233,23 @@ import { outcome } from "../validation-findings.js";
         },
     };
 
-    // Backward-compat aliases.  Render code throughout this file
-    // still reads/writes the legacy flat shape (state.mtime,
-    // state.data, state.firstFit, ...).  The
-    // aliases route through to the bucketed canonical home so the
-    // entire body of render code keeps working unchanged; the
-    // contract's reset matrix is enforced at transition() and at
-    // the three documented external entry-points (loadByPath,
-    // pollOnce result, dispose).
-    (function _wireBackcompatAliases() {
+    // The flat names the render code reads and writes -- ``state.data``,
+    // ``state.mtime``, ``state.firstFit`` and the rest of the file's --
+    // route through to their bucket (results.md § 4.2), so one value has
+    // one home.  The lifecycle is written in its bucket by name.  See
+    // spectra/core.js for the same pattern.
+    (function _wireFlatNamesToBuckets() {
         // The shared inspector helper (lib/inspectors/lifecycle.js).
         function alias(key, bucket) {
             root.molbuilder.inspectorLifecycle.alias(state, key, bucket);
         }
         alias("path",         "fileState");
         alias("mtime",        "fileState");
-        alias("format",       "fileState");
         alias("label",        "fileState");
         alias("data",         "fileState");
         alias("structure",    "fileState");
         alias("notices",      "fileState");
         alias("firstFit",     "viewState");
-        alias("pollTimer",    "lifecycle");
-        alias("pollInFlight", "lifecycle");
-        alias("loadAbort",    "lifecycle");
-        alias("pollAbort",    "lifecycle");
     })();
 
     // Transition orchestrator (contract § 2).  ALL state changes
@@ -289,10 +271,14 @@ import { outcome } from "../validation-findings.js";
     //               all controllers; stop poll timer.
     function transition(target, payload) {
         payload = payload || {};
-        if (target === "LOADING") {
-            // Abort all in-flight requests.  Their .then() handlers
-            // still fire, but the file-identity guard (Invariant 1)
-            // catches them via the path guard at resolution.
+        /* THE FILE FORGOTTEN -- what LOADING and IDLE both do first (the
+         * reset matrix, results.md § 4.2): every request in flight
+         * released -- its .then() still fires, and the file-identity guard
+         * (Invariant 1) catches it at resolution -- the poll timer stopped,
+         * and every field of the file cleared, its path the one about to
+         * load (LOADING) or none (IDLE).  One list, the bucket's own, so a
+         * new field of the file is cleared by both. */
+        function forget(path) {
             if (state.lifecycle.loadAbort) {
                 try { state.lifecycle.loadAbort.abort(); } catch (_) {}
                 state.lifecycle.loadAbort = null;
@@ -302,52 +288,29 @@ import { outcome } from "../validation-findings.js";
                 state.lifecycle.pollAbort = null;
             }
             state.lifecycle.pollInFlight = false;
-            // Stop the poll timer; LOADED/WATCHING will restart it
-            // if the run is ongoing.
             stopPolling();
-            // Empty fileState.  The new path is the only thing the
-            // caller cares about; data populates when the fetch
-            // resolves and applyNewData runs under the file-identity
-            // guard.
-            state.fileState.path   = payload.path || null;
-            state.fileState.mtime  = null;
-            state.fileState.format = null;
-            state.fileState.label  = null;
-            state.fileState.data   = null;
-            state.fileState.structure    = null;
-            state.fileState.run          = null;
-            state.fileState.notices      = null;
-            state.fileState.targets      = null;
-            // Reset viewState per matrix: refit the camera on the next render.  The
-            // playhead is NOT reset here -- MolView owns it, and a fresh load resets it
+            Object.keys(state.fileState).forEach((k) => {
+                state.fileState[k] = null;
+            });
+            state.fileState.path = path;
+            // Refit the camera on the next render.  The playhead is NOT
+            // reset here -- MolView owns it, and a fresh load resets it
             // there (setData lands on frame 0).
-            state.viewState.firstFit     = true;
-            // (No sequence counter: the answer carries its own path, and
-            // every guard compares against `fileState.path` below.)
+            state.viewState.firstFit = true;
+        }
+        if (target === "LOADING") {
+            // The new path is the only thing the caller cares about; data
+            // populates when the fetch resolves and applyNewData runs
+            // under the file-identity guard.  LOADED/WATCHING restart the
+            // poll if the run is ongoing.  (No sequence counter: the
+            // answer carries its own path, and every guard compares
+            // against `fileState.path` below.)
+            forget(payload.path || null);
             state.machine = "LOADING";
             return;
         }
         if (target === "IDLE") {
-            if (state.lifecycle.loadAbort) {
-                try { state.lifecycle.loadAbort.abort(); } catch (_) {}
-                state.lifecycle.loadAbort = null;
-            }
-            if (state.lifecycle.pollAbort) {
-                try { state.lifecycle.pollAbort.abort(); } catch (_) {}
-                state.lifecycle.pollAbort = null;
-            }
-            state.lifecycle.pollInFlight = false;
-            stopPolling();
-            state.fileState.path   = null;
-            state.fileState.mtime  = null;
-            state.fileState.format = null;
-            state.fileState.label  = null;
-            state.fileState.data   = null;
-            state.fileState.structure    = null;
-            state.fileState.run          = null;
-            state.fileState.notices      = null;
-            state.fileState.targets      = null;
-            state.viewState.firstFit     = true;
+            forget(null);
             state.machine = "IDLE";
             return;
         }
@@ -378,8 +341,8 @@ import { outcome } from "../validation-findings.js";
             return;
         }
         if (target === "APPLY") {
-            // applyNewData does not write fileState fields via the
-            // backward-compat aliases; it routes here.  Single canonical
+            // applyNewData does not write fileState fields through the
+            // flat names; it routes here.  Single canonical
             // writer for fileState matches the contract § 2
             // forbidden list ("Direct mutation of fileState outside
             // a → LOADING → LOADED/WATCHING arc").
@@ -437,7 +400,6 @@ import { outcome } from "../validation-findings.js";
             }
             if (payload.mtime  !== undefined) state.fileState.mtime  = payload.mtime;
             if (payload.data   !== undefined) state.fileState.data   = payload.data;
-            if (payload.format !== undefined) state.fileState.format = payload.format;
             if (payload.label  !== undefined) state.fileState.label  = payload.label;
             if (payload.path   !== undefined) state.fileState.path   = payload.path;
             // Frame 0 as an ENVELOPE -- what the viewer installs, the run's
@@ -454,6 +416,8 @@ import { outcome } from "../validation-findings.js";
                 state.fileState.notices = payload.notices;
             if (payload.targets !== undefined)
                 state.fileState.targets = payload.targets;
+            if (payload.viewer_words !== undefined)
+                state.fileState.viewerWords = payload.viewer_words;
             return true;
         }
         // Unknown target: silent no-op.  Future targets (the
@@ -478,10 +442,10 @@ import { outcome } from "../validation-findings.js";
     }
 
     // A file read alone -- one that belongs to no run -- stopped by its own
-    // ending: a fatal marker, or out of memory.
+    // ending, as the server says it: a fatal marker, or out of memory
+    // (`data.stopped`, `_run_ending.FAILED_STATES`).
     function _fileStopped() {
-        const rs = state.fileState.data && state.fileState.data.run_state;
-        return rs === RUN_STATE.STOPPED || rs === RUN_STATE.OOM;
+        return !!(state.fileState.data && state.fileState.data.stopped);
     }
 
     // (The render functions close over ``state`` directly; applyNewData
@@ -526,34 +490,40 @@ import { outcome } from "../validation-findings.js";
     // resolves are safe: applyNewData sets state.data + the plots regardless,
     // and rebuildModel() awaits ``_mvReady`` before feeding frames.
     let _mv = null;
+    // Why the viewer could not start, MolView's words -- null while it has
+    // not tried, or started.
+    let _mvError = null;
     /* The one route to this viewer's data (molview.md § 9.3). Read through the
      * handle every time rather than caching `_mv.data`: the handle is null until
-     * the mount below resolves, and a cached null would outlive it. */
-    const _mvdata = () => (_mv && _mv.ok) ? _mv.data : null;
+     * the mount below resolves, and a cached null would outlive it.  A handle
+     * is kept only when its mount started a viewer. */
+    const _mvdata = () => (_mv ? _mv.data : null);
     const _mvReady = (async function mountMolView() {
         const mb = window.molbuilder || {};
         const ws = mb.workspace;
         const host = $("viewer-host");
         /* NOT GATED ON A VIEWER EXISTING -- this is what creates one. */
-        if (!host || typeof mount !== "function" || !ws) {
+        if (!host || !ws) {
             setStatus("Viewer unavailable: the MolView module / persistence "
                     + "layer is missing from results.html.", "error");
             return null;
         }
-        try {
-            _mv = await mount(host, ws, {
-                mode:  "readonly",
-                owner: "results:trajectory",
-                ...molviewDoors,
-            });
-        } catch (e) {
-            _mv = { ok: false, error: (e && e.message) || String(e) };
-        }
-        if (!_mv || !_mv.ok) {
-            // SAID AMONG THE LINE'S NOTICES, so a later line keeps it.
+        // MOUNT ALWAYS ANSWERS `{ok, dispose}`, its `error` saying why when
+        // not ok (molview.md § 8).
+        const h = await mount(host, ws, {
+            mode:  "readonly",
+            owner: "results:trajectory",
+            ...molviewDoors,
+        });
+        if (!h.ok) {
+            // SAID AMONG THE LINE'S NOTICES, so a later line keeps it; the
+            // card MolView drew its failure in goes with the panel.
+            _mvError = h.error;
+            _listeners.defer(h.dispose);
             _withRunNotes("");
             return null;
         }
+        _mv = h;
         // NOTE: force arrows are NOT re-derived per frame.  The inspector hands the ENGINE
         // the filtered per-frame forces ONCE (buildForcesPerFrame) on a filter-knob change;
         // the engine bakes + styles the arrows into the native animation, so playback draws
@@ -584,7 +554,7 @@ import { outcome } from "../validation-findings.js";
     function _withRunNotes(msg, kind) {
         // ...AND A VIEWER THAT COULD NOT START, kept on the line as the run's
         // notices are (`trajectory.md` § 4): MolView's own card says why.
-        const viewer = (_mv && !_mv.ok)
+        const viewer = _mvError
             ? [{ severity: "error",
                  message: NO_VIEWER + "; the run is drawn without it." }]
             : [];
@@ -909,11 +879,16 @@ import { outcome } from "../validation-findings.js";
         // two (a TranSIESTA device).
         const crit = _scfCriteria();
         const critPhases = Object.keys(crit);
+        // EACH PHASE IN THE RUN'S WORDS (`runtime_info.scf_phase_words`), as
+        // the SCF plot names it; one the run gives no words for, as written.
+        const phaseWords = ((state.data && state.data.runtime_info) || {})
+            .scf_phase_words || {};
         for (const ph of critPhases) {
             for (const [res, c] of Object.entries(crit[ph] || {})) {
                 if (!c || typeof c.tolerance !== "number") continue;
                 rows.push(["SCF " + res + " tol"
-                           + (critPhases.length > 1 ? " (" + ph + ")" : ""),
+                           + (critPhases.length > 1
+                              ? " (" + (phaseWords[ph] || ph) + ")" : ""),
                     c.tolerance.toExponential(2) + (c.unit ? " " + c.unit : "")
                     + (c.required === false ? " (not required)" : "")]);
             }
@@ -1024,34 +999,15 @@ import { outcome } from "../validation-findings.js";
                 nextText = "";   // not displayed when hidden; sentinel only
             } else {
                 nextHidden = false;
-                // WHICH ENGINE, so `state.format` -- the same field the
-                // SCF banner reads -- and not `data.source_format`, which
-                // is a FORMAT ("molwatch", "siesta-mdnc").
-                const fmt = state.format || "";
-                if (fmt === "pyscf") {
-                    nextText = (
-                        "PySCF initializing — first geomeTRIC step "
-                        + "pending.  No energy yet to plot; SCF "
-                        + "setup, basis build, and initial guess "
-                        + "can take minutes to tens of minutes for "
-                        + "large systems."
-                    );
-                } else if (fmt === "siesta") {
-                    nextText = (
-                        "SIESTA initializing — first SCF cycle "
-                        + "pending.  No energy yet to plot; "
-                        + "pseudopotential + basis setup and "
-                        + "initial DM construction can take "
-                        + "seconds to a few minutes for large "
-                        + "systems."
-                    );
-                } else {
-                    nextText = (
-                        "Run initializing — no data points yet.  "
-                        + "Plots will populate once the engine "
-                        + "writes its first energy line."
-                    );
-                }
+                // THE ENGINE'S OWN WORDS, its table's, served with the
+                // file (`viewer_words`); a run no engine declares, the
+                // page's neutral sentence.
+                const said = state.fileState.viewerWords;
+                nextText = said ? said.initializing : (
+                    "Run initializing — no data points yet.  "
+                    + "Plots will populate once the engine "
+                    + "writes its first energy line."
+                );
             }
         }
         // Early-return on no-op tick.  Stable affordance, no DOM
@@ -1312,33 +1268,14 @@ import { outcome } from "../validation-findings.js";
         const residuals = window.molbuilder.scfPlot.residualsOf(
             current, _scfResiduals());
 
-        // Engine-aware labels.  state.format is WHICH ENGINE RAN --
-        // "siesta", "pyscf", or "unknown" -- decided on the server by
-        // `parse.contract.engine_of` from what the run directory
-        // declares about itself (`running-a-job.md` 4.2).  It is NOT
-        // the parser's name and NOT source_format.
-        //
-        // Banner-title precision rule: be specific where we have
-        // certainty, generic where we don't.
-        //   * SIESTA only implements DFT (Kohn-Sham), so we can
-        //     unambiguously call it "DFT SCF".
-        //   * PySCF can do either HF or DFT depending on the method
-        //     (RHF/UHF vs RKS/UKS) chosen by the script that wrote
-        //     the log.  The parser doesn't extract that today, so we
-        //     stay with the generic "SCF" -- which is correct for
-        //     either flavour.
-        //   * Unknown engine: neutral "SCF" without engine name.
-        let bannerTitle, stepLabel;
-        if (state.format === "siesta") {
-            bannerTitle = "SIESTA DFT SCF progress";
-            stepLabel   = "CG/MD step";
-        } else if (state.format === "pyscf") {
-            bannerTitle = "PySCF SCF progress";
-            stepLabel   = "Geom-opt step";
-        } else {
-            bannerTitle = "SCF progress";
-            stepLabel   = "Opt step";
-        }
+        // THE ENGINE'S OWN WORDS -- the engine that ran, decided on the
+        // server from what the run directory declares about itself
+        // (`running-a-job.md` 4.2), its words its engine table's, served
+        // with the file (`viewer_words`).  A run no engine declares: the
+        // neutral "SCF", no engine named.
+        const said = state.fileState.viewerWords;
+        const bannerTitle = said ? said.scf_title : "SCF progress";
+        const stepLabel   = said ? said.step : "Opt step";
         $("scf-title").textContent = bannerTitle;
 
         const lastDe = current[current.length - 1].delta_E;
@@ -1374,7 +1311,10 @@ import { outcome } from "../validation-findings.js";
             const perIter = of("s_per_iter");
             const timed = of("iters_measured");
             if (Number.isFinite(perIter)) {
-                statusText += ", " + (+perIter.toPrecision(3)) + " s/iter"
+                // THE ONE SPELLING OF A MEASURED SECONDS FIGURE, the Run
+                // panel's (`lib/time-ago.js`).
+                statusText += ", "
+                    + window.molbuilder.measuredSeconds(perIter) + " s/iter"
                     + (Number.isFinite(timed) ? " (" + timed + " timed)" : "");
             }
         }
@@ -1387,6 +1327,9 @@ import { outcome } from "../validation-findings.js";
                                        [{ name: "", rows: current }], {
             criteria: _scfCriteria(),
             residuals: _scfResiduals(),
+            // EACH PHASE IN THE RUN'S WORDS, served beside its residuals.
+            phaseWords: ((state.data && state.data.runtime_info) || {})
+                .scf_phase_words,
             energyTitle: "SCF energy (current step)",
             // THE STEP THE CHARTS DRAW, by the number the energy chart
             // shows it under.
@@ -1409,12 +1352,12 @@ import { outcome } from "../validation-findings.js";
         // tears down the TLS connection mid-response.  The legitimate
         // cancellation path -- the user's dispose() or a file-change
         // supersede -- still aborts via the AbortController held in
-        // ``state.pollAbort``.
+        // ``state.lifecycle.pollAbort``.
         //
-        // A slow response is not stale: ``state.mtime`` is the query
-        // param and the server returns ``changed: false`` for a
+        // A slow response is not stale: ``state.fileState.mtime`` is the
+        // query param and the server returns ``changed: false`` for a
         // matched mtime.
-        if (state.pollInFlight) {
+        if (state.lifecycle.pollInFlight) {
             return;
         }
         state.lifecycle.pollAbort = new AbortController();
@@ -1427,8 +1370,9 @@ import { outcome } from "../validation-findings.js";
         // poll went out.
         const myPath = state.fileState.path;
         try {
-            const url = state.mtime !== null
-                ? "/api/watch/data?mtime=" + encodeURIComponent(state.mtime)
+            const mtime = state.fileState.mtime;
+            const url = mtime !== null
+                ? "/api/watch/data?mtime=" + encodeURIComponent(mtime)
                 : "/api/watch/data";
             // THE ONE READER (ui-contract.md § 12).
             const a = await ask(url, { signal: signal });
@@ -1472,7 +1416,7 @@ import { outcome } from "../validation-findings.js";
             // (POLL_MS away) can fire.  Even on a failed answer the
             // controller is settled at this point and a new tick is
             // welcome.
-            state.pollInFlight = false;
+            state.lifecycle.pollInFlight = false;
         }
     }
 
@@ -1608,13 +1552,10 @@ import { outcome } from "../validation-findings.js";
             if (rt.n_threads_blas != null) cpu += ", " + rt.n_threads_blas + " for BLAS";
             parts.push(cpu);
         }
-        // Memory cap, in GB if >= 1024 MB.
-        if (rt.max_memory_mb != null) {
-            const mb = Number(rt.max_memory_mb);
-            parts.push(mb >= 1024
-                ? (mb / 1024).toFixed(mb % 1024 === 0 ? 0 : 1) + " GB"
-                : mb + " MB");
-        }
+        // THE MEMORY CAP, in the one spelling of a size, the server's
+        // (`memory_cap_words`, `units.size_words`).
+        const cap = state.data && state.data.memory_cap_words;
+        if (cap) parts.push(cap);
         // SIESTA's build and solver, as its output states them -- the
         // build header and the `diag:` lines, read through the SIESTA
         // family's table (`siesta_grammar`).  Absent on PySCF runs and on
@@ -1727,7 +1668,7 @@ import { outcome } from "../validation-findings.js";
         // the SCF energy / dDmax / residual plots frozen mid-run.
         //
         // Cheap fingerprint shape: ``<num_steps>/<iters_in_last_step>/
-        // <last_cycle_etot>``.  All three pieces flip when the parser
+        // <last_cycle_energy>``.  All three pieces flip when the parser
         // appends a new cycle to scf_history[lastStep], so equality
         // means "nothing new to plot" on this axis.
         if (!data || !Array.isArray(data.scf_history)
@@ -1740,14 +1681,9 @@ import { outcome } from "../validation-findings.js";
             return hist.length + "/0/";
         }
         const tail = last[last.length - 1] || {};
-        // Energy field varies by engine: PySCF "etot" / SIESTA
-        // "eharris" (early iters before total energy is meaningful)
-        // / SIESTA "etot" (steady iters).  Any of them flipping
-        // counts as new data.
-        const e = (tail.etot != null) ? tail.etot
-                : (tail.eharris != null) ? tail.eharris
-                : (tail.energy != null) ? tail.energy
-                : "";
+        // A cycle's energy is its row's `energy`, every engine's
+        // (`siesta_grammar.SCF_COLUMNS`, `molwatch_grammar.SCF_COLUMNS`).
+        const e = (tail.energy != null) ? tail.energy : "";
         return hist.length + "/" + last.length + "/" + e;
     }
 
@@ -1890,7 +1826,7 @@ import { outcome } from "../validation-findings.js";
         const rs = String((data && data.run_state)
                           || RUN_STATE.RUNNING).toLowerCase();
         if (rs === RUN_STATE.ENDED) return "finished";
-        if (rs === RUN_STATE.STOPPED || rs === RUN_STATE.OOM) return "stopped";
+        if (data && data.stopped) return "stopped";
         // A plain structure file: it belongs to no run and states no ending.
         if (rs === RUN_STATE.UNKNOWN) return null;
         return "running";
@@ -1996,33 +1932,12 @@ import { outcome } from "../validation-findings.js";
         // ``r.path`` is the server-resolved absolute path (the input
         // may have been a directory; r.path is the file actually
         // loaded — same value the live-poll URL uses).
-        // The server always answers `format`, and it is the only thing
-        // entitled to: the engine is a fact about the run DIRECTORY,
-        // which the browser cannot see.  Falling back to
-        // `data.source_format` here would be a second, client-side answer
-        // to a question the server has already answered -- and a wrong one
-        // in kind, since source_format is a FORMAT ("siesta-mdnc",
-        // "pyscf-geom", "molwatch").  "unknown" is a real answer and
-        // renders as the neutral banner.
-        const resolvedFormat = r.format || "unknown";
-        const written = transition("APPLY", {
-            mtime:  r.mtime,
-            data:   r.data,
-            format: resolvedFormat,
-            label:  r.label || resolvedFormat,
-            path:   r.path,
-            // Frame 0's envelope rides with the load; undefined on a
-            // watch-data poll → keep existing, so a poll that re-sends frames
-            // does not drop it.
-            structure:    r.structure,
-            // How the run is doing -- on the load always, on a poll only when
-            // the run ended with this write (web/results.md § 4.1).
-            run:          r.run,
-            // What the load said of the run (I9) -- on the load only; a poll
-            // leaves it out, which keeps it.
-            notices:      r.notices,
-            targets:      r.targets,
-        });
+        // THE ANSWER, WHOLE: `transition("APPLY")` is the one list of what
+        // is kept of it, and a field the answer leaves out (a poll's
+        // envelope, notices, run) keeps what the file holds
+        // (`trajectory.md` § 5.1, web/results.md § 4.1).  The engine's
+        // words come with it (`viewer_words`); the page names no engine.
+        const written = transition("APPLY", r);
         // AN ANSWER REFUSED DRAWS NOTHING: its frames are another file's.
         if (!written) return;
         _renderRuntimeInfo(state.data && state.data.runtime_info);
@@ -2147,14 +2062,14 @@ import { outcome } from "../validation-findings.js";
 
     function startPolling() {
         // Idempotent timer-start.  Called by transition('WATCHING').
-        if (state.pollTimer) clearInterval(state.pollTimer);
-        state.pollTimer = setInterval(pollOnce, POLL_MS);
+        if (state.lifecycle.pollTimer) clearInterval(state.lifecycle.pollTimer);
+        state.lifecycle.pollTimer = setInterval(pollOnce, POLL_MS);
     }
 
     function stopPolling() {
-        if (state.pollTimer) {
-            clearInterval(state.pollTimer);
-            state.pollTimer = null;
+        if (state.lifecycle.pollTimer) {
+            clearInterval(state.lifecycle.pollTimer);
+            state.lifecycle.pollTimer = null;
         }
     }
 
@@ -2214,28 +2129,13 @@ import { outcome } from "../validation-findings.js";
                 _announceReady({ error: a.error });
                 return;
             }
-            const r = a.body;
-            applyNewData({
-                mtime:  r.mtime,
-                data:   r.data,
-                format: r.format,
-                label:  r.label,
-                path:   r.path,
-                // THE RUN'S TARGETS, as the door says them (`targets`).
-                targets: r.targets !== undefined ? r.targets : null,
-                // FRAME 0 AS AN ENVELOPE -- what the viewer installs
-                // (watch.py::_frame0_structure): the run's labels, box and
-                // `info` in it, the structure once.  Only the LOAD response
-                // carries it; watch-data polls omit it and keep the value.
-                structure:    r.structure || null,
-                // How the run this file belongs to is doing -- the one door's
-                // answer, which `_settlePostLoad` follows and the badge reads;
-                // null for an upload, which belongs to no run
-                // (web/results.md § 4.1).
-                run:          r.run !== undefined ? r.run : null,
-                // What the load said of the run (I9) -- kept with the file.
-                notices:      Array.isArray(r.notices) ? r.notices : null,
-            });
+            // THE LOAD'S ANSWER, WHOLE -- as a poll's is handed over
+            // (`pollOnce`): what it carries is the server's to say, and the
+            // one writer of the file's state, `transition("APPLY")`, is the
+            // one list of what is kept of it (`trajectory.md` § 7).  The load
+            // cleared the file's state as it began (LOADING), so a field the
+            // answer leaves out stays as LOADING left it.
+            applyNewData(a.body);
             // Contract § 2: transition by the run's state.
             // _settlePostLoad starts the poll timer iff the run is live
             // (WATCHING) -- a run that is over doesn't get polled.
@@ -2292,11 +2192,12 @@ import { outcome } from "../validation-findings.js";
     // to ``visible`` -- a tab brought to the front, or a restore, which
     // turns the page visible just before its ``pageshow`` -- the one event
     // the file picker listens to too (results.md § 2.1).  Nothing is asked
-    // while no trajectory is loaded (``state.mtime === null``), so wiring
-    // the handler at mount time is safe even before opts.file resolves.
+    // while no trajectory is loaded (``state.fileState.mtime === null``), so
+    // wiring the handler at mount time is safe even before opts.file
+    // resolves.
     function _onVisibilityChange(_evt) {
         if (document.visibilityState === "visible"
-            && state.mtime !== null) {
+            && state.fileState.mtime !== null) {
             pollOnce();
         }
     }
@@ -2342,15 +2243,8 @@ import { outcome } from "../validation-findings.js";
             // fused assembly — the embedded 3Dmol viewer + its animation loop /
             // ResizeObserver / knob bar, the selection panel, the view + frame
             // controls, the overlay controller, and every store subscription.
-            if (_mv && typeof _mv.dispose === "function") {
-                try { _mv.dispose(); } catch (_) {}
-            }
+            if (_mv) _mv.dispose();
         },
-        /**
-         * Swap the displayed trajectory without re-mounting the
-         * inspector.
-         */
-        load(path) { return loadByPath(path); },
     };
 
     }   // ----- end of mountInspector(rootEl, opts) -----

@@ -465,7 +465,10 @@ the one door — `script_emit.parameter(name, engine, config=cfg)` — and hands
 over. The engine returns `SolutionMethod    diagon`, or `mf.max_cycle = 40`, or
 `None`. **`None` is how a conditional keyword is expressed**: `MD.Steps` under
 `relax_type = "none"` simply is not written. No predicate table, no `if` in the
-framework.
+framework. **A layout names only what the catalogue holds for its engine**: a
+name it does not hold is a programming error, raised as the deck renders
+(`script_emit._render_sections`, naming the section and the name) — never read
+as a keyword declined, which would drop the setting from every deck unsaid.
 
 > **This door is what makes W2 structural.** The engine is handed a
 > `Parameter`, and the framework writes `param.note()` above whatever the engine

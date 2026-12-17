@@ -5,22 +5,10 @@ L1 dataclass.  Its field metadata is read by the validation pass
 -- the forms are drawn from the catalogue; the SIESTA deck's spec,
 ``molbuilder/siesta/input.py:spec_for``, renders the configured values.
 
-Defaults follow current SIESTA best-practice for a small / medium
-organic-or-inorganic system that's about to be relaxed:
-
-    * MeshCutoff 300 Ry, PAO.BasisSize DZP, GGA-PBE.
-    * DM mixing weight 0.02 (SIESTA tutorials
-      recommend this for relaxation; the older default of 0.01 is
-      stable but slow, the v5 default of 0.25 is too aggressive
-      without the v5 mixing scheme).
-    * DM tolerance 1e-5 plus a redundant DM.EnergyTolerance 1e-4 eV
-      guard.
-    * MaxSCFIterations 1000 -- typical relaxation runs need < 100
-      per geometry, but a generous limit avoids stalls on the first
-      step where the DM is fresh.
-    * Force tol 0.02 eV/Ang and CG max-displ 0.05 Ang -- tighter
-      than SIESTA's defaults (0.04 / 0.20 Bohr) but appropriate for
-      structures destined for property calculations afterwards.
+A field states its name, its type and its validators; its default is its
+catalogue item's (`engines/template.md` § 2.1a,
+``template.defaults_from_catalogue``), whose ``help`` says why where it
+differs from the engine's own (§ 5.2).
 """
 
 from __future__ import annotations
@@ -30,6 +18,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ..runfiles import NAME_CHARS, NAME_TOKEN
 from ..issues import Issue
+from ..template import defaults_from_catalogue
 
 # Job-layout v1 protocol (docs/execution/job-contracts.md): the basename
 # (= SystemLabel for SIESTA, job_name for PySCF) drives EVERY output
@@ -106,10 +95,10 @@ def _validate_basename(label: str):
 
 
 @dataclass
+@defaults_from_catalogue
 class SiestaConfig:
     # System
     system_label: str = field(
-        default="siesta",
         metadata={"validate": _validate_basename("system_label")})
 
     # NOTE: the vacuum box is NOT a SiestaConfig knob.  Vacuum comes with the
@@ -118,41 +107,41 @@ class SiestaConfig:
     # structure's (`cell.to_engine`).
 
     # Basis
-    basis_size: str = "DZP"
-    pao_energy_shift: float = 0.01
+    basis_size: str
+    pao_energy_shift: float
 
-    mesh_cutoff: float = 300.0
+    mesh_cutoff: float
 
     # XC
-    xc_functional: str = "GGA"
-    xc_authors: str = "PBE"
+    xc_functional: str
+    xc_authors: str
 
     # SCF
-    solution_method: str = "diagon"
-    mixing_weight: float = 0.02
-    pulay_history: int = 8
-    dm_tolerance: float = 1e-5
-    h_tolerance: float = 1e-3
-    dm_energy_tolerance: float = 1e-4
+    solution_method: str
+    mixing_weight: float
+    pulay_history: int
+    dm_tolerance: float
+    h_tolerance: float
+    dm_energy_tolerance: float
     # PAIRED WITH THE TOLERANCE ABOVE, and adjacent on purpose: the tolerance
     # does nothing without this switch, and a user meeting one without the
     # other cannot tell that (user, 2026-08-15 -- "placed next to each other
     # and their relation explained").  Same `category` and `group`, declared
     # here, so the form renders them side by side without special-casing.
-    scf_energy_converge: bool = False
-    max_scf_iter: int = 1000
+    scf_energy_converge: bool
+    max_scf_iter: int
     # A MEASUREMENT'S SWITCH, adjacent to the cap it modifies: what SIESTA
     # does when max_scf_iter is hit without convergence -- abort (its own
     # default) or accept the unconverged density and continue with a
     # warning.  Optional and unset for ordinary work (the abort protects
     # the budget); the bench pins set False so a capped trial ends cleanly
     # as the single-point measurement it is (project-layout.md 3.2).
-    scf_must_converge: Optional[bool] = None
-    electronic_temperature: float = 300.0
+    scf_must_converge: Optional[bool]
+    electronic_temperature: float
 
     # the k-point grid -- three integers; the form renders them as three
     # side-by-side inputs (kx / ky / kz).
-    kgrid: Tuple[int, int, int] = (1, 1, 1)
+    kgrid: Tuple[int, int, int]
 
     # The FOURTH column of that same %block — SIESTA's ``displ(3)``, the
     # k-grid ORIGIN in grid-vector coordinates (``kgridinit.F``: "origin(ix)
@@ -160,7 +149,7 @@ class SiestaConfig:
     # numbers on ``kgrid``: it is a separate scientific decision (WHERE the
     # mesh sits, not how fine it is), and a stage may vary one without the
     # other.
-    kgrid_displacement: Tuple[float, float, float] = (0.0, 0.0, 0.0)
+    kgrid_displacement: Tuple[float, float, float]
 
     # Relaxation; relax_type="none" disables the relaxation block entirely.
     # SIESTA 5.4.2 step-count + max-displacement mapping (see
@@ -168,37 +157,37 @@ class SiestaConfig:
     #   CG / Broyden / FIRE -> MD.Steps + MD.MaxDispl, one pair for all three
     # The labels below are generic; per-engine help text lives in the
     # FDF's verbose comments.
-    relax_type: str = "CG"
-    relax_steps: int = 200
-    relax_force_tol: float = 0.02
+    relax_type: str
+    relax_steps: int
+    relax_force_tol: float
     # ----- The vibration kind on this engine: the force-constant run. -----
     # ONE knob.  Which atoms are nudged is the structure's (the free atoms,
     # sorted into one run by prep -- siesta/vibration_deck.py), and the run
     # type is fixed by the kind; only the nudge size is a person's choice.
-    fc_displacement: float = 0.04
+    fc_displacement: float
     # THE PERSON'S EXPLICIT CHOICE (`engines/vibration.md` § 2.2): unticked,
     # the run relaxes first (its `relax` phase, before `fc`); ticked, the
     # force constants are taken at the geometry as given and the job's finish
     # answers the statement with the reference-step forces.  Never a
     # refusal.
-    already_relaxed: bool = False
+    already_relaxed: bool
     # THE THERMOCHEMISTRY'S TEMPERATURE, one meaning on both engines
     # (`engines/vibration.md` § 3.1, § 4.7): the job's finish sums the
     # harmonic vibrational part at it, read from the deck's `vibration`
     # block (§ 5.3).  No pressure beside it -- no SIESTA result has the
     # gas-phase translational term one would enter.
-    temperature_K: float = 298.15
-    relax_max_displ: float = 0.05
+    temperature_K: float
+    relax_max_displ: float
     # ----- The strengths, one meaning on both engines ------------------
     # (`engines/vibration.md` § 3.1): the infrared from every atom's charges
     # at every force-constant step; Raman from the run's optical phase, for
     # every mode or those within a frequency range -- the modes picked by
     # the one selector in the job (`spectra.selection.select_modes`).
-    compute_ir: bool = True
-    compute_raman: bool = False
-    raman_modes: str = "all"
-    raman_freq_min_cm1: Optional[float] = None
-    raman_freq_max_cm1: Optional[float] = None
+    compute_ir: bool
+    compute_raman: bool
+    raman_modes: str
+    raman_freq_min_cm1: Optional[float]
+    raman_freq_max_cm1: Optional[float]
     # SIESTA'S OPTICAL CALCULATION, one single point per frame (the
     # equilibrium, then +/-dQ along each selected mode): the light's
     # direction, the k-point mesh the optical sum runs over (none: the
@@ -206,29 +195,28 @@ class SiestaConfig:
     # reads is applied when the result is presented, R-c), the energy
     # range and the bands -- each written against the manual, *Optical
     # properties* (siesta/vibration_deck.py::optical_block).  The energy
-    # range is a cutoff on the pairs of states the calculation couples:
-    # 20 eV, the vibration's tight tier, not SIESTA's 10 Ry (the catalogue
-    # item's help; the method's § 3.1a).  Both in eV, the deck writing the
-    # word: the count line divides one by the other.
-    optical_direction: Tuple[float, float, float] = field(
-        default_factory=lambda: (0.0, 0.0, 1.0))
-    optical_mesh: Optional[Tuple[int, int, int]] = None
-    optical_broaden: float = 0.027
-    optical_energy_max: float = 20.0
-    optical_bands: Optional[int] = None
+    # range is a cutoff on the pairs of states the calculation couples, its
+    # default the vibration's tight tier rather than SIESTA's own (the
+    # catalogue item's help; the method's § 3.1a).  Both in eV, the deck
+    # writing the word: the count line divides one by the other.
+    optical_direction: Tuple[float, float, float]
+    optical_mesh: Optional[Tuple[int, int, int]]
+    optical_broaden: float
+    optical_energy_max: float
+    optical_bands: Optional[int]
     # THE RAMAN STEP (`engines/vibration.md` § 5.11, part 9): how far each
     # optical call pushes along its mode -- a fraction of each mode's
-    # zero-point amplitude, half by default, or the force-constant
-    # displacement for every mode -- stated in the force-constant deck's
-    # `vibration` block (v7), whose record step plans the calls.
-    raman_step: str = "zero_point_fraction"
-    raman_step_zero_point_fraction: float = 0.5
+    # zero-point amplitude, or the force-constant displacement for every
+    # mode -- stated in the force-constant deck's `vibration` block (v7),
+    # whose record step plans the calls.
+    raman_step: str
+    raman_step_zero_point_fraction: float
     # *REFINE RAMAN* (`engines/vibration.md` § 5.12): a later stage that
     # takes the first stage's force-constant call over -- and its
     # relaxation, where it ran one -- and runs its own optical calls on
     # them; read off the stage's resolved config with the phases it runs
     # (`siesta.vibration_phases.carried_phases`).
-    raman_refine: bool = False
+    raman_refine: bool
 
     #: ``wall_slack`` -- how many seconds before its wall the engine stops
     #: itself, saving its restart state whole (`running-a-job.md` § 3.6).
@@ -236,7 +224,7 @@ class SiestaConfig:
     #: (job-contracts.md § 6.2's translation table): the same road
     #: ``mpi_np`` and ``omp_threads`` ride, and no sbatch flag; SIESTA takes
     #: it on its command line (``MaxWalltime.Slack``), never in the deck.
-    wall_slack: int = 600
+    wall_slack: int
 
     # SCF / MD continuation
     # ``restart`` is the ONE field a user sets; it expands into the keys of
@@ -249,12 +237,12 @@ class SiestaConfig:
     # in this folder" too, which is question 2's test.  A stage may promote
     # it like any other field, and the stage table draws it as the
     # "start from" row.
-    restart: str = "continue"
+    restart: str
 
     # When True, every section in the emitted FDF carries inline tuning
     # hints (parameter ranges, what to change when SCF / CG misbehave,
     # etc.) plus a "Troubleshooting" block at the end.
-    verbose_comments: bool = True
+    verbose_comments: bool
 
     # A stage's artifact token ``<NN>_<name>`` is a RENDER ARGUMENT
     # (``spec_for(..., names=)``, the stage's names), carried by `prep` -- which holds
@@ -267,16 +255,16 @@ class SiestaConfig:
     # ``identity.stage_token``.
 
     # Output flags
-    write_forces: bool = True
-    write_coor_step: bool = True
-    write_coor_xmol: bool = True
-    write_md_history: bool = True
+    write_forces: bool
+    write_coor_step: bool
+    write_coor_xmol: bool
+    write_md_history: bool
     # THE .ANI FILE.  Declared next to write_md_history because a reader
     # who wants "the trajectory file" lands on that one first and needs to
     # see, in the same place, that the animation file is a different switch.
-    write_md_xmol: bool = True
-    write_hs: bool = True
-    write_molwatch_log: bool = True
+    write_md_xmol: bool
+    write_hs: bool
+    write_molwatch_log: bool
 
     # ---------------- Parallel execution (MPI) ----------------
     # Only matter when running `mpirun -np N siesta`; single-rank runs
@@ -287,29 +275,29 @@ class SiestaConfig:
     # The parallel-execution family (MPI ranks, OMP threads, GPU count,
     # BlockSize, parallel-over-k, memory cap): how much compute this
     # run is given.
-    mpi_np: Optional[int] = None
+    mpi_np: Optional[int]
 
-    gpu_count: Optional[int] = None
+    gpu_count: Optional[int]
 
-    block_size: Optional[int] = None
+    block_size: Optional[int]
     parallel_over_k: Optional[bool] = field(
-        default=None, metadata={"validate": _validate_parallel_over_k})
+        metadata={"validate": _validate_parallel_over_k})
     # OpenMP threads per MPI rank -- the cores per rank a run states
     # (`cpus_per_task` on `Resources`, translated at `resolve`).  The run
     # script exports it as OMP_NUM_THREADS; None is unstated, which prep
     # refuses (`architecture.md` § 5.2).  The run script pins BLAS to 1 thread per rank so
     # OMP * BLAS doesn't oversubscribe.
-    omp_threads: Optional[int] = None
-    max_memory_mb: Optional[int] = None
-    use_gpu: bool = False
-    diag_algorithm: str = "ELPA-1STAGE"
+    omp_threads: Optional[int]
+    max_memory_mb: Optional[int]
+    use_gpu: bool
+    diag_algorithm: str
 
     # Pseudopotentials
-    psml_lib: Optional[str] = None
+    psml_lib: Optional[str]
     # ``List``: the template grammar names ``strlist`` for ``List[str]``,
     # and this field is an ITEM -- it orders the ChemicalSpeciesLabel block,
     # which run-identity § 6a calls identity-sensitive.
-    species_order: Optional[List[str]] = None
+    species_order: Optional[List[str]]
 
     # THE ELECTRONIC STATE (`science/chemistry-correctness.md` § 2a) -- the
     # three merged items, declared once in the catalogue for both engines.
@@ -320,9 +308,9 @@ class SiestaConfig:
     # `unpaired_electrons` -- one question asked of both engines, declared
     # once in the catalogue (`engines/template.md` § 6.3); a blank means
     # *work it out* (`electronic_state.electronic_state`).
-    net_charge: Optional[int] = None
-    spin_treatment: Optional[str] = None
-    unpaired_electrons: Optional[Union[int, str]] = None
+    net_charge: Optional[int]
+    spin_treatment: Optional[str]
+    unpaired_electrons: Optional[Union[int, str]]
 
     # ================================================================== #
     #  The TRANSPORT kind's parameters                                    #
@@ -341,83 +329,82 @@ class SiestaConfig:
     # ================================================================== #
 
     # THE DEFAULT WINDOW PUTS ITS ENERGIES ON THE 0.01 eV LATTICE, E_F among
-    # them -- -2.005…2.005 eV at 401 points (`engines/transport.md` § 2a.16;
-    # the user, 2026-10-22).
-    transmission_emin_ev: float = -2.005
+    # them (`engines/transport.md` § 2a.16; the user, 2026-10-22).
+    transmission_emin_ev: float
 
-    transmission_emax_ev: float = 2.005
+    transmission_emax_ev: float
 
-    transmission_n_points: int = 401
+    transmission_n_points: int
 
     # BLANK IS THE RULE'S: three times the shared k-point grid in the
     # electrode plane (x, y), worked out when the deck is written
     # (`kmesh.mesh_for`), so it follows `kgrid` until the person sets it
     # (`engines/transport.md` § 0.3b).
-    tbt_k_grid: Optional[Tuple[int, int, int]] = None
+    tbt_k_grid: Optional[Tuple[int, int, int]]
 
-    tbt_spin: int = 0
+    tbt_spin: int
 
-    ts_elecs_eta_ev: float = 0.001
+    ts_elecs_eta_ev: float
 
-    tbt_elecs_eta_ev: float = 0.001
+    tbt_elecs_eta_ev: float
 
     # BLANK IS NOT 0 (2.1.0): unset leaves tbtrans's own rule, a tenth of
     # the leads' broadening; 0 is no device broadening (the catalogue's help).
-    tbt_contours_eta_ev: Optional[float] = None
+    tbt_contours_eta_ev: Optional[float]
 
-    tbt_dos_gf: bool = True
+    tbt_dos_gf: bool
 
-    tbt_dos_a: bool = True
+    tbt_dos_a: bool
 
-    tbt_dos_elecs: bool = True
+    tbt_dos_elecs: bool
 
-    tbt_t_eig: int = 4
+    tbt_t_eig: int
 
-    tbt_t_bulk: bool = True
+    tbt_t_bulk: bool
 
-    tbt_t_all: bool = False
+    tbt_t_all: bool
 
-    tbt_verbosity: int = 5
+    tbt_verbosity: int
 
-    tbt_progress: float = 5.0
+    tbt_progress: float
 
-    negf_eq_pole_ev: float = 10.0
+    negf_eq_pole_ev: float
 
-    bias_voltage_v: float = 0.0
+    bias_voltage_v: float
 
-    ts_hs_save: bool = True
+    ts_hs_save: bool
 
-    ts_solution_method: str = "BTD"
+    ts_solution_method: str
 
-    tbt_solution_method: str = "BTD"
+    tbt_solution_method: str
 
-    ts_hartree_fix: str = "C"
+    ts_hartree_fix: str
 
-    negf_neq_fermi_cutoff_kt: float = 5.0
+    negf_neq_fermi_cutoff_kt: float
 
     # THE BIAS WINDOW'S LINE and the leads' files (`engines/transport.md`
     # § 2a.11, *The levers*): TranSIESTA's own defaults, written.
-    negf_neq_spacing_ev: float = 0.01
+    negf_neq_spacing_ev: float
 
-    ts_elecs_out_of_core: bool = True
+    ts_elecs_out_of_core: bool
 
-    ts_scf_dq_converge: bool = True
+    ts_scf_dq_converge: bool
 
     # BLANK IS NOT SET: TranSIESTA's own tolerance, a thousandth of the
     # electrons on the atoms that are not buffer atoms (the catalogue's help).
-    ts_scf_dq_tolerance: Optional[float] = None
+    ts_scf_dq_tolerance: Optional[float]
 
-    # WHAT CORRECTS THE DEVICE'S CHARGE -- TranSIESTA's own `none` by
-    # default (the catalogue's help).
-    ts_dq: str = "none"
+    # WHAT CORRECTS THE DEVICE'S CHARGE -- by default TranSIESTA's own (the
+    # catalogue's help).
+    ts_dq: str
 
     # BLANK IS NOT 0 (2.1.0): unset leaves TranSIESTA's own rule, a tenth of
     # the leads' broadening; 0 is no device broadening (the catalogue's help).
-    negf_neq_eta_ev: Optional[float] = None
+    negf_neq_eta_ev: Optional[float]
 
-    electrodes_bulk: bool = True
+    electrodes_bulk: bool
 
-    electrode_kz: int = 100
+    electrode_kz: int
 
     # ----- What SIESTA does with two state settings together -----------
     # The electronic state asks these through the engine's config class

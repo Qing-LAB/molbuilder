@@ -14,14 +14,7 @@ pytestmark = [pytest.mark.e2e]
 _FIELDS = ("py-es-explicit-indices", "py-freq-min-cm1", "py-freq-max-cm1")
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
-def test_the_selection_locks_what_it_would_ignore(page, flask_server):
+def test_the_selection_locks_what_it_would_ignore(page, app_at):
     """The Spectrum tab's PySCF form locks what the orbital check's selection
     would ignore (`web/spectra.md` § 9a.1; user, 2026-09-28): the explicit
     list is live under `explicit` alone, and the frequency window under
@@ -36,7 +29,7 @@ def test_the_selection_locks_what_it_would_ignore(page, flask_server):
     MUTATIONS THIS MUST FAIL AGAINST: the window left out of the lock map
     (it stays editable under `skip` and `explicit`, where it enters
     nothing); the lock applied on a change only, never at load."""
-    page.goto(f"{flask_server}/spectrum-calculation")
+    page.goto(f"{app_at}/spectrum-calculation")
     page.wait_for_selector("#py-es-mode-selection", timeout=20000)
     at_load = page.evaluate(
         "(ids) => [document.getElementById('py-es-mode-selection').value]"
@@ -79,7 +72,7 @@ _RAMAN = ("common-raman-modes", "common-raman-freq-min-cm1",
           "common-raman-freq-max-cm1", "p-optical-direction")
 
 
-def test_raman_for_is_live_only_while_raman_is_asked(page, flask_server):
+def test_raman_for_is_live_only_while_raman_is_asked(page, app_at):
     """`web/spectra.md` § 5 step 3: *Raman for* is greyed out until *Compute
     Raman* is ticked, its range's two ends until *Modes in a frequency
     range* is chosen -- each field's `active_when`, followed by the one
@@ -94,7 +87,7 @@ def test_raman_for_is_live_only_while_raman_is_asked(page, flask_server):
     rather than the default (the range live under Raman for's blank, which
     is all modes); a part looking only in itself for the field it waits on
     (SIESTA's optical settings greyed for good)."""
-    page.goto(f"{flask_server}/spectrum-calculation")
+    page.goto(f"{app_at}/spectrum-calculation")
     page.wait_for_selector("#common-compute-raman", timeout=20000)
     # THE CHOICES READ AS THEIR WORDS (the catalogue's `choice_labels`),
     # their values the choices themselves.
@@ -123,7 +116,7 @@ def test_raman_for_is_live_only_while_raman_is_asked(page, flask_server):
 
 
 def test_every_finding_the_live_check_returns_is_on_the_page(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """Every finding the tab's live check returns for the structure loaded is
     drawn on the page, a row each, by the one renderer
     (`science/validation.md` § 4.1 R2, R3; `web/ui-contract.md` § 5.1).
@@ -141,7 +134,7 @@ def test_every_finding_the_live_check_returns_is_on_the_page(
     global entry point; the tab drawing only the findings about a field; a
     finding drawn twice."""
     from support.findings import assert_every_finding_drawn
-    _water_picked(page, flask_server, isolated_projects_root / "w")
+    _water_picked(page, app_at, isolated_projects_root / "w")
     with page.expect_response(lambda r: "/api/build/preflight" in r.url,
                               timeout=15000) as answered:
         page.locator("#load-from-sidebar-btn").click()
@@ -156,7 +149,7 @@ def test_every_finding_the_live_check_returns_is_on_the_page(
 
 
 def test_an_edit_in_the_shared_part_is_checked_live_beside_its_field(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`web/spectra.md` § 5 step 3: the settings both engines share are
     checked as they are edited, like the engine's own -- the live check's
     request follows an edit above the strip, and its finding lands beside
@@ -167,7 +160,7 @@ def test_an_edit_in_the_shared_part_is_checked_live_beside_its_field(
 
     MUTATION THIS MUST FAIL AGAINST: the live check's listener on the
     engine forms' wrapper only (no request after the shared part's edit)."""
-    _water_picked(page, flask_server, isolated_projects_root / "w")
+    _water_picked(page, app_at, isolated_projects_root / "w")
     with page.expect_response(lambda r: "/api/build/preflight" in r.url,
                               timeout=15000):
         page.locator("#load-from-sidebar-btn").click()
@@ -185,7 +178,7 @@ def test_an_edit_in_the_shared_part_is_checked_live_beside_its_field(
 
 
 def test_a_charge_stated_in_the_chemistry_card_is_what_the_form_carries(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`web/spectra.md` § 5 step 2, `form-schema.md` § 1.3: the charge and
     spin are drawn in the chemistry card, once for both engines, and read
     with the form's other parts -- the live check sends what the Send
@@ -198,7 +191,7 @@ def test_a_charge_stated_in_the_chemistry_card_is_what_the_form_carries(
     MUTATIONS THIS MUST FAIL AGAINST: the state part left out of the
     form's parts (`_formParts`); the live check not listening in the
     chemistry card."""
-    _water_picked(page, flask_server, isolated_projects_root / "w")
+    _water_picked(page, app_at, isolated_projects_root / "w")
     with page.expect_response(lambda r: "/api/build/preflight" in r.url,
                               timeout=15000):
         page.locator("#load-from-sidebar-btn").click()
@@ -213,7 +206,7 @@ def test_a_charge_stated_in_the_chemistry_card_is_what_the_form_carries(
 
 @pytest.mark.parametrize("engine", ["pyscf", "siesta"])
 def test_a_send_hands_over_a_vibration_with_what_the_form_says(
-        page, flask_server, isolated_projects_root, engine):
+        page, app_at, isolated_projects_root, engine):
     """`web/spectra.md` § 5 step 5: the Send runs the general hand-over
     (`web/handover-procedure.md`) -- the parameter template, the structure
     pair and `task.1st.json` carrying `calculation: "vibration"`, written
@@ -242,7 +235,7 @@ def test_a_send_hands_over_a_vibration_with_what_the_form_says(
     from support.sidebar import WAIT_MS
     calc = ensure_structure_dir("proj", "spectrum", "water-vib").resolve()
     write_pseudos(calc, ["O", "H"])
-    _water_picked(page, flask_server, calc)
+    _water_picked(page, app_at, calc)
     page.locator("#load-from-sidebar-btn").click()
     page.wait_for_selector("#common-compute-raman:not([disabled])",
                            timeout=WAIT_MS)

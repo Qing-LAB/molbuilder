@@ -154,13 +154,12 @@
         return { drawn: drawn, hint: null, hintKind: "" };
     }
 
-    /** A value as a person reads it -- a mesh as "4, 4, 1", a box as on/off,
-     *  a choice as its words (`choice_labels`). */
+    /** A value as a person reads it -- a mesh as "4, 4, 1", a choice and a
+     *  switch as the record's words for it (`choice_labels`: a switch's
+     *  *on* / *off*, `form-schema.md` § 1.1). */
     function show(v, f) {
         const unit = f.unit ? " " + f.unit : "";
         if (Array.isArray(v)) return v.join(", ") + unit;
-        if (v === true) return "on";
-        if (v === false) return "off";
         const words = f.choice_labels || {};
         if (words[String(v)] !== undefined) return words[String(v)];
         return String(v) + unit;

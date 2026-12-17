@@ -9,14 +9,15 @@ at ``$3Dmol``, the boundary the module actually has — lets ``index.js`` and th
 sealed layer both run for real, and makes the assertions about the calls that
 actually leave the module.
 """
-from pathlib import Path
+import base64
+import io
+import json
+import zipfile
 
 import pytest
 
-from _node_esm import run_node
+from support.node_esm import STATIC, run_node
 
-ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "molbuilder/web/static"
 
 #: A recording stand-in for the drawing library.  It obeys the one rule its level
 #: has: it draws what it is told -- and keeps where it was told to put the atoms,
@@ -1078,9 +1079,10 @@ def test_the_zip_carries_a_manifest_that_matches_its_frames():
     r"""§ 12.1: "the manifest's frame count equals the number of PNGs in the zip".
 
     It also exercises the zip writer, which is hand-rolled binary format work with
-    no other coverage: if the local headers, the central directory or the end
-    record were wrong, nothing else here would notice — the blob would still have
-    a plausible size and no reader would ever be asked to open it.
+    no other coverage: if the local headers, the central directory, the end
+    record or a checksum were wrong, nothing else here would notice — the blob
+    would still have a plausible size.  So the file is handed back whole and
+    opened by a real reader, Python's ``zipfile``, every entry's checksum read.
     """
     out = _run(r"""
         const vib = await mount(host, { fps: 30 });
@@ -1088,23 +1090,17 @@ def test_the_zip_carries_a_manifest_that_matches_its_frames():
         vib.showMode({ index: 2, displacements: [[1,0,0],[0,1,0],[0,0,1]],
                        norm: "physical, zero-point" });
         const r = await vib.exportAnimation({ format: "png-zip", cycles: 2 });
-        const bytes = new Uint8Array(await r.blob.arrayBuffer());
-        let text = "";
-        for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
-        // Stored, not deflated, so the manifest is readable in the archive.
-        const m = text.match(/\{[^{}]*"ffmpeg"[^{}]*\}/);
-        const names = (text.match(/frame_\d{4}\.png/g) || []);
-        console.log(JSON.stringify({
-            // a local header and a central-directory entry name each file
-            pngEntries: new Set(names).size,
-            hasEndRecord: text.indexOf("PK\u0005\u0006") >= 0,
-            manifest: m ? JSON.parse(m[0]) : null,
-            declared: r.meta.frames,
-        }));
+        const bytes = Buffer.from(await r.blob.arrayBuffer());
+        console.log(JSON.stringify({ zip: bytes.toString("base64"),
+                                     declared: r.meta.frames }));
     """)
-    assert out["hasEndRecord"] is True, "the archive has no end-of-directory record"
-    assert out["pngEntries"] == out["declared"] == 60
-    assert out["manifest"] is not None, "no readable manifest in the archive"
-    assert out["manifest"]["frames"] == out["declared"]
-    assert out["manifest"]["normalization"] == "physical, zero-point"
-    assert "ffmpeg -framerate 30" in out["manifest"]["ffmpeg"]
+    archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(out["zip"])))
+    assert archive.testzip() is None, "an entry's checksum does not match"
+    names = archive.namelist()
+    frames = [n for n in names if n.startswith("frame_") and n.endswith(".png")]
+    assert len(frames) == out["declared"] == 60, names
+    assert "manifest.json" in names, f"no manifest in the archive: {names}"
+    manifest = json.loads(archive.read("manifest.json"))
+    assert manifest["frames"] == out["declared"]
+    assert manifest["normalization"] == "physical, zero-point"
+    assert "ffmpeg -framerate 30" in manifest["ffmpeg"]

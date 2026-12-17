@@ -36,7 +36,7 @@ read the engine's own config (`engines/transport.md` § 6.1b).
 (:func:`shape_of`), and each is a layout in this module.  A composite
 kind hands its renderer a **structure**, like every other kind: `prep` picks WHICH structure the rung
 describes (the junction, or the lead taken out of it by its region label) and
-``spec_for(struct, cfg, names=)`` is unchanged.  Nothing reaches for the
+``spec_for(struct, config, names=)`` is unchanged.  Nothing reaches for the
 ``ComposedJunction`` from inside here.
 
 Which shape a rung gets is its ROLE's.  Choosing the LAYOUT for a shape is a

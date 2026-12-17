@@ -78,7 +78,7 @@ The shared "nouns" and the cross-engine chemistry:
 
 ## 3. Tests
 
-`tests/` is **flat at the top with a few topic subdirs** — most `test_*.py` files in the root, plus `tests/parse/`, `tests/spectra/`, `tests/validation/`, `tests/watch/`, `tests/field/`; the shared doors in `tests/support/`, the case tables in `tests/data/`, an engine's real inputs in `tests/fixtures/`; one `conftest.py`. The markers (`unit`/`module`/`interface`/`integration`/`smoke`/`e2e`/`slow`/`engine`/`needs`/`capture_on_fail`) are declared in `pyproject.toml`, and **import direction is kept by review** (`code-audit.md` § 1c (e)) — the one structural rule that keeps the layering honest. How to test is [`testing.md`](?doc=process/testing.md).
+`tests/` is **flat at the top with a few topic subdirs** — most `test_*.py` files in the root, plus `tests/parse/`, `tests/spectra/`, `tests/validation/`, `tests/watch/`, `tests/field/`; the shared doors in `tests/support/`, the case tables in `tests/data/`, an engine's real inputs in `tests/fixtures/`; one `conftest.py`. The markers (`unit`/`module`/`interface`/`integration`/`smoke`/`e2e`/`slow`/`engine`/`needs`) are declared in `pyproject.toml`, and **import direction is kept by review** (`code-audit.md` § 1c (e)) — the one structural rule that keeps the layering honest. How to test is [`testing.md`](?doc=process/testing.md).
 
 ## 4. Packaging
 

@@ -23,8 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from support.real_runs import (copy_of, makes_a_real_run, road_at,
-                               stage_status, taken, typed)
+from support.real_runs import (copy_of, makes_a_real_run, prepped, road_at,
+                               stage_status, typed)
 from support.road import read_request, run_road_case, write_request
 
 
@@ -55,8 +55,7 @@ def short_of_its_relaxation(real_co2_vibration, tmp_path_factory):
                                 "time": "00:00:20"}
         write_request(c.bundle, request)
         with road_at(c.tree.parent, tmp_path_factory):
-            taken(c, "prep freq for the wall", "prep", "task", "--group",
-                  "1", "--target", "this")
+            prepped(c, "prep freq for the wall", 1)
             typed(c, "launch freq cold", "launch", "task", "--stage", "freq",
                   "--mode", "direct", "--foreground", "--yes", "--cold")
         status = stage_status(c.bundle, "freq")

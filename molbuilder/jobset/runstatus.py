@@ -30,7 +30,7 @@ import dataclasses
 import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from ..calcdirs import where
 from ..identity import BENCH, TASK, StageRef, jobs_as_typed, stage_key
@@ -137,10 +137,14 @@ class StageStatus:
     why: Optional[str] = None
     #: THE RUN IT IS A COPY OF -- the newest run's ``.copied-from``, a run of
     #: the finished calculation a transport calculation reuses, tree-relative
-    #: (`runrecord.read_copied_from`; `engines/transport.md` § 2a.16), or
-    #: the reader's words when it does not read; ``None`` for a run made
-    #: here.
+    #: (`runrecord.read_copied_from`; `engines/transport.md` § 2a.16);
+    #: ``None`` for a run made here, and for one whose record of it does not
+    #: read (:attr:`start_unread`).
     copied_from: Optional[str] = None
+    #: THE READER'S WORDS when the newest run's ``.copied-from`` does not
+    #: read -- said beside its state, *copied in from* left blank, as a
+    #: point's are (`continuation.point_rows`); ``None`` when it reads.
+    start_unread: Optional[str] = None
     #: What the stage IS, the plan's columns: its deck, the restart files it declares
     #: -- what it would take from a run it continues from -- and the
     #: resources it asks for.
@@ -353,7 +357,8 @@ def points_view(calc, run) -> Dict[str, Any]:
 def _run_row(calc, n: int, folder: Path, point, *, state, detail,
              converged, opens: Optional[str], copied: Optional[str],
              opens_at=None, ran=None,
-             came: Optional[str] = None) -> Dict[str, Any]:
+             came: Optional[str] = None,
+             start_unread: Optional[str] = None) -> Dict[str, Any]:
     """One row of the ladder's every run (`web/results.md` § 2.4): the run,
     its point in its one wire form (``None``: every field ``null``), its
     folder, state, detail and verdict, the file it opens (``opens``, the
@@ -362,9 +367,11 @@ def _run_row(calc, n: int, folder: Path, point, *, state, detail,
     unless the caller names the point at work's), the deck its run read and
     the check written before it -- through the run door (``ran``, its
     `Run`), every path whole -- what it is a copy of (``copied``, the
-    caller's reading, :func:`_copied`), and where it came from in the one
-    composer's words (``came``: a run, the run it continued from; a point,
-    the point it was taken over from -- `job-system.md` § 5.4)."""
+    caller's reading, :func:`_copied`) or, where a run's record of it does
+    not read, the reader's words (``start_unread``), and where it came from
+    in the one composer's words (``came``: a run, the run it continued
+    from; a point, the point it was taken over from -- `job-system.md`
+    § 5.4)."""
     deck, report = (ran.deck, ran.report) if ran is not None else (None,
                                                                    None)
     from ..calcdirs import description_path
@@ -390,6 +397,9 @@ def _run_row(calc, n: int, folder: Path, point, *, state, detail,
             "copied_said": (copied_in_said(copied)
                             if copied and attempt_index(folder.name) is not None
                             else None),
+            # ITS RECORD OF IT NOT READ, in the reader's words, beside its
+            # state -- *copied in from* left blank.
+            "start_unread": start_unread,
             "came_from": came}
 
 
@@ -444,6 +454,7 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
             opened = {r["rel"]: openable(place.point(r["rel"]))[0]
                       for r in reading.rows if r["opened"]}
             row, _folder = _at_work(reading, run_dir)
+            copied, unread = _copied(calc.base, run_dir)
             # WHAT IT CONVERGED, by the one rule its stage row says it with
             # (`job-system.md`, rule 4: one door).
             rows.append(_run_row(
@@ -452,7 +463,7 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
                 converged=reading.converged(calc.task, st.ref.name),
                 opens=_run_opens(run_dir, opened.get(row["rel"])
                                  if row is not None else None),
-                copied=_copied(calc.base, run_dir),
+                copied=copied, start_unread=unread,
                 opens_at=row["wire"] if row is not None else None,
                 came=_continued_said(run_dir)))
             for r in reading.rows:
@@ -472,12 +483,13 @@ def every_run(calc, st: StageStatus) -> List[Dict[str, Any]]:
             continue
         got = state_of(ran)
         pt = point_of(calc, run_dir)
+        copied, unread = _copied(calc.base, run_dir)
         rows.append(_run_row(calc, n, run_dir,
                              pt.to_wire() if pt is not None else None,
                              state=got.state, detail=got.detail,
                              converged=got.converged_words,
                              opens=openable(run_dir)[0],
-                             copied=_copied(calc.base, run_dir), ran=ran,
+                             copied=copied, start_unread=unread, ran=ran,
                              came=_continued_said(run_dir)))
     return rows
 
@@ -598,15 +610,17 @@ def run_answer(path) -> Optional[Dict[str, Any]]:
             "live": state in LIVE_STATES, "engine_elapsed_s": took}
 
 
-def _copied(base, run: Path) -> Optional[str]:
-    """What ``run`` -- a run, or a point of a run of points -- is a copy of
-    (`runrecord.copied_of`), or the reader's words when its record does not
-    read -- said on its row."""
+def _copied(base, run: Path) -> Tuple[Optional[str], Optional[str]]:
+    """``(copy, unread)`` -- what ``run`` is a copy of
+    (`runrecord.copied_of`), or ``None``; and, where its record of it does
+    not read, the reader's words, *copied in from* left blank -- each said
+    in a field of its own on its row (`engines/transport.md` § 2a.12, as
+    the transport record says ``unreadable``)."""
     from ..runrecord import copied_of
     try:
-        return copied_of(base, run)
+        return copied_of(base, run), None
     except LaunchRecordError as exc:
-        return str(exc)
+        return None, str(exc)
 
 
 def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
@@ -620,12 +634,13 @@ def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
     base, task = calc.base, calc.task
     got = read_points(calc, job.name, run)
     pts = got.rows
+    copied, unread = _copied(base, run)
     return StageStatus(
         state=got.state, detail=got.detail,
         converged=got.converged(task, job.name),
         attempt=run.name, launch=got.launch, points=pts,
-        gathered=gathered_lines(run), copied_from=_copied(base, run),
-        **columns)
+        gathered=gathered_lines(run), copied_from=copied,
+        start_unread=unread, **columns)
 
 
 def _job_status(calc, job, *, dirs, refs) -> StageStatus:
@@ -687,6 +702,7 @@ def _one_run_status(calc, job, *, run: Path, columns: dict) -> StageStatus:
         launch = None
     if state == "pending":
         detail = pending_words(run, detail)
+    copied, unread = _copied(base, run)
     return StageStatus(
         state=state, detail=detail,
         converged=st.converged_words, attempt=run.name,
@@ -698,7 +714,7 @@ def _one_run_status(calc, job, *, run: Path, columns: dict) -> StageStatus:
             base),
         # WHAT THE RUN GATHERED (a transport rung), beside what it declares.
         gathered=gathered_lines(run),
-        copied_from=_copied(base, run),
+        copied_from=copied, start_unread=unread,
         **columns)
 
 
@@ -1123,7 +1139,8 @@ def render_status(status: JobSetStatus) -> str:
              " \u00b7 ".join(
                  part for part in (s.detail, s.scratch,
                                    s.copied_from
-                                   and copied_in_said(s.copied_from)) if part))
+                                   and copied_in_said(s.copied_from),
+                                   s.start_unread) if part))
             for s in status.stages]
     lines += table_lines(hdr, rows)
     lines.append("")
@@ -1244,6 +1261,11 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
         # A RUN COPIED IN from the finished calculation this one reuses
         # (`engines/transport.md` § 2a.16): a launched run of this one.
         rows.append((COPIED_IN_FROM, s.copied_from))
+    elif s.start_unread:
+        # ITS RECORD OF IT NOT READ, in the reader's words: *copied in
+        # from* left blank.
+        rows.append((COPIED_IN_FROM, "-"))
+        rows.append(("not read", s.start_unread))
     rows.append(("converged", s.converged or "-"))
     rows.append(("warm files", ", ".join(s.warm_files) or "-"))
     rows.append(("detail", s.detail or "-"))

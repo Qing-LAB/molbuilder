@@ -42,15 +42,11 @@ function duration(v) {
     return NS.timeSpan(v) || String(v);
 }
 
+/** A measured figure in seconds, in the one spelling the SCF line shares
+ *  (`lib/time-ago.js`). */
 function seconds(v) {
-    const n = num(v);
-    if (!isFinite(n)) return String(v);
-    return (n >= 100 ? String(Math.round(n)) : String(+n.toPrecision(3))) + " s";
-}
-
-function gb(v) {
-    const n = num(v);
-    return isFinite(n) ? `${+n.toPrecision(3)} GB` : String(v);
+    const said = NS.measuredSeconds(v);
+    return said ? said + " s" : String(v);
 }
 
 function pct(v) {
@@ -99,9 +95,11 @@ function build(v) {
 
 function machine(v) {
     if (!v || typeof v !== "object") return words(v);
+    // THE NODE'S MEMORY IN THE SERVER'S WORDS (`mem_gb_words`, the one
+    // spelling of a size).
     return [v.node,
             v.cores !== undefined ? `${v.cores} logical cores` : "",
-            v.mem_gb !== undefined ? gb(v.mem_gb) : "",
+            v.mem_gb_words || "",
             v.gpu].filter(Boolean).join(" · ");
 }
 
@@ -117,10 +115,13 @@ function force(v) {
     return isFinite(n) ? `${+n.toPrecision(4)} eV/Å` : String(v);
 }
 
-/** The stress in the (x, y) plane from SIESTA's Voigt order
- *  [xx, yy, zz, yz, xz, xy], as it printed them, in kbar. */
-function inPlane(voigt) {
-    return `xx ${voigt[0]} · yy ${voigt[1]} · xy ${voigt[5]} kbar`;
+/** The stress in the (x, y) plane, each component under the name the
+ *  record gives it, in the order it gives them (`stress_in_plane_kbar`,
+ *  `[[name, kbar], ...]`, the tensor's one order), as the engine printed
+ *  it, in kbar. */
+function inPlane(components) {
+    return components.map(([name, kbar]) => `${name} ${kbar}`).join(" · ")
+        + " kbar";
 }
 
 const MONO = "mono";
@@ -149,7 +150,7 @@ const FIELDS = {
     elpa_gpu:        { label: "ELPA on the GPU" },
     diag_blocksize:  { label: "Block size" },
     distribution:    { label: "Process grid" },
-    parallel_over_k: { label: "Parallel over k-points", fmt: yesno },
+    parallel_over_k: { label: "Parallel over k-points" },
     // host
     hostname:              { label: "Host" },
     user:                  { label: "User" },
@@ -196,9 +197,9 @@ const FIELDS = {
     // estimate was made while one stands (model/parse.md § 5d.1b, § 5d.5)
     progress:         { label: "TBtrans's loop" },
     estimated_at:     { label: "Estimated at", fmt: utc },
-    // memory
-    mem_peak_gb:     { label: "Peak memory", fmt: gb },
-    mem_limit_gb:    { label: "Memory limit", fmt: gb },
+    // memory -- each figure said in the server's words (`_words`)
+    mem_peak_gb:     { label: "Peak memory" },
+    mem_limit_gb:    { label: "Memory limit" },
     mem_peak_from:   { label: "Peak read from" },
     mem_basis:       { label: "Memory measured on" },
     cpu_mean_pct:    { label: "Mean CPU use", fmt: pct },
@@ -224,13 +225,15 @@ const PHASED = ["s_per_iter", "iters_measured", "rows"];
 const RANK = Object.keys(FIELDS);
 
 /** `{label, fmt, style, rank}` for a field's name -- a phase's field under
- *  its base's label, an unknown field under its own name. */
-function describe(name) {
+ *  its base's label, the phase in the run's words (`phaseWords`, the record's
+ *  `verdict.phase_words`), an unknown field under its own name. */
+function describe(name, phaseWords) {
     if (FIELDS[name]) return { ...FIELDS[name], rank: RANK.indexOf(name) };
     for (const base of PHASED) {
         if (name.startsWith(base + "_") && FIELDS[base]) {
             const phase = name.slice(base.length + 1);
-            return { ...FIELDS[base], label: `${FIELDS[base].label} (${phase})`,
+            const said = (phaseWords || {})[phase] || phase;
+            return { ...FIELDS[base], label: `${FIELDS[base].label} (${said})`,
                      rank: RANK.indexOf(base) + 0.5 };
         }
     }
@@ -260,10 +263,15 @@ function chip(state) {
 /* A FIELD'S NONE IN THE SERVER'S WORDS: `<field>_none` beside it, said in
  * its field's row. */
 const NONE = "_none";
+/* A FIELD IN THE SERVER'S WORDS: `<field>_words` beside it -- a size by the
+ * one spelling of a size, a switch by the catalogue's *on* / *off* -- said
+ * in its field's row in place of its value. */
+const WORDS = "_words";
 
-/** One field as a row: its label, its value through its formatter. */
-function row(name, value, none) {
-    const d = describe(name);
+/** One field as a row: its label, its value through its formatter -- or the
+ *  server's words for it, `said`, where it sends them. */
+function row(name, value, none, said, phaseWords) {
+    const d = describe(name, phaseWords);
     const r = el("div", "rp-row");
     r.appendChild(el("span", "rp-key", d.label));
     // A FIELD WHOSE NULL IS AN ANSWER says it -- the server's words where
@@ -275,27 +283,32 @@ function row(name, value, none) {
         r.appendChild(NS.dom.wordsEl("span", cls, none));
         return r;
     }
-    const text = (value === null && d.none) ? d.none
+    const text = said !== undefined ? String(said)
+        : (value === null && d.none) ? d.none
         : (d.fmt ? d.fmt(value) : words(value));
     r.appendChild(el("span", cls, text));
     return r;
 }
 
 /** A part of the record as rows -- a nested part with no formatter of its
- *  own as a group under its heading. */
-function rows(part) {
+ *  own as a group under its heading; a phase named in the run's words
+ *  (``phaseWords``). */
+function rows(part, phaseWords) {
     const box = el("div", "rp-rows");
     ordered(part).forEach((name) => {
         // SAID IN ITS FIELD'S ROW.
         if (name.endsWith(NONE) && name.slice(0, -NONE.length) in part) return;
+        if (name.endsWith(WORDS) && name.slice(0, -WORDS.length) in part) return;
         const v = part[name];
         if (v && typeof v === "object" && !Array.isArray(v) && !describe(name).fmt) {
             const g = el("div", "rp-group");
-            g.appendChild(el("h4", "rp-group-title", describe(name).label));
-            g.appendChild(rows(v));
+            g.appendChild(el("h4", "rp-group-title",
+                             describe(name, phaseWords).label));
+            g.appendChild(rows(v, phaseWords));
             box.appendChild(g);
         } else {
-            box.appendChild(row(name, v, part[name + NONE]));
+            box.appendChild(row(name, v, part[name + NONE],
+                                part[name + WORDS], phaseWords));
         }
     });
     return box;
@@ -309,10 +322,13 @@ function section(title) {
 
 /* ---- the closed line ----------------------------------------------------- */
 
-function phaseWords(phase, ok) {
-    return ok === true ? `${phase} SCF converged`
-         : ok === false ? `${phase} SCF did not converge`
-         : `${phase} SCF: no verdict yet`;
+/** A phase's convergence, the phase in the run's words (the record's
+ *  `verdict.phase_words`; one it gives none for, as written). */
+function phaseConverged(phase, ok, words) {
+    const said = (words || {})[phase] || phase;
+    return ok === true ? `${said} SCF converged`
+         : ok === false ? `${said} SCF did not converge`
+         : `${said} SCF: no verdict yet`;
 }
 
 function summary(rec) {
@@ -333,7 +349,8 @@ function summary(rec) {
     if (time.engine_elapsed_s !== undefined) parts.push(duration(time.engine_elapsed_s));
     if (verdict.ended) parts.push(verdict.ended);
     Object.keys(verdict.converged || {}).forEach((p) => {
-        parts.push(phaseWords(p, verdict.converged[p]));
+        parts.push(phaseConverged(p, verdict.converged[p],
+                                  verdict.phase_words));
     });
     // "No findings" only where a row was compared: a run that has not read
     // its deck yet has asked values and nothing to hold them against.
@@ -361,7 +378,8 @@ function verdictSection(rec) {
         box.appendChild(r);
     };
     if (v.ended) line("Ended", v.ended);
-    Object.keys(v.converged || {}).forEach((p) => line("Converged", phaseWords(p, v.converged[p])));
+    Object.keys(v.converged || {}).forEach((p) => line("Converged",
+        phaseConverged(p, v.converged[p], v.phase_words)));
     // THE LAST STEP'S FORCES AND STRESS, or why a TranSIESTA device has
     // none (`model/parse.md` § 5d.6).
     if (v.forces_not_computed) line("Forces", v.forces_not_computed);
@@ -371,7 +389,7 @@ function verdictSection(rec) {
                                ? `${force(v.max_force_held_ev_ang)} on the held atoms` : ""]
             .filter(Boolean).join("; "));
     }
-    if (Array.isArray(v.stress_voigt_kbar)) line("Stress in the (x, y) plane", inPlane(v.stress_voigt_kbar));
+    if (v.stress_in_plane_kbar) line("Stress in the (x, y) plane", inPlane(v.stress_in_plane_kbar));
     (v.findings || []).forEach((f) => line("Finding", f.text || words(f), "tone warn"));
     if (box.childNodes.length) s.appendChild(box);
     return s;
@@ -468,7 +486,7 @@ function setupSection(rec) {
 
 function computationSection(rec) {
     const s = section("Computation");
-    s.appendChild(rows(rec.computation));
+    s.appendChild(rows(rec.computation, (rec.verdict || {}).phase_words));
     return s;
 }
 

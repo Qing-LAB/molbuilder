@@ -9,11 +9,14 @@ per kind, so a test names a SLURM machine, or one with no scheduler.
 
 And the GPU tool the load monitor asks of this machine, `nvidia-smi`, first
 on PATH (:func:`a_gpu_tool`) or nowhere on it, as on a CPU-only box
-(:func:`no_gpu_tool`), its sampler then asked anew
+(:func:`no_gpu_tool`; a PATH without a program's folders,
+:func:`path_without`), its sampler then asked anew
 (:func:`gpu_reading_asked_anew`) -- the sampler itself is never stood in
 for.
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 from molbuilder.scheduler import Scheduler
 from molbuilder.scheduler.kinds import kind
@@ -60,13 +63,47 @@ def a_gpu_tool(tmp_path, monkeypatch, body: str):
     return tool
 
 
+def path_without(*programs, path=None) -> str:
+    """``path`` -- this process's ``PATH`` unless given -- without every
+    folder of it that holds one of ``programs``: as a machine that has none
+    of them finds them."""
+    import os
+    return os.pathsep.join(
+        d for d in (os.environ["PATH"] if path is None else path).split(
+            os.pathsep)
+        if d and not any(os.path.exists(os.path.join(d, p))
+                         for p in programs))
+
+
 def no_gpu_tool(monkeypatch) -> None:
-    """No ``nvidia-smi`` on this test's PATH -- every folder of it that holds
-    one taken off, as a CPU-only box has none -- and the sampler asked anew
+    """No ``nvidia-smi`` on this test's PATH (:func:`path_without`), as a
+    CPU-only box has none, and the sampler asked anew
     (:func:`gpu_reading_asked_anew`): the load monitor's real sampler looks
     for the tool and finds none, as it does there."""
-    import os
-    monkeypatch.setenv("PATH", os.pathsep.join(
-        d for d in os.environ["PATH"].split(os.pathsep)
-        if d and not os.path.exists(os.path.join(d, "nvidia-smi"))))
+    monkeypatch.setenv("PATH", path_without("nvidia-smi"))
     gpu_reading_asked_anew(monkeypatch)
+
+
+#: WHERE A TEST'S CONDA ENVS LIVE: the suite's sandbox home as the process
+#: set it, read as this module loads -- inside the sandbox (`testing.md`
+#: § 2b), and kept when a test moves ``HOME`` after.  An install makes its
+#: temp and cache folders under an env's prefix (`builds.env_for_step`), so a
+#: prefix a test names is a folder a test may write -- never a path at the
+#: machine's root.
+ENVS = Path.home() / "envs"
+
+
+def snapshot(*names, envs=None, manager="/usr/bin/conda",
+             manager_source=None, config=None):
+    """THE MACHINE'S CAPABILITY SNAPSHOT a test hands the product, as
+    `diagnostics.detect` builds one: its conda envs ``{name: prefix}`` --
+    each of ``names`` in :data:`ENVS`, and ``envs`` as given -- its
+    env manager ``manager`` (``None``: none usable, ``manager_source``
+    saying why) and its configuration ``config``.  Bound with
+    `diagnostics.set_capabilities`."""
+    from molbuilder.diagnostics import Capabilities
+    return Capabilities(
+        runtime_config=dict(config or {}), conda_binary=manager,
+        conda_binary_source=manager_source,
+        conda_envs={**{name: str(ENVS / name) for name in names},
+                    **dict(envs or {})})

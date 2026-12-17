@@ -34,7 +34,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from _road import PSML_DIR
+from support.real_engine import PSML_DIR
 from molbuilder.pseudos import ERROR_STATUSES, check_coverage, parse_psml_header
 from molbuilder.structure import Structure
 from molbuilder.validation.siesta import _declared_cutoff_ry

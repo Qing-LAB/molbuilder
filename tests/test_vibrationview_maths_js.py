@@ -14,12 +14,9 @@ Two things about the shape of this file are the point rather than an accident:
     seam anything can reach (§ 4).  A node-level test importing an internal file
     is not that seam: it is a build-time path, not a runtime discovery.
 """
-from pathlib import Path
 
-from _node_esm import run_node
+from support.node_esm import STATIC, run_node
 
-ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "molbuilder/web/static"
 
 IMPORT = (
     'const M = await import("/static/lib/vibrationview/_maths.js");\n'
@@ -244,11 +241,12 @@ def test_a_rate_out_of_range_is_brought_into_it():
     ``test_vibrationview_mount_js.py``.  Junk values are the door's business too:
     this function is handed real numbers, and giving it a second opinion about
     defaults is what put four of them in two files.
+
+    The band is the contract's (§ 10.1): "5 to 120 frames a second, 15 to
+    1200 frames a cycle".
     """
     out = _run("""
         console.log(JSON.stringify({
-            MIN: M.FRAMES_PER_CYCLE_MIN,
-            MAX: M.FRAMES_PER_CYCLE_MAX,
             tooFew:   M.rate(2, 1.0).framesPerCycle,        // 2 -> floor
             tooMany:  M.rate(1000, 100).framesPerCycle,     // -> ceiling
             // a low rate is fine when the cycle is long: 5 fps x 4 s = 20 frames
@@ -259,11 +257,11 @@ def test_a_rate_out_of_range_is_brought_into_it():
             negative:  M.rate(30, -2).framesPerCycle,
         }));
     """)
-    assert out["tooFew"] == out["MIN"]
-    assert out["tooMany"] == out["MAX"]
+    assert out["tooFew"] == 15
+    assert out["tooMany"] == 1200
     assert out["slowButSmooth"] == 20
-    assert out["zeroCycle"] == out["MIN"]
-    assert out["negative"] == out["MIN"]
+    assert out["zeroCycle"] == 15
+    assert out["negative"] == 15
 
 
 def test_the_cycle_length_reported_is_the_one_that_happened():

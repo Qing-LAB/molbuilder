@@ -495,6 +495,10 @@ compositeCanvas()                    the molecule and its caption, on one surfac
 dispose()
 ```
 
+…and one door beside the window, `fail(hostEl, message)`: a box whose viewer
+could not be built shows why, in that sentence, marked failed by the
+package's own two class names — the one place they are written.
+
 It answers **no** question about the structure, the frame, or the camera. What
 "held still" *looks like* is decided here and nowhere else — the layer above says
 *which atoms are held still*, never what colour they should be. A colour riding on
@@ -1073,9 +1077,11 @@ inside JavaScript, so the repository's existing CSS audits still read it.
 **And the mount waits for it.** A `<link>` loads asynchronously, so the tokens it
 declares are not readable the instant it is appended — and the drawing surface
 reads two of them, because a WebGL clear colour cannot be styled and has to be
-handed over as a value. Appending and carrying on would give every first mount the
-fallback instead of the token — invisibly, for as long as the two agree.
-`mount` is asynchronous already (§ 8), so waiting costs a caller nothing.
+handed over as a value. Appending and carrying on would give every first mount no
+token at all — the drawing library's own ground, the held-still atoms in their
+own colours. No value is written a second time in the code to stand in for one:
+a sheet that never answers leaves those to the library. `mount` is asynchronous
+already (§ 8), so waiting costs a caller nothing.
 
 **What the host decides is the box**: how big it is and where it sits. Everything
 inside it is the module's. A host stylesheet that knew how the canvas positions

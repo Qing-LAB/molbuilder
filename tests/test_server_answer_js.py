@@ -7,7 +7,7 @@ data, an error page called a network error, a cancelled question said as a
 failure, a person signed out never told.
 
 EVERY ANSWER IS REAL (`process/testing.md` § 3b): the app's own routes
-(`_node_esm.served`) -- a yes, a refusal in its words and one under a yes
+(`support.node_esm.served`) -- a yes, a refusal in its words and one under a yes
 status, its own error page, a page where data was asked, a part of a page, a
 file; the same app with its rate limit on, refusing with no words; with
 sign-in on, for a person signed out; a port nothing listens on, for no
@@ -17,14 +17,12 @@ was measured, and the app gives it.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from conftest import _NOWHERE
-from tests._node_esm import run_node, served
+from support.node_esm import LIB, run_node, served
 
-LIB = Path(__file__).resolve().parents[1] / "molbuilder/web/static/lib"
 MODULE = LIB / "server.js"
 #: The page's notification bar, which a person signed out is told in.
 BAR = LIB / "app-notifications.js"

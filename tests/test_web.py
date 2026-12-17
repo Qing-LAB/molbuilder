@@ -8,12 +8,10 @@ files.
 
 from __future__ import annotations
 
-import sys as _sys, pathlib as _pl
-_sys.path.insert(0, str(_pl.Path(__file__).resolve().parent))
-from support.envelope import (from_xyz as _env,
-                             from_xyz_with_periodicity as _env_per)
-
 import pytest
+
+from support.envelope import (from_xyz as _env,
+                              from_xyz_with_periodicity as _env_per)
 
 
 def test_build_dna_response_includes_backend_used(web_client):
@@ -350,10 +348,12 @@ def test_modify_delete_drops_listed_indices(web_client):
 
 
 #: The structure answer's keys (`web/web-api.md` § 1): the structure once,
-#: what the server works out about it, the kind table's labels -- and
-#: `notices` beside them when there are any.
+#: what the server works out about it (its box resolved, its atom order in
+#: words, the keys of its metadata that make its box), the tables a viewer
+#: offers beside it (the labels, the contact distances) -- and `notices`
+#: beside them when there are any.
 _STRUCTURE_ANSWER = {"ok", "structure", "resolved_box", "atom_order_said",
-                     "labels"}
+                     "box_fields", "labels", "contact_distances"}
 
 
 @pytest.mark.parametrize("route,body,call_fact,n_atoms", [
@@ -373,8 +373,9 @@ def test_every_structure_answer_carries_the_structure_once(
         web_client, route, body, call_fact, n_atoms):
     """The load, a build, an edit and the cell door answer ONE shape
     (`web/web-api.md` § 1, *one shape, sent once*): exactly the structure's
-    own dict, the box the server resolved, the atom order in words and the
-    kind table's labels, with notices when there are any and the call's own
+    own dict, the box the server resolved, the atom order in words, the box
+    keys, the labels and the contact distances, with notices when there are
+    any and the call's own
     fact (the load's `n_frames`, a build's `backend_used`) -- and the dict
     reads back as a Structure of the atoms the input gives.  THE SILENT
     FAILURE: a key beside the structure the contract does not list -- a

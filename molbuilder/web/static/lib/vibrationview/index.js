@@ -25,7 +25,7 @@
 "use strict";
 
 import { scatter, positionsAtFrame, rate, regrid } from "./_maths.js";
-import { create as createSurface } from "./_seal.js";
+import { create as createSurface, fail } from "./_seal.js";
 import { exportAnimation as runExport } from "./_export.js";
 
 const root = (typeof window !== "undefined") ? window : globalThis;
@@ -61,12 +61,7 @@ function warn(msg) {
  * setup worked. */
 function failed(hostEl, message) {
     warn(message);
-    try {
-        if (hostEl && hostEl.classList) {
-            hostEl.classList.add("vibview-window", "vibview-window--failed");
-        }
-        if (hostEl && "textContent" in hostEl) hostEl.textContent = message;
-    } catch (_) {}
+    fail(hostEl, message);
     return { ok: false, error: message, dispose: function () {} };
 }
 
@@ -434,7 +429,6 @@ export async function mount(hostEl, opts) {
             waiting = [];
             structure = null; disp = null;
             try { surface.dispose(); } catch (_) {}
-            try { if (hostEl.classList) hostEl.classList.remove("vibview-window"); } catch (_) {}
         },
     };
 }

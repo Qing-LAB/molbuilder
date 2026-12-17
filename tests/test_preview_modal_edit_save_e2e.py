@@ -20,15 +20,6 @@ pytestmark = pytest.mark.e2e
 from support.sidebar import WAIT_MS, replace_text, row, walk_to  # noqa: E402
 
 
-@pytest.fixture
-def flask_server(isolated_projects_root):
-    """A server for this test, on the test's own projects tree
-    (`support.live_server.serve`)."""
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _view(page, target_path):
     """``target_path`` opened in the preview modal as a person opens it: its
     row's menu, *View* (`projects.md` § 4), the sidebar walked to its folder
@@ -93,7 +84,7 @@ def _cm_set_value(page, text):
 
 
 def test_preview_modal_view_edit_save_round_trip(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """The canonical edit-save round trip (`projects.md` § 4, the preview
     pop-up): open modal → click Edit → modify → click Save → verify file
     on disk + status shows "Saved at ..." → close → reopen → verify new
@@ -107,7 +98,7 @@ def test_preview_modal_view_edit_save_round_trip(
     original = "first line\nsecond line\n"
     target.write_text(original)
 
-    _setup(page, flask_server, str(target))
+    _setup(page, app_per_test, str(target))
 
     # View mode: editor populated with the file content, Edit
     # enabled (file under cap), Save disabled (no edits).
@@ -152,7 +143,7 @@ def test_preview_modal_view_edit_save_round_trip(
 
 
 def test_preview_modal_save_handles_mtime_conflict(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """If the file changes on disk between Read and Save, the
     server returns 409 with a clear message; the modal surfaces
     that in the error slot instead of silently clobbering
@@ -163,7 +154,7 @@ def test_preview_modal_save_handles_mtime_conflict(
     target = proj / "conflict.txt"
     target.write_text("original\n")
 
-    _setup(page, flask_server, str(target))
+    _setup(page, app_per_test, str(target))
     _shows(page, "original\n")
     page.locator("#ps-preview-edit-btn").click()
     _cm_set_value(page, "edited in browser\n")
@@ -196,7 +187,7 @@ def test_preview_modal_save_handles_mtime_conflict(
 
 
 def test_preview_modal_disables_edit_for_large_files(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """`projects.md` § 4: files up to 1 MB are editable, larger ones open
     view-only, and very large ones are paged in as you scroll.  In
     `preview.js`: past `VIEW_ONLY_BYTES` (1 MB) Edit is disabled and the
@@ -224,7 +215,7 @@ def test_preview_modal_disables_edit_for_large_files(
     asked = []
     page.on("request", lambda r: asked.append(r.url)
             if "/api/files/read" in r.url else None)
-    _setup(page, flask_server, str(big))
+    _setup(page, app_per_test, str(big))
 
     # Edit button must be DISABLED — file is past the cap.
     page.wait_for_function(
@@ -255,18 +246,20 @@ def test_preview_modal_disables_edit_for_large_files(
     assert not [u for u in asked if "/api/files/read?" in u], (
         f"a file past the one-read ceiling was read whole: {asked}")
 
-    # Read-only: typing into it changes nothing it shows.
-    first = page.locator(_LINES).first.inner_text()
+    # Read-only: a key typed into it shows nowhere -- what it shows is the
+    # file's alone.  (The file is one line, so each window paged in while
+    # the key is typed lengthens that line: the file's text, never the key.)
     page.locator("#ps-preview-modal .CodeMirror").click()
     page.keyboard.type("Z")
-    assert page.locator(_LINES).first.inner_text() == first, (
+    shown = page.locator(_LINES).first.inner_text()
+    assert set(shown) == {"A"}, (
         "a file above the edit cap took an edit -- there is no save path "
         "for a page replaced at its offset")
     assert page.locator("#ps-preview-save-btn").is_disabled()
 
 
 def test_a_file_that_is_not_text_says_so_in_the_status(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """`web-api.md`, the files row: a `read` refused because the file is
     not text carries `binary: true`, and the preview says *Binary content*
     from that flag, never from the refusal's words.  A guard: the notice
@@ -275,14 +268,14 @@ def test_a_file_that_is_not_text_says_so_in_the_status(
     proj.mkdir()
     bad = proj / "binary.dat"
     bad.write_bytes(b"\xff\xfe\xfd\xfc not valid utf-8")
-    _setup(page, flask_server, str(bad))
+    _setup(page, app_per_test, str(bad))
     page.wait_for_function(
         "() => document.getElementById('ps-preview-status').innerText"
         "      .includes('Binary content')", timeout=WAIT_MS)
 
 
 def test_preview_modal_close_prompts_when_dirty(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """Closing the modal with unsaved edits asks first -- the one confirm
     (`ui-contract.md` § 11), never the browser's own: Cancel keeps the
     editor open with the edit, the costly answer closes it unsaved."""
@@ -291,7 +284,7 @@ def test_preview_modal_close_prompts_when_dirty(
     target = proj / "to_close.txt"
     target.write_text("hello\n")
 
-    _setup(page, flask_server, str(target))
+    _setup(page, app_per_test, str(target))
     _shows(page, "hello\n")
     page.locator("#ps-preview-edit-btn").click()
     _cm_set_value(page, "unsaved edit\n")
@@ -364,7 +357,7 @@ _NOT_DRAWN = {"tool.js": {"cm-property"}}
 
 
 def test_the_editor_searches_jumps_and_highlights_what_it_says(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """The editor's files are vendored -- served by molbuilder itself, no
     CDN (`static/vendor/README.md`) -- and one the bundle lacks fails in
     silence: its script 404s, its command or mode never registers, and the
@@ -396,7 +389,7 @@ def test_the_editor_searches_jumps_and_highlights_what_it_says(
     dialog = "#ps-preview-modal .CodeMirror-dialog"
 
     first, first_text, _ = _HIGHLIGHTED[0]
-    _setup(page, flask_server, str(proj / first))
+    _setup(page, app_per_test, str(proj / first))
     _shows(page, first_text)
     page.locator("#ps-preview-modal .CodeMirror").click()
     page.keyboard.press("Control+f")

@@ -8,29 +8,27 @@ a fact about one machine, and a description travels.
 
 So the card offers two checkboxes and a number, and the file it writes
 carries exactly that.  These tests drive the REAL functions out of
-``task-setup/viewer.js`` under node (`_node_esm.lifted`,
-`_node_esm.run_node`): the controller cannot be imported without a DOM, so a
+``task-setup/viewer.js`` under node (`support.node_esm.lifted`,
+`support.node_esm.run_node`): the controller cannot be imported without a DOM, so a
 test that does not run the source can only check that names exist — and a
 stub returning the wrong thing passes that.  The document each card writes
 into is a calculation's, as `molbuilder describe` wrote it; the card is
 painted as the page paints it, from what the app's own routes answer its
-requests (`_node_esm.served`) -- the channels set up on this machine among
+requests (`support.node_esm.served`) -- the channels set up on this machine among
 them -- and then set as a person sets it.
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import lifted, run_node, served
+from support.node_esm import LIB, STATIC, lifted, run_node, served
 
 
-ROOT = Path(__file__).resolve().parents[1]
-VIEWER = ROOT / "molbuilder/web/static/task-setup/viewer.js"
-PAGE_BUSY = ROOT / "molbuilder/web/static/lib/page-busy.js"
-SERVER = ROOT / "molbuilder/web/static/lib/server.js"
+VIEWER = STATIC / "task-setup" / "viewer.js"
+PAGE_BUSY = LIB / "page-busy.js"
+SERVER = LIB / "server.js"
 
 
 #: THE PAGE'S FENCE, imported as the viewer imports it: in node it holds its
@@ -222,8 +220,8 @@ def channels():
     /api/notify/channels/<name>` as the This machine tab saves them: their
     names, in the order `/api/notify/channels` answers them -- the order the
     card paints its ticks in."""
-    from molbuilder.web.app import create_app
-    web = create_app(config={}).test_client()
+    from support import road
+    web = road.served()
     for name, spec in _SET_UP.items():
         r = web.put(f"/api/notify/channels/{name}", json=spec)
         assert r.status_code == 200, r.get_json()

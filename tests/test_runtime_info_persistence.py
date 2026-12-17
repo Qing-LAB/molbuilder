@@ -32,25 +32,17 @@ import numpy as np
 from molbuilder.runtime_info import RUNTIME_INFO_KEYS
 from molbuilder.pyscf.input import CREATED_BY
 from molbuilder.trajectory_log.emitter import MolwatchEmitter
+from support.pyscf_mol import PySCFMolecule
+
+#: The molecule the writer is handed: two atoms.
+_TWO_ATOMS = PySCFMolecule(["O", "O"], np.zeros((2, 3)))
 
 
-class _Mol:
-    """Minimal mol stand-in -- the emitter only needs these three."""
-    natm = 2
-
-    def atom_coords(self, unit="Ang"):
-        return np.zeros((2, 3))
-
-    def atom_symbol(self, i):
-        return "O"
-
-
-def _header_keys(path):
-    return [
-        line.split(":", 1)[0].replace("# runtime.", "").strip()
-        for line in path.read_text().splitlines()
-        if line.startswith("# runtime.")
-    ]
+def _runtime_read(path):
+    """The log's runtime facts as the registered reader reads them
+    (`molbuilder.parse`, `molwatch_grammar.parse_runtime_line`)."""
+    from molbuilder.parse import parse
+    return parse(str(path)).runtime_info
 
 
 def test_every_canonical_key_survives_to_disk(tmp_path):
@@ -59,18 +51,18 @@ def test_every_canonical_key_survives_to_disk(tmp_path):
     ``max_memory_mb``."""
     log = tmp_path / "j.molwatch.log"
     ri = {k: "X" for k in RUNTIME_INFO_KEYS}
-    MolwatchEmitter(str(log), "j", _Mol(), engine="pyscf",
+    MolwatchEmitter(str(log), "j", _TWO_ATOMS, engine="pyscf",
                     generator=CREATED_BY, runtime_info=ri)
-    assert set(_header_keys(log)) >= set(RUNTIME_INFO_KEYS)
+    assert set(_runtime_read(log)) >= set(RUNTIME_INFO_KEYS)
 
 
 def test_max_memory_mb_specifically(tmp_path):
     """The key the old whitelist actually lost.  Named on its own so a
     regression reads as itself rather than as a set-difference."""
     log = tmp_path / "j.molwatch.log"
-    MolwatchEmitter(str(log), "j", _Mol(), engine="pyscf",
+    MolwatchEmitter(str(log), "j", _TWO_ATOMS, engine="pyscf",
                     generator=CREATED_BY, runtime_info={"max_memory_mb": 4000})
-    assert "# runtime.max_memory_mb: 4000" in log.read_text()
+    assert _runtime_read(log)["max_memory_mb"] == 4000
 
 
 def test_a_key_the_writer_has_never_heard_of_is_still_written(tmp_path):
@@ -82,19 +74,17 @@ def test_a_key_the_writer_has_never_heard_of_is_still_written(tmp_path):
     happens to contain every key that exists today.
     """
     log = tmp_path / "j.molwatch.log"
-    MolwatchEmitter(str(log), "j", _Mol(), engine="pyscf",
+    MolwatchEmitter(str(log), "j", _TWO_ATOMS, engine="pyscf",
                     generator=CREATED_BY,
                     runtime_info={"a_fact_invented_by_this_test": 42})
-    assert "# runtime.a_fact_invented_by_this_test: 42" in log.read_text()
+    assert _runtime_read(log)["a_fact_invented_by_this_test"] == 42
 
 
 def test_values_with_newlines_cannot_break_the_line_parse(tmp_path):
     """Dropping the whitelist widened what can reach this loop, so the
     newline-stripping it always did now matters more."""
     log = tmp_path / "j.molwatch.log"
-    MolwatchEmitter(str(log), "j", _Mol(), engine="pyscf",
+    MolwatchEmitter(str(log), "j", _TWO_ATOMS, engine="pyscf",
                     generator=CREATED_BY,
                     runtime_info={"gpu_name": "line1\nline2\rline3"})
-    text = log.read_text()
-    assert "# runtime.gpu_name: line1 line2 line3" in text
-    assert len(_header_keys(log)) == 1
+    assert _runtime_read(log)["gpu_name"] == "line1 line2 line3"

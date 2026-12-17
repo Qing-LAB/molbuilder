@@ -25,10 +25,9 @@ from __future__ import annotations
 
 
 import pytest
-from click.testing import CliRunner
 
-from molbuilder.jobset._cli import jobset_group
 from support.machines import SLURM
+from support.road import jobset
 
 
 @pytest.fixture
@@ -64,15 +63,11 @@ def _write_record(home, name, *, valid=True, domains=()):
     return p
 
 
-def _run(args):
-    return CliRunner().invoke(jobset_group, args)
-
-
 class TestTheListingAnswersTheCopyQuestion:
 
     def test_a_copied_record_is_listed_by_its_filename(self, home):
         _write_record(home, "sol")
-        r = _run(["machines"])
+        r = jobset("machines")
         assert r.exit_code == 0, r.output
         assert "sol" in r.output
         # ...and the path is shown, because that path IS the copy destination
@@ -83,25 +78,25 @@ class TestTheListingAnswersTheCopyQuestion:
         """Not hidden.  The user wrote it; hiding it leaves them waiting for
         something that cannot happen."""
         _write_record(home, "broken", valid=False)
-        r = _run(["machines"])
+        r = jobset("machines")
         assert r.exit_code == 0, r.output
         assert "broken" in r.output
         assert "cannot be read" in r.output
         assert "probe --write --name broken" in r.output
 
     def test_this_machine_is_offered_too(self, home):
-        r = _run(["machines"])
+        r = jobset("machines")
         assert "(this machine)" in r.output
 
     def test_with_no_targets_it_teaches_the_whole_workflow(self, home):
         """The empty state is where a user most needs the instructions."""
-        r = _run(["machines"])
+        r = jobset("machines")
         assert "probe --write --name" in r.output
         assert "environments" in r.output      # where to copy it TO
 
     def test_the_local_remedy_does_not_invent_a_name(self, home):
         """This machine's record is written by a bare `probe --write`."""
-        r = _run(["machines"])
+        r = jobset("machines")
         assert "--name (this machine)" not in r.output
 
 
@@ -115,10 +110,9 @@ class TestTheTerminalAndTheBrowserCannotDisagree:
         """
         _write_record(home, "sol")
         from molbuilder.scheduler import known_machines, choice_required
-        from molbuilder.web.app import create_app
+        from support import road
 
-        served = create_app(config={}).test_client() \
-            .get("/api/task-setup/machines").get_json()
+        served = road.served().get("/api/task-setup/machines").get_json()
         direct = known_machines()
         assert [m["name"] for m in served["machines"]] == \
                [m["name"] for m in direct]
@@ -202,4 +196,4 @@ class TestTheTerminalAndTheBrowserCannotDisagree:
         assert choice_required() is False
         _write_record(home, "sol")
         assert choice_required() is True
-        assert "--target" in _run(["machines"]).output
+        assert "--target" in jobset("machines").output

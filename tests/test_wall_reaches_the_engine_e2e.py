@@ -19,7 +19,7 @@ import os
 import re
 
 from support.real_runs import h2_optimization, makes_a_real_run, on_the_road
-from support.road import group_words, jobset
+from support.road import jobset, prep_groups
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
@@ -39,9 +39,7 @@ def walled(tmp_path_factory):
         bundle = h2_optimization(tree, "P/optimization/H2wall",
                                  execution={"mpi_np": 1, "omp_threads": 1,
                                             "time": "00:00:20"})
-        r = jobset("prep", "task", *group_words(bundle, "coarse"),
-                   "--bundle", bundle, "--target", "this")
-        assert r.exit_code == 0, r.output
+        prep_groups(bundle, stages=("coarse",))
         launched = jobset("launch", "task", "--stage", "coarse", "--bundle",
                           bundle, "--mode", "direct", "--foreground", "--yes")
         ran_in = latest_attempt(stage_home(bundle, task_of(bundle),

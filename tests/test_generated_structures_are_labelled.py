@@ -16,19 +16,13 @@ from __future__ import annotations
 import pytest
 
 
-@pytest.fixture()
-def client():
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client()
-
-
 @pytest.mark.parametrize("kind,text", [
     ("peptide", "AG"),
     ("smiles",  "CCO"),
     ("dna",     "ATCG"),
 ])
-def test_the_generator_signs_its_work(client, kind, text):
-    r = client.post("/api/build/molecule", json={"kind": kind, "input": text})
+def test_the_generator_signs_its_work(web_client, kind, text):
+    r = web_client.post("/api/build/molecule", json={"kind": kind, "input": text})
     assert r.status_code == 200
     body = r.get_json()
     assert body["ok"], body

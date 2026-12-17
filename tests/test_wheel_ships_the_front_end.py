@@ -105,10 +105,10 @@ def test_every_asset_a_served_page_names_answers(isolated_projects_root,
 
     MUTATIONS THIS MUST FAIL AGAINST: a stylesheet a page links, gone; a
     script a page names that git does not track; a script from a CDN."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.pages import every_served_page
     _, shipped, _ = wheel
-    web = create_app(config={"rate_limit": {"enabled": False}}).test_client()
+    web = served()
     named, elsewhere = {}, {}
     for key, html in every_served_page().items():
         page = key.split()[0]                     # "<path> (signed in)"

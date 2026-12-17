@@ -36,6 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 from ..errors import ParseError
+from ...wrapper_log import NODE_KEYS
 
 #: THE RUN'S OWN LENGTH in its record (`model/parse.md` § 5d.2): its
 #: engine's wall, launch to exit -- the field the wrapper's contributor
@@ -254,6 +255,11 @@ def _ending(f: RunFiles) -> Dict[str, Any]:
         # does not speak for its NEGF loop, so there is no one flag to give.
         if end.phases:
             verdict["converged"] = dict(end.phases)
+            # ...each phase in its words (`RunEnding.phase_words`), which
+            # a page names a phase by -- its converged line, its per-phase
+            # figures.
+            if end.phase_words:
+                verdict["phase_words"] = dict(end.phase_words)
         verdict.update(_forces_of(end))
     return {"verdict": verdict}
 
@@ -273,14 +279,23 @@ def _forces_of(end) -> Dict[str, Any]:
             out["max_force_held_ev_ang"] = end.max_force_all
     if end.stress_voigt_kbar:
         out["stress_voigt_kbar"] = list(end.stress_voigt_kbar)
+        # THE STRESS IN THE (x, y) PLANE -- a transport run's electrode
+        # plane -- its components named by the tensor's one order
+        # (`siesta_grammar.VOIGT`, the order SIESTA prints): those with
+        # no z, ``[[name, kbar], ...]`` IN THAT ORDER.  A list, because an
+        # order is part of the fact and a JSON object's keys keep none on
+        # the wire.
+        from ..engines.siesta_grammar import VOIGT
+        out["stress_in_plane_kbar"] = [
+            [name, value] for name, value in zip(VOIGT, end.stress_voigt_kbar)
+            if "z" not in name]
     return out
 
 
 #: THE KEYS THE RECORD TAKES from the session log (``wrapper-log``), the
 #: host's and the launch's, and from the launch record (``run-json``) -- one
 #: list each, read by its row's reader and declared by its row (§ 5d.1b).
-_HOST_KEYS = ("hostname", "user", "cwd", "conda_env", "python",
-              "node_phys_cores", "node_sockets", "node_cores_per_socket")
+_HOST_KEYS = ("hostname", "user", "cwd", "conda_env", "python") + NODE_KEYS
 _SESSION_LAUNCH_KEYS = ("ranks_asked", "threads")
 _LAUNCH_KEYS = ("mode", "command", "job_id", "launched_at", "placed_on",
                 "sequence")
@@ -310,6 +325,7 @@ def _instruments(f: RunFiles) -> Dict[str, Any]:
     """What the wrapper measured (§ 5c): seconds per iteration by phase, the
     utilisation and memory through the one door, the node."""
     from ..instruments import metrics_of, utilisation
+    from ..instruments.utilisation import memory_words
     mon = metrics_of(f.monitor_log)
     util = utilisation(mon, metrics_of(f.util_csv)) if f.util_csv else {}
     comp: Dict[str, Any] = {}
@@ -324,10 +340,20 @@ def _instruments(f: RunFiles) -> Dict[str, Any]:
               if util.get(k) is not None}
     memory.update({k: mon[k] for k in ("mem_basis", "mem_limit_gb")
                    if k in mon})
+    # EACH MEMORY FIGURE IN WORDS beside it, ``<field>_words``
+    # (`instruments.utilisation.memory_words`).
+    for key in ("mem_peak_gb", "mem_limit_gb"):
+        if memory.get(key) is not None:
+            memory[key + "_words"] = memory_words(memory[key])
     if memory:
         comp["memory"] = memory
     if mon.get("machine"):
-        comp["host"] = {"machine": mon["machine"]}
+        machine = dict(mon["machine"])
+        from ...units import finite_number_in_text
+        node_gb = finite_number_in_text(machine.get("mem_gb"))
+        if node_gb is not None:
+            machine["mem_gb_words"] = memory_words(node_gb)
+        comp["host"] = {"machine": machine}
     return {"computation": comp} if comp else {}
 
 
@@ -487,9 +513,11 @@ _TIMING = tuple(f"computation.time.{k}" for k in ("s_per_iter",
 _EVERY_RUN: Tuple[Contributor, ...] = (
     Contributor("ending", ("verdict.ended", "verdict.state",
                            "verdict.detail", "verdict.converged",
+                           "verdict.phase_words",
                            "verdict.max_force_free_ev_ang",
                            "verdict.max_force_held_ev_ang",
                            "verdict.stress_voigt_kbar",
+                           "verdict.stress_in_plane_kbar",
                            "verdict.forces_not_computed"),
                 None, _ending),
     Contributor("wrapper-log",

@@ -271,5 +271,4 @@ markers      = [
     "slow: tests that take > 1s (`make test` skips them)",
     "engine: starts a real SIESTA / TranSIESTA / PySCF process; runs one at a time; set at collection on a test asking for a fixture declared by support.real_runs.makes_a_real_run, by hand only where a test's own body starts the engine (docs/process/testing.md § 6.1a)",
     "needs(*needs): what a test's own body needs of the machine beyond the host env -- an env, the env manager, a GPU (support.tooling.needs); skipped where one is unmet (docs/process/testing.md § 3)",
-    "capture_on_fail: dump browser state + console to test-artifacts/ on failure (flagged intermittents)",
 ]

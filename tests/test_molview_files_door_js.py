@@ -1,7 +1,7 @@
 """The MolView files door (projects.md § 5; molview.md § 11.3-§ 11.4) — run.
 
 The DOWNLOAD half executes here under Node against a minimal DOM, its
-request answered by the app's own export route (`_node_esm.served`): the
+request answered by the app's own export route (`support.node_esm.served`): the
 claim that matters is BOTH FILES — the `.xyz` and the `.molstruct.json` —
 reach the browser, because one without the other is a structure whose
 labels were quietly dropped (§ 11.3), and 'the download does nothing' was
@@ -18,13 +18,11 @@ two, `test_molbuilder_e2e.py`'s save to the project.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from support import molview_page
-from tests._node_esm import run_node, served
+from support.node_esm import LIB, run_node, served
 
-ROOT = Path(__file__).resolve().parents[1]
-DOOR = ROOT / "molbuilder/web/static/lib/projects/molview-doors.js"
+DOOR = LIB / "projects" / "molview-doors.js"
 
 _DOM = r"""
 globalThis.__downloads = [];
@@ -141,7 +139,7 @@ def test_the_gates_verdicts_ride_the_doors_result(app_at):
     assert out["r"]["notices"] == said
 
 
-DIALOGS = ROOT / "molbuilder/web/static/lib/projects/dialogs.js"
+DIALOGS = LIB / "projects" / "dialogs.js"
 
 
 def test_a_name_typed_with_its_extension_is_saved_as_typed():

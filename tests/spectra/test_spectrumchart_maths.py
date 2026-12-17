@@ -8,16 +8,12 @@ values in and values out and no DOM, which is why it is built and tested first
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-MATHS = (
-    Path(__file__).resolve().parents[2]
-    / "molbuilder" / "web" / "static" / "lib" / "spectrumchart" / "_maths.js"
-)
+MATHS = LIB / "spectrumchart" / "_maths.js"
 
 
 def call(expr: str, *, modes=None, freqs=None, broadening=None):
@@ -42,14 +38,17 @@ def band(broadening):
 
 
 def curve(modes, broadening):
-    return call("M.envelope(modes, w)", modes=modes, broadening=broadening)
+    """The envelope of one lane's heights, `heightOf` the lane's value as the
+    handle hands it (§ 6.1: a mode's heights are one per channel)."""
+    return call("M.envelope(modes, w, (m) => m.values.lane)", modes=modes,
+                broadening=broadening)
 
 
 def mode(index, freq, activity=None, imaginary=False):
-    m = {"index": index, "freq": freq, "imaginary": imaginary}
-    if activity is not None:
-        m["activity"] = activity
-    return m
+    """A mode record as the handle keeps it (§ 6.1), its one lane's value
+    ``activity`` -- none for a mode not computed in it."""
+    return {"index": index, "freq": freq, "imaginary": imaginary,
+            "values": {"lane": activity}}
 
 
 # --- § 6.3  the bands -------------------------------------------------------

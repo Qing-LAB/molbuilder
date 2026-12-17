@@ -7,16 +7,15 @@ imported by name, as a page's module script imports it.
 """
 from __future__ import annotations
 
+import base64
+import io
+import json
+import struct
+import zipfile
+
 import pytest
 
 pytestmark = pytest.mark.e2e
-
-
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
 
 
 #: A structure and one of its modes, as a tab hands them over (§ 6.1).
@@ -36,7 +35,7 @@ def _open(page, base):
 
 
 def test_opening_and_closing_a_viewer_again_and_again_leaves_what_once_left(
-        page, flask_server):
+        page, app_at):
     """§ 8, § 9.3a: a viewer opened, given a structure and a mode, played and
     closed, five times, leaves on the page what doing it once left -- the
     listeners on the window, the document or an element still on the page,
@@ -53,7 +52,7 @@ def test_opening_and_closing_a_viewer_again_and_again_leaves_what_once_left(
 
     MUTATION THIS MUST FAIL AGAINST: a window made for every mount."""
     from support.leftovers import what_grew
-    _open(page, flask_server)
+    _open(page, app_at)
     grew = what_grew(page, lambda: page.evaluate("""async (c) => {
         const { mount } = await import("/static/lib/vibrationview/index.js");
         const host = document.createElement("div");
@@ -73,7 +72,7 @@ def test_opening_and_closing_a_viewer_again_and_again_leaves_what_once_left(
         "once:\n  " + "\n  ".join(grew))
 
 
-def test_a_viewer_on_a_kept_window_draws_as_a_new_one(page, flask_server):
+def test_a_viewer_on_a_kept_window_draws_as_a_new_one(page, app_at):
     """§ 9.3a: a window taken is a new one.  Viewer A, on a white ground, is
     given a structure and a mode, turned with the mouse -- its picture
     asserted turned -- and closed in the
@@ -88,7 +87,7 @@ def test_a_viewer_on_a_kept_window_draws_as_a_new_one(page, flask_server):
 
     MUTATIONS THIS MUST FAIL AGAINST: the camera kept; the window not
     cleared; the ground not the new host's."""
-    _open(page, flask_server)
+    _open(page, app_at)
     box = page.evaluate("""async (c) => {
         const { mount } = await import("/static/lib/vibrationview/index.js");
         const host = document.createElement("div");
@@ -167,7 +166,7 @@ _EXPORT_SIZES = ((400, 300), (800, 600), (640, 640))
 
 @pytest.mark.parametrize("width,height", _EXPORT_SIZES,
                          ids=[f"{w}x{h}" for w, h in _EXPORT_SIZES])
-def test_an_export_is_the_size_asked(page, flask_server, width, height):
+def test_an_export_is_the_size_asked(page, app_at, width, height):
     """§ 12 (`exportAnimation`): `width` and `height` are the picture's,
     "independent of the on-screen box" -- every frame of a PNG export is the
     size asked, the manifest says so, and the window is put back.
@@ -176,7 +175,7 @@ def test_an_export_is_the_size_asked(page, flask_server, width, height):
     canvas to the size asked and then asked the library to resize, which
     reads the on-screen box again -- every export came out the window's
     size, whatever was asked."""
-    _open(page, flask_server)
+    _open(page, app_at)
     out = page.evaluate("""async (c) => {
         const { mount } = await import("/static/lib/vibrationview/index.js");
         const host = document.createElement("div");
@@ -188,29 +187,25 @@ def test_an_export_is_the_size_asked(page, flask_server, width, height):
         const before = host.querySelector("canvas").getBoundingClientRect();
         const got = await vib.exportAnimation({
             format: "png-zip", width: c.w, height: c.h, cycles: 1 });
-        const text = new TextDecoder("latin1").decode(
-            new Uint8Array(await got.blob.arrayBuffer()));
-        const at = text.indexOf('"width"');
-        const manifest = JSON.parse(text.slice(text.lastIndexOf("{", at),
-                                               text.indexOf("}", at) + 1));
-        // Every frame's own header: a PNG states its size in its IHDR.
+        // THE FILE WHOLE, for a real reader to open (below).
         const bytes = new Uint8Array(await got.blob.arrayBuffer());
-        const sizes = [];
-        for (let i = 0; i + 24 < bytes.length; i++) {
-            if (bytes[i] === 0x89 && bytes[i + 1] === 0x50 && bytes[i + 2] === 0x4E
-                    && bytes[i + 3] === 0x47 && bytes[i + 12] === 0x49
-                    && bytes[i + 13] === 0x48) {
-                const dv = new DataView(bytes.buffer, i + 16, 8);
-                sizes.push([dv.getUint32(0), dv.getUint32(4)]);
-            }
-        }
+        let binary = "";
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
         const after = host.querySelector("canvas").getBoundingClientRect();
         vib.dispose(); host.remove();
-        return { manifest: [manifest.width, manifest.height], sizes,
+        return { zip: btoa(binary),
                  meta: [got.meta.width, got.meta.height],
                  window: [Math.round(before.width), Math.round(before.height),
                           Math.round(after.width), Math.round(after.height)] };
     }""", {"water": WATER, "mode": MODE, "w": width, "h": height})
+    # THE ARCHIVE OPENED BY A REAL READER, every entry's checksum read: its
+    # manifest, and every frame's own size -- a PNG states it in its IHDR.
+    archive = zipfile.ZipFile(io.BytesIO(base64.b64decode(out["zip"])))
+    assert archive.testzip() is None, "an entry's checksum does not match"
+    manifest = json.loads(archive.read("manifest.json"))
+    out["manifest"] = [manifest["width"], manifest["height"]]
+    out["sizes"] = [list(struct.unpack(">II", archive.read(name)[16:24]))
+                    for name in archive.namelist() if name.endswith(".png")]
     assert out["manifest"] == [width, height], out
     assert out["meta"] == [width, height], (
         f"the export's description does not say its size: {out['meta']}")
@@ -220,7 +215,7 @@ def test_an_export_is_the_size_asked(page, flask_server, width, height):
         f"the window was not put back after the export: {out['window']}")
 
 
-def test_a_gif_on_a_transparent_ground_is_transparent(page, flask_server):
+def test_a_gif_on_a_transparent_ground_is_transparent(page, app_at):
     """§ 12.1: a GIF asked for on a transparent ground has one -- 1-bit, a
     pixel opaque or gone (its edges fringe, as the chapter says), never an
     opaque ground.  The file decoded by the browser itself: the corner, where
@@ -229,7 +224,7 @@ def test_a_gif_on_a_transparent_ground_is_transparent(page, flask_server):
     THE SILENT FAILURE (F10's reading, 2026-11-16): the encoder was never
     told which colour is transparent and painted each frame over black, so a
     "transparent" GIF came out on an opaque black ground."""
-    _open(page, flask_server)
+    _open(page, app_at)
     out = page.evaluate("""async (c) => {
         const { mount } = await import("/static/lib/vibrationview/index.js");
         const host = document.createElement("div");
@@ -257,7 +252,7 @@ def test_a_gif_on_a_transparent_ground_is_transparent(page, flask_server):
 
 
 def test_a_gifs_encoding_reports_progress_and_can_be_cancelled(page,
-                                                               flask_server):
+                                                               app_at):
     """§ 12.2: a GIF's progress covers its encoding -- the fraction reaches 1
     only when the last frame is encoded -- and a cancel while it encodes
     rejects, handing back no file and leaving the viewer free for the next
@@ -266,7 +261,7 @@ def test_a_gifs_encoding_reports_progress_and_can_be_cancelled(page,
     THE SILENT FAILURE (F10's reading, 2026-11-16): the fraction reached 1
     when the last frame was COPIED, the encoding after it reported nothing,
     and a cancel during it was ignored -- the file resolved anyway."""
-    _open(page, flask_server)
+    _open(page, app_at)
     out = page.evaluate("""async (c) => {
         const { mount } = await import("/static/lib/vibrationview/index.js");
         const host = document.createElement("div");

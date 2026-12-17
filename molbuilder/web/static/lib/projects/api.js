@@ -72,12 +72,13 @@ export async function apiRead(path, opts) {
 }
 
 /** Read a byte window from ``path`` at ``offset`` (default 0) with a
- *  cap of ``maxBytes`` (server default 256 KB; hard ceiling 16 MB).
- *  Negative ``offset`` reads from EOF (``offset = -N`` returns the
- *  last N bytes, clamped to file size).  Server contract:
- *  ``{ok, path, offset, length, file_size, mtime, text, eof}`` on
- *  success; ``{ok:false, error}`` on bounds / picker-root / non-UTF8
- *  failure.  Powers the paginated source inspector.  ``opts.signal``
+ *  cap of ``maxBytes`` (left out, the server's own window, which its
+ *  answer names, ``window_bytes``).  Negative ``offset`` reads from EOF
+ *  (``offset = -N`` returns the last N bytes, clamped to file size).
+ *  Server contract (`web-api.md`, `/api/files/read_range`): ``{ok, path,
+ *  offset, length, file_size, size_words, window_bytes, mtime, text,
+ *  eof}`` on success; ``{ok:false, error}`` on bounds / picker-root /
+ *  non-UTF8 failure.  Powers the paginated source inspector.  ``opts.signal``
  *  honoured for abort.
  */
 export async function apiReadRange(path, offset, maxBytes, opts) {

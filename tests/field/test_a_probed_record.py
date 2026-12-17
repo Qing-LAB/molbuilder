@@ -17,28 +17,25 @@ prints.  Run by the person, never in the basic suite:
 from __future__ import annotations
 
 import json
-import os
-from pathlib import Path
 
 import pytest
 
+from conftest import FIELD_RECORD
 from molbuilder.scheduler.fit import domain_ceiling_s
 from molbuilder.scheduler.record import read_environment
-
-RECORD = Path(os.environ.get("MOLBUILDER_FIELD_RECORD", "")).expanduser()
 
 
 @pytest.fixture(scope="module")
 def raw():
     """The record as the probe wrote it."""
-    return json.loads(RECORD.read_text(encoding="utf-8"))
+    return json.loads(FIELD_RECORD.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
 def env():
     """The record as every verb reads it -- the one reader."""
-    got = read_environment(RECORD)
-    assert got is not None, f"{RECORD} does not read as a machine record"
+    got = read_environment(FIELD_RECORD)
+    assert got is not None, f"{FIELD_RECORD} does not read as a machine record"
     return got
 
 

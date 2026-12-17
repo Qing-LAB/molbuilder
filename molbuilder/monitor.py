@@ -221,7 +221,8 @@ class JobStatus:
     #: (`run-reports.md` § 4.1a); ``None`` when no pass is underway.
     done_pct: Optional[float] = None
     eta_s: Optional[float] = None
-    #: At the end: each SCF phase's convergence, and the process's goodbye.
+    #: At the end: each SCF phase's convergence, keyed by the phase in its
+    #: words (`RunEnding.phase_words`), and the process's goodbye.
     converged: Dict[str, Optional[bool]] = field(default_factory=dict)
     #: At the end of a relaxation: whether its geometry converged, as the
     #: output states it (`_run_ending.RunEnding.relaxed`); ``None`` for a run
@@ -667,7 +668,10 @@ class WatchedRun:
         st.state, st.detail = rs.state, rs.detail
         ending = rs.endings.get(rs.active_source) if rs.active_source else None
         if ending is not None and ending.phases:
-            st.converged = dict(ending.phases)
+            # EACH PHASE IN ITS WORDS (`RunEnding.phase_words`), as every
+            # surface names it; one the run gives none for, as written.
+            st.converged = {ending.phase_words.get(ph, ph): ok
+                            for ph, ok in ending.phases.items()}
         if ending is not None:
             st.relaxed = ending.relaxed
         st.exit = rs.concluded

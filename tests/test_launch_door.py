@@ -24,16 +24,8 @@ import pytest
 from molbuilder.calculation import open as open_calculation
 
 from support.road import (a_machine_with_queues, calls_made, described,
-                          group_words, jobset, read_request, road_tree,
-                          stage_file)
-
-
-def _queues():
-    from molbuilder.scheduler import Domain
-    return [Domain(name="debug", partition="htc", qos="debug",
-                   max_time="0-00:15:00"),
-            Domain(name="htc", partition="htc", qos="public",
-                   max_time="0-04:00:00")]
+                          jobset, prep_groups, read_request, road_tree,
+                          stage_file, two_queues)
 
 
 @pytest.fixture
@@ -46,17 +38,9 @@ def cluster(tmp_path, monkeypatch):
     does, or prep refuses (`architecture.md` § 5.2); its QUEUE each prep
     names for its own stage (`--domain`), which is what this file is
     about."""
-    calls = a_machine_with_queues(tmp_path, monkeypatch, _queues())
+    calls = a_machine_with_queues(tmp_path, monkeypatch, two_queues())
     return described(road_tree(tmp_path, monkeypatch),
                      allocation={"time": "0-01:00:00", "mem": "8G"}), calls
-
-
-def _prep(bundle, stage="coarse", *more):
-    r = jobset("prep", "task", *group_words(bundle, stage), "--bundle", bundle,
-               "--target", "this",
-               *more)
-    assert r.exit_code == 0, r.output
-    return r
 
 
 from support.road import sbatch_line as _line
@@ -81,13 +65,13 @@ def test_the_queue_prep_baked_belongs_to_its_own_stage(cluster):
     MUTATION THIS MUST FAIL AGAINST: a header rendered from another stage's
     placement (medium's on coarse's `debug`)."""
     bundle, calls = cluster
-    _prep(bundle, "coarse", "--domain", "debug", "--time", "10m")
-    r = jobset("prep", "task", "--group", "2", "--bundle", bundle,
-               "--target", "this")
+    prep_groups(bundle, stages=("coarse",),
+                more=("--domain", "debug", "--time", "10m"))
+    r = prep_groups(bundle, 2, taken=False)
     assert r.exit_code != 0, r.output
     for said in ("the target's record lists:", "htc/debug", "htc/public"):
         assert said in r.output, r.output
-    _prep(bundle, "medium", "--domain", "htc")
+    prep_groups(bundle, stages=("medium",), more=("--domain", "htc"))
     for stage, qos in (("coarse", "debug"), ("medium", "public")):
         header = stage_file(bundle, stage, ".sbatch")
         assert f"#SBATCH -q {qos}" in header.read_text().splitlines(), stage
@@ -112,8 +96,8 @@ def test_direct_runs_what_was_typed_and_refuses_what_it_would_not_read(
 
     MUTATION THIS MUST FAIL AGAINST: a direct run without -np/-omp."""
     bundle, _calls = cluster
-    _prep(bundle, "coarse", "--np", "4", "--cpus-per-task", "2",
-          "--domain", "htc")
+    prep_groups(bundle, stages=("coarse",),
+                more=("--np", "4", "--cpus-per-task", "2", "--domain", "htc"))
     r = jobset("launch", "task", "--stage", "coarse", "--bundle", bundle,
                "--mode", "direct", "--dry-run")
     assert r.exit_code == 0, r.output
@@ -152,7 +136,8 @@ def test_a_send_over_a_folder_changed_since_its_plan_is_refused(cluster):
     from molbuilder.jobset.submit import SubmitError, plan_launch, send_launch
     from molbuilder.jobset.ask import Said
     bundle, calls = cluster
-    _prep(bundle, "coarse", "--domain", "debug", "--time", "10m")
+    prep_groups(bundle, stages=("coarse",),
+                more=("--domain", "debug", "--time", "10m"))
     attempt = bundle / "01_coarse" / "run-0"
 
     def plan():                  # the queue its prep placed it on: `debug`
@@ -230,9 +215,7 @@ def test_a_groups_run_in_phases_is_walked_by_its_own_walk(tmp_path,
     request["stages"]["fine"] = {"group": 1}
     r = save_both(bundle, task, request)
     assert r.status_code == 200, r.get_json()
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1)
 
     plan = plan_launch(open_calculation(bundle), mode="direct", group=1,
                        record=False,
@@ -260,7 +243,7 @@ def test_a_calculation_whose_machine_record_is_gone_is_refused(cluster):
     -- this one's -- for a calculation prepared for a cluster."""
     from molbuilder.scheduler.record import calculation_record
     bundle, calls = cluster
-    _prep(bundle, "coarse", "--domain", "debug")
+    prep_groups(bundle, stages=("coarse",), more=("--domain", "debug"))
     calculation_record(bundle).unlink()
     r = jobset("launch", "task", "--stage", "coarse", "--bundle", bundle,
                "--mode", "submit", "--yes")
@@ -282,7 +265,7 @@ def test_a_calculation_whose_machine_record_names_no_machine_is_refused(
     with whatever scheduler line it happens to carry."""
     from molbuilder.scheduler.record import calculation_record
     bundle, calls = cluster
-    _prep(bundle, "coarse", "--domain", "debug")
+    prep_groups(bundle, stages=("coarse",), more=("--domain", "debug"))
     copy = calculation_record(bundle)
     record = json.loads(copy.read_text())
     assert record.pop("machine"), "prep names the machine it sets"
@@ -322,9 +305,7 @@ def test_from_naming_a_run_of_a_stage_taken_out_is_refused_saying_so(
     (calc / "task.json").write_text(json.dumps(task, indent=2))
     write_request(calc, request)
     first = task["stages"][0]["name"]
-    r = jobset("prep", "task", *group_words(calc, first), "--bundle", calc,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(calc, stages=(first,))
     r = jobset("launch", "task", "--stage", first, "--from",
                "01_coarse/run-0", "--bundle", calc, "--mode", "direct",
                "--dry-run", "--yes")

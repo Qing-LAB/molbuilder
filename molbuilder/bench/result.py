@@ -110,6 +110,20 @@ def machine_census(points) -> List[Tuple[str, int]]:
     return [(brief, n) for _, (n, brief) in sorted(kinds.items())]
 
 
+def asked_and_ran() -> tuple:
+    """``((asked knob, effective key), ...)`` -- each setting a trial is
+    asked by beside the key its run's own artifacts answer it under: the
+    pairs :func:`compare_asked_to_ran` compares, and a view leaves out of
+    ``effective`` where the knob line already says it.  The cores one rank
+    runs on by the exchange vocabulary's one map
+    (`jobset.model.AS_RESOURCE`): the deck's ``omp_threads`` asked as the
+    scheduler's field."""
+    from ..jobset.model import AS_RESOURCE
+    return (("mpi_np", "mpi_np"),
+            (AS_RESOURCE["omp_threads"], "omp_threads"),
+            ("diag_algorithm", "diag_algorithm"))
+
+
 # What the run ACTUALLY used, printed by SIESTA itself (read through
 # `parse/engines/siesta_grammar.py`) and by the wrapper (read through
 # `wrapper_log.read_wrapper_log`, the lines' one reader).
@@ -164,9 +178,9 @@ def parse_effective_run(out_text: str = "", wrapper_log: str = "") -> Dict:
     """
     eff: Dict = {}
 
-    from molbuilder.wrapper_log import read_wrapper_log
+    from molbuilder.wrapper_log import NODE_KEYS, read_wrapper_log
     wrap = read_wrapper_log(wrapper_log)
-    for key in ("node_phys_cores", "node_sockets", "node_cores_per_socket"):
+    for key in NODE_KEYS:
         if key in wrap:
             eff[key] = wrap[key]
 
@@ -221,15 +235,8 @@ def compare_asked_to_ran(asked: Dict, effective: Dict) -> Dict:
     # would leave a legitimate benchmark with no winner at all.  A
     # mismatch here must mean the trial's LABEL is a lie, not that the
     # engine adapted a tuning parameter the way it documents.
-    # THE CORES ONE RANK RUNS ON by the exchange vocabulary's one map
-    # (`jobset.model.AS_RESOURCE`): the deck's ``omp_threads`` asked as the
-    # scheduler's field.
-    from ..jobset.model import AS_RESOURCE
-    pairs = (("mpi_np", "mpi_np"),
-             (AS_RESOURCE["omp_threads"], "omp_threads"),
-             ("diag_algorithm", "diag_algorithm"))
     out: Dict = {}
-    for asked_key, ran_key in pairs:
+    for asked_key, ran_key in asked_and_ran():
         a, r = asked.get(asked_key), effective.get(ran_key)
         if a is None or r is None:
             continue
@@ -415,7 +422,7 @@ def build_bench_result(points: List[BenchPoint], *,
 
 __all__ = [
     "SCHEMA", "BenchPoint", "BenchResult",
-    "parse_effective_run", "compare_asked_to_ran",
+    "parse_effective_run", "compare_asked_to_ran", "asked_and_ran",
     "mismatch_phrase", "choose_winner",
     "build_bench_result",
 ]

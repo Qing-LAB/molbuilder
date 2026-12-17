@@ -19,7 +19,7 @@
 
 .schema-section {
     border: 1px solid var(--border-strong);
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-sm);
     padding: var(--space-sm2) var(--space-md) var(--space-md);
     margin: 0;
     background: var(--bg-fieldset);
@@ -387,7 +387,7 @@ details.workflow-group > .workflow-group-body > fieldset.schema-section > legend
     font-family: var(--font-mono);
     background: var(--bg-code);
     border: 1px solid var(--border-soft);
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-sm);
     color: var(--text-mono);
     /* Long engine_key strings (e.g. PySCF's ``gto.M(spin=...) # 2S,
      * # of unpaired electrons``) would push the .param-grid column
@@ -464,7 +464,7 @@ details.workflow-group > .workflow-group-body > fieldset.schema-section > legend
     padding: var(--space-sm);
     background: var(--bg-code);
     border-left: 2px solid var(--accent);
-    border-radius: 0 var(--radius-sm, 4px) var(--radius-sm, 4px) 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     white-space: pre-wrap;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -615,7 +615,7 @@ details.workflow-group > .workflow-group-body > fieldset.schema-section > legend
 .rec-diff {
     border: 1px solid var(--rec-flag);
     background: var(--rec-flag-bg);
-    border-radius: var(--radius-sm, 4px);
+    border-radius: var(--radius-sm);
     padding: var(--space-sm) var(--space-md);
     margin-block: var(--space-md);
 }

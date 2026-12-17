@@ -23,10 +23,8 @@ from pathlib import Path
 
 import pytest
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "molbuilder/web/static/lib"
 
 
 #: ``(calculation, folder below the bundle, what the answer states)`` --
@@ -65,10 +63,10 @@ def _page_reading(body: dict) -> dict:
     """``body`` read as the page reads a folder's answer -- the picker's
     one reading (`resultsFilePicker.readAnswer`), under node, the picker
     loaded as `results.html` loads it, the one "ago" first
-    (`_node_esm.run_node`) -- with the words every listed file's ``meta``
+    (`support.node_esm.run_node`) -- with the words every listed file's ``meta``
     carries to its presenter."""
     return run_node(
-        [STATIC / "time-ago.js", STATIC / "results/file-picker.js"],
+        [LIB / "time-ago.js", LIB / "results" / "file-picker.js"],
         "const m = window.molbuilder.resultsFilePicker;\n"
         "const a = m.readAnswer(" + json.dumps(body) + ", null);\n"
         "console.log(JSON.stringify({opens: a.opens, points: a.points,\n"
@@ -83,14 +81,12 @@ def test_a_folder_is_served_with_the_views_it_is_read_with(
     """Each folder's answer, through the route: its own state (the run
     door's), the views it is read with -- by what it is -- and every path
     whole: each file's, each run's folder, what a ladder row opens."""
-    from molbuilder.web.app import create_app
-    from support.road import described, jobset, road_tree
+    from support.road import prep_groups, served
+    from support.road import described, road_tree
     tree = road_tree(tmp_path, monkeypatch)
-    client = create_app(config={}).test_client()
+    client = served()
     bundle = described(tree, calculation=calculation)
-    got = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-                 "--target", "this")
-    assert got.exit_code == 0, got.output
+    prep_groups(bundle, 1)
     whole = bundle.resolve()
     folder = whole / where if where else whole
 

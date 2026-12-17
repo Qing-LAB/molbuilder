@@ -78,7 +78,7 @@ export function attachStructureCard(opts) {
         return turn;
     }
 
-    const data = () => ((handle && handle.ok) ? handle.data : null);
+    const data = () => (handle ? handle.data : null);
 
     /* THE VIEWER, MOUNTED ONCE: a structure needs somewhere to go, and a
      * viewer mounts before it has one (molview.md § 8).  A mount that failed
@@ -89,19 +89,19 @@ export function attachStructureCard(opts) {
         const host = $(opts.host);
         if (!w || !host) return Promise.resolve(null);
         if (!mounting) {
+            // MOUNT ALWAYS ANSWERS `{ok, dispose}`, its `error` saying why
+            // when not ok (molview.md § 8).
             mounting = mvMount(host, w, { mode: "readonly", owner: tag,
                                           ...molviewDoors })
                 .then((h) => {
-                    handle = (h && h.ok) ? h : null;
                     mounting = null;
-                    if (handle && opts.onMounted) opts.onMounted(handle);
+                    if (!h.ok) {
+                        say("Viewer failed to mount: " + h.error, "error");
+                        return null;
+                    }
+                    handle = h;
+                    if (opts.onMounted) opts.onMounted(handle);
                     return handle;
-                })
-                .catch((e) => {
-                    mounting = null;
-                    say("Viewer failed to mount: "
-                        + ((e && e.message) || "render failed"), "error");
-                    return null;
                 });
         }
         return mounting;

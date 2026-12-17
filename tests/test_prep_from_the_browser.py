@@ -29,7 +29,8 @@ import pytest
 
 from molbuilder.scheduler.record import LOCAL_TARGET
 from support.machines import SLURM
-from support.road import declare_bench, jobset, read_request, write_request
+from support.road import (declare_bench, jobset, prep_groups, read_request,
+                          write_request)
 
 
 @pytest.fixture
@@ -43,19 +44,14 @@ def described(tmp_path, monkeypatch):
     Built in an ISOLATED tree (`support.road.road_tree`): these tests write,
     and the app's default root is the developer's real `projects/`.
     """
-    from molbuilder.config_dir import ensure_private_dir
-    from molbuilder.scheduler import (Environment, Topology,
-                                      environments_dir,
-                                      named_environment_path,
-                                      write_environment)
+    from conftest import write_machine_record
+    from molbuilder.scheduler import Topology
     from support.road import described as describe, road_tree
     calc = describe(road_tree(tmp_path, monkeypatch), stage_strategy="")
-    ensure_private_dir(environments_dir())
-    write_environment(Environment(
-        scheduler=SLURM, topology=Topology(sockets=2, cores_per_socket=24,
-                                           gpus_per_node=0,
-                                           mem_total_gb=500.0)),
-        named_environment_path("faraway"))
+    write_machine_record(
+        name="faraway", scheduler=SLURM,
+        topology=Topology(sockets=2, cores_per_socket=24, gpus_per_node=0,
+                          mem_total_gb=500.0))
     return str(calc)
 
 
@@ -357,9 +353,7 @@ def test_both_doors_give_the_same_answer_and_record_the_same_decisions(
     st, j = _prep(web_client, dest=str(calc), kind="task", group=1,
                   target=LOCAL_TARGET)
     assert st == 200, j
-    r = jobset("prep", "task", "--group", "1", "--bundle", str(twin),
-               "--target", LOCAL_TARGET)
-    assert r.exit_code == 0, r.output
+    r = prep_groups(str(twin), 1, target=LOCAL_TARGET)
 
     notes = [f["message"] for f in j["findings"]]
     assert notes and any("starts clean" in n for n in notes), j["findings"]
@@ -404,9 +398,7 @@ def test_every_door_that_changes_the_folder_saves_its_state_first_and_says_so(
                   target=LOCAL_TARGET)
     assert st == 200 and j["dirs"], j
     assert _saved(j).startswith("the folder's state was saved first:"), j
-    r = jobset("prep", "task", "--group", "1", "--bundle", str(twin),
-               "--target", LOCAL_TARGET)
-    assert r.exit_code == 0, r.output
+    r = prep_groups(str(twin), 1, target=LOCAL_TARGET)
     assert "the folder's state was saved first:" in r.output, r.output
     for d in (calc, twin):
         notes = [x.note for x in Repo(str(d)).states()]
@@ -499,8 +491,7 @@ def test_a_preflight_refusal_keeps_its_notes_on_both_doors(
                   target=LOCAL_TARGET)
     assert st == 400 and "fails its own preflight" in j["error"], j
     assert any("starts clean" in f["message"] for f in j["findings"]), j
-    r = jobset("prep", "task", "--group", "1", "--bundle", str(twin),
-               "--target", LOCAL_TARGET)
+    r = prep_groups(str(twin), 1, target=LOCAL_TARGET, taken=False)
     assert r.exit_code != 0, r.output
     assert r.output.index("starts clean") < r.output.index(
         "fails its own preflight"), r.output
@@ -523,8 +514,7 @@ def test_a_folder_holding_two_templates_is_refused_in_words_on_both_doors(
     st, j = _prep(web_client, dest=str(calc), kind="task", group=1,
                   target=LOCAL_TARGET)
     assert st == 400 and "holds 2 templates" in j["error"], j
-    r = jobset("prep", "task", "--group", "1", "--bundle", str(twin),
-               "--target", LOCAL_TARGET)
+    r = prep_groups(str(twin), 1, target=LOCAL_TARGET, taken=False)
     assert isinstance(r.exception, SystemExit), r.exception
     assert r.exit_code == 1 and "holds 2 templates" in r.output, r.output
 

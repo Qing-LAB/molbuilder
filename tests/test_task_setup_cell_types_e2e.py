@@ -82,13 +82,6 @@ def calc_dir(isolated_projects_root_module):
                                   / "cell_types", "probe"), "kgrid")
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 #: The one stage's k-grid cell, the column that broke.
 _KGRID = 'input[aria-label="coarse k-point grid"]'
 
@@ -102,28 +95,28 @@ def _overrides(page):
 
 
 @pytest.mark.parametrize("typed", ["4,4,1", "4x4x1", "4 4 1"])
-def test_a_typed_k_grid_lands_as_three_numbers(page, flask_server, calc_dir,
+def test_a_typed_k_grid_lands_as_three_numbers(page, app_at, calc_dir,
                                                typed):
     """All three spellings, because a person writes a k-grid all three ways
     and the field means the same thing each time."""
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_at, calc_dir)
     committed(page, _KGRID, typed)
     got = _overrides(page)["kgrid"]
     assert got == [4, 4, 1], f"typed {typed!r}, description carries {got!r}"
 
 
-def test_an_emptied_cell_still_removes_the_override(page, flask_server,
+def test_an_emptied_cell_still_removes_the_override(page, app_at,
                                                     calc_dir):
     """Absent means *this stage uses the template's value* (`stages.md`
     § 6.2)."""
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_at, calc_dir)
     committed(page, _KGRID, "4,4,1")
     assert "kgrid" in _overrides(page)
     committed(page, _KGRID, "")
     assert "kgrid" not in _overrides(page)
 
 
-def test_text_that_is_not_a_k_grid_is_kept_as_typed(page, flask_server,
+def test_text_that_is_not_a_k_grid_is_kept_as_typed(page, app_at,
                                                     calc_dir):
     """A half-parsed value would be the quiet version of the same bug, so a
     cell that cannot be read keeps what was typed — and the save door refuses
@@ -132,7 +125,7 @@ def test_text_that_is_not_a_k_grid_is_kept_as_typed(page, flask_server,
     door says so as it is typed, in the item's words (§ 5.2).
 
     MUTATION THIS MUST FAIL AGAINST: the door's refusal not said."""
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_at, calc_dir)
     committed(page, _KGRID, "4,4")
     assert _overrides(page)["kgrid"] == "4,4"
     said = page.evaluate(
@@ -154,7 +147,7 @@ _SWITCHES = [pytest.param("write_coor_xmol", id="a-switch"),
 
 
 @pytest.mark.parametrize("name", _SWITCHES)
-def test_a_bool_column_is_a_chooser_not_a_box(page, flask_server,
+def test_a_bool_column_is_a_chooser_not_a_box(page, app_at,
                                               isolated_projects_root_module,
                                               name):
     """**A value's look must never pick the widget** *(user, 2026-08-20)*.
@@ -171,7 +164,7 @@ def test_a_bool_column_is_a_chooser_not_a_box(page, flask_server,
     folder = _varying(_described_h2(isolated_projects_root_module
                                     / f"cell_{name}", "probe"), name)
     label = one(catalogue(), name, engine="siesta").label
-    task_setup_on(page, flask_server, folder)
+    task_setup_on(page, app_at, folder)
     cell = page.locator(f'[aria-label="coarse {label}"]').evaluate(
         "n => ({tag: n.tagName,"
         "       options: [...(n.options || [])].map(o => o.value)})")
@@ -199,7 +192,7 @@ def vibration_dir(isolated_projects_root_module):
 
 
 def test_a_stored_value_the_kind_does_not_offer_is_shown_as_itself(
-        page, flask_server, vibration_dir):
+        page, app_at, vibration_dir):
     """The cell's menu offers what a vibration's relaxation may take --
     CG, Broyden, FIRE -- and still shows the override the description
     holds, marked, rather than a blank cell over it; prep refuses it by
@@ -218,7 +211,7 @@ def test_a_stored_value_the_kind_does_not_offer_is_shown_as_itself(
 
     MUTATION THIS MUST FAIL AGAINST: the viewer without the branch (the
     cell shows nothing selected)."""
-    task_setup_on(page, flask_server, vibration_dir)
+    task_setup_on(page, app_at, vibration_dir)
     edited_by_hand(page, "task", json.dumps(description_with_overrides(
         vibration_dir, {"freq": {"relax_type": "none"}}), indent=2))
     # THE CELL THE HAND EDIT DRAWS, once the page has read it back.

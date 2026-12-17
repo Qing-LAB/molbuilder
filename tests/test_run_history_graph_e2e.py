@@ -23,16 +23,7 @@ from support.sidebar import WAIT_MS, history_shown, walk_to
 pytestmark = pytest.mark.e2e
 
 
-@pytest.fixture
-def flask_server(isolated_projects_root):
-    """A server for this test, on the test's own projects tree -- the one
-    its calculation is described in (`support.live_server.serve`)."""
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
-def test_the_graph_draws_a_dot_for_each_saved_state(page, flask_server,
+def test_the_graph_draws_a_dot_for_each_saved_state(page, app_per_test,
                                                     calc_dir):
     """A calculation as `describe` leaves one (`calc_dir`), two states saved
     in it as the panel's routes save them (`Repo`, the one class under the
@@ -57,7 +48,7 @@ def test_the_graph_draws_a_dot_for_each_saved_state(page, flask_server,
 
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(f"{flask_server}/molbuilder")
+    page.goto(f"{app_per_test}/molbuilder")
     walk_to(page, calc_dir)
     history_shown(page)
     # The List greets it, both states in it: the panel's reads have

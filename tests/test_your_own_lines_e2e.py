@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from support.real_runs import (RealRun, makes_a_real_run, on_the_road,
+from support.real_runs import (RealRun, makes_a_real_run, on_the_road, prepped,
                                script_dry_runs, typed)
 
 #: (the case, the lines before the engine, the lines after it): each a
@@ -59,13 +59,12 @@ def own_lines_ran(tmp_path_factory):
                 tree, f"P/optimization/OWN{i}", structure=structure_saved(tree),
                 name=f"OWN{i}", calculation="optimization", engine="pyscf",
                 execution={"threads": 1}))
-            prep = ("prep", "task", "--group", "1", "--target", "this")
-            assert typed(run, "prep", *prep).exit_code == 0, run.said["prep"]
+            prepped(run, "prep", 1)
             stage = run.attempt("coarse").parent
             script = next(stage.glob("*.run.sh"))
             _typed_into(script, BLOCK_USER_BEFORE_ENGINE, before)
             _typed_into(script, BLOCK_USER_CUSTOM, after)
-            assert typed(run, "prep again", *prep).exit_code == 0, run.said["prep again"]
+            prepped(run, "prep again", 1)
             again = script.read_text()
             dry = tmp_path_factory.mktemp(f"own-dry-{i}")
             script_dry_runs(run, stage, dry)

@@ -3,8 +3,8 @@ own `transition()`, on no answer of the server's.
 
 * `IDLE` clears the file's name, so an answer after dispose fails the
   guard; each target lands the machine and leaves the poll timer right;
-* mid-write frames stay out of the plots; the legacy flat names are the
-  buckets' values; starting the poll starts its timer.
+* mid-write frames stay out of the plots; the flat names are the buckets'
+  values; starting the poll starts its timer, on the one cadence.
 
 What the viewer makes of the server's ANSWERS -- an answer written under its
 own file's name or not at all, the poll loop taking how the run is doing,
@@ -12,7 +12,7 @@ the settle -- is fed what the routes answered of real runs:
 `test_the_viewers_follow_a_real_run_e2e.py`.
 
 **These RUN the real functions.** Their source is lifted from the shipped
-module (`tests/_node_esm.lifted`) and executed against a fake state -- or,
+module (`support.node_esm.lifted`) and executed against a fake state -- or,
 where the state itself is the question, the module's real one -- so
 what is asserted is the OUTCOME -- the path is null, the timer is off --
 and not the presence of a string.
@@ -30,16 +30,14 @@ when the behaviour breaks. Only one of those two is a test.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import lifted, run_node
+from support.node_esm import LIB, lifted, run_node
 
-MODULE = (Path(__file__).resolve().parents[1]
-          / "molbuilder/web/static/lib/trajectory/core.js")
-LIFECYCLE = (Path(__file__).resolve().parents[1]
-             / "molbuilder/web/static/lib/inspectors/lifecycle.js")
+MODULE = LIB / "trajectory" / "core.js"
+LIFECYCLE = LIB / "inspectors" / "lifecycle.js"
+CONSTANTS = LIB / "constants.js"
 
 
 def _transition(target, *, machine="WATCHING", path="/p/run.molwatch.log",
@@ -60,7 +58,7 @@ def _transition(target, *, machine="WATCHING", path="/p/run.molwatch.log",
         const _ac = (name) => ({{ abort: () => _aborted.push(name) }});
         const state = {{
             machine: {json.dumps(machine)},
-            fileState: {{ path: {json.dumps(path)}, mtime: 1, format: "siesta",
+            fileState: {{ path: {json.dumps(path)}, mtime: 1,
                          label: "l", data: {{}}, structure: null,
                          run: {{ state: "running", live: true }} }},
             viewState: {{}},
@@ -133,7 +131,7 @@ def test_loading_forgets_the_last_files_run():
 def _plottable(frames, in_progress):
     """Run the REAL `plottableFrames(data)` and return the indices it keeps."""
     fn = lifted(MODULE, "    function plottableFrames(data) {",
-                "\n    // The trajectory inspector mounts")
+                "\n    let _mv = null;")
     return run_node([], fn + "\nconsole.log(JSON.stringify(plottableFrames("
                     + json.dumps({"frames": frames, "in_progress": in_progress})
                     + ")));")
@@ -168,23 +166,29 @@ def test_no_frames_is_not_an_error():
 
 
 # --------------------------------------------------------------------- #
-#  A fresh viewer, and the legacy names that read through to the state #
+#  A fresh viewer, and the flat names that read through to the state   #
 # --------------------------------------------------------------------- #
+
+def _state_and_wiring():
+    """The REAL state literal and the REAL flat-name wiring, lifted."""
+    return (lifted(MODULE, "    const state = {",
+                   "\n    (function _wireFlatNamesToBuckets"),
+            lifted(MODULE, "    (function _wireFlatNamesToBuckets",
+                   "\n    function "))
+
 
 def _aliased_state():
     """Build the REAL state object and run the REAL alias wiring.
 
     `results.md` § 4 names four buckets — the parsed file, your per-file
-    view, your per-session preferences, and the poll timer. Older code
-    reached for flat names (`state.path`), and `_wireBackcompatAliases`
-    makes those read and write THROUGH the bucket rather than beside it.
-    A flat name that stopped being an alias would become a second copy of
-    the same fact, silently diverging.
+    view, your per-session preferences, and the poll timer. The render code
+    reads flat names (`state.path`), and `_wireFlatNamesToBuckets` makes
+    those read and write THROUGH the bucket rather than beside it
+    (`results.md` § 4.2: a bridge, not a second design). A flat name that
+    stopped being an alias would become a second copy of the same fact,
+    silently diverging.
     """
-    state_lit = lifted(MODULE, "    const state = {",
-                       "\n    (function _wireBackcompatAliases")
-    wiring = lifted(MODULE, "    (function _wireBackcompatAliases",
-                    "\n    // Transition orchestrator")
+    state_lit, wiring = _state_and_wiring()
     harness = f"""
         const root = globalThis;
         {state_lit}
@@ -206,7 +210,7 @@ def test_a_viewer_starts_idle():
         "starts in a state whose transition side effects never ran")
 
 
-def test_a_legacy_flat_name_writes_THROUGH_to_its_bucket():
+def test_a_flat_name_writes_THROUGH_to_its_bucket():
     """`state.path = x` must land in `state.fileState.path`.
 
     If the alias were replaced by a plain property, both would exist and
@@ -244,15 +248,14 @@ def test_every_target_lands_the_machine_and_settles_the_timer(target, timer):
 def test_starting_the_poll_follows_the_run_every_15_s_once():
     """`startPolling` is what `transition('WATCHING')` calls to keep a live
     run followed (the harness above fakes it), so the shipped one runs here
-    on the module's real state, its aliases wired, and Node's own timers --
-    each call only watched: it polls the run (`pollOnce`) every 15 s
-    (`results.md`: a trajectory is polled every 15 s), and a second start replaces the first rather than
-    stacking a second poller on the same run.
+    on the module's real state, its aliases wired, the page's constants
+    loaded and Node's own timers -- each call only watched: it polls the run
+    (`pollOnce`) every 15 s (`results.md`: a trajectory is polled every
+    15 s, the cadence `lib/constants.js` states for the viewers that follow
+    a run), and a second start replaces the first rather than stacking a
+    second poller on the same run.
     """
-    state_lit = lifted(MODULE, "    const state = {",
-                       "\n    (function _wireBackcompatAliases")
-    wiring = lifted(MODULE, "    (function _wireBackcompatAliases",
-                    "\n    // Transition orchestrator")
+    state_lit, wiring = _state_and_wiring()
     every = lifted(MODULE, "    const POLL_MS = ", ";\n")
     fn = lifted(MODULE, "    function startPolling() {",
                 "\n    function stopPolling")
@@ -280,6 +283,6 @@ def test_starting_the_poll_follows_the_run_every_15_s_once():
         }}));
         started.forEach((s) => realClear(s.t));
     """
-    out = run_node([LIFECYCLE], harness)
+    out = run_node([LIFECYCLE, CONSTANTS], harness)
     assert out["every"] == [15000, 15000], out
     assert out["polls"] and out["replaced"] and out["live"], out

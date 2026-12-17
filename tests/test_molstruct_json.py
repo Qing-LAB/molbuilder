@@ -108,21 +108,15 @@ class TestSidecarPathFor:
 
 class TestToDict:
     def test_minimum_required_fields(self):
-        """The canonical builder writes the schema version, the two integrity fields and
-        an EMPTY label store -- and no second home for frozen atoms.
-
-        `assert "frozen_atoms" not in d` is the load-bearing line: the reserved label
-        lives inside `regions`, one store (`structure-annotations.md` § 2). A
-        builder that also wrote a top-level key would produce files whose two copies
-        can disagree -- the schema-3 shape `load` refuses outright
-        (`structure-molstruct.md` § 2).
-        """
+        """The canonical builder writes the schema version, the two integrity
+        fields and an EMPTY label store.  That the reserved label has no home
+        beside it is the saved file's rule, asked of the file the codec writes
+        (`test_reserved_label_one_store.py`)."""
         d = msj.to_dict(n_atoms_total=4, geometry_hash="a" * 64)
         assert d["schema_version"] == msj.SCHEMA_VERSION
         assert d["n_atoms_total"]  == 4
         assert d["geometry_hash"] == "a" * 64
         assert d["regions"]        == {}
-        assert "frozen_atoms" not in d      # one label store, one key
         assert d["created_by"] == "molbuilder"
 
     def test_the_writer_states_the_moment_it_writes(self):
@@ -234,31 +228,6 @@ class TestToDict:
 
 
 class TestWrittenThenLoaded:
-    def test_round_trip_identity(self, tmp_path):
-        """Every field except the generated timestamp survives being written and loaded.
-
-        The sidecar carries the region labels and frozen atoms that XYZ cannot
-        represent (`structure-molstruct.md` § 1), and there is no second copy to
-        recover from: anything the codec drops on the way through is a label silently
-        gone by the next load. `created_at` is excluded because it is generated per
-        build rather than carried.
-        """
-        xyz = _write_xyz(tmp_path, n=6)
-        payload = msj.to_dict(
-            {"regions": {"L-electrode": [0, 1], "R-electrode": [4, 5],
-                         "bridge": [2, 3], "frozen_atoms": [0, 5]}},
-            n_atoms_total=6,
-            geometry_hash=_HASH,
-            atom_index_map=_as_listed(6),
-        )
-        side = msj.sidecar_path_for(xyz)
-        _on_disk(side, payload)
-        loaded = msj.load(side)
-        # Everything except created_at (timestamp) should match:
-        for key in ("schema_version", "n_atoms_total", "geometry_hash",
-                    "regions", "created_by"):
-            assert loaded[key] == payload[key]
-
     def test_load_accepts_utf8_bom(self, tmp_path):
         """Regression for the same audit: ``load`` used to call
         ``read_text()`` without ``encoding="utf-8-sig"``, so a file
@@ -531,15 +500,15 @@ class TestSchemaVersioning:
             assert words not in said, (words, said)
 
     def test_writes_the_reserved_label_into_the_one_label_store(self, tmp_path):
-        """Canonical write: the reserved label is a label, and no top-level
-        `frozen_atoms` key is written beside it -- a second home for one fact."""
+        """Canonical write: the reserved label is a label of the one store;
+        no key beside it is the saved file's rule (`test_reserved_label_one_store.
+        py::test_the_saved_file_keeps_one_key_for_labels`)."""
         d = msj.to_dict(
             {"regions": {"L-electrode": [0], "frozen_atoms": [1, 2]}},
             n_atoms_total=3, geometry_hash=_HASH,
         )
         assert d["schema_version"] == msj.SCHEMA_VERSION
         assert d["regions"] == {"L-electrode": [0], "frozen_atoms": [1, 2]}
-        assert "frozen_atoms" not in d
 
 
 class TestPbcFollowsAxisKind:

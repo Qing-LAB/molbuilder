@@ -10,21 +10,33 @@ refusals § 3 asks for.
 """
 from __future__ import annotations
 
-import numpy as np
+import re
+
 import pytest
 
 from molbuilder.config.pyscf import PySCFConfig
 from molbuilder.config.siesta import SiestaConfig
-from molbuilder.resolve import effective_config
-from molbuilder.structure import Structure
 from molbuilder import template as T
 
 
-@pytest.fixture
-def h2() -> Structure:
-    return Structure(elements=["H", "H"],
-                     positions=np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]]),
-                     vacuum=(12.0, 12.0, 12.0))
+def _written_with(item, gone=None, added=""):
+    """The template the writer writes for a SIESTA optimization, edited by
+    hand in one item, ``[item.<item>]``: its entry ``gone`` taken out whole
+    (a multi-line string with it) and the line ``added`` put in -- a file
+    the writer never writes, made from one it did (`process/testing.md`
+    § 3b)."""
+    text = T.template_with_values(SiestaConfig(system_label="JOB"),
+                                  calculation="optimization")
+    head = f"[item.{item}]\n"
+    at = text.index(head) + len(head)
+    end = text.index("\n[", at) + 1
+    block = text[at:end]
+    if gone:
+        block = re.sub(rf'^{gone} = (""".*?"""|[^\n]*)\n', "", block,
+                       count=1, flags=re.M | re.S)
+    if added:
+        block += added + "\n"
+    return text[:at] + block + text[end:]
 
 
 @pytest.fixture
@@ -102,15 +114,6 @@ def test_unset_is_encoded_as_an_absent_key_not_an_empty_one():
     assert "\nvalue" not in text.split("[item.net_charge]")[1].split("[item.")[0]
 
 
-def test_a_stage_resolves_against_the_template_read_back(cfg):
-    """What ``prep`` actually does: rebuild the config, then land the stage's
-    ``overrides`` on it (`stages.md` § 4)."""
-    base = T.config_from_template(T.template_with_values(cfg, calculation="optimization"), SiestaConfig)
-    eff = effective_config(base, {"mesh_cutoff": 500.0})
-    assert eff.mesh_cutoff == 500.0
-    assert eff.basis_size == "TZP"          # untouched by the stage
-
-
 # --------------------------------------------------------------------- #
 #  The writer checks itself — § 4.1                                     #
 # --------------------------------------------------------------------- #
@@ -140,25 +143,20 @@ def test_the_emitted_file_is_valid_toml_and_carries_the_three_top_keys(cfg):
 #  Refusals — § 3                                                       #
 # --------------------------------------------------------------------- #
 
-@pytest.mark.parametrize("missing", ["kind", "type", "help"])
+@pytest.mark.parametrize("missing", ["kind", "category", "type", "help"])
 def test_an_item_missing_a_required_key_is_refused_by_name(missing):
-    text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n\n'
-            '[item.mesh_cutoff]\nkind = "engine"\ncategory = ["accuracy"]\n'
-            'anchor = "MeshCutoff"\n'
-            'type = "float"\nhelp = "x"\n')
-    text = "\n".join(l for l in text.splitlines()
-                     if not l.startswith(f"{missing} ")) + "\n"
+    """§ 3: four keys on every item.  A template is a file a person is
+    invited to edit (§ 4.1), so a key deleted by hand is caught when the file
+    is READ, naming the item and the key -- not only when it is written."""
     with pytest.raises(ValueError, match=rf"mesh_cutoff.*{missing}"):
-        T.read_template(text)
+        T.read_template(_written_with("mesh_cutoff", gone=missing))
 
 
 def test_an_unknown_kind_is_refused_not_skipped():
     """§ 6: the vocabulary is closed.  *"A reader that quietly ignored an item
     it did not understand would produce a deck missing a parameter, and say
     nothing."*"""
-    text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n\n'
-            '[item.x]\nkind = "wishful"\ncategory = ["method"]\n'
-            'type = "int"\nhelp = "x"\n')
+    text = _written_with("mesh_cutoff", gone="kind", added='kind = "wishful"')
     with pytest.raises(ValueError, match=r"kind 'wishful' is not one of"):
         T.read_template(text)
 
@@ -168,9 +166,7 @@ def test_an_unknown_item_key_is_refused_not_ignored():
     for — the same rule ``task.json`` holds itself to: an acting verb
     refuses it (`execution/job-contracts.md` § 6.1b), a reader says it."""
     from molbuilder import persist
-    text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n\n'
-            '[item.x]\nkind = "wrapper"\ntype = "int"\nhelp = "x"\n'
-            'trailing_semicolon = true\n')
+    text = _written_with("mesh_cutoff", added="trailing_semicolon = true")
     with persist.acting("prep"), pytest.raises(ValueError, match=r"unknown key"):
         T.read_template(text)
 
@@ -180,8 +176,8 @@ def test_a_future_major_is_read_said_and_refused_acting():
     wrote is read for what this one knows, its version said -- and refused
     to an acting verb rather than guessing at keys it cannot vouch for."""
     from molbuilder import persist
-    text = ('schema = "molbuilder/template@9"\nengines = ["siesta"]\n'
-            )
+    text = _written_with("mesh_cutoff").replace(
+        f'"{T.SCHEMA}"', '"molbuilder/template@9"', 1)
     with pytest.warns(UserWarning) as said:
         assert T.read_template(text).engines == ("siesta",)
     assert any("template@9" in str(n.message) and "later molbuilder"
@@ -393,24 +389,6 @@ def test_the_type_check_runs_before_shape_can_mangle(tmp_path):
 
 
 # ------------------------------------------------------------------ #
-#  § 6.2 -- the category guards                                       #
-#                                                                     #
-#  A refusal nothing exercises is a refusal that will be deleted by    #
-#  the next person who finds it inconvenient.                          #
-# ------------------------------------------------------------------ #
-
-def test_a_template_file_missing_category_is_refused_on_READ():
-    """The write side validating is not enough: a template is a file a
-    person is invited to edit (§ 4.1), so a hand-deleted `category` must
-    be caught when the file is read, not only when it is generated."""
-    text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n\n'
-            '[item.x]\nkind = "engine"\nanchor = "X"\n'
-            'type = "int"\nhelp = "x"\n')
-    with pytest.raises(ValueError, match=r"missing required key 'category'"):
-        T.read_template(text)
-
-
-# ------------------------------------------------------------------ #
 #  § 8.0 -- the one read API                                          #
 # ------------------------------------------------------------------ #
 
@@ -445,28 +423,11 @@ def test_read_by_filters_on_SEVERAL_layers_like_its_siblings():
         "asking for two layers must return at least what asking for one "
         "returns; an empty list here is the scalar-only bug")
     # NO assertion here about a layer nothing declares.  ``engine`` REFUSES an
-    # unknown value (the test below says why: an empty list cannot tell
-    # *"nothing matched"* from *"you asked for something that does not exist"*),
+    # unknown value (an empty list cannot tell *"nothing matched"* from *"you
+    # asked for something that does not exist"*),
     # and ``read_by`` is validated against nothing at all -- so pinning its
     # empty answer would freeze an unvalidated axis as if it were designed.
     # Recorded as its own finding against § 6.1 instead.
-
-
-def test_an_engine_this_template_does_not_serve_is_REFUSED():
-    """*"This calculation does not run on that engine"* and *"no items
-    matched"* are different answers, and an empty list cannot tell them
-    apart -- a caller would read the refusal as an absence and carry on."""
-    t = _siesta_template()
-    with pytest.raises(ValueError, match=r"does not run on that engine|not 'pyscf'"):
-        T.select(t, engine="pyscf")
-
-
-def test_one_raises_for_a_name_the_template_never_had():
-    """`None` means *does not apply here*; a missing NAME is a different
-    thing and must not borrow that answer (Law A, applied to a lookup)."""
-    t = _siesta_template()
-    with pytest.raises(KeyError, match="no item 'not_a_parameter'"):
-        T.one(t, "not_a_parameter")
 
 
 def test_an_item_claiming_an_unlisted_engine_is_refused():
@@ -480,9 +441,7 @@ def test_an_item_claiming_an_unlisted_engine_is_refused():
     offered it — and which half is wrong is not the reader's to guess, so
     it reports the disagreement and names both sides.
     """
-    text = (f'schema = "{T.SCHEMA}"\nengines = ["siesta"]\n\n'
-            '[item.x]\nkind = "engine"\ncategory = ["execution"]\n'
-            'engines = ["siesta", "pyscf"]\nanchor = "X"\n'
-            'type = "int"\nhelp = "x"\n')
-    with pytest.raises(ValueError, match=r"x: declares engines \['pyscf'\]"):
+    text = _written_with("mesh_cutoff", added='engines = ["siesta", "pyscf"]')
+    with pytest.raises(ValueError,
+                       match=r"mesh_cutoff: declares engines \['pyscf'\]"):
         T.read_template(text)

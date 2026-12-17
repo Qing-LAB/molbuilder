@@ -1,6 +1,6 @@
 """``lib/chemistry.js`` and ``lib/detection-chip.js`` -- the chemistry card
-and each form's chip, under node (`_node_esm.run_node`), each request
-answered by the app's own ``/api/structure/analyze`` (`_node_esm.served`),
+and each form's chip, under node (`support.node_esm.run_node`), each request
+answered by the app's own ``/api/structure/analyze`` (`support.node_esm.served`),
 each answer the card was handed read back from ``__answered``.
 
 Three things are pinned here that no browser test pins well:
@@ -25,17 +25,14 @@ to show: ``test_chemistry_card_e2e.py``.
 from __future__ import annotations
 
 import json
-import pathlib
 
-from tests._node_esm import run_node, served
+from support.node_esm import LIB, run_node, served
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
-STATIC = REPO / "molbuilder/web/static/lib"
 #: Loaded as the page has them: the card asks through the one reader
 #: (server.js) and delegates the chips to detection-chip.js -- a stub that
 #: fakes either would test the stub.
-MODULES = [STATIC / "server.js", STATIC / "dom.js",
-           STATIC / "detection-chip.js", STATIC / "chemistry.js"]
+MODULES = [LIB / "server.js", LIB / "dom.js",
+           LIB / "detection-chip.js", LIB / "chemistry.js"]
 
 #: A DOM stub with just enough semantics for the modules, and a fetch whose
 #: answers -- the server's -- are released BY THE TEST, so request

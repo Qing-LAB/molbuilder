@@ -455,8 +455,10 @@ def _stage_facts(calc, *, status) -> List[Dict]:
     for name in TRANSPORT_STAGES:
         s = by_name.get(name)
         if s is None:                          # the description omits it
+            # ITS STATE IN WORDS, drawn as every rung's (`web/results.md`
+            # § 2.5): the description holds no such rung.
             out.append({"stage": name, "token": None,
-                        "state": "not_described"})
+                        "state": NOT_DESCRIBED})
             continue
         token = tokens.get(name)
         fact: Dict = {"stage": name, "token": token, "state": s.state,
@@ -467,6 +469,10 @@ def _stage_facts(calc, *, status) -> List[Dict]:
                       **({"copied_from": s.copied_from,
                           "copied_said": copied_in_said(s.copied_from)}
                          if s.copied_from else {})}
+        # ITS COPY NOTE NOT READ, said on the rung as every record that does
+        # not read (§ 2a.12).
+        if s.start_unread:
+            _say_unreadable(fact, s.start_unread)
         run = None
         if name == DEVICE_RUNG and device_run is not None:
             run = device_run
@@ -733,6 +739,8 @@ def _science(out: Path) -> Dict:
         fact["scf_criteria"] = info["scf_criteria"]
     if info.get("scf_residuals"):
         fact["scf_residuals"] = info["scf_residuals"]
+    if info.get("scf_phase_words"):
+        fact["scf_phase_words"] = info["scf_phase_words"]
     if info.get("scf_phases"):
         fact["scf_phases"] = info["scf_phases"]
     # THE PERIODIC START'S SHIFT (`engines/transport.md` § 2a.12): the
@@ -1455,7 +1463,32 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
                 for k in ("frame", "of", "bias_v", "loop_elapsed_s")}
     record["not_run"] = not_run
     record["failed"] = failed
+    record["point_counts_said"] = point_counts_said(record)
     return record
+
+
+#: A RUNG THE DESCRIPTION HOLDS NONE OF, its state in words -- the report's
+#: rung row (`web/results.md` § 2.5).
+NOT_DESCRIBED = "not in this description"
+
+
+#: THE POINTS NOT DONE, by the record's key and the word each is said in
+#: (`runs-of-points.md` § 6): what the count and the table list, in order.
+_NOT_DONE = (("pending", NOT_ENDED), ("not_run", NOT_RUN), ("failed", FAILED))
+
+
+def point_counts_said(record: Dict) -> List[str]:
+    """HOW MANY POINTS, in words, once: those with a transmission, and
+    those not ended, not run and failed, each said by its point word
+    (`runpoints.NOT_ENDED`, `NOT_RUN`, `FAILED`; `execution/runs-of-points.md`
+    § 6) where there are any -- the line `summarize task` prints
+    (:func:`iv_table_text`) and the report's head draws."""
+    n = len(record["points"])
+    said = [f"{n} point{'' if n == 1 else 's'} with a transmission"]
+    for key, word in _NOT_DONE:
+        if record.get(key):
+            said.append(f"{len(record[key])} {word}")
+    return said
 
 
 def device_orbital_index(calc) -> Optional[Path]:
@@ -1839,13 +1872,7 @@ def iv_table_text(record: Dict) -> str:
     frame set's rows as written (their post-process's,
     `frame_average.summary_lines`)."""
     lines = [f"transport record — {record['label']}: "
-             f"{len(record['points'])} point(s)"
-             + (f", {len(record['pending'])} {NOT_ENDED}"
-                if record.get("pending") else "")
-             + (f", {len(record['not_run'])} {NOT_RUN}"
-                if record.get("not_run") else "")
-             + (f", {len(record['failed'])} {FAILED}"
-                if record.get("failed") else "")]
+             + ", ".join(record["point_counts_said"])]
     from ..structure import frame_words
     lines.append(f"  {'':>8}  {'V [V]':>8}  {'G(E_F) [G0]':>12}  "
                  f"{'I total [A]':>12}  {'I printed [A]':>13}")
@@ -1861,8 +1888,7 @@ def iv_table_text(record: Dict) -> str:
             + "  "
             + (f"{i:>12.4e}" if i is not None else f"{'--':>12}")
             + "  " + printed_said(p))
-    for what, said in (("pending", NOT_ENDED), ("not_run", NOT_RUN),
-                       ("failed", FAILED)):
+    for what, said in _NOT_DONE:
         for p in record.get(what, ()):
             lines.append(f"  {_frame(p.get('frame')):>8}  {p['bias_v']:>8.3f}  "
                          f"{said:>12}  {p['state']:>12}  ({p['why']})")

@@ -24,14 +24,13 @@ Run ON the target, with its record (`molbuilder jobset probe --write`):
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
 
+from conftest import FIELD_RECORD
 from molbuilder.scheduler.record import read_environment
 
-RECORD = Path(os.environ.get("MOLBUILDER_FIELD_RECORD", "")).expanduser()
 
 #: Each kind's ask, as the contract states it (`scheduler.md` § 6a) -- the
 #: one word the gate below lets reach the real scheduler; never the kinds
@@ -41,15 +40,15 @@ _ASKS = {"slurm": "--test-only"}
 
 def test_ask_reads_the_targets_answer_and_submits_nothing(tmp_path,
                                                           monkeypatch):
-    env = read_environment(RECORD)
-    assert env is not None, f"{RECORD} does not read as a machine record"
+    env = read_environment(FIELD_RECORD)
+    assert env is not None, f"{FIELD_RECORD} does not read as a machine record"
     if not env.kind.queue or not env.domains:
         pytest.skip("a machine with no scheduler has none to ask")
     ask = _ASKS[env.scheduler.kind]
     real = env.scheduler.submit
     assert real and Path(real).is_file(), (
         f"the record's submit command, {real}, is not here: run this on the "
-        f"machine {RECORD.name} describes")
+        f"machine {FIELD_RECORD.name} describes")
 
     # ONLY A QUESTION GETS THROUGH, and every call is written down.
     bin_dir = tmp_path / "ask-only"
@@ -75,14 +74,12 @@ def test_ask_reads_the_targets_answer_and_submits_nothing(tmp_path,
         machine_scope_path())
 
     # A held H2, its wall and memory stated, sent to the record's first queue.
-    from support.road import described, jobset, road_tree
+    from support.road import described, jobset, prep_groups, road_tree
     queue = env.domains[0].name
     bundle = described(road_tree(tmp_path, monkeypatch),
                        allocation={"domain": queue, "time": "0-00:05:00",
                                    "mem": "1G"})
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, 1)
 
     r = jobset("launch", "task", "--stage", "coarse", "--bundle", bundle,
                "--mode", "ask")

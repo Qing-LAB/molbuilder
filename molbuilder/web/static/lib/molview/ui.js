@@ -28,8 +28,9 @@ import { dialogActions, dialogField, dialogTitle, newDialog, openDialog,
          settleDialog } from "../dialog.js";
 import { render as renderFindings } from "../validation-findings.js";
 import { fromDisplay, toDisplay } from "./_atom.js";
-import { offeredLabels, RECORD_HISTORY, historyCleared, recordHistoryOf }
-    from "./model-jobs.js";
+import { clone, offeredLabels, RECORD_HISTORY, historyCleared,
+         recordHistoryOf } from "./model-jobs.js";
+import { FILTER_ROWS } from "./stores.js";
 
 
 /**
@@ -63,12 +64,12 @@ const TONE_CLASS = {
  * Draw and wire every control, and return one teardown for all of them.
  *
  * The names MolView offers before anyone has used them are the labels a
- * calculation kind reads, served with the structure, and MolView's own
- * (`offeredLabels`, model-jobs.js). They are conveniences — spellings, so a
- * user does not retype `L-electrode` as `L-Electrode` — and MolView reads
- * meaning into none of them. The exceptions are the two held labels,
- * `frozen_atoms` and `frozen_for_spectrum`, which a calculation acts on, and
- * they look different for that reason -- each its own.
+ * calculation kind reads and the held labels, served with the structure, and
+ * MolView's own `interface` (`offeredLabels`, model-jobs.js). They are
+ * conveniences — spellings, so a user does not retype `L-electrode` as
+ * `L-Electrode` — and MolView reads meaning into none of them. The exceptions
+ * are the held labels, which a calculation acts on, and they look different
+ * for that reason -- each its own.
  */
 /* The playback-speed bounds the contract fixes (§ 1.1): milliseconds per frame,
  * 20 to 3000, defaulting to 150.
@@ -417,13 +418,28 @@ function placementFor(el) {
     };
 }
 
+/* THE CARD'S OWN DARK — its surface token, `--molviewer-color-surface`, as
+ * the stylesheet resolves it on the card, so a themed card and the View
+ * menu's Dark swatch are one colour. The literal is the last resort for a page
+ * with no stylesheet at all (a node test), as `MENU_PLACEMENT`'s are. */
+const CARD_SURFACE = { name: "--molviewer-color-surface", fallback: "#1d2128" };
+
+function cardSurface(el) {
+    const view = el && el.ownerDocument && el.ownerDocument.defaultView;
+    if (!view || typeof view.getComputedStyle !== "function") {
+        return CARD_SURFACE.fallback;
+    }
+    return view.getComputedStyle(el).getPropertyValue(CARD_SURFACE.name).trim()
+        || CARD_SURFACE.fallback;
+}
+
 function mountMenus(doc, card, model, handle, files) {
     const bar = doc.createElement("div");
     bar.className = "molviewer-menu-bar";
     bar.setAttribute("role", "toolbar");
     bar.setAttribute("aria-label", "Viewer controls");
 
-    const view = buildViewMenu(doc, model);
+    const view = buildViewMenu(doc, card, model);
     const exportMenu = buildExportMenu(doc, card, model, handle, files);
     bar.appendChild(view.root);
     bar.appendChild(exportMenu.root);
@@ -567,7 +583,7 @@ function mountMenus(doc, card, model, handle, files) {
  * thing, and putting a drawing setting in the switch store would make every
  * style change re-derive four hundred frames.
  */
-function buildViewMenu(doc, model) {
+function buildViewMenu(doc, card, model) {
     const root = doc.createElement("details");
     root.className = "molviewer-menu";
     const summary = doc.createElement("summary");
@@ -654,12 +670,13 @@ function buildViewMenu(doc, model) {
      * picker. One preset is transparent — choose it before exporting a picture
      * to drop onto a slide.").
      *
-     * The presets are the card's own dark, a white for print, and
+     * The presets are the card's own dark — its surface, as the stylesheet
+     * resolves it on this card (`cardSurface`) — a white for print, and
      * transparent. `transparent` is a value like any other
      * here — what it MEANS to the drawing is the sealed layer's business (§ 9.8),
      * and this control neither knows nor needs to. */
     const BACKGROUNDS = [
-        ["#1d2128",     "Dark"],
+        [cardSurface(card.root), "Dark"],
         ["#ffffff",     "White"],
         ["transparent", "Transparent"],
     ];
@@ -1109,30 +1126,24 @@ function mountBadge(doc, card, model) {
  * so nothing here decides a geometry.  It answers "what is this bond usually",
  * at the moment you are looking at one *(user, 2026-09-03)*.
  *
- * ONE HOME, MIRRORED.  The numbers and their literature sources live in
- * `molbuilder/data/contact_distance.json`; this is a copy, because a fetch per
- * measurement for six constants is not worth a round trip.
+ * ONE HOME, SERVED.  The numbers and their literature sources live in
+ * `molbuilder/data/contact_distance.json`, read by the server and sent beside
+ * every structure (`model.getContactDistances()`), so nothing here holds a
+ * number of its own.
  */
-const CONTACT_REFERENCE = {
-    "Au|S": 2.40, "Ag|S": 2.50, "Cu|S": 2.30,
-    "Ni|S": 2.20, "Pt|N": 2.05, "Pd|S": 2.30,
-};
 
-/** The literature entry for an unordered element pair, or null.
+/** The literature entry for an unordered element pair in `table` (the served
+ * `{metal, anchor, d}` rows), or null.
  *
  * Returns ``{ pair, d }`` where ``pair`` is the TABLE's own order
  * (metal–anchor), not the click order: the reference is a fact about the bond,
  * so "Au–S" reads the same whichever atom you picked first.  One reference,
  * one name.
  */
-export function contactReference(a, b) {
-    if (CONTACT_REFERENCE[a + "|" + b] !== undefined) {
-        return { pair: a + "–" + b, d: CONTACT_REFERENCE[a + "|" + b] };
-    }
-    if (CONTACT_REFERENCE[b + "|" + a] !== undefined) {
-        return { pair: b + "–" + a, d: CONTACT_REFERENCE[b + "|" + a] };
-    }
-    return null;
+export function contactReference(a, b, table) {
+    const row = (table || []).find((r) =>
+        (r.metal === a && r.anchor === b) || (r.metal === b && r.anchor === a));
+    return row ? { pair: row.metal + "–" + row.anchor, d: row.d } : null;
 }
 
 
@@ -1227,7 +1238,8 @@ function mountReadout(doc, card, model) {
              * a geometry may be set deliberately, and a measurement is not the
              * place to argue with it. */
             const ref = contactReference(elements[picked[0]],
-                                         elements[picked[1]]);
+                                         elements[picked[1]],
+                                         model.getContactDistances());
             if (ref !== null) {
                 line(ref.pair + " reference: " + ref.d.toFixed(2) + " Å",
                      "molviewer-measure-reference");
@@ -1291,7 +1303,7 @@ function angle(a, vertex, c) {
 function mountPanel(doc, card, model) {
     /* WHAT AN OFFERED NAME IS, WEARS AND SAYS ON HOVER: read from the one
      * list (`offeredLabels`) for the structure on screen, whose answer
-     * carried the kinds' labels. */
+     * carried the kinds' labels and the held ones. */
     const offeredEntry = (name) => offeredLabels(model.getLabelsOffered())
         .find((entry) => entry.name === name) || null;
 
@@ -1777,7 +1789,8 @@ function mountPanel(doc, card, model) {
      * they come to disagree about what exists.
      *
      * Offered first and in their own order (`offeredLabels`: the kinds'
-     * labels as the kind table lists them, then MolView's own), then the
+     * labels as the kind table lists them, then MolView's own, then the held
+     * labels), then the
      * structure's own, sorted. § 9.5: what is worth offering is read from the structure -- the
      * predefined names are added to that reading, never instead of it. */
     const knownLabels = () => {
@@ -2000,7 +2013,7 @@ function mountPanel(doc, card, model) {
     /** The value at ``segs`` replaced, in a copy of the entry it sits in. */
     function infoWith(entry, segs, value) {
         if (!segs.length) return value;
-        const out = JSON.parse(JSON.stringify(entry));
+        const out = clone(entry);
         let at = out;
         for (const s of segs.slice(0, -1)) at = at[s];
         at[segs[segs.length - 1]] = value;
@@ -2587,12 +2600,14 @@ function mountPanel(doc, card, model) {
             let done;
             try {
                 // THE ROW AS THE SERVER MAKES IT (model/structure.md § 2.2d):
-                // its unit said in one place, or the rule's refusal said
-                // here, where the person made it -- then set as answered.
+                // written into the structure on screen, every rule of a
+                // named value asked there, or its refusal said here, where
+                // the person made it -- then set as answered.
                 const made = await model.customized.made(
                     String(adding.name || "").trim(),
                     custValue(adding.value || ""),
-                    { unit: adding.unit || null, note: adding.note || null });
+                    { unit: adding.unit || null, note: adding.note || null,
+                      frame: frame });
                 if (custAdding !== adding) return;   // cancelled, or applied
                 done = model.customized.set(made.name, made.value,
                                      { unit: made.unit || null,
@@ -2893,15 +2908,11 @@ function mountPanel(doc, card, model) {
             const row = el("div", "molviewer-filter-row");
 
             const kind = el("select", "molviewer-filter-kind");
-            // Which rows are worth offering is read from the structure, not
-            // hard-coded (§ 9.5) — but WHICH RULES EXIST is the server's
-            // vocabulary, and these are its names.
-            for (const [value, label] of [["by_element", "By element"],
-                                          ["by_index",   "By atom number"],
-                                          ["by_residue", "By residue"],
-                                          ["by_label",   "By label"]]) {
+            // The row kinds the store builds a rule from, in their order
+            // (`FILTER_ROWS`), so the menu offers no kind without one.
+            for (const row of FILTER_ROWS) {
                 const option = doc.createElement("option");
-                option.value = value; option.textContent = label;
+                option.value = row.kind; option.textContent = row.label;
                 kind.appendChild(option);
             }
             kind.value = filter.kind;

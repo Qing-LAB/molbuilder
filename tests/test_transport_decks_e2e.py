@@ -43,19 +43,6 @@ def _prepared(tmp_path, monkeypatch, pair, *, groups=("1", "2"), where="here",
     return bundle
 
 
-def _deck(bundle, rung="device", point=None) -> str:
-    """A rung's deck where prep wrote it, in its run or the point's folder --
-    the device's by default, the transmission's when a check is about what
-    tbtrans reads (the two are separate texts, `transport.md` § 6.1b)."""
-    from molbuilder.jobset.materialize import latest_attempt
-    from molbuilder.jobset.naming import stage_home
-    from molbuilder.task import of as task_of
-    home = stage_home(bundle, task_of(bundle), rung)
-    run = latest_attempt(home.dir)
-    return ((run / point.rel if point else run)
-            / home.names.name(".fdf")).read_text()
-
-
 def _electrode_rows(deck: str, lead: str) -> dict:
     """A lead's ``%block TS.Elec.<lead>`` as ``{line: value}``, through the
     fdf reader."""
@@ -83,12 +70,10 @@ def test_a_labelled_junction_prepares_clean(real_bridged_chain, tmp_path,
     bundle = described(road_tree(tmp_path, monkeypatch,
                                  real_bridged_chain.pair),
                        name=_LABEL, calculation="transport")
-    r = jobset("prep", "task", "--group", "1", "--group", "2", "--group", "3",
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, 1, 2, 3, at_once=True)
     for where in ("config.spin_treatment", "config.unpaired_electrons"):
         assert f"[{where}]" not in r.output, r.output
-    scalars, _blocks = read_fdf(_deck(bundle))
+    scalars, _blocks = read_fdf(stage_file(bundle, "device", ".fdf").read_text())
     assert scalars[fdf_key("Spin")] == ["non-polarized"], scalars
 
 
@@ -114,21 +99,27 @@ def test_every_electrode_block_carries_the_manuals_required_lines(
     undocumented default agreeing with the truth. Both cases are
     parametrised because only one of them was broken.
     """
+    from molbuilder.parse.fdf import read_fdf
     run = real_bridged_chain if which == "even" else real_uneven_chain
     bundle = _prepared(tmp_path, monkeypatch, run.pair)
-    blocks = dict(re.findall(r"%block TS\.Elec\.(\w+)(.*?)%endblock",
-                             _deck(bundle), re.S))
-    assert sorted(blocks) == ["L", "R"], sorted(blocks)
-    deck = _deck(bundle)
-    assert _electrode_rows(deck, "L")["used-atoms"] == str(left), blocks
-    assert _electrode_rows(deck, "R")["used-atoms"] == str(right), blocks
-    for name, body in blocks.items():
+    deck = stage_file(bundle, "device", ".fdf").read_text()
+    _scalars, every_block = read_fdf(deck)
+    # THE ELECTRODES THE DECK NAMES (`%block TS.Elecs`), each with its own
+    # block (`%block TS.Elec.<name>`) -- the manual's two-step layout.
+    named = sorted(row[0] for row in every_block["tselecs"])
+    assert named == ["L", "R"], every_block["tselecs"]
+    assert all(f"tselec{n.lower()}" in every_block for n in named), (
+        sorted(every_block))
+    blocks = {name: _electrode_rows(deck, name) for name in ("L", "R")}
+    assert blocks["L"]["used-atoms"] == str(left), blocks
+    assert blocks["R"]["used-atoms"] == str(right), blocks
+    for name, rows in blocks.items():
         missing = [k for k in ("HS", "semi-inf", "elec-pos", "chem-pot")
-                   if k not in body]
+                   if not any(row.startswith(k.lower()) for row in rows)]
         assert not missing, (
             f"%block TS.Elec.{name} omits {missing}, which the SIESTA 5.4.0 "
             f"manual lists as lines that MUST be present "
-            f"(`engines/transport.md` § 3.3):\n{body}")
+            f"(`engines/transport.md` § 3.3):\n{rows}")
 
     # AND THE RIGHT ONE, NOT MERELY ONE: a presence-check cannot see an
     # electrode anchored at the WRONG end, or one atom off, on the buffer.
@@ -168,7 +159,7 @@ def test_the_leads_greens_functions_are_the_runs_once_per_voltage(
     from molbuilder.transport.stages import Point
 
     def named(bundle, point):
-        deck = _deck(bundle, point=point)
+        deck = stage_file(bundle, "device", ".fdf", point=point).read_text()
         rows = {lead: _electrode_rows(deck, lead) for lead in ("L", "R")}
         assert all(r["gf.reuse"] == "true" for r in rows.values()), rows
         here = PurePosixPath("run-0") / (point.rel if point else "")
@@ -201,7 +192,8 @@ def test_the_leads_greens_functions_are_the_runs_once_per_voltage(
     assert alone == {"L": f"run-0/tsgf/{_LABEL}.v0.TSGFL",
                      "R": f"run-0/tsgf/{_LABEL}.v0.TSGFR"}, alone
     for lead in ("L", "R"):
-        rows = _electrode_rows(_deck(one, "transmission"), lead)
+        rows = _electrode_rows(
+            stage_file(one, "transmission", ".fdf").read_text(), lead)
         assert "gf" not in rows and "gf.reuse" not in rows, rows
 
 
@@ -239,10 +231,10 @@ def test_the_device_deck_writes_the_bias_windows_line_and_the_file_switch(
     from molbuilder.transport.stages import Point
 
     def read(where, **set_on_it):
-        return read_fdf(_deck(
+        return read_fdf(stage_file(
             _prepared(tmp_path, monkeypatch, real_bridged_chain.pair, where=where, bias="0,0.2",
                       **set_on_it),
-            point=Point(frame=None, volts=0.2)))
+            "device", ".fdf", point=Point(frame=None, volts=0.2)).read_text())
 
     scalars, blocks = read("as-described")
     assert blocks[fdf_key("TS.Contours.nEq")] == [["line"]], blocks
@@ -267,11 +259,12 @@ def test_the_transmission_window_carries_the_configured_point_count(
     value the person states -- a value the catalogue's default is not -- as
     molbuilder reads it back."""
     from molbuilder.parse.fdf import read_fdf
-    deck = _deck(_prepared(tmp_path, monkeypatch, real_bridged_chain.pair, groups=("1", "2", "3"),
-                           template={"transmission_n_points": 301,
-                                     "transmission_emin_ev": -3.0,
-                                     "transmission_emax_ev": 1.5}),
-                 "transmission")
+    deck = stage_file(
+        _prepared(tmp_path, monkeypatch, real_bridged_chain.pair, groups=("1", "2", "3"),
+                  template={"transmission_n_points": 301,
+                            "transmission_emin_ev": -3.0,
+                            "transmission_emax_ev": 1.5}),
+        "transmission", ".fdf").read_text()
     _scalars, blocks = read_fdf(deck)
     window = blocks.get("tbtcontourwindow")
     assert window, "no %block TBT.Contour.window in the transmission deck"
@@ -283,12 +276,8 @@ def test_the_transmission_window_carries_the_configured_point_count(
     # against E_F: whether a `%block TBT.Contour` line's energies are
     # absolute or E_F-relative is an open question (`transport/record.py`),
     # so this says what the deck
-    # carries, nothing about what it means.
-    from _deck import fdf_energy_window
-    lo, hi = fdf_energy_window(deck, "TBT.Contour.window")
-    assert lo == pytest.approx(-3.0)
-    assert hi == pytest.approx(1.5)
-    # AS MOLBUILDER READS IT BACK, for a sharing point's grid (§ 2a.16).
+    # carries, nothing about what it means -- AS MOLBUILDER READS IT BACK,
+    # each bound in its own unit, for a sharing point's grid (§ 2a.16).
     from molbuilder.transport.energies import deck_window
     assert deck_window(deck) == (-3.0, 1.5, 301)
 
@@ -478,10 +467,8 @@ def test_the_device_s_scratch_folder_is_said_on_every_page(
                                  real_bridged_chain.pair),
                        name="T", calculation="transport",
                        bias="0,0.2")
-    r = jobset("prep", "task", "--group", "1", "--group", "2", "--group", "3",
-               "--bundle", bundle, "--target", "this", "--np", "2",
-               "--cpus-per-task", "1")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1, 2, 3, at_once=True,
+                more=("--np", "2", "--cpus-per-task", "1"))
     status = jobset("status", "--bundle", bundle)
     rows = web_client.get(f"/api/task-setup/folder?dir={bundle}").get_json()[
         "ladder"]["stages"]
@@ -532,9 +519,7 @@ def test_a_lead_s_seam_is_said_by_prep_as_on_the_card(real_bridged_chain, tmp_pa
     bundle = described(road_tree(tmp_path, monkeypatch,
                                  real_bridged_chain.pair),
                        name="j", calculation="transport")
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, 1)
     assert f"{seam.severity} [lead.seam]: {seam.message}" in r.output, r.output
     assert seam.message in stage_file(bundle, "electrode_L",
                                       ".validation.txt").read_text()

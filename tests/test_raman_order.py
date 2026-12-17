@@ -95,7 +95,7 @@ def test_a_launch_again_writes_the_first_pick_beside_its_index(
     run's own record step records its pick alike, which a script reads by
     the run's folder, or a file or folder in it."""
     from conftest import write_machine_record
-    from support.road import (SHELL_CARRIED, described, group_words, jobset,
+    from support.road import (SHELL_CARRIED, described, jobset, prep_groups,
                               road_tree, set_by_the_person)
     from molbuilder import calculation as _calc
     from molbuilder.jobset import continuation
@@ -114,9 +114,7 @@ def test_a_launch_again_writes_the_first_pick_beside_its_index(
                        engine="siesta", calculation="vibration",
                        name="H2vib")
     set_by_the_person(bundle, {"compute_raman": True})
-    r = jobset("prep", "task", *group_words(bundle, "freq"), "--bundle",
-               bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     home = stage_home(bundle, task_of(bundle), "freq")
     run0, names = latest_attempt(home.dir), home.names
     jobset("launch", "task", "--bundle", bundle, "--mode", "direct",

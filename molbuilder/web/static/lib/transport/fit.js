@@ -16,13 +16,10 @@ import { ask } from "../server.js";
 /** A row offering the fit for the calculation `reuses` names -- `name`,
  *  as the server names it (`Extension.name`); `use` takes the fitted
  *  window's values as the server names them (`window.Fitted.values`). */
-export function fitRow({ reuses, name, use, doc = document }) {
-    const el = (tag, attrs, ...kids) => {
-        const n = doc.createElement(tag);
-        for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
-        for (const k of kids) n.append(k);
-        return n;
-    };
+export function fitRow({ reuses, name, use }) {
+    // THE ONE BUILDER THAT TAKES ATTRIBUTES (`lib/dom.js`), which the
+    // shared header loads for every page.
+    const el = (...a) => window.molbuilder.dom.node(...a);
     const num = (value, label, step) => {
         const i = el("input", { type: "number", step: step, value: value,
                                 "aria-label": label });
@@ -37,7 +34,7 @@ export function fitRow({ reuses, name, use, doc = document }) {
     // THE ONE STATUS WRITER (`lib/status.js`): a refusal in the error colour.
     const say = (msg, kind) => window.molbuilder.status.set(said, msg,
                                                             kind || null);
-    const take = el("button", { type: "button", class: "btn", hidden: "" },
+    const take = el("button", { type: "button", class: "btn", hidden: true },
                     "Use these");
     let fitted = null;
     // A RANGE CHANGED is another question: the fit it had answered is gone.

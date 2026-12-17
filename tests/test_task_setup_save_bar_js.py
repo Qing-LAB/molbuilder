@@ -11,146 +11,151 @@ Getting that wrong is silent and expensive — you set up a calculation through
 the cards, never press Save, and close the tab with nothing written. It was
 wrong once already: "dirty" was measured against the last text *put into* the
 editor, which the cards rewrite on every edit, so a card edit was never
-unsaved. These drive the real functions, lifted by the shared lifter
-(`tests._node_esm.lifted`), on a calculation's own records as `molbuilder
-describe` wrote them (`support.road.described`).
+unsaved.
+
+These run the page as the app serves it: `/task-setup`'s markup on jsdom, its
+classic scripts, then the sidebar's module and the page's own
+(`task-setup/viewer.js`), on a calculation `molbuilder describe` wrote
+(`support.road.described`), every request answered by the app serving the
+tree (`support.node_esm.served`) -- the page under node
+(`support.task_setup_page.under_node`).  A person's moves are the page's
+own: a card's field changed and left, Save pressed, the editor typed in.
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import lifted, run_node
+from support.task_setup_page import under_node
 
-ROOT = Path(__file__).resolve().parents[1]
-VIEWER = ROOT / "molbuilder/web/static/task-setup/viewer.js"
-
-#: WHAT THE HARNESS LIFTS: the records' buffers, their dirt and their
-#: read-back, as the page runs them.
-_BUFFERS = ("/** The records the editor holds",
-            "/* ---------- loading a folder ---------- */")
-#: ...and the one sentence the bar says while the page holds edits.
-_SAVE_FIRST = ("const SAVE_FIRST", "//: ...AND WHILE NO MACHINE IS CHOSEN")
-
-
-def _doc() -> str:
-    return """{ _v: "",
-                setValue(v) { this._v = v; },
-                getValue() { return this._v; },
-                clearHistory() {} }"""
-
-
-#: The bar's two elements, and the buffers.  `refreshSave` repaints why
-#: Save is held and the cards' heads, `saidSave` what the last save did, and
-#: `paintSaved` the cards drawn from the saved files -- none is what this
-#: file asks about.  `ensureEditor` boots CodeMirror
-#: over the network; the harness hands its own editor, the only part
-#: `setBuffers` asks of it.
-HARNESS = f"""
-    const _attrs = {{}};
-    const _els = {{ "ts-dirty": {{ hidden: true }},
-                   "ts-savebar": {{ setAttribute(k, v) {{ _attrs[k] = v; }} }} }};
-    globalThis.$ = (id) => _els[id] || null;
-    globalThis.refreshSave = () => {{}};
-    globalThis.saidSave = () => {{}};
-    globalThis.paintSaved = () => {{}};
-    const _cm = {{ refresh() {{}} }};
-    globalThis.ensureEditor = async () => _cm;
-    const _docs = {{ task: {_doc()}, request: {_doc()} }};
-    let _disk = {{ task: "", request: "" }};
-    let _parses = {{ task: true, request: true }};
-    let _parsedText = {{ task: "", request: "" }};
+#: What a person does and reads on the page.
+_PERSON = r"""
+const $ = (id) => document.getElementById(id);
+const pageBusy = window.molbuilder.pageBusy;
+// WHAT THE BAR SAYS: its words shown, and the bar marked so -- and the
+// folder the page shows, by its name.
+const bar = () => ({ words: !$("ts-dirty").hidden,
+                     bar: $("ts-savebar").getAttribute("data-dirty"),
+                     shown: $("ts-path").querySelector(".ts-path-here")
+                            .textContent });
+// THE FIRST STAGE RENAMED in the stage table: typed, the field left.
+function renamed() {
+  const name = $("ts-stage-table").querySelector("tbody input.ts-cell-name");
+  name.value += "x";
+  name.dispatchEvent(new Event("change", { bubbles: true }));
+}
+// THREADS PER RANK set to ``n`` on the run card that states it -- the
+// calculation's own -- and its write ended, the fence released.
+async function threads(n) {
+  const field = document.querySelector(
+    '.ts-row[data-setting="omp_threads"][data-kind="chosen"] .ts-runval');
+  field.value = String(n);
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  while (pageBusy.isClaimed()) await turn();
+}
+// A HAND EDIT IN THE EDITOR: the description's first stage renamed, typed
+// into its tab (`+input`, CodeMirror's word for typing).
+function typed() {
+  const cm = document.querySelector("#ts-editor .CodeMirror").CodeMirror;
+  const task = JSON.parse(cm.getValue());
+  task.stages[0].name += "x";
+  cm.replaceRange(JSON.stringify(task, null, 2) + "\n", cm.posFromIndex(0),
+                  cm.posFromIndex(cm.getValue().length), "+input");
+}
+// HOW MANY TIMES THE STAGE TABLE IS DRAWN from now on: each draw writes its
+// head row once.
+function counting() {
+  const head = $("ts-stage-table").querySelector("thead");
+  const seen = [];
+  const watch = new MutationObserver((rs) => seen.push(...rs));
+  watch.observe(head, { childList: true });
+  return () => [...seen, ...watch.takeRecords()]
+    .filter((r) => r.addedNodes.length).length;
+}
 """
 
 
-def _run(js: str) -> dict:
-    return run_node([], HARNESS + lifted(VIEWER, *_SAVE_FIRST) + "\n"
-                    + lifted(VIEWER, *_BUFFERS)
-                    + "\n" + js)
+@pytest.fixture
+def tree(tmp_path, monkeypatch):
+    """The road's tree (`support.road.road_tree`), the app answering from it."""
+    from support.road import road_tree
+    return road_tree(tmp_path, monkeypatch)
 
 
 @pytest.fixture
-def records(tmp_path, monkeypatch):
-    """A calculation's two records as `molbuilder describe` wrote them, and
-    each with one value a card would change: the description's first stage
-    renamed, the job request's threads per rank from one to two (its
-    `execution`, the Run card's)."""
-    from molbuilder.runfiles import JOB_REQUEST_FILE
-    from molbuilder.task import path_of
-    from support.road import described, road_tree
-    calc = described(road_tree(tmp_path, monkeypatch))
-    task = path_of(calc).read_text()
-    request = (calc / JOB_REQUEST_FILE).read_text()
-    t = json.loads(task)
-    t["stages"][0]["name"] = t["stages"][0]["name"] + "x"
-    r = json.loads(request)
-    assert r["execution"]["omp_threads"] == 1, r["execution"]
-    r["execution"]["omp_threads"] = 2
-    return {"task": task, "request": request,
-            "task_edited": json.dumps(t, indent=2),
-            "request_edited": json.dumps(r, indent=2)}
+def calc(tree):
+    """A calculation as `molbuilder describe` wrote it, its job request
+    stating one thread per rank -- the value the run card changes to two."""
+    from support.road import described, read_request
+    calc = described(tree)
+    request = read_request(calc)
+    assert request["execution"]["omp_threads"] == 1, request["execution"]
+    return calc
 
 
-def _said(records, moves: str) -> bool:
-    """Whether the bar says *edited — not saved*: its words shown, and the
-    bar marked so (the mark is what hides the "nothing unsaved" line)."""
-    out = _run(f"""
-        const R = {json.dumps(records)};
-        {moves}
-        console.log(JSON.stringify({{
-            words: !_els["ts-dirty"].hidden,
-            bar:   _attrs["data-dirty"] }}));
-    """)
-    assert out["bar"] == ("true" if out["words"] else "false"), (
-        "the bar's mark and its words disagree: " + json.dumps(out))
-    return out["words"]
+@pytest.fixture
+def no_description(tree):
+    """A folder of the tree holding nothing: no description, no hand-over."""
+    folder = tree / "P" / "empty"
+    folder.mkdir(parents=True)
+    return folder
 
 
-#: What the folder holds, read: both records' files.
-_READ = ("await setBuffers({ task: R.task, request: R.request },"
-         " { fromDisk: true });")
+def _on_the_page(app_at, folder, moves: str) -> dict:
+    """``moves``, what a person does and reads (:data:`_PERSON`), run on
+    Task setup under node, opened on ``folder``
+    (`support.task_setup_page.under_node`)."""
+    return under_node(app_at, folder, _PERSON + moves)
 
-#: (what happened, the buffers' moves, is it unsaved)
+
+#: (what happened, the folder -- its fixture --, the person's moves, is it
+#: unsaved)
 _ROWS = [
-    ("what the folder holds is not an unsaved edit", _READ, False),
-    ("a card edit of the description is unsaved",
-     _READ + " await setBuffers({ task: R.task_edited });", True),
-    ("a card edit of the job request alone is unsaved",
-     _READ + " await setBuffers({ request: R.request_edited });", True),
-    ("saving settles it -- the folder re-read carries the edit",
-     _READ + " await setBuffers({ request: R.request_edited });"
-     " await setBuffers({ task: R.task, request: R.request_edited },"
-     " { fromDisk: true });", False),
-    ("a folder with no description starts clean",
-     "await setBuffers({ task: '', request: '' }, { fromDisk: true });",
+    ("what the folder holds is not an unsaved edit", "calc", "", False),
+    ("a card edit of the description is unsaved", "calc",
+     "renamed(); await settled();", True),
+    ("a card edit of the job request alone is unsaved", "calc",
+     "await threads(2); await settled();", True),
+    ("saving settles it -- the folder re-read carries the edit", "calc",
+     "await threads(2); await settled();"
+     " $('ts-save').click(); await settled();", False),
+    ("a folder with no description starts clean", "no_description", "",
      False),
 ]
 
 
-@pytest.mark.parametrize("what,moves,unsaved", _ROWS,
+@pytest.mark.parametrize("what,folder,moves,unsaved", _ROWS,
                          ids=[r[0] for r in _ROWS])
-def test_the_bar_says_what_is_not_on_disk(records, what, moves, unsaved):
-    assert _said(records, moves) is unsaved, what
+def test_the_bar_says_what_is_not_on_disk(app_at, request, what, folder,
+                                          moves, unsaved):
+    """Whether the bar says *edited — not saved*: its words shown, and the
+    bar marked so (the mark is what hides the "nothing unsaved" line)."""
+    where = request.getfixturevalue(folder)
+    out = _on_the_page(app_at, where,
+                       moves + "\nconsole.log(JSON.stringify(bar()));")
+    assert out["shown"] == where.name, f"the page is not on {where}: {out}"
+    assert out["bar"] == ("true" if out["words"] else "false"), (
+        "the bar's mark and its words disagree: " + json.dumps(out))
+    assert out["words"] is unsaved, what
 
 
-#: (what changed the buffers, each change's record and CodeMirror's word
-#: for it, how many times the read-back draws the stage table)
+#: (what changed the buffers, the moves, how many times the read-back draws
+#: the stage table once the last move's write has ended)
 _READ_BACK = [
     ("a hand edit in the editor is read back into the stage table",
-     [("task", "+input")], 1),
+     "typed();", 1),
     ("the page's own write is not drawn again after its fence",
-     [("task", "setValue")], 0),
+     "await threads(2);", 0),
     ("a card's write inside a hand edit's pause leaves it read back",
-     [("task", "+input"), ("request", "setValue")], 1),
+     "typed(); await threads(2);", 1),
 ]
 
 
-@pytest.mark.parametrize("what,changes,drawn", _READ_BACK,
+@pytest.mark.parametrize("what,moves,drawn", _READ_BACK,
                          ids=[r[0] for r in _READ_BACK])
 def test_the_stage_table_is_drawn_again_from_a_hand_edit_only(
-        records, what, changes, drawn):
+        app_at, calc, what, moves, drawn):
     """§ 7a: a card's write draws the cards once, under the fence; § 9a: a
     hand edit in the editor is read back into them, a card's write inside
     its pause too.  Through 2.68.2 the read-back drew the stage table again
@@ -160,27 +165,9 @@ def test_the_stage_table_is_drawn_again_from_a_hand_edit_only(
     MUTATIONS THIS MUST FAIL AGAINST: the read-back drawing the stage table
     at every change of a buffer; the read-back judging by the last change
     of its pause alone."""
-    out = _run(f"""
-        const R = {json.dumps(records)};
-        globalThis._reparse = undefined;
-        globalThis._handEdited = false;
-        globalThis._mode = "description";
-        globalThis._task = null;
-        globalThis._request = null;
-        let drawn = 0;
-        globalThis.renderStages = () => {{ drawn++; }};
-        for (const f of ["readAsksFromRequest", "readNotifyFromRequest",
-                         "renderQueues", "renderMachine", "renderNext",
-                         "schedulePlan"]) {{
-            globalThis[f] = () => {{}};
-        }}
-        {_READ}
-        for (const [which, origin] of {json.dumps(changes)}) {{
-            _docs[which].setValue(which === "task" ? R.task_edited
-                                                   : R.request_edited);
-            _bufferChanged(which, {{ origin }});
-        }}
-        await new Promise((r) => setTimeout(r, 450));
-        console.log(JSON.stringify({{ drawn }}));
+    out = _on_the_page(app_at, calc, moves + """
+        const drawn = counting();
+        await settled();
+        console.log(JSON.stringify({ drawn: drawn() }));
     """)
     assert out == {"drawn": drawn}, what

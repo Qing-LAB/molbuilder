@@ -158,13 +158,13 @@ def test_open_pages_share_one_query_per_ttl(tmp_path, monkeypatch):
 
 
 def test_snapshot_endpoint_handles_psutil_failure(monkeypatch):
-    from molbuilder.web.app import create_app
+    from support.road import served
 
     def _boom():
         raise RuntimeError("simulated psutil crash")
 
     monkeypatch.setattr(sl, "snapshot", _boom)
-    client = create_app(config={}).test_client()
+    client = served()
     r = client.get("/api/system/load")
     assert r.status_code == 500
     body = r.get_json()
@@ -177,10 +177,10 @@ def test_the_endpoint_carries_the_reason_through_json(tmp_path, monkeypatch):
     -- so the field has to survive the jsonify layer: the reason the tool
     gave, as the sampler composed it, on a host whose driver and library
     diverged (`support.machines.DRIVER_MISMATCH`)."""
-    from molbuilder.web.app import create_app
+    from support.road import served
 
     a_gpu_tool(tmp_path, monkeypatch, DRIVER_MISMATCH)
-    client = create_app(config={}).test_client()
+    client = served()
     body = client.get("/api/system/load").get_json()
     assert body["ok"] is True
     assert body["data"]["gpu_error"] == (

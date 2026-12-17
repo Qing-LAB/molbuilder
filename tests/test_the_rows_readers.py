@@ -42,13 +42,11 @@ def test_the_readers_a_job_asks_beside_it_load_from_its_bundle_alone(
     SIESTA run's monitor then stops on its first read.  An import made only
     inside a function is review's to hold: loading proves nothing of it."""
     from molbuilder.runfiles import MONITOR_BUNDLE
-    from molbuilder.runwrap import build, members
-    (tmp_path / MONITOR_BUNDLE).write_bytes(build(MONITOR_BUNDLE))
+    from molbuilder.runwrap import members
     # The condition has to be real, or this proves nothing: the job's python
     # holds no molbuilder (`support.job_python`, absence enforced).
-    allowed = dict(packages=job_python.bundle_packages(MONITOR_BUNDLE),
-                   members=job_python.bundle_members(MONITOR_BUNDLE))
-    control = job_python.run(["import molbuilder"], cwd=tmp_path, **allowed)
+    control = job_python.run(["import molbuilder"], bundle=MONITOR_BUNDLE,
+                             cwd=tmp_path)
     assert control.returncode != 0, (
         "molbuilder is importable on the job's python, so this test cannot "
         "reproduce a compute node")
@@ -56,7 +54,6 @@ def test_the_readers_a_job_asks_beside_it_load_from_its_bundle_alone(
                    if q in READ_BESIDE_A_JOB)
     script = [
         "import json, os, sys",
-        f"sys.path.insert(0, {MONITOR_BUNDLE!r})",
         "import runfiles",
         "got = {}",
         "for a in runfiles.WRITTEN:",
@@ -72,7 +69,7 @@ def test_the_readers_a_job_asks_beside_it_load_from_its_bundle_alone(
         "    importlib.import_module(m).__file__)) for m in members}",
         "print(json.dumps({'readers': got, 'members': loaded}))",
     ]
-    done = job_python.run(script, cwd=tmp_path, **allowed)
+    done = job_python.run(script, bundle=MONITOR_BUNDLE, cwd=tmp_path)
     assert done.returncode == 0, (
         f"a reader a row names does not load from {MONITOR_BUNDLE} without "
         f"molbuilder:\n{done.stdout}{done.stderr}")

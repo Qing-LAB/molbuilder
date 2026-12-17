@@ -14,7 +14,7 @@ Refresh reads it again.  Two parts:
      absent*.
   2. **The panel, RUN.**  The last section imports the module into
      Node against a stub DOM, its requests answered by the app's own
-     routes (`_node_esm.served`), drives it, and asserts on the requests
+     routes (`support.node_esm.served`), drives it, and asserts on the requests
      it made and the DOM it wrote.
 
 Which requests fire on directory-enter, whether re-entering the same
@@ -34,7 +34,6 @@ in is the page's DOM and the person's answers to the panel's dialogs.
 from __future__ import annotations
 
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -127,13 +126,13 @@ def test_state_returns_the_shape_the_sensor_reads(web_client, run_dir):
 #  is what matters -- run the thing and look at what moved."  These  #
 #  import the module into Node against a stub DOM, its requests      #
 #  answered by the app's own routes on a folder the road made        #
-#  (`_node_esm.served`), drive it, and assert on the requests it     #
+#  (`support.node_esm.served`), drive it, and assert on the requests it     #
 #  made and the DOM it wrote.                                        #
 # ================================================================== #
 
 import json                                                 # noqa: E402
 from molbuilder.runfiles import NAME_WORDS                  # noqa: E402
-from _node_esm import run_node, served                      # noqa: E402
+from support.node_esm import LIB, run_node, served                 # noqa: E402
 
 #: A DOM small enough to read and real enough to drive the panel.  Only the
 #: handful of methods checkpoint.js actually touches; anything it reaches for
@@ -214,11 +213,10 @@ globalThis.molbuilder = {
 };
 """
 
-_PANEL = (Path(__file__).resolve().parent.parent / "molbuilder" / "web"
-          / "static" / "lib" / "projects" / "checkpoint.js")
+_PANEL = LIB / "projects" / "checkpoint.js"
 #: THE SERVER'S WORDS, DRAWN -- the renderer every page's header loads
 #: (`lib/dom.js`, `ui-contract.md` § 12.1).
-_WORDS = _PANEL.parent.parent / "dom.js"
+_WORDS = LIB / "dom.js"
 #: A page's own layout, kept in this browser -- loaded by the page header
 #: before any page's own script (`runtime.md` § 3).
 _PREFS = _PANEL.parent.parent / "page-prefs.js"
@@ -676,7 +674,7 @@ def test_cancelling_a_deep_read_says_nothing_rather_than_HTTP_200(
     The server's answer is the route's; Cancel is pressed the moment the
     deep read's response reaches the panel, before the panel reads its
     body, and the read fails with the runtime's own AbortError
-    (`_node_esm.served`).
+    (`support.node_esm.served`).
     """
     _set_up(described)
     out = _drive(app_at, r"""

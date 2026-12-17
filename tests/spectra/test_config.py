@@ -29,12 +29,11 @@ class TestSpectraDefaults:
         charge and spin left blank, for the electronic state to work out
         from the structure (`science/chemistry-correctness.md` § 2a).
 
-        Pinned HERE and nowhere else.  The catalogue-agreement gate
-        (`tests/test_catalogue_agreement.py`) holds the class's default
-        and the catalogue's to each other, so a change made in both
-        places passes it -- without this, a silent change to the
-        functional or the basis would reach a user's spectrum with
-        nothing failing.
+        Pinned HERE and nowhere else.  The class's default is the
+        catalogue's (`engines/template.md` § 2.1a), so a change made there
+        passes every other test -- without this, a silent change to the
+        functional or the basis would reach a user's spectrum with nothing
+        failing.
         """
         cfg = _spectra_cfg()
         assert cfg.job_name   == "pyscf_relax"

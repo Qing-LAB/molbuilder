@@ -6,7 +6,9 @@ What a citation of a finished relaxation composes -- the leads it cuts, how
 the run ended, the electrode rename on this calculation's own copy -- reads
 the `.XV` SIESTA wrote, so it is asserted on the junction the end-to-end
 pass relaxes with the engine (`tests/test_transport_on_a_real_junction_e2e.py`,
-plan § 5y).  The layer positions are `support.junction`'s.
+plan § 5y).  A lead's periodic seam is measured on the slab API's junction in
+`tests/test_transport_wizard.py`; the junction here is that one
+(`support.junction.au111_junction`).
 """
 from __future__ import annotations
 
@@ -15,52 +17,7 @@ import re
 import numpy as np
 import pytest
 
-from molbuilder.transport.sort import (REGION_BRIDGE, REGION_LEFT_ELECTRODE,
-                                       REGION_RIGHT_ELECTRODE)
-
-
-def _au_lead_junction(n_layers: int):
-    """A junction whose leads are real fcc(111) Au, ``n_layers`` deep a side,
-    labelled and held, one atom between them -- built with ASE."""
-    from ase.build import fcc111
-    from molbuilder.structure import Structure
-    slab = fcc111("Au", size=(1, 1, n_layers), a=4.158,
-                  orthogonal=False, vacuum=0.0)
-    lead = np.asarray(slab.positions, dtype=float)
-    lead[:, 2] -= lead[:, 2].min()
-    span = lead[:, 2].max()
-    right = lead.copy()
-    right[:, 2] += span + 8.0
-    bridge = np.array([[lead[0, 0], lead[0, 1], span + 4.0]])
-    pos = np.vstack([lead, bridge, right])
-    n = len(lead)
-    cell = np.asarray(slab.get_cell(), dtype=float)
-    cell[2] = [0.0, 0.0, pos[:, 2].max() + 10.0]
-    leads = list(range(n)) + list(range(n + 1, 2 * n + 1))
-    return Structure(
-        elements=["Au"] * n + ["S"] + ["Au"] * n, positions=pos,
-        regions={REGION_LEFT_ELECTRODE: list(range(n)),
-                 REGION_BRIDGE: [n],
-                 REGION_RIGHT_ELECTRODE: list(range(n + 1, 2 * n + 1)),
-                 "frozen_atoms": leads},
-        cell=cell, axis_kind=("periodic", "periodic", "transport"))
-
-
-@pytest.mark.parametrize("n_layers,verdict", [(4, "eclipsed"), (6, "continues")])
-def test_a_leads_periodic_seam_is_measured(n_layers, verdict):
-    """The lead gate measures where a lead meets its own image one cell up
-    into the lead's notes (`junction-cell.md` § 3.1): on fcc(111) a
-    layer-count question -- four layers eclipse, six continue the crystal.
-    Reported, never refused.  That each lead's note reaches the Transport
-    card under the lead's own name is read on the junction the end-to-end
-    pass relaxes (`tests/test_transport_on_a_real_junction_e2e.py`)."""
-    from molbuilder.transport.wizard import extract_electrode_model
-    device = _au_lead_junction(n_layers)
-    for lead in (REGION_LEFT_ELECTRODE, REGION_RIGHT_ELECTRODE):
-        seam = [n.message for n in extract_electrode_model(device,
-                                                           lead).notes
-                if n.where == "lead.seam"]
-        assert len(seam) == 1 and verdict in seam[0], (lead, seam)
+from molbuilder.transport.sort import REGION_BRIDGE, REGION_RIGHT_ELECTRODE
 
 
 @pytest.mark.parametrize("moved, said", [
@@ -78,7 +35,9 @@ def test_a_frame_that_moves_a_lead_atom_is_said(moved, said):
     stopping each such frame's device stage."""
     from molbuilder.transport.compose import frames_moving_the_leads
     from pathlib import Path
-    base = _au_lead_junction(4)
+    from support.junction import au111_junction
+    from support.road import road_structure
+    base = road_structure(au111_junction(4))
     frames = [np.asarray(base.positions, dtype=float)] * 2
     if moved is not None:
         second = frames[0].copy()

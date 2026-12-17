@@ -121,9 +121,19 @@ FROZEN_LABEL = "frozen_atoms"
 #: beside the job.
 FROZEN_FOR_SPECTRUM_LABEL = "frozen_for_spectrum"
 
-#: The reserved labels that hold atoms still: their SPELLING is what a
-#: calculation acts on, so nothing renames them (`Structure.labels_apart_from`).
-_HELD_LABELS = (FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL)
+#: The reserved labels that hold atoms still, each with what it does -- the
+#: sentence its chip shows a person in MolView's label palette, served beside
+#: every structure (`web/molview.md` § 6.6), in this order: the order the
+#: palette offers them, each its warning colour by its place.  Their SPELLING
+#: is what a calculation acts on, so nothing renames them
+#: (`Structure.labels_apart_from`).
+_HELD_LABELS = {
+    FROZEN_LABEL: "these atoms are held still by every calculation",
+    FROZEN_FOR_SPECTRUM_LABEL: (
+        f"these atoms are held still by a vibration alone, with "
+        f"{FROZEN_LABEL}; a relaxation and a transport calculation leave "
+        f"them free"),
+}
 
 #: THE KINDS AN AXIS OF A STRUCTURE TAKES (`model/structure-periodicity.md`):
 #: repeating, standing in vacuum, and a junction's transport axis -- and
@@ -547,9 +557,9 @@ def made_row(name: Any, value: Any, unit: Optional[str] = None,
     """A ROW AS A DOOR THAT MAKES ONE WRITES IT (`model/structure.md`
     § 2.2d): in its one form, its unit said in one place -- or refused by
     name, saying the fix (``ValueError``).  THE ONE RULE every maker of a
-    row asks: :meth:`Structure.set_customized`, and MolView's Info page at
-    *Apply* (`/api/structure/row`); `Structure.with_frames`' frame rows
-    pass the same validator."""
+    row asks: :meth:`Structure.set_customized` -- MolView's Info page at
+    *Apply* through it (`/api/structure/row`); `Structure.with_frames`'
+    frame rows pass the same validator."""
     return _customized_row({"name": name, "value": value, "unit": unit,
                             "note": note}, where, made=True)
 
@@ -1696,7 +1706,10 @@ class Structure:
           (``model/overview.md`` § 2.2a; ``web/results.md`` § 4): *in the
           engine's order (held atoms first)* for a structure carrying an
           order record, none in the user order.  The record itself rides
-          the dict's ``metadata``."""
+          the dict's ``metadata``.
+        * ``box_fields`` -- the keys of the dict's ``metadata`` that make
+          its box (:data:`_BOX_FIELDS`), so a browser composing the box and
+          writing it back names none of them (``web/molview.md`` § 6.2)."""
         # The ONE resolver (structure-periodicity.md §§ 4, 6), run once, here.
         # A periodic axis without a lattice raises -> no resolved box (None).
         try:
@@ -1734,6 +1747,7 @@ class Structure:
             },
             "atom_order_said": (self.atom_order.said
                                 if self.atom_order is not None else None),
+            "box_fields": list(_BOX_FIELDS),
         }
 
     def _validate_regions(self, n: int) -> None:
@@ -2228,13 +2242,17 @@ class Structure:
 
     def set_customized(self, name: str, value: Any, unit: Optional[str] = None,
                        note: Optional[str] = None,
-                       frame: Optional[int] = None) -> None:
+                       frame: Optional[int] = None, *,
+                       where: str = "Structure.set_customized") -> None:
         """Write one row, in place: of the structure (``frame`` omitted) or of
         frame ``frame``.  A row of that name in that set is replaced where it
-        stands; otherwise the row is added at the end."""
+        stands; otherwise the row is added at the end.  EVERY RULE OF A NAMED
+        VALUE is asked here, of the row and of the structure it joins (`model/
+        structure.md` § 2.2d): its form and its unit (:func:`made_row`), a name
+        the structure's or the frames', never both -- refused (``ValueError``)
+        in words that start with ``where``, the caller's name for the value."""
         f = self._frame_index(frame)
-        row = made_row(name, value, unit, note,
-                       where="Structure.set_customized")
+        row = made_row(name, value, unit, note, where=where)
         section = (_copy.deepcopy(self.customized)
                    or {"rows": [], "frames": [[] for _ in range(self.n_frames)]})
         rows = section["rows"] if f is None else section["frames"][f]
@@ -2244,7 +2262,7 @@ class Structure:
                 break
         else:
             rows.append(row)
-        self.customized = _normalise_customized(section, self.n_frames)
+        self.customized = _normalise_customized(section, self.n_frames, where)
 
     def geometry_lines(self) -> List[str]:
         """One canonical line per atom, in THIS structure's order: the

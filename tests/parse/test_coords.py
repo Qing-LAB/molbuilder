@@ -3,7 +3,6 @@
 
 Pins:
   * SiestaXVFileParser claims .XV by its name, and not an XML file;
-  * PySCFGeomFileParser claims _optimized.xyz, not a plain .xyz;
   * a PDB is read, its sidecar kept, one holding no coordinates refused.
 """
 
@@ -14,7 +13,7 @@ from pathlib import Path
 import pytest
 
 from molbuilder.parse import detect
-from molbuilder.parse.coords import PySCFGeomFileParser, SiestaXVFileParser
+from molbuilder.parse.coords import SiestaXVFileParser
 from molbuilder.parse.errors import UnknownFormatError
 
 
@@ -118,16 +117,3 @@ def test_siesta_xv_doesnt_claim_xml(tmp_path: Path):
     xml.write_text("<?xml?>\n")
     assert not SiestaXVFileParser.can_parse(xml)
 
-
-def test_pyscf_geom_claims_optimized_xyz(tmp_path: Path):
-    p = tmp_path / "job_optimized.xyz"
-    p.write_text("0\n\n")
-    assert PySCFGeomFileParser.can_parse(p)
-
-
-def test_pyscf_geom_doesnt_claim_plain_xyz(tmp_path: Path):
-    """Plain ``.xyz`` files (without ``_optimized``) are not claimed
-    here — `xyz`, the reader of any XYZ no other reader is for, reads those."""
-    p = tmp_path / "structure.xyz"
-    p.write_text("0\n\n")
-    assert not PySCFGeomFileParser.can_parse(p)

@@ -51,7 +51,7 @@ calculation.
 | File | Schema | Read by | Status |
 |---|---|---|---|
 | `fcc_lattice.json` | v3 | `molbuilder.modify.load_fcc_lattice_full` — `fcc_elements`, the metals the slab builder makes, is its keys (and `_load_fcc_lattice`, the default reference — `LATTICE_REFERENCES`'s first — `add_slab`'s constant when none is stated) | live |
-| `contact_distance.json` | — | no Python reader: the measurement's reference distances, mirrored by the MolView panel (`lib/molview/ui.js`'s `CONTACT_REFERENCE`, kept in line by review — `web/molview.md` § 11.6) | live |
+| `contact_distance.json` | — | `molbuilder.modify.contact_distances` — served beside every structure (`web/blueprints/_shared.structure_answer`), the reference a two-atom measurement on the MolView panel is read against (`web/molview.md` § 11.6) | live |
 | `catalogue.template.toml` | `molbuilder/template@3` | `molbuilder.template.read_catalogue`, through `catalogue()` | the parameter catalogue |
 | `jupyter.toml` | `molbuilder/jupyter@1` | `molbuilder.jupyter.load_rules` | the framed notebook's settings |
 | `report-cards.json` | `molbuilder/report-cards@1` | `molbuilder.report_cards.load` — and the monitor beside a job, from its bundle | the chat card's layout per receiver. Its override is `<config dir>/report-cards.json`: the config dir travels with the monitor (`run-reports.md` § 4.1c) |

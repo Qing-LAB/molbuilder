@@ -421,7 +421,12 @@ def describe(*, calculation: str, engine: Optional[str],
             if dest is not None:
                 written = tuple(out)
             notes += list(said)
-            manifest, why = _manifest_of(where)
+            if staging is None:
+                manifest, why = _manifest_of(where)
+            else:
+                from ..persist import unsaid
+                with unsaid(staging):
+                    manifest, why = _manifest_of(where)
             notes += why
         finally:
             if staging is not None:

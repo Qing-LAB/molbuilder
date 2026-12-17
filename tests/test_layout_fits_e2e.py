@@ -80,13 +80,6 @@ _PROBE = r"""
 """
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _real(findings):
     keep = []
     for f in findings:
@@ -99,7 +92,7 @@ def _real(findings):
 
 
 @pytest.mark.parametrize("width", WIDTHS)
-def test_every_page_fits_its_width(page, flask_server, width):
+def test_every_page_fits_its_width(page, app_at, width):
     """§ 3, measured once a tab, as it opens empty: the page body never
     scrolls sideways -- wide content scrolls inside its own container, never
     by dragging the whole page -- and a layout reflows because its CONTENT
@@ -114,7 +107,7 @@ def test_every_page_fits_its_width(page, flask_server, width):
     page.set_viewport_size({"width": width, "height": 900})
     sideways, found = [], {}
     for path in PAGES:
-        page.goto(f"{flask_server}{path}", wait_until="networkidle")
+        page.goto(f"{app_at}{path}", wait_until="networkidle")
         measured = page.evaluate(_PROBE)
         if measured["scrollsX"]:
             sideways.append(path)

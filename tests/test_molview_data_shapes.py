@@ -19,13 +19,11 @@ Level 1 of § 13.2: behaviour with no browser — values in, values out.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 from support.envelope import answer as _answer
 
-REPO = Path(__file__).resolve().parents[1]
-MODULE_DIR = REPO / "molbuilder" / "web" / "static" / "lib" / "molview"
+MODULE_DIR = LIB / "molview"
 ATOM = MODULE_DIR / "_atom.js"
 ENGINE = MODULE_DIR / "render-engine.js"
 JOBS = MODULE_DIR / "model-jobs.js"

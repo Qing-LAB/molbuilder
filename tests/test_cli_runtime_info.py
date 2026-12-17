@@ -9,6 +9,10 @@ from click.testing import CliRunner
 from molbuilder.cli import cli
 from molbuilder.pyscf.input import CREATED_BY
 from molbuilder.trajectory_log.emitter import MolwatchEmitter
+from support.pyscf_mol import PySCFMolecule
+
+#: The molecule the writer is handed: two atoms.
+_TWO_ATOMS = PySCFMolecule(["O", "O"], np.zeros((2, 3)))
 
 
 def test_unknown_format_exits_nonzero(tmp_path):
@@ -24,17 +28,6 @@ def test_unknown_format_exits_nonzero(tmp_path):
     assert not out.exists()
 
 
-class _Mol:
-    """What the progress log's writer asks of a molecule: two atoms."""
-    natm = 2
-
-    def atom_coords(self, unit="Ang"):
-        return np.zeros((2, 3))
-
-    def atom_symbol(self, i):
-        return "O"
-
-
 def test_the_runtime_info_is_named_beside_the_file_on_its_stem(tmp_path):
     """`project-layout.md` § 5.3, ``<base>.runtime_info.json`` -- one per
     run: named on the stem the file's own role leaves.  The progress log is
@@ -43,7 +36,7 @@ def test_the_runtime_info_is_named_beside_the_file_on_its_stem(tmp_path):
     ``job_01_relax.molwatch.runtime_info.json`` beside the progress log --
     which no reader of the run reads back."""
     read = "job_01_relax.molwatch.log"
-    MolwatchEmitter(str(tmp_path / read), "job", _Mol(), engine="pyscf",
+    MolwatchEmitter(str(tmp_path / read), "job", _TWO_ATOMS, engine="pyscf",
                     generator=CREATED_BY,
                     runtime_info={"mpi_np": 2})
     result = CliRunner().invoke(cli, ["runtime-info", str(tmp_path / read)])
@@ -60,7 +53,7 @@ def test_the_map_runtime_info_writes_is_read_back_from_its_file(tmp_path):
     read, the copy refused as stating none."""
     from molbuilder.postprocess import atom_index_map
     read = "job_01_relax.molwatch.log"
-    MolwatchEmitter(str(tmp_path / read), "job", _Mol(), engine="pyscf",
+    MolwatchEmitter(str(tmp_path / read), "job", _TWO_ATOMS, engine="pyscf",
                     generator=CREATED_BY, runtime_info={"mpi_np": 2})
     result = CliRunner().invoke(cli, ["runtime-info", str(tmp_path / read)])
     assert result.exit_code == 0, result.output

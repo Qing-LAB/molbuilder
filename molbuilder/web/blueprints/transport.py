@@ -464,6 +464,9 @@ def _describe_reused(folder: str, root) -> Any:
         "fix": None, "swap_electrodes": task.swap_electrodes,
         "frame_set": frame_set,
         "bias": [float(v) for v in task.bias],
+        # THE VOLTAGES IT DESCRIBES, in the one spelling of a voltage
+        # (`units.volts_words`) -- what the page's EXTENDING line says.
+        "bias_words": ", ".join(volts_words(v) for v in task.bias),
         "low_bias_approximation": task.low_bias_approximation,
         # THE WINDOW ITS TRANSMISSION COMPUTED, in the meta line's words --
         # what the page's EXTENDING line says it describes.
@@ -522,13 +525,16 @@ def api_transport_record() -> Any:
     stores them, the describe door's answer (`frame_average.answer`), its
     ``said`` the cited pair's files checked against the sha256 the record
     pinned (:func:`cited_pair_said`); ``null`` for one structure, before the
-    first prep composes the junction and while it does not read.
+    first prep composes the junction and while it does not read.  And
+    ``export_doc``, the kind's document of how to read its export
+    (`kind_table`), which the report links.
 
     Errors: 400 for a path outside the projects tree, or one that is not a
     transport calculation's; 404 for nothing there.
     """
     from pathlib import Path
     from molbuilder.frame_average import answer
+    from molbuilder.kind_table import kind
     from molbuilder.projects import find_projects_root, projects_root
     from molbuilder.transport.compose import recorded_junction
     from molbuilder.transport.record import RecordError, collect_record
@@ -558,7 +564,8 @@ def api_transport_record() -> Any:
                  if junction is not None and junction.n_frames > 1
                  else None)
     return jsonify({
-        "ok": True, "record": record, "frame_set": frame_set})
+        "ok": True, "record": record, "frame_set": frame_set,
+        "export_doc": kind(calc.task.calculation).export_doc})
 
 
 def _transport_calc(raw: str):
@@ -617,15 +624,25 @@ def api_transport_digest_read() -> Any:
     (`tbtnc.read_points`, `model/parse.md` § 5e); ``take_over`` removes
     another's claim (*Take over*).  Body ``{path, fresh, take_over}``.
     Answers once every file is read or found being read: each file's
-    outcome, and the readings as they are then."""
+    outcome, the readings as they are then, and each folder a kept digest
+    lies in (``digest_folders``), whole."""
     body = request.get_json(silent=True) or {}
     calc, refusal = _transport_calc(str(body.get("path") or ""))
     if refusal is not None:
         return refusal
+    from pathlib import Path
     from molbuilder.transport.tbtnc import read_points
     outcomes = read_points(calc, fresh=bool(body.get("fresh")),
                            take_over=bool(body.get("take_over")))
-    return jsonify({**_readings_answer(calc), "outcomes": outcomes})
+    # EACH FOLDER A KEPT DIGEST LIES IN, whole -- where the digest's one
+    # door puts it (`tbtrans_nc.digest_of`, `model/parse.md` § 5e) -- which
+    # the page announces (`web/projects.md` § 2).
+    from molbuilder.parse.engines.tbtrans_nc import digest_of
+    base = Path(calc.base)
+    folders = sorted({str(digest_of(base / o["file"]).parent)
+                      for o in outcomes if o["state"] == "kept"})
+    return jsonify({**_readings_answer(calc), "outcomes": outcomes,
+                    "digest_folders": folders})
 
 
 @bp.route("/api/transport/pdos", methods=["GET"])

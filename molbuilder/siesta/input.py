@@ -536,7 +536,7 @@ def _relaxation_facts(cfg) -> Optional[dict]:
     }
 
 
-def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
+def spec_for(struct: Structure, config: "SiestaConfig",
                *, names: "RunNames",
                calculation: str,
                vibration: Optional[dict] = None,
@@ -625,7 +625,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                 f"vibration's phases and a benchmark's trials are not a "
                 f"transport calculation's.")
         from ..transport.deck import transport_spec
-        return transport_spec(struct, config or SiestaConfig(),
+        return transport_spec(struct, config,
                               stage_token=stage_token, state=state,
                               point=point, scratch_dir=scratch_dir,
                               contours=contours, citation=citation)
@@ -662,11 +662,10 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # close the check gate's loop: a list this writer kept would say what
     # the writer believed, and the gate exists because a writer can be
     # wrong (`script-preparation.md` § 4.3).
-    cfg = config or SiestaConfig()
     # THE ONE ENTRY, override included (`model/chemistry.md` § 3a).
     from ..chemistry import species_order as _species_order
     from .deck_lines import species_index as _species_index
-    species = _species_order(struct.elements, cfg.species_order)
+    species = _species_order(struct.elements, config.species_order)
     species_index = _species_index(species)
 
     # ---------- the electronic state: ONE answer ----------
@@ -674,7 +673,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # decided once, by the class every reader asks, and this deck spells the
     # answer -- it resolves nothing itself.  Each value carries where it came
     # from, which the comments below write beside it.
-    state = electronic_state(struct, cfg, kind=calculation)
+    state = electronic_state(struct, config, kind=calculation)
 
     # THE BOX AND THE ATOMS from the one placement (the docstring above).
     # Vacuum adequacy, and a box with too little volume to compute in, are
@@ -751,7 +750,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # framework writes them afterwards.  The block size, the k-parallel
     # default, the algorithm, the step and displacement keywords are none of
     # them a config field read straight through.
-    v = cfg.verbose_comments
+    v = config.verbose_comments
     from . import layout as _layout
     # WHAT THIS DECK DERIVED -- filled here, before the layout is built,
     # because the layout's MEMBERS depend on some of it: a geometry section
@@ -760,7 +759,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # only known once the writer has run is a layout the framework cannot
     # read, and then the check gate has nothing to compare the file against
     # (`script-preparation.md` § 4.2, *The membership rule*).  Every value
-    # below is a function of `(struct, cfg)` alone, so there was never
+    # below is a function of `(struct, config)` alone, so there was never
     # anything to wait for.
     #
     # The syntax door and the record blocks read the same dict.  ONE
@@ -769,12 +768,12 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
     # the block that writes it, the parallel split and the settings gate
     # (`kmesh.mesh_for`, `engines/siesta.md` § 6.1).
     from .. import kmesh as _kmesh
-    _mesh = _kmesh.mesh_for(cfg, struct.axis_kind, kind=calculation)
+    _mesh = _kmesh.mesh_for(config, struct.axis_kind, kind=calculation)
     # WHAT THE PART DERIVES (`engines/vibration.md` § 5.11, part 4): the
     # relaxation the geometry loop's keywords, as an optimisation; the
     # force constants their range; the optical call its light and its mesh.
     _derived: dict = {**_spin_facts(state),
-                      **_parallel_facts(cfg, _mesh),
+                      **_parallel_facts(config, _mesh),
                       "k_mesh": _mesh}
     if _vibration:
         # THE COORDINATES IN A FILE BESIDE THE DECK (`engines/vibration.md`
@@ -786,7 +785,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         _derived["coordinates_file"] = coordinates_text(
             struct.elements, positions, species_index)
     if _vibration and part == _vib_deck.FC_PART:
-        _derived["fc"] = _vib_deck.fc_facts(struct, cfg)
+        _derived["fc"] = _vib_deck.fc_facts(struct, config)
         # WHAT A FORCE-CONSTANT RUN LEAVES IN ITS OUTPUT FILES: SIESTA
         # writes them at the last geometry it moved to (`siesta_move.F`:
         # "Output of coordinates is meaningless here") -- said beside each,
@@ -795,14 +794,14 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
             **(_derived.get("beside") or {}),
             **({"write_coor_xmol": "in this force-constant run: the last "
                                    "nudged geometry, not the reference"}
-               if cfg.write_coor_xmol else {}),
+               if config.write_coor_xmol else {}),
             **({"write_hs": "in this force-constant run: at the last "
                             "nudged geometry"}
-               if cfg.write_hs else {})}
+               if config.write_hs else {})}
     elif _vibration and part == _vib_deck.OPTICAL_PART:
-        _derived["optical"] = _vib_deck.optical_facts(cfg, _mesh)
+        _derived["optical"] = _vib_deck.optical_facts(config, _mesh)
     else:
-        _derived.update(_relaxation_facts(cfg) or {})
+        _derived.update(_relaxation_facts(config) or {})
 
     def _deck_line(param):
         # ONE channel: whatever this deck has worked out so far.
@@ -892,7 +891,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         vibration=(vibration if _vibration else None),
         finish=(VIBRATION_BUNDLE if _vibration else None),
     )
-    def _science(struct, cfg) -> str:
+    def _science(struct, config) -> str:
         """The deck, built in the order SIESTA reads it.
 
         **Lazy, like PySCF's**: it runs when the framework walks the
@@ -925,7 +924,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         # stage's `.out`.
         _fdf_name  = names.name(deck_role("siesta"))
         _out_name  = names.name(ROLE_SIESTA_OUT)
-        if cfg.verbose_comments:
+        if config.verbose_comments:
             out.append("# === Run with ===")
             # The stage by its NAME, through `command_stage`: the token
             # (`02_freq`) is a legal name of another stage (`job-system.md`
@@ -955,8 +954,8 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
             out.append("# and when it ran (running-a-job.md section 2).")
             out.append("#")
             # the deck's OWN rank count, the one BENCH-MARKS records
-            _np_hint = ("<ranks>" if cfg.mpi_np is None
-                        else str(int(cfg.mpi_np)))
+            _np_hint = ("<ranks>" if config.mpi_np is None
+                        else str(int(config.mpi_np)))
             out.append(
                 "# Or drive SIESTA yourself, from this directory -- all "
                 "outputs share the")
@@ -966,11 +965,11 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
             # M6): the GPU build's siesta in the folder its activation hook
             # names, the packaged one in the env's bin.
             _siesta = ('"${MOLBUILDER_SIESTA_GPU_PREFIX:?}/siesta/bin/siesta"'
-                       if cfg.use_gpu else '"${CONDA_PREFIX:?}/bin/siesta"')
+                       if config.use_gpu else '"${CONDA_PREFIX:?}/bin/siesta"')
             out.append(f'#     "${{CONDA_PREFIX:?}}/bin/mpirun" -np {_np_hint} '
                        f"{_siesta} < {_fdf_name} > {_out_name}"
                        + ("   # <ranks>: the run's stated rank count"
-                          if cfg.mpi_np is None else ""))
+                          if config.mpi_np is None else ""))
             out.append(
                 "# Perfectly good, and the reason the plain invocation is "
                 "still written here -- but")
@@ -982,12 +981,12 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                 "killed.")
             # A VIBRATION'S CALL says its part's own line; its relaxation
             # call the optimisation's, the one line-maker.
-            _part_line = (_vib_deck.stage_science(cfg, _derived, part)
+            _part_line = (_vib_deck.stage_science(config, _derived, part)
                           if _vibration else None)
             out.append(f"# Stage {stage_token} -- "
                        + (_part_line if _part_line is not None else
                           ("the relaxation of the run: " if _vibration
-                           else "") + _stage_science(cfg)))
+                           else "") + _stage_science(config)))
             # WHAT THIS STAGE ACTUALLY DOES WITH THE PREVIOUS ONE'S STATE,
             # from the same answer as its restart group: the banner is what
             # a person reads to decide whether the ladder is chaining.
@@ -1001,7 +1000,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                 out.append(
                     "# starts from its own coordinates file (its "
                     "restart keys, below).")
-            elif continues(cfg):
+            elif continues(config):
                 # WHERE THOSE FILES COME FROM (`job-system.md`, *What a
                 # stage takes, and when*; `project-layout.md`, *Launching
                 # again, on disk*): its first launch copies in those of the
@@ -1044,7 +1043,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
             out.append(
                 # NO STAGE TOKEN.  SIESTA names this one itself, from the
                 # unsuffixed `SystemLabel` (above).
-                f"# — read {_rf(cfg.system_label, SIESTA_BASIS_ENTHALPY)} "
+                f"# — read {_rf(config.system_label, SIESTA_BASIS_ENTHALPY)} "
                 "in any post-processing.")
             out.append("")
 
@@ -1053,20 +1052,20 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         # the user's configured caps back out of the .fdf at /results
         # load time.  SIESTA itself ignores comment lines.  Per the
         # cross-cutting "every script declares what it wanted" rule.
-        if cfg.omp_threads is not None:
+        if config.omp_threads is not None:
             out.append(f"{RUNTIME_LINE}omp_threads_requested: "
-                       f"{int(cfg.omp_threads)}")
-        if cfg.max_memory_mb is not None:
+                       f"{int(config.omp_threads)}")
+        if config.max_memory_mb is not None:
             out.append(f"{RUNTIME_LINE}max_memory_mb: "
-                       f"{int(cfg.max_memory_mb)}")
-        if (cfg.omp_threads is not None) or (cfg.max_memory_mb is not None):
+                       f"{int(config.max_memory_mb)}")
+        if (config.omp_threads is not None) or (config.max_memory_mb is not None):
             out.append("")
 
         # SystemName + SystemLabel both driven by ``system_label``: output
         # filenames are keyed on SystemLabel, so the SystemName header
         # mirrors it.
-        out.append(f"SystemName        {cfg.system_label}")
-        out.append(f"SystemLabel       {cfg.system_label}")
+        out.append(f"SystemName        {config.system_label}")
+        out.append(f"SystemLabel       {config.system_label}")
         out.append("")
         # THE ONE WRITER OF A DECK'S GEOMETRY (`siesta.deck_lines`): the
         # counts and each block whole, the TranSIESTA decks' too.
@@ -1096,7 +1095,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
             # include): the structure's as prep wrote them, a call's own
             # where its python wrote them (the relaxed geometry, a displaced
             # frame) -- one deck for every call of a phase.
-            if cfg.verbose_comments:
+            if config.verbose_comments:
                 out.append("# The rows are read from the file beside this "
                            "deck: the structure's as prep wrote them, or")
                 out.append("# this call's own, written by the run's python "
@@ -1107,7 +1106,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                 struct.elements, positions, species_index)))
         out.append("")
 
-        v = cfg.verbose_comments
+        v = config.verbose_comments
 
         # --- Frozen atoms (geometry constraints) ---
         # Three-stage contract carrier: the held labels, set on the
@@ -1166,7 +1165,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
 
         return "\n".join(out)
 
-    def _dispersion_template(struct, cfg) -> Optional[str]:
+    def _dispersion_template(struct, config) -> Optional[str]:
         """The MM.Potentials stub, for an XC that has no dispersion of its
         own.  Between the exchange-correlation settings and the SCF ones,
         which is where a reader looking at the functional will be.
@@ -1191,12 +1190,12 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         # itself, and an additional MM.Potentials block would double-count.
         # Strip + upper so leading/trailing whitespace doesn't make a
         # vdW-aware functional miss the gate (SP2).
-        if cfg.xc_functional.strip().upper() != "VDW":
-            out += _emit_dispersion_template(cfg.xc_authors, v)
+        if config.xc_functional.strip().upper() != "VDW":
+            out += _emit_dispersion_template(config.xc_authors, v)
             out.append("")
         return "\n".join(out) if out else None
 
-    def _restart_group(struct, cfg) -> Optional[str]:
+    def _restart_group(struct, config) -> Optional[str]:
         """The warm-start keys this run reads, written from one declaration.
 
         A block and not a section because it is not a run of catalogue
@@ -1226,7 +1225,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                 "# Fixed by the kind -- the description's `restart` is not",
                 "# consulted here.",
             ]
-            out += _vib_deck.start_state_lines(cfg)
+            out += _vib_deck.start_state_lines(config)
             out.append("")
             return "\n".join(out)
 
@@ -1250,9 +1249,9 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
             f"an {SIESTA_XV} or",
             f"# {SIESTA_CG} only when told .true., so the deck states each "
             "answer.",
-            f"# This run: {'continue' if continues(cfg) else 'clean'}.",
+            f"# This run: {'continue' if continues(config) else 'clean'}.",
         ]
-        out += _restart_group_lines(cfg)
+        out += _restart_group_lines(config)
 
         # The spin is not written here: it is the "Spin" section's, spelled
         # from the electronic state by `layout.SPIN_SPELLING` (SIESTA 5's one
@@ -1261,7 +1260,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
         # `SpinTotal <v>` is not a SIESTA keyword.
         return "\n".join(out) if out else None
 
-    def _after_spin(struct, cfg) -> Optional[str]:
+    def _after_spin(struct, config) -> Optional[str]:
         """The spin notes, the net charge and the k-grid.
 
         The spin notes describe the ONE state the section above spelled
@@ -1423,7 +1422,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
 
         return "\n".join(out) if out else None
 
-    def _after_geometry(struct, cfg) -> Optional[str]:
+    def _after_geometry(struct, config) -> Optional[str]:
         """The blank line that closes the geometry settings.
 
         ``None`` for a single point, where the section above it is not in
@@ -1433,7 +1432,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
             return None
         return ""
 
-    def _troubleshooting(struct, cfg) -> str:
+    def _troubleshooting(struct, config) -> str:
         """Tuning hints, after the output settings.
 
         A LAYOUT MEMBER, not a tail this writer appends: the section
@@ -1456,7 +1455,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                 "#",
                 "# SCF doesn't converge:",
                 "#   * lower SCF.Mixer.Weight to 0.005",
-                f"#   * raise SCF.Mixer.History above its {cfg.pulay_history}",
+                f"#   * raise SCF.Mixer.History above its {config.pulay_history}",
                 "#   * raise ElectronicTemperature (metals): levels smeared over ~k_B*T (86 meV at 1000 K); a TranSIESTA device then needs TS.Contours.Eq.Pole >= 20*pi*k_B*T",
                 "#   * verify all .psml pseudopotentials are in this directory",
                 "#",
@@ -1473,7 +1472,7 @@ def spec_for(struct: Structure, config: Optional["SiestaConfig"] = None,
                 "#",
                 "# Energy fluctuates during SCF:",
                 "#   * lower SCF.Mixer.Weight to 0.005",
-                f"#   * raise SCF.Mixer.History above its {cfg.pulay_history}",
+                f"#   * raise SCF.Mixer.History above its {config.pulay_history}",
                 "#   * tighten DM.EnergyTolerance to 1e-5 eV",
                 "#",
                 "# 'propor: ERROR: IMAX = 0' on parallel run:",

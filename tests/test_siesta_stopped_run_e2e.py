@@ -113,25 +113,26 @@ def test_the_viewer_says_why_in_the_ending_readers_words(stopped,
     """The viewer's "Reason:" line is the server's: the file's cause as the
     one ending reader states it, in the SIESTA family's words
     (`siesta_grammar.CAUSE_WORDS`) -- the browser keeps no copy of the
-    markers.
+    markers; and whether the file's own ending did not reach its end is the
+    server's too, ``stopped`` (`web/trajectory.md` § 4).
 
     MUTATION THIS MUST FAIL AGAINST: take the LAST fatal line as the cause.
     """
     from conftest import point_the_one_door_at
     from molbuilder.parse.engines.siesta_grammar import (CAUSE_WORDS,
                                                          SCF_NOT_CONV_MARKER)
-    from molbuilder.web.app import create_app
+    from support.road import served
 
     # THE PROJECTS TREE THE RUN WAS MADE IN, the one door pointed at it, so
     # the route reads it.
     point_the_one_door_at(real_h2_stopped.tree.parent, monkeypatch.setenv)
-    app = create_app(config={})
     from molbuilder.runs import run_of
     out = run_of(stopped).stdout
-    body = app.test_client().post("/api/watch/load",
-                                  json={"path": str(out)}).get_json()
+    body = served().post("/api/watch/load",
+                         json={"path": str(out)}).get_json()
     assert body["ok"] is True, body
     assert body["data"]["run_state"] == "stopped"
+    assert body["data"].get("stopped") is True, body["data"]["run_state"]
     assert body["data"]["stop_reason"] == CAUSE_WORDS[SCF_NOT_CONV_MARKER]
 
 
@@ -217,7 +218,8 @@ def test_the_run_panel_says_what_ran_and_why_it_stopped(stopped, page,
     from conftest import point_the_one_door_at
     from support.live_server import serve
     from support.real_runs import CANNOT_CONVERGE
-    from support.sidebar import reload_from, results_on, walk_to
+    from support.sidebar import (reload_from, result_picked, results_on,
+                                 walk_to)
 
     # THE PROJECTS TREE THE RUN WAS MADE IN, the one door pointed at it, and
     # the server's (`support.live_server.serve`).
@@ -394,7 +396,7 @@ def test_the_run_panel_says_what_ran_and_why_it_stopped(stopped, page,
         assert page.locator(".results-ladder-back").count() == 1
         a_file = next(v for v in menu.evaluate(
             "(s) => Array.from(s.options).map((o) => o.value)") if v)
-        menu.select_option(a_file)
+        result_picked(page, a_file)
         page.wait_for_function(
             "() => !document.querySelector('.results-ladder-back')",
             timeout=10000)
@@ -409,7 +411,7 @@ def fixed_count_non_collinear(tmp_path_factory):
     (`engines/siesta.md` § 5) -- on :data:`support.real_runs.QUICK`'s
     settings: `coarse` prepared and launched, waited on."""
     from support.real_runs import (QUICK, RealRun, h2_optimization,
-                                   on_the_road, taken, typed)
+                                   on_the_road, prepped, typed)
     from support.road import set_by_the_person
     with on_the_road(tmp_path_factory, "non-collinear") as tree:
         bundle = h2_optimization(tree, "P/optimization/H2",
@@ -419,8 +421,7 @@ def fixed_count_non_collinear(tmp_path_factory):
             **{k: QUICK[k] for k in ("mesh_cutoff", "basis_size",
                                      "pao_energy_shift")}})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep coarse", 1)
         typed(run, "launch coarse", "launch", "task", "--stage", "coarse",
               "--mode", "direct", "--foreground", "--yes")
     return run

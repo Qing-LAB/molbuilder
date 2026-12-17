@@ -29,7 +29,8 @@ import subprocess
 
 import pytest
 
-from molbuilder.diagnostics import Capabilities, set_capabilities
+from molbuilder.diagnostics import set_capabilities
+from support.machines import snapshot
 from molbuilder.envs import builds as _B
 from molbuilder.envs import install as I
 from molbuilder.envs import recipes as R
@@ -39,9 +40,7 @@ _PREFIXED = "x86_64-conda-linux-gnu"
 
 @pytest.fixture(autouse=True)
 def _caps():
-    set_capabilities(Capabilities(runtime_config={},
-                                  conda_binary="/usr/bin/conda",
-                                  conda_envs=frozenset()))
+    set_capabilities(snapshot())
 
 
 def _all_steps():

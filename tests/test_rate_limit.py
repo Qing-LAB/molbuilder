@@ -11,13 +11,15 @@ Surfaces under test (docs/ops/deployment.md):
   entry; ``trust_proxy=False`` (default) ignores it.
 * Admin endpoints — list status; clear single IP; clear all.
 
-The tests construct their own Flask app with rate_limit enabled.
-The default ``web_client`` fixture in conftest.py disables the
-limiter so unrelated tests don't trip the total-burst threshold.
+The tests construct their own Flask app with a rate_limit section of
+their own.  The default ``web_client`` app runs the limiter at its
+defaults, which let the test client's loopback address through.
 """
 from __future__ import annotations
 
 import pytest
+
+from support.pages import signed_in
 
 
 # --------------------------------------------------------------------- #
@@ -397,8 +399,7 @@ def _admin_login(app, client, email="admin@example.com"):
     from molbuilder.web.admin import install_admins
     app.secret_key = "test-only-not-for-prod"
     install_admins(app, [email])
-    with client.session_transaction() as s:
-        s["user"] = {"email": email}
+    signed_in(client, email)
 
 
 class TestAdminEndpoints:
@@ -549,8 +550,7 @@ class TestAdminRoleGate:
         client.environ_base = {**client.environ_base,
                                "REMOTE_ADDR": "127.0.0.1"}
         app.secret_key = "test-only-not-for-prod"
-        with client.session_transaction() as s:
-            s["user"] = {"email": "alice@asu.edu"}
+        signed_in(client, "alice@asu.edu")
         assert client.get("/api/admin/rate_limit/status").status_code == 200
 
     def test_an_empty_list_reads_the_same_as_no_section(self):
@@ -559,8 +559,7 @@ class TestAdminRoleGate:
         client.environ_base = {**client.environ_base,
                                "REMOTE_ADDR": "127.0.0.1"}
         app.secret_key = "test-only-not-for-prod"
-        with client.session_transaction() as s:
-            s["user"] = {"email": "alice@asu.edu"}
+        signed_in(client, "alice@asu.edu")
         assert client.get("/api/admin/rate_limit/status").status_code == 200
 
     def test_non_admin_email_refused_when_allowlist_set(self):
@@ -575,8 +574,7 @@ class TestAdminRoleGate:
         client.environ_base = {**client.environ_base,
                                "REMOTE_ADDR": "127.0.0.1"}
         app.secret_key = "test-only-not-for-prod"
-        with client.session_transaction() as s:
-            s["user"] = {"email": "bob@asu.edu"}
+        signed_in(client, "bob@asu.edu")
         r = client.get("/api/admin/rate_limit/status")
         assert r.status_code == 403
 
@@ -592,8 +590,7 @@ class TestAdminRoleGate:
         client.environ_base = {**client.environ_base,
                                "REMOTE_ADDR": "127.0.0.1"}
         app.secret_key = "test-only-not-for-prod"
-        with client.session_transaction() as s:
-            s["user"] = {"email": "operator@asu.edu"}
+        signed_in(client, "operator@asu.edu")
         r = client.get("/api/admin/rate_limit/status")
         assert r.status_code == 200, r.get_data(as_text=True)
 
@@ -612,8 +609,7 @@ class TestAdminRoleGate:
         client.environ_base = {**client.environ_base,
                                "REMOTE_ADDR": "127.0.0.1"}
         app.secret_key = "test-only-not-for-prod"
-        with client.session_transaction() as s:
-            s["user"] = {"email": "operator@asu.edu"}
+        signed_in(client, "operator@asu.edu")
         r = client.get("/api/admin/rate_limit/status")
         assert r.status_code == 200
 
@@ -800,8 +796,7 @@ class TestAuthenticatedBypass:
         # With a logged-in session, the same URL must pass
         # through (the route's 404 / 302 is whatever Flask
         # returns; the key is "NOT 429+Connection-close").
-        with client.session_transaction() as s:
-            s["user"] = {"email": "alice@example.com"}
+        signed_in(client, "alice@example.com")
         r = client.get("/?<script>x</script>")
         assert r.headers.get("Connection") != "close", (
             "authenticated session must bypass the limiter; "
@@ -828,8 +823,7 @@ class TestAuthenticatedBypass:
         app.secret_key = "test-only-not-for-prod"
         client.environ_base = {**client.environ_base,
                                "REMOTE_ADDR": "203.0.113.100"}
-        with client.session_transaction() as s:
-            s["user"] = {"email": "alice@example.com"}
+        signed_in(client, "alice@example.com")
         # 5 404s with an active session — none should count.
         for i in range(5):
             r = client.get(f"/no-such-{i}")
@@ -854,8 +848,7 @@ class TestDisabledMode:
         The signature check runs before every request and is on even when the
         count-based signals are off (`deployment.md` § 4), so "off" has to mean
         off for it too, or an operator who disabled the limiter still has it blocking
-        people. This is also the shape the rest of the suite rests on: conftest's
-        `web_client` builds the app this way so unrelated tests never trip a signal.
+        people.
         """
         from molbuilder.web.app import create_app
         app = create_app(config={"rate_limit": {"enabled": False}})

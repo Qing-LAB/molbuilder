@@ -8,20 +8,18 @@ by hand, and "inside the projects folder" was a bare prefix: a folder named
 into it and the notebook opened at `2/...`.  Each row is a rule a caller
 leans on; the `projects2` rows are the ones the hand-written tests broke.
 
-Category: API -- the module runs in node (`_node_esm.run_node`); no server,
+Category: API -- the module runs in node (`support.node_esm.run_node`); no server,
 no page.
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-DOOR = (Path(__file__).resolve().parents[1]
-        / "molbuilder/web/static/lib/path-utils.js")
+DOOR = LIB / "path-utils.js"
 
 pytestmark = pytest.mark.module
 

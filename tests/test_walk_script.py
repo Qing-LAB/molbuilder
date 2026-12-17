@@ -20,8 +20,13 @@ def test_a_point_whose_start_cannot_be_copied_is_not_run(tmp_path):
     § 6.0).  Run as bash, since what runs is the shell's answer, not the
     text's.
 
-    API-LEVEL: the generated walk, run on stub members that only record
-    that they ran."""
+    A STAND-IN, FOR A NAMED NEED (`process/testing.md` § 3b): a point that
+    ends without leaving the file the next starts from is what only an
+    engine's run can leave, and the road makes no run without one -- so the
+    generated walk runs on members that only record that they ran.  The real
+    copy along a frame, each point's `.continued-from`, is the real-junction
+    e2e's (`test_transport_on_a_real_junction_e2e.py::
+    test_launched_cold_every_point_runs_again`)."""
     from molbuilder.jobset.submit import _walk_script
     for p in ("p0", "p1", "p2"):
         (tmp_path / p).mkdir()
@@ -132,8 +137,13 @@ def test_the_loop_runs_the_point_its_next_file_names_and_else_name_order(
     (here each stub writes the name it was given), so an edit counts from
     the next pick; the shell decides nothing.  Run as bash.
 
-    API-LEVEL: the generated walk on stub points that record the order they
-    ran in and name the next."""
+    A STAND-IN, FOR A NAMED NEED (`process/testing.md` § 3b): the kind's
+    step writes ``next-point`` after a point its engine ran, so the order is
+    the shell's to keep only on points that ran -- the stubs record the order
+    they ran in and name the next as that step does, a name of each sort.
+    The kind's own step is `siesta.vibration_phases`' (`tests/
+    test_raman_order.py`); a real walk over a vibration's optical calls is
+    `test_siesta_vibration_e2e.py`'s."""
     import dataclasses
     from molbuilder.jobset.submit import WalkLoop, _walk_script
     opt = tmp_path / "run-0" / "optical"
@@ -169,7 +179,8 @@ def test_the_loop_runs_the_point_its_next_file_names_and_else_name_order(
 def test_with_no_next_file_the_loop_runs_its_points_in_name_order(tmp_path):
     """The same loop with no ``next-point`` yet -- a kind that orders its
     points before its planner wrote the first, or a file lost: name order,
-    each point once.  A guard: name order is the loop's own since it began."""
+    each point once.  A guard: name order is the loop's own since it began.
+    The stand-in points of the test above, for its need."""
     import dataclasses
     from molbuilder.jobset.submit import WalkLoop, _walk_script
     opt = tmp_path / "run-0" / "optical"

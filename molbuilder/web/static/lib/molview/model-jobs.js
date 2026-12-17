@@ -5,8 +5,9 @@
  *           work to), § 11.1 (geometry edits go to the server), § 9.3.
  * Owns:     three jobs, each doing only its own — load, write out, edits — and
  *           the inbound/outbound translation they share.
- * Called by: model.js, the panel (ui.js: the labels offered, and the record
- *           history's key and lines, `recordHistoryOf` / `historyCleared`),
+ * Called by: model.js, the panel (ui.js: the labels offered, the one copy,
+ *           `clone`, and the record history's key and lines,
+ *           `recordHistoryOf` / `historyCleared`),
  *           the drawing (render-engine.js: `effectiveCell`) -- and the entry
  *           (index.js), which exports `geometryOf` alone: the
  *           translator's read of a structure, for a page outside MolView
@@ -42,21 +43,6 @@
  * ever in an engine's numbering, so there is nothing here to convert.
  */
 
-/* THE FIRST held label's ONE name, the same name the server stores it under.
- *
- * § 6.2 says an atom's facts are its labels and its residue — there is no frozen
- * field — and § 6.6 says a reserved label costs a NAME and nothing else. Both
- * ends hold that: the label arrives in `regions` with every other label and is
- * read as every label is (`getRegions`).
- */
-const FROZEN_LABEL = "frozen_atoms";
-
-/* THE SECOND reserved held label, the server's `structure.FROZEN_FOR_SPECTRUM_LABEL`:
- * the atoms a vibration holds beyond `frozen_atoms` -- held by the vibration
- * alone (`model/structure-annotations.md` § 2). One name, here and there. */
-const FROZEN_FOR_SPECTRUM_LABEL = "frozen_for_spectrum";
-
-
 /* THE NAMES OFFERED BEFORE ANYONE HAS USED THEM (`web/molview.md`, *The
  * viewer does hold the SPELLINGS*).
  *
@@ -66,19 +52,11 @@ const FROZEN_FOR_SPECTRUM_LABEL = "frozen_for_spectrum";
  * MolView assigns none of them and reads meaning into none of them.
  *
  * TWO SOURCES, EACH OWNING ITS OWN: the labels a calculation kind reads -- a
- * transport calculation's leads and regions, each with what it is for --
- * arrive beside every structure the server hands over (the structure answer's
- * `labels`, the kind table's), so a rename happens there, once; these three
- * are MolView's own, offered after them.
- *
- * ONLY THE TWO HELD LABELS ARE DIFFERENT, and they are different because
- * something downstream acts on them: the atoms wearing `frozen_atoms` are held
- * still by every calculation, those wearing `frozen_for_spectrum` by a
- * vibration alone. Those are the ones a user is owed a warning about before
- * tagging atoms with one by accident, and why `offeredLabels` tones them
- * `warn` and `warn-spectrum` -- each its own, since they hold different
- * calculations' atoms -- while the others are told apart by their place in
- * the list. They appear here as the CONSTANTS, never as second literals.
+ * transport calculation's leads and regions, each with what it is for -- and
+ * the held labels, each with what it does, arrive beside every structure the
+ * server hands over (the structure answer's `labels`: the kind table's, then
+ * the structure model's held ones, each marked `held`), so a rename happens
+ * there, once; `interface` is MolView's own, offered between them.
  *
  * NOTHING HERE ENDS IN `#`, AND THAT IS THE POINT. A trailing `#` marks a label
  * MOLBUILDER wrote rather than a person -- today, the signature a generated
@@ -92,67 +70,65 @@ export const PREDEFINED_LABELS = [
       description: "optional bookkeeping: atoms to find again -- the "
         + "contact atoms (e.g. the two S anchors) -- for a projected-DOS "
         + "analysis. No calculation reads it" },
-    { name: FROZEN_LABEL,
-      description: "these atoms are held still by every calculation" },
-    { name: FROZEN_FOR_SPECTRUM_LABEL,
-      description: "these atoms are held still by a vibration alone, with "
-        + FROZEN_LABEL + "; a relaxation and a transport calculation leave "
-        + "them free" },
 ];
 
-/* EACH HELD LABEL'S OWN WARNING TONE (`web/molview.md` § 6.6) -- a word,
- * where every other offered name's tone is its place in the list. */
-const HELD_TONES = { [FROZEN_LABEL]: "warn",
-                     [FROZEN_FOR_SPECTRUM_LABEL]: "warn-spectrum" };
+/* THE HELD LABELS' OWN WARNING TONES (`web/molview.md` § 6.6), the first held
+ * label served the first: a calculation acts on them, so each looks it, and
+ * each its own, since they hold different calculations' atoms -- where every
+ * other offered name's tone is its place in the list. */
+const HELD_TONES = ["warn", "warn-spectrum"];
 
 /* EVERY NAME OFFERED, in order -- the kind's labels the structure arrived
- * with (`served`, its `labelsOffered`), then MolView's own -- each `{name,
- * description, tone, served, held}`: `served` true for a calculation kind's;
- * `held` true for `frozen_atoms` and `frozen_for_spectrum`, the two labels
- * that hold atoms in a run, whoever offers them, each with its own warning
- * tone (`warn`, `warn-spectrum`); every other name a tone by its place in the
- * list (1, 2, ...).  A name offered twice keeps its first place.  The one
- * list the chooser, the filter and the chips read. */
+ * with (`served`, its `labelsOffered`), then MolView's own, then the held
+ * labels served with it -- each `{name, description, tone, served, held}`:
+ * `served` true for one the server sent; `held` true for a label that holds
+ * atoms in a run, each with its own warning tone (`HELD_TONES`); every other
+ * name a tone by its place in the list (1, 2, ...).  A name offered twice
+ * keeps its first place.  The one list the chooser, the filter and the chips
+ * read. */
 export function offeredLabels(served) {
     served = Array.isArray(served) ? served : [];
+    const sent = (held) => served.filter((e) => !!e.held === held)
+        .map((e) => ({ ...e, served: true, held: held }));
     const out = [];
     const seen = new Set();
-    for (const entry of served.map((e) => ({ ...e, served: true }))
-            .concat(PREDEFINED_LABELS.map((e) => ({ ...e, served: false })))) {
+    for (const entry of sent(false)
+            .concat(PREDEFINED_LABELS.map((e) => ({ ...e, served: false,
+                                                    held: false })))
+            .concat(sent(true))) {
         if (seen.has(entry.name)) continue;
         seen.add(entry.name);
-        const held = entry.name in HELD_TONES;
         out.push({ name: entry.name, description: entry.description || "",
-                   served: entry.served, held,
-                   tone: held ? HELD_TONES[entry.name]
-                              : out.filter((e) => !e.held).length + 1 });
+                   served: entry.served, held: entry.held,
+                   tone: entry.held
+                       ? HELD_TONES[out.filter((e) => e.held).length]
+                       : out.filter((e) => !e.held).length + 1 });
     }
     return out;
 }
 
 
-/* A carried value, deep-copied, so the model never shares an object with
- * the answer it came from or the request it goes out in. */
-function clone(v) {
+/* A VALUE, DEEP-COPIED -- the module's one copy: the model never shares an
+ * object with the answer it came from or the request it goes out in, and a
+ * caller changing what a read gave it can never change the viewer (§ 9.3).
+ * Structures are plain data, so this is the whole of it; nothing copies as
+ * `null`. */
+export function clone(v) {
     return v == null ? null : JSON.parse(JSON.stringify(v));
 }
 
 /* THE METADATA KEYS THIS MODULE HOLDS IN SHAPES OF ITS OWN (§ 6.2): the
  * labels, folded onto the atoms (`regions`); each channel's two halves
  * (`annotations`); the named values and each frame's (`customized`); and the
- * box keys, inside the periodicity block.  EVERY OTHER KEY of the structure's
- * metadata -- today its order record, `atom_order` (`model/overview.md`
- * § 2.2a) -- rides whole in `otherMetadata`, carried and never opened, so a
- * key the server adds reaches every road with no edit here.  The one list
- * both translators read. */
-/* The box half of that list: Python's `structure._BOX_FIELDS`, the keys of the
- * structure's metadata that make its box.  A box key the server adds and this
- * list does not name is carried whole in `otherMetadata` -- never dropped --
- * and reaches the Cell page when it is named here. */
-const BOX_METADATA_KEYS = ["cell", "engine_offset", "offset_by",
-                           "axis_kind", "vacuum"];
-const SHAPED_METADATA_KEYS = ["regions", "annotations", "customized",
-                              ...BOX_METADATA_KEYS];
+ * box keys, inside the periodicity block -- the ones the answer names
+ * (`box_fields`, the structure model's), kept with the structure as
+ * `boxKeys`.  EVERY OTHER KEY of the structure's metadata -- today its order
+ * record, `atom_order` (`model/overview.md` § 2.2a) -- rides whole in
+ * `otherMetadata`, carried and never opened, so a key the server adds
+ * reaches every road with no edit here.  The one list both translators
+ * read. */
+const shapedMetadataKeys = (boxKeys) =>
+    ["regions", "annotations", "customized", ...boxKeys];
 
 /* A STRUCTURE'S ATOMS AS THE SERVER STATES THEM -- `{elements, positions}`,
  * its elements and its frame-0 positions, copies; `null` for none -- read by
@@ -182,7 +158,9 @@ export function structureFromServer(payload) {
      * identity columns, its metadata, a frame set's `frames` in place of
      * `positions` (`model/structure.md` § 2.1, § 2.2e) -- beside what the
      * server works out about it that the dict does not carry
-     * (`resolved_box`, `atom_order_said`).  An answer with no structure is
+     * (`resolved_box`, `atom_order_said`, `box_fields`), and the tables a
+     * viewer offers beside it (`labels`, `contact_distances`).  An answer
+     * with no structure is
      * nothing (§ 9.3); one with no atoms is a structure with no atoms, and
      * that is the caller's business -- the module carries what it is given
      * (§ 6.2), and a viewer holding one is not stuck: an install can be
@@ -261,15 +239,21 @@ export function structureFromServer(payload) {
         }
     }
 
+    /* THE BOX KEYS, as the answer names them (`box_fields`, the structure
+     * model's `_BOX_FIELDS`): the keys of the metadata that make the box. */
+    const boxKeys = Array.isArray(payload.box_fields)
+        ? payload.box_fields.filter((k) => typeof k === "string") : [];
+
     /* The named values (§ 2.2d) and every other metadata key, whole
-     * (`SHAPED_METADATA_KEYS`). */
+     * (`shapedMetadataKeys`). */
     const custom = (meta.customized && typeof meta.customized === "object")
         ? meta.customized : null;
     const rowsCopy = (rows) => (Array.isArray(rows)
         ? rows.map((r) => Object.assign({}, r)) : []);
+    const shaped = shapedMetadataKeys(boxKeys);
     const otherMetadata = {};
     for (const key of Object.keys(meta)) {
-        if (!SHAPED_METADATA_KEYS.includes(key)) {
+        if (!shaped.includes(key)) {
             otherMetadata[key] = clone(meta[key]);
         }
     }
@@ -302,7 +286,7 @@ export function structureFromServer(payload) {
      * the server's (`resolved_box`) -- under the server's own field names,
      * which stay the server's the whole way through this module. */
     const periodicity = {};
-    for (const key of BOX_METADATA_KEYS) {
+    for (const key of boxKeys) {
         periodicity[key] = (key in meta) ? clone(meta[key]) : null;
     }
     Object.assign(periodicity, clone(
@@ -327,23 +311,36 @@ export function structureFromServer(payload) {
              * structure, written only through `data.customized`. */
             customized: rowsCopy(custom && custom.rows),
             /* Every other metadata key, carried whole and never opened
-             * (`SHAPED_METADATA_KEYS`). */
+             * (`shapedMetadataKeys`). */
             otherMetadata: otherMetadata,
+            /* The box keys the answer named, so the outbound translator
+             * writes the box back under them; never sent back itself. */
+            boxKeys: boxKeys,
             /* THE ORDER THE ATOMS ARE IN, in the server's words -- worked
              * out there from the order record, like the resolved box
              * (`model/overview.md` § 2.2a): null in the user order.  Shown, never
              * sent back. */
             orderSaid: typeof payload.atom_order_said === "string"
                 ? payload.atom_order_said : null,
-            /* THE LABELS A CALCULATION KIND READS, each with what it is
-             * for, served beside every structure (the answer's `labels`,
-             * the kind table's) -- offered (`offeredLabels`), never sent
-             * back. */
+            /* THE LABELS SERVED BESIDE EVERY STRUCTURE (the answer's
+             * `labels`): a calculation kind's, each with what it is for, and
+             * the held ones, each with what it does and `held` -- offered
+             * (`offeredLabels`), never sent back. */
             labelsOffered: Array.isArray(payload.labels)
                 ? payload.labels
                     .filter((e) => e && typeof e.name === "string")
                     .map((e) => ({ name: e.name,
-                                   description: String(e.description || "") }))
+                                   description: String(e.description || ""),
+                                   held: e.held === true }))
+                : [],
+            /* THE MEASURED CONTACT DISTANCES, `{metal, anchor, d}` in Å,
+             * served beside every structure (the answer's
+             * `contact_distances`, the package's one table) -- the
+             * reference a two-atom measurement is read against (§ 11.6),
+             * never sent back. */
+            contactDistances: Array.isArray(payload.contact_distances)
+                ? payload.contact_distances.map((e) => ({
+                    metal: e.metal, anchor: e.anchor, d: e.d }))
                 : [],
         },
         /* THE FRAMES, each with its coordinates and its rows (§ 6.1): one
@@ -523,15 +520,16 @@ export function structureForServer(structure, coordinates) {
          * (web-api.md § 1 — the envelope IS the structure's canonical dict, and
          * `Structure.from_dict` reads the block from here). The receiver
          * refuses a stray top-level key.  Every key this module does not
-         * shape goes back as it came (`SHAPED_METADATA_KEYS`); the shaped
+         * shape goes back as it came (`shapedMetadataKeys`); the shaped
          * ones are unfolded below. */
         metadata: {
             ...clone(structure.otherMetadata || {}),
             regions:     groupByLabel(structure.annotations),
-            // THE BOX, back under the keys it came in by (`BOX_METADATA_KEYS`)
-            // -- the stated offset with whose it is among them
-            // (structure-periodicity.md § 6.0), as the server stated it.
-            ...Object.fromEntries(BOX_METADATA_KEYS.map(
+            // THE BOX, back under the keys it came in by (`boxKeys`) -- the
+            // stated offset with whose it is among them
+            // (structure-periodicity.md § 6.0), as the server stated it.  A
+            // structure no answer brought (nothing loaded) states no box.
+            ...Object.fromEntries((structure.boxKeys || []).map(
                 (key) => [key, clone(per[key])])),
         },
     };
@@ -568,37 +566,21 @@ export function structureForServer(structure, coordinates) {
 }
 
 
-/* ONE ROW of the structure's named values (`model/structure.md` § 2.2d), in
- * its one form -- its shape, as `Structure`'s `_customized_row` reads it on
- * the server: a non-empty name; a value that is a number, text or
- * true/false; a unit and a note that are text, kept only when they say
- * something.  THROWS with the reason, which the Metadata page says (§ 8.4a).
- * The unit rule -- a name that carries its unit leaves `unit` blank, any
- * other number states one -- is the server's, asked when a person makes a
- * row (`rowMade`, the Info page's Apply). */
-export function customizedRow(name, value, unit, note) {
-    if (typeof name !== "string" || !name) {
-        throw new Error("A named value needs a name.");
-    }
-    const fits = typeof value === "string" || typeof value === "boolean"
-        || (typeof value === "number" && Number.isFinite(value));
-    if (!fits) {
-        throw new Error("“" + name + "”: a value is a number, text or "
-                        + "true/false.");
-    }
-    const row = { name: name, value: value };
-    for (const [key, said] of [["unit", unit], ["note", note]]) {
-        if (said == null || said === "") continue;
-        if (typeof said !== "string") {
-            throw new Error("“" + name + "”: the " + key + " is text.");
-        }
-        row[key] = said;
-    }
-    return row;
-}
-
-
 /* ══ Load a structure in (§ 9.3) ═════════════════════════════════════════════ */
+
+/* THE ONE WAY A WHOLE STRUCTURE ENTERS THE VIEWER (§ 9.3): the server's load
+ * door asked with `body` -- a file, a path, or a structure put back -- and its
+ * answer translated (`structureFromServer`).  An opened file and a saved state
+ * put back (§ 11.2) both come in here, so what a structure holds is read by
+ * the server's one reader, the facts it owns its own today. */
+export async function loadAnswered(ask, body) {
+    const payload = await postJson(ask, "/api/build/load", body);
+    const loaded = structureFromServer(payload);
+    if (!loaded) {
+        throw new Error("The server answered, but not with a structure.");
+    }
+    return loaded;
+}
 
 /**
  * `installMolecule` — the only way a structure gets in.
@@ -618,11 +600,7 @@ export function createLoad(handed) {
             throw new TypeError(
                 "installMolecule(input): pass { text, filename } or { path }");
         }
-        const payload = await postJson(handed.ask, "/api/build/load", body);
-        const loaded = structureFromServer(payload);
-        if (!loaded) {
-            throw new Error("The server answered, but not with a structure.");
-        }
+        const loaded = await loadAnswered(handed.ask, body);
 
         /* A TRAJECTORY ARRIVES WITH THE LOAD, not after it.
          *
@@ -1074,28 +1052,14 @@ export function createCellEdit(handed) {
  * "Filtering is a question asked of the server, not a scan done here. MolView
  * holds no matching logic" — the same boundary as § 2's: one place decides what
  * a structure means.
+ *
+ * `structure` is the model's one read of the structure as data — the envelope
+ * every edit sends (`structureForServer`, § 11.7) — so the filter is evaluated
+ * against what THIS VIEWER HOLDS, not a disk read: unsaved labels and edits
+ * included, and every column a rule can match on in it.
  */
 export async function resolveFilter(structure, rule, ask) {
     if (!structure) return null;
-    // Evaluated against the atoms THIS VIEWER HOLDS, not a disk read — so a
-    // filter sees unsaved labels and edits. Coordinates are not sent: no rule
-    // matches on position (§ 9.5), and the one that looks like it does — by atom
-    // index — matches on where an atom SITS, which is its place in this list.
-    const atoms = structure.elements.map((element, i) => {
-        const facts = structure.annotations[i] || {};
-        return {
-            element:     element,
-            labels:      (facts.labels || []).slice(),
-            residueName: facts.residue || null,
-            // `by_atom_name` and `by_chain_id` are rule kinds the vocabulary
-            // offers; without these the server would default atom names to
-            // element symbols and every chain to "A".  The viewer holds both
-            // (`facts.name` / `facts.chain`, set from the identity columns on
-            // load).
-            atomName:    facts.name || null,
-            chainId:     facts.chain || null,
-        };
-    });
     /* THIS ONE STILL SWALLOWS, on purpose and not by oversight. § 6.9 governs
      * the doors that CHANGE the structure; a filter changes nothing, so nothing
      * was lost when it failed and there is no half-done state to explain. That
@@ -1103,7 +1067,8 @@ export async function resolveFilter(structure, rule, ask) {
      * widening § 6.9 to cover reads is a decision about that section, not
      * something to slip in beside this one. */
     try {
-        const payload = await postJson(ask, "/api/selection/eval", { atoms, rule });
+        const payload = await postJson(ask, "/api/selection/eval",
+                                       { structure, rule });
         return Array.isArray(payload && payload.selected_indices)
             ? payload.selected_indices : null;
     } catch (_) {
@@ -1113,15 +1078,20 @@ export async function resolveFilter(structure, rule, ask) {
 
 
 /* A ROW AS IT IS MADE (`model/structure.md` § 2.2d; web-api.md's
- * /api/structure/row): the named value the Info page applies, asked of the
- * one rule every maker of a row asks on the server (`structure.made_row`)
- * -- its unit said in one place: blank where the name carries it, a text's
- * `1` not kept -- answered as the row in its one form, or the rule's
- * refusal thrown in its words (§ 6.9).  Nothing is written. */
-export async function rowMade(ask, name, value, unit, note) {
+ * /api/structure/row): the named value the Info page applies, written on
+ * the server into `structure` -- the structure on screen, the one producer
+ * every edit sends -- through the structure's one door, so every rule of a
+ * named value is asked there, at Apply: its form, its unit said in one
+ * place, a name the structure's or the frames', never both.  `frame` the
+ * row's frame in `structure`, or null for the structure's own.  Answered as
+ * the row in its one form, or the rule's refusal thrown in its words
+ * (§ 6.9).  Nothing is written. */
+export async function rowMade(ask, structure, name, value, unit, note, frame) {
     const answer = await postJson(ask, "/api/structure/row",
-                                  { name: name, value: value,
-                                    unit: unit || null, note: note || null });
+                                  { structure: structure,
+                                    name: name, value: value,
+                                    unit: unit || null, note: note || null,
+                                    frame: frame == null ? null : frame });
     return answer.row;
 }
 

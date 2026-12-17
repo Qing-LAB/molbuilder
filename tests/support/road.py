@@ -53,6 +53,11 @@ import numpy as np
 import pytest
 from molbuilder.calculation import open as open_calculation
 from molbuilder.envs.hints import launcher_of
+from molbuilder.job_request import LANE_ASKS, TOP_KEYS
+from molbuilder.pseudos import CONVENTIONAL_LIBRARY
+from molbuilder.runfiles import (JOB_REQUEST_FILE, ROLE_HEADER,
+                                 ROLE_RUN_SCRIPT, TASK_FILE, deck_role)
+from molbuilder.structure import FROZEN_LABEL
 from support.machines import SLURM
 
 
@@ -135,7 +140,7 @@ STRUCTURE = "P/structure/structure.xyz"
 #: 10 Å box -- the smallest calculation that shows a mechanism.
 H2 = {"elements": ["H", "H"],
       "positions": [[5.0, 5.0, 5.0], [5.0, 5.0, 5.741]],
-      "regions": {"frozen_atoms": [0]},
+      "regions": {FROZEN_LABEL: [0]},
       "cell": [10.0, 10.0, 10.0]}
 
 #: THE ROAD'S CO2 (plan T-CO2): listed O O C, the carbon held, so the
@@ -144,7 +149,7 @@ H2 = {"elements": ["H", "H"],
 #: 10 Å box; one C=O a little long, so a relaxation moves.
 CO2 = {"elements": ["O", "O", "C"],
        "positions": [[5.0, 5.0, 6.20], [5.0, 5.0, 3.84], [5.0, 5.0, 5.0]],
-       "regions": {"frozen_atoms": [2]},
+       "regions": {FROZEN_LABEL: [2]},
        "cell": [10.0, 10.0, 10.0]}
 
 #: ITS HELD-FIRST ORDER RECORD -- the rule of `model/overview.md` § 2.2's
@@ -190,15 +195,52 @@ def road_structure(s):
         info=dict(s.get("info") or {}))
 
 
-def water_in_vacuum():
-    """Water drawn at the origin, its box sized by 8 Å of vacuum each way --
+def water_in_vacuum(vacuum=8.0):
+    """Water drawn at the origin, its box sized by ``vacuum`` Å each way --
     a ``Structure``, closed shell, as a molecule that states no cell comes;
-    a new one each call."""
+    a new one each call.  The road's water molecule."""
     from molbuilder.structure import Structure
     return Structure(elements=["O", "H", "H"],
                      positions=np.array([[0.0, 0.0, 0.0], [0.757, 0.586, 0.0],
                                          [-0.757, 0.586, 0.0]]),
-                     vacuum=(8.0, 8.0, 8.0))
+                     vacuum=(vacuum, vacuum, vacuum))
+
+
+def phosphate(*, protonated=(), terminal=False):
+    """A phosphate as a nucleic acid's backbone holds it, a ``Structure``:
+    R-O-P(O)(O)-O-R' -- C5', O5', P, OP1, OP2, O3', C3', residue DA 1 of
+    chain A in 12 Å of vacuum -- or, ``terminal``, a monoester's,
+    R-O-P(O)(O)(O) (OP3 in place of O3' and C3').  ``protonated``: the
+    non-bridging oxygens carrying an H (``"OP1"``, ``"OP2"``), each listed
+    after the backbone.  The non-bridging oxygens sit 2.6 Å apart, too far
+    to read as bonded.  THE ONE PHOSPHATE a test
+    builds -- the charge rule's molecule (`science/chemistry-correctness.md`
+    § 2a)."""
+    from molbuilder.structure import Structure
+    atoms = [("C", "C5'", -2.5, 0.0, 0.0), ("O", "O5'", -1.4, 0.0, 0.0),
+             ("P", "P", 0.0, 0.0, 0.0), ("O", "OP1", 0.0, 1.5, 0.0),
+             ("O", "OP2", 0.0, -0.8, 1.3)]
+    atoms += ([("O", "OP3", 0.0, -0.8, -1.3)] if terminal else
+              [("O", "O3'", 1.4, 0.0, 0.0), ("C", "C3'", 2.5, 0.0, 0.0)])
+    hydrogen = {"OP1": ("H", "HOP1", 0.45, 2.36, 0.0),
+                "OP2": ("H", "HOP2", 0.30, -1.55, 1.95)}
+    atoms += [hydrogen[o] for o in protonated]
+    return Structure(
+        elements=[a[0] for a in atoms],
+        positions=np.array([a[2:] for a in atoms], dtype=float),
+        atom_names=[a[1] for a in atoms], residue_ids=[1] * len(atoms),
+        residue_names=["DA"] * len(atoms), chain_ids=["A"] * len(atoms),
+        vacuum=(12.0, 12.0, 12.0))
+
+
+def peptide(sequence: str):
+    """The peptide molbuilder builds of ``sequence`` (one-letter codes,
+    `peptide.build_peptide`), its hydrogens added, a ``Structure`` -- the
+    builder's PeptideBuilder, the UI's optional package, skipped for,
+    naming it (`process/testing.md` § 3)."""
+    pytest.importorskip("PeptideBuilder")
+    from molbuilder.peptide import build_peptide
+    return build_peptide(sequence)
 
 
 def water_with_an_assigned_origin(corner, positions=None,
@@ -210,8 +252,7 @@ def water_with_an_assigned_origin(corner, positions=None,
     another, say); ``axis_kind`` -- the box's kinds, a periodic cell say."""
     from molbuilder.periodicity_gate import apply_edit
     from molbuilder.structure import Structure
-    at = (positions if positions is not None
-          else [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]])
+    at = positions if positions is not None else water_in_vacuum().positions
     typed = Structure(elements=["O", "H", "H"],
                       positions=np.array(at, dtype=float),
                       cell=np.eye(3) * 10.0, axis_kind=tuple(axis_kind))
@@ -226,7 +267,7 @@ def co2_in_engine_order(held=None):
     (an oxygen held keeps the sequence O O C)."""
     from molbuilder.kind_table import atom_order
     from molbuilder.transport.sort import sort_by
-    spec = CO2 if held is None else {**CO2, "regions": {"frozen_atoms": held}}
+    spec = CO2 if held is None else {**CO2, "regions": {FROZEN_LABEL: held}}
     return sort_by(road_structure(spec),
                    atom_order("vibration", "siesta")).structure
 
@@ -281,6 +322,16 @@ def saved_by_name(tree: Path, structures: dict) -> dict:
     return out
 
 
+def a_note_and_a_log(tree: Path) -> Path:
+    """The projects tree ``tree`` with a project ``P`` holding a note,
+    ``notes.txt``, and a megabyte log, ``big.log`` -- what the projects
+    sidebar's page tests list, read and write; ``tree``, answered."""
+    (tree / "P").mkdir()
+    (tree / "P" / "notes.txt").write_text("hello\n")
+    (tree / "P" / "big.log").write_text("x" * 1_000_000)
+    return tree
+
+
 def library_of(tree: Path) -> Path:
     """THE TREE'S PSEUDOPOTENTIAL LIBRARY -- `pseudos.CONVENTIONAL_LIBRARY`
     at the tree's root, as a person keeps it (`job-contracts.md` § 2.5a) --
@@ -325,7 +376,7 @@ def described(tree: Path, bundle: "str | None" = None, *, name: str = "H2",
               calculation: str = "optimization", engine: str = "siesta",
               structure: str = STRUCTURE,
               stage_strategy: "str | None" = None, bias: str = "0",
-              psml_lib: "str | None" = "pseudopotential",
+              psml_lib: "str | None" = CONVENTIONAL_LIBRARY,
               refused: bool = False, said_too: bool = False, **blocks):
     """THE ONE MAKER OF A CALCULATION ON THE ROAD: `molbuilder describe`, in
     the projects tree ``tree`` the one door already points at, of the
@@ -387,12 +438,28 @@ def described(tree: Path, bundle: "str | None" = None, *, name: str = "H2",
     return (folder, r.output) if said_too else folder
 
 
-def prep_groups(calculation: Path, *groups) -> None:
-    """`jobset prep task` of each of ``groups``, in turn, for this machine."""
-    for group in groups:
-        r = jobset("prep", "task", "--group", group, "--bundle", calculation,
-                   "--target", "this")
-        assert r.exit_code == 0, r.output
+def prep_groups(calculation: Path, *groups, stages=(), more=(),
+                target: str = "this", at_once: bool = False, taken=True):
+    """The road's step that preps a calculation's groups for this machine --
+    or for the machine ``target`` names -- for a test that needs it
+    prepared: `jobset prep task` of each of ``groups``, in turn -- given
+    ``at_once``, one prep of them all; given ``stages``, one prep of the
+    groups those stages are in (:func:`group_words`) -- the words ``more``
+    after.  Each answer asserted taken, the last handed back (none for no
+    group); ``taken=False``, handed back as it is, for a test that reads a
+    refusal.  A test whose subject is the prep command itself -- how it
+    reads its words, which it refuses, what it prints as typed -- types it
+    (`jobset`)."""
+    calls = ([group_words(calculation, *stages)] if stages
+             else [tuple(w for g in groups for w in ("--group", str(g)))]
+             if at_once else [("--group", str(group)) for group in groups])
+    r = None
+    for words in calls:
+        r = jobset("prep", "task", *words, "--bundle", calculation,
+                   "--target", target, *more)
+        if taken:
+            assert r.exit_code == 0, r.output
+    return r
 
 
 def a_new_folder(tree: Path, under: str) -> str:
@@ -461,10 +528,8 @@ def carried_into_runs(tree: Path, runs: int = 2, *, row=None,
     for n in range(runs):
         bundle = described(tree, name=f"{name}-{n + 1}", structure=at,
                            stage_strategy="")
-        r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-                   "--target", "this")
-        assert r.exit_code == 0, r.output
-        run = run_of(stage_file(bundle, "coarse", ".fdf"))
+        prep_groups(bundle, 1)
+        run = run_of(stage_file(bundle, "coarse", deck_role("siesta")))
         came_out = view_of(run).onto(road_structure(row or H2))
         at = structure_saved(
             tree, came_out, at=f"P/structure/{name.lower()}-from-run-{n + 1}.xyz")
@@ -513,8 +578,7 @@ def described_and_prepared(tmp_path, monkeypatch, struct, engine, *,
             assert saved.status_code == 400, saved.get_json()
             return dest, stage, saved.get_json()["error"]
         assert saved.status_code == 200, saved.get_json()
-    r = jobset("prep", "task", *group_words(dest, stage), "--bundle", dest,
-               "--target", "this")
+    r = prep_groups(dest, stages=(stage,), taken=False)
     assert not (refused and said_too), "refused returns what was said"
     if refused:
         assert r.exit_code != 0, r.output
@@ -524,7 +588,7 @@ def described_and_prepared(tmp_path, monkeypatch, struct, engine, *,
     # the suffix: a stage directory may hold other `.py` files than the deck
     # (a person's own scripts may).
     home = stage_home(dest, task_of(dest), stage)
-    deck = home.dir / home.names.name(".fdf" if engine == "siesta" else ".py")
+    deck = home.dir / home.names.name(deck_role(engine))
     if engine == "siesta" and calculation == "vibration":
         # ONE RUN IN PHASES: each phase's deck in its folder below the
         # stage (`engines/vibration.md` § 5.11, part 2) -- the force-constant
@@ -579,9 +643,7 @@ def prepared_here(tmp_path, monkeypatch, activation: str,
                                    "preamble": "true"})
     bundle = described(road_tree(tmp_path, monkeypatch, engine=engine),
                        engine=engine, calculation=calculation, name=name)
-    r = jobset("prep", "task", *group_words(bundle, stage),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=(stage,))
     home = stage_home(bundle, task_of(bundle), stage)
     return bundle, latest_attempt(home.dir), home.names
 
@@ -632,9 +694,14 @@ def typed_here(capsys, *words) -> Typed:
 
 def served():
     """The web server, on the tree the test set up -- made after it, as a
-    person starts it over their tree."""
+    person starts it over their tree: a test client of THE app a test serves
+    (`conftest.web_client`, `app`), every one made here.  Its sections --
+    sign-in, admin, rate limit -- from no file (``config={}``): the
+    developer's own may turn sign-in on, and the rate limit's defaults let
+    this machine's own address through (`web/rate_limit.py`), which is the
+    test client's."""
     from molbuilder.web.app import create_app
-    return create_app(config={"rate_limit": {"enabled": False}}).test_client()
+    return create_app(config={}).test_client()
 
 
 def said_of(answer) -> list:
@@ -710,13 +777,13 @@ def killed_outright(job) -> None:
 def read_request(bundle: Path) -> dict:
     """The calculation's ``job-request.json``, as it lies."""
     import json
-    return json.loads((bundle / "job-request.json").read_text())
+    return json.loads((bundle / JOB_REQUEST_FILE).read_text())
 
 
 def write_request(bundle: Path, request: dict) -> None:
     """The calculation's ``job-request.json``, written as a person edits it."""
     import json
-    (bundle / "job-request.json").write_text(json.dumps(request, indent=2))
+    (bundle / JOB_REQUEST_FILE).write_text(json.dumps(request, indent=2))
 
 
 def one_rank(bundle: Path, **card) -> None:
@@ -786,9 +853,7 @@ def save_both(bundle: Path, task: dict, request: dict, client=None):
     door, which writes both (`execution/job-request.md` § 7), naming what
     each record was when the page read the folder."""
     import json
-    if client is None:
-        from molbuilder.web.app import create_app
-        client = create_app(config={}).test_client()
+    client = client or served()
     return client.post("/api/task-setup/save",
                        json={"dest": str(bundle), "text": json.dumps(task),
                              "request_text": json.dumps(request),
@@ -832,6 +897,17 @@ def a_machine_with_queues(tmp_path, monkeypatch, domains,
         scheduler=dataclasses.replace(SLURM, submit=str(f)),
         domains=list(domains), **record)
     return calls
+
+
+def two_queues():
+    """A cluster's two queues on one partition, the rows
+    :func:`a_machine_with_queues` names: `debug`, 15 minutes, and `htc`,
+    4 hours."""
+    from molbuilder.scheduler import Domain
+    return [Domain(name="debug", partition="htc", qos="debug",
+                   max_time="0-00:15:00"),
+            Domain(name="htc", partition="htc", qos="public",
+                   max_time="0-04:00:00")]
 
 
 def _submits(word: str) -> bool:
@@ -1043,8 +1119,7 @@ def _road_target(table, case, tmp_path, monkeypatch) -> str:
     """The machine the case preps for, recorded as a probe records one --
     and the name `--target` takes for it."""
     from conftest import write_machine_record
-    from molbuilder.scheduler import (Domain, Environment, Topology,
-                                      write_environment)
+    from molbuilder.scheduler import Domain, Topology
     if "probe" in case:
         # A MACHINE SET UP THE WAY MOLBUILDER SETS ONE UP: `envs init-config`
         # leaves `env_init` in its molbuilder.json, which the probe requires
@@ -1054,11 +1129,9 @@ def _road_target(table, case, tmp_path, monkeypatch) -> str:
         if "record" in case:
             write_machine_record(**case["record"])
         if case.get("probe_path_lacks"):
-            gone = case["probe_path_lacks"]
-            monkeypatch.setenv("PATH", os.pathsep.join(
-                d for d in os.environ["PATH"].split(os.pathsep)
-                if d and not any(os.path.exists(os.path.join(d, c))
-                                 for c in gone)))
+            from support.machines import path_without
+            monkeypatch.setenv("PATH",
+                               path_without(*case["probe_path_lacks"]))
         from datetime import datetime, timezone
         said, named = [], []
         for step in case["probe"]:
@@ -1096,14 +1169,8 @@ def _road_target(table, case, tmp_path, monkeypatch) -> str:
     write_machine_record(**record)          # this machine: no queue at all
     if where == "workstation":
         return "this"
-    from molbuilder.config_dir import ensure_private_dir
-    from molbuilder.scheduler import environments_dir, named_environment_path
-    ensure_private_dir(environments_dir())
-    fields = dict(scheduler=SLURM, domains=queues,
-                  topology=Topology(sockets=2, cores_per_socket=24),
-                  env_init={"activation": "conda activate",
-                            "preamble": "true"})
-    write_environment(Environment(**fields), named_environment_path("sol"))
+    write_machine_record(name="sol", scheduler=SLURM, domains=queues,
+                         topology=Topology(sockets=2, cores_per_socket=24))
     return "sol"
 
 
@@ -1147,7 +1214,7 @@ def ladder_edited(case, bundle) -> bool:
     the page writes them -- taken, what it means for what has run said
     (:func:`_saved`)."""
     import json
-    task = json.loads((bundle / "task.json").read_text())
+    task = json.loads((bundle / TASK_FILE).read_text())
     request = read_request(bundle)
     groups = {n: e["group"] for n, e in request["stages"].items()}
     gone = set(case.get("removed", ()))
@@ -1292,7 +1359,7 @@ def _road_regrouped(case, bundle) -> bool:
     own preflight refuses, `400` (`execution/job-request.md` § 3.3) --
     ``False`` then, the row ending there."""
     import json
-    task = json.loads((bundle / "task.json").read_text())
+    task = json.loads((bundle / TASK_FILE).read_text())
     request = read_request(bundle)
     for st, g in zip(task["stages"], case["regrouped"]):
         request["stages"][st["name"]]["group"] = g
@@ -1311,7 +1378,7 @@ def description_with_overrides(bundle, overrides) -> dict:
     ``overrides``, ``{stage: {name: value}}``, each name joining `varies`
     (`engines/stages.md` § 6.2)."""
     import json
-    task = json.loads((bundle / "task.json").read_text())
+    task = json.loads((bundle / TASK_FILE).read_text())
     for stage, values in overrides.items():
         st = next(s for s in task["stages"] if s["name"] == stage)
         st["overrides"] = {**st.get("overrides", {}), **values}
@@ -1356,8 +1423,7 @@ def _road_both_doors(case, kind, named, target, twin, bundle, printed) -> None:
     group's header lines, ``preview_group_header``, what the page shows of the
     group line for line."""
     import re
-    from molbuilder.web.app import create_app
-    client = create_app(config={}).test_client()
+    client = served()
     pick = ({"stages": list(named)} if kind == "bench"
             else {"groups": [int(n) for n in named if n != "--group"]})
     body = dict(pick, dest=str(twin), kind=kind, target=target)
@@ -1385,7 +1451,7 @@ def _road_both_doors(case, kind, named, target, twin, bundle, printed) -> None:
         return re.sub(r"(saved first: )\S+ \S+ (.*) \([0-9a-f]+\)$",
                       r"\1\2", line.replace(str(twin), str(bundle)))
 
-    served = [plain(line) for line in lines_of(done)]
+    page = [plain(line) for line in lines_of(done)]
     terminal = [plain(line) for line in printed.splitlines()]
     # ...FROM THE STATE IT SAVED TO THE NEXT STEP: nothing the terminal says of
     # the prep left out of what the page is served.
@@ -1395,7 +1461,7 @@ def _road_both_doors(case, kind, named, target, twin, bundle, printed) -> None:
                 and line.startswith(("next --", "each group, and what is next"))),
                None)
     assert start is not None and end is not None and (
-        terminal[start:end] == served), (served, terminal)
+        terminal[start:end] == page), (page, terminal)
     found = [f["message"] for f in done["above"]["findings"]]
     for a in done["answers"]:
         found += [f["message"] for f in a["findings"] + a["deck_findings"]]
@@ -1415,13 +1481,12 @@ def _road_saved(case, bundle) -> None:
     if "saved" not in case:
         return
     import json
-    task = json.loads((bundle / "task.json").read_text())
+    task = json.loads((bundle / TASK_FILE).read_text())
     request = read_request(bundle)
     # EACH CHANGED KEY INTO ITS RECORD: how it runs into the job request,
     # what is computed into the description (`execution/job-request.md` § 1).
     for key, value in case["saved"].items():
-        (request if key in ("allocation", "execution", "bench", "notify")
-         else task)[key] = value
+        (request if key in TOP_KEYS else task)[key] = value
     r = save_both(bundle, task, request)
     said = (r.get_json() or {}).get("error") or ""
     if "save_refused" not in case:
@@ -1757,7 +1822,7 @@ def _road_describe(table, case, tmp_path, monkeypatch) -> Path:
     values = {k: v for k, v in values.items() if k not in on_card}
     if values:
         set_by_the_person(bundle, values)
-    task = json.loads((bundle / "task.json").read_text())
+    task = json.loads((bundle / TASK_FILE).read_text())
     request = read_request(bundle)
     # THE GROUPS THE ROW STATES, one number a stage, in order -- and each
     # stage's own run card, by name; what says what a stage computes
@@ -1767,7 +1832,7 @@ def _road_describe(table, case, tmp_path, monkeypatch) -> Path:
     for st in task["stages"]:
         mine = dict(case.get("stage_run", {}).get(st["name"], {}))
         own = {k: mine.pop(k) for k in list(mine) if k not in on_card
-               and k not in ("time", "domain")}
+               and k not in LANE_ASKS}
         if own:
             st["overrides"] = {**st.get("overrides", {}), **own}
             task["varies"] = sorted(set(task.get("varies") or []) | set(own))
@@ -1792,7 +1857,7 @@ def _road_describe(table, case, tmp_path, monkeypatch) -> Path:
             request[block] = value
         else:
             request.pop(block, None)   # the row states none of it
-    (bundle / "task.json").write_text(json.dumps(task, indent=2))
+    (bundle / TASK_FILE).write_text(json.dumps(task, indent=2))
     write_request(bundle, request)
     if "probe" not in case:
         _write_machine_config(case)
@@ -1929,15 +1994,19 @@ def _unwritable(case, key, bundle):
 
 
 def stage_file(bundle: Path, stage: str, role: str,
-               part: "str | None" = None) -> Path:
+               part: "str | None" = None, point=None) -> Path:
     """The file ``stage``'s prep wrote for ``role`` -- ``.sbatch``,
     ``.run.sh``, the deck's suffix -- by the one composer's names
     (`runfiles.RunNames`): on the calculation's label, its token; of a
-    SIESTA vibration, ``part``'s call's."""
+    SIESTA vibration, ``part``'s call's; of a run of points, ``point``'s
+    (`transport.stages.Point`), in its folder of the stage's newest run."""
     from molbuilder.jobset.naming import stage_home
     from molbuilder.task import of as task_of
-    names = stage_home(bundle, task_of(bundle), stage).names
-    return _the_runs(bundle, names.name(role), part)
+    home = stage_home(bundle, task_of(bundle), stage)
+    if point is not None:
+        from molbuilder.jobset.materialize import latest_attempt
+        return latest_attempt(home.dir) / point.rel / home.names.name(role)
+    return _the_runs(bundle, home.names.name(role), part)
 
 
 def the_fence_holds(bundle, folder, listed, never) -> None:
@@ -1956,7 +2025,8 @@ def the_fence_holds(bundle, folder, listed, never) -> None:
                                         end_marker, read_parameters_fence)
     from molbuilder.task import of as task_of
     from molbuilder.template import catalogue, default_of, one
-    (script,) = (bundle / folder).glob("*.run.sh")
+    from molbuilder.runfiles import compose, find_by_role, parse
+    (script,) = find_by_role(bundle / folder, ROLE_RUN_SCRIPT)
     text = script.read_text()
     begin = f'echo "{begin_marker(BLOCK_PARAMETERS)}"'
     end = f'echo "{end_marker(BLOCK_PARAMETERS)}"'
@@ -1983,7 +2053,8 @@ def the_fence_holds(bundle, folder, listed, never) -> None:
     assert not [ln for ln in echoed if not ln[4:].strip()
                 or ln[4:].lstrip().startswith("#")], echoed
     # AN EDIT AFTER PREP is what the engine reads, so it is what is echoed.
-    deck = script.parent / script.name.replace(".run.sh", ".fdf")
+    deck = script.parent / compose(label, deck_role("siesta"),
+                                   parse(script.name, label).stage)
     deck.write_text(re.sub(rf"^(SystemLabel\s+){label}$", r"\1edited",
                            deck.read_text(), flags=re.M))
     assert re.search(r"^#   SystemLabel\s+edited$", run(), re.M)
@@ -2134,11 +2205,11 @@ def run_road_case(table, case, tmp_path, monkeypatch, *, ran=None) -> None:
 
     # 2 · WHAT IS PRODUCED -- the run's header, deck and run script
     if case.get("header_absent"):
-        assert not _road_runs(bundle, "*.sbatch"), _road_runs(bundle,
-                                                              "*.sbatch")
-    deck = ".py" if case.get("engine") == "pyscf" else ".fdf"
-    for key, role in (("header", ".sbatch"), ("deck", deck),
-                      ("run_sh", ".run.sh")):
+        headers = _road_runs(bundle, "*" + ROLE_HEADER)
+        assert not headers, headers
+    deck = deck_role(case.get("engine", "siesta"))
+    for key, role in (("header", ROLE_HEADER), ("deck", deck),
+                      ("run_sh", ROLE_RUN_SCRIPT)):
         if any(k in case for k in (key, f"{key}_lacks", f"{key}_order",
                                    f"{key}_once")):
             _road_lines(case, key, stage_file(
@@ -2161,7 +2232,7 @@ def run_road_case(table, case, tmp_path, monkeypatch, *, ran=None) -> None:
     if "deck_reads" in case:
         from molbuilder.parse.fdf import parse_fdf_params
         got = parse_fdf_params(stage_file(
-            bundle, case.get("stage", "coarse"), ".fdf",
+            bundle, case.get("stage", "coarse"), deck_role("siesta"),
             case.get("part")).read_text())
         for field, want in case["deck_reads"].items():
             have = getattr(got, field)
@@ -2184,11 +2255,14 @@ def run_road_case(table, case, tmp_path, monkeypatch, *, ran=None) -> None:
     # ...a benchmark's trials, when the row names them
     if kind == "bench" and any(k in case for k in (
             "bench_gres", "bench_header", "bench_header_lacks")):
-        plan = next(bundle.rglob("bench/job-set.json"))
+        from molbuilder.calcdirs import plan_path
+        from molbuilder.paths import bench_containers_in
+        container, _stage = bench_containers_in(bundle)[0]
+        plan = plan_path(bundle / container)
         asked = sorted({j["resources"]["gres"]
                         for j in json.loads(plan.read_text())["jobs"]})
         assert asked == sorted(case.get("bench_gres", asked)), asked
-        headers = sorted(plan.parent.rglob("*.sbatch"))
+        headers = sorted(plan.parent.rglob("*" + ROLE_HEADER))
         assert headers or not ({"bench_header", "bench_header_lacks"}
                                & set(case)), \
             "bench_header: the benchmark wrote no .sbatch"

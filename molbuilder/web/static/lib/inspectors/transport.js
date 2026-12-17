@@ -166,14 +166,13 @@ const WORKSPACE_TAG = "results:transport";
     /*  The report                                                         */
     /* ------------------------------------------------------------------ */
 
-    function render(host, rec, file, state) {
-        host.innerHTML = "";
-        const pts = Array.isArray(rec.points) ? rec.points : [];
-        const pending = Array.isArray(rec.pending) ? rec.pending : [];
-        const notRun = Array.isArray(rec.not_run) ? rec.not_run : [];
-        const failed = Array.isArray(rec.failed) ? rec.failed : [];
-        const stages = Array.isArray(rec.stages) ? rec.stages : [];
-        state.points = pts;
+    /* THE RECORD TAKEN INTO THE REPORT -- the one step the first load and
+     * a reload after a digest read both take (`state.reload`): its points,
+     * whether it is spin-polarized, its I-V, the frames' average and the
+     * set's frame count, as the record states them. */
+    function _take(state, rec) {
+        state.rec = rec;
+        state.points = Array.isArray(rec.points) ? rec.points : [];
         // A SPIN-POLARIZED CALCULATION, the record's one answer.
         state.polarized = !!rec.polarized;
         state.iv = rec.iv || {};
@@ -182,6 +181,30 @@ const WORKSPACE_TAG = "results:transport";
         // block names the composed junction's, `engines/transport.md`
         // § 2a.12); one structure is one.
         state.nFrames = Number(state.average.frames) || 1;
+    }
+
+    /* THE HEAD'S LINE: the flag itself, in the record's words (`record.
+     * LOW_BIAS_SAID`; § 2a.10, *The labelling rule*), the set's frames, and
+     * how many points ran, are still to come, were never started or failed
+     * -- the record's own count words (`point_counts_said`), the ones
+     * `summarize` prints. */
+    function _headWords(state) {
+        const rec = state.rec;
+        return [rec.low_bias_said,
+                state.nFrames > 1 ? state.nFrames + " frames" : "",
+                ...(rec.point_counts_said || []),
+                rec.energies_relative_to_ef ? "energies relative to E_F" : ""]
+            .filter(Boolean).join(" · ");
+    }
+
+    function render(host, rec, file, state) {
+        host.innerHTML = "";
+        _take(state, rec);
+        const pts = state.points;
+        const pending = Array.isArray(rec.pending) ? rec.pending : [];
+        const notRun = Array.isArray(rec.not_run) ? rec.not_run : [];
+        const failed = Array.isArray(rec.failed) ? rec.failed : [];
+        const stages = Array.isArray(rec.stages) ? rec.stages : [];
         // THE STARTING POINT: the first that exists -- a transmission's, or
         // one still to come, not run or failed, whose device run may
         // already speak.
@@ -192,22 +215,8 @@ const WORKSPACE_TAG = "results:transport";
         const head = _el("div", "card transport-head");
         head.appendChild(_el("h3", "transport-title",
             "Transport — " + (rec.label || "(unlabelled)")));
-        head.appendChild(_el("p", "transport-sub",
-            /* THE FLAG ITSELF, in the record's words (`record.
-             * LOW_BIAS_SAID`; § 2a.10, *The labelling rule*). */
-            rec.low_bias_said
-            + (state.nFrames > 1 ? " · " + state.nFrames + " frames" : "")
-            + " · " + pts.length + " point" + (pts.length === 1 ? "" : "s")
-            + " with a transmission"
-            /* THE POINTS NOT ENDED -- the record's `pending`: described,
-             * queued or running (`execution/runs-of-points.md` § 1.3). */
-            + (pending.length ? " · " + pending.length + " not ended" : "")
-            /* NEVER STARTED by its ended walk: *not run*, never failed
-             * (`execution/runs-of-points.md` § 1.3). */
-            + (notRun.length ? " · " + notRun.length + " not run" : "")
-            + (failed.length ? " · " + failed.length + " failed" : "")
-            + (rec.energies_relative_to_ef ? " · energies relative to E_F"
-                                           : "")));
+        const sub = _el("p", "transport-sub", _headWords(state));
+        head.appendChild(sub);
         wrap.appendChild(head);
 
         /* ROW 1: the device beside the curves. */
@@ -227,7 +236,9 @@ const WORKSPACE_TAG = "results:transport";
         line.appendChild(root.document.createTextNode(
             " shows both, and "));
         const how = _el("a", null, "the post-processing document");
-        how.href = "/documents?doc=engines/transport-postprocessing.md";
+        /* THE KIND'S DOCUMENT of how to read its export (`export_doc`, the
+         * kind table's), as the record route sends it. */
+        how.href = "/documents?doc=" + state.exportDoc;
         how.target = "_blank";
         how.rel = "noopener";
         line.appendChild(how);
@@ -256,6 +267,8 @@ const WORKSPACE_TAG = "results:transport";
         }
 
         state.nodes = {
+            sub: sub,
+            ivPanel: tabs.panels.iv,
             te: _el("div", "transport-plot plot-box"),
             eig: _el("p", "transport-note"),
             avg: _el("p", "transport-note"),
@@ -265,7 +278,7 @@ const WORKSPACE_TAG = "results:transport";
         };
         _fillTE(tabs.panels.te, rec, state);
         _fillDOS(tabs.panels.dos, rec, file, state);
-        _fillIV(tabs.panels.iv, rec, pending, notRun, failed, state);
+        _fillIV(tabs.panels.iv, state);
         _frameControl(tabs.panels.te, state, "te");
         _frameControl(tabs.panels.dos, state, "dos");
         _frameControl(tabs.panels.iv, state, "iv");
@@ -411,12 +424,14 @@ const WORKSPACE_TAG = "results:transport";
             try {
                 answer = await askServer("/api/transport/digest", {
                     method: "POST", body: { path: file, ...body } });
-                /* THE DIGEST IS WRITTEN BESIDE THE DATA FILE: its folder
-                 * announced (web/projects.md § 2). */
+                /* THE DIGESTS ARE WRITTEN BESIDE THEIR DATA FILES: each
+                 * folder one lies in announced, whole, as the server names
+                 * it (`digest_folders`; web/projects.md § 2). */
                 const projects = root.molbuilder && root.molbuilder.projects;
                 if (answer.ok && projects
                         && typeof projects.publishFolderChanged === "function") {
-                    projects.publishFolderChanged(dirname(file));
+                    (answer.body.digest_folders || []).forEach(
+                        (folder) => projects.publishFolderChanged(folder));
                 }
             } catch (e) {
                 answer = { ok: false, error: String((e && e.message) || e) };
@@ -527,7 +542,11 @@ const WORKSPACE_TAG = "results:transport";
         });
     }
 
-    function _fillIV(panel, rec, pending, notRun, failed, state) {
+    function _fillIV(panel, state) {
+        const rec = state.rec;
+        const pending = Array.isArray(rec.pending) ? rec.pending : [];
+        const notRun = Array.isArray(rec.not_run) ? rec.not_run : [];
+        const failed = Array.isArray(rec.failed) ? rec.failed : [];
         /* THE TREATMENT, NAMED BESIDE THE I-V (`engines/transport.md`
          * § 2a.10, § 2a.12): the two kinds of I-V look identical on a plot,
          * so the record's own words stand on this tab too. */
@@ -721,7 +740,10 @@ const WORKSPACE_TAG = "results:transport";
             // the server's words.
             if (st.copied_said) bits.push(st.copied_said);
             if (src.negf) {
-                bits.push("NEGF: " + src.negf.cycles + " cycles");
+                // THE PHASE IN THE RUN'S WORDS (`scf_phase_words`), as the
+                // plot below names it.
+                bits.push(((src.scf_phase_words || {}).negf || "negf") + ": "
+                          + src.negf.cycles + " cycles");
                 if (src.negf.ef !== undefined)
                     bits.push("E_F " + _fmt(src.negf.ef, 3, false) + " eV");
                 if (src.negf.dq !== undefined)
@@ -742,6 +764,7 @@ const WORKSPACE_TAG = "results:transport";
                 root.molbuilder.scfPlot.draw(e, r, runs, {
                     criteria: src.scf_criteria || {},
                     residuals: src.scf_residuals || [],
+                    phaseWords: src.scf_phase_words,
                     // A STAGE THAT RUNS ONCE is of no point: its stage
                     // alone; a device's, the point it is of.
                     exported: _exported(state, null, pts ? "conv" : null,
@@ -762,24 +785,20 @@ const WORKSPACE_TAG = "results:transport";
             const tr = _el("tr");
             tr.appendChild(_el("td", null, st.token || st.stage));
             const s = _el("td");
-            if (st.state === "not_described") {
-                s.textContent = "not in this description";
-            } else {
-                s.appendChild(_chip(st.state));
-                // A RECORD OF ITS RUNS THAT DOES NOT READ, in the
-                // record's words, whatever its SCF says.
-                const said = [st.detail, _rungLoopWords(st.progress),
-                              st.unreadable ? "does not read: "
-                                  + st.unreadable : null]
-                    .filter(Boolean).join(" · ");
-                if (said) s.appendChild(_words("span", "transport-stage-detail",
-                                               " " + said));
-            }
+            s.appendChild(_chip(st.state));
+            // A RECORD OF ITS RUNS THAT DOES NOT READ, in the
+            // record's words, whatever its SCF says.
+            const said = [st.detail, _rungLoopWords(st.progress),
+                          st.unreadable ? "does not read: "
+                              + st.unreadable : null]
+                .filter(Boolean).join(" · ");
+            if (said) s.appendChild(_words("span", "transport-stage-detail",
+                                           " " + said));
             tr.appendChild(s);
-            /* A DEVICE'S E_F IS ITS NEGF PHASE'S, never the periodic
-             * start's (§ 2a.12); a lead's is its own. */
-            const ef = st.negf && st.negf.ef !== undefined ? st.negf.ef : st.fermi_ev;
-            tr.appendChild(_el("td", null, _fmt(ef, 3, false)));
+            /* THE RUNG'S E_F, the record's one choice (`fermi_ev`): a
+             * device's its NEGF loop's, never the periodic start's
+             * (§ 2a.12); a lead's its own. */
+            tr.appendChild(_el("td", null, _fmt(st.fermi_ev, 3, false)));
             tr.appendChild(_el("td", null, _fmt(st.energy_ev, 4, false)));
             tr.appendChild(_el("td", null,
                 st.scf_converged === true ? "converged"
@@ -1393,22 +1412,17 @@ const WORKSPACE_TAG = "results:transport";
             molHost.textContent = "The 3D viewer is not available on this page.";
             return;
         }
-        let handle;
-        try {
-            handle = await mount(molHost, ws, { mode: "readonly",
-                                                owner: WORKSPACE_TAG,
-                                                ...molviewDoors });
-        } catch (e) {
-            molHost.textContent = "Viewer failed: " + e;
-            return;
-        }
+        // MOUNT ALWAYS ANSWERS `{ok, dispose}`, its `error` saying why when
+        // not ok (molview.md § 8).
+        const handle = await mount(molHost, ws, { mode: "readonly",
+                                                  owner: WORKSPACE_TAG,
+                                                  ...molviewDoors });
         if (state.disposed) {
-            try { handle && handle.dispose && handle.dispose(); } catch (_) { /* gone */ }
+            handle.dispose();
             return;
         }
-        if (!handle || !handle.ok) {
-            molHost.textContent = "Viewer failed: "
-                + ((handle && handle.error) || "molview.mount failed.");
+        if (!handle.ok) {
+            molHost.textContent = "Viewer failed: " + handle.error;
             return;
         }
         state.handle = handle;              // disposed with the report
@@ -1500,9 +1514,14 @@ const WORKSPACE_TAG = "results:transport";
                     const a = await askServer("/api/transport/record?path="
                                               + encodeURIComponent(file));
                     if (state.disposed || !a.ok) return;
-                    const b = a.body;
-                    state.points = Array.isArray(b.record.points) ? b.record.points : [];
-                    state.polarized = !!b.record.polarized;
+                    // THE RECORD TAKEN AGAIN, by the step the first load
+                    // takes, and what is drawn from it drawn again: the
+                    // head's counts, the I-V table and the charts.
+                    _take(state, a.body.record);
+                    state.nodes.sub.textContent = _headWords(state);
+                    state.nodes.ivPanel.replaceChildren();
+                    _fillIV(state.nodes.ivPanel, state);
+                    _frameControl(state.nodes.ivPanel, state, "iv");
                     _redraw(state);
                     _loadPdos(state);
                 } catch (_) { /* the report as it was stays */ }
@@ -1518,8 +1537,10 @@ const WORKSPACE_TAG = "results:transport";
                     }
                     rec = a.body.record;
                     /* THE CITED FRAME SET, beside the record
-                     * (`/api/transport/record`). */
+                     * (`/api/transport/record`), and the kind's document of
+                     * how to read its export (`export_doc`). */
                     state.frameSet = a.body.frame_set || null;
+                    state.exportDoc = a.body.export_doc;
                 } catch (e) {
                     if (state.disposed) return;
                     if (ctx && ctx.showError) ctx.showError(String(e));
@@ -1530,11 +1551,10 @@ const WORKSPACE_TAG = "results:transport";
                 render(host, rec, file, state);
                 state.drawn = true;
                 /* FIRST RENDER ON SCREEN: the picker drops its "Parsing..."
-                 * line on this event (`lib/results/file-picker.js`). */
-                root.document.dispatchEvent(new root.CustomEvent(
-                    ((root.molbuilder || {}).constants || {})
-                        .EVENT_INSPECTOR_READY || "molbuilder:inspector:ready",
-                    { detail: { inspector: "transport" } }));
+                 * line on this word (`lib/results/file-picker.js`) -- said
+                 * through the inspectors' one door, once the report has
+                 * painted. */
+                root.molbuilder.inspectorLifecycle.announceReady("transport");
             })();
             return {
                 /* THE POINT, SET FROM OUTSIDE -- ``{frame, bias}``: the

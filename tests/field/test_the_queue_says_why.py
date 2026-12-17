@@ -15,16 +15,15 @@ Run ON the target, with its record (`molbuilder jobset probe --write`):
 """
 from __future__ import annotations
 
-import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from conftest import FIELD_RECORD
 from molbuilder.scheduler.queue import listed, standing
 from molbuilder.scheduler.record import read_environment
 
-RECORD = Path(os.environ.get("MOLBUILDER_FIELD_RECORD", "")).expanduser()
 
 #: Each kind's own words for *every job it lists in these states, with its
 #: state and reason* -- the contract's (`scheduler.md` § 6a), never the
@@ -76,13 +75,13 @@ def _settled(scheduler, states, read):
 
 @pytest.fixture(scope="module")
 def scheduler():
-    env = read_environment(RECORD)
-    assert env is not None, f"{RECORD} does not read as a machine record"
+    env = read_environment(FIELD_RECORD)
+    assert env is not None, f"{FIELD_RECORD} does not read as a machine record"
     if not env.kind.queue:
         pytest.skip("a machine with no scheduler holds no job")
     assert env.scheduler.query and Path(env.scheduler.query).is_file(), (
         f"the record's query command, {env.scheduler.query}, is not here: "
-        f"run this on the machine {RECORD.name} describes")
+        f"run this on the machine {FIELD_RECORD.name} describes")
     return env.scheduler
 
 

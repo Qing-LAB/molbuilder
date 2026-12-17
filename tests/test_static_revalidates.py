@@ -32,14 +32,6 @@ makes this change safe.
 """
 from __future__ import annotations
 
-import pytest
-
-
-@pytest.fixture
-def app():
-    from molbuilder.web.app import create_app
-    return create_app(config={})
-
 
 def test_a_static_file_is_revalidated_not_blindly_cached(app):
     """The response tells the browser to ask before reusing its copy."""

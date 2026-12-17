@@ -13,13 +13,11 @@ reset.
 
 from __future__ import annotations
 
-from typing import Any, Dict
-
 from molbuilder import diagnostics
-from molbuilder.diagnostics import (Capabilities, DEFAULT_ENV_NAMES,
-                                      TOOL_TO_CATEGORY, detect,
-                                      get_capabilities, initialize,
-                                      set_capabilities)
+from molbuilder.diagnostics import (DEFAULT_ENV_NAMES, TOOL_TO_CATEGORY,
+                                    detect, get_capabilities, initialize,
+                                    set_capabilities)
+from support.machines import snapshot
 
 
 # --------------------------------------------------------------------- #
@@ -61,25 +59,14 @@ def test_every_engine_the_catalogue_names_has_an_env():
 # --------------------------------------------------------------------- #
 
 
-def _caps(**overrides) -> Capabilities:
-    """Synthetic Capabilities for tests that want specific state."""
-    defaults: Dict[str, Any] = dict(
-        runtime_config = {},
-        conda_binary   = "/usr/bin/conda",
-        conda_envs     = frozenset(),
-    )
-    defaults.update(overrides)
-    return Capabilities(**defaults)
-
-
 def test_env_for_tool_picks_up_override():
-    caps = _caps(runtime_config={"envs": {"mdtools": "amber26-dac"}})
+    caps = snapshot(config={"envs": {"mdtools": "amber26-dac"}})
     assert caps.env_for_tool("tleap")    == "amber26-dac"
     assert caps.env_for_tool("parmchk2") == "amber26-dac"
 
 
 def test_routed_env_none_when_unrouted():
-    caps = _caps(conda_envs={"random-env"})
+    caps = snapshot("random-env")
     assert caps.routed_env("ls") is None
     # The browser tests run under the host env, never a routed one.
     assert caps.env_for_tool("playwright") is None
@@ -91,14 +78,14 @@ def test_a_tool_is_available_where_its_routed_env_holds_it(tmp_path):
     prefix = tmp_path / "molbuilder-MDtools"
     (prefix / "bin").mkdir(parents=True)
     (prefix / "bin" / "tleap").touch()
-    caps = _caps(conda_envs={"molbuilder-MDtools": str(prefix)})
+    caps = snapshot(envs={"molbuilder-MDtools": str(prefix)})
     assert caps.tool_available("tleap") is True
 
 
 def test_a_tool_its_env_lacks_is_not_available(tmp_path):
     (tmp_path / "molbuilder-MDtools" / "bin").mkdir(parents=True)
-    caps = _caps(conda_envs={"molbuilder-MDtools":
-                             str(tmp_path / "molbuilder-MDtools")})
+    caps = snapshot(envs={"molbuilder-MDtools":
+                           str(tmp_path / "molbuilder-MDtools")})
     assert caps.tool_available("tleap") is False
 
 
@@ -109,7 +96,7 @@ def test_a_tool_on_the_hosts_path_alone_is_not_available(tmp_path,
     (tmp_path / "tleap").write_text("")
     (tmp_path / "tleap").chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path))
-    caps = _caps(conda_envs={})
+    caps = snapshot()
     assert caps.tool_available("tleap") is False
 
 
@@ -143,7 +130,7 @@ def test_get_capabilities_auto_initialises(monkeypatch):
     """First call to get_capabilities() runs detect; subsequent calls
     return the same snapshot."""
     monkeypatch.setattr(diagnostics, "detect",
-                         lambda: _caps(conda_binary="/test/conda"))
+                         lambda: snapshot(manager="/test/conda"))
     caps1 = get_capabilities()
     caps2 = get_capabilities()
     assert caps1 is caps2
@@ -154,7 +141,7 @@ def test_initialize_rebinds_snapshot(monkeypatch):
     counter = {"n": 0}
     def fake_detect():
         counter["n"] += 1
-        return _caps(conda_binary=f"/conda-v{counter['n']}")
+        return snapshot(manager=f"/conda-v{counter['n']}")
     monkeypatch.setattr(diagnostics, "detect", fake_detect)
 
     initialize()
@@ -166,7 +153,7 @@ def test_initialize_rebinds_snapshot(monkeypatch):
 
 def test_set_capabilities_injects():
     """Direct injection -- tests, dependency injection."""
-    injected = _caps(conda_binary="/injected/conda")
+    injected = snapshot(manager="/injected/conda")
     set_capabilities(injected)
     assert get_capabilities() is injected
 

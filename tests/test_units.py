@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from molbuilder.constants import (BOHR_ANGSTROM, BOLTZMANN_EV_K, HARTREE_EV,
+from molbuilder.constants import (BOHR_ANGSTROM, BOLTZMANN_EV_K,
                                   RYDBERG_EV)
 from molbuilder.units import (ENERGY_EV, LENGTH_ANGSTROM, TEMPERATURE_K,
                               UnknownUnit, convert, energy_ev, energy_ry,
@@ -21,12 +21,17 @@ from molbuilder.units import (ENERGY_EV, LENGTH_ANGSTROM, TEMPERATURE_K,
 #  the vocabularies                                                     #
 # --------------------------------------------------------------------- #
 
-#: SIESTA 5.4.2's own energy dimension, read out of the shipped binary's
-#: libfdf table -- each word with ONE of it in eV, CODATA 2018, written here
-#: so the expectation borrows nothing from the table under test.  A word the
+#: THE ENERGY WORDS A READER TAKES: SIESTA 5.4.2's own energy dimension,
+#: read out of the shipped binary's libfdf table, and the spellings the
+#: reader takes besides SIESTA's own (``Ryd``, ``rydberg``, ``HARTREE``) --
+#: each word with ONE of it in eV, CODATA 2018, written here so the
+#: expectation borrows nothing from the table under test.  A word the
 #: engine accepts and the table lacks is a refusal where a number was
 #: expected; a word with the wrong factor is a wrong number, silently.
-_SIESTA_ENERGY_EV = {
+#: Among them the words that carry a calculation: ``cm-1``, the wavenumber
+#: the vibrational decks speak; ``kcal/mol``, the unit a chemist quotes a
+#: barrier in; ``K``, as kelvin IS an energy word to SIESTA.
+_ENERGY_WORDS_EV = {
     "eV": 1.0, "meV": 1e-3,
     "Ry": 13.605693122994, "mRy": 13.605693122994e-3,
     "Ha": 27.211386245988, "mHa": 27.211386245988e-3,
@@ -37,6 +42,8 @@ _SIESTA_ENERGY_EV = {
     "Hz": 4.135667696e-15, "THz": 4.135667696e-3,
     "cm-1": 1.239841984e-4, "cm^-1": 1.239841984e-4,
     "cm**-1": 1.239841984e-4,
+    "Ryd": 13.605693122994, "rydberg": 13.605693122994,
+    "HARTREE": 27.211386245988,
 }
 
 #: ...and its length dimension, each word in Ångström.
@@ -44,37 +51,20 @@ _SIESTA_LENGTH_ANG = {"m": 1e10, "cm": 1e8, "nm": 10.0, "Ang": 1.0,
                       "Bohr": 0.529177210903, "pm": 1e-2}
 
 
-@pytest.mark.parametrize("word,ev", _SIESTA_ENERGY_EV.items())
-def test_every_energy_word_siesta_accepts_carries_its_factor(word, ev):
+@pytest.mark.parametrize("word,ev", _ENERGY_WORDS_EV.items())
+def test_every_energy_word_of_siesta_and_the_reader_carries_its_factor(
+        word, ev):
     """`eV` is the one that mattered: without it, a deck written in eV
     read as Ry and every number after was 13.6x.  The rest are here
     because the same hole is the same hole for any of them -- and a word
-    present with the wrong factor is the same wrong number."""
+    present with the wrong factor is the same wrong number.  Checked
+    against published values, not against our own arithmetic."""
     assert energy_ev(1.0, word) == pytest.approx(ev, rel=1e-6)
 
 
 @pytest.mark.parametrize("word,ang", _SIESTA_LENGTH_ANG.items())
 def test_every_length_word_siesta_accepts_carries_its_factor(word, ang):
     assert length_ang(1.0, word) == pytest.approx(ang, rel=1e-9)
-
-
-@pytest.mark.parametrize("word,ev", [
-    ("eV", 1.0), ("meV", 1e-3),
-    ("Ry", RYDBERG_EV), ("Ryd", RYDBERG_EV), ("rydberg", RYDBERG_EV),
-    ("Ha", HARTREE_EV), ("HARTREE", HARTREE_EV),
-])
-def test_the_common_energy_words_carry_the_right_factor(word, ev):
-    assert energy_ev(1.0, word) == pytest.approx(ev)
-
-
-@pytest.mark.parametrize("word,ev,why", [
-    ("cm-1",     1.239841984e-4, "the wavenumber the vibrational decks speak"),
-    ("kcal/mol", 0.0433641,      "the unit a chemist quotes a barrier in"),
-    ("K",        8.617333262e-5, "kelvin IS an energy word to SIESTA"),
-])
-def test_the_derived_energy_words_are_physically_right(word, ev, why):
-    """Checked against published values, not against our own arithmetic."""
-    assert energy_ev(1.0, word) == pytest.approx(ev, rel=1e-6), why
 
 
 @pytest.mark.parametrize("word,ang", [

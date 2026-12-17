@@ -21,15 +21,8 @@ prep`'s (`support.road`).  The rules a road row holds:
 from __future__ import annotations
 
 from conftest import write_pseudos
-from support.road import (CO2, H2, described, group_words, jobset, road_tree,
+from support.road import (CO2, H2, described, jobset, prep_groups, road_tree,
                           stage_file)
-
-
-def _prep(calc, stage="coarse"):
-    """`jobset prep task` of the group ``stage`` is in, on this machine."""
-    r = jobset("prep", "task", *group_words(calc, stage), "--bundle", calc,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
 
 
 def _with_its_files_beside_it(tmp_path, monkeypatch, *, structure=H2,
@@ -65,7 +58,7 @@ def test_pseudopotentials_beside_the_calculation_need_no_library(tmp_path,
     folder first, then the library -- one rule for prep and the gate).
     """
     calc = _with_its_files_beside_it(tmp_path, monkeypatch)
-    _prep(calc)
+    prep_groups(calc, stages=("coarse",))
     report = stage_file(calc, "coarse", ".validation.txt").read_text()
     assert "[config.psml_lib" not in report, report
 
@@ -85,7 +78,7 @@ def test_the_folder_wins_over_a_library_that_lacks_a_species(tmp_path,
     write_pseudos(lacking, ["O"])                  # the library: oxygen only
     calc = _with_its_files_beside_it(tmp_path, monkeypatch, structure=CO2,
                                      library="oxygen-only")
-    _prep(calc)
+    prep_groups(calc, stages=("coarse",))
     report = stage_file(calc, "coarse", ".validation.txt").read_text()
     assert "[config.psml_lib" not in report, report
 
@@ -114,7 +107,7 @@ def test_what_a_stage_was_prepared_with_leaves_run_settings_to_its_card(
     from molbuilder.jobset.prepared_with import read
     from molbuilder.template import catalogue, run_settings, select
     calc = described(road_tree(tmp_path, monkeypatch))
-    _prep(calc)
+    prep_groups(calc, stages=("coarse",))
     (settings,) = [v["settings"] for k, v in read(calc).items()
                    if k == "coarse"]
     carried = {it.name for it in select(catalogue(), engine="siesta",
@@ -137,7 +130,7 @@ def test_status_names_the_warm_files_a_run_left(tmp_path, monkeypatch):
     from molbuilder.task import of as task_of
     from molbuilder.warmfiles import warm_list
     calc = described(road_tree(tmp_path, monkeypatch))
-    _prep(calc)
+    prep_groups(calc, stages=("coarse",))
     run = next(p for p in calc.rglob("run-0") if "coarse" in str(p))
     label = task_of(calc).label
     own = warm_list("siesta", "optimization", calc).carry
@@ -169,11 +162,11 @@ def test_a_prep_takes_away_a_bundle_no_deck_of_its_carries(tmp_path,
     bundle stayed beside the deck as if this prep had written it."""
     from molbuilder.runfiles import MONITOR_BUNDLE, PYSCF_BUNDLE, VIBRATION_BUNDLE
     calc = described(road_tree(tmp_path, monkeypatch))
-    _prep(calc)
+    prep_groups(calc, stages=("coarse",))
     stage = next(p for p in calc.iterdir() if p.name.endswith("_coarse"))
     for name in (VIBRATION_BUNDLE, PYSCF_BUNDLE):
         (stage / name).write_bytes(b"an earlier prep's bundle")
-    _prep(calc)
+    prep_groups(calc, stages=("coarse",))
     assert not (stage / VIBRATION_BUNDLE).exists()
     assert not (stage / PYSCF_BUNDLE).exists()
     assert (stage / MONITOR_BUNDLE).is_file()
@@ -193,9 +186,7 @@ def test_prep_says_the_launch_values_in_the_words_a_person_meets_them_by(
     calc = described(tree, "P/optimization/calc", name="calc",
                      execution={"mpi_np": 2, "omp_threads": 1,
                                 "max_memory_mb": 4000})
-    r = jobset("prep", "task", *group_words(calc, "coarse"), "--bundle", calc,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(calc, stages=("coarse",))
     (line,) = [ln.strip() for ln in r.output.splitlines()
                if ln.strip().startswith("resources:")]
     assert line == ("resources: ranks 2 | cores per rank 1 | memory cap "

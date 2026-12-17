@@ -20,36 +20,13 @@ from molbuilder.chemistry import (
     protonate_phosphate_oxygens,
 )
 from molbuilder.structure import Structure
+from support.road import phosphate
 
 
 def _diester(*, op1_h: bool, op2_h: bool) -> Structure:
-    """Synthetic R-O-P(O*)(O*)-O-R' with optional Hs on OP1, OP2.
-
-    Geometry is correct sp3 around P (O-P-O ~109 deg).  This avoids the
-    pitfall where two non-bridging Os end up close enough to be picked
-    up as bonded by the distance-based adjacency code.
-    """
-    base = [
-        ("C", "C5'", -2.5, 0.0, 0.0),
-        ("O", "O5'", -1.4, 0.0, 0.0),
-        ("P", "P",    0.0, 0.0, 0.0),
-        ("O", "OP1",  0.0, 1.5, 0.0),
-        ("O", "OP2",  0.0,-0.8, 1.3),
-        ("O", "O3'",  1.4, 0.0, 0.0),
-        ("C", "C3'",  2.5, 0.0, 0.0),
-    ]
-    if op1_h:
-        base.append(("H", "HOP1", 0.45, 2.36, 0.0))
-    if op2_h:
-        base.append(("H", "HOP2", 0.30,-1.55, 1.95))
-    return Structure(
-        elements=[r[0] for r in base],
-        positions=np.array([[r[2], r[3], r[4]] for r in base], dtype=float),
-        atom_names=[r[1] for r in base],
-        residue_ids=[1] * len(base),
-        residue_names=["DA"] * len(base),
-        chain_ids=["A"] * len(base),
-    )
+    """The road's phosphate diester, an H on OP1 and on OP2 as asked."""
+    return phosphate(protonated=[o for o, h in (("OP1", op1_h),
+                                                ("OP2", op2_h)) if h])
 
 
 # --------------------------------------------------------------------- #
@@ -117,13 +94,7 @@ def test_protonate_geometry():
 
 def test_terminal_phosphate_dianion():
     """3 non-bridging Os, all bare -> charge -2, protonate adds 2 H."""
-    elements = ["C", "O", "P", "O", "O", "O"]
-    positions = np.array([
-        [-2.5, 0.0, 0.0], [-1.4, 0.0, 0.0], [0.0, 0.0, 0.0],
-        [ 0.0, 1.5, 0.0], [ 0.0,-0.8, 1.3], [ 0.0,-0.8,-1.3],
-    ])
-    s = Structure(elements=elements, positions=positions,
-                  atom_names=["C5'", "O5'", "P", "OP1", "OP2", "OP3"])
+    s = phosphate(terminal=True)
     assert formal_charge_from_phosphates(s) == -2
     s2, n = protonate_phosphate_oxygens(s)
     assert n == 2

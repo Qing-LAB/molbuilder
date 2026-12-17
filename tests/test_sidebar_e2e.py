@@ -23,17 +23,8 @@ pytestmark = pytest.mark.e2e
 from support.sidebar import WAIT_MS, row, walk_to  # noqa: E402
 
 
-@pytest.fixture
-def flask_server(isolated_projects_root):
-    """A server for this test, on the test's own projects tree
-    (`support.live_server.serve`)."""
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def test_each_tab_comes_back_to_its_own_folder_and_file(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """Each tab keeps its own place -- the folder AND the file picked in it
     -- and a tab never visited starts at the most recent place anywhere
     (`web/projects.md` § 2; the user, 2026-08-19: *"switching back and forth
@@ -67,7 +58,7 @@ def test_each_tab_comes_back_to_its_own_folder_and_file(
         expect(row(page, file)).to_have_class(
             re.compile(r"\bis-selected\b"), timeout=WAIT_MS)
 
-    page.goto(f"{flask_server}/structure-optimization")
+    page.goto(f"{app_per_test}/structure-optimization")
     walk_to(page, x)
     shows(here, x)
 
@@ -81,7 +72,7 @@ def test_each_tab_comes_back_to_its_own_folder_and_file(
 
 
 def test_a_project_is_deleted_only_once_its_name_is_typed(
-        page, flask_server, isolated_projects_root):
+        page, app_per_test, isolated_projects_root):
     """Esc answers no even with the name typed, Enter on the empty field and
     the disabled Delete answer nothing, and the project stays; its name typed,
     Delete takes it, and the list says so.
@@ -92,7 +83,7 @@ def test_a_project_is_deleted_only_once_its_name_is_typed(
     native = []
     page.on("dialog", lambda d: (native.append(d.message), d.dismiss()))
 
-    page.goto(f"{flask_server}/molbuilder", wait_until="domcontentloaded")
+    page.goto(f"{app_per_test}/molbuilder", wait_until="domcontentloaded")
     doomed = row(page, proj)
     doomed.wait_for(state="visible", timeout=WAIT_MS)
     asked = page.locator("dialog.mb-dialog[open]")
@@ -128,7 +119,7 @@ def test_a_project_is_deleted_only_once_its_name_is_typed(
 
 
 def test_the_create_bar_makes_a_project_a_folder_and_an_upload(
-        page, flask_server, isolated_projects_root, tmp_path_factory,
+        page, app_per_test, isolated_projects_root, tmp_path_factory,
         data_dir):
     """The sidebar's three actions (`web/projects.md` § 4), each pressed and
     its dialog answered: what it made is on disk and in the list, and the
@@ -162,7 +153,7 @@ def test_the_create_bar_makes_a_project_a_folder_and_an_upload(
         asked.locator("[data-action='confirm']").click()
         asked.wait_for(state="detached", timeout=WAIT_MS)
 
-    page.goto(f"{flask_server}/molbuilder", wait_until="domcontentloaded")
+    page.goto(f"{app_per_test}/molbuilder", wait_until="domcontentloaded")
     expect(bar.locator("#ps-create-project-btn")).to_contain_text(
         "New project", timeout=WAIT_MS)
     on(root)    # drawn after the bar's buttons are wired: `projects-sidebar.js`
@@ -236,7 +227,7 @@ def test_the_create_bar_makes_a_project_a_folder_and_an_upload(
 @pytest.mark.parametrize("scrolled, stays", [
     (".app-content", True), ("#ps-list", False)],
     ids=["the tab's own pane", "the sidebar's list"])
-def test_a_rows_menu_closes_only_when_its_row_moves(page, flask_server,
+def test_a_rows_menu_closes_only_when_its_row_moves(page, app_per_test,
                                                     calc_dir, scrolled,
                                                     stays):
     """The per-row ``⋯`` menu (`web/projects.md` § 4) stands over its row,
@@ -251,7 +242,7 @@ def test_a_rows_menu_closes_only_when_its_row_moves(page, flask_server,
     (`process/testing.md` § 5)."""
     from playwright.sync_api import expect
     from support.task_setup_page import task_setup_on
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_per_test, calc_dir)
     page.set_viewport_size(dict(page.viewport_size, height=600))
     pane = page.locator(scrolled)
     assert pane.evaluate(

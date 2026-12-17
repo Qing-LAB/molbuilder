@@ -19,7 +19,7 @@ creates no job**, which is what makes it safe to run in a loop while tuning.
 from __future__ import annotations
 
 from molbuilder.jobset.ask import Prediction, prediction_table
-from support.road import described, jobset, road_tree
+from support.road import described, jobset, prep_groups, road_tree
 
 
 # --------------------------------------------------------------------- #
@@ -106,9 +106,7 @@ def _a_prepped_stage(tmp_path, monkeypatch, *stated):
     runs -- asking needs a prepared attempt and nothing more."""
     bundle = described(road_tree(tmp_path, monkeypatch, engine="pyscf"),
                        engine="pyscf", execution=None)
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this", *stated)
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1, more=(*stated,))
     attempt = bundle / "01_coarse" / "run-0"
     assert attempt.is_dir(), sorted(p.name for p in bundle.iterdir())
     return bundle, attempt

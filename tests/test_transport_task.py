@@ -23,23 +23,23 @@ import pytest
 
 from molbuilder.identity import run_id
 from molbuilder.task import Run, Stage, Task
+from molbuilder.transport.stages import TRANSPORT_STAGES
 from support.road import molbuilder
 
 #: The refusals below fire before a citation is read, so no run is made for
 #: one: `_CITE` names a folder nothing ran in, and none is there.
 _CITE = "BDT-Au/optimization/JunctionRelax/01_coarse/run-2"
-_STAGES = ("seed", "electrode_L", "electrode_R", "device", "transmission")
 
 
 def _stages():
-    return tuple(Stage(name=n, overrides={}) for n in _STAGES)
+    return tuple(Stage(name=n, overrides={}) for n in TRANSPORT_STAGES)
 
 
 def test_round_trip_and_no_structure_block():
     """The codec's own property (`engines/transport.md` § 2a.14): a transport
     description carries its slot and its bias list, and no structure block --
     its structure IS the citation."""
-    t = Task(engine="siesta", run=Run(name="T", id=run_id("T", _CITE, stage_names=_STAGES)),
+    t = Task(engine="siesta", run=Run(name="T", id=run_id("T", _CITE, stage_names=TRANSPORT_STAGES)),
              structure=None, calculation="transport",
              slots={"junction": _CITE}, bias=(0.0, 0.2),
              low_bias_approximation=False, varies=(), stages=_stages())
@@ -52,7 +52,7 @@ def test_round_trip_and_no_structure_block():
     t2 = Task.from_dict(d)
     assert t2.slots == t.slots and t2.bias == (0.0, 0.2)
     assert t2.structure is None
-    assert [s.name for s in t2.stages] == list(_STAGES)
+    assert [s.name for s in t2.stages] == list(TRANSPORT_STAGES)
 
 
 @pytest.mark.parametrize("names", [
@@ -95,7 +95,7 @@ def test_two_points_in_one_folder_are_refused_by_the_reader():
     folder."""
     with pytest.raises(ValueError) as got:
         Task(engine="siesta",
-             run=Run(name="T", id=run_id("T", _CITE, stage_names=_STAGES)),
+             run=Run(name="T", id=run_id("T", _CITE, stage_names=TRANSPORT_STAGES)),
              structure=None, calculation="transport",
              slots={"junction": _CITE}, bias=(0.0, 0.2, 0.2),
              low_bias_approximation=False, varies=(), stages=_stages())
@@ -112,7 +112,7 @@ def test_a_kind_on_an_engine_it_does_not_run_on_is_refused_by_the_reader():
     MUTATION THIS MUST FAIL AGAINST: the reader asking the lenient
     ``kind_table.pair`` (None for the pair) instead of the kind's part."""
     with pytest.raises(ValueError) as got:
-        Task(engine="pyscf", run=Run(name="T", id=run_id("T", _CITE, stage_names=_STAGES)),
+        Task(engine="pyscf", run=Run(name="T", id=run_id("T", _CITE, stage_names=TRANSPORT_STAGES)),
              structure=None, calculation="transport",
              slots={"junction": _CITE}, bias=(0.0,), varies=(),
              stages=_stages())
@@ -251,7 +251,7 @@ class TestDescribeRefuses:
         background."""
         from contextlib import ExitStack
         from molbuilder.projects import address
-        from molbuilder.web.app import create_app
+        from support.road import served
         from support.road import jobset, left_in_the_background, prepared_here
         bundle, run, _names = prepared_here(tmp_path, monkeypatch, activation)
         launch = ("task", "--stage", "coarse", "--bundle", bundle)
@@ -265,7 +265,7 @@ class TestDescribeRefuses:
             r = _describe(["--calculation", "transport", "--bundle",
                            "P/transport/T",
                            "--slot", f"junction={address(run)}"])
-            tab = create_app(config={}).test_client().get(
+            tab = served().get(
                 f"/api/transport/describe_attempt?path={address(run)}"
                 f"&engine=siesta").get_json()
         if refused is None:
@@ -292,8 +292,9 @@ def test_a_relaxation_cited_while_going_that_then_ends_is_refused_at_prep(
     the road's (`support.road.prepared_here`), launched here and left
     running, then killed outright (`support.road.killed_outright`)."""
     from molbuilder.projects import address, projects_root
-    from support.road import (described, jobset, killed_outright,
-                              left_in_the_background, prepared_here)
+    from support.road import (described, killed_outright,
+                              left_in_the_background, prep_groups,
+                              prepared_here)
     bundle, run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
     with left_in_the_background("task", "--stage", "coarse", "--bundle",
                                 bundle) as job:
@@ -301,8 +302,7 @@ def test_a_relaxation_cited_while_going_that_then_ends_is_refused_at_prep(
                               name="T", structure=address(run),
                               psml_lib=None)
         killed_outright(job)
-    prep = jobset("prep", "task", "--group", "1", "--bundle", transport,
-                  "--target", "this")
+    prep = prep_groups(transport, 1, taken=False)
     assert prep.exit_code != 0, prep.output
     assert "ended without concluding" in prep.output, prep.output
     assert "launch the relaxation again" in prep.output.lower(), prep.output
@@ -319,7 +319,7 @@ def test_a_described_calculations_report_opens_before_its_first_prep(
     the first prep, and every poll after it (2.81.0's first build).  The
     cited relaxation is the road's (`support.road.prepared_here`), going."""
     from molbuilder.projects import address, projects_root
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.road import described, left_in_the_background, prepared_here
     bundle, run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
     with left_in_the_background("task", "--stage", "coarse", "--bundle",
@@ -327,7 +327,7 @@ def test_a_described_calculations_report_opens_before_its_first_prep(
         transport = described(projects_root(), calculation="transport",
                               name="T", structure=address(run),
                               psml_lib=None)
-        got = create_app(config={}).test_client().get(
+        got = served().get(
             f"/api/transport/record?path={transport}")
     assert got.status_code == 200, got.get_json()
     body = got.get_json()
@@ -335,6 +335,18 @@ def test_a_described_calculations_report_opens_before_its_first_prep(
     # ...and its average says why there is none (§ 2a.12), every point
     # still to come.
     assert body["record"]["average"]["why"], body["record"]["average"]
+    # THE KIND'S DOCUMENT of how to read its export, beside the record --
+    # what the report links (§ 2.5) -- and the head's count in the
+    # record's own words, the line `summarize task` prints
+    # (`point_counts_said`, `execution/runs-of-points.md` § 6): no point
+    # has a transmission yet, and each point to come is *not ended*.
+    from molbuilder.kind_table import kind
+    from molbuilder.runpoints import NOT_ENDED
+    assert body.get("export_doc") == kind("transport").export_doc, body
+    pending = len(body["record"]["pending"])
+    assert body["record"].get("point_counts_said") == (
+        ["0 points with a transmission"]
+        + ([f"{pending} {NOT_ENDED}"] if pending else [])), body["record"]
 
 
 def test_extending_a_finished_calculation_says_what_it_computed():
@@ -353,7 +365,7 @@ def test_extending_a_finished_calculation_says_what_it_computed():
     from molbuilder.transport.reuse import Extension
     finished = Task(engine="siesta",
                     run=Run(name="T", id=run_id("T", _CITE,
-                                                stage_names=_STAGES)),
+                                                stage_names=TRANSPORT_STAGES)),
                     structure=None, calculation="transport",
                     slots={"junction": _CITE}, bias=(0.0, 0.2, 0.4),
                     low_bias_approximation=False, varies=(),
@@ -394,14 +406,11 @@ def test_a_composition_record_is_read_by_its_name_and_major(
     import warnings
     from molbuilder.runfiles import SLOT_PROVENANCE_FILE
     from support.junction import bridged_chain
-    from support.road import described, jobset, road_tree
+    from support.road import described, jobset, prep_groups, road_tree
     junction = {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
     tree = road_tree(tmp_path, monkeypatch, structure=junction)
     transport = described(tree, calculation="transport", name="T")
-    for group in ("1", "2"):
-        prep = jobset("prep", "task", "--group", group, "--bundle",
-                      transport, "--target", "this")
-        assert prep.exit_code == 0, prep.output
+    prep_groups(transport, 1, 2)
     schema, noted, refused = _COMPOSITION_RECORD_VERSIONS[version]
     record = transport / SLOT_PROVENANCE_FILE
     record.write_text(json.dumps({**json.loads(record.read_text()),
@@ -415,8 +424,7 @@ def test_a_composition_record_is_read_by_its_name_and_major(
         assert w in said, (w, said)
     if not noted:
         assert "slot-provenance" not in said, said
-    r = jobset("prep", "task", "--group", "2", "--bundle", transport,
-               "--target", "this")
+    r = prep_groups(transport, 2, taken=False)
     said = " ".join(r.output.split())
     if not refused:
         assert r.exit_code == 0, r.output
@@ -433,13 +441,11 @@ def _a_junction_described(tmp_path, monkeypatch, bias):
     """A transport calculation on the road's bridged chain, ``bias`` its
     voltages, its device's group prepared."""
     from support.junction import bridged_chain
-    from support.road import described, group_words, jobset, road_tree
+    from support.road import described, prep_groups, road_tree
     junction = {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
     tree = road_tree(tmp_path, monkeypatch, structure=junction)
     bundle = described(tree, calculation="transport", name="T", bias=bias)
-    r = jobset("prep", "task", *group_words(bundle, "device"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("device",))
     return bundle
 
 
@@ -486,12 +492,9 @@ def test_a_setting_only_the_device_reads_changed_after_prep_changes_the_device_a
     the value was and now, and says nothing of the electrodes.  THE SILENT
     FAILURE: the electrodes said changed for a value their decks never read,
     and a launched electrode offered a redo for nothing."""
-    from support.road import group_words, jobset, set_by_the_person
+    from support.road import jobset, prep_groups, set_by_the_person
     bundle = _a_junction_described(tmp_path, monkeypatch, "0")
-    r = jobset("prep", "task", *group_words(bundle, "electrode_L",
-                                            "electrode_R"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("electrode_L", "electrode_R"))
     set_by_the_person(bundle, {"negf_eq_pole_ev": 12.0})
     st = jobset("status", "--bundle", bundle)
     assert st.exit_code == 0, st.output
@@ -517,7 +520,7 @@ def test_a_cited_runs_settings_are_its_defaults_and_say_nothing_at_prep(
     on every rung, of a tolerance nobody typed."""
     from molbuilder.template import one, read_template
     from support.junction import bridged_chain
-    from support.road import described, group_words, jobset, road_tree
+    from support.road import described, prep_groups, road_tree
     junction = {**bridged_chain(), "info": {"calculation": {"contract": {
         "dm_energy_tolerance": 1.0e-4, "scf_energy_converge": False}}}}
     tree = road_tree(tmp_path, monkeypatch, structure=junction)
@@ -526,10 +529,7 @@ def test_a_cited_runs_settings_are_its_defaults_and_say_nothing_at_prep(
     assert [one(cited, n).source for n in
             ("dm_energy_tolerance", "scf_energy_converge")] == \
         ["cited", "cited"]
-    r = jobset("prep", "task", *group_words(bundle, "electrode_L",
-                                            "electrode_R"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=("electrode_L", "electrode_R"))
     assert "DM.EnergyTolerance) is set to" not in r.output, r.output
 
 
@@ -571,13 +571,12 @@ def test_a_launched_sweep_switched_to_run_once_is_not_prepared_again(
     from molbuilder.calculation import open as open_calculation
     from molbuilder.jobset.points import rung_points_of
     from molbuilder.runrecord import write_launch
-    from support.road import group_words, jobset
+    from support.road import prep_groups
     bundle = _a_junction_described(tmp_path, monkeypatch, "0,0.1,0.2")
     (device,) = [p for p in bundle.iterdir() if p.name.endswith("_device")]
     write_launch(device / "run-0", mode="direct", command=["run.sh"])
     _saved_with(bundle, low_bias_approximation=True)
-    r = jobset("prep", "task", *group_words(bundle, "device"),
-               "--bundle", bundle, "--target", "this")
+    r = prep_groups(bundle, stages=("device",), taken=False)
     said = " ".join(r.output.split())
     assert r.exit_code != 0, r.output
     for words in ("stage 'device' was launched, and its points now are not "
@@ -599,12 +598,10 @@ def test_a_voltage_removed_between_the_two_preps_stays_on_the_data_files_axis(
     SILENT FAILURE: the export refused -- *0.2 V is not one of the file's
     voltages* -- the axis read from the transmission alone."""
     import netCDF4
-    from support.road import group_words, jobset
+    from support.road import jobset, prep_groups
     bundle = _a_junction_described(tmp_path, monkeypatch, "0,0.1,0.2")
     _saved_with(bundle, voltages_v=[0.0, 0.1])
-    r = jobset("prep", "task", *group_words(bundle, "transmission"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=("transmission",))
     out = tmp_path / "exported"
     r = jobset("export", "--bundle", bundle, "--format", "netcdf",
                "--to", out)
@@ -626,11 +623,9 @@ def test_the_record_names_the_treatment_the_runs_were_prepared_with(
     integrated from a 0 V slice the runs never took alone."""
     from molbuilder.calculation import open as open_calculation
     from molbuilder.transport.record import collect_record
-    from support.road import group_words, jobset
+    from support.road import prep_groups
     bundle = _a_junction_described(tmp_path, monkeypatch, "0,0.1,0.2")
-    r = jobset("prep", "task", *group_words(bundle, "transmission"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("transmission",))
     _saved_with(bundle, low_bias_approximation=True)
     record = collect_record(open_calculation(bundle), partial=True)
     assert record["treatment"] == "self-consistent", record["treatment"]
@@ -649,20 +644,17 @@ def test_status_reads_the_composition_record_only_where_points_ask_it(
     import json
     from molbuilder.runfiles import SLOT_PROVENANCE_FILE
     from support.junction import bridged_chain
-    from support.road import described, jobset, road_tree
+    from support.road import described, jobset, prep_groups, road_tree
     junction = {**bridged_chain(), "info": {"calculation": {"contract": {}}}}
     tree = road_tree(tmp_path, monkeypatch, structure=junction)
     bundle = described(tree, calculation="transport", name="T", bias="0")
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1)
     record = bundle / SLOT_PROVENANCE_FILE
     record.write_text(json.dumps({**json.loads(record.read_text()),
                                   "schema": "molbuilder/slot-provenance@1"}))
     st = jobset("status", "--bundle", bundle)
     assert st.exit_code == 0, st.output
-    pr = jobset("prep", "task", "--group", "2", "--bundle", bundle,
-                "--target", "this")
+    pr = prep_groups(bundle, 2, taken=False)
     assert pr.exit_code != 0, pr.output
     said = " ".join(pr.output.split())
     for w in ("slot-provenance.json", "citation",

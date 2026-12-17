@@ -5,11 +5,10 @@ Recommended panel's reset, a restored form).  See
 ``docs/web/form-schema.md`` § 3.0a for what it guarantees -- the two
 things a new field kind gets wrong by omission.
 
-These run as Playwright tests against a minimal HTML page that
-mounts a schema with one field of each kind (checkbox, int,
-number, text, select, tri-select, int-triple) — so a regression
-in any field-kind branch surfaces here without needing the full
-``/structure-optimization`` page.
+These run as Playwright tests on a page the app serves, the form module
+as shipped, mounting a schema with one field of each kind (checkbox,
+int, number, text, select, tri-select, int-triple) into a box of the
+test's own -- so a regression in any field-kind branch surfaces here.
 
 The setValues helper has four behavioural promises:
 
@@ -23,52 +22,7 @@ in the schema, malformed values — covered too.
 """
 from __future__ import annotations
 
-import threading
-import textwrap
-
-import pytest
-
-
-@pytest.fixture
-def flask_server():
-    """Tiny Flask app that serves the form-schema.js bundle + an
-    inline HTML host page.  No need for the full molbuilder app —
-    we only exercise the JS helper.
-    """
-    from werkzeug.serving import make_server
-    from flask import Flask, send_from_directory
-    from pathlib import Path
-
-    static_root = Path(__file__).resolve().parents[1] \
-        / "molbuilder" / "web" / "static"
-
-    app = Flask(__name__)
-
-    @app.route("/lib/<path:p>")
-    def lib(p):
-        return send_from_directory(static_root / "lib", p)
-
-    @app.route("/")
-    def root():
-        # Minimal page with a container; the test will inject the
-        # schema and call setValues directly.
-        return textwrap.dedent("""
-            <!doctype html><html><body>
-              <div id="container"></div>
-              <script src="/lib/dom.js"></script>
-              <script src="/lib/form-schema.js"></script>
-            </body></html>
-        """)
-
-    server = make_server("127.0.0.1", 0, app, threaded=True)
-    port = server.server_port
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.shutdown()
-        thread.join(timeout=5)
+from support.form_schema_page import mounted
 
 
 # A schema with one field of each kind — fixture for every test.
@@ -102,27 +56,6 @@ ONE_OF_EACH_SCHEMA = {
 }
 
 
-def _mount(page, base_url, schema, **opts):
-    """Goto the host page, render the schema (with ``renderForm``'s
-    ``opts``), return when ready."""
-    page.goto(base_url, wait_until="domcontentloaded")
-    page.wait_for_function(
-        "() => window.molbuilder "
-        "      && window.molbuilder.formSchema "
-        "      && typeof window.molbuilder.formSchema.setValues "
-        "             === 'function'",
-        timeout=5000,
-    )
-    page.evaluate(
-        "([schema, opts]) => {"
-        "  const c = document.getElementById('container');"
-        "  window.molbuilder.formSchema.renderForm(c, schema, opts);"
-        "  window.__schema_for_test = schema;"
-        "}",
-        [schema, opts],
-    )
-
-
 def _collect(page):
     """Read the form's current values via the existing collectForm
     API — the canonical roundtrip target for setValues."""
@@ -130,7 +63,7 @@ def _collect(page):
         "() => {"
         "  const c = document.getElementById('container');"
         "  return window.molbuilder.formSchema.collectForm("
-        "    c, window.__schema_for_test);"
+        "    c, window.__schema);"
         "}"
     )
 
@@ -140,68 +73,68 @@ def _collect(page):
 # --------------------------------------------------------------------- #
 
 
-def test_setvalues_sets_checkbox_from_boolean(page, flask_server):
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+def test_setvalues_sets_checkbox_from_boolean(page, app_at):
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {flag: true})"
+        "  window.__schema, {flag: true})"
     )
     vals = _collect(page)
     assert vals["flag"] is True
 
 
-def test_setvalues_sets_int_from_number(page, flask_server):
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+def test_setvalues_sets_int_from_number(page, app_at):
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {count: 42})"
+        "  window.__schema, {count: 42})"
     )
     vals = _collect(page)
     assert vals["count"] == 42
 
 
-def test_setvalues_sets_number_from_float(page, flask_server):
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+def test_setvalues_sets_number_from_float(page, app_at):
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {ratio: 1.5})"
+        "  window.__schema, {ratio: 1.5})"
     )
     vals = _collect(page)
     assert vals["ratio"] == 1.5
 
 
-def test_setvalues_sets_select(page, flask_server):
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+def test_setvalues_sets_select(page, app_at):
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {method: 'B'})"
+        "  window.__schema, {method: 'B'})"
     )
     vals = _collect(page)
     assert vals["method"] == "B"
 
 
-def test_setvalues_sets_text(page, flask_server):
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+def test_setvalues_sets_text(page, app_at):
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {label: 'hello'})"
+        "  window.__schema, {label: 'hello'})"
     )
     vals = _collect(page)
     assert vals["label"] == "hello"
 
 
-def test_setvalues_sets_int_triple_from_array(page, flask_server):
+def test_setvalues_sets_int_triple_from_array(page, app_at):
     """int-triple branch — three sub-inputs each get one element."""
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {kgrid: [4, 8, 4]})"
+        "  window.__schema, {kgrid: [4, 8, 4]})"
     )
     vals = _collect(page)
     assert vals["kgrid"] == [4, 8, 4]
@@ -212,15 +145,15 @@ def test_setvalues_sets_int_triple_from_array(page, flask_server):
 # --------------------------------------------------------------------- #
 
 
-def test_setvalues_applies_multiple_fields_in_one_call(page, flask_server):
+def test_setvalues_applies_multiple_fields_in_one_call(page, app_at):
     """The Recommended reset passes a dict of every ticked field
     (`structure-optimization/viewer.js`) — pin that multi-field sets work
     in one call."""
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test,"
+        "  window.__schema,"
         "  {flag: true, count: 7, ratio: 2.5, method: 'C'})"
     )
     vals = _collect(page)
@@ -235,65 +168,65 @@ def test_setvalues_applies_multiple_fields_in_one_call(page, flask_server):
 # --------------------------------------------------------------------- #
 
 
-def test_setvalues_ignores_unknown_field_name(page, flask_server):
+def test_setvalues_ignores_unknown_field_name(page, app_at):
     """A value for a field not in the schema is silently skipped —
     no error, no DOM mutation.  A saved form restored after a field
     was renamed carries a name the schema no longer has, and that must
     not break the restore."""
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test,"
+        "  window.__schema,"
         "  {count: 99, totally_unknown: 'whatever'})"
     )
     vals = _collect(page)
     assert vals["count"] == 99   # the known field still landed
 
 
-def test_setvalues_with_undefined_input_is_noop(page, flask_server):
+def test_setvalues_with_undefined_input_is_noop(page, app_at):
     """Passing undefined / null as the values arg is a no-op."""
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     before = _collect(page)
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, undefined)"
+        "  window.__schema, undefined)"
     )
     after = _collect(page)
     assert before == after
 
 
-def test_setvalues_with_null_value_clears_text(page, flask_server):
+def test_setvalues_with_null_value_clears_text(page, app_at):
     """``null`` blanks a field -- not chosen -- and ``collectForm`` reads a
     blank back as ``null``: the inverse operation (form-schema.md § 1.1)."""
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     # Seed with content, then set to null.
     page.locator("#f-label").fill("seed")
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {label: null})"
+        "  window.__schema, {label: null})"
     )
     assert _collect(page)["label"] is None
 
 
-def test_setvalues_int_triple_rejects_wrong_arity(page, flask_server):
+def test_setvalues_int_triple_rejects_wrong_arity(page, app_at):
     """An int-triple value with the wrong length is silently
     skipped (not crashing the call).  No caller sends a wrong arity,
     but a stale saved form could; pin the defensive behaviour."""
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     # Seed kgrid with [1,1,1] (the default after render).
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {kgrid: [1, 1, 1]})"
+        "  window.__schema, {kgrid: [1, 1, 1]})"
     )
     # Wrong arity — should be a no-op.
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, {kgrid: [4, 8]})"
+        "  window.__schema, {kgrid: [4, 8]})"
     )
     assert _collect(page)["kgrid"] == [1, 1, 1]
 
@@ -303,13 +236,13 @@ def test_setvalues_int_triple_rejects_wrong_arity(page, flask_server):
 # --------------------------------------------------------------------- #
 
 
-def test_setvalues_dispatches_input_event_on_changed_fields(page, flask_server):
+def test_setvalues_dispatches_input_event_on_changed_fields(page, app_at):
     """A programmatic set -- the Recommended reset -- must trigger the
     listeners a typed edit does (the dirty tracker, the preflight, the
     chemistry card), or the page goes on describing the values it had.
     Pin that ``input`` events fire on changed controls.
     """
-    _mount(page, flask_server, ONE_OF_EACH_SCHEMA)
+    mounted(page, app_at, ONE_OF_EACH_SCHEMA)
     # Install a counter that increments on every input event.
     page.evaluate(
         "() => {"
@@ -321,7 +254,7 @@ def test_setvalues_dispatches_input_event_on_changed_fields(page, flask_server):
     page.evaluate(
         "() => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test,"
+        "  window.__schema,"
         "  {flag: true, count: 1, ratio: 1, method: 'B', label: 'x'})"
     )
     n = page.evaluate("() => window.__input_count")
@@ -330,7 +263,7 @@ def test_setvalues_dispatches_input_event_on_changed_fields(page, flask_server):
 
 
 def test_a_value_the_kind_does_not_offer_is_shown_as_itself(page,
-                                                            flask_server):
+                                                            app_at):
     """`engines/template.md` § 6.3a: a menu narrowed to what the kind
     offers still shows a value the template holds outside it as itself,
     marked -- a select with no option for it shows another, and the form
@@ -342,7 +275,7 @@ def test_a_value_the_kind_does_not_offer_is_shown_as_itself(page,
         {"name": "method", "id": "f-method", "kind": "select",
          "label": "Method", "default": "A", "choices": ["A", "B"],
          "value": "Z", "source": "person"}]}]}
-    _mount(page, flask_server, schema)
+    mounted(page, app_at, schema)
     got = page.evaluate(
         "() => { const s = document.getElementById('f-method');"
         "  return {value: s.value,"
@@ -368,11 +301,11 @@ def _set(page, values):
     page.evaluate(
         "(v) => window.molbuilder.formSchema.setValues("
         "  document.getElementById('container'),"
-        "  window.__schema_for_test, v)", values)
+        "  window.__schema, v)", values)
 
 
 def test_a_field_nobody_chose_is_blank_and_reads_as_not_chosen(
-        page, flask_server):
+        page, app_at):
     """A new calculation's form holds nothing until the person gives it
     something: every field reads as ``null`` -- not chosen -- and shows the
     kind's default as its hint.  Never a list's first choice, never a zero
@@ -382,7 +315,7 @@ def test_a_field_nobody_chose_is_blank_and_reads_as_not_chosen(
     MUTATIONS THIS MUST FAIL AGAINST: `makeSelect` without its blank option
     (reads "A"); `makeTriple` drawing the default as cells (reads [1, 1, 1]);
     `makeCheckbox` drawing an unticked box (reads false)."""
-    _mount(page, flask_server,
+    mounted(page, app_at,
            dict(ONE_OF_EACH_SCHEMA, source_words=dict(SOURCE_WORDS)))
     assert _collect(page) == {name: None for name in (
         "flag", "count", "ratio", "method", "label", "kgrid")}
@@ -410,7 +343,7 @@ def test_a_field_nobody_chose_is_blank_and_reads_as_not_chosen(
 
 
 def test_a_template_value_is_held_or_shown_as_what_a_blank_runs(
-        page, flask_server):
+        page, app_at):
     """A surface that EDITS the template holds its value, named by its
     source; an edit is the person's, and going back is the source's again.
     A surface of OVERRIDES over the template (a transport rung's tab) holds
@@ -431,7 +364,7 @@ def test_a_template_value_is_held_or_shown_as_what_a_blank_runs(
     schema = {"source_words": dict(SOURCE_WORDS), "sections": [
         {"id": "m", "title": "M", "fields": [grid, must, solver]}]}
 
-    _mount(page, flask_server, schema)
+    mounted(page, app_at, schema)
     assert _collect(page) == {"tbt_k_grid": [4, 4, 1], "must": None}
     assert _said(page, "f-tk") == SOURCE_WORDS["cited"]
     _set(page, {"tbt_k_grid": [1, 1, 1]})
@@ -442,7 +375,7 @@ def test_a_template_value_is_held_or_shown_as_what_a_blank_runs(
         "() => { const s = document.getElementById('f-solver');"
         "        return [s.disabled, s.value]; }") == [True, "transiesta"]
 
-    _mount(page, flask_server, schema, holds="overrides")
+    mounted(page, app_at, schema, holds="overrides")
     assert _collect(page) == {"tbt_k_grid": None, "must": None}
     assert _said(page, "f-tk") == ("not chosen \u00b7 4, 4, 1 "
                                    + SOURCE_WORDS["cited"])
@@ -451,7 +384,7 @@ def test_a_template_value_is_held_or_shown_as_what_a_blank_runs(
 
 
 def test_a_value_that_will_not_read_is_refused_beside_its_field(
-        page, flask_server):
+        page, app_at):
     """A value that will not read as its type is refused, naming its field,
     and the field's own caption says why: a fractional count is never
     rounded (`parseInt` read 4.5 as 4 -- the K3 review), and a triple
@@ -459,7 +392,7 @@ def test_a_value_that_will_not_read_is_refused_beside_its_field(
 
     MUTATION THIS MUST FAIL AGAINST: `readNumber` without its whole-number
     check (reads 4)."""
-    _mount(page, flask_server,
+    mounted(page, app_at,
            dict(ONE_OF_EACH_SCHEMA, source_words=dict(SOURCE_WORDS)))
 
     def refusal():
@@ -467,7 +400,7 @@ def test_a_value_that_will_not_read_is_refused_beside_its_field(
             try {
                 window.molbuilder.formSchema.collectForm(
                     document.getElementById("container"),
-                    window.__schema_for_test);
+                    window.__schema);
                 return null;
             } catch (e) { return {field: e.field, message: e.message}; }
         }""")

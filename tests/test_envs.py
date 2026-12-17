@@ -20,13 +20,12 @@ from __future__ import annotations
 import pytest
 
 from molbuilder import envs
-from molbuilder.diagnostics import Capabilities, set_capabilities
+from molbuilder.diagnostics import set_capabilities
+from support.machines import snapshot
 
 
 def _machine_with(*env_names):
-    set_capabilities(Capabilities(
-        runtime_config={}, conda_binary="/usr/bin/conda",
-        conda_envs={n: f"/prefix/{n}" for n in env_names}))
+    set_capabilities(snapshot(*env_names))
 
 
 @pytest.fixture
@@ -82,7 +81,6 @@ def test_a_refusal_names_what_was_tried(nothing_on_host_path, tool, env,
 def test_run_in_env_refuses_when_no_manager_was_found():
     """Nothing can be dispatched into an env without one, and the message
     names the recorded-manager door rather than a stack trace."""
-    set_capabilities(Capabilities(runtime_config={}, conda_binary=None,
-                                  conda_envs={}))
+    set_capabilities(snapshot(manager=None))
     with pytest.raises(RuntimeError, match="no conda-compatible package manager was found"):
         envs.run_in_env("my-env", ["echo"])

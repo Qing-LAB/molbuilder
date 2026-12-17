@@ -12,7 +12,7 @@ import pytest
 from molbuilder.config.pyscf import PySCFConfig
 from molbuilder.structure import Structure
 from molbuilder.validation import validate
-from ._helpers import _peptide_struct
+from support.road import peptide
 
 
 # --------------------------------------------------------------------- #
@@ -24,7 +24,7 @@ def test_peptide_with_asp_glu_warns_on_zero_charge():
     """ARNDCEQGHI has 1 Arg(+1), 1 Asp(-1), 1 Glu(-1), 1 His (skipped),
     others neutral.  Expected pH-7 charge = -1.  cfg.net_charge = 0
     (default) should warn."""
-    s = _peptide_struct(["ALA","ARG","ASN","ASP","CYS","GLU","GLN","GLY","HIS","ILE"])
+    s = peptide("ARNDCEQGHI")
     cfg = PySCFConfig()  # net_charge default = None -> auto-detect -> 0 for non-nucleic
     issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     msgs = [i for i in issues if i.where == "config.net_charge"]
@@ -58,7 +58,7 @@ def test_a_phosphopeptide_is_noted_at_ph_7_4(sequence, said):
 def test_peptide_with_explicit_charge_no_warn():
     """When the user explicitly sets cfg.net_charge = -1, the validator
     treats them as having opted in and stays silent."""
-    s = _peptide_struct(["ALA","ARG","ASP","GLU","GLY"])
+    s = peptide("ARDEG")
     cfg = PySCFConfig(net_charge=-1)
     issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.net_charge"] == []
@@ -67,7 +67,7 @@ def test_peptide_with_explicit_charge_no_warn():
 def test_peptide_neutral_residues_no_warn():
     """A peptide of only neutral side chains (G, A, V, L, I) has
     estimated pH-7 charge = 0.  No warning."""
-    s = _peptide_struct(["GLY","ALA","VAL","LEU","ILE"])
+    s = peptide("GAVLI")
     cfg = PySCFConfig()
     issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.net_charge"] == []

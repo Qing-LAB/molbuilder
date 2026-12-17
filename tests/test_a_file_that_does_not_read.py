@@ -467,9 +467,7 @@ def test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep(
                                 calc):
         pass
     _plan_before_2_101(calc / "job-set.json")
-    r = jobset("prep", "task", "--group", "2", "--target", "this",
-               "--bundle", calc)
-    assert r.exit_code == 0, _said(r)
+    prep_groups(calc, 2)
     for cold in ((), ("--cold",)):
         r = jobset("launch", "task", "--stage", "coarse", *cold, "--mode",
                    "direct", "--dry-run", "--bundle", calc)
@@ -535,8 +533,7 @@ def test_a_junction_a_later_molbuilder_composed_is_refused_never_composed_again(
     calc = _transport(tmp_path, monkeypatch)
     side = _set_sidecar_version(calc / JUNCTION_FILE, SCHEMA_VERSION + 1)
     before = side.read_bytes()
-    r = jobset("prep", "task", "--group", "1", "--bundle", calc, "--target",
-               "this")
+    r = prep_groups(calc, 1, taken=False)
     assert r.exit_code == 1, r.output
     assert isinstance(r.exception, SystemExit), repr(r.exception)
     said = _said(r)

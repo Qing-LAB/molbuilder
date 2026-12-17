@@ -63,9 +63,9 @@ from molbuilder.parse.engines import siesta_grammar as _G
 from molbuilder.transport.stages import TRANSPORT_STAGES
 from support.machines import SLURM
 from support.real_runs import (RealRun, Said, copy_of, makes_a_real_run,
-                               notified, on_the_road, point_row, road_at,
-                               stage_status, stopped_by_its_line, taken, told,
-                               typed)
+                               notified, on_the_road, point_row, prepped,
+                               road_at, stage_status, stopped_by_its_line,
+                               taken, told, typed)
 from support.tooling import needs
 from support.road import (TYPED, all_written, molbuilder, one_rank,
                           set_by_the_person)
@@ -282,14 +282,16 @@ def junction(tmp_path_factory):
     `RealRun` of the transport calculation, with ``cite``, the relaxation's
     citation, ``cited_before`` -- the cited run's files as the relaxation
     left them -- and every answer the road gave, by step."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.road import (described, description_with_overrides,
                               group_words, structure_saved)
 
+    # ONE GROUP, ONE JOB (`engines/stages.md` § 2): the defaults put the
+    # seed and the two leads in group 1.
+    seed_and_leads_stages = ("seed", "electrode_L", "electrode_R")
+
     def seed_and_leads(on):
-        # ONE GROUP, ONE JOB (`engines/stages.md` § 2): the defaults put
-        # the seed and the two leads in group 1.
-        return group_words(on.bundle, "seed", "electrode_L", "electrode_R")
+        return group_words(on.bundle, *seed_and_leads_stages)
     with on_the_road(tmp_path_factory, "junction") as tree:
         # THE RELAXATION -- an ordinary optimization, one stage.
         relax = RealRun(tree=tree, bundle=described(
@@ -300,8 +302,7 @@ def junction(tmp_path_factory):
         # person's (`engines/template.md` § 6.6) -- never the whole file
         # rewritten, which records every value as a default nobody chose.
         set_by_the_person(relax.bundle, RELAXED_WITH)
-        taken(relax, "prep", "prep", "task",
-              *group_words(relax.bundle, "coarse"), "--target", "this")
+        prepped(relax, "prep", stages=("coarse",))
         taken(relax, "launch", "launch", "task", "--stage", "coarse",
               "--mode", "direct", "--foreground", "--yes")
         cite = "P/optimization/J/01_coarse/run-0"
@@ -338,7 +339,7 @@ def junction(tmp_path_factory):
                           {"spin_treatment": "restricted"})
         # ...AND THREE SCF STAGES' OWN MIXING WEIGHTS, on Task setup's stage
         # table -- the page's door, its Save.
-        client = create_app(config={}).test_client()
+        client = served()
         from support.road import read_request, save_both
         s = save_both(run.bundle, description_with_overrides(
             run.bundle, {stage: {"mixing_weight": weight}
@@ -391,12 +392,10 @@ def junction(tmp_path_factory):
 
         # THE LADDER, a group at a time, each prepared once the one before
         # it has run.
-        taken(run, "prep seed and leads", "prep", "task",
-              *seed_and_leads(run), "--target", "this")
+        prepped(run, "prep seed and leads", stages=seed_and_leads_stages)
         taken(run, "launch seed and leads", "launch", "task",
               *seed_and_leads(run), "--mode", "direct", "--foreground", "--yes")
-        taken(run, "prep device", "prep", "task",
-              *group_words(run.bundle, "device"), "--target", "this")
+        prepped(run, "prep device", stages=("device",))
         taken(run, "launch device", "launch", "task", "--stage", "device",
               "--mode", "direct", "--foreground", "--yes")
         taken(run, "status device", "status", "device")
@@ -407,8 +406,7 @@ def junction(tmp_path_factory):
         taken(run, "launch device cold", "launch", "task", "--stage",
               "device", "--mode", "direct", "--foreground", "--yes", "--cold")
         taken(run, "status device after cold", "status", "device")
-        taken(run, "prep transmission", "prep", "task",
-              *group_words(run.bundle, "transmission"), "--target", "this")
+        prepped(run, "prep transmission", stages=("transmission",))
         taken(run, "launch transmission", "launch", "task", "--stage",
               "transmission", "--mode", "direct", "--foreground", "--yes")
         # ...ITS POINTS BEFORE ANY READING OF THEIR DATA FILES IS KEPT: a
@@ -442,8 +440,7 @@ def junction(tmp_path_factory):
         set_by_the_person(vib.bundle, {**RELAXED_WITH,
                                        "pulay_history": _VIBRATED_HISTORY,
                                        "already_relaxed": True})
-        taken(vib, "prep freq", "prep", "task",
-              *group_words(vib.bundle, "freq"), "--target", "this")
+        prepped(vib, "prep freq", stages=("freq",))
         taken(vib, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
         vibration = "P/spectrum/V/01_freq/run-0"
@@ -490,15 +487,13 @@ def junction(tmp_path_factory):
             calculation="transport", structure="P/structure/outside.xyz",
             bias="0.0", execution={"mpi_np": 1, "omp_threads": 1}))
         set_by_the_person(outside.bundle, {"spin_treatment": "restricted"})
-        typed(outside, "prep outside its cell", "prep", "task",
-              *seed_and_leads(outside), "--target", "this")
+        prepped(outside, "prep outside its cell", stages=seed_and_leads_stages,
+                taken=False)
         run.outside = outside
-        taken(from_pair, "prep seed and leads", "prep", "task",
-              *seed_and_leads(from_pair), "--target", "this")
+        prepped(from_pair, "prep seed and leads", stages=seed_and_leads_stages)
         taken(from_pair, "launch seed and leads", "launch", "task",
               *seed_and_leads(from_pair), "--mode", "direct", "--foreground", "--yes")
-        taken(from_pair, "prep device", "prep", "task",
-              *group_words(from_pair.bundle, "device"), "--target", "this")
+        prepped(from_pair, "prep device", stages=("device",))
         taken(from_pair, "launch device", "launch", "task", "--stage",
               "device", "--mode", "direct", "--foreground", "--yes")
         taken(from_pair, "status device", "status", "device")
@@ -506,9 +501,7 @@ def junction(tmp_path_factory):
         # asks it (`engines/transport.md` § 2a.12).
         run.average_waiting = client.get(
             f"/api/transport/record?path={from_pair.bundle}").get_json()
-        taken(from_pair, "prep transmission", "prep", "task",
-              *group_words(from_pair.bundle, "transmission"),
-              "--target", "this")
+        prepped(from_pair, "prep transmission", stages=("transmission",))
         taken(from_pair, "launch transmission", "launch", "task", "--stage",
               "transmission", "--mode", "direct", "--foreground", "--yes")
         # A SELECTION'S PDOS BEFORE ANY READING IS KEPT (`web/web-api.md`,
@@ -527,12 +520,10 @@ def junction(tmp_path_factory):
             execution={"mpi_np": 1, "omp_threads": 1}))
         set_by_the_person(single.bundle,
                           {"spin_treatment": "restricted"})
-        taken(single, "prep seed and leads", "prep", "task",
-              *seed_and_leads(single), "--target", "this")
+        prepped(single, "prep seed and leads", stages=seed_and_leads_stages)
         taken(single, "launch seed and leads", "launch", "task",
               *seed_and_leads(single), "--mode", "direct", "--foreground", "--yes")
-        taken(single, "prep device", "prep", "task",
-              *group_words(single.bundle, "device"), "--target", "this")
+        prepped(single, "prep device", stages=("device",))
         for step, extra in (("launch device", ()),
                             ("launch device again", ()),
                             ("launch device cold", ("--cold",))):
@@ -583,9 +574,7 @@ def junction(tmp_path_factory):
             def changed_since(c, row=row):
                 set_by_the_person(c.bundle,
                                   {row["item"]: row["value"]})
-                taken(c, "prep transmission", "prep", "task",
-                      *group_words(c.bundle, "transmission"), "--target",
-                      "this")
+                prepped(c, "prep transmission", stages=("transmission",))
             changed = copy_of(single, row["copy"], changed_since)
             run.another[row["name"]] = typed(
                 changed, "launch transmission dry", "launch", "task",
@@ -602,9 +591,7 @@ def junction(tmp_path_factory):
             t["bias"] = {**t["bias"], "voltages_v": [0.0, 0.2],
                          "low_bias_approximation": False}
             c.saved = save_both(c.bundle, t, read_request(c.bundle), client)
-            taken(c, "prep transmission", "prep", "task",
-                  *group_words(c.bundle, "transmission"), "--target",
-                  "this")
+            prepped(c, "prep transmission", stages=("transmission",))
             typed(c, "launch transmission dry", "launch", "task", "--stage",
                   "transmission", "--mode", "direct", "--dry-run", "--yes")
         run.swept_after_once = copy_of(single, "swept-after-once",
@@ -628,8 +615,7 @@ def junction(tmp_path_factory):
                                    "max_memory_mb": 4000}
             write_request(c.bundle, req)
             c.said["runs before"] = Said(0, device_runs(c))
-            typed(c, "prep device again", "prep", "task",
-                  *group_words(c.bundle, "device"), "--target", "this")
+            prepped(c, "prep device again", stages=("device",), taken=False)
             c.said["runs after"] = Said(0, device_runs(c))
             typed(c, "status device", "status", "device")
         run.request_changed = copy_of(run, "request-changed",
@@ -646,8 +632,7 @@ def junction(tmp_path_factory):
             t["bias"]["voltages_v"] = [*t["bias"]["voltages_v"], 0.4]
             c.saved = save_both(c.bundle, t, read_request(c.bundle), client)
             c.written = json.loads((c.bundle / "task.json").read_text())
-            typed(c, "prep device again", "prep", "task",
-                  *group_words(c.bundle, "device"), "--target", "this")
+            prepped(c, "prep device again", stages=("device",), taken=False)
             c.extension_says = Extension.at(
                 open_calculation(c.bundle), "P/transport/point-added"
             ).says["bias"]
@@ -677,9 +662,7 @@ def junction(tmp_path_factory):
 
         def stopped_in_its_loop(c):
             set_by_the_person(c.bundle, {"transmission_n_points": 20001})
-            taken(c, "prep transmission", "prep", "task",
-                  *group_words(c.bundle, "transmission"), "--target",
-                  "this")
+            prepped(c, "prep transmission", stages=("transmission",))
             launched = taken(c, "launch transmission", "launch", "task",
                              "--stage", "transmission", "--mode", "direct",
                              "--yes")
@@ -814,14 +797,12 @@ def junction(tmp_path_factory):
             # back, the way back taken, the template set again, the group
             # prepared.
             set_by_the_person(c.bundle, dict(changes))
-            refused = typed(c, f"prep {stage} refused", "prep", "task",
-                            *group_words(c.bundle, stage), "--target",
-                            "this")
+            refused = prepped(c, f"prep {stage} refused", stages=(stage,),
+                              taken=False)
             assert refused.exit_code != 0, refused.output
             back_to_before_its_launch(refused.output)
             set_by_the_person(c.bundle, dict(changes))
-            taken(c, f"prep {stage}", "prep", "task",
-                  *group_words(c.bundle, stage), "--target", "this")
+            prepped(c, f"prep {stage}", stages=(stage,))
 
         # A TRANSMISSION WHOSE EVERY POINT FAILS (`run-reports.md` § 2.9): a
         # copy of the frame set, its transmission k-point grid set to 3 x 3
@@ -862,8 +843,7 @@ def junction(tmp_path_factory):
                     return saved.get_json()
                 back_to_before_its_launch("\n".join(save()["ran"]))
                 save()
-                taken(c, "prep device", "prep", "task",
-                      *group_words(c.bundle, "device"), "--target", "this")
+                prepped(c, "prep device", stages=("device",))
                 typed(c, "launch device", "launch", "task", "--stage",
                       "device", "--mode", "direct", "--foreground", "--yes")
                 typed(c, "status device", "status", "device")
@@ -904,29 +884,25 @@ def _a_walk_prepared_for_a_queue(tree: Path, cite: str):
     copied in as a remote machine's record is (`configuration.md` § 5):
     first naming the short queue, then the long one.  What each prep said,
     and the walk's header as the second wrote it."""
-    import dataclasses as _dc
+    from conftest import write_machine_record
     from molbuilder.jobset.naming import stage_home
     from molbuilder.runfiles import LAUNCH_DIR, GroupNames
     from molbuilder.scheduler import Domain
     from molbuilder.scheduler.record import (machine_scope_path,
-                                             named_environment_path,
-                                             read_environment,
-                                             write_environment)
+                                             read_environment)
     from molbuilder.task import of as task_of
-    from support.road import (described, group_words, read_request,
-                              write_request)
-    from molbuilder.config_dir import ensure_private_dir
+    from support.road import described, read_request, write_request
     here = read_environment(machine_scope_path())
-    # THE NAMED TARGET'S RECORD, copied here as one probed there is.
-    ensure_private_dir(named_environment_path("cluster").parent)
-    write_environment(_dc.replace(here, scheduler=SLURM, domains=[
+    # THE NAMED TARGET'S RECORD, copied here as one probed there is: this
+    # machine's, entering its environments the same way, a SLURM machine.
+    write_machine_record(name="cluster", scheduler=SLURM,
+                         env_init=here.env_init, domains=[
         Domain(name="short", partition="cpu", qos="short",
                max_time="01:00:00", max_cores=16,
                node_types=[{"cores": 16, "nodes": 2}]),
         Domain(name="long", partition="cpu", qos="long",
                max_time="1-00:00:00", max_cores=16,
-               node_types=[{"cores": 16, "nodes": 2}])]),
-        named_environment_path("cluster"))
+               node_types=[{"cores": 16, "nodes": 2}])])
     walk = RealRun(tree=tree, bundle=described(
         tree, "P/transport/W", name="W", calculation="transport",
         structure=cite, bias=",".join(f"{v:g}" for v in _BIAS),
@@ -942,8 +918,8 @@ def _a_walk_prepared_for_a_queue(tree: Path, cite: str):
     for queue in ("short", "long"):
         request["allocation"]["domain"] = queue
         write_request(walk.bundle, request)
-        typed(walk, f"prep on {queue}", "prep", "task",
-              *group_words(walk.bundle, "device"), "--target", "cluster")
+        prepped(walk, f"prep on {queue}", stages=("device",), target="cluster",
+                taken=False)
     task = task_of(walk.bundle)
     home = stage_home(walk.bundle, task, "device")
     names = home.names
@@ -1364,13 +1340,11 @@ def _psml_lib_typed_on_a_cited_run(junction) -> RealRun:
     its template by hand -- which `describe` refuses for a cited run, and
     the template does not stop -- and its seed prepared: made by the
     module's fixture, on the road it set up."""
-    from support.road import group_words
 
     def typed_and_prepared(copy):
         one_rank(copy.bundle)
         set_by_the_person(copy.bundle, {"psml_lib": "pseudopotential"})
-        taken(copy, "prep seed", "prep", "task",
-              *group_words(copy.bundle, "seed"), "--target", "this")
+        prepped(copy, "prep seed", stages=("seed",))
     return copy_of(RealRun(tree=junction.tree, bundle=junction.described_at),
                    "psml-lib-typed", typed_and_prepared)
 
@@ -1585,7 +1559,7 @@ def _the_decks_a_person_sets(tree, cite: str, client):
     shared panel offers set alone in the template of a copy of it
     (`support.real_runs.copy_of`), and with each value a rung's tab offers
     set alone on it (the rows below)."""
-    from support.road import described, group_words
+    from support.road import described
     # AT A VOLTAGE AS WELL AS AT ZERO, each its own device run: TranSIESTA
     # reads its bias window only under bias (`engines/transport.md` § 6.1),
     # so an item it offers is read in the device's deck under bias.
@@ -1595,14 +1569,12 @@ def _the_decks_a_person_sets(tree, cite: str, client):
         psml_lib=None, execution={"mpi_np": 1, "omp_threads": 1}))
     set_by_the_person(probe.bundle,
                       {"spin_treatment": "restricted"})
-    taken(probe, "prep", "prep", "task",
-          *group_words(probe.bundle, *_RUNGS), "--target", "this")
+    prepped(probe, "prep", stages=(*_RUNGS,))
     probe.unset = {rung: [d.read_text()
                           for d in _prepared_decks(probe, rung)]
                    for rung in _RUNGS}
     # ...PREPARED AGAIN WITH NOTHING SET, every group...
-    taken(probe, "again", "prep", "task",
-          *group_words(probe.bundle, *_RUNGS), "--target", "this")
+    prepped(probe, "again", stages=(*_RUNGS,))
     probe.again = {rung: [d.read_text()
                           for d in _prepared_decks(probe, rung)]
                    for rung in _RUNGS}
@@ -1648,15 +1620,14 @@ def _set_on_its_tab(probe, client, unset: str, rung: str, name: str):
     run setting, the run card's (`execution/job-request.md` § 2) -- and the
     rung's group prepared again: ``{was, value, saved, said, decks}``, the
     decks' texts as prep wrote them."""
-    from support.road import group_words, read_request, save_both
+    from support.road import read_request, save_both
     task = json.loads(unset)
     _item, was, value = _another_than_runs(probe, rung, name, task)
     stage = next(s for s in task["stages"] if s["name"] == rung)
     stage["overrides"] = {name: value}
     task["varies"] = [name]
     saved = save_both(probe.bundle, task, read_request(probe.bundle), client)
-    said = typed(probe, f"{rung} {name}", "prep", "task",
-                 *group_words(probe.bundle, rung), "--target", "this")
+    said = prepped(probe, f"{rung} {name}", stages=(rung,), taken=False)
     return {"was": was, "value": value,
             "saved": (saved.status_code, saved.get_json()), "said": said,
             "decks": [d.read_text() for d in _prepared_decks(probe, rung)]}
@@ -1736,7 +1707,6 @@ def _set_in_the_template(probe, name: str):
     § 3.8.2), every group prepared again: ``{was, value, said, decks}``,
     the decks of every rung that reads the item (`template.reads`)."""
     from molbuilder.template import catalogue, one, reads
-    from support.road import group_words
     task = json.loads((probe.bundle / "task.json").read_text())
     item = one(catalogue(), name, engine="siesta")
     readers = [r for r in _RUNGS if reads(item, "siesta", "transport", r)]
@@ -1744,8 +1714,7 @@ def _set_in_the_template(probe, name: str):
 
     def set_alone(c):
         set_by_the_person(c.bundle, {name: value})
-        typed(c, f"shared {name}", "prep", "task",
-              *group_words(c.bundle, *_RUNGS), "--target", "this")
+        prepped(c, f"shared {name}", stages=(*_RUNGS,), taken=False)
     c = copy_of(probe, f"shared-{name}", set_alone)
     return {"was": was, "value": value, "said": c.said[f"shared {name}"],
             "decks": {r: [d.read_text() for d in _prepared_decks(c, r)]
@@ -2080,7 +2049,7 @@ def test_the_file_estimate_is_the_engines_own(junction, volts):
     folder = _point(junction, "device", volts)
     names = stage_home(junction.bundle, task_of(junction.bundle),
                        "device").names
-    deck = (folder / names.name(".fdf")).read_text()
+    deck = folder / names.name(".fdf")
     printed = [_G.TS_GF_SIZE.match(ln) for ln in output_lines(folder)
                if _G.TS_GF_SIZE.match(ln)]
     assert len(printed) == 2, printed
@@ -3567,7 +3536,7 @@ def test_an_export_is_the_data_file_and_its_tables(junction, monkeypatch,
     import zipfile
     from molbuilder.task import of as task_of
     from molbuilder.transport.datafile import data_file_path, read_data_file
-    from molbuilder.web.app import create_app
+    from support.road import served
     from conftest import point_the_one_door_at
     from support.road import jobset
     run = junction.from_pair
@@ -3608,13 +3577,13 @@ def test_an_export_is_the_data_file_and_its_tables(junction, monkeypatch,
     readme = (tmp_path / f"{label}.transport-csv" / "README.txt").read_text()
     assert "summary/frame_bias_v_energy_ev.csv" in readme and (
         "transmission:" in readme)
-    answer = create_app(config={}).test_client().get(
+    answer = served().get(
         f"/api/export?path={run.bundle / 'task.json'}&format=csv")
     assert answer.status_code == 200, answer.get_json()
     # THE ONE ROUTE TAKES WHAT THE KIND ASKS (`model/datafiles.md` § 5a): a
     # vibration's laser asked of this transport export is refused, naming
     # the kind that asks it.
-    refused = create_app(config={}).test_client().get(
+    refused = served().get(
         f"/api/export?path={run.bundle / 'task.json'}&format=csv"
         f"&laser_nm=532")
     assert refused.status_code == 400 and "vibration" in \
@@ -3626,7 +3595,7 @@ def test_an_export_is_the_data_file_and_its_tables(junction, monkeypatch,
     assert (f"{label}.transport-csv/summary/frame_bias_v_energy_ev.csv"
             in names)
     # THE NETCDF WITH EACH POINT'S DIGESTS, at the paths its points name.
-    answer = create_app(config={}).test_client().get(
+    answer = served().get(
         f"/api/export?path={run.bundle / 'task.json'}"
         f"&format=netcdf&dos_per_orbital=1")
     assert answer.status_code == 200, answer.get_json()
@@ -3641,7 +3610,7 @@ def test_an_export_is_the_data_file_and_its_tables(junction, monkeypatch,
     # § 5a): the forms with their words, this kind's flag with its one form
     # and its button, its document; a folder in no calculation, none -- an
     # answer, not a refusal.
-    client = create_app(config={}).test_client()
+    client = served()
     offer = client.get(f"/api/export/offer?path={run.bundle / 'task.json'}"
                        ).get_json()["offer"]
     assert [(f["name"], f["words"]) for f in offer["forms"]] == [
@@ -4100,10 +4069,10 @@ def test_a_cited_pair_edited_after_the_calculation_is_said_until_put_back(
     unsaid; Task setup drawing the edited pair under words that call it the
     calculation's."""
     from conftest import point_the_one_door_at
-    from molbuilder.web.app import create_app
+    from support.road import served
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
     pair = junction.tree / junction.frame_set
-    client = create_app(config={}).test_client()
+    client = served()
 
     def said():
         record = client.get("/api/transport/record?path="
@@ -4307,23 +4276,31 @@ def test_a_pdos_of_a_point_that_shares_energies_is_the_reports(
         assert np.allclose(got["pdos"], page["pdos"], rtol=1e-12, atol=0), k
 
 
-def test_a_pdos_from_the_files_refuses_a_digest_read_again(junction):
+def test_a_pdos_from_the_files_refuses_a_digest_read_again(junction,
+                                                          monkeypatch):
     """`engines/transport.md` § 2a.12: a digest is read as the reading the
     data file was composed from -- one read again from another version of
     its data file is refused by name, the way on said.  The other version is
     caused as TBtrans rewriting the file would leave it: its modification
     time moved (the digest's version is the file's size and time, `model/
     parse.md` § 5e) -- a second TBtrans run the cost of this alone -- and
-    the person's *Read again*, the reading door's own (`tbtnc.read_points`).
+    the person's *Read again*, as the DOS tab asks it (`POST
+    /api/transport/digest`, `web/results.md` § 4's digest row), which
+    answers each folder a kept digest lies in, whole, for the page to
+    announce (`digest_folders`, `web/web-api.md`).
 
     THE SILENT FAILURE: a PDOS summed from a reading the data file's
-    regions were not, its curve of another run drawn beside the file's."""
-    from molbuilder.calculation import open as open_calculation
-    from molbuilder.parse.engines.tbtrans_nc import data_files
+    regions were not, its curve of another run drawn beside the file's; or
+    the digests written while the file tree, told of no folder, still shows
+    each point's folder without them."""
+    from conftest import point_the_one_door_at
+    from molbuilder.parse.engines.tbtrans_nc import data_files, digest_of
     from molbuilder.postprocess import pdos
     from molbuilder.task import of as task_of
     from molbuilder.transport.datafile import data_file_path
-    from molbuilder.transport.tbtnc import TbtError, read_points
+    from molbuilder.transport.tbtnc import TbtError
+    from support.road import served
+    point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
 
     def read_again(copy):
         label = task_of(copy.bundle).label
@@ -4331,9 +4308,21 @@ def test_a_pdos_from_the_files_refuses_a_digest_read_again(junction):
                         label)["unpolarized"]
         st = nc.stat()
         os.utime(nc, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
-        read_points(open_calculation(copy.bundle), fresh=True)
+        r = served().post("/api/transport/digest",
+                          json={"path": str(copy.bundle), "fresh": True})
+        copy.said["read again"] = Said(r.status_code, json.dumps(r.get_json()))
     copy = copy_of(junction.from_pair, "read-again", read_again)
     label = task_of(copy.bundle).label
+    said = json.loads(copy.said["read again"].output)
+    assert copy.said["read again"].exit_code == 200 and said["ok"], said
+    # EACH FOLDER A KEPT DIGEST LIES IN, whole: a digest is written beside
+    # its data file (`tbtrans_nc.digest_of`), so the folders announced are
+    # the kept files' own, each holding its digest.
+    kept = [copy.bundle / o["file"] for o in said["outcomes"]
+            if o["state"] == "kept"]
+    assert kept and all(digest_of(f).exists() for f in kept), said["outcomes"]
+    assert said.get("digest_folders") == sorted({str(f.parent)
+                                                 for f in kept}), said
     with pytest.raises(TbtError, match="is not the reading .* was composed "
                                        "from .* summarize or export again"):
         pdos(data_file_path(copy.bundle, label), "f000/v0.2",
@@ -4521,16 +4510,12 @@ def test_the_report_draws_the_junction_in_the_user_order(junction, page,
     not say which frames it averaged."""
     from conftest import point_the_one_door_at
     from support.live_server import serve
-    from support.sidebar import results_on
+    from support.sidebar import result_picked, results_on
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
     task = (junction.from_pair.bundle / "task.json").resolve()
     with serve() as base:
         results_on(page, base, junction.from_pair.bundle)
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')]"
-            "  .some(o => o.value === want)", arg=str(task), timeout=30000)
-        page.select_option("#results-file-picker-select", value=str(task))
+        result_picked(page, str(task))
         page.locator("#inspector-host .transport-curves-card").wait_for(
             timeout=60000)
         page.wait_for_function(
@@ -4565,7 +4550,7 @@ def test_each_chart_of_the_report_exports_what_it_draws(junction, page,
     from molbuilder.transport.datafile import data_file_path, read_data_file
     from support.live_server import serve
     from support.pages import chart_exported
-    from support.sidebar import results_on
+    from support.sidebar import result_picked, results_on
     run = junction.from_pair
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
     G = read_data_file(data_file_path(run.bundle,
@@ -4576,11 +4561,7 @@ def test_each_chart_of_the_report_exports_what_it_draws(junction, page,
     task = (run.bundle / "task.json").resolve()
     with serve() as base:
         results_on(page, base, run.bundle)
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')]"
-            "  .some(o => o.value === want)", arg=str(task), timeout=30000)
-        page.select_option("#results-file-picker-select", value=str(task))
+        result_picked(page, str(task))
         card = page.locator(".transport-curves-card")
         card.wait_for(timeout=60000)
 
@@ -4662,16 +4643,12 @@ def test_the_calculations_export_is_in_the_tabs_top_line(junction, page,
     opened, the calculation it lies in no longer exportable from it."""
     from conftest import point_the_one_door_at
     from support.live_server import serve
-    from support.sidebar import results_on
+    from support.sidebar import result_picked, results_on
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
     task = (junction.from_pair.bundle / "task.json").resolve()
     with serve() as base:
         results_on(page, base, junction.from_pair.bundle)
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')]"
-            "  .some(o => o.value === want)", arg=str(task), timeout=30000)
-        page.select_option("#results-file-picker-select", value=str(task))
+        result_picked(page, str(task))
         bar = page.locator(".results-status .export-bar")
         bar.wait_for(timeout=60000)
         seen = page.evaluate(
@@ -4857,9 +4834,9 @@ def _results_dir(junction, monkeypatch, folder):
     """The Results tab's answer for ``folder`` (`/api/results/dir`), the one
     door pointed at the junction's tree."""
     from conftest import point_the_one_door_at
-    from molbuilder.web.app import create_app
+    from support.road import served
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
-    got = create_app(config={}).test_client().get(
+    got = served().get(
         f"/api/results/dir?path={folder}")
     assert got.status_code == 200, got.get_json()
     return got.get_json()
@@ -4952,7 +4929,7 @@ def test_a_transmission_stopped_in_its_loop_says_where_it_stopped(
     from conftest import point_the_one_door_at
     from molbuilder.report_fields import pct_words
     from molbuilder.runs import run_of
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.replay import output_lines, status_lines
     stopped = junction.stopped
     folder = stopped.attempt("transmission")
@@ -4970,7 +4947,7 @@ def test_a_transmission_stopped_in_its_loop_says_where_it_stopped(
     last = status_lines(run_of(folder).file(".monitor.log"))[-1]
     assert "failed" in last and said in last, last
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
-    record = create_app(config={}).test_client().get(
+    record = served().get(
         f"/api/transport/record?path={stopped.bundle}").get_json()["record"]
     point = next(p for p in record["failed"]
                  if p["attempt"] == str(folder.relative_to(stopped.bundle)))
@@ -5132,10 +5109,10 @@ def test_a_device_says_where_it_is_before_its_first_negf_row(junction,
         (sized[1] + 1, f"computing the {lead} lead's surface Green's "
                        f"function (estimated {size})"),
         (done[1] + 1, "the leads' surface Green's functions computed"),
-        (charge + 1, scf_words(_G.PHASE_PERIODIC, k)),
-        (row + 1, scf_words(_G.PHASE_NEGF, 1)),
+        (charge + 1, scf_words(_G.SCF_PHASE_WORDS[_G.PHASE_PERIODIC], k)),
+        (row + 1, scf_words(_G.SCF_PHASE_WORDS[_G.PHASE_NEGF], 1)),
     ]
-    assert rows[-1][1] == "negf SCF iteration 1"
+    assert rows[-1][1] == f"{_G.SCF_PHASE_WORDS[_G.PHASE_NEGF]} SCF iteration 1"
     names = stage_home(junction.bundle, task_of(junction.bundle),
                        "device").names
     there, watched, grow = replay(folder, tmp_path, begun[0])
@@ -5150,6 +5127,14 @@ def test_a_device_says_where_it_is_before_its_first_negf_row(junction,
         # read here is the finished run's; the words are the output's.
         st = run_state_of(there, names)
         assert st.endings[st.active_source].doing == words, (words, st)
+    # THE END: the whole output, its process gone -- each SCF phase's
+    # convergence in the run's words, as the SCF plot names it
+    # (`RunEnding.phase_words`, `run-reports.md` § 2.2).
+    grow(len(s))
+    monitor.run_monitor(watched, interval=1, watch_pid=999_999_999,
+                        max_ticks=1, sleep=lambda _: None)
+    end = statuses(watched)[-1]
+    assert f"{_G.SCF_PHASE_WORDS[_G.PHASE_NEGF]} yes" in end, end
 
 
 def test_a_devices_own_contours_are_no_transmission_loop(junction, tmp_path):
@@ -5238,7 +5223,8 @@ def test_the_results_tab_says_a_devices_forces_and_a_leads_stress(
     """`web/trajectory.md` § 2, `web/results.md` § 3a: opened on the device's
     point, the max-force plot's place holds the sentence that TranSIESTA
     computes no forces, and the Run panel's verdict says it where the force
-    would be, with no force and no stress; opened on a lead, the Run panel
+    would be, with no force and no stress, its NEGF phase in the run's words;
+    opened on a lead, the Run panel
     states the lead's largest force and its stress in the (x, y) plane --
     xx, yy and xy of the tensor its record keeps in SIESTA's Voigt order
     (xx, yy, zz, yz, xz, xy; `model/parse.md` § 5d.6).  The silent
@@ -5266,6 +5252,17 @@ def test_the_results_tab_says_a_devices_forces_and_a_leads_stress(
         assert rows.get("Forces") == _NO_FORCES, rows
         assert not {"Max force", "Stress in the (x, y) plane"} & set(rows), (
             rows)
+        # ITS NEGF PHASE IN THE RUN'S WORDS, as the SCF plot names it
+        # (`RunEnding.phase_words`, `model/parse.md` § 5d.6).
+        converged = page.evaluate(
+            """() => [...document.querySelectorAll('#results-run-panel .rp-row')]
+                .filter((r) => r.querySelector('.rp-key').textContent
+                               === 'Converged')
+                .map((r) => r.querySelector('.rp-val').textContent)""")
+        from molbuilder.parse.engines.siesta_grammar import (PHASE_NEGF,
+                                                             SCF_PHASE_WORDS)
+        assert any(c.startswith(SCF_PHASE_WORDS[PHASE_NEGF] + " SCF")
+                   for c in converged), converged
         # THE LEAD, the tab re-pointed as a person does it -- the sidebar at
         # its folder, then *Reload from the sidebar's folder*
         # (`support.sidebar.reload_from`; `results.md` § 2.1: the tab keeps
@@ -5381,7 +5378,7 @@ def reused(junction, tmp_path_factory):
     transmission was stopped, reused; and the Transport tab's describe of a
     calculation reused.  And what a folder that cannot be reused is refused
     with, a set whose frame 0 is another junction among them."""
-    from molbuilder.web.app import create_app
+    from support.road import served
 
     finished = "P/transport/T"
     out = {}
@@ -5398,9 +5395,6 @@ def reused(junction, tmp_path_factory):
         made.said["describe"] = Said(r.exit_code, r.output)
         assert r.exit_code == 0, r.output
         return made
-
-    # EVERY GROUP OF THE DEFAULTS (1 1 1 2 3), named at one prep.
-    every_group = ("--group", "1", "--group", "2", "--group", "3")
 
     with road_at(junction.tree.parent, tmp_path_factory):
         # A SET WHOSE FRAME 0 IS ANOTHER JUNCTION: the mode's outer frame
@@ -5429,8 +5423,7 @@ def reused(junction, tmp_path_factory):
         # THE SAME QUESTION: every group copied in.
         same = reusing("same")
         typed(same, "prep bare", "prep", "task")
-        taken(same, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(same, "prep", 1, 2, 3, at_once=True)
         taken(same, "status", "status")
         taken(same, "summarize", "summarize", "task")
         out["same"] = same
@@ -5450,13 +5443,12 @@ def reused(junction, tmp_path_factory):
         set_by_the_person(once.bundle,
                           {"spin_treatment": "restricted"})
         leads = group_words(once.bundle, "seed", "electrode_L", "electrode_R")
-        taken(once, "prep seed and leads", "prep", "task", *leads,
-              "--target", "this")
+        prepped(once, "prep seed and leads",
+                stages=("seed", "electrode_L", "electrode_R"))
         taken(once, "launch seed and leads", "launch", "task", *leads,
               "--mode", "direct", "--foreground", "--yes")
         for rung in ("device", "transmission"):
-            taken(once, f"prep {rung}", "prep", "task",
-                  *group_words(once.bundle, rung), "--target", "this")
+            prepped(once, f"prep {rung}", stages=(rung,))
             for step in ((f"launch {rung}", f"launch {rung} again")
                          if rung == "device" else (f"launch {rung}",)):
                 taken(once, step, "launch", "task", "--stage", rung,
@@ -5466,8 +5458,7 @@ def reused(junction, tmp_path_factory):
                            f"junction={junction.frame_set}",
                            reuses="P/transport/O")
         typed(framed, "prep bare", "prep", "task")
-        taken(framed, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(framed, "prep", 1, 2, 3, at_once=True)
         for g in ("2", "3"):
             taken(framed, f"launch group {g}", "launch", "task", "--group",
                   g, "--mode", "direct", "--foreground", "--yes")
@@ -5480,8 +5471,7 @@ def reused(junction, tmp_path_factory):
         first = reusing("first", "--slot", f"junction={junction.cite}",
                           "--bias", "0.0", reuses="P/transport/framed")
         typed(first, "prep bare", "prep", "task")
-        taken(first, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(first, "prep", 1, 2, 3, at_once=True)
         taken(first, "summarize", "summarize", "task")
         out["first"] = first
         # ...AND WHERE IT RAN A FRAME SET AT EACH OF TWO VOLTAGES: the first
@@ -5489,8 +5479,7 @@ def reused(junction, tmp_path_factory):
         fone = reusing("fone", "--slot", f"junction={junction.cite}",
                          reuses="P/transport/F")
         typed(fone, "prep bare", "prep", "task")
-        taken(fone, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(fone, "prep", 1, 2, 3, at_once=True)
         taken(fone, "summarize", "summarize", "task")
         out["fone"] = fone
         out["F"] = RealRun(tree=junction.tree,
@@ -5500,10 +5489,8 @@ def reused(junction, tmp_path_factory):
         wider = reusing("wider", "--bias", "0.0,0.2,0.4",
                           "--no-low-bias-approximation")
         typed(wider, "prep bare", "prep", "task")
-        taken(wider, "prep", "prep", "task", "--group", "1", "--group", "2",
-              "--target", "this")
-        taken(wider, "prep transmission", "prep", "task", "--group", "3",
-              "--target", "this")
+        prepped(wider, "prep", 1, 2, at_once=True)
+        prepped(wider, "prep transmission", 3)
         for g, stage in ((2, "device"), (3, "transmission")):
             taken(wider, f"launch {stage}", "launch", "task", "--group",
                   str(g), "--mode", "direct", "--foreground", "--yes")
@@ -5515,8 +5502,7 @@ def reused(junction, tmp_path_factory):
         # prepared -- what its first launch walks is asked of its plan.
         signed = reusing("signed", "--bias", "0,0.2,0.4,-0.2,-0.4",
                            "--no-low-bias-approximation")
-        taken(signed, "prep", "prep", "task", "--group", "1", "--group",
-              "2", "--target", "this")
+        prepped(signed, "prep", 1, 2, at_once=True)
         out["signed"] = signed
 
         # ...THAT LIST NARROWED AGAIN, reusing the wider one: a narrower
@@ -5529,8 +5515,7 @@ def reused(junction, tmp_path_factory):
         narrow = RealRun(tree=junction.tree,
                          bundle=junction.tree / "P" / "transport" / "narrow")
         typed(narrow, "prep bare", "prep", "task")
-        taken(narrow, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(narrow, "prep", 1, 2, 3, at_once=True)
         taken(narrow, "summarize", "summarize", "task")
         out["narrow"] = narrow
 
@@ -5555,8 +5540,7 @@ def reused(junction, tmp_path_factory):
         fitted = reusing("fitted", "--window",
                            f"{_WIDER[0]:g},{_WIDER[1]:g}")
         typed(fitted, "prep bare", "prep", "task")
-        taken(fitted, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(fitted, "prep", 1, 2, 3, at_once=True)
         taken(fitted, "launch transmission", "launch", "task", "--group",
               "3", "--mode", "direct", "--foreground", "--yes")
         taken(fitted, "summarize", "summarize", "task")
@@ -5565,8 +5549,7 @@ def reused(junction, tmp_path_factory):
         # THE SAME WINDOW, THREE TIMES FINER: each point's new energies
         # between the finished ones, its deck's contours interleaved.
         finer = reusing("finer", "--window", "-2,2", "--finer", "3")
-        taken(finer, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(finer, "prep", 1, 2, 3, at_once=True)
         taken(finer, "launch transmission", "launch", "task", "--group",
               "3", "--mode", "direct", "--foreground", "--yes")
         taken(finer, "summarize", "summarize", "task")
@@ -5578,15 +5561,13 @@ def reused(junction, tmp_path_factory):
         # once shares as its one point.
         lowbias = reusing("lowbias", "--low-bias-approximation")
         typed(lowbias, "prep bare", "prep", "task")
-        taken(lowbias, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(lowbias, "prep", 1, 2, 3, at_once=True)
         taken(lowbias, "summarize", "summarize", "task")
         lowfit = reusing("lowfit", "--window",
                            f"{_WIDER[0]:g},{_WIDER[1]:g}",
                            reuses="P/transport/lowbias")
         typed(lowfit, "prep bare", "prep", "task")
-        taken(lowfit, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(lowfit, "prep", 1, 2, 3, at_once=True)
         taken(lowfit, "launch transmission", "launch", "task", "--group",
               "3", "--mode", "direct", "--foreground", "--yes")
         taken(lowfit, "summarize", "summarize", "task")
@@ -5608,8 +5589,7 @@ def reused(junction, tmp_path_factory):
         from support.road import (description_with_overrides, read_request,
                                   save_both)
         edited = reusing("edited", "--window", "-2,2", "--finer", "3")
-        taken(edited, "prep", "prep", "task", *every_group,
-              "--target", "this")
+        prepped(edited, "prep", 1, 2, 3, at_once=True)
         r = save_both(edited.bundle, description_with_overrides(
             edited.bundle, {"transmission": {"transmission_n_points": 7}}),
             read_request(edited.bundle))
@@ -5617,7 +5597,7 @@ def reused(junction, tmp_path_factory):
         out["edited"] = edited
 
         # THE TRANSPORT TAB'S DESCRIBE of the finished calculation's folder.
-        client = create_app(config={}).test_client()
+        client = served()
         page = junction.tree / "P" / "transport" / "page"
         page.mkdir()
         a = client.get(f"/api/transport/describe_attempt?path={finished}&engine=siesta")
@@ -5717,8 +5697,7 @@ def reused(junction, tmp_path_factory):
             made = json.loads((c.bundle / "task.json").read_text())
             made["swap_electrodes"] = not made.get("swap_electrodes", False)
             c.saved = save_both(c.bundle, made, read_request(c.bundle))
-            typed(c, "prep", "prep", "task", *every_group,
-                  "--target", "this")
+            prepped(c, "prep", 1, 2, 3, at_once=True, taken=False)
         out["renamed"] = copy_of(narrow, "renamed", renamed)
     out["finished"] = junction
     return out
@@ -5934,9 +5913,9 @@ def test_a_question_the_finished_results_answer_is_copied_in(
     from molbuilder.calculation import open as open_calculation
     from molbuilder.jobset.runstatus import every_run
     from conftest import point_the_one_door_at
-    from molbuilder.web.app import create_app
+    from support.road import served
     point_the_one_door_at(made.tree.parent, monkeypatch.setenv)
-    ladder = create_app(config={}).test_client().get(
+    ladder = served().get(
         f"/api/task-setup/folder?dir={made.bundle}").get_json()["ladder"]
     tab = {r["stage"]: r["copied"] for r in ladder["stages"]}
     for stage, here in mine.items():
@@ -6334,6 +6313,11 @@ def test_an_extension_keeps_what_its_finished_calculation_computed_once(
     locks, refusals, kept = reused["kept"]
     assert attempt["extend"]["fixed"] == ["seed", "electrode_L",
                                           "electrode_R"], attempt["extend"]
+    # ITS VOLTAGES, as the EXTENDING line says them: the one spelling of a
+    # voltage, *0 V*, its number as a bias point's folder spells it
+    # (`units.volts_words`; `web/web-api.md`, `bias_words`).
+    assert attempt["bias"] == list(_BIAS), attempt["bias"]
+    assert attempt.get("bias_words") == "0 V, 0.2 V", attempt
     # EVERY CONTROL'S SENTENCE, whole, from the one door.
     assert set(attempt["extend"]["says"]) >= {
         "bias", "treatment", "window", "shared", "fixed", "seed",
@@ -6698,7 +6682,7 @@ def test_a_junction_that_does_not_read_is_said_and_the_points_still_read(
     from support.road import jobset
     from molbuilder.calculation import open as open_calculation
     from molbuilder.transport.record import collect_record
-    from molbuilder.web.app import create_app
+    from support.road import served
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
     run = copy_of(junction.unread, "junction-edited", _junction_edited)
     rec = collect_record(open_calculation(run.bundle), partial=True)
@@ -6706,7 +6690,7 @@ def test_a_junction_that_does_not_read_is_said_and_the_points_still_read(
         rec["junction_unread"] or ""), rec["junction_unread"]
     assert rec["junction_file"] is None
     assert len(rec["points"]) == len(_BIAS), rec["failed"]
-    client = create_app(config={}).test_client()
+    client = served()
     page = client.get(f"/api/transport/record?path={run.bundle}")
     assert page.status_code == 200 and (
         page.get_json()["record"]["junction_unread"]), (
@@ -6737,17 +6721,13 @@ def test_the_report_says_why_its_junction_does_not_read(junction, page,
     saying the junction is composed at prep -- which it was."""
     from conftest import point_the_one_door_at
     from support.live_server import serve
-    from support.sidebar import results_on
+    from support.sidebar import result_picked, results_on
     point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
     run = copy_of(junction.unread, "junction-edited", _junction_edited)
     task = (run.bundle / "task.json").resolve()
     with serve() as base:
         results_on(page, base, run.bundle)
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')]"
-            "  .some(o => o.value === want)", arg=str(task), timeout=30000)
-        page.select_option("#results-file-picker-select", value=str(task))
+        result_picked(page, str(task))
         page.locator("#inspector-host .transport-curves-card").wait_for(
             timeout=60000)
         said = page.locator("#inspector-host .transport-note").all_inner_texts()
@@ -6834,7 +6814,7 @@ def _the_notebook_on(calculation: Path, tree: Path, tmp_path: Path) -> list:
     ``calculation`` -- in the projects tree ``tree`` -- and, of its Part III
     (the cells after its ``## Part III`` heading), each code cell's printed
     lines and whether it drew."""
-    from _road import env_bin
+    from support.real_engine import env_bin
     from molbuilder import data_dir
     from molbuilder.jupyter import notebook_environment
     notebook = data_dir() / "examples" / "transport-junction-by-hand.ipynb"
@@ -6966,3 +6946,37 @@ def test_the_example_notebook_reads_the_calculation_a_person_names(
         g = [float(line.split("G = ")[1].split(" G0")[0]) for line in lines]
         assert all(abs(x - 1) < 1e-3 for x in g), g
     assert results[0][-1 - frames * len(_BIAS)] == "I–V, computed by tbtrans:"
+
+
+def test_extending_what_an_older_molbuilder_finished_names_no_scratch_folder(
+        junction, monkeypatch):
+    """`job-contracts.md` § 6.1b, `engines/transport.md` § 2a.16 (the user's
+    browser walk, 2026-12-16: extending `lowbias`, which an older molbuilder
+    finished, the Transport tab said a notice naming
+    `.molbuilder-plan-…/lowbias/lowbias.template.toml` beside the same notice
+    of the person's template): the plan of an extension, as the tab asks it
+    -- the plan alone, written into a hidden scratch folder and read once --
+    says the notes of the person's files, never of its copy
+    (`persist.unsaid`).  The finished calculation is a copy of the
+    junction's, its template stamped as 2.100.0 stamped it; the notes are
+    the answer's, as the page shows them (`X-Molbuilder-Said`).  THE SILENT
+    FAILURE: a notice naming a folder the person never sees, repeating one
+    about their file."""
+    from conftest import point_the_one_door_at
+    from support.road import served
+    point_the_one_door_at(junction.tree.parent, monkeypatch.setenv)
+
+    def older(copy):
+        template = next(copy.bundle.glob("*.template.toml"))
+        template.write_text(re.sub(
+            r'^schema\s*=\s*".*"$', 'schema = "molbuilder/template@2"',
+            template.read_text(), count=1, flags=re.M))
+    copy = copy_of(junction, "older-template", older)
+    template = next(copy.bundle.glob("*.template.toml"))
+    r = served().post("/api/transport/describe", json={
+        "engine": "siesta", "plan": True,
+        "reuses": str(copy.bundle.relative_to(junction.tree))})
+    assert r.status_code == 200, r.get_json()
+    said = json.loads(r.headers.get("X-Molbuilder-Said") or "[]")
+    assert [n for n in said if template.name in n and "template@2" in n], said
+    assert not [n for n in said if ".molbuilder-plan-" in n], said

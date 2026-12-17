@@ -345,8 +345,9 @@ dispatch; its answer is one frozen record:
 | `run_state` | P-S1's vocabulary |
 | `scf_converged` | the LAST SCF phase's convergence (P-S2) |
 | `phases` | each SCF phase's, keyed `periodic` / `negf`, `True` / `False` / `None`: `SCF Convergence by …` is `True`; `SCF_NOT_CONV:` or `SCF did NOT converge` is `False`; `SCF cycle continued` is `None` again |
+| `phase_words` | each of those phases in its words, `{phase: words}` — the reading pass's (`runtime_info["scf_phase_words"]`, the grammar's `SCF_PHASE_WORDS`) for the phases the run ran alone, so every surface names a phase as the SCF plot does; empty where the run names none |
 | `relaxed` | `True` on `outcoor: Relaxed …`, `False` on `outcoor: Final (unrelaxed) …`, `None` for a run that relaxes nothing |
-| `doing` | **where a run still going is, in words** — the one sentence the monitor's status line and the run door's *running* detail say it in, composed by the reading pass's one rule (`SiestaReader._where_words`, read by its `now()` and its `finish()` alike; the words `parse/engines/transiesta.py`'s): the row in flight's phase and iteration, *periodic SCF iteration 3*, *negf SCF iteration 12* (`scf_words`); or, until a TranSIESTA device's first SCF row, its set-up (`setup_words`, from the `transiesta` facts): *checking the leads' cells* · *computing the R lead's surface Green's function (estimated 49.170 GB)* · *the L lead's surface Green's function computed* · *the leads' surface Green's functions computed* — or *reused*, a later frame's point at the same voltage reading the run's files (`engines/transport.md` § 2a.11) · *…; the charge distribution at the switch*, where a point starting from a `.TSDE` goes at once (a first point's periodic rows speak between its leads' files and that line). `None` when the output states none of it, and for a TBtrans output once its set-up speaks: its loop is `tbtrans.loop_words`'s, said where a surface asks for it (§ 5d.5), never set-up words — a transmission checks the leads' cells too and computes no file, so the set-up would read *checking the leads' cells* through its whole loop. A PySCF progress log's reading pass (`MolwatchReader.now`) says its last row's iteration in the same words, *SCF iteration 12* — PySCF's one SCF phase unnamed — for the monitor's line; its ending reads the footer alone, so the run door's *running* says none. *(user, 2026-10-19: Sol's device job spent its hours computing the leads' Green's functions, its row saying only* running*)* **A part that begins with a line of its own speaks once it begins**: a row of the grammar's table of an output's parts (`siesta_grammar.PARTS`, [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.8) — the part's words and its note, *SIESTA's optical calculation -- it prints nothing until it ends* — until the SCF's next row or the run's end; the reading pass's `part` names it (absent while the SCF speaks), and `scf_converged` states the last SCF's verdict, for the monitor *(the user, 2026-10-28: a Raman call two hours into it read* periodic SCF iteration 6*)* |
+| `doing` | **where a run still going is, in words** — the one sentence the monitor's status line and the run door's *running* detail say it in, composed by the reading pass's one rule (`SiestaReader._where_words`, read by its `now()` and its `finish()` alike; the words `parse/engines/transiesta.py`'s): the row in flight's phase and iteration, *periodic SCF iteration 3*, *NEGF SCF iteration 12* (`scf_words`); or, until a TranSIESTA device's first SCF row, its set-up (`setup_words`, from the `transiesta` facts): *checking the leads' cells* · *computing the R lead's surface Green's function (estimated 49.170 GB)* · *the L lead's surface Green's function computed* · *the leads' surface Green's functions computed* — or *reused*, a later frame's point at the same voltage reading the run's files (`engines/transport.md` § 2a.11) · *…; the charge distribution at the switch*, where a point starting from a `.TSDE` goes at once (a first point's periodic rows speak between its leads' files and that line). `None` when the output states none of it, and for a TBtrans output once its set-up speaks: its loop is `tbtrans.loop_words`'s, said where a surface asks for it (§ 5d.5), never set-up words — a transmission checks the leads' cells too and computes no file, so the set-up would read *checking the leads' cells* through its whole loop. A PySCF progress log's reading pass (`MolwatchReader.now`) says its last row's iteration in the same words, *SCF iteration 12* — PySCF's one SCF phase unnamed — for the monitor's line; its ending reads the footer alone, so the run door's *running* says none. *(user, 2026-10-19: Sol's device job spent its hours computing the leads' Green's functions, its row saying only* running*)* **A part that begins with a line of its own speaks once it begins**: a row of the grammar's table of an output's parts (`siesta_grammar.PARTS`, [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.8) — the part's words and its note, *SIESTA's optical calculation -- it prints nothing until it ends* — until the SCF's next row or the run's end; the reading pass's `part` names it (absent while the SCF speaks), and `scf_converged` states the last SCF's verdict, for the monitor *(the user, 2026-10-28: a Raman call two hours into it read* periodic SCF iteration 6*)* |
 | `cause` | what stopped it: the FIRST fatal line's marker — the lines after it are SIESTA's `die` cascade, and an out-of-memory marker outranks the rest — or `scf_not_conv` when SIESTA states the SCF's failure fatal, `(required)` |
 | `error_message` | the sentence a person reads: the `SCF_NOT_CONV:` line when it came before the stop — it names the cause, the fatal lines after it are `die`'s cascade — else the first fatal line, or where that is `die`'s own *Stopping Program from Node*, its reason, the line before it (`siesta_grammar.DIE_MARKER`); with what it may mean where the one table knows the message (`siesta_grammar.STOP_MEANINGS`, [`engines/transport.md`](?doc=engines/transport.md) § 6.3); for PySCF, the exception line |
 | `max_force` · `max_force_all` · `stress_voigt_kbar` · `forces_not_computed` | what the run's last step stated of its forces and stress — the reading pass's `now()` keys of those names (§ 4a), read with the ending in the one pass; `None` for an output that states none (a PySCF output, a progress log) |
@@ -765,7 +766,14 @@ converge on): each residual's name, its row key, its unit and the criterion
 that bounds it. Both readers' `now()` read it, and `finish()` serves it as
 `runtime_info.scf_residuals` — the transport record carries a rung's beside its
 criteria — so every surface that shows an SCF draws and quotes what the run
-declares ([`web/trajectory.md`](?doc=web/trajectory.md) § 3.0).
+declares ([`web/trajectory.md`](?doc=web/trajectory.md) § 3.0). **Each SCF
+phase's words are declared beside them** — `siesta_grammar.SCF_PHASE_WORDS`
+(*periodic*, *NEGF*), served by SIESTA's `finish()` as
+`runtime_info.scf_phase_words`, carried by the transport record beside the
+residuals and by the run's ending (`RunEnding.phase_words`) — so every surface
+names each phase as the run does — the SCF plot, the convergence targets, the
+progress line (`doing`), the monitor's status line, the Run panel (§ 5d.6) —
+and none names one of its own; a PySCF run's rows state no phase, its one SCF.
 
 `now()` states a key only when the output does:
 
@@ -1652,15 +1660,21 @@ which the panel says; and a run that continued from no run, said beside it
 in the one composer's words, `continued_from_none`
 (`runrecord.no_run_said`, `execution/job-system.md` § 5.4). A field whose
 none is the server's sentence carries it so, `<field>_none`, and the panel
-draws it in its field's row.
+draws it in its field's row; a field the server words beside it carries
+`<field>_words` — a memory figure in the one spelling of a size
+(`parse.instruments.utilisation.memory_words`: the monitor's figures are GiB,
+said by `units.size_words`), a switch in the catalogue's *on* /
+*off* (`template.choice_words`) — drawn in its row in place of the value.
 
 ```text
 record
 ├── computation
 │   ├── engine           program · version · build{…} · binary · python
-│   ├── solver           algorithm · elpa_gpu · diag_blocksize · distribution · parallel_over_k
+│   ├── solver           algorithm · elpa_gpu · diag_blocksize · distribution · parallel_over_k ·
+│   │                    parallel_over_k_words
 │   ├── host             hostname · user · cwd · conda_env · python · node_phys_cores ·
-│   │                    node_sockets · node_cores_per_socket · machine{node, cores, mem_gb, gpu}
+│   │                    node_sockets · node_cores_per_socket ·
+│   │                    machine{node, cores, mem_gb, mem_gb_words, gpu}
 │   ├── launch           mode · command · job_id · launched_at · placed_on ·
 │   │                    continued_from · continued_from_none · taken_over_from ·
 │   │                    started_from · sequence · ranks_asked ·
@@ -1668,16 +1682,18 @@ record
 │   ├── time             run_start_local · run_end_local · engine_elapsed_s · s_per_iter ·
 │   │                    iters_measured · s_per_iter_<phase> · iters_measured_<phase> · rows_<phase> ·
 │   │                    progress · estimated_at
-│   ├── memory           mem_peak_gb · mem_peak_from · util_basis · cpu_mean_pct ·
-│   │                    gpu_sm_mean_pct · mem_basis · mem_limit_gb
+│   ├── memory           mem_peak_gb · mem_peak_gb_words · mem_peak_from · util_basis ·
+│   │                    cpu_mean_pct · gpu_sm_mean_pct · mem_basis · mem_limit_gb ·
+│   │                    mem_limit_gb_words
 │   └── exit             code · at · note (what the wrapper added: a failed finish, a finish that cannot load) — or, for a marker line that does not read, said (the line as it lies)
 ├── setup
 │   ├── rows             [{item, items, keys, default, asked, used, differs}]
 │   ├── engine_only      [{key, value | readings, in_deck}]
 │   └── pseudopotentials [{species, file, uuid, sha256, xc_family, xc_authors, relativistic, generator}]
 ├── deck                 path · sha256 · current · gathered_from
-└── verdict              state · detail · ended · converged{phase} · max_force_free_ev_ang ·
-                         max_force_held_ev_ang · stress_voigt_kbar · forces_not_computed ·
+└── verdict              state · detail · ended · converged{phase} · phase_words{phase} · max_force_free_ev_ang ·
+                         max_force_held_ev_ang · stress_voigt_kbar ·
+                         stress_in_plane_kbar[[xx, …], [yy, …], [xy, …]] · forces_not_computed ·
                          findings [{id, text}]
 ```
 
@@ -1715,7 +1731,7 @@ nothing here (`record.contributors`).
 | row | the file | its reader, beside its format (§ 1a) | engines | answers |
 |---|---|---|---|---|
 | `.out` | `<base>.out`, head and tail; a TBtrans output whole | its row's `record` reader, `parse/engines/siesta_record.out_fields` — its family's grammar's line readers (§ 5d.5); a TBtrans output through the reading pass and its loop's own account (`tbtrans.loop_record`, `tbtrans.loop_words`) | the `.out`'s: SIESTA family | `computation.engine` (program, version, build) · `solver` · `launch.ranks` · `time.run_start_local` · `time.run_end_local` · `time.progress` · `time.estimated_at` — a TBtrans output's account of its loop in words (`tbtrans.loop_words`, § 5d.5), the output read whole through the pass — it is the loop's own account, a line every `TBT.Progress` per cent — and said with the run's state, the `ending` row's door (`RunFiles.status`): over, the loop completed or where it stopped; and, while a pass's estimate stands, when the output last spoke (its modification time: TBtrans writes a progress line and then nothing until the next); `setup.pseudopotentials` |
-| `ending` | every run output | the endings `run_status` scanned (§ 2b) | any | `verdict.state` · `detail` · `ended` · `converged` · `max_force_free_ev_ang` · `max_force_held_ev_ang` · `stress_voigt_kbar` · `forces_not_computed` (§ 5d.6) |
+| `ending` | every run output | the endings `run_status` scanned (§ 2b) | any | `verdict.state` · `detail` · `ended` · `converged` · `phase_words` · `max_force_free_ev_ang` · `max_force_held_ev_ang` · `stress_voigt_kbar` · `stress_in_plane_kbar` · `forces_not_computed` (§ 5d.6) |
 | `wrapper-log` | `<base>.runwrap.log`, the run's session log | `wrapper_log.read_wrapper_log` | any | `computation.host` · `launch.ranks_asked` · `launch.threads` · `engine.binary` · `time.engine_elapsed_s` |
 | `instruments` | the run's timing file (`scf_timing_rows.timing_file`: `.scf-timing.log`, a PySCF run its `.molwatch.log`'s stamped rows) · `.monitor.log` · `.util.csv` | the instruments, through `instruments.metrics_of` — a file that does not read tells less, a defect in a reader is not caught — and `utilisation` (§ 5c) | any | `computation.time.s_per_iter` · `iters_measured`, and per phase `s_per_iter_<phase>` · `iters_measured_<phase>` · `rows_<phase>` (`periodic`, `negf`) · `memory` · `host.machine` |
 | `.log` | `<base>.log`, PySCF's own logger | its row's `record` reader, `parse/engines/pyscf.record_fields` — its family's reader, `read_pyscf_sys_info` | the `.log`'s: PySCF | `computation.engine` (program, version, python) · `launch.threads_engine` |
@@ -1993,16 +2009,20 @@ mixing — and its couplings are negative: two symptoms of § 5d.6 at once.
   (`_run_ending.CONCLUDED`). An output with no ending yet is running, not
   ended, so it states no `ended` (§ 5d.1a: a field is present only when a
   file states it) — how the run is doing is `verdict.state`'s.
-* **Converged** — `verdict.converged`, per phase (§ 2b, § 4b). A TranSIESTA
-  device's convergence is its NEGF phase's.
+* **Converged** — `verdict.converged`, per phase (§ 2b, § 4b), and each phase
+  in its words, `verdict.phase_words` (the ending's, `RunEnding.phase_words`):
+  what the Run panel names a phase by, in its converged line and its
+  per-phase figures. A TranSIESTA device's convergence is its NEGF phase's.
 * **Forces and stress** *(the user, 2026-10-17; plan F14)* — the run's last
   step, from its `RunEnding` (§ 2b): `verdict.max_force_free_ev_ang`, the largest
   force component on its free atoms, those it does not hold; `verdict.max_force_held_ev_ang`, the
   largest over every atom, **stated only when it is the larger** — a held atom
   carries it; `verdict.stress_voigt_kbar`, the stress tensor as SIESTA prints
-  it, raw, Voigt order (xx, yy, zz, yz, xz, xy) in kbar — the Run panel shows
-  its components in the (x, y) plane, a transport run's electrode plane: xx,
-  yy, xy. **A TranSIESTA run
+  it, raw, Voigt order (xx, yy, zz, yz, xz, xy) in kbar — and beside it its
+  components in the (x, y) plane, a transport run's electrode plane,
+  `verdict.stress_in_plane_kbar` `[[name, kbar], …]` — xx, yy, xy, each named
+  and ordered by the tensor's one order (`siesta_grammar.VOIGT`), a list
+  because the order is part of the fact: what the Run panel shows. **A TranSIESTA run
   that computes no forces states none of them**: `verdict.forces_not_computed`
   is the sentence in their place, *TranSIESTA does not compute forces in this
   run (it says they are wrong), and so not the stress either*.

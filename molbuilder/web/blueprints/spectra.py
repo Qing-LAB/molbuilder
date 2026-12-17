@@ -446,7 +446,16 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     # own facts (`infrared.asked`): the page's column, CSV, sentence and
     # summary read this, never `phase_ir`.
     payload["infrared_asked"] = infrared_asked(results)
-    from molbuilder.spectra.methods import with_infrared_view
+    # HOW THE RESULT'S STRENGTHS WERE OBTAINED, each route in the run
+    # summary's words from the route wording's one home (`spectra.methods`):
+    # the page draws them and compares no route word (`web/spectra.md`
+    # § 9b.3).
+    from molbuilder.spectra.methods import (IR_ROUTE_WORDS,
+                                            raman_route_words,
+                                            with_infrared_view)
+    payload["ir_route_words"] = IR_ROUTE_WORDS[results.ir_route]
+    payload["raman_route_words"] = raman_route_words(
+        results.raman_route, results.raman_fd_step_ang)
     # WHERE ITS INFRARED COMES FROM, and held or free -- whether the light's
     # direction is asked at all (`web/spectra.md` § 3.2).
     source = source_of(results)
@@ -479,11 +488,17 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         if payload.get("methods_text"):
             payload["methods_text"] = with_infrared_view(
                 payload["methods_text"], payload["infrared"])
+    # WHETHER ITS RAMAN IS SIESTA'S OPTICAL CALLS', and whether the run asked
+    # for a Raman and computed none (`spectra.raman`): what the page's bar,
+    # columns, sentence and summary read, never the route's word.
+    from molbuilder.spectra.raman import (has_optical_route, none_computed,
+                                          step_words_of)
+    payload["raman_optical"] = has_optical_route(results)
+    payload["raman_none_computed"] = none_computed(results)
     # THE RAMAN STEP THE OPTICAL CALLS WERE PUSHED BY, in its one wording,
     # with or without a view (`spectra.raman.step_words_of`,
     # `web/spectra.md` § 3.3): the run summary says it before any laser.
-    from molbuilder.spectra.raman import has_optical_route, step_words_of
-    if has_optical_route(results):
+    if payload["raman_optical"]:
         payload["raman_step_words"] = step_words_of(results)
     # THE RAMAN AT THE LASER ASKED, from the optical calls' data file beside
     # the result -- one opened from its folder (`engines/vibration.md`

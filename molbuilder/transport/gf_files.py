@@ -230,10 +230,12 @@ def file_bytes(n_orbitals: int, deck: _Deck) -> float:
             * k_points_time_reversed(deck.grid) * (energy_points(deck) + 2))
 
 
-def estimate_from(deck_text: str, n_orbitals: int) -> float:
-    """The bytes one lead's file will have for ``deck_text``, the device
-    deck as prep wrote it, and the lead's orbital count."""
-    return file_bytes(n_orbitals, _Deck(deck_text))
+def estimate_from(deck_path: Path, n_orbitals: int) -> float:
+    """The bytes one lead's file will have for the device deck prep wrote at
+    ``deck_path`` and the lead's orbital count -- the number the status
+    line says for it (:func:`status_line`).  A deck that does not read is
+    :class:`_Unread`, in its reader's words."""
+    return file_bytes(n_orbitals, _reads(deck_path))
 
 
 def _lead_orbitals(calc) -> Dict[str, Optional[int]]:
@@ -299,8 +301,8 @@ def _estimate_line(calc, stage: str, stage_dir: Path,
     if not decks:
         return f"{scratch_dir}/: one pair at a time"
     try:
-        read = [(v, _reads(path)) for v, path in decks]
-        first = read[0][1]
+        read = [(v, path, _reads(path)) for v, path in decks]
+        first = read[0][2]
         said = _kept_in_memory(first, scratch_dir)
         if said:
             return said
@@ -314,14 +316,14 @@ def _estimate_line(calc, stage: str, stage_dir: Path,
     same = len(set(orbitals.values())) == 1
     one = next(iter(orbitals.values()))
     sizes, energies = [], []
-    for v, deck in read:
+    for v, path, deck in read:
         energies.append(energy_points(deck))
         if same:
-            sizes.append(f"{size_words(file_bytes(one, deck))} a lead at "
+            sizes.append(f"{size_words(estimate_from(path, one))} a lead at "
                          f"{volts_words(v)}")
         else:
             sizes.append(", ".join(
-                f"{lead} {size_words(file_bytes(n, deck))}"
+                f"{lead} {size_words(estimate_from(path, n))}"
                 for lead, n in orbitals.items()) + f" a lead at {volts_words(v)}")
     k = k_points_time_reversed(first.grid)
     orbs = (f"{one} orbitals" if same

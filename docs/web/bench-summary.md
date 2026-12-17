@@ -58,7 +58,8 @@ trial still gets its card, carrying its state and whatever the run left behind.
 Hiding it would answer *"where did my third trial go?"* with silence.
 
 **B4 — the page is live, and says when it last looked.** Status is polled on
-the trajectory viewer's cadence (15 s). A sweep is watched precisely while it
+the trajectory viewer's cadence (15 s, the one constant both read,
+`lib/constants.js`'s `POLL_MS`). A sweep is watched precisely while it
 runs, so a page that silently showed a stale verdict would be worse than one
 that showed nothing.
 
@@ -119,7 +120,7 @@ and why none wins (B1) — then the charts and each trial's card:
 │  s/iter  ┤ ●                                            │
 │          ┤    ●───●                                     │
 │          ┤                                              │
-│  GB      ┤ ●───●        peak RAM                        │
+│  GiB     ┤ ●───●        peak RAM                        │
 │          ┤ ○───○        peak VRAM                       │
 │          ┤                                              │
 │  % busy  ┤ ●───●        CPU                             │
@@ -133,13 +134,13 @@ and why none wins (B1) — then the charts and each trial's card:
 ┌ G4N48C1ELPA1STAGE   ● finished        62.6 s/iter ──────┐
 │   np 48 · thr 1 · gpu:4                                 │
 │   on 48c 500G A100 (sol-g042)                           │  ← what the numbers
-│   peak 71.1 GB · cpu 88% · gpu 28% · vram 7.0 GB · 202 s│     below measure
+│ peak 71.1 GiB · cpu 88% · gpu 28% · vram 7.0 GiB · 202 s│     below measure
 │   ran with: blocksize 64 · elpa_gpu nvidia-gpu          │
 └─────────────────────────────────────────────────────────┘
 ┌ G0N48C1ELPA2STAGE   ● finished        91.1 s/iter ──────┐
 │   np 48 · thr 1 · no gpu                                │
 │   on 128c 500G no gpu (sol-c221)                        │
-│   peak 51.3 GB · cpu 27% · 15 s                         │  ← no GPU row:
+│   peak 51.3 GiB · cpu 27% · 15 s                        │  ← no GPU row:
 └─────────────────────────────────────────────────────────┘     not measured,
                         last looked 21:14:02 · measured 21:13:58   not zero
 ```
@@ -159,7 +160,7 @@ the sweep actually varied, read from each trial's `point` (`generator.md`
 than a chart of one column.
 
 **Three panels, one x axis** *(2026-08-25)*, because the quantities do not
-share a scale: s/iter runs 60–135, memory 7–101 GB, utilisation 0–100 %. On one
+share a scale: s/iter runs 60–135, memory 7–101 GiB, utilisation 0–100 %. On one
 axis the percentages would be a flat line along the bottom. Stacked and
 aligned, a person reads *down* a coordinate — *"at G=4 it got faster, used less
 memory, and the GPU still sat at 28%"* — which is the sentence a benchmark
@@ -183,13 +184,13 @@ Underneath, in the order a person reads them:
 | line | from | why it is there |
 |---|---|---|
 | the knobs | `knobs`, `bound` | what it was asked to run |
-| **where it ran** | `machine_brief` — the monitor's `[MACHINE]` line, spelled once by the composer (`scheduler.md` R12) | *what the other numbers on this card are a measurement of.* A queue holds many machines (R0), so two cards of one sweep can name two — see **B5**. The header's own machine fact comes from the composer's `machines` census; `effective.node_phys_cores` remains only as the fallback for records that predate the `[MACHINE]` line |
-| **what it used** | `metrics` — `mem_peak_gb` (with `mem_peak_from`), `cpu_mean_pct`, `gpu_sm_mean_pct`, `gpu_vram_peak_gb`, `monitored_elapsed_s` | the numbers a RUN script is written from: how much memory to ask for (the peak, not the request), and whether the accelerator paid for itself. **The peak is the job's own** (`model/parse.md` § 5c.1): the kernel's counter where the trial had a cgroup of its own, the largest sample otherwise. **All of these are the JOB's own** — read from its cgroup, `cpu_mean_pct` a fraction of the cores it held. The monitor log's `[UTIL-BASIS]` line says which basis a run used, and a figure on the node's basis is not comparable with one on the job's.  **Where the two MEANS come from** *(2026-09-03)*: from the monitor's own `[UTIL-SUMMARY]`, which averages every tick, when it wrote one — and from `util.csv`, whose rows are change-gated, when it did not (a killed trial has no summary).  The record's `util_basis` field says which, so an exact figure is never mistaken for a reconstruction |
-| **ran with** | `effective` | the settled truth — the block size SIESTA chose, the ELPA build that answered |
+| **where it ran** | `machine_brief` — the monitor's `[MACHINE]` line, spelled once by the composer (`scheduler.md` R12) | *what the other numbers on this card are a measurement of.* A queue holds many machines (R0), so two cards of one sweep can name two — see **B5**. The header's own machine fact comes from the composer's `machines` census |
+| **what it used** | `metrics` — `mem_peak_gb` (with `mem_peak_from`), `cpu_mean_pct`, `gpu_sm_mean_pct`, `gpu_vram_peak_gb`, `monitored_elapsed_s`; each memory figure drawn in the composer's words, `metrics_words` (`summarize.metrics_words`, each figure through `parse.instruments.utilisation.memory_words` — the monitor's figures are binary, GiB, said in the one spelling of a size, `units.size_words` — as the Run panel says them) | the numbers a RUN script is written from: how much memory to ask for (the peak, not the request), and whether the accelerator paid for itself. **The peak is the job's own** (`model/parse.md` § 5c.1): the kernel's counter where the trial had a cgroup of its own, the largest sample otherwise. **All of these are the JOB's own** — read from its cgroup, `cpu_mean_pct` a fraction of the cores it held. The monitor log's `[UTIL-BASIS]` line says which basis a run used, and a figure on the node's basis is not comparable with one on the job's.  **Where the two MEANS come from** *(2026-09-03)*: from the monitor's own `[UTIL-SUMMARY]`, which averages every tick, when it wrote one — and from `util.csv`, whose rows are change-gated, when it did not (a killed trial has no summary).  The record's `util_basis` field says which, so an exact figure is never mistaken for a reconstruction |
+| **ran with** | `effective`, less what the card's other lines already say — a knob it was asked (`bench.result.asked_and_ran`), the node the machine line names (`wrapper_log.NODE_KEYS`) and a value the mismatch line shows asked against ran — left out by the composer | the settled truth — the block size SIESTA chose, the ELPA build that answered |
 | asked vs ran | `mismatch` | only the DISAGREEMENTS |
 
 Without the middle two the page would say *"62.6 s/iter"* with no way to see
-that the job asked for 256 GB and peaked at 71, or that the GPU sat at 28 %
+that the job asked for 256 GiB and peaked at 71, or that the GPU sat at 28 %
 while the CPU ran at 88. `mismatch` shows only
 what disagreed; `effective` is what actually happened, and a sweep over
 solvers is largely a question about those values.

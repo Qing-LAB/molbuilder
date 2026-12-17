@@ -42,13 +42,6 @@ _WRITES = re.compile(r"/api/workspace-storage/(write|prune)$")
 _VIEW_LANE, _DRAFT = "-modify-ui-draft", "-modify-draft"
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 @pytest.fixture
 def unwritable(isolated_projects_root):
     """A structure in the projects tree, and the workspace's state folder in
@@ -163,7 +156,7 @@ def _counted(page, writes, dismissed: int = 0) -> int:
 
 
 def test_failed_saves_are_one_error_row_counting_each(
-        page, flask_server, unwritable):
+        page, app_at, unwritable):
     """A failed save is said, never silent: one error row with the save
     warning's words, and a burst of failures is that one row with a ``×N``
     counter, not a stack (`notifications.md` § 1, *Dedup by id*; § 3;
@@ -174,7 +167,7 @@ def test_failed_saves_are_one_error_row_counting_each(
     the server never got; every failed save of a burst stacking its own row
     -- fifty rows for one failure (§ 1: *one row, not fifty*)."""
     xyz, _ = unwritable
-    writes = _load_failing(page, flask_server, xyz)
+    writes = _load_failing(page, app_at, xyz)
     n = _counted(page, writes)
     failed = _failed(writes["answered"])
     assert set(failed) == {500}, writes
@@ -189,7 +182,7 @@ def test_failed_saves_are_one_error_row_counting_each(
     assert f"×{n}" in rows.first.inner_text()
 
 
-def test_stack_of_two_and_individual_clearance(page, flask_server, unwritable):
+def test_stack_of_two_and_individual_clearance(page, app_at, unwritable):
     """Two messages are a stack the person clears one at a time: a row's
     × removes that row alone, *Clear all* takes every row, and the bar
     hides once it is empty (`notifications.md` § 1-§ 2).
@@ -197,7 +190,7 @@ def test_stack_of_two_and_individual_clearance(page, flask_server, unwritable):
     THE SILENT FAILURE: a × that clears the whole bar, or a new message
     replacing the one before it."""
     xyz, _ = unwritable
-    writes = _load_failing(page, flask_server, xyz)
+    writes = _load_failing(page, app_at, xyz)
     _counted(page, writes)
     # The ruler turned on is the view's to save, and that save fails too.
     _ending_with(page, _VIEW_LANE,
@@ -227,7 +220,7 @@ def test_stack_of_two_and_individual_clearance(page, flask_server, unwritable):
 
 
 def test_a_save_that_lands_lowers_the_warning_and_only_it(
-        page, flask_server, unwritable):
+        page, app_at, unwritable):
     """Saving recovered -- the warning must come down, and only it
     (`notifications.md` § 3: *a save that succeeds lowers it*, *only that
     row, the others stay*).
@@ -242,7 +235,7 @@ def test_a_save_that_lands_lowers_the_warning_and_only_it(
     with it, which is why one stands beside the warning here.
     """
     xyz, give_back = unwritable
-    writes = _load_failing(page, flask_server, xyz)
+    writes = _load_failing(page, app_at, xyz)
     _counted(page, writes)
     _ending_with(page, _VIEW_LANE,
                  page.locator("#optab-btn-transform").click)

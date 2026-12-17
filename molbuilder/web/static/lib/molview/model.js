@@ -17,13 +17,13 @@
 "use strict";
 
 import {
-    createLoad, createWriteOut, createEdits, createCellEdit,
-    structureForServer, groupByLabel, effectiveCell, customizedRow,
+    createLoad, loadAnswered, createWriteOut, createEdits, createCellEdit,
+    structureForServer, groupByLabel, effectiveCell, clone,
     resolveFilter as askServerToFilter, rowMade,
 } from "./model-jobs.js";
 import { toDisplay } from "./_atom.js";
-import { createSelectionStore, createMeasurementStore, createViewStore }
-    from "./stores.js";
+import { createSelectionStore, createMeasurementStore, createViewStore,
+         subscribable } from "./stores.js";
 import { createHistory } from "./history.js";
 
 
@@ -156,8 +156,8 @@ export function createModel(opts) {
      * beside the frame rather than inside § 6.2's Structure. */
     let sourceName = null;
 
-    const structureListeners = [];
-    const frameListeners = [];
+    const structureListeners = subscribable();
+    const frameListeners = subscribable();
     let renderer = null;
 
     /* ── The stores, assembled here and reached only through here (§ 9.3) ──
@@ -168,7 +168,9 @@ export function createModel(opts) {
      * the gate below, and nothing else in the selection store touches the truth.
      */
     const selection = createSelectionStore({
-        resolveFilter: (rule) => resolveFilter(structure, rule),
+        // The filter asks about the structure as every edit sends it -- the
+        // one read (`readData`, below), the displayed frame's.
+        resolveFilter: (rule) => askServerToFilter(readData(), rule, opts.ask),
         writeLabel:    (name, atoms, verb) => writeLabel(name, atoms, verb),
     });
     const view = createViewStore();
@@ -201,10 +203,7 @@ export function createModel(opts) {
 
     let drawnFrom = null;
     selection.subscribe((state) => {
-        const reads = JSON.stringify([
-            state.selection, state.isolate, state.showIndex, state.showForces,
-            state.showCell, state.showAxis, state.forceScale,
-        ]);
+        const reads = JSON.stringify([state.selection, selection.switches()]);
         if (reads === drawnFrom) return;
         drawnFrom = reads;
         if (renderer) renderer.switchesChanged();
@@ -217,30 +216,67 @@ export function createModel(opts) {
      * by § 11.2's one rule: state is the truth, and what you are looking at is
      * not. So the structure, its frames and the selection go in; the camera, the
      * displayed frame, the switches and the drawing settings do not.
+     *
+     * A STATE IS A CROSSING LIKE ANY OTHER (§ 11.2): the structure is kept as
+     * it leaves for every door -- the one package an edit sends, every frame
+     * (`readData`) -- and comes back as a structure opened does, the server's
+     * one reader answering it (`loadAnswered`).  So what a structure holds is
+     * never frozen in a state in this module's own shape, and what the server
+     * owns about it (the labels it offers, its contact table, its box's
+     * fields) is the server's answer of today, not a copy kept from the day
+     * the state was written.
      */
     const history = createHistory({
         recordState: () => ({
-            structure:   copy(structure),
-            coordinates: copy({ frames, forcesPerFrame, rowsPerFrame }),
-            selection:   selection.get(),
+            structure: readData(0, frames && frames.length ? frames.length - 1
+                                                           : 0),
+            selection: selection.get(),
         }),
-        restoreState: (state) => {
-            if (!state) return;
+        /* PUT BACK UNLESS NO LONGER WANTED: `stillWanted` is the history's
+         * own answer, asked once the server has answered -- a structure
+         * opened meanwhile is the more authoritative statement (§ 11.2).
+         * Resolves false when nothing was put back: the server could not be
+         * reached or would not read the state, which a reader of a state
+         * takes as "nothing to put back" (workspace.md § 5). */
+        restoreState: async (state, stillWanted) => {
+            if (!state) return false;
+            let loaded = null;
+            // THE EMPTY VIEWER (`clear()`'s point) holds no structure, and
+            // goes back without a word to the server.
+            if (state.structure != null) {
+                try {
+                    // A STRUCTURE PUT BACK, answered whole -- the load door's
+                    // own form for it (`web-api.md`, `/api/build/load`).
+                    loaded = await loadAnswered(opts.ask,
+                                                { structure: state.structure });
+                } catch (_) {
+                    return false;
+                }
+            }
+            if (stillWanted && !stillWanted()) return false;
+            // THE ANSWER INSTALLED WHOLE, as an install does: what the read
+            // said about the structure (§ 6.8) with it.
             settle(() => {
-                structure = state.structure;
-                holdCoordinates(state.coordinates);
-            }, { resetFrame: true });
+                structure = loaded ? loaded.structure : null;
+                holdCoordinates(loaded ? loaded.coordinates : null);
+            }, {
+                resetFrame: true,
+                notices: (loaded && loaded.notices && loaded.notices.length)
+                    ? loaded.notices : null,
+            });
             // A restored structure IS a held structure: adoption re-enters
-            // HOLDING exactly as an install does (§ 11.2a's state machine).
-            // Left EMPTY, a restored session refused addFrames/setForces
-            // ("nothing loaded -- there is no atom identity") and the
-            // read-only replace-guard misread the viewer as empty.
-            if (structure) unit = HOLDING;
+            // HOLDING exactly as an install does (§ 11.2a's state machine),
+            // and the empty one is EMPTY, as `clear()` leaves it.  Left EMPTY,
+            // a restored session refused addFrames/setForces ("nothing loaded
+            // -- there is no atom identity") and the read-only replace-guard
+            // misread the viewer as empty.
+            unit = structure ? HOLDING : EMPTY;
             // It opens at the first frame, fitted, with the switches off and the
             // drawing back at its defaults — because none of that was ever part
             // of what you were working on (§ 11.2).
             selection.adopt(state.selection || []);
             view.reset();
+            return true;
         },
         /* THE WORKSPACE'S FRONT DOOR, handed in at mount, and the viewer's own
          * name as the tag it saves under (workspace.md § 4, § 5).
@@ -355,17 +391,9 @@ export function createModel(opts) {
         if (frameMoved) announceFrame();
     }
 
-    function announceStructure() {
-        for (const fn of structureListeners.slice()) {
-            try { fn(); } catch (_) {}
-        }
-    }
+    function announceStructure() { structureListeners.fire(); }
 
-    function announceFrame() {
-        for (const fn of frameListeners.slice()) {
-            try { fn(frameIndex); } catch (_) {}
-        }
-    }
+    function announceFrame() { frameListeners.fire(frameIndex); }
 
     /* ── The read-only gate (§ 9.4) ────────────────────────────────────────
      *
@@ -417,15 +445,6 @@ export function createModel(opts) {
         };
     }
     const loadedSinceSent = () => loads !== loadsWhenSent;
-
-    // Deep enough that changing what you were given can never change the viewer
-    // (§ 9.3). Structures are plain data, so this is the whole of it.
-    const copy = (v) => (v == null ? v : JSON.parse(JSON.stringify(v)));
-
-    // The selection store's two doors back into the truth.
-    function resolveFilter(current, rule) {
-        return askServerToFilter(current, rule, opts.ask);
-    }
 
     /**
      * Write a label onto a set of atoms (§ 9.5).
@@ -817,7 +836,7 @@ export function createModel(opts) {
              * § 6.2 lists -- as `structureFromServer` shaped it, listed
              * nowhere here, so a field it carries is never dropped on a read
              * -- and the coordinates beside it. */
-            return copy(Object.assign({}, structure, {
+            return clone(Object.assign({}, structure, {
                 customized:     structure.customized || [],
                 frames:         frames,
                 forcesPerFrame: forcesPerFrame,
@@ -830,7 +849,7 @@ export function createModel(opts) {
         // cut may disappear; it must never grow into a rival (§ 9.3).
         getElements()   { return structure ? structure.elements.slice() : null; },
         getCoordinates() {
-            return frames ? copy({ frames, forcesPerFrame }) : null;
+            return frames ? clone({ frames, forcesPerFrame }) : null;
         },
         getAtoms() {
             if (!structure) return null;
@@ -863,11 +882,20 @@ export function createModel(opts) {
             return structure ? groupByLabel(structure.annotations) : null;
         },
 
-        /* The labels a calculation kind reads, as the structure's answer
-         * served them (§ 6.2 `labelsOffered`) -- a narrow cut, read for
-         * every chip, so the whole structure is never copied to find one. */
+        /* The labels the structure's answer served (§ 6.2 `labelsOffered`):
+         * the calculation kind's, then the ones that hold atoms -- a narrow
+         * cut, read for every chip, so the whole structure is never copied
+         * to find one. */
         getLabelsOffered() {
-            return structure ? copy(structure.labelsOffered || []) : [];
+            return structure ? clone(structure.labelsOffered || []) : [];
+        },
+
+        /* The measured contact distances, as the structure's answer served
+         * them (§ 6.2 `contactDistances`) -- a narrow cut, read at every
+         * two-atom measurement, so the whole structure is never copied to
+         * find one. */
+        getContactDistances() {
+            return structure ? clone(structure.contactDistances || []) : [];
         },
 
         /* The `info` doors (molview.md § 8.4a, structure-info-plan.md):
@@ -890,9 +918,7 @@ export function createModel(opts) {
                 try { JSON.parse(JSON.stringify({ v: value })); }
                 catch (_) { return false; }
                 structure.info = structure.info || {};
-                structure.info[key] =
-                    JSON.parse(JSON.stringify(value === undefined
-                                              ? null : value));
+                structure.info[key] = clone(value);
                 announceStructure();
                 return true;
             },
@@ -907,8 +933,7 @@ export function createModel(opts) {
             },
             get() {
                 // A copy, like every read here (§ 9.3).
-                return structure && structure.info
-                    ? JSON.parse(JSON.stringify(structure.info)) : {};
+                return structure && structure.info ? clone(structure.info) : {};
             },
             /* THE PERSON'S DOORS (§ 8.4a; user, 2026-10-03: "we need to
              * allow user to edit it too").  GATED: refused on a read-only
@@ -926,9 +951,7 @@ export function createModel(opts) {
             edit: changes(function (key, value) {
                 if (!structure || typeof key !== "string" || !key) return false;
                 let v;
-                try { v = JSON.parse(JSON.stringify({ v: value === undefined
-                                                         ? null : value })).v; }
-                catch (_) { return false; }
+                try { v = clone(value); } catch (_) { return false; }
                 const had = structure.info && key in structure.info
                     ? JSON.stringify(structure.info[key]) : undefined;
                 if (had !== undefined && had === JSON.stringify(v)) return true;
@@ -960,11 +983,13 @@ export function createModel(opts) {
          * A ROW IS THE STRUCTURE -- it says what the structure is for a
          * task -- so the writers are GATED like every edit (a read-only
          * viewer answers `false`) and RECORDED on the history, and they are
-         * the model's only writers of either list.  A row that does not fit
-         * is refused with its reason (a thrown Error), which the Metadata
-         * page says.  `made` asks the server how a row a person makes is
-         * written -- its unit said in one place, or refused (`rowMade`); it
-         * changes nothing, and the Info page's Apply sets what it answers. */
+         * the model's only writers of either list.  `made` asks the server
+         * to write a row a person makes into the structure on screen
+         * (`rowMade`): every rule of a named value is the server's
+         * (`model/structure.md` § 2.2d) -- its form, its unit said in one
+         * place, a name the structure's or a frame's, never both -- and is
+         * asked there, before anything is set; it changes nothing, and the
+         * Info page's Apply sets the row it answers. */
         customized: (function () {
             function frameAt(frame) {
                 if (frame == null) return null;
@@ -975,32 +1000,32 @@ export function createModel(opts) {
                 }
                 return frame;
             }
-            const namesOf = (rows) => new Set((rows || []).map((r) => r.name));
             return {
                 made(name, value, given) {
                     const o = given || {};
-                    return rowMade(opts.ask, name, value, o.unit, o.note);
+                    const f = frameAt(o.frame);
+                    // THE STRUCTURE ON SCREEN, the frame the row is for as
+                    // its frame 0 -- the read every edit sends.
+                    return rowMade(opts.ask,
+                                   f == null ? readData() : readData(f, f),
+                                   name, value, o.unit, o.note,
+                                   f == null ? null : 0);
                 },
                 list(frame) {
                     if (!structure) return [];
                     const f = frameAt(frame);
-                    return copy(f == null ? (structure.customized || [])
+                    return clone(f == null ? (structure.customized || [])
                                           : ((rowsPerFrame && rowsPerFrame[f]) || []));
                 },
                 set: changes(function (name, value, opts) {
                     if (!structure) return false;
                     const o = opts || {};
                     const f = frameAt(o.frame);
-                    const row = customizedRow(name, value, o.unit, o.note);
-                    // A name is the structure's or the frames', never both.
-                    const elsewhere = f == null
-                        ? (rowsPerFrame || []).some((rows) => namesOf(rows).has(name))
-                        : namesOf(structure.customized).has(name);
-                    if (elsewhere) {
-                        throw new Error("“" + name + "” is already a row of "
-                            + (f == null ? "a frame" : "the structure")
-                            + "; a name is one or the other.");
-                    }
+                    // The row as `made` answered it: a unit and a note kept
+                    // only when they say something.
+                    const row = { name: name, value: value };
+                    if (o.unit) row.unit = o.unit;
+                    if (o.note) row.note = o.note;
                     let rows;
                     if (f == null) {
                         structure.customized = structure.customized || [];
@@ -1059,11 +1084,11 @@ export function createModel(opts) {
              * drawing asks it too (§ 5.2).
              *
              * COPIED, like every other read (§ 9.3). */
-            return copy(effectiveCell(structure && structure.periodicity));
+            return clone(effectiveCell(structure && structure.periodicity));
         },
         // The RAW values — what the structure actually says, `null` where it says
         // nothing (§ 9.3: "the raw 3×3 or null").
-        getUnitCell()       { return copy(structure && structure.periodicity && structure.periodicity.cell) || null; },
+        getUnitCell()       { return clone(structure && structure.periodicity && structure.periodicity.cell) || null; },
         // The STATED origin -- the corner the person set, or an engine's own
         // -- or null for Automatic: the structure states an offset, and the
         // server's `box_corner` is where that puts the box (§ 6.0).  Read,
@@ -1071,10 +1096,10 @@ export function createModel(opts) {
         getUnitCellOrigin() {
             const per = structure && structure.periodicity;
             return (per && per.engine_offset != null)
-                ? (copy(per.box_corner) || null) : null;
+                ? (clone(per.box_corner) || null) : null;
         },
-        getAxisKind()       { return copy(structure && structure.periodicity && structure.periodicity.axis_kind) || null; },
-        getVacuum()         { return copy(structure && structure.periodicity && structure.periodicity.vacuum) || null; },
+        getAxisKind()       { return clone(structure && structure.periodicity && structure.periodicity.axis_kind) || null; },
+        getVacuum()         { return clone(structure && structure.periodicity && structure.periodicity.vacuum) || null; },
 
         /* ══ Get one frame's coordinates ═════════════════════════════════
          *
@@ -1121,13 +1146,7 @@ export function createModel(opts) {
             // "did it change?" check.
             announceFrame();
         },
-        onFrameChange(fn) {
-            frameListeners.push(fn);
-            return () => {
-                const at = frameListeners.indexOf(fn);
-                if (at >= 0) frameListeners.splice(at, 1);
-            };
-        },
+        onFrameChange(fn) { return frameListeners.add(fn); },
 
         /* ══ Get the structure out as data ═══════════════════════════════
          *
@@ -1138,13 +1157,7 @@ export function createModel(opts) {
         exportFile: exportFile,
 
         /* ══ Hear that the structure changed ═════════════════════════════ */
-        subscribe(fn) {
-            structureListeners.push(fn);
-            return () => {
-                const at = structureListeners.indexOf(fn);
-                if (at >= 0) structureListeners.splice(at, 1);
-            };
-        },
+        subscribe(fn) { return structureListeners.add(fn); },
 
         /* ══ The doors that change the master copy (§ 9.4) ════════════════
          *

@@ -2848,7 +2848,7 @@ size — the stretch Sol's device job 66108241 spent its hours in on
 same voltage, that the leads' functions are reused (§ 2a.11); then the rows
 speak: a first point's periodic SCF (*periodic SCF iteration 3*), the charge
 distribution at the switch where a point starting from a `.TSDE` goes at
-once, then *negf SCF iteration N*. The monitor's status line says the same
+once, then *NEGF SCF iteration N*. The monitor's status line says the same
 words, from the same reading (`parse/engines/transiesta.py`).
 
 **In the user order** ([`model/overview.md`](?doc=model/overview.md) § 2.2a,
@@ -5272,7 +5272,7 @@ marked **[new]**.
         │       → ParameterSet, with provenance; the cited values are
         │       already in the template, written at describe
         │
-        ├─ spec_for(struct, cfg, names=…, calculation="transport")  [new arm]
+        ├─ spec_for(struct, config, names=…, calculation="transport")  [new arm]
         │       → DeckSpec(layout=<one of the four tables>)
         │
         ├─ prepare_deck(spec, struct, cfg, path)
@@ -5300,7 +5300,7 @@ Each line is falsifiable, and ordered by § 3.2's floors.
 
 **Floor 3 — render the text of every file.**
 
-1. **Transport renders through `spec_for(struct, cfg, names=…,
+1. **Transport renders through `spec_for(struct, config, names=…,
    calculation="transport")` → `DeckSpec(layout=…)` → `prepare_deck`**, the
    path `siesta/input` takes. The NEGF electrode block is
    `transiesta.emit_electrode_declarations`, one `Block`, because an
@@ -6075,7 +6075,7 @@ list must be hand-swept on every deletion.
 | Composition | `transport/compose.py` | citation — a run read through the run door (`runs.openable`, `runs.steps_of`), or a pair's frames — → categorical sort → electrode extraction, which IS the lead check (frozen, unmoved, evenly spaced — `wizard.extract_electrode_model`, each said as a warning and kept in the record's `warnings`); the travelling record (`junction.xyz` + sidecars, and a cited run's `junction.cited.fdf`) |
 | Electrode extraction | `transport/wizard.py` (`ElectrodeModel`, `extract_electrode_model`) | **derives** a bulk lead from the labeled device — it ASKS `transiesta._find_electrode_regions` for the partition and `cell.detect_layers` / `cell.bulk_z_period` for the z-period (§ 7.1) rather than re-deriving either. `as_structure()` hands `prep` a `Structure`, so the lead renders through the same seam as every other rung |
 | Stages | `transport/stages.py` | the five-rung ladder, its DAG (`stage_inputs` — which stage consumes which concluded stage before it, § 1), the per-rung bags (`stages_for_transport`), the bias points and the containers each rung runs in; it renders no deck (`transport/deck.py` answers the shapes) |
-| Deck | `transport/deck.py` | the NEGF arm of `spec_for` — **the one writer of all five rung texts**, reached as `siesta.input.spec_for(struct, cfg, calculation="transport")` → `DeckSpec` → `prepare_deck`. It reuses `transiesta._emit_geometry` and `emit_electrode_declarations` as its emission library |
+| Deck | `transport/deck.py` | the NEGF arm of `spec_for` — **the one writer of all five rung texts**, reached as `siesta.input.spec_for(struct, config, calculation="transport")` → `DeckSpec` → `prepare_deck`. It reuses `transiesta._emit_geometry` and `emit_electrode_declarations` as its emission library |
 | Kind gate | `validation/transport.py` (`validate_transport_kind`, the kind table's `validator`) | the invariants that must fire on **every** transport prep, keyed on `task.calculation`: I12 (no vacuum where the crystal continues, measured from the lead — § 6.1c); on every rung, TranSIESTA's stop on more than two spin components; on the device, which reads them, the pole energy's 20-pole floor, the temperature's 10 K floor and the bias window's 2.5 kT reach (§ 6.1c) — each of TranSIESTA's stops said as information; on the transmission, its window against the bias window (P2, § 2a.10). § 5 names which holder holds which; the k-point sampling (I7–I9) is the mesh's, [`siesta.md`](?doc=engines/siesta.md) § 6.1 |
 | k-point mesh | `kmesh.py` | every rung's sampling — the shared transverse pair, the open axis's one point, a lead's `electrode_kz`, the transmission's `tbt_k_grid`, the offset on every rung — decided once and read by the writer, the settings gate and the record ([`siesta.md`](?doc=engines/siesta.md) § 6.1) |
 | Record | `transport/record.py` | TBtrans output → `<label>.transport.json` (`summarize task`); a point whose transmission has not run yet reads as **pending**, one its ended walk never started as **not run** — never as a failure |
@@ -6816,7 +6816,7 @@ A defensible starting point (**all values to be convergence-tested**):
 | XC | GGA-PBE | identical across every rung (I1) |
 | Pseudos | PseudoDojo PBE (Au/C/S/H), validated | `molbuilder pseudo check` gate ([vanSetten2018]) |
 | Basis | **DZP everywhere** | DZP = double-ζ + polarization (SIESTA PAO tier); drop to the smaller SZP for bulk-Au only after a $T(E)$ check |
-| `MeshCutoff` | 400 Ry (converge 300→500) | Au is **semicore** (5s5p5d valence — a shallow d shell) → needs a fine grid. The config default is **300** (`SiestaConfig.mesh_cutoff`), and a transport rung takes the cited relaxation's own value (`transport/citation_defaults.py`); 400 is set in the calculation's template, where it applies to every rung (§ 2a.7) |
+| `MeshCutoff` | 400 Ry (converge 300→500) | Au is **semicore** (5s5p5d valence — a shallow d shell) → needs a fine grid. The catalogue's default is **300** (`mesh_cutoff`, `template.default_of`), and a transport rung takes the cited relaxation's own value (`transport/citation_defaults.py`); 400 is set in the calculation's template, where it applies to every rung (§ 2a.7) |
 | `PAO.EnergyShift` | 0.01 Ry | sets orbital range → electrode thickness |
 | Shared k-point grid (x, y) | converge 2×2 → 4×4 → 6×6 | identical in device and electrode (I7) |
 | Device `kz` | **1** | open boundary (I8) |

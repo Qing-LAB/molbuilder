@@ -9,7 +9,7 @@ integrated/merged with existing e2e tests so one run of e2e would produce all
 information"*).
 
 Each run is made down the road -- `molbuilder describe`, `prep`,
-`launch` -- with the real SIESTA (`_road.live_siesta`), writes down what
+`launch` -- with the real SIESTA (`support.real_engine.live_siesta`), writes down what
 every command it typed answered, and leaves the process environment as it
 found it before any test reads the run: a later test in the same worker
 meets the suite's tripwire, never an engine.  A test reads the run's files
@@ -99,6 +99,7 @@ from pathlib import Path
 from typing import Dict, Optional
 
 import pytest
+from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
 from support.road import (TYPED, all_written, described, molbuilder,
                           structure_saved, until)
 
@@ -236,8 +237,8 @@ def on_the_road(tmp_path_factory, name: str, *, engine: str = "siesta"):
 def road_at(where: Path, tmp_path_factory, *, engine: str = "siesta"):
     """The projects tree under ``where`` -- a new one, or the one a run was
     made in, for a command typed on a copy of it -- the one door pointed at
-    it, and the real ``engine`` on the road (`_road.live_siesta`,
-    `_road.live_pyscf`); the process environment as it was, after.
+    it, and the real ``engine`` on the road (`support.real_engine.live_siesta`,
+    `support.real_engine.live_pyscf`); the process environment as it was, after.
 
     CALLED FROM A MODULE'S OR THE SESSION'S FIXTURE, declared to make a real
     run (:func:`makes_a_real_run`), never from a test's body: a run made
@@ -245,7 +246,7 @@ def road_at(where: Path, tmp_path_factory, *, engine: str = "siesta"):
     tests and its needs are stated nowhere (`testing.md` § 3, § 6.1a)."""
     from _pytest.monkeypatch import MonkeyPatch
 
-    from _road import live_pyscf, live_siesta
+    from support.real_engine import live_pyscf, live_siesta
     from conftest import point_the_one_door_at
     mp = MonkeyPatch()
     try:
@@ -271,6 +272,22 @@ def taken(run: RealRun, step: str, *words) -> Said:
     """:func:`typed`, and it must succeed."""
     said = typed(run, step, *words)
     assert said.exit_code == 0, f"{step}: {said.output}"
+    return said
+
+
+def prepped(run: RealRun, step: str, *groups, stages=(), more=(),
+            target: str = "this", at_once: bool = False,
+            taken: bool = True) -> Said:
+    """The road's prep step (`support.road.prep_groups`) of ``run``'s
+    calculation -- each of ``groups`` (``at_once``, in one prep), or the
+    groups ``stages`` are in, for this machine or ``target``, the words
+    ``more`` after -- written down under ``step`` as :func:`typed` writes a
+    command down; ``taken`` (the default), it must succeed."""
+    from support.road import prep_groups
+    r = prep_groups(run.bundle, *groups, stages=stages, more=more,
+                    target=target, at_once=at_once, taken=taken)
+    said = Said(r.exit_code, r.output)
+    run.said[step] = said
     return said
 
 
@@ -391,9 +408,10 @@ def script_dry_runs(run: RealRun, prepared: Path, scratch: Path,
     The rank and thread counts the shell may carry are scrubbed, so what
     resolves is the script's own chain; ``given`` is what the job is given
     there -- its GPUs, as a scheduler gives them (``CUDA_VISIBLE_DEVICES``)."""
+    from molbuilder.runfiles import ROLE_RUN_SCRIPT, find_by_role
     there = scratch / prepared.name
     shutil.copytree(prepared, there)
-    script = next(there.glob("*.run.sh"))
+    script = find_by_role(there, ROLE_RUN_SCRIPT)[0]
     for step, extra in ((f"script dry run{step_suffix}", ()),
                         (f"script dry run -np 2{step_suffix}", ("-np", "2"))):
         done = subprocess.run(["bash", str(script), "--dry-run", *extra],
@@ -402,25 +420,32 @@ def script_dry_runs(run: RealRun, prepared: Path, scratch: Path,
         run.said[step] = Said(done.returncode, done.stdout + done.stderr)
 
 
-#: What a shell may carry into a run: the counts a person sets, which the run
-#: script's chains read; what a scheduler tells a job in molbuilder's names,
-#: which they read too; in SLURM's own names (`scheduler.md` § 6a), which a
-#: header maps; and the GPUs a job is given -- so none reaches a dry run but
-#: what a step sets.
-_CARRIED = ("OMP_NUM_THREADS", "MB_NP", "MOLBUILDER_USE_MPS", "MB_JOB_ID",
-            "MB_NTASKS", "MB_CPUS_PER_TASK", "MB_CPUS_ON_NODE", "MB_JOB_GPUS",
-            "MB_JOB_NODELIST", "SLURM_JOB_ID", "SLURM_NTASKS",
-            "SLURM_CPUS_PER_TASK", "SLURM_CPUS_ON_NODE", "SLURM_JOB_GPUS",
-            "SLURM_JOB_NODELIST", "CUDA_VISIBLE_DEVICES")
+#: What a person's shell may carry into a run of their own: the counts the
+#: run script's chains read, and the GPUs a job is given.
+_THE_PERSONS = ("OMP_NUM_THREADS", "MB_NP", "MOLBUILDER_USE_MPS",
+                "CUDA_VISIBLE_DEVICES")
+
+
+def _carried() -> tuple:
+    """What a shell may carry into a run: the person's own
+    (:data:`_THE_PERSONS`), and what a scheduler tells a job -- in
+    molbuilder's names, which the chains read too
+    (`scheduler.kinds.JOB_VARIABLES`), and in each kind's own, which a header
+    maps (its ``job`` block, `scheduler.md` § 6a) -- so none reaches a dry
+    run but what a step sets."""
+    from molbuilder.scheduler.kinds import JOB_VARIABLES, kind, names
+    return (*_THE_PERSONS, *JOB_VARIABLES,
+            *(v for k in names() for v in kind(k).job.values()))
 
 
 def _scrubbed(**more) -> Dict[str, str]:
-    """This process's environment without what :data:`_CARRIED` names and
+    """This process's environment without what :func:`_carried` names and
     without a launch's claim -- a dry run is a person's, and starts nothing,
     so it needs none (`job-contracts.md` § 2.6) -- and ``more``."""
     from molbuilder.scheduler.kinds import LAUNCH_CLAIM_VAR
-    return {**{k: v for k, v in os.environ.items()
-               if k not in (*_CARRIED, LAUNCH_CLAIM_VAR)}, **more}
+    gone = (*_carried(), LAUNCH_CLAIM_VAR)
+    return {**{k: v for k, v in os.environ.items() if k not in gone},
+            **more}
 
 
 def _header_under_a_slurm_grant(run: RealRun, tree: Path,
@@ -433,34 +458,30 @@ def _header_under_a_slurm_grant(run: RealRun, tree: Path,
     run script activates here.  Said under ``header dry run under a SLURM
     grant of 2 ranks``; the named record is taken away after, so no later
     prep is asked which machine it means."""
-    import dataclasses
-    from molbuilder.config_dir import ensure_private_dir
-    from molbuilder.scheduler import (Domain, environments_dir,
-                                      machine_scope_path,
-                                      named_environment_path,
-                                      read_environment, write_environment)
+    from conftest import write_machine_record
+    from molbuilder.scheduler import (Domain, machine_scope_path,
+                                      read_environment)
     from support.machines import SLURM
-    sol = named_environment_path("sol")
-    ensure_private_dir(environments_dir())
-    write_environment(dataclasses.replace(
-        read_environment(machine_scope_path()), scheduler=SLURM,
+    sol = write_machine_record(
+        name="sol", scheduler=SLURM,
+        env_init=read_environment(machine_scope_path()).env_init,
         domains=[Domain.from_row({
             "name": "cpu", "partition": "cpu", "qos": "public",
             "max_time": "1-00:00:00", "max_cores": 64,
-            "node_types": [{"cores": 64, "nodes": 1}]})]), sol)
+            "node_types": [{"cores": 64, "nodes": 1}]})])
     try:
         bundle = h2_optimization(
             tree, "P/optimization/H2-on-sol",
             execution={"mpi_np": 1, "omp_threads": 1},
             allocation={"domain": "cpu", "time": "01:00:00", "mem": "1G"})
         on_sol = RealRun(tree=tree, bundle=bundle)
-        taken(on_sol, "prep coarse for sol", "prep", "task", "--group",
-              "1", "--target", "sol")
+        prepped(on_sol, "prep coarse for sol", 1, target="sol")
     finally:
         sol.unlink()
+    from molbuilder.runfiles import ROLE_HEADER, find_by_role
     there = scratch / "on-sol"
     shutil.copytree(on_sol.attempt("coarse"), there)
-    header = next(there.glob("*.sbatch"))
+    header = find_by_role(there, ROLE_HEADER)[0]
     done = subprocess.run(["bash", header.name, "--dry-run"],
                           cwd=there, capture_output=True, text=True,
                           timeout=120, env=_scrubbed(SLURM_NTASKS="2"))
@@ -486,7 +507,7 @@ def _relaxed_pair(tmp_path_factory, name: str, structure, **settings) -> RealRun
     from conftest import write_pseudos
     from molbuilder.runs import run_of
     from molbuilder.task import of as task_of
-    from support.road import group_words, road_structure, set_by_the_person
+    from support.road import road_structure, set_by_the_person
     with on_the_road(tmp_path_factory, name) as tree:
         s = road_structure(structure)
         from support.road import library_of
@@ -498,8 +519,7 @@ def _relaxed_pair(tmp_path_factory, name: str, structure, **settings) -> RealRun
         set_by_the_person(bundle, {**QUICK, **settings})
         run = RealRun(tree=tree, bundle=bundle)
         stage = task_of(bundle).stages[0].name
-        taken(run, "prep", "prep", "task", *group_words(bundle, stage),
-              "--target", "this")
+        prepped(run, "prep", stages=(stage,))
         taken(run, "launch", "launch", "task", "--stage", stage, "--mode",
               "direct", "--foreground", "--yes")
         run.pair = tree / "P" / "structure" / "relaxed.xyz"
@@ -542,7 +562,7 @@ def held_water_pyscf(tmp_path_factory) -> RealRun:
     water = {"elements": ["O", "H", "H"],
              "positions": [[5.0, 5.0, 5.0], [5.83, 5.64, 5.0],
                            [4.17, 5.64, 5.0]],
-             "regions": {"frozen_atoms": [0]},
+             "regions": {FROZEN_LABEL: [0]},
              "cell": [10.0, 10.0, 10.0]}
     with on_the_road(tmp_path_factory, "held-water", engine="pyscf") as tree:
         bundle = described(tree, "P/optimization/W",
@@ -551,12 +571,10 @@ def held_water_pyscf(tmp_path_factory) -> RealRun:
                            stage_strategy="publishable",
                            execution={"threads": 1})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep coarse", 1)
         taken(run, "launch coarse", "launch", "task", "--stage", "coarse",
               "--mode", "direct", "--foreground", "--yes")
-        taken(run, "prep medium", "prep", "task", "--group", "2",
-              "--target", "this")
+        prepped(run, "prep medium", 2)
     return run
 
 
@@ -578,8 +596,7 @@ def layered(tmp_path_factory) -> RealRun:
         bundle = h2_optimization(tree, "P/optimization/H2",
                                  execution={"mpi_np": 1, "omp_threads": 1})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep coarse", 1)
         script_dry_runs(run, run.attempt("coarse"),
                          tmp_path_factory.mktemp("dry-run"))
         _header_under_a_slurm_grant(run, tree,
@@ -596,8 +613,7 @@ def layered(tmp_path_factory) -> RealRun:
         _answered(run, "launch coarse again cold", "f", "launch", "task",
                   "--stage", "coarse", "--mode", "direct", "--cold")
         run.relaunched = all_written(bundle)
-        taken(run, "prep medium", "prep", "task", "--group", "2",
-              "--target", "this")
+        prepped(run, "prep medium", 2)
         # A RUN HERE, LEFT IN THE BACKGROUND -- a launch's default
         # (`job-system.md` § 6.0) -- and waited for.
         taken(run, "launch naming no stage", "launch", "task", "--mode",
@@ -628,8 +644,7 @@ def one_group(tmp_path_factory) -> RealRun:
             bundle, {"medium": {"restart": "clean"}}), request)
         assert saved.status_code == 200, saved.get_json()
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep group 1", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep group 1", 1)
         taken(run, "launch group 1", "launch", "task", "--group", "1",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -658,14 +673,12 @@ def stopped(tmp_path_factory) -> RealRun:
                                  execution={"mpi_np": 1, "omp_threads": 1})
         set_by_the_person(bundle, CANNOT_CONVERGE)
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task",
-              *group_words(bundle, "coarse"), "--target", "this")
+        prepped(run, "prep coarse", stages=("coarse",))
         # THE RUN FAILS -- that is its point -- and the launch says so.
         typed(run, "launch coarse", "launch", "task", "--stage", "coarse",
               "--mode", "direct", "--foreground", "--yes")
         medium = group_words(bundle, "medium")
-        taken(run, "prep medium", "prep", "task", *medium,
-              "--target", "this")
+        prepped(run, "prep medium", stages=("medium",))
         typed(run, "launch medium", "launch", "task", *medium,
               "--mode", "direct", "--dry-run")
         taken(run, "status", "status")
@@ -683,7 +696,7 @@ def gpu(tmp_path_factory) -> RealRun:
     with on_the_road(tmp_path_factory, "gpu") as tree:
         from conftest import write_machine_record
         from molbuilder.scheduler import Topology
-        from _road import conda_hook
+        from support.real_engine import conda_hook
         write_machine_record(
             topology=Topology(sockets=2, cores_per_socket=8, gpus_per_node=1),
             env_init={"activation": "conda activate",
@@ -691,8 +704,7 @@ def gpu(tmp_path_factory) -> RealRun:
         bundle = h2_optimization(tree, "P/optimization/H2gpu", execution={
             "mpi_np": 1, "omp_threads": 1, "use_gpu": True, "gpu_count": 1})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep coarse", 1)
         script_dry_runs(run, run.attempt("coarse"),
                          tmp_path_factory.mktemp("gpu-dry-run"),
                          CUDA_VISIBLE_DEVICES="0")
@@ -750,7 +762,7 @@ CO2_OPTICAL = {"compute_raman": True, "raman_modes": "range",
 #: THE ROAD'S CO2 HELD TWICE (`engines/vibration.md` § 2.3a): its carbon
 #: `frozen_atoms`, as the road's, and its second oxygen `frozen_for_spectrum`
 #: -- one structure labelled once, one free atom for the spectrum.
-CO2_HELD_TWICE = {"frozen_atoms": [2], "frozen_for_spectrum": [1]}
+CO2_HELD_TWICE = {FROZEN_LABEL: [2], FROZEN_FOR_SPECTRUM_LABEL: [1]}
 
 
 def co2_vibration(tree: Path, where: str = "P/spectrum/CO2", *,
@@ -832,8 +844,7 @@ def vibration(tmp_path_factory, *, order: Optional[str] = None,
     (§ 5.12, item 4); ``name``, the road's."""
     with on_the_road(tmp_path_factory, name) as tree:
         run = RealRun(tree=tree, bundle=co2_vibration(tree, optical=True))
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         if order is not None:
             from molbuilder.jobset.naming import stage_home
             from molbuilder.task import of as task_of
@@ -859,8 +870,7 @@ def co2_held_twice(tmp_path_factory) -> RealRun:
     with on_the_road(tmp_path_factory, "held-twice") as tree:
         run = RealRun(tree=tree, bundle=co2_vibration(
             tree, regions=CO2_HELD_TWICE))
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     status = stage_status(run.bundle, "freq")
@@ -889,13 +899,13 @@ def swept(run: RealRun, overrides: Optional[dict] = None) -> RealRun:
     four modes, the held-first numbering -- and the relaxation the second
     stage takes over, which a structure stated relaxed never makes."""
     import json
+    from molbuilder.runfiles import ROLE_FC_SWEEP, compose
     from molbuilder.task import of as task_of
-    from support.road import group_words, ladder_edited
-    record = run.bundle / f"{task_of(run.bundle).label}.fc-sweep.json"
+    from support.road import ladder_edited
+    record = run.bundle / compose(task_of(run.bundle).label, ROLE_FC_SWEEP)
     assert ladder_edited({"added": [{"name": "freq_half", "overrides": {
         "fc_displacement": 0.02, **(overrides or {})}}]}, run.bundle)
-    taken(run, "prep freq_half", "prep", "task",
-          *group_words(run.bundle, "freq_half"), "--target", "this")
+    prepped(run, "prep freq_half", stages=("freq_half",))
     taken(run, "summarize early", "summarize", "task")
     run.sweep["early"] = json.loads(record.read_text())
     taken(run, "launch freq_half", "launch", "task", "--stage", "freq_half",
@@ -924,8 +934,7 @@ def sweep(tmp_path_factory) -> RealRun:
             **{k: QUICK[k] for k in ("mesh_cutoff", "basis_size",
                                      "pao_energy_shift", "max_scf_iter")}})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
         swept(run)
@@ -956,8 +965,7 @@ def periodic_vibration(tmp_path_factory) -> RealRun:
             **{k: QUICK[k] for k in ("mesh_cutoff", "basis_size",
                                      "pao_energy_shift", "max_scf_iter")}})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -1017,8 +1025,7 @@ def pyscf(tmp_path_factory, label: str = "H2", **settings) -> RealRun:
         if settings:
             set_by_the_person(bundle, settings)
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep coarse", 1)
         taken(run, "launch coarse", "launch", "task", "--stage", "coarse",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -1041,8 +1048,7 @@ def water_vibration(tmp_path_factory, name: str, *, structure=None,
         if settings:
             set_by_the_person(bundle, settings)
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         with _result_kept_as_it_grows(run, tmp_path_factory, "freq"):
             taken(run, "launch freq", "launch", "task", "--stage", "freq",
                   "--mode", "direct", "--foreground", "--yes")
@@ -1080,7 +1086,7 @@ def water_held(tmp_path_factory) -> RealRun:
     (`engines/vibration.md` § 4.6, § 4.9)."""
     from support.road import WATER
     return water_vibration(tmp_path_factory, "held", structure={
-        **WATER, "regions": {"frozen_atoms": [0]}})
+        **WATER, "regions": {FROZEN_LABEL: [0]}})
 
 
 def water_probed(tmp_path_factory) -> RealRun:

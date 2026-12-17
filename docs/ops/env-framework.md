@@ -374,12 +374,16 @@ in one file both read**:
 ```
 molbuilder/envs/host-env.txt           one entry per line; `#` is a comment
     python 3.12                        the python EVERY env is built on
+    channel conda-forge                a channel the host env is solved from
     conda numpy                        a conda package, one spec
     pip PeptideBuilder <reason>        a pip package, optional, with why
 
 scripts/install-env.sh     ── reads it ──►  creates the host env (`bootstrap`)
-molbuilder/envs/recipes.py ── reads it ──►  `_HOST`'s packages; every recipe's python
+molbuilder/envs/recipes.py ── reads it ──►  `_HOST`'s channels and packages; every recipe's python
 ```
+
+The channel rule's values are a second file of the same kind, read by the same
+two (`channels.txt`, § 3.5).
 
 * **One list, so nothing has to be kept in line.** Adding or removing a host
   package is one line in the file: a fresh bootstrap and every `molbuilder
@@ -402,19 +406,34 @@ molbuilder/envs/recipes.py ── reads it ──►  `_HOST`'s packages; every 
 *(User: "both bash and recipes.py can read one ... well formatted file that
 has one ... list" — no second copy is kept equal by a test.)*
 
-### 3.5 The channels — one rule for every env *(the user, 2026-12-10)*
+### 3.5 The channels — one rule for every env *(the user, 2026-12-10, 2026-12-16)*
 
 Where a conda package comes from is decided one way for every env, the host's
 and each engine's: an explicit override first (`MOLBUILDER_CHANNELS`,
-comma-separated); else the channels the package manager's own configuration
-lists (`<manager> config --get channels`, your `.condarc`), when it lists any —
-then no `-c` is passed, and that configuration drives the solve, its mirror and
-order with it; else the recipe's own channels. A site that serves conda through
-a mirror set in `.condarc` reaches every env, not the host's alone. The rule's
-one door is `install.channels_for`, every conda command's channels (the create,
-the packages step and its fallback, `repair`'s batch), the configuration read by
-`diagnostics.configured_channels`; the install script's `resolve_host_env_channels`
-is its host-env half, the one install made before Python can run.
+comma-separated), as given; else, when the package manager's own configuration
+(`<manager> config --get channels`, your `.condarc`) lists a channel other than
+conda's stock `defaults`, no channel is passed, and that configuration drives
+the solve, its mirror and order with it; else the env's own channels alone, at
+strict priority (`--override-channels --strict-channel-priority`): nothing the
+configuration lists is mixed in, and a package comes from the first channel
+that has it. A site that serves conda through a mirror set in `.condarc`
+reaches every env, not the host's alone; a stock Miniconda, whose `defaults`
+carries none of the stack, is no configuration, and every env is solved from
+its own channels alone. A manager that cannot say its channels (`config --get
+channels` answering nothing it reads) is read as listing none: a mirror listed
+only in its configuration's channels is then named through
+`MOLBUILDER_CHANNELS`; one set as conda's channel alias still applies. Your
+`.condarc` is never written.
+
+The rule's values — the variable, the stock list, the words that pass an env's
+own channels alone — are one declared file, `molbuilder/envs/channels.txt`,
+read by both halves of the rule, as `host-env.txt` is (§ 3.4): its one door is `install.channel_args`, every engine
+env's conda command's channel words (the create, the packages step and its
+fallback, `repair`'s batch), the configuration read by
+`diagnostics.configured_channels`; the install script's
+`resolve_host_env_channels` is its host-env half, the one install made before
+Python can run, the host env's own channels its `channel` lines in
+`host-env.txt`.
 
 ## 4. The pipeline
 

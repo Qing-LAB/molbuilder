@@ -15,7 +15,8 @@
 
 /** Served by the app from the installed plotly package — app.py `vendor_plotly_js`. */
 const PLOTLY_URL = "/vendor/plotly.min.js";
-const STYLESHEET_URL = "/static/lib/spectrumchart/_style.css";
+/** The module's own sheet, beside this file wherever the folder is served (§ 4). */
+const STYLESHEET_URL = new URL("./_style.css", import.meta.url).href;
 
 const FRAME_CLASS = "spectrumchart";
 const SURFACE_CLASS = "spectrumchart-surface";

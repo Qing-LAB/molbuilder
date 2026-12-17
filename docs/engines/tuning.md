@@ -219,7 +219,7 @@ you want at the end. Publishable force ≈ 0.04 eV/Å ≈ 10⁻³ Ha/Bohr → SC
 | publishable | 1×10⁻⁴ | **1×10⁻⁹** (the `medium` rung) |
 | tight | 1×10⁻⁵ | 1×10⁻¹⁰ (the `tight` rung) |
 
-**Shipped default:** `SiestaConfig.dm_tolerance` is **1×10⁻⁵** (the tight value) as a
+**Shipped default:** the catalogue's `dm_tolerance` is **1×10⁻⁵** (the tight value) as a
 single global — SIESTA doesn't vary `DM.Tolerance` per stage, so the emitted `.fdf`
 carries 1×10⁻⁵ unless you override it. PySCF *does* vary `scf_conv_tol` per rung
 (1e-7 → 1e-9 → 1e-10). Tightening SCF on a warm-up (forces ~1 eV/Å) buys nothing — it
@@ -237,7 +237,7 @@ grid; `MeshCutoff` sets the spacing via a plane-wave-equivalent kinetic cutoff.
 | publishable | **350** | forces below 0.01 eV/Å on organic systems (semicore metals want 400+ — see below) |
 | tight (vib/phonons) | 500 (600 for first-row elements) | mesh egg-box noise below 0.001 eV/Å |
 
-**Shipped default:** `SiestaConfig.mesh_cutoff` is **300 Ry** — one notch below the
+**Shipped default:** the catalogue's `mesh_cutoff` is **300 Ry** — one notch below the
 350 publishable recommendation, so bump it for production organic/metal work.
 **Semicore metals go higher:** a transport junction on Au (5s5p5d valence) wants
 **400 Ry** (converge 300→500) — see [`transport.md`](?doc=engines/transport.md) § 7.

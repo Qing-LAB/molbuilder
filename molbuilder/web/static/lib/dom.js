@@ -3,10 +3,8 @@
  *
  * `el(tag, cls, text)`: a new element with a class and, when given, its
  * text -- written as textContent, never as HTML, so a record's strings
- * cannot become markup.  The benchmark-sweep, transport and displacement-
- * sweep viewers, the Run panel, the Export bar (projects/downloads.js),
- * the chemistry card (lib/chemistry.js) and the folder picker
- * (tree-picker.js) use this one copy.
+ * cannot become markup.  Who uses each builder: `runtime.md` § 3, the
+ * element builders' row.
  *
  * `codeWords(text)`: the server's words, drawn for a page
  * (`ui-contract.md` § 12.1) -- written once for the terminal and the page
@@ -18,8 +16,7 @@
  * `class` and `for` as their attributes, any other key as an attribute; a
  * null or undefined value left unset; a key that would set a handler or a
  * markup sink refused (`on…`, `innerHTML`, `outerHTML`, `srcdoc`).  A string
- * child as text, a null one skipped.  The forms (`form-schema.js`) and Task
- * setup use this one copy.
+ * child as text, a null one skipped.
  *
  * Exports (on window.molbuilder.dom):
  *   el(tag, cls, text) -> Element

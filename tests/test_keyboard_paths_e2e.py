@@ -19,9 +19,8 @@ mouse, or a screen reader, never reaches it.
 """
 from __future__ import annotations
 
-import pytest
-
-from support.sidebar import WAIT_MS, history_shown, results_on
+from support.sidebar import (WAIT_MS, history_shown, result_picked,
+                             results_on)
 from support.task_setup_page import task_setup_on
 
 
@@ -50,11 +49,7 @@ def test_the_modes_table_is_worked_by_the_keys(page, real_water_vibration,
                           monkeypatch.setenv)
     with serve() as base:
         results_on(page, base, folder)
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')]"
-            "  .some(o => o.value === want)", arg=spectrum, timeout=WAIT_MS)
-        page.select_option("#results-file-picker-select", value=spectrum)
+        result_picked(page, spectrum)
         page.wait_for_selector("#modes-tbody tr", state="attached",
                                timeout=WAIT_MS)
         # A COLUMN SORTED: the frequency header's button, Enter.
@@ -90,21 +85,14 @@ def test_the_modes_table_is_worked_by_the_keys(page, real_water_vibration,
             arg=moved, timeout=WAIT_MS)
 
 
-@pytest.fixture
-def flask_server(isolated_projects_root):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
-def test_a_saved_states_restore_is_reached_by_the_keys(page, flask_server,
+def test_a_saved_states_restore_is_reached_by_the_keys(page, app_per_test,
                                                        calc_dir):
     """`execution/checkpointing.md` § 5, *The panel*: the states are one list
     of choices; Enter on a state opens its row, and Restore is the next
     stop; a Restore runs under the page-wide cover (`ui-contract.md` § 10)
     and the keys come back to it.  The folder put under the history by its
     *Set up*, which saves the first state."""
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_per_test, calc_dir)
     history_shown(page)
     page.wait_for_selector("#ps-checkpoint-init", state="visible",
                            timeout=WAIT_MS)
@@ -138,12 +126,12 @@ def test_a_saved_states_restore_is_reached_by_the_keys(page, flask_server,
         timeout=WAIT_MS)
 
 
-def test_the_sidebars_rows_open_a_folder_by_the_keys(page, flask_server,
+def test_the_sidebars_rows_open_a_folder_by_the_keys(page, app_per_test,
                                                      calc_dir):
     """`web/projects.md` § 4: the rows are one list of choices -- the arrows
     move, Enter on a folder opens it, as a click does, and the keys land on
     its first row."""
-    task_setup_on(page, flask_server, calc_dir.parent)
+    task_setup_on(page, app_per_test, calc_dir.parent)
     page.locator(".ps-entry[tabindex='0']").focus()
     folder = page.evaluate(
         "() => { const rows = [...document.querySelectorAll('.ps-entry')];"
@@ -167,10 +155,10 @@ def test_the_sidebars_rows_open_a_folder_by_the_keys(page, flask_server,
         page.evaluate("() => document.activeElement.tagName")
 
 
-def test_a_documents_folder_opens_and_closes_by_the_keys(page, flask_server):
+def test_a_documents_folder_opens_and_closes_by_the_keys(page, app_per_test):
     """`web/ui-contract.md` § 4.1: a folder's arrow is a button naming the
     folder and saying whether it is open; Enter opens and closes it."""
-    page.goto(f"{flask_server}/documents")
+    page.goto(f"{app_per_test}/documents")
     toggle = page.locator(".docs-tree-toggle").first
     toggle.wait_for(state="visible", timeout=WAIT_MS)
     folder = toggle.locator("xpath=ancestor::div[@class='docs-tree-dir'][1]")
@@ -186,12 +174,12 @@ def test_a_documents_folder_opens_and_closes_by_the_keys(page, flask_server):
 
 
 def test_a_document_opened_by_its_address_opens_every_folder_it_sits_in(
-        page, flask_server):
+        page, app_per_test):
     """`web/ui-contract.md` § 4.1: the page opened on a document three
     folders deep shows its link -- every folder above it open, the top one
     too, each button saying so."""
     # A DOCUMENT THREE FOLDERS DEEP, as the served tree has one.
-    page.goto(f"{flask_server}/documents")
+    page.goto(f"{app_per_test}/documents")
     page.wait_for_selector(".docs-tree-dir", state="attached",
                            timeout=WAIT_MS)
     href = page.evaluate(
@@ -201,7 +189,7 @@ def test_a_document_opened_by_its_address_opens_every_folder_it_sits_in(
         "      && d.parentElement.closest('.docs-tree-dir'); }"
         "    return n >= 3; })?.getAttribute('href')")
     assert href, "the served tree holds no document three folders deep"
-    page.goto(f"{flask_server}/documents{href}")
+    page.goto(f"{app_per_test}/documents{href}")
     link = page.locator(f'.docs-link[href="{href}"]')
     link.wait_for(state="visible", timeout=WAIT_MS)
     closed = page.evaluate(
@@ -216,11 +204,11 @@ def test_a_document_opened_by_its_address_opens_every_folder_it_sits_in(
 
 
 def test_the_transport_engine_strip_is_the_apps_tab_strip(page,
-                                                          flask_server):
+                                                          app_per_test):
     """`web/ui-contract.md` § 4.1: the engine strip is mounted by
     `lib/tab-strip.js` -- its panel named by its tab, which a screen reader
     reads as it enters the panel."""
-    page.goto(f"{flask_server}/transport-calculation")
+    page.goto(f"{app_per_test}/transport-calculation")
     page.wait_for_selector('#transport-engine-tabs [aria-selected="true"]',
                            timeout=WAIT_MS)
     tabs = page.eval_on_selector_all(

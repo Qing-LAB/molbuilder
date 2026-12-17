@@ -222,10 +222,10 @@ export async function mount(host, options = {}) {
          * are the only honest place it can appear, which is why the rug
          * exists and why it never varies in height.  `cls` is the
          * classification decided server-side (spectra/activity.py), not
-         * a threshold re-invented here. */
+         * a threshold re-invented here; `setModes` took it in. */
         const rug = {
             x: modes.map((m) => m.freq),
-            cls: modes.map((m) => (typeof m.cls === "string" ? m.cls : "partial")),
+            cls: modes.map((m) => m.cls),
         };
 
         /* NONE KNOWN: MODE POSITIONS (§ 6.2).  One lane, one line of one

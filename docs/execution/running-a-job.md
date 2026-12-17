@@ -792,7 +792,7 @@ The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a 
 - **`running`** — *running*; *started, no output yet*; *no result file yet*; *the engine's output ended; the
   job has not concluded*; *the engine ended; the job's finish is deriving the result*. Where the output states
   where the run is, in the reading pass's words ([`model/parse.md`](?doc=model/parse.md) § 2b, `doing`):
-  *running · negf SCF iteration 12*, or a device's set-up, *running · computing the R lead's surface Green's
+  *running · NEGF SCF iteration 12*, or a device's set-up, *running · computing the R lead's surface Green's
   function (estimated 49.170 GB)* — the monitor's words too. A sent run's bare *running* says how long since
   the job last wrote, in the one rule a run says a length of time by ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 4), *running · last wrote 2h ago*. A requeued job past the wall rule's bound, on the
   machine it was sent to: *the scheduler lists it: PENDING (Requeue)*.

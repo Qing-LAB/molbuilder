@@ -1,11 +1,13 @@
 """The view context (molview.md § 11.2b) — run, not described.
 
-The REAL model and the REAL lane execute together against the app's own
-routes and the real workspace, in one browser tab on Node's own storage
-(`_node_esm.served`, `tab_storage`; `molview.md` § 13.1).  The one stand-in
-is the sealed layer's pose pair -- the drawing library needs WebGL, which
-node cannot run; its real half is vendor 3Dmol, pinned in
-test_molview_3dmol_embed.py.  What these pin:
+A viewer MOUNTED as a page mounts it (`molview_host.mount`): the real
+model, the real lane wired by the mount itself, the real sealed layer, against
+the app's own routes and the real workspace, in one browser tab on Node's own
+storage (`support.node_esm.served`, `tab_storage`; `molview.md` § 13.1).  The two
+stand-ins are for what node cannot run (`process/testing.md` § 3b): the
+drawing library (WebGL, `support/molview_3dmol_standin.js` -- a person's drag
+on its window is `__dragCamera`) and a page's DOM
+(`support/molview_dom_standin.js`).  What these pin:
 
   1. looking is never changing — a lane write raises no badge and rewrites
      no draft but its own (the user's rule, verbatim: "not a change of
@@ -26,12 +28,18 @@ page reloaded is.
 """
 from __future__ import annotations
 
-import json
+from pathlib import Path
 
 import pytest
 
 from support import molview_page
 from support.road import saved_by_name
+
+SUPPORT = Path(__file__).parent / "support"
+
+#: The two stand-ins, for what node cannot run (the module's docstring).
+STAND_INS = ((SUPPORT / "molview_3dmol_standin.js").read_text()
+             + (SUPPORT / "molview_dom_standin.js").read_text())
 
 
 @pytest.fixture(scope="module")
@@ -78,37 +86,34 @@ def pairs(isolated_projects_root_module):
 
 
 #: This file's own page script, after MolView's page with its workspace
-#: (`support.molview_page`): the view lane on a model alone, attached as
-#: `mount.js` attaches it -- its ``hasTruthLane`` rule, read-only viewers
-#: alone carrying a selection -- since the real mount needs a DOM.
-#: ``session(opts)`` answers ``{model, engine, off}``; the engine is the one
-#: stand-in, the pose pair at the drawing library's edge (§ 9.7's two
-#: bounded askings), which node cannot run.
-LANE = f"""
-const {{ attachUiContext }} =
-    await import({json.dumps(molview_page.UICTX.resolve().as_uri())});
-
-function makeEngine(pose) {{
-    return {{
-        pose: pose || null,
-        pointed: [],
-        getCamera() {{ return this.pose ? this.pose.slice() : null; }},
-        setCamera(p) {{ this.pointed.push(p.slice()); return true; }},
-    }};
-}}
-
-async function session(opts) {{
-    const owner = (opts && opts.owner) || "s";
-    const model = createModel(Object.assign({{ owner, workspace: ws }},
-                                            (opts && opts.model) || {{}}));
-    const engine = makeEngine((opts && opts.pose) || null);
-    const off = attachUiContext({{
-        model, engine, workspace: ws, owner,
-        canvasEl: null,
-        hasTruthLane: !(opts && opts.model && opts.model.mode === "readonly"),
-    }});
-    return {{ model, engine, off }};
-}}
+#: (`support.molview_page`): a viewer mounted as a page mounts it, the lane
+#: wired by the mount.  ``session(opts)`` -- ``opts.owner``, ``opts.mode`` --
+#: answers ``{data, off}``: the handle's ``data``, and closing the viewer.
+#: ``pointedAt(pose)`` -- whether the window's camera was pointed at ``pose``
+#: since the session opened, as the library was told (`setView`).
+LANE = """
+async function session(opts) {
+    const o = opts || {};
+    const viewer = await mount(globalThis.__makeHost(), ws,
+                               { owner: o.owner || "s", mode: o.mode });
+    globalThis.__resetDrawn();
+    return { data: viewer.data, off: () => viewer.dispose() };
+}
+const pointedAt = (pose) => globalThis.__drawn.some((c) =>
+    c.name === "setView" && JSON.stringify(c.args[0]) === JSON.stringify(pose));
+/* The structure reached the window -- its rebuild ran, and the camera
+ * actions held during it with it (molview.md § 10.9) -- and the wire is quiet.
+ * Waits on the condition, never on a time of its own. */
+async function drawn() {
+    for (let i = 0; i < 200; i++) {
+        if (globalThis.__drawn.some((c) => c.name === "addModelsAsFrames")) {
+            await __quiet();
+            return;
+        }
+        await new Promise((r) => setTimeout(r, 5));
+    }
+    throw new Error("the structure never reached the window");
+}
 """
 
 
@@ -117,7 +122,7 @@ def _run(app_at, pairs, snippet: str, **given):
     lane on a model (`support.molview_page`, :data:`LANE`); ``given`` --
     values worked out here, as constants of the same names."""
     return molview_page.run(app_at, pairs, LANE + snippet, workspace=True,
-                            given=given)
+                            globals_js=STAND_INS, given=given)
 
 
 def test_looking_is_never_changing(app_at, pairs):
@@ -127,20 +132,20 @@ def test_looking_is_never_changing(app_at, pairs):
     draft, which reads back as the look."""
     out = _run(app_at, pairs, """
         const one = await session();
-        await opened(one.model, "two");
+        await opened(one.data, "two");
         await settled();
         const before = writes().length;
 
-        one.model.selection.setSwitch("showCell", true);
-        one.model.view.set("style", "sphere");
+        one.data.selection.setSwitch("showCell", true);
+        one.data.view.set("style", "sphere");
         await settled();
 
         const sent = writes().slice(before).map((c) => c.body.data);
         const lane = await ws.readDraft("s:ui");
         console.log(JSON.stringify({
             sent, lane,
-            badge: one.model.uncommitted,
-            at: one.model.state_index,
+            badge: one.data.uncommitted,
+            at: one.data.state_index,
         }));
         """)
     assert len(out["sent"]) == 1, (
@@ -156,35 +161,38 @@ def test_the_round_trip_restores_how_you_were_looking(app_at, pairs):
     out = _run(app_at, pairs, """
         // A FRAME SET OPENS READ-ONLY (an editable viewer refuses one,
         // § 9.4) -- the Results tab's road, where a frame has somewhere to be.
-        const RO = { mode: "readonly" };
-        const one = await session({ pose: [1, 2, 3, 4], model: RO });
-        await opened(one.model, "three framed");
+        const one = await session({ mode: "readonly" });
+        await opened(one.data, "three framed");
+        await drawn();
         await settled();
-        one.model.view.set("style", "sphere");
-        one.model.selection.setSwitch("showAxis", true);
-        one.model.selection.setSwitch("forceScale", 2);
-        one.model.setCurrentFrame(2);
-        one.model.measurement.setActive(true);
+        globalThis.__dragCamera(POSE);           // the person turns the camera
+        one.data.view.set("style", "sphere");
+        one.data.selection.setSwitch("showAxis", true);
+        one.data.selection.setSwitch("forceScale", 2);
+        one.data.setCurrentFrame(2);
+        one.data.measurement.setActive(true);
         await settled();
         one.off();
 
-        const two = await session({ model: RO });
-        await opened(two.model, "three framed");
+        const two = await session({ mode: "readonly" });
+        await opened(two.data, "three framed");
+        await drawn();
+        const state = two.data.selection.getState();
         console.log(JSON.stringify({
-            style: two.model.view.get().style,
-            axis: two.model.selection.switches().showAxis,
-            scale: two.model.selection.switches().forceScale,
-            frame: two.model.currentFrame(),
-            measuring: two.model.measurement.getState().active,
-            pointed: two.engine.pointed,
-            badge: two.model.uncommitted,
+            style: two.data.view.get().style,
+            axis: state.showAxis,
+            scale: state.forceScale,
+            frame: two.data.currentFrame(),
+            measuring: two.data.measurement.getState().active,
+            pointed: pointedAt(POSE),
+            badge: two.data.uncommitted,
         }));
-        """)
+        """, POSE=[1, 2, 3, 4, 5, 6, 7, 8])
     assert out["style"] == "sphere"
     assert out["axis"] is True and out["scale"] == 2
     assert out["frame"] == 2, "the displayed frame did not come back"
     assert out["measuring"] is True, "the ruler's on/off did not come back"
-    assert out["pointed"] == [[1, 2, 3, 4]], (
+    assert out["pointed"] is True, (
         "the pose was not put back on a matching structure"
     )
     assert out["badge"] is False, "restoring a look raised the badge"
@@ -196,25 +204,29 @@ def test_a_different_structure_gets_the_preferences_never_the_pose(app_at,
     preferences; the camera, the frame and the selection belonged to a
     structure, and a stale pose can leave a molecule off-screen."""
     out = _run(app_at, pairs, """
-        const RO = { mode: "readonly" };     // a frame set opens read-only
-        const one = await session({ pose: [9, 9, 9], model: RO });
-        await opened(one.model, "two framed");
+        // A frame set opens read-only.
+        const one = await session({ mode: "readonly" });
+        await opened(one.data, "two framed");
+        await drawn();
         await settled();
-        one.model.view.set("style", "sphere");
-        one.model.setCurrentFrame(2);
+        globalThis.__dragCamera(POSE);           // the person turns the camera
+        one.data.view.set("style", "sphere");
+        one.data.setCurrentFrame(2);
         await settled();
         one.off();
 
-        const two = await session({ model: RO });
-        await opened(two.model, "three framed");
+        const two = await session({ mode: "readonly" });
+        await opened(two.data, "three framed");
+        await drawn();
         console.log(JSON.stringify({
-            style: two.model.view.get().style,
-            pointed: two.engine.pointed,
-            frame: two.model.currentFrame(),
+            style: two.data.view.get().style,
+            pointed: pointedAt(POSE),
+            frame: two.data.currentFrame(),
         }));
-        """)
+        """, POSE=[9, 9, 9, 9, 9, 9, 9, 9])
     assert out["style"] == "sphere", "the standing preference must carry over"
-    assert out["pointed"] == [], "a pose was applied onto a different structure"
+    assert out["pointed"] is False, (
+        "a pose was applied onto a different structure")
     assert out["frame"] == 0
 
 
@@ -222,26 +234,27 @@ def test_selection_rides_the_lane_only_where_no_truth_lane_exists(app_at,
                                                                   pairs):
     out = _run(app_at, pairs, """
         // READ-ONLY: the lane carries the selection home.
-        const ro1 = await session({ owner: "ro", model: { mode: "readonly" } });
-        await opened(ro1.model, "two");
+        const ro1 = await session({ owner: "ro", mode: "readonly" });
+        await opened(ro1.data, "two");
         await settled();
-        ro1.model.selection.add([1]);
+        ro1.data.pickAtom(1);
         await settled();
         ro1.off();
-        const ro2 = await session({ owner: "ro", model: { mode: "readonly" } });
-        await opened(ro2.model, "two");
+        const ro2 = await session({ owner: "ro", mode: "readonly" });
+        await opened(ro2.data, "two");
 
         // EDITABLE: the draft owns the selection; the lane must not fight it.
         const ed1 = await session({ owner: "ed" });
-        await opened(ed1.model, "two");
+        await opened(ed1.data, "two");
         await settled();
-        ed1.model.selection.add([0, 1]);
+        ed1.data.pickAtom(0);
+        ed1.data.pickAtom(1);
         await settled();
         ed1.off();
         const uiSlot = await ws.readDraft("ed:ui");
 
         console.log(JSON.stringify({
-            roSelection: ro2.model.selection.get(),
+            roSelection: ro2.data.selection.get(),
             editableLaneCarries: "selection" in (uiSlot || {}),
         }));
         """)
@@ -262,20 +275,20 @@ def test_the_context_applies_after_a_draft_restore_not_under_it(app_at,
     top of that, or the style comes back only to be reset."""
     out = _run(app_at, pairs, """
         const one = await session();
-        await opened(one.model, "two");
+        await opened(one.data, "two");
         await settled();
-        one.model.view.set("style", "sphere");
+        one.data.view.set("style", "sphere");
         await settled();
         one.off();
 
         // A reopened page: a FRESH viewer adopts the draft (load(0) calls
         // view.reset()), and the context must still win the ordering.
         const two = await session();
-        const adopted = await two.model.load(0);
+        const adopted = await two.data.load(0);
         await __quiet();
         console.log(JSON.stringify({
             adopted: adopted !== null && adopted !== undefined,
-            style: two.model.view.get().style,
+            style: two.data.view.get().style,
         }));
         """)
     assert out["adopted"] is True
@@ -306,14 +319,14 @@ def test_a_selection_is_put_back_only_on_the_structure_it_was_made_on(
     last row the match on the stated order alone, the elements' sequence the
     same."""
     out = _run(app_at, pairs, """
-        const one = await session({ owner: "m", model: { mode: "readonly" } });
-        await opened(one.model, "O O C");
+        const one = await session({ owner: "m", mode: "readonly" });
+        await opened(one.data, "O O C");
         await settled();
-        one.model.selection.add([2]);
+        one.data.pickAtom(2);
         await settled();
         one.off();
-        const two = await session({ owner: "m", model: { mode: "readonly" } });
-        await opened(two.model, NOW);
-        console.log(JSON.stringify({ selection: two.model.selection.get() }));
+        const two = await session({ owner: "m", mode: "readonly" });
+        await opened(two.data, NOW);
+        console.log(JSON.stringify({ selection: two.data.selection.get() }));
         """, NOW=now)
     assert out["selection"] == restored, out

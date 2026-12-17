@@ -35,7 +35,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from support.results_export import save_to_project, wait_for_viewer
 from support.road import STRUCTURE
@@ -47,14 +46,7 @@ from support.road import STRUCTURE
 _SAVED_IN = str(Path(STRUCTURE).parts[0]) + "/user"
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
-def _open(page, flask_server, monkeypatch, run, pick):
+def _open(page, app_at, monkeypatch, run, pick):
     """The Results tab on ``run``'s first `coarse` run (a
     `support.real_runs.RealRun`, made once a pass, `process/testing.md`
     tier 3) with ``pick`` chosen from its list -- the tab bound to the
@@ -62,14 +54,10 @@ def _open(page, flask_server, monkeypatch, run, pick):
     (`support.sidebar.results_on`), in the projects tree the run was made
     in, the one door pointed at it: that tree."""
     from conftest import point_the_one_door_at
-    from support.sidebar import results_on
+    from support.sidebar import result_picked, results_on
     point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
-    results_on(page, flask_server, run.attempt("coarse"))
-    page.wait_for_function(
-        "(want) => [...document.querySelectorAll("
-        "  '#results-file-picker-select option')].some(o => o.value === want)",
-        arg=str(pick), timeout=30000)
-    page.select_option("#results-file-picker-select", value=str(pick))
+    results_on(page, app_at, run.attempt("coarse"))
+    result_picked(page, str(pick))
     return run.tree
 
 
@@ -124,7 +112,7 @@ def _holds_the_engines_frame(saved, cell, positions):
 
 
 def test_a_siesta_trajectory_saves_the_box_its_output_states(
-        real_h2_layered, page, flask_server, monkeypatch):
+        real_h2_layered, page, app_at, monkeypatch):
     """The trajectory viewer on a SIESTA relaxation -- the shared H2's first
     `coarse` run (`support.real_runs.layered`): the cell is the one the
     output states, the origin a stated 0 -- and the name offered is the
@@ -140,7 +128,7 @@ def test_a_siesta_trajectory_saves_the_box_its_output_states(
     out = run_of(real_h2_layered.attempt("coarse")).stdout
     frames, cell = _as_the_door_reads(out)
     assert len(frames) > 1, "a relaxation with one frame asks no frame range"
-    root = _open(page, flask_server, monkeypatch, real_h2_layered, out)
+    root = _open(page, app_at, monkeypatch, real_h2_layered, out)
     wait_for_viewer(page, atoms=2, frames=len(frames))
     offered = save_to_project(page, "siesta-trajectory", frames=len(frames),
                               tree=root, folder=_SAVED_IN)
@@ -150,7 +138,7 @@ def test_a_siesta_trajectory_saves_the_box_its_output_states(
 
 
 def test_the_engines_own_geometry_file_saves_the_box_the_run_had(
-        real_h2_layered, page, flask_server, monkeypatch):
+        real_h2_layered, page, app_at, monkeypatch):
     """SIESTA's ``<label>.xyz`` -- its final coordinates, written with no
     sidecar -- opened in the structure preview and saved: the pair carries
     the box the run had and a stated 0, as the output states it.
@@ -165,7 +153,7 @@ def test_the_engines_own_geometry_file_saves_the_box_the_run_had(
     own = run.on_label(".xyz")
     _frames, cell = _as_the_door_reads(run.stdout)
     positions = Structure.from_xyz(own.read_text()).positions
-    root = _open(page, flask_server, monkeypatch, real_h2_layered, own)
+    root = _open(page, app_at, monkeypatch, real_h2_layered, own)
     wait_for_viewer(page, atoms=2, frames=1)
     save_to_project(page, "siesta-own", frames=1, tree=root, folder=_SAVED_IN)
     _holds_the_engines_frame(root / _SAVED_IN / "siesta-own.xyz", cell,
@@ -173,7 +161,7 @@ def test_the_engines_own_geometry_file_saves_the_box_the_run_had(
 
 
 def test_a_pyscf_trajectory_saves_the_box_its_deck_recorded(
-        real_h2_pyscf, page, flask_server, monkeypatch):
+        real_h2_pyscf, page, app_at, monkeypatch):
     """The trajectory viewer on a PySCF optimisation -- the shared H2's
     first `coarse` run (`support.real_runs.pyscf`) -- whose output states no
     cell: the box is the one its deck recorded placing the atoms in.
@@ -190,7 +178,7 @@ def test_a_pyscf_trajectory_saves_the_box_its_deck_recorded(
     frames, _no_cell = _as_the_door_reads(log)
     assert len(frames) > 1, "an optimisation with one frame asks no range"
     cell = _the_decks_cell(folder)
-    root = _open(page, flask_server, monkeypatch, real_h2_pyscf, log)
+    root = _open(page, app_at, monkeypatch, real_h2_pyscf, log)
     assert _heading(page, log) == "PySCF optimization", _heading(page, log)
     wait_for_viewer(page, atoms=2, frames=len(frames))
     save_to_project(page, "pyscf-trajectory", frames=len(frames),
@@ -200,7 +188,7 @@ def test_a_pyscf_trajectory_saves_the_box_its_deck_recorded(
 
 
 def test_an_optimization_exports_from_the_top_line(
-        real_h2_pyscf, page, flask_server, monkeypatch, tmp_path):
+        real_h2_pyscf, page, app_at, monkeypatch, tmp_path):
     """`web/results.md` § 1.1 *(the user, 2026-11-16: "Every kind")*: the
     Results tab's top line carries the calculation's Export for an
     optimization as for every kind that exports -- its forms, nothing its
@@ -211,7 +199,7 @@ def test_an_optimization_exports_from_the_top_line(
     command line alone, the page offering no Export."""
     from molbuilder.runs import run_of
     log = run_of(real_h2_pyscf.attempt("coarse")).file(".molwatch.log")
-    _open(page, flask_server, monkeypatch, real_h2_pyscf, log)
+    _open(page, app_at, monkeypatch, real_h2_pyscf, log)
     bar = page.locator(".results-status .export-bar")
     bar.wait_for(timeout=60000)
     assert bar.get_by_role("button").all_inner_texts() == ["NetCDF", "CSV"]
@@ -239,7 +227,7 @@ def test_an_optimization_exports_from_the_top_line(
 
 
 def test_the_bar_that_stays_exports_the_selection_on_screen(
-        real_h2_pyscf, page, flask_server, monkeypatch):
+        real_h2_pyscf, page, app_at, monkeypatch):
     """`web/results.md` § 1.1: one Export bar stays while the selection
     stays in its calculation, and it exports the selection on screen -- the
     tab bound again, to the calculation's own folder, the bar kept, *CSV*
@@ -250,7 +238,7 @@ def test_the_bar_that_stays_exports_the_selection_on_screen(
     from support.sidebar import reload_from
     from molbuilder.runs import run_of
     log = run_of(real_h2_pyscf.attempt("coarse")).file(".molwatch.log")
-    _open(page, flask_server, monkeypatch, real_h2_pyscf, log)
+    _open(page, app_at, monkeypatch, real_h2_pyscf, log)
     bar = page.locator(".results-status .export-bar")
     bar.wait_for(timeout=60000)
     page.eval_on_selector(".results-status .export-bar",

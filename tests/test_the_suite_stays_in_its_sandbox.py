@@ -102,8 +102,6 @@ SCRIPTS = [
                     "import support.road"),
     ("the conftest", "import sys; sys.path.insert(0, 'tests'); "
                      "import conftest"),
-    ("the engine road", "import sys; sys.path.insert(0, 'tests'); "
-                        "import _road"),
     ("a road row run by hand", "import sys; sys.path.insert(0, 'tests'); "
                                "import pytest; "
                                "from support.road import run_road_case"),

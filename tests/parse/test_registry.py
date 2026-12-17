@@ -58,6 +58,20 @@ def test_detect_refuses_a_directory_by_name(tmp_path, monkeypatch):
 # ---- a parser must not claim what it cannot read ---------------------- #
 
 
+def test_a_file_that_only_starts_with_a_number_is_no_xyz(tmp_path):
+    """`model/parse.md` § 4: an XYZ is a file whose frames are structures,
+    and an integer first line is not enough -- a CSV with a count header,
+    or any text starting with a number, is refused.  The atom lines (an
+    element and three numbers) are the one check `xyz` makes, which
+    geomeTRIC's trajectory reader (`pyscf`) reads with; a reader claiming
+    by the first line alone would hand a table to a structure's reader."""
+    p = tmp_path / "fake.xyz"
+    p.write_text("42\nsome header text\nname,age,occupation\n"
+                 "alice,30,engineer\nbob,25,scientist\n")
+    with pytest.raises(UnknownFormatError):
+        detect(p)
+
+
 def test_nothing_shipped_beside_a_job_is_claimed_as_its_output(tmp_path):
     """Every attempt holds the monitor's one file, `mb_monitor.pyz` -- a zip of
     the framework modules it runs on (`runwrap.MONITOR_BUNDLE`) -- beside the

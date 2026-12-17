@@ -307,7 +307,7 @@ not by a test** *(2026-10-16; `testing.md` § 3a)*: the instrument is
 exits non-zero on a site that spells a composed name (`owned`), a site nobody
 has read (`unclassified`), and an exemption that no longer matches a site. What
 a run can show is held by tests: each finder's answer on files the test builds
-(`tests/test_path_framework_doors.py`), and the road tests that read every run
+(`tests/test_runfile_names.py`), and the road tests that read every run
 through the run door.
 
 Look for: a `glob`, `rglob`, `iterdir` filter or f-string a diff adds that

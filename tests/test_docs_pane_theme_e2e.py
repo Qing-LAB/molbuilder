@@ -26,13 +26,6 @@ import pytest
 pytestmark = pytest.mark.e2e
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _open_docs(page, base_url, doc="README.md"):
     """Open a real document.
 
@@ -47,14 +40,14 @@ def _open_docs(page, base_url, doc="README.md"):
 
 class TestItStartsInTheAppsTheme:
 
-    def test_the_background_is_actually_dark(self, page, flask_server):
+    def test_the_background_is_actually_dark(self, page, app_at):
         """No stored preference: the pane starts dark, as the app around it
         is (`tabs.md` § 5.5) -- the painted colour, not a class, which no rule
         might answer and still paint white.
 
         THE SILENT FAILURE (2026-08-23): every document, and every mermaid
         diagram in one, opened as a white sheet inside a dark shell."""
-        _open_docs(page, flask_server)
+        _open_docs(page, app_at)
         rgb = page.evaluate(
             "() => getComputedStyle(document.querySelector('#docs-render'))"
             ".backgroundColor")
@@ -66,7 +59,7 @@ class TestItStartsInTheAppsTheme:
 class TestTheReaderCanStillChoose:
 
     def test_the_toggle_switches_and_is_kept_for_later_pages(
-            self, page, flask_server):
+            self, page, app_at):
         """The ◑/◐ choice is kept for later pages in the same browser: a
         page opened afterwards starts on the surface last chosen
         (`tabs.md` § 5.5).
@@ -76,14 +69,14 @@ class TestTheReaderCanStillChoose:
 
         MUTATION THIS MUST FAIL AGAINST: the choice written to
         `sessionStorage`, or not read when a page opens."""
-        _open_docs(page, flask_server)
+        _open_docs(page, app_at)
         page.locator("#docs-theme-btn").click()
         assert page.locator("#docs-render.docs-render-dark").count() == 0
 
         # A new page in the same browser, as a later visit opens one.
         later = page.context.new_page()
         try:
-            _open_docs(later, flask_server)
+            _open_docs(later, app_at)
             assert later.locator("#docs-render.docs-render-dark").count() == 0, (
                 "a page opened later did not start on the surface last chosen")
         finally:

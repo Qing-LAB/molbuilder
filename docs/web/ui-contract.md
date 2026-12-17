@@ -104,10 +104,13 @@ Two naming tiers:
 > a name pointed at a token (the Documents reader's `--dr-*` at its light or
 > dark set) — never a colour written there. The rule is held by review.
 
-**The embed-safety pattern.** A component that can be dropped into a foreign host
-(the 3D embed, an inspector) writes `var(--token, #fallback)` — the token if the
-palette is loaded, a literal that *mirrors the token's real value* if it isn't.
-That is the main place a literal color appears. The only others are a tagged
+**The embed-safety pattern.** The one component meant to be dropped into a
+foreign host — the 3D viewer, in its sealed sheet (`molview.css`) — writes
+`var(--token, #fallback)`: the token if the palette is loaded, a literal that
+*mirrors the token's real value* if it isn't. That is the main place a literal
+color appears. Every other sheet writes `var(--token)` alone: every page loads
+`tokens.css` (`_page_head.html`), so a fallback there is never read and is a
+second copy of the value. The only others are a tagged
 set of `/* exempt: */` colors that aren't UI palette at all: a WebGL scene
 color (the viewer's wireframe, its canvas clear color), a decorative
 gradient, and a couple of lightened text tints on dark severity rows.
@@ -299,7 +302,11 @@ own `[hidden]` guard (§ 6).
   run's *last wrote 2h ago*); a
   report field that is a length of time is marked `span` — two languages, one
   rule, stated here, each asked the same rows (`tests/test_span_rule.py`). The
-  trajectory badge's *total* is a run's own length too, and takes it. **A benchmark's measured times keep the second** — its wall on the
+  trajectory badge's *total* is a run's own length too, and takes it. **A
+  measured figure in seconds** — the seconds an SCF iteration took — is the
+  same helper's `measuredSeconds`: whole seconds from 100 up, else three
+  significant figures, its unit the caller's, so the Run panel and the
+  trajectory's SCF line say one number for one figure. **A benchmark's measured times keep the second** — its wall on the
   page, its monitored window in `summarize bench`'s table (*4m05s*): a
   measurement compared across trials, which a rounded length would hide.
 - **Focus: the glow and the ring are each one token**. A text field
@@ -567,9 +574,9 @@ before concluding anything.
 ## 9. Checklist for changing the UI
 
 - A new **color / size / spacing** value → add it to `tokens.css`; reference it
-  with `var(--…)`. No raw palette `#hex` (a `var(--token, #fallback)` in an
-  embeddable, or a tagged `/* exempt: */` scene/decorative color, are the only
-  literals).
+  with `var(--…)`. No raw palette `#hex` (a `var(--token, #fallback)` in the 3D
+  viewer's sealed sheet, or a tagged `/* exempt: */` scene/decorative color,
+  are the only literals).
 - A widget used on **more than one page** → a shared sheet (page-shell or
   form-components), not a page sheet. One owner.
 - A page's own sheet → **arrangement only** (max-width, per-instance values).

@@ -76,6 +76,9 @@
     opts = opts || {};
 
     const $ = (id) => rootEl.querySelector("#" + id);
+    // THE PAGES' ELEMENT BUILDERS AND THE SERVER'S WORDS DRAWN, one copy each
+    // (`lib/dom.js`; `ui-contract.md` § 12.1).
+    const dom = root.molbuilder.dom;
 
     // ----- DOM refs (resolved once at startup) -----------------
     const els = {
@@ -195,15 +198,18 @@
             modeFilter:     "",
             sortColumn:     "index_1based",
             sortDir:        "asc",
-            broadeningFWHM: 20,
-            animAmplitude:  0.15,
-            animSpeed:      1.0,
+            // THE NUMBERS' STARTING VALUES ARE THE MARKUP'S, each control's
+            // own (`_spectra_inspector.html`), read in at `init`: declared
+            // here by their type alone, a number.
+            broadeningFWHM: NaN,
+            animAmplitude:  NaN,
+            animSpeed:      NaN,
             // WHICH pairing of eigenvector and amplitude (§ 12.2), and the
             // temperature the thermal one needs.  Preferences like the two above
             // them, so they belong in the bucket the others live in, which
             // persists.
             animAmplitudeMode: "display",   // or "zero-point" / "thermal"
-            animTemperature:   298,         // K
+            animTemperature:   NaN,         // K
             // THE CHOICES THE BAR APPLIED (web/spectra.md § 2.1) -- what
             // every load asks; a change in the bar is not one until Update.
             // The infrared's (§ 3.2): the light's direction (an axis, or
@@ -531,8 +537,17 @@
     //                 count of passing failures again.
     function transition(target, payload) {
         payload = payload || {};
-        if (target === "LOADING") {
-            _abortViews();
+        /* LET THE REQUESTS GO -- the load and the poll on the wire aborted,
+         * the poll's in-flight mark cleared and its timer stopped: what
+         * LOADING and IDLE do as they begin (results.md § 4.2), and LOADED
+         * and ERROR do too, once the load has answered.
+         *
+         * A request that has already SETTLED but not yet continued is caught
+         * by its own `signal.aborted` and by nothing else: LOADED and ERROR
+         * keep `fileState.path`, so a path check alone lets a poll through,
+         * its continuation repainting the body and `_settlePostLoad`
+         * starting the very poll timer just stopped (`watchTick`'s note). */
+        function _letGo() {
             if (state.lifecycle.loadAbort) {
                 try { state.lifecycle.loadAbort.abort(); } catch (_) {}
                 state.lifecycle.loadAbort = null;
@@ -546,6 +561,10 @@
                 clearInterval(state.lifecycle.watchTimer);
                 state.lifecycle.watchTimer = null;
             }
+        }
+        if (target === "LOADING") {
+            _abortViews();
+            _letGo();
             // Empty fileState.  New path lands via the LOADING
             // payload; results reload comes through transition('APPLY')
             // when the fetch resolves.
@@ -580,19 +599,7 @@
                 try { state.lifecycle.thermalAbort.abort(); } catch (_) {}
                 state.lifecycle.thermalAbort = null;
             }
-            if (state.lifecycle.loadAbort) {
-                try { state.lifecycle.loadAbort.abort(); } catch (_) {}
-                state.lifecycle.loadAbort = null;
-            }
-            if (state.lifecycle.watchAbort) {
-                try { state.lifecycle.watchAbort.abort(); } catch (_) {}
-                state.lifecycle.watchAbort = null;
-            }
-            state.lifecycle.watchInFlight = false;
-            if (state.lifecycle.watchTimer) {
-                clearInterval(state.lifecycle.watchTimer);
-                state.lifecycle.watchTimer = null;
-            }
+            _letGo();
             state.fileState.path    = null;
             state.fileState.results = null;
             state.viewState.selectedMode = null;
@@ -602,28 +609,13 @@
         }
         if (target === "LOADED") {
             // The run is no longer live (the server's `run`,
-            // `_settlePostLoad`), or following stopped.  Stop watchTimer
-            // if running.
-            if (state.lifecycle.watchTimer) {
-                clearInterval(state.lifecycle.watchTimer);
-                state.lifecycle.watchTimer = null;
-            }
-            // ABORT THE TICK ALREADY ON THE WIRE, as LOADING and IDLE
-            // both do.  Without it a tick mid-flight would resolve
-            // with `signal.aborted` false and -- because LOADED keeps
-            // `fileState.path` on purpose -- pass the path guard too,
-            // render, and call `_settlePostLoad()`, which
-            // transitions back to WATCHING and starts a NEW interval.
-            //
-            // Safe on the normal-completion path as well: `watchTick`
-            // builds a fresh AbortController every tick, and the tick
-            // that calls `_settlePostLoad` is already past its own
-            // `signal.aborted` guard when this runs.
-            if (state.lifecycle.watchAbort) {
-                try { state.lifecycle.watchAbort.abort(); } catch (_) {}
-                state.lifecycle.watchAbort = null;
-            }
-            state.lifecycle.watchInFlight = false;
+            // `_settlePostLoad`), or following stopped: the poll stops, and
+            // the tick already on the wire with it.  Safe on the
+            // normal-completion path as well: `watchTick` builds a fresh
+            // AbortController every tick, and the tick that calls
+            // `_settlePostLoad` is already past its own `signal.aborted`
+            // guard when this runs.
+            _letGo();
             state.machine = "LOADED";
             return;
         }
@@ -639,31 +631,12 @@
             return;
         }
         if (target === "ERROR") {
-            if (state.lifecycle.watchTimer) {
-                clearInterval(state.lifecycle.watchTimer);
-                state.lifecycle.watchTimer = null;
-            }
-            // ABORT, as IDLE, LOADING and LOADED all do.  A no-op today:
-            // the one caller of transition('ERROR') is `loadByPath`, which
-            // passes through LOADING first, and LOADING aborts -- so
-            // nothing is ever in flight by the time we get here.
-            //
-            // It is here because the door is what `watchTick`'s resolution guard
-            // depends on: `signal.aborted` is the only thing that catches a
-            // tick which has already SETTLED but not yet continued, and a
-            // path check alone lets it through (see the note there).  ERROR
-            // does not clear `fileState.path` either, so both guards would
-            // pass -- the continuation would repaint the body and
-            // `_settlePostLoad` would restart the very poll timer this
-            // branch just stopped, wiping the error the user is reading.
-            //
-            // Unreachable today, one line from reachable the moment anyone
-            // calls transition('ERROR') from a path that has not aborted.
-            if (state.lifecycle.watchAbort) {
-                try { state.lifecycle.watchAbort.abort(); } catch (_) {}
-                state.lifecycle.watchAbort = null;
-            }
-            state.lifecycle.watchInFlight = false;
+            // A load that failed: nothing on screen to keep, and nothing
+            // left to follow.  Its one caller, `loadByPath`, passed through
+            // LOADING first, so nothing is in flight; the requests are let
+            // go here all the same, so a poll that settled before cannot
+            // repaint the body under the error.
+            _letGo();
             state.machine = "ERROR";
             return;
         }
@@ -780,8 +753,7 @@
      * markup (ui-contract.md § 7). */
     function showNotice(host, msg, kind) {
         if (!host) return;
-        const p = document.createElement("p");
-        p.className = "status";
+        const p = dom.el("p", "status");
         setStatus(p, msg, kind);
         host.replaceChildren(p);
     }
@@ -1270,7 +1242,9 @@
         // keeps naming each, and a later load's refusal starts afresh.
         _putBack = [];
         if (!a.ok) {
-            const msg = _refusedWords(a, path);
+            // THE SERVER'S REFUSAL, in its own words (ui-contract.md § 12.1)
+            // -- a file gone since the folder was listed among them.
+            const msg = a.error;
             setStatus(els.watchStatus, msg, "error");
             transition("ERROR");
             // NOTHING OF THE LAST DRAWING STAYS UNDER THE ERROR: the results
@@ -1328,26 +1302,12 @@
         if (knobs.every(k => state.uiPrefs[k] === PREFS_DEFAULTS[k]))
             return false;
         knobs.forEach(k => { state[k] = PREFS_DEFAULTS[k]; });
-        _putBack.push("a remembered choice was refused: "
-                      + _refusedWords(a, state.fileState.path)
+        _putBack.push("a remembered choice was refused: " + a.error
                       + " — it is back at its default");
         _prefsToControls(knobs);
         _barError = _putBack.join(" · ");
         loadByPath(state.fileState.path);
         return true;
-    }
-
-    /* THE DOOR'S REFUSAL OF ``path``, in words, by its kind -- for a load
-     *  and for a tick alike. */
-    function _refusedWords(a, path) {
-        const refused = a.body || {};
-        if (refused.kind === "not_found") {
-            // The dropdown lists files that exist, so this one went
-            // between the listing and the read.
-            return "File not found at " + path
-                + " -- it was removed after the folder was listed.";
-        }
-        return a.error;
     }
 
     /* AN ANSWER TO AN OLDER ASK -- a load or a tick that left before Update
@@ -1497,7 +1457,7 @@
             // The engine replaces the file atomically, so a poll never
             // finds it half-written or briefly missing: an error here --
             // the file gone included -- ends the follow, and says why.
-            const words = _refusedWords(a, myPath);
+            const words = a.error;
             if (following) stopWatch("Stopped following: " + words);
             else setStatus(els.watchStatus, words, "error");
             return;
@@ -1695,12 +1655,12 @@
     function _irActiveOf(m) {
         return typeof m.ir_active === "boolean" ? m.ir_active : null;
     }
-    /* A RESULT'S RAMAN, BY ITS ROUTE (engines/vibration.md § 5.11, part 8):
-     * SIESTA's optical calls state `raman_route` `optical` once planned --
-     * the strength derived at a laser the person names; PySCF's switch is
-     * in the file's config, its route stated only when the sweep ends. */
+    /* A RESULT'S RAMAN IS SIESTA'S OPTICAL CALLS' -- the strength derived at
+     * a laser the person names -- by the load door's answer
+     * (`raman_optical`, `spectra.raman.has_optical_route`; engines/
+     * vibration.md § 5.11, part 8), never the route's word. */
     function _ramanOptical(r) {
-        return !!(r && r.raman_route === "optical");
+        return !!(r && r.raman_optical);
     }
     /* A PHASE AS ITS OWN RECORD STATES IT, the same on both engines
      * (engines/vibration.md § 5.11, part 8) -- whether Raman or the probe was
@@ -1731,11 +1691,10 @@
     /* RAMAN ASKED AND NONE COMPUTED: the phase ended with no route -- a
      * SIESTA range that kept no mode, no optical call run (engines/
      * vibration.md § 5.11, part 8); the Methods paragraph says which range.
-     * A PySCF sweep still running states route `none` too, its phase not
-     * yet complete. */
+     * The load door's answer (`raman_none_computed`,
+     * `spectra.raman.none_computed`). */
     function _ramanNoneComputed(r) {
-        return _ramanAsked(r) && r.phase_raman === "complete"
-            && r.raman_route === "none";
+        return !!(r && r.raman_none_computed);
     }
     /* THE RAMAN COLUMN SHOWN, chosen once (web/spectra.md § 3.3): the
      * calculation read across its stages where the load door served it --
@@ -1998,8 +1957,7 @@
             el.hidden = true;
             return;
         }
-        const head = document.createElement("strong");
-        head.textContent = name;
+        const head = dom.el("strong", null, name);
         el.replaceChildren(mark + " ", head, ...parts.map(
             p => (typeof p === "string" ? document.createTextNode(p) : p)));
         el.hidden = false;
@@ -2072,7 +2030,7 @@
      * say nothing.  The server's words and numbers, its sentences drawn as
      * the server's (`dom.codeWords`); the page composes the sentence. */
     function _ramanStagesNote(stages) {
-        const said = (text) => window.molbuilder.dom.codeWords(text);
+        const said = (text) => dom.codeWords(text);
         const parts = [" — each mode's strength at " + stages.laser_nm
             + " nm from the stage with the finest cutoff that computed it, "
             + "the others on hover; the move is an estimate of what that "
@@ -2110,11 +2068,9 @@
         return parts;
     }
     function _ramanStaticNote(view) {
-        const link = document.createElement("a");
-        link.href = "/documents?doc=science/vibrational-optical-response.md";
-        link.target = "_blank";
-        link.rel = "noopener";
-        link.textContent = "the method";
+        const link = dom.node("a", {
+            href: "/documents?doc=science/vibrational-optical-response.md",
+            target: "_blank", rel: "noopener" }, "the method");
         return [" — the same, in the limit of zero light frequency, so it "
                 + "does not depend on the laser (absorption spectrum smoothed "
                 + "by " + view.broaden_words + " eV). When this "
@@ -2141,14 +2097,15 @@
     }
 
     /* The run summary's infrared line -- module scope, so a change of the
-     * infrared view rewrites it without rebuilding the page. */
+     * infrared view rewrites it without rebuilding the page.  Its route in
+     * the load door's words (`ir_route_words`, `spectra.methods`). */
     function _irRouteLabel(r) {
         // A SIESTA RESULT'S INFRARED is its free atoms' charges'
         // (web/spectra.md § 3.2, § 9b.3).
         if (_irFromCharges(r) && r.infrared)
-            return "from the run's charges — " + _irViewWords(r.infrared);
+            return r.ir_route_words + " — " + _irViewWords(r.infrared);
         if (_irFromCharges(r) && r.infrared_said)
-            return "from the run's charges — not given: " + r.infrared_said;
+            return r.ir_route_words + " — not given: " + r.infrared_said;
         // A RUN THAT DID NOT ASK -- the door's one reading, either engine.
         if (!_irAsked(r)) return "not requested";
         // A RESULT CARRYING NONE though asked: why is the door's, said once
@@ -2161,22 +2118,13 @@
         // light (web/spectra.md § 3.2): the summary says which view it is.
         const shown = (r.infrared && r.infrared.source === "dipole")
             ? "; shown " + _irViewWords(r.infrared) + ", atoms held" : "";
-        switch (r.ir_route) {
-            case "analytic":
-                return "computed — analytic \u2202\u03bc/\u2202R "
-                     + "(no extra SCFs)" + shown;
-            case "finite-difference":
-                return "computed — finite-difference dipoles" + shown;
-            case "none":
-                return "computed — route not recorded" + shown;
-            default:
-                return "computed — " + r.ir_route + shown;
-        }
+        return r.ir_route_words + shown;
     }
 
     /* The run summary's Raman line by ROUTE, like the infrared line --
      * module scope, so a change of the Raman view rewrites it without
-     * rebuilding the page.  A phase flag says a step finished, not whether
+     * rebuilding the page; its route in the load door's words
+     * (`raman_route_words`).  A phase flag says a step finished, not whether
      * it computed anything. */
     function _ramanRouteLabel(r) {
         // SIESTA'S OPTICAL CALLS (web/spectra.md § 3.3): the route, the
@@ -2187,8 +2135,7 @@
             const judged = _ramanColumn(r);
             // THE STEP, in its one wording as the load door serves it, a
             // view shown or not (`raman_step_words`).
-            const head = "SIESTA's optical calculation at \u00b1\u03b4Q "
-                + "along each picked mode"
+            const head = r.raman_route_words
                 + (r.raman_step_words ? ", pushed by " + r.raman_step_words
                    : "");
             if (v) return head + "; at " + v.laser_nm + " nm, broadened to "
@@ -2202,20 +2149,9 @@
         }
         // A RUN THAT DID NOT ASK, by its own record, on either engine.
         if (!_ramanAsked(r)) return "not requested";
-        switch (r.raman_route) {
-            case "finite-difference":
-                return "computed \u2014 finite-difference polarizabilities"
-                     + (r.raman_fd_step_ang != null
-                        ? " (\u00b1" + r.raman_fd_step_ang + " \u00c5)" : "");
-            case "none":
-                // A sweep still running has no route yet: its phase says
-                // where it is.
-                return r.phase_raman === "complete"
-                     ? "none computed \u2014 the Methods paragraph says why"
-                     : r.phase_raman;
-            default:
-                return "computed \u2014 " + r.raman_route;
-        }
+        // A SWEEP STILL RUNNING has no route yet: its phase says where it
+        // is.
+        return _running(r.phase_raman) ? r.phase_raman : r.raman_route_words;
     }
     /* THE INFRARED'S COLUMNS (web/spectra.md § 3.2): titled short, the
      * view in their notes under the table; and, for a result that carries
@@ -2227,7 +2163,7 @@
         // (`spectra.infrared.infrared_absent`), shown where it says one.
         const absent = (results && results.infrared_absent) || "";
         if (els.irAbsent) {
-            els.irAbsent.textContent = absent;
+            els.irAbsent.replaceChildren(dom.codeWords(absent));
             els.irAbsent.hidden = !absent;
         }
         // A COLUMN NAMED SHORT, ITS VIEW IN ITS NOTE (web/spectra.md § 3).
@@ -2405,7 +2341,7 @@
             // A REFUSAL OF THE ASK, in the server's words (web/spectra.md
             // § 2.1): the bar still reads *changed*.
             if (!a.ok) {
-                _barError = _refusedWords(a, path);
+                _barError = a.error;
                 _renderBar(held);
                 return;
             }
@@ -2491,8 +2427,10 @@
         if (els.spectrumControls) els.spectrumControls.hidden = !drawn;
         if (els.spectrumAbsent) {
             els.spectrumAbsent.hidden = drawn;
-            els.spectrumAbsent.textContent = drawn ? ""
-                : _noSpectrumSentence(results);
+            // THE SENTENCE CARRIES THE SERVER'S WORDS (the bar's), drawn as
+            // the server's (ui-contract.md § 12.1).
+            els.spectrumAbsent.replaceChildren(
+                dom.codeWords(drawn ? "" : _noSpectrumSentence(results)));
         }
     }
 
@@ -2505,7 +2443,7 @@
             for (const [key, , words] of VIEW_LINES) {
                 const dd = els.resultsMeta.querySelector(
                     'dd[data-view="' + key + '"]');
-                if (dd) dd.textContent = words(results);
+                if (dd) dd.replaceChildren(dom.codeWords(words(results)));
             }
         }
     }
@@ -2637,14 +2575,13 @@
         _renderMethods(results);
 
         // Built, not written: the values are the results file's own strings
-        // (engine, version, host), set as text.
+        // (engine, version, host) and the server's sentences -- the held
+        // labels' shares, the relaxation's record, a view not given --
+        // drawn as the server's (ui-contract.md § 12.1).
         els.resultsMeta.replaceChildren(...meta.flatMap(([k, v, view]) => {
-            const dt = document.createElement("dt");
-            dt.textContent = String(k);
-            const dd = document.createElement("dd");
+            const dd = dom.wordsEl("dd", null, String(v));
             if (view) dd.dataset.view = view;
-            dd.textContent = String(v);
-            return [dt, dd];
+            return [dom.el("dt", null, String(k)), dd];
         }));
 
         // Table columns follow the file's ROUTE, never its data
@@ -2948,6 +2885,9 @@
             // ...AND EACH SHOWN MARK'S WORD (web/spectra.md § 3).
             _ramanActiveOf(m) === false || _irActiveOf(m) === false
                 ? "inactive" : "",
+            // ...AND A PICKED MODE'S STATE, where its Raman cells show it in
+            // place of a number (§ 3.3).
+            (_ramanStateOf(m) || {}).state ?? "",
             _chargeMovedOf(m) != null ? Number(_chargeMovedOf(m)).toFixed(4)
                                       : "",
             m.has_imag ? "imag" : "",
@@ -3040,24 +2980,20 @@
             + (_irActiveOf(m) === false ? " inactive" : "");
         const moved = (_chargeMovedOf(m) == null) ? "—"
             : Number(_chargeMovedOf(m)).toFixed(4);
-        const tr = document.createElement("tr");
+        const tr = dom.el("tr", m.has_imag ? "mode-imag" : null);
         tr.dataset.mode = String(m.index_1based);
-        if (m.has_imag) tr.className = "mode-imag";
-        const addCell = (text, cls) => {
-            const td = document.createElement("td");
-            td.textContent = text;
-            if (cls) td.className = cls;
-            tr.appendChild(td);
-        };
+        const addCell = (text, cls) => tr.appendChild(dom.el("td", cls, text));
         // ...FOUND AGAIN after a redraw by its id (ui-contract.md § 10).
         tr.id = "mode-row-" + m.index_1based;
         addCell(String(m.index_1based));
         addCell(Number(m.frequency_cm1).toFixed(1));
+        // THE REASON ON HOVER, the server's, drawn as the server's
+        // (ui-contract.md § 12.1).
         addCell(raman, "raman-col");
-        if (notGiven) tr.lastChild.title = notGiven.why;
+        if (notGiven) tr.lastChild.title = dom.wordsText(notGiven.why);
         _shade(tr.lastChild, (_ramanModeOf(m, state.results) || {}).relative);
         addCell(ramanStatic, "raman-col raman-static-col");
-        if (notGiven) tr.lastChild.title = notGiven.why;
+        if (notGiven) tr.lastChild.title = dom.wordsText(notGiven.why);
         // ACROSS THE STAGES (web/spectra.md § 3.3): the stage and cutoff the
         // strength is from, the others on hover; its move cut lower, or why
         // the cuts say nothing, on hover.
@@ -3065,12 +3001,13 @@
         addCell(across && across.from ? across.from : "—",
                 "raman-col raman-stages-col");
         if (across && across.others.length) {
-            tr.lastChild.title = "also " + across.others.join("; ");
+            tr.lastChild.title = dom.wordsText(
+                "also " + across.others.join("; "));
         }
         addCell(across && across.moveWords ? across.moveWords : "—",
                 "raman-col raman-stages-col");
         if (across && across.move == null && across.why) {
-            tr.lastChild.title = window.molbuilder.dom.wordsText(across.why);
+            tr.lastChild.title = dom.wordsText(across.why);
         }
         addCell(ir, "ir-col");
         _shade(tr.lastChild, (_irModeOf(m, state.results) || {}).relative);
@@ -3324,7 +3261,7 @@
     function _esTheme() {
         const t = root.molbuilder.plotTheme();
         return {
-            grid: t.grid, axis: t.axis, ink: t.ink, dim: t.muted,
+            axis: t.axis, dim: t.muted,
             homo: t.palette[0], lumo: t.palette[1],
             series: t.palette,
         };
@@ -3363,9 +3300,7 @@
              * Plotly figure from the previously selected mode -- clearing its
              * innerHTML underneath the library leaves that figure's internal
              * state attached to a node that no longer contains it. */
-            if (typeof Plotly !== "undefined") {
-                root.molbuilder.plotBox.release(els.esBarDiagram);
-            }
+            root.molbuilder.plotBox.release(els.esBarDiagram);
             // `.status` keeps newlines (white-space: pre-line), so the "\n"
             // breaks the line.
             /* WHY THERE IS NONE, by role (web/spectra.md § 9b.3): a route
@@ -3419,22 +3354,17 @@
          * switching modes lands on the whole picture rather than inside the
          * previous mode's zoom, which would show a different molecule's window
          * without saying so; a load lets the figure go (transition). */
-        if (typeof Plotly === "undefined") {
-            els.esBarDiagram.innerHTML =
-                '<p class="status muted">chart library unavailable on this page</p>';
-        } else {
-            const fig = _renderLevelDiagram({
-                nodes: nodes, homo_idx: hi, lumo_idx: li, marks: p.marks,
-            });
-            fig.layout.yaxis.range = [yMin, yMax];
-            fig.layout.uirevision = m.index_1based;
-            // ITS OWN EXPORT: drawn as dashes, so it hands its data, the
-            // curves its builder made beside the drawing.
-            root.molbuilder.plotBox.draw(els.esBarDiagram, fig.traces,
-                                         fig.layout, fig.config,
-                _exported("levels", () => ({ mode: m.index_1based }), {
-                    data: () => ({ curves: fig.curves, marks: [] }) }));
-        }
+        const fig = _renderLevelDiagram({
+            nodes: nodes, homo_idx: hi, lumo_idx: li, marks: p.marks,
+        });
+        fig.layout.yaxis.range = [yMin, yMax];
+        fig.layout.uirevision = m.index_1based;
+        // ITS OWN EXPORT: drawn as dashes, so it hands its data, the
+        // curves its builder made beside the drawing.
+        root.molbuilder.plotBox.draw(els.esBarDiagram, fig.traces,
+                                     fig.layout, fig.config,
+            _exported("levels", () => ({ mode: m.index_1based }), {
+                data: () => ({ curves: fig.curves, marks: [] }) }));
 
         /* THE NUMBERS, GROUPED BY THE QUESTION THEY ANSWER -- where the
          * levels sit, how they move over the state, how strongly this mode
@@ -3483,22 +3413,19 @@
             ]],
         ];
 
-        const node = (tag, cls, text) => {
-            const n = document.createElement(tag);
-            if (cls) n.className = cls;
-            if (text !== undefined) n.textContent = text;
-            return n;
-        };
+        // ...AND WHAT THE PROBE'S RECORD SAYS, the server's sentences drawn
+        // as the server's (ui-contract.md § 12.1).
         els.esSummary.replaceChildren(...groups.map(([title, rows]) => {
-            const dl = node("dl");
+            const dl = dom.el("dl");
             for (const [k, v, u] of rows) {
-                dl.append(node("dt", "", k), node("dd", "es-val", v),
-                          node("dd", "es-unit", u));
+                dl.append(dom.el("dt", null, k), dom.el("dd", "es-val", v),
+                          dom.el("dd", "es-unit", u));
             }
-            const group = node("div", "es-group");
-            group.append(node("h4", "es-group-title", title), dl);
+            const group = dom.el("div", "es-group");
+            group.append(dom.el("h4", "es-group-title", title), dl);
             return group;
-        }), ...(p.said || []).map(line => node("p", "status muted", line)));
+        }), ...(p.said || []).map(
+            line => dom.wordsEl("p", "status muted", line)));
     }
 
 
@@ -3647,21 +3574,17 @@
                     : [-1, 1],
                 fixedrange: true,
                 zeroline: false, showgrid: false,
-                color: th.ink,
             },
             yaxis: {
                 title: { text: "Energy (eV)", font: { size: 11 } },
-                gridcolor: th.grid,
                 zeroline: false,
-                color: th.ink,
                 // This axis is free.  Scroll to zoom,
                 // drag to pan, double-click to come back.
                 fixedrange: false,
             },
-            font: { color: th.ink, size: 10 },
             hovermode: "closest",
             dragmode: "pan",
-            legend: { orientation: "h", y: 1.14, font: { size: 10 } },
+            legend: { orientation: "h", y: 1.14 },
             showlegend: true,
         };
 
@@ -4040,7 +3963,7 @@
         const a = (await fetchResults(path, undefined, undefined,
                                       { frameset_state: asked })).answer;
         if (path !== state.fileState.path) return null;
-        if (!a.ok) return a.body ? { refused: _refusedWords(a, path) } : null;
+        if (!a.ok) return a.body ? { refused: a.error } : null;
         return { state: a.body.results.frameset_state,
                  modes: a.body.results.modes || [] };
     }
@@ -4139,12 +4062,14 @@
             const head = sentence(f.state) + ".  " + sentence(f.holds) + ".";
             const bonds = f.straight_line_stretch
                 ? f.straight_line_stretch[nodes] : null;
-            return head + "  " + sentence(move)
+            // THE SERVER'S SENTENCES AS EVERY PLACE DRAWS THEM (ui-contract
+            // § 12.1): the dialog takes text, so the words go in drawn.
+            return dom.wordsText(head + "  " + sentence(move)
                 + (zp !== null ? "; this mode's largest zero-point move is "
                    + zp.toFixed(4) + " Å." : ".")
                 + (bonds ? "  " + sentence(bonds) + "." : "")
                 + (f.beyond_harmonic ? "  Note: " + f.beyond_harmonic + "."
-                                     : "");
+                                     : ""));
         };
         // THE DOOR'S REFUSAL OF A STATE, in its words -- ``{state, words}``
         // for the last state it refused: the dialog's *Next* waits on it
@@ -4216,8 +4141,9 @@
                     if (_stateKey(asking) !== _stateKey(inBox)) return;
                     // A STATE THE DOORS REFUSE, said in their words.
                     if (got && got.refused) {
-                        refusal = { state: asking, words: got.refused };
-                        setNote(got.refused);
+                        refusal = { state: asking,
+                                    words: dom.wordsText(got.refused) };
+                        setNote(refusal.words);
                         return;
                     }
                     const fresh = got && saidOf(got);
@@ -4242,7 +4168,7 @@
         if (block && block.beyond_harmonic) {
             const go = await root.molbuilder.warningModal.confirm({
                 title: "Mode " + mode.index_1based + " holds many quanta",
-                body: [block.beyond_harmonic + ".",
+                body: [dom.wordsText(block.beyond_harmonic) + ".",
                        "The set is written as asked if you go on."],
                 confirmLabel: "Write anyway",
             });
@@ -4281,7 +4207,7 @@
                 nodes: Number(asked.nodes), out: out }, frameState),
         });
         if (!a.ok) {
-            setStatus(els.framesetStatus, _refusedWords(a, path), "error");
+            setStatus(els.framesetStatus, a.error, "error");
             return;
         }
         const body = a.body;
@@ -4348,11 +4274,12 @@
                       "saved " + out.filename + " — " + out.meta.frames + " frames, "
                       + out.meta.normalization, "ok");
         } catch (e) {
-            // A cancel is the user getting what they asked for, so it is not an
-            // error and should not be dressed as one.
+            // A CANCEL is the user getting what they asked for, so it is not
+            // an error and should not be dressed as one -- told by the mark
+            // the person's Cancel set, never by the words (overview.md § 5).
             const msg = (e && e.message) || "the export failed";
             setStatus(els.animExportStatus, msg,
-                      msg.indexOf("cancel") >= 0 ? "muted" : "error");
+                      controller.signal.aborted ? "muted" : "error");
         } finally {
             state.exporting = null;
             if (els.animExportBtn)    els.animExportBtn.disabled = false;
@@ -4572,7 +4499,7 @@
         // A REFUSAL IN THE SERVER'S WORDS, under the box; a passing trouble,
         // the watch says.
         if (!a.ok) {
-            if (a.body) _sayUnderBox(_refusedWords(a, path), "warn");
+            if (a.body) _sayUnderBox(a.error, "warn");
             return;
         }
         state.animTemperature = t;
@@ -4744,7 +4671,7 @@
                 raman: Number.isFinite(_ramanOf(m)) ? _ramanOf(m) : null,
                 ir: Number.isFinite(_irOf(m)) ? _irOf(m) : null,
             },
-            cls:       m.activity_class || "partial",
+            cls:       m.activity_class,
             imaginary: !!m.has_imag,
         }));
     }
@@ -4767,9 +4694,8 @@
     // Tab-owned Plotly, same rules as the ES level diagram: colours
     // by role from the one chart theme (`_esTheme`, `lib/plot-theme.js`),
     // its layout through `themedLayout`, NO `height` in the layout (the
-    // .thermo-chart box owns it), and a plain degrade when Plotly is
-    // not on the page (/results loads it; /spectrum-calculation does not
-    // mount this panel at all).
+    // .thermo-chart box owns it).  The panel mounts on /results alone, which
+    // loads Plotly (web/spectra.md, *In short*).
     // Hartree in kcal/mol is `K.hartree_kcal_mol`, served with the
     // results (see `K`).
 
@@ -4819,15 +4745,10 @@
                          + kcal(th.g_eh - eElec).toFixed(2) + " kcal/mol"
                        : "") + ".");
             }
+            // ...THE WRITER'S NOTE, the server's sentence drawn as the
+            // server's (ui-contract.md § 12.1).
             if (th.note) bits.push(String(th.note) + ".");
-            els.thermoNote.textContent = bits.join("  ");
-        }
-        if (typeof Plotly === "undefined") {
-            if (els.thermoCurves) {
-                els.thermoCurves.textContent =
-                    "(chart library unavailable on this page)";
-            }
-            return;
+            els.thermoNote.replaceChildren(dom.codeWords(bits.join("  ")));
         }
 
         const t = _esTheme();
@@ -4855,16 +4776,14 @@
             // THE ZOOM BELONGS TO THE FILE: a poll redraws under it.
             uirevision: state.fileState.path,
             margin: { t: 8, r: 8, b: 34, l: 52 },
-            font: { color: t.ink, size: 10 },
             showlegend: true,
-            legend: { orientation: "h",
-                      font: { color: t.ink, size: 10 } },
+            legend: { orientation: "h" },
             xaxis: { title: { text: "T (K)", font: { size: 10 } },
-                     gridcolor: t.grid, zeroline: false },
+                     zeroline: false },
             yaxis: { title: { text: rrho ? "kcal/mol above E_elec"
                                          : "kcal/mol, vibrational contributions",
                               font: { size: 10 } },
-                     gridcolor: t.grid, zeroline: false },
+                     zeroline: false },
         }), {}, _exported("thermo", () => ({ regime: th.regime })));
 
         // --- The decomposition at the grid point nearest the headline T --
@@ -4893,14 +4812,12 @@
         }], root.molbuilder.themedLayout({
             uirevision: state.fileState.path,
             margin: { t: 8, r: 8, b: 34, l: 52 },
-            font: { color: t.ink, size: 10 },
             showlegend: false,
-            xaxis: { gridcolor: t.grid, zeroline: false },
+            xaxis: { zeroline: false },
             yaxis: { title: { text: "kcal/mol (at "
                               + Math.round(T[i0]) + " K)",
                               font: { size: 10 } },
-                     gridcolor: t.grid, zeroline: true,
-                     zerolinecolor: t.axis },
+                     zeroline: true },
         }), {}, _exported("thermo-parts", () => ({
             regime: th.regime, temperature_k: T[i0] })));
     }
@@ -4964,8 +4881,10 @@
             const bandless = (band) => band && !band.holds_a_band
                 ? band.found : null;
             // The laser asked for, or why the server gave no view for
-            // what was asked: drawn to be seen (spectrumchart.md § 6.2).
-            handle.setAbsentWords("raman", wait ? wait.words
+            // what was asked: drawn to be seen (spectrumchart.md § 6.2),
+            // the server's words as the text they draw (the chart takes
+            // text; ui-contract.md § 12.1).
+            handle.setAbsentWords("raman", wait ? dom.wordsText(wait.words)
                 : bandless(column ? column.band : (r.bands || {}).raman),
                 wait ? "attention" : null);
             // ...AND THE LASER A VIEW IS DRAWN AT, in the lane's corner
@@ -5103,6 +5022,13 @@
             state.uiPrefs.irVector = [els.irVecX, els.irVecY, els.irVecZ]
                 .map(el => el.value.trim()).join(" ");
         }
+        // THE ANIMATION'S TEMPERATURE STARTS AT ITS BOX'S, as the markup
+        // writes it (web/spectra.md § 4.1) -- the width, the size and the
+        // speed are read in by their controls' own handlers below.
+        if (els.animTemperature) {
+            state.uiPrefs.animTemperature =
+                _numberOf(els.animTemperature.value);
+        }
 
         // --- Describe-side wiring (only present on
         //     /spectrum-calculation) -------
@@ -5192,8 +5118,9 @@
     init();
 
     // The defaults ARE the knobs as the page starts -- the bucket's
-    // declaration with the bar's infrared choices the server's partial
-    // rendered selected (`init`) -- snapshotted rather than retyped, so a
+    // declaration with what `init` read in: the bar's infrared choices the
+    // server's partial rendered selected, and each view knob's starting
+    // value as its control holds it -- snapshotted rather than retyped, so a
     // knob added to uiPrefs is persisted and type-checked the day it appears
     // and the two cannot disagree.
     PREFS_DEFAULTS = JSON.parse(JSON.stringify(state.uiPrefs));
@@ -5285,11 +5212,9 @@
             chartReady = null;
             /* The tab's own figures, let go: the inspector is mounted and
              * disposed every time the user switches result files. */
-            if (typeof Plotly !== "undefined") {
-                for (const el of [els.esBarDiagram, els.thermoCurves,
-                                  els.thermoDecomp]) {
-                    if (el) root.molbuilder.plotBox.release(el);
-                }
+            for (const el of [els.esBarDiagram, els.thermoCurves,
+                              els.thermoDecomp]) {
+                if (el) root.molbuilder.plotBox.release(el);
             }
         },
         /* THE VIEWER THIS PAGE MOUNTED, handed over by the page that mounted

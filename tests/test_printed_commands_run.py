@@ -63,9 +63,9 @@ def test_the_lines_task_setup_shows_are_the_terminals_and_are_taken(
     answer without the set machine; a
     prepared stage still offered its prep; a stage changed since its prep
     offered its launch alone, which sends what was prepared."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     bundle = _described(tmp_path, monkeypatch)
-    client = create_app(config={}).test_client()
+    client = served()
 
     def lines(group, **choice):
         r = client.post("/api/task-setup/commands", json=dict(

@@ -21,19 +21,14 @@ from pathlib import Path
 
 import pytest
 
-from _road import env_bin
+from support.real_engine import H_PSML, env_bin
 from support.tooling import needs
-
-# The pseudopotential is an INPUT checked in beside the tests, because
-# `conftest.write_pseudos`'s PSML is enough for prep's screening but SIESTA
-# does not start on it (tests/fixtures/psml/README.md).
-_H_PSML_SOURCE = Path(__file__).resolve().parent / "fixtures" / "psml" / "H.psml"
 
 pytestmark = [pytest.mark.engine, needs("molbuilder-siesta")]
 
 
 def _siesta() -> Path:
-    """The molbuilder-siesta env's own siesta (`_road.env_bin`), never a host
+    """The molbuilder-siesta env's own siesta (`support.real_engine.env_bin`), never a host
     PATH one."""
     return env_bin("molbuilder-siesta") / "siesta"
 
@@ -69,7 +64,7 @@ def _run_siesta_on_fdf(binary: Path, fdf_path: Path, *, work_dir: Path,
 def _unit_probe_deck(tmp_path, *, extra_lines: str = "",
                      coord_format: str = None) -> Path:
     """A two-atom H deck, minimal enough that SIESTA reaches the reader."""
-    shutil.copy(_H_PSML_SOURCE, tmp_path / "H.psml")
+    shutil.copy(H_PSML, tmp_path / "H.psml")
     fmt = f"AtomicCoordinatesFormat {coord_format}\n" if coord_format else ""
     path = tmp_path / "probe.fdf"
     path.write_text(

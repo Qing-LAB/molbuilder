@@ -27,16 +27,14 @@ quietly widen what the next Delete removes.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from support import molview_page
 from support.road import saved_by_name
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-REPO = Path(__file__).resolve().parents[1]
-MODULE_DIR = REPO / "molbuilder" / "web" / "static" / "lib" / "molview"
+MODULE_DIR = LIB / "molview"
 STORES = MODULE_DIR / "stores.js"
 
 STORE_PRELUDE = f"""

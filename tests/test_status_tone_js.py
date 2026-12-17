@@ -11,14 +11,11 @@ own classes, ``null`` the resting look.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from _node_esm import run_node
+from support.node_esm import LIB, run_node
 
-STATUS = (Path(__file__).resolve().parents[1]
-          / "molbuilder/web/static/lib/status.js")
+STATUS = LIB / "status.js"
 
 
 @pytest.mark.parametrize("before, kind, after", [

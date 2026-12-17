@@ -27,14 +27,12 @@ def test_one_deck_reader_and_it_takes_the_first_match(tmp_path, monkeypatch):
     person added at its end by hand, the one way a deck comes to name a
     keyword twice (`prep` writes each once)."""
     from molbuilder.jobset.summarize import deck_item
-    from support.road import (RUN_CARD, described, group_words, jobset,
-                              road_tree, stage_file)
+    from support.road import (RUN_CARD, described, prep_groups, road_tree,
+                              stage_file)
     calc = described(road_tree(tmp_path, monkeypatch), execution={
         **RUN_CARD["siesta"], "diag_algorithm": "ELPA-2STAGE",
         "block_size": 256})
-    r = jobset("prep", "task", *group_words(calc, "coarse"), "--bundle", calc,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(calc, stages=("coarse",))
     deck = stage_file(calc, "coarse", ".fdf")
     deck.write_text(deck.read_text() + "Diag.Algorithm D&C\n")
     # BY THE CATALOGUE ITEM, read as SIESTA reads its deck (its keyword

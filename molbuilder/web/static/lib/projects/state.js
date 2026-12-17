@@ -568,11 +568,12 @@ export async function readFile(path, opts) {
 
 /** Read a byte window from ``path``.  ``offset`` defaults to 0;
  *  negative values read from EOF (``offset = -N`` -> last N bytes,
- *  clamped to file size).  ``maxBytes`` defaults to the server's
- *  256 KB; pass an explicit value up to 16 MB if you need a larger
- *  chunk.  Returns ``{ok, path, offset, length, file_size, mtime,
- *  text, eof}`` on success or ``{ok:false, error}`` on failure --
- *  same envelope shape as every other projects.* read.
+ *  clamped to file size).  ``maxBytes`` left out, the server's own
+ *  window, which its answer names (``window_bytes``); given, up to the
+ *  server's ceiling.  Returns ``{ok, path, offset, length, file_size,
+ *  size_words, window_bytes, mtime, text, eof}`` on success or
+ *  ``{ok:false, error}`` on failure -- same envelope shape as every
+ *  other projects.* read (`web-api.md`, `/api/files/read_range`).
  *
  *  Used by the paginated source inspector so large logs page in
  *  chunks instead of crashing the 16 MB single-shot read.

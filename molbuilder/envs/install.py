@@ -51,7 +51,7 @@ import sys
 from dataclasses import dataclass, replace
 from enum import Enum
 from pathlib import Path
-from typing import Any, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from ..diagnostics import Capabilities, get_capabilities, reset_capabilities
 from . import builds as _builds
@@ -357,40 +357,73 @@ def pip_step_for(pkg: PipPackage, conda: str, env_name: str) -> InstallStep:
     )
 
 
-#: THE ONE OVERRIDE of where conda packages come from, every env
-#: (`env-framework.md` § 3.5): comma-separated channels.
-CHANNELS_VARIABLE = "MOLBUILDER_CHANNELS"
+@dataclass(frozen=True)
+class ChannelRule:
+    """THE CHANNEL RULE'S VALUES, as `channels.txt` declares them -- the one
+    file this module and the install script's host-env half both read
+    (`env-framework.md` § 3.5): the variable that names the channels first
+    of all, conda's stock channel list, and the words that pass an env's own
+    channels alone, at strict priority."""
+    override: str
+    stock: Tuple[str, ...]
+    alone: Tuple[str, ...]
 
 
-def channels_for(recipe: Recipe, conda: str) -> Tuple[str, ...]:
-    """The channels a conda command for ``recipe`` passes, one rule for every
-    env (`env-framework.md` § 3.5; the user, 2026-12-10): the override
-    first; else none where the manager's own configuration lists channels,
-    so that configuration -- its mirror and order -- drives the solve; else
-    the recipe's own.  A package that needs a channel names it on its spec
+def _read_channel_rule(path: Path = Path(__file__).with_name("channels.txt")
+                       ) -> ChannelRule:
+    """``<kind> <value>...`` per line, ``#`` a comment -- the file's own
+    header states the three kinds.  A line that is none of them is refused,
+    naming the file and the line."""
+    found: Dict[str, Tuple[str, ...]] = {}
+    for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(),
+                             1):
+        words = line.split()
+        if not words or words[0].startswith("#"):
+            continue
+        if words[0] not in ("override", "stock", "alone") or len(words) < 2:
+            raise ValueError(f"{path}:{n}: not `override <VARIABLE>`, "
+                             f"`stock <channel>...` or `alone <flag>...`: "
+                             f"{line!r}")
+        found[words[0]] = tuple(words[1:])
+    return ChannelRule(override=found["override"][0], stock=found["stock"],
+                       alone=found["alone"])
+
+
+#: The rule's values, read once (`channels.txt`).
+CHANNEL_RULE = _read_channel_rule()
+
+
+def channel_args(recipe: Recipe, conda: str) -> Tuple[str, ...]:
+    """The channel words a conda command for ``recipe`` passes, one rule for
+    every env (`env-framework.md` § 3.5; the user, 2026-12-10, 2026-12-16),
+    its values :data:`CHANNEL_RULE`'s: the override first, as given; else
+    none where the manager's own configuration lists a channel other than
+    conda's stock ones, so that configuration -- a site's mirror and its
+    order -- drives the solve; else the recipe's own channels alone, at
+    strict priority, so a stock conda's `defaults` never mixes in.  A
+    package that needs a channel names it on its spec
     (``dacase::ambertools-dac``), whichever answers."""
-    override = os.environ.get(CHANNELS_VARIABLE, "")
+    override = os.environ.get(CHANNEL_RULE.override, "")
     if override.strip():
-        return tuple(ch.strip() for ch in override.split(",") if ch.strip())
+        return tuple(w for ch in override.split(",") if ch.strip()
+                     for w in ("-c", ch.strip()))
     from ..diagnostics import configured_channels
-    if configured_channels(conda):
+    if set(configured_channels(conda)) - set(CHANNEL_RULE.stock):
         return ()
-    return tuple(recipe.channels)
+    return (*(w for ch in recipe.channels for w in ("-c", ch)),
+            *CHANNEL_RULE.alone)
 
 
 def conda_argv(conda: str, subcommand: str, env_name: str,
-               channels: Sequence[str], specs: Sequence[str]
+               channel_words: Sequence[str], specs: Sequence[str]
                ) -> Tuple[str, ...]:
-    """The one shape of a conda command line.
+    """The one shape of a conda command line: its channel words
+    (:func:`channel_args`), then its specs.
 
     ``create`` and ``install`` differ only in the subcommand, so they are one
     shape.
     """
-    argv: List[str] = [conda, subcommand, "-n", env_name, "-y"]
-    for ch in channels:
-        argv.extend(["-c", ch])
-    argv.extend(specs)
-    return tuple(argv)
+    return (conda, subcommand, "-n", env_name, "-y", *channel_words, *specs)
 
 
 def create_step_for(recipe: Recipe, conda: str,
@@ -417,7 +450,7 @@ def create_step_for(recipe: Recipe, conda: str,
         label="conda create",
         role=StepRole.CREATE,
         argv=conda_argv(conda, "create", env_name,
-                        channels_for(recipe, conda), recipe.python_specs),
+                        channel_args(recipe, conda), recipe.python_specs),
     )
 
 
@@ -457,12 +490,12 @@ def conda_packages_step_for(recipe: Recipe, conda: str, env_name: str, *,
     # down instead of degrading it.
     if required and len(required) != len(specs):
         fallbacks = (conda_argv(conda, "install", env_name,
-                                channels_for(recipe, conda), required),)
+                                channel_args(recipe, conda), required),)
     return InstallStep(
         label="conda install",
         role=StepRole.CONDA,
         argv=conda_argv(conda, "install", env_name,
-                        channels_for(recipe, conda), specs),
+                        channel_args(recipe, conda), specs),
         fallbacks=fallbacks,
     )
 
@@ -479,7 +512,7 @@ def conda_step_for(specs: Sequence[str], recipe: Recipe, conda: str,
         label="conda install",
         role=StepRole.PACKAGES,
         argv=conda_argv(conda, "install", env_name,
-                        channels_for(recipe, conda), specs),
+                        channel_args(recipe, conda), specs),
     )
 
 

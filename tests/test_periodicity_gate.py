@@ -17,6 +17,7 @@ import pytest
 from molbuilder import cell as cellmod
 from molbuilder.structure import FROZEN_LABEL, Structure
 from molbuilder.periodicity_gate import apply_edit, validate_periodicity
+from support.envelope import from_xyz_with_periodicity as _env_per
 
 
 def _mol(off=(10.0, 10.0, 10.0), vacuum=(2.5, 2.5, 2.5)):
@@ -512,17 +513,12 @@ class TestPeriodicityDoor:
     adopts verbatim; an unknown op is a 400, never a silent no-op.
     """
 
-    @pytest.fixture
-    def client(self):
-        from molbuilder.web.app import create_app
-        return create_app(config={}).test_client()
-
     def _envelope(self, struct):
         """What MolView hands over: the atoms as NUMBERS and the facts beside
         them -- ``structureForServer``'s output shape."""
         return struct.to_dict()
 
-    def test_vacuum_op_round_trips_the_truth(self, client):
+    def test_vacuum_op_round_trips_the_truth(self, web_client):
         """The door's happy path: the op is applied, the manual state resets, and the
         answer carries BOTH the raw values (the structure's ``metadata``) and
         the § 3 resolved views (``resolved_box`` beside it).
@@ -539,7 +535,7 @@ class TestPeriodicityDoor:
         # ...with an origin assigned
         s = s.replace(cell=np.eye(3) * 10.0,  # manual state...
                       engine_offset=np.array([-1.0] * 3))
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "vacuum",
             "payload": [3.0, 3.0, 3.0]})
         assert r.status_code == 200, r.get_json()
@@ -571,7 +567,7 @@ class TestPeriodicityDoor:
                       axis_kind=("isolated",) * 3)
         return s
 
-    def test_moving_one_atom_out_of_an_explicit_box_is_reported(self, client):
+    def test_moving_one_atom_out_of_an_explicit_box_is_reported(self, web_client):
         """A PARTIAL translate moves atoms and leaves the box where it is
         (the translate route in ``modify.py``), so it can strand a manual
         box.  The user
@@ -579,7 +575,7 @@ class TestPeriodicityDoor:
         exit says what is now true of it.
         """
         s = self._explicit_box_structure()
-        r = client.post("/api/modify/translate", json={
+        r = web_client.post("/api/modify/translate", json={
             "structure": self._envelope(s),
             "dx": 50.0, "dy": 0.0, "dz": 0.0, "indices": [0]})
         assert r.status_code == 200
@@ -594,7 +590,7 @@ class TestPeriodicityDoor:
         assert _said(body.get("notices"), "cell.unfittable"), (
             f"the stranded box was not reported: {_wheres(body.get('notices'))}")
 
-    def test_a_derived_box_regrows_around_an_atom_that_moved(self, client):
+    def test_a_derived_box_regrows_around_an_atom_that_moved(self, web_client):
         """The box the USER did not type.  Nothing stores a cell for it: the
         resolver computes one from the atoms + vacuum every time the structure
         is serialised (``to_wire`` -> ``resolve_cell``), so moving an atom
@@ -607,10 +603,10 @@ class TestPeriodicityDoor:
                       vacuum=(5.0, 5.0, 5.0))
         assert s.cell is None, "this structure has no cell of its own"
 
-        before = client.post("/api/modify/translate", json={
+        before = web_client.post("/api/modify/translate", json={
             "structure": self._envelope(s),
             "dx": 0.0, "dy": 0.0, "dz": 0.0}).get_json()
-        after = client.post("/api/modify/translate", json={
+        after = web_client.post("/api/modify/translate", json={
             "structure": self._envelope(s),
             "dx": 20.0, "dy": 0.0, "dz": 0.0, "indices": [2]}).get_json()
 
@@ -624,7 +620,7 @@ class TestPeriodicityDoor:
             f"a derived box cannot fail to contain: {_wheres(after.get('notices'))}")
 
     def test_translating_the_whole_molecule_leaves_the_box_and_says_so(self,
-                                                                       client):
+                                                                       web_client):
         """Every atom moved 50 Å: a box whose origin the person ASSIGNED stays
         where they put it, and the atoms now outside it are named.
 
@@ -633,7 +629,7 @@ class TestPeriodicityDoor:
         wherever they now are, so this holds for an assigned origin only.
         """
         s = self._explicit_box_structure()
-        r = client.post("/api/modify/translate", json={
+        r = web_client.post("/api/modify/translate", json={
             "structure": self._envelope(s), "dx": 50.0, "dy": 0.0, "dz": 0.0})
         assert r.status_code == 200
         body = r.get_json()
@@ -647,7 +643,7 @@ class TestPeriodicityDoor:
         # ...and NAMED, as the deck will name them (plan § 5q D12).
         assert "a (isolated): atom indices 0, 1, 2" in said[0]["message"], said
 
-    def test_a_fixed_box_is_not_still_reported_as_broken(self, client):
+    def test_a_fixed_box_is_not_still_reported_as_broken(self, web_client):
         """molview.md § 6.8: a CONDITION describes the state the answer carries.
 
         The door used to validate what ARRIVED, then apply the edit, then return
@@ -667,7 +663,7 @@ class TestPeriodicityDoor:
                       engine_offset=np.array([-50.0, -50.0, -50.0]),
                       axis_kind=("isolated",) * 3)
 
-        broken = client.post("/api/structure/periodicity", json={
+        broken = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "box_corner",
             "payload": [50.0, 50.0, 50.0]})
         assert broken.status_code == 200, broken.get_json()
@@ -676,7 +672,7 @@ class TestPeriodicityDoor:
             f"{_wheres(broken.get_json()['notices'])}")
 
         # Now FIX it — an origin that does contain the atoms.
-        fixed = client.post("/api/structure/periodicity", json={
+        fixed = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "box_corner",
             "payload": [-1.0, -2.0, -2.0]})
         assert fixed.status_code == 200, fixed.get_json()
@@ -685,7 +681,7 @@ class TestPeriodicityDoor:
             "the box now contains the structure, so the answer must not carry "
             f"the pre-edit warning that it does not: {_wheres(notices)}")
 
-    def test_a_condition_is_reported_once_not_twice(self, client):
+    def test_a_condition_is_reported_once_not_twice(self, web_client):
         """§ 6.8: `apply_edit` emits RECEIPTS, `validate_periodicity` emits
         CONDITIONS. Setting a cell whose result still does not contain the
         structure used to produce the containment fact twice — once from each —
@@ -705,7 +701,7 @@ class TestPeriodicityDoor:
                       engine_offset=np.array([-5.0, 0.0, 0.0]),
                       axis_kind=("isolated",) * 3)
 
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "cell",
             "payload": [[10.0, 0, 0], [0, 10.0, 0], [0, 0, 10.0]]})
         assert r.status_code == 200, r.get_json()
@@ -716,7 +712,7 @@ class TestPeriodicityDoor:
             f"the same condition was reported {len(containment)} times: "
             f"{_wheres(notices)}")
 
-    def test_the_door_takes_the_envelope_molview_can_actually_produce(self, client):
+    def test_the_door_takes_the_envelope_molview_can_actually_produce(self, web_client):
         """molview.md § 11.7: the browser hands over the structure and writes no
         coordinate document, so the door must accept the atoms as numbers."""
         s = _mol()
@@ -724,14 +720,14 @@ class TestPeriodicityDoor:
         assert "elements" in env and "positions" in env, (
             "the envelope is the atoms as numbers")
         assert "xyz" not in env, "the browser writes no coordinate document"
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": env, "op": "cell",
             "payload": [[9, 0, 0], [0, 9, 0], [0, 0, 9]]})
         assert r.status_code == 200, r.get_json()
         assert r.get_json()["structure"]["metadata"]["cell"] == [
             [9, 0, 0], [0, 9, 0], [0, 0, 9]]
 
-    def test_a_missing_envelope_is_a_400(self, client):
+    def test_a_missing_envelope_is_a_400(self, web_client):
         """A request with no `structure` is a 400 that names the missing key.
 
         Catches the door reaching into `None` and answering 500 with an HTML page:
@@ -742,12 +738,12 @@ class TestPeriodicityDoor:
         Contract: `web/web-api.md` § 1 (every structure door takes the envelope;
         contract violations are a clean 400).
         """
-        r = client.post("/api/structure/periodicity",
-                        json={"op": "vacuum", "payload": [1, 1, 1]})
+        r = web_client.post("/api/structure/periodicity",
+                            json={"op": "vacuum", "payload": [1, 1, 1]})
         assert r.status_code == 400
         assert "structure" in r.get_json()["error"]
 
-    def test_unknown_op_is_a_400(self, client):
+    def test_unknown_op_is_a_400(self, web_client):
         """An op the door does not implement is a 400, not a silent 200.
 
         Catches the dangerous no-op: a client asking for `calibrate` (retired) and
@@ -756,7 +752,7 @@ class TestPeriodicityDoor:
 
         Contract: `model/structure-periodicity.md` § 6.2 (the op set is closed).
         """
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(_mol()), "op": "calibrate"})
         assert r.status_code == 400
 
@@ -825,8 +821,8 @@ class TestLoaderGate:
         sdir = isolated_projects_root / "P" / "structure"
         sdir.mkdir(parents=True)
         xyz = self._write_pair_stating_no_offset(sdir)
-        from molbuilder.web.app import create_app
-        client = create_app(config={}).test_client()
+        from support.road import served
+        client = served()
         r = client.post("/api/build/load", json={"path": str(xyz)})
         assert r.status_code == 200, r.get_json()
         j = r.get_json()
@@ -974,20 +970,15 @@ class TestTabEmitContract:
     the emitted deck reflects it.  This wire was severed 2026-06-14 by
     the label-presence branch; these pins make it un-severable."""
 
-    @pytest.fixture
-    def client(self):
-        from molbuilder.web.app import create_app
-        return create_app(config={}).test_client()
-
     _XYZ = ("2\nvacuum-pin\n"
             "H 10.0 10.0 10.0\n"
             "H 12.0 10.0 10.0\n")
 
-    def test_preflight_sees_what_generate_sees(self, client):
+    def test_preflight_sees_what_generate_sees(self, web_client):
         """A planar molecule with vacuum: preflight must NOT judge the vacuum-0
         phantom -- it judges the body's own 4 Å, which SIESTA's advice calls
         thin (§ 6.1a: under 8 Å per side is advised against, not refused)."""
-        r = client.post("/api/build/preflight", json={
+        r = web_client.post("/api/build/preflight", json={
             "structure": _env_per(self._XYZ, {"cell": None,
                             "axis_kind": ["isolated"] * 3,
                             "vacuum": [4.0, 4.0, 4.0]}), "engine": "siesta",
@@ -1001,11 +992,6 @@ class TestTabEmitContract:
         assert not any(i["severity"] == "error" for i in issues), issues
         assert "cell.vacuum_thin" in wheres, (
             "the body's vacuum never reached the judge", wheres)
-
-
-import sys as _sys, pathlib as _pl
-_sys.path.insert(0, str(_pl.Path(__file__).resolve().parent))
-from support.envelope import from_xyz_with_periodicity as _env_per
 
 
 class TestReadingDoesNotJudge:
@@ -1088,8 +1074,8 @@ class TestTheLoadAnswerIsNotSilent:
         s = s.replace(cell=np.eye(3) * 7.0,
                       engine_offset=np.array([-50.0, -50.0, -50.0]))
         StructureCodec().write(s, sdir / "m.xyz")
-        from molbuilder.web.app import create_app
-        client = create_app(config={}).test_client()
+        from support.road import served
+        client = served()
         r = client.post("/api/build/load",
                         json={"path": str(sdir / "m.xyz")})
         assert r.status_code == 200
@@ -1123,15 +1109,10 @@ class TestDoorHygieneAndRemainingOps:
     drift apart.
     """
 
-    @pytest.fixture
-    def client(self):
-        from molbuilder.web.app import create_app
-        return create_app(config={}).test_client()
-
     def _envelope(self, struct):
         return struct.to_dict()
 
-    def test_malformed_envelope_is_a_clean_400(self, client):
+    def test_malformed_envelope_is_a_clean_400(self, web_client):
         """Six malformed envelopes -- including metadata at the top level instead of
         inside the structure -- each answer 400 with `ok: False` and a reason.
 
@@ -1147,14 +1128,14 @@ class TestDoorHygieneAndRemainingOps:
         for bad in (5, "x", [], {"positions": []}, {"elements": ["C"]},
                     {"elements": ["C"], "positions": [[0, 0, 0]],
                      "regions": {}}):     # metadata at the top level
-            r = client.post("/api/structure/periodicity",
-                            json={"structure": bad, "op": "vacuum",
+            r = web_client.post("/api/structure/periodicity",
+                                json={"structure": bad, "op": "vacuum",
                                   "payload": [1, 1, 1]})
             assert r.status_code == 400, (bad, r.get_json())
             assert r.get_json()["ok"] is False
             assert r.get_json().get("error"), bad
 
-    def test_bad_cell_shape_is_a_clean_400(self, client):
+    def test_bad_cell_shape_is_a_clean_400(self, web_client):
         """A `cell` payload that is not 3x3 is a 400 whose message says what shape was
         wanted.
 
@@ -1164,13 +1145,13 @@ class TestDoorHygieneAndRemainingOps:
 
         Contract: `model/structure-periodicity.md` § 6.2 (the door's error contract).
         """
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(_mol()), "op": "cell",
             "payload": [1, 2, 3]})
         assert r.status_code == 400
         assert "3×3 matrix" in r.get_json()["error"]
 
-    def test_refused_edit_maps_to_a_clean_400(self, client):
+    def test_refused_edit_maps_to_a_clean_400(self, web_client):
         """A REFUSED edit -- vacuum on a periodic axis -- reaches the client as a 400
         carrying the gate's own reason.
 
@@ -1185,14 +1166,14 @@ class TestDoorHygieneAndRemainingOps:
         s = _mol()
         s = s.replace(cell=np.diag([10.0, 10.0, 4.0]),
                       axis_kind=("isolated", "isolated", "periodic"))
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "vacuum",
             "payload": [3, 3, 3]})
         assert r.status_code == 400
         assert "periodic" in r.get_json()["error"]
 
 
-    def test_axis_kind_op_resets_to_derived_through_the_door(self, client):
+    def test_axis_kind_op_resets_to_derived_through_the_door(self, web_client):
         """The `axis_kind` op's reset survives the door: the answer carries
         `cell: null`.
 
@@ -1204,13 +1185,13 @@ class TestDoorHygieneAndRemainingOps:
         """
         s = _mol(off=(1.0, 1.0, 1.0))
         s = s.replace(cell=np.eye(3) * 10.0)
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "axis_kind",
             "payload": ["isolated"] * 3})
         assert r.status_code == 200, r.get_json()
         assert r.get_json()["structure"]["metadata"]["cell"] is None
 
-    def test_origin_reset_null_payload_through_the_door(self, client):
+    def test_origin_reset_null_payload_through_the_door(self, web_client):
         """A JSON `null` payload reaches the gate as *Automatic*, and a MISSING
         payload is a 400 rather than a silent clear.
 
@@ -1227,12 +1208,12 @@ class TestDoorHygieneAndRemainingOps:
         s = _mol(off=(1.0, 1.0, 1.0))
         s = s.replace(cell=np.eye(3) * 10.0,
                       engine_offset=np.array([-0.5] * 3))
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "box_corner",
             "payload": None})
         assert r.status_code == 200, r.get_json()
         assert r.get_json()["structure"]["metadata"]["engine_offset"] is None
-        missing = client.post("/api/structure/periodicity", json={
+        missing = web_client.post("/api/structure/periodicity", json={
             "structure": self._envelope(s), "op": "box_corner"})
         assert missing.status_code == 400, missing.get_json()
 
@@ -1512,9 +1493,9 @@ class TestSiestaNeverReceivesAZeroVolumeCell:
         _dest, _stage, at_prep = prepared(held, "siesta", refused=True)
         # THE LOAD: the pair the road saved, opened by the load route.
         from molbuilder.projects import projects_root
-        from molbuilder.web.app import create_app
+        from support.road import served
         from support.road import STRUCTURE
-        r = create_app(config={}).test_client().post(
+        r = served().post(
             "/api/build/load", json={"path": str(projects_root() / STRUCTURE)})
         assert r.status_code == 200, r.get_json()
         said = [n["message"] for n in r.get_json()["notices"]
@@ -1581,11 +1562,6 @@ class TestEveryOpIsChecked:
         }},
     }
 
-    @pytest.fixture
-    def client(self):
-        from molbuilder.web.app import create_app
-        return create_app(config={}).test_client()
-
     #: Routes that return no structure, so there is nothing to validate.
     NOT_AN_OP = {
         # GET, returns dropdown enums -- no structure goes in or out.
@@ -1612,7 +1588,7 @@ class TestEveryOpIsChecked:
                       axis_kind=("isolated",) * 3)
         return s
 
-    def test_the_op_list_is_complete(self, client):
+    def test_the_op_list_is_complete(self, web_client):
         """ARTIFACT LINT. Every live `/api/modify/*` route is either covered by the
         always-checked sweep or explicitly excused with a reason.
 
@@ -1625,7 +1601,7 @@ class TestEveryOpIsChecked:
         Contract: `model/structure-periodicity.md` § 8.1 (the gate runs at every
         exit) + `process/testing.md` § 3b (an artifact lint over a whole class).
         """
-        live = {str(r.rule) for r in client.application.url_map.iter_rules()
+        live = {str(r.rule) for r in web_client.application.url_map.iter_rules()
                 if str(r.rule).startswith("/api/modify/")}
         missing = live - set(self.OPS) - self.NOT_AN_OP
         assert not missing, (
@@ -1636,7 +1612,7 @@ class TestEveryOpIsChecked:
         )
 
     @pytest.mark.parametrize("route", sorted(OPS))
-    def test_every_op_runs_the_check(self, client, route, monkeypatch):
+    def test_every_op_runs_the_check(self, web_client, route, monkeypatch):
         """The check RAN.  Not "it printed something" -- a silent response can
         be perfectly correct (``/api/modify/slab`` turns two axes periodic,
         and an atom cannot be outside an axis that wraps), so absence of a
@@ -1659,7 +1635,7 @@ class TestEveryOpIsChecked:
         monkeypatch.setattr(_shared, "box_and_geometry", spy)
         body = dict(self.OPS[route])
         body["structure"] = self._stranded().to_dict()
-        r = client.post(route, json=body)
+        r = web_client.post(route, json=body)
         assert r.status_code == 200, f"{route}: {r.get_json()}"
         assert seen, (
             f"{route} returned a structure that never went past the "
@@ -1678,7 +1654,7 @@ class TestEveryOpIsChecked:
         return came_out.info["calculation"]
 
     @pytest.mark.parametrize("route", sorted(OPS))
-    def test_every_op_says_the_record_it_first_outdates(self, client, route,
+    def test_every_op_says_the_record_it_first_outdates(self, web_client, route,
                                                         run_record):
         """`web/molview.md` § 8.4a (the user, 2026-12-09: "the user should be
         notified"): every edit leaves through the one exit, and the edit that
@@ -1692,14 +1668,14 @@ class TestEveryOpIsChecked:
         stranded.set_info("calculation", run_record)
         body = dict(self.OPS[route])
         body["structure"] = stranded.to_dict()
-        r = client.post(route, json=body)
+        r = web_client.post(route, json=body)
         assert r.status_code == 200, f"{route}: {r.get_json()}"
         said = [n["message"] for n in r.get_json().get("notices") or []
                 if n["where"] == "structure.record_outdated"]
         assert len(said) == 1 and source in said[0], (route, said)
 
 
-    def test_a_cell_edit_says_the_record_it_first_outdates(self, client,
+    def test_a_cell_edit_says_the_record_it_first_outdates(self, web_client,
                                                            run_record):
         """The Cell page's door leaves through the same exit (§ 8.4a): a
         vacuum committed on a structure carrying a run's contract says it
@@ -1711,10 +1687,10 @@ class TestEveryOpIsChecked:
         said = lambda answer: [
             n["message"] for n in answer.get("notices") or []
             if n["where"] == "structure.record_outdated"]
-        first = client.post("/api/structure/periodicity", json={
+        first = web_client.post("/api/structure/periodicity", json={
             "structure": stranded.to_dict(), "op": "vacuum",
             "payload": [5.0, 5.0, 5.0]}).get_json()
-        again = client.post("/api/structure/periodicity", json={
+        again = web_client.post("/api/structure/periodicity", json={
             "structure": first["structure"], "op": "vacuum",
             "payload": [6.0, 6.0, 6.0]}).get_json()
         assert len(said(first)) == 1 and source in said(first)[0], first
@@ -1738,11 +1714,6 @@ class TestARefusedCellIsA400:
     FLAT = [[4.0, 0.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 0.0]]
     XYZ = "1\nrefused-cell fixture\nH 0.000 0.000 0.000\n"
 
-    @pytest.fixture
-    def client(self):
-        from molbuilder.web.app import create_app
-        return create_app(config={}).test_client()
-
     def _assert_refused(self, response, door):
         assert response.status_code == 400, (
             f"{door}: a refusable cell answered {response.status_code}, not 400"
@@ -1758,7 +1729,7 @@ class TestARefusedCellIsA400:
             f"{body.get('error')!r}")
 
 
-    def test_the_preflight_door_refuses(self, client):
+    def test_the_preflight_door_refuses(self, web_client):
         """The preflight door answers a box with no volume with 400 and the
         GATE's own sentence.
 
@@ -1771,18 +1742,18 @@ class TestARefusedCellIsA400:
         Contract: `model/structure-periodicity.md` § 6.1a (`cell.no_volume`) +
         § 8.1 (the seven doors that run the gate on the way in).
         """
-        self._assert_refused(client.post("/api/build/preflight", json={
+        self._assert_refused(web_client.post("/api/build/preflight", json={
             # THE BOX IS PART OF THE STRUCTURE.
             "structure": _env_per(self.XYZ, {"cell": self.FLAT}), "engine": "siesta",
             "calculation": "optimization",
             "params": {}}), "/api/build/preflight")
 
-    def test_the_export_door_refuses(self, client):
+    def test_the_export_door_refuses(self, web_client):
         """The export door reads the cell off the ENVELOPE and runs the same
         wrapper (``checked_periodicity``)."""
         s = Structure(elements=["H"], positions=np.zeros((1, 3)))
         s = s.replace(cell=self.FLAT)
-        self._assert_refused(client.post("/api/structure/export", json={
+        self._assert_refused(web_client.post("/api/structure/export", json={
             "structure": s.to_dict(), "name": "refused"}),
             "/api/structure/export")
 

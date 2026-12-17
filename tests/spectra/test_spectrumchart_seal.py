@@ -16,92 +16,21 @@ from pathlib import Path
 
 import pytest
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-MODULE = (
-    Path(__file__).resolve().parents[2]
-    / "molbuilder" / "web" / "static" / "lib" / "spectrumchart"
-)
+MODULE = LIB / "spectrumchart"
 SEAL = MODULE / "_seal.js"
 
-# The browser stand-in already used by the MolView JS tests: it stands in for the
-# BROWSER, not for any module, so it serves here unchanged rather than being
-# copied. What it does not carry -- a head to append to, a link/script that
-# announces itself loaded -- is added below, because those are this module's
-# needs and not everyone's.
-DOM = (Path(__file__).resolve().parents[1] / "support" / "molview_dom_standin.js").read_text()
-
-BROWSER = DOM + """
-/* A browser loads what you append to the head and says so. The stand-in has to
-   do that too, or a module that waits for its stylesheet waits forever -- which
-   is a real thing this module does (contract § 11). */
-const head = document.createElement("head");
-const appendToHead = head.appendChild.bind(head);
-head.appendChild = (node) => {
-    appendToHead(node);
-    queueMicrotask(() => { if (node.onload) node.onload(); });
-    return node;
-};
-document.head = head;
-document.querySelector = (sel) => null;
-
-const PLOTLY_CALLS = [];
-globalThis.__calls = PLOTLY_CALLS;
-globalThis.Plotly = {
-    react(el, traces, layout, config) {
-        PLOTLY_CALLS.push({ call: "react", traces, layout, config });
-        el.on = (type, fn) => el.addEventListener(type, fn);
-        /* What Plotly leaves on the graph element once it has drawn: the drag
-           layer covering exactly the plot area, and the range it drew against.
-           The seal reads both to turn a pointer position into a frequency. */
-        const area = document.createElement("div");
-        area.className = "nsewdrag";
-        area.getBoundingClientRect = () => ({ left: 100, width: 400, top: 50, height: 200 });
-        el.appendChild(area);
-        /* And its toolbar: a button inside the container Plotly names
-           `modebar-container`.  It has no place here -- the seal tells a
-           toolbar press by what was pressed, never by where. */
-        const bar = document.createElement("div");
-        bar.className = "modebar-container";
-        const button = document.createElement("button");
-        button.className = "modebar-btn";
-        bar.appendChild(button);
-        el.appendChild(bar);
-        globalThis.__toolbarButton = button;
-        el._fullLayout = { xaxis: { range: [0, 4000] } };
-    },
-    restyle(el, update, indices) { PLOTLY_CALLS.push({ call: "restyle", update, indices }); },
-    purge(el) { PLOTLY_CALLS.push({ call: "purge" }); },
-    Plots: { resize(el) { PLOTLY_CALLS.push({ call: "resize" }); } },
-};
-
-globalThis.__host = function (values) {
-    const host = document.createElement("div");
-    host.clientWidth = 900;
-    // What _style.css declares on the frame; the stand-in serves custom
-    // properties from the nearest ancestor that has one.
-    host._customProps = values || {
-        "--spectrumchart-bg": "#111111",
-        "--spectrumchart-ink": "#eeeeee",
-        "--spectrumchart-grid": "#222222",
-        "--spectrumchart-stick": "#3333ff",
-        "--spectrumchart-chosen": "#00ff00",
-        "--spectrumchart-edge": "#444444",
-        "--spectrumchart-pending": "#666666",
-        "--spectrumchart-imaginary": "#ff0000",
-        "--spectrumchart-hovered": "#cccc00",
-        "--spectrumchart-lane-up": "#0066bb",
-        "--spectrumchart-lane-down": "#bb6600",
-        "--spectrumchart-rug-both": "#550055",
-        "--spectrumchart-rug-ir": "#bb6601",
-        "--spectrumchart-rug-raman": "#0066bc",
-        "--spectrumchart-rug-silent": "#777777",
-        "--spectrumchart-rug-partial": "#888888",
-    };
-    document.body.appendChild(host);
-    return host;
-};
-"""
+#: The browser and the drawing library, stood in for in node: the browser
+#: stand-in the MolView tests use (it stands in for the BROWSER, not for any
+#: module), and the drawing library's (`support/spectrumchart_standin.js`,
+#: § 12's middle level) -- its plot area 400 px from x = 100, over 0 to
+#: 4000 cm⁻¹: 10 cm⁻¹ a pixel.
+_SUPPORT = Path(__file__).resolve().parents[1] / "support"
+BROWSER = ((_SUPPORT / "molview_dom_standin.js").read_text()
+           + "globalThis.__drawingArea = { left: 100, width: 400, top: 50,"
+             " height: 200, range: [0, 4000] };\n"
+           + (_SUPPORT / "spectrumchart_standin.js").read_text())
 
 PICTURE = """
 const picture = {

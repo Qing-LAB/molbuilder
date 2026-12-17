@@ -40,6 +40,7 @@ import pytest
 
 from molbuilder.web.app import create_app
 from molbuilder.monitor import sign_report
+from support.road import served
 
 
 KEY = "test-key-not-a-real-one"
@@ -75,11 +76,11 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(tmp_path / "cfg"))
     (tmp_path / "cfg").mkdir(parents=True, exist_ok=True)
     _seed_keys({"route": ROUTE, "keys": {USER: KEY}})
-    app = create_app(config={"rate_limit": {"enabled": False}})
+    client = served()
     from molbuilder.web.blueprints import notify as N
     N._loggers.clear()          # rotating handlers are cached per user
     N._recent.clear()           # and so is the per-key rate window
-    return app.test_client(), tmp_path / "state" / "molbuilder" / "reports"
+    return client, tmp_path / "state" / "molbuilder" / "reports"
 
 
 def _post(client, key=KEY, body=None, raw=None, path=PATH, ts=None, sig=None):
@@ -123,7 +124,7 @@ def test_a_half_written_key_file_opens_no_door(
     (tmp_path / "cfg").mkdir(parents=True, exist_ok=True)
     if doc is not None:
         _seed_keys(doc)
-    app = create_app(config={"rate_limit": {"enabled": False}})
+    app = served().application
     # The LISTENER's blueprint specifically.  `notify_setup` also lives
     # under /api/notify/ and is always registered -- it is the signed-in
     # SETUP api, about sending reports FROM here, where this is about
@@ -302,7 +303,7 @@ def test_a_wrong_signature_answers_EXACTLY_like_an_unconfigured_server(
     # A SERVER WITH NO KEY FILE: its config directory is an empty one, not
     # the configured fixture's own `cfg/`.
     monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(tmp_path / "empty-cfg"))
-    off = create_app(config={"rate_limit": {"enabled": False}}).test_client()
+    off = served()
     absent = off.post(PATH, data="{}",
                       headers={"Content-Type": "application/json"})
 
@@ -427,6 +428,7 @@ def test_a_failure_is_counted_by_the_limiter(tmp_path, monkeypatch):
     from molbuilder.web.blueprints import notify as N
     N._loggers.clear()
     N._recent.clear()
+    # THE LIMITER ON, a section of its own: what this test is about.
     client = create_app(config={"rate_limit": {
         "enabled": True, "threshold_404": 3, "window_404_s": 60,
         # The test client is loopback, and loopback is allowlisted by
@@ -628,7 +630,7 @@ def _app_with_key_file(tmp_path, monkeypatch, text):
     from molbuilder.web.blueprints import notify as N
     N._loggers.clear()
     N._recent.clear()
-    return create_app(config={"rate_limit": {"enabled": False}}).test_client()
+    return served()
 
 
 @pytest.mark.parametrize("body", ["", "not json", "[]", '{"u": 5}', "{}",

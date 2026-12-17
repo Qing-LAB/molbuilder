@@ -114,17 +114,37 @@ _OVERRIDES: dict[tuple[str, str, str], tuple[str, str]] = {
      "_warn_if_residue_piling", "*.wc.json"):
         ("door - a finder, not a caller",
          "the same store counting its own residue, through the same constant"),
-    ("molbuilder/config_dir.py", "ports_with_pidfile", "{prefix}-*.pid"):
+    ("molbuilder/config_dir.py", "ports_with_pidfile",
+     "pidfile_pattern(family)"):
         ("door - a finder, not a caller",
-         "`serve_pidfile` INVERTED, in the module that owns the name.  The "
-         "same shape as `_state_indices` above: the composer and the finder "
-         "are the same module reading the same `<prefix>-<port>.pid` shape, "
-         "and this IS the door its five callers ask -- both status surveys, "
-         "both \"but a server IS running on ...\" hints, and "
-         "`jupyter.port_clash`.  It answers WHICH PORTS EXIST, which is a "
-         "question only the layer that spells the name can answer; a caller "
-         "globbing it would be the § 4.5 violation this entry is often "
-         "mistaken for (added 2026-09-15 with the surveys)"),
+         "`serve_pidfile` INVERTED, in the module that owns the name: the "
+         "composer and the finder read the one `<family>-<port>.pid` "
+         "shape, `pidfile_pattern`, and this IS the door its callers ask -- "
+         "the status surveys, the \"but a server IS running on ...\" "
+         "hints and `jupyter.port_clash`.  It answers WHICH PORTS EXIST, "
+         "which only the layer that spells the name can answer"),
+    ("molbuilder/web/blueprints/notify.py", "reports_files",
+     "reports_path('*').name"):
+        ("door - a finder, not a caller",
+         "THE COMPOSER'S OWN PATTERN: the listener's reports files are "
+         "named by `reports_path` in the same module, and this asks it for "
+         "the pattern -- the name spelled once, in both directions"),
+    ("molbuilder/jobset/submit.py", "_prep_files_back", "*"):
+        ("listing - every file, each asked its role",
+         "a first launch's run, listed whole, each file kept by its role "
+         "as the catalogue reads it (`runfiles.role_of` among "
+         "`runfiles.progress_roles`) -- no name spelled here"),
+    ("molbuilder/envs/checkout.py", "path_file_checkout",
+     "lib/python3*/site-packages/<recipes.SOURCE_PATH_FILE>"):
+        ("foreign - not a name we compose",
+         "PYTHON'S OWN LAYOUT of an env's site-packages, the version in its "
+         "folder's name; the file is the path file the installer writes, "
+         "named by its one home (`envs.recipes.SOURCE_PATH_FILE`)"),
+    ("molbuilder/projects.py", "write_examples", "*.ipynb"):
+        ("foreign - not a name we compose",
+         "the notebooks molbuilder SHIPS in its package data "
+         "(`data/examples`), copied as they are named there: files of the "
+         "package, not names a run composes"),
 
     # -- DOOR-FED: the pattern is a PARAMETER, and its one producer is a door.
     #    A survey that reads syntax cannot see that; each of these was read.
@@ -326,9 +346,9 @@ def _calc_containers() -> "dict[str, str | None]":
         ARCHIVE_DIR: "checkpoint.ARCHIVE_DIR",
         # declared as a constant, and every caller imports it (2026-09-19)
         "pseudos": "runfiles.PSEUDO_DIR",
-        # UNDECLARED -- the last one.  Five sites in `jobset/submit.py` spell
-        # it; it needs a home before it can be closed the same way.
-        "launch": None,
+        # declared as a constant; a launch group's files are named by
+        # `runfiles.GroupNames`
+        "launch": "runfiles.LAUNCH_DIR",
     }
 
 

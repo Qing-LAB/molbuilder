@@ -688,7 +688,7 @@ button.danger:disabled {
 .card-row {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--card-row-gap, var(--space-md, 1rem));
+    gap: var(--card-row-gap);
     align-items: flex-start;
     width: 100%;
 }

@@ -75,6 +75,15 @@ gpu_environment = "siesta-gpu"
 # program, probes its build and caps its memory (running-a-job.md § 1).
 programs = { siesta = "SIESTA", tbtrans = "TBtrans" }
 
+# WHAT THE TRAJECTORY VIEWER SAYS OF A RUN OF IT (web/trajectory.md § 4): the
+# SCF line's heading -- SIESTA computes the Kohn-Sham DFT SCF and nothing
+# else -- the word its steps are counted by, and what the panel says while
+# the run has written no energy yet.
+[siesta.viewer_words]
+scf_title = "SIESTA DFT SCF progress"
+step = "CG/MD step"
+initializing = "SIESTA initializing — first SCF cycle pending.  No energy yet to plot; pseudopotential + basis setup and initial DM construction can take seconds to a few minutes for large systems."
+
 [pyscf]
 words = "PySCF"
 identity_field = "job_name"
@@ -104,3 +113,12 @@ environment = "pyscf"
 # No GPU environment: PySCF's GPU is a device its deck checks at its start
 # (execution/gpu.md G8).  No program: the deck is a script the job's own
 # python runs, and it applies the memory cap and reads the wall itself.
+
+# WHAT THE TRAJECTORY VIEWER SAYS OF A RUN OF IT (web/trajectory.md § 4): the
+# SCF line's heading -- the generic SCF, its method HF or DFT by the
+# calculation's settings -- the word its steps are counted by, and what the
+# panel says while the run has written no energy yet.
+[pyscf.viewer_words]
+scf_title = "PySCF SCF progress"
+step = "Geom-opt step"
+initializing = "PySCF initializing — first geomeTRIC step pending.  No energy yet to plot; SCF setup, basis build, and initial guess can take minutes to tens of minutes for large systems."

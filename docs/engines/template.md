@@ -217,8 +217,8 @@ would be a view rather than the source.
 
 ### 2.1a What a config class carries, and what it does not
 
-**A config class carries a field's name, its Python type, its default and its
-validators — and no other fact about the parameter.** Every other fact — the
+**A config class carries a field's name, its Python type and its validators
+— and no other fact about the parameter.** Every other fact — the default, the
 label, the unit, the range, the choices, the engine keyword, the card
 (`group`), the category, the tier, the pattern, the null label, whether the
 machine answers it, what it expands to — has one home, the catalogue
@@ -235,15 +235,19 @@ entry is code, not a fact, and stays on the field.
 wrong, and a test can only compare the keys it knows to compare. A class copy
 of a catalogue fact is a defect, and a reader of one is the defect's cause.
 
-`default` stays on the class — a field must hold a value on the way to the
-engine — and the catalogue states it too; `test_the_DEFAULT_agrees` keeps the
-two equal. **Every reader asks the catalogue's, never the class's** — one door,
+**A field's default is asked of the catalogue, never written on the class**
+*(the person, 2026-12-15: "one home: the classes' defaults from the
+catalogue's one default")*. A field must hold a value on the way to the
+engine, so each takes its item's one default with no kind — `template.
+default_of(item, "")`, the item's `default` — asked as an instance is made
+(`template.defaults_from_catalogue`, beneath each class's `@dataclass`), so a
+class reads no catalogue at import; a default written beside a field is
+refused as the class is defined. **Every reader asks the one door**,
 `template.default_of` (§ 5.4): `resolve` lays the catalogue's default for a run
-setting no card states, over whatever the class held, so the class copy
-decides nothing *(the user's choice of 2026-10-21, plan § 1w: kept and held
-equal rather than derived)*. The merged items (`net_charge`,
-`spin_treatment`, `unpaired_electrons`) are declared once in the catalogue for
-both engines, with no default on either side: blank is *auto*, answered by the
+setting no card states, and a kind's recommendation is laid by the doors that
+know the kind (`stated_config`, § 6.3a), never by the class. The merged items
+(`net_charge`, `spin_treatment`, `unpaired_electrons`) are declared once in the
+catalogue for both engines, with no default: blank is *auto*, answered by the
 electronic state before any deck is written.
 
 ### 2.2 The module, what it may depend on, and what is built on it
@@ -539,7 +543,7 @@ flowchart TD
     UI["a surface<br/><i>cards from group, legends from category,<br/>contents filtered by engine</i>"]
     TPL["<b>&lt;label&gt;.template.toml</b><br/>this calculation — same items, with values"]
     RD["read + narrow to one engine<br/><code>config_from_template</code>"]
-    CFG["the engine's config object<br/><i>a name, a type, a default, its validators</i>"]
+    CFG["the engine's config object<br/><i>a name, a type, its validators — its default the catalogue's</i>"]
     DECK["the deck<br/><code>.fdf</code> · <code>.py</code>"]
     ALLOC["<b>prep</b>, on the machine that runs it<br/><i>the run's own ask — its run card or prep's flags:<br/>ranks · threads · GPUs · memory</i>"]
 
@@ -731,9 +735,9 @@ release the citation was taken against makes a stale pointer *visible* — the
 same reasoning as § 3's schema string.
 
 **The config classes mirror no catalogue fact** (§ 2.1a): a class carries a
-field's name, type, default and validators, and every other fact is the
-catalogue's, read through `items_of`. `tests/test_catalogue_agreement.py`
-keeps the one fact both state, the `default`, in step.
+field's name, type and validators; its default is asked of the catalogue
+(`default_of`), and every other fact is the catalogue's, read through
+`items_of`.
 
 `manual` is deliberately outside it: its entire job is to let a reviewer
 **check the catalogue**, and a fact duplicated into the thing it is meant to
@@ -900,7 +904,7 @@ vocabularies.
 |---|---|---|
 | **may this value stand here?** | `accepts(item, value, home, *, engine, kind, stage=None)` → the one refusal clause, or none | in order, the first that holds: whether `home` may hold this item at all (`home_of`, below); `null` — *unset* — taken on a run card or an override only by an item whose unset is an answer (`optional`: the launch shape, `block_size`, `parallel_over_k`, an optional parameter of the description) and refused for any other, and **never a benchmark row's point** — a point is a value to try, and a setting left off the row runs at its own; the item's `type`, the **catalogue's** — the config class's annotation judges nothing; then § 5.3's door: a component the kind fixes, a choice the kind does not offer (`offered`), a limit (`above`) |
 | **what is it, spelled?** | `spell(item, value)` → the value in its declared type | lossless only — a whole float for a count is the count, a list of three a triple (`as_declared`); **what a page sends** — a cell's or a card row's text, a form's value — is read by the same door, `read_text(item, text)` → `(value, refusal)`, its type judged, so no page keeps a reader of its own: a number as JSON writes one — decimal, with an exponent if any (`1e3` is 1000), never `0x10` or `1_000` — `true` / `false`, an enum's member by its spelling, a grid as `4,4,1`, `4x4x1`, `4 4 1` or the list `[4, 4, 1]`, a list by commas or spaces; and a refusal quotes a value through `shown(value)` — `null` for unset, `true` / `false`, a triple as the list it is written as |
-| **what does nobody's statement mean?** | `default_of(item, kind)` → the value, or none | the kind's `recommended`, else the item's `default` — **the one default**: `resolve` lays it for a run setting no card states, every door that writes a template from what was stated writes it for a value nobody stated (`stated_config`, § 6.3a) — and `molbuilder validate` judges a kind on that config, nothing stated — a form and Task setup show it beside a blank field or row, a run's record of its parameters states it as each setting's catalogue default ([`model/parse.md`](?doc=model/parse.md) § 5d.3a); for an item with neither, its `not_set` line says what applies (§ 6.6, obligation 4). A run setting states no `value` in the catalogue — no template starts from one — which the catalogue's reader checks |
+| **what does nobody's statement mean?** | `default_of(item, kind)` → the value, or none | the kind's `recommended`, else the item's `default` — **the one default**: a config class's field takes it with no kind as an instance is made (§ 2.1a), `resolve` lays it for a run setting no card states, every door that writes a template from what was stated writes it for a value nobody stated (`stated_config`, § 6.3a) — and `molbuilder validate` judges a kind on that config, nothing stated — a form and Task setup show it beside a blank field or row, a run's record of its parameters states it as each setting's catalogue default ([`model/parse.md`](?doc=model/parse.md) § 5d.3a); for an item with neither, its `not_set` line says what applies (§ 6.6, obligation 4). A run setting states no `value` in the catalogue — no template starts from one — which the catalogue's reader checks |
 | **where may a value of it live?** | `home_of(item, kind)` → its homes; `why_not_in(item, home, *, engine, kind, stage=None)` → the clause for a home that may not hold it — `accepts`' first question, and asked alone where a name stands without a value (a `varies` column, a benchmark row's name) | read off the item's own markers: **a stage's overrides** — what is computed (not a run setting, not `role`, not `shared`), on a rung that reads it (`stages`); **a run card** — a run setting (`execution`); **a benchmark row** — a run setting a trial may vary (what every trial fixes, `TRIAL_PINS` — capped SCFs, no geometry step, a clean start, [`job-request.md`](?doc=execution/job-request.md) § 3.4 — says what is computed, so it is no run setting and that clause keeps it off a row), and of the launch shape only the grid's axes (`GRID_AXES` — ranks, cores per rank, devices; [`generator.md`](?doc=execution/generator.md) § 4.3a), a memory cap being no axis it sweeps; **a prep flag** — the launch shape (`allocation = true`). The scheduler's asks — `allocation`'s `domain`, `time`, `mem`, `gpu_binding`, a card's `time` and `domain` — are not catalogue items; the job request's reader judges and spells them, the allocation's and a card's alike ([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a) |
 | **who set it?** | `SAID` — one vocabulary, **declared in decision order**, the order a rung's rows are listed in (`pipeline_log.config_rows`): *a pin*, *a sweep point*, *this stage's override*, *the stage's run card*, *the calculation's run card*, *a prep flag*, *the run card* (the launch fold's, which records a card as one — the placement line), *the stage's role*, *the job request's allocation*, *the template* with its own source words (*from the junction you cited · you set this · not chosen · not recorded*, § 6.6), *the catalogue's default · not chosen* (*not chosen* alone, beside who answers it, for an item with no default) — composed once by `resolve` for every value of a rung (`ResolvedConfig.said`, the deck's table its own items' rows) and read by the deck's PROVENANCE rows, the pipeline log, prep's printed lines and its placement, and the page; none words its own |
 
@@ -963,7 +967,8 @@ different layer, and the item says so on its own face.
 one. **Both are authored in one place, the catalogue**
 (`data/catalogue.template.toml`), verbatim: you write `kind`, and `anchor` when
 the kind is `engine`. A config class declares neither — it carries a field's
-name, type, default and validators, and nothing else (§ 2.1a).
+name, type and validators, its default asked of the catalogue, and nothing else
+(§ 2.1a).
 
 **The shape of `engine_key` says which `kind` to declare.** An `engine` item's
 `anchor` is authored, never derived — the keyword the deck writes; the
@@ -1390,15 +1395,15 @@ one item: the catalogue row `[item.<name>]`, which TOML declares once.
 > merge be *forgotten* — the two halves ship as two items and nothing says so,
 > which is the silent direction. Naming does the opposite: two engines that
 > spell a field alike share one row, whose `kind`, `type`, `default`,
-> `category`, `allocation`, `optional` and `unit` are the row's alone, and a
-> class whose field's annotation or default disagrees with that row fails the
-> catalogue's agreement check by name (`tests/test_catalogue_agreement.py`)
-> *(settled 2026-08-14, user)*.
+> `category`, `allocation`, `optional` and `unit` are the row's alone — the
+> default asked of it by both classes (§ 2.1a) — and a class whose field's
+> annotation disagrees with that row fails the catalogue's agreement check by
+> name (`tests/test_catalogue_agreement.py`) *(settled 2026-08-14, user)*.
 
 **So the rule, in full:** one item is one catalogue row; its `engines` names
 every engine whose config holds the field, and absence means all of them; each
-engine's class gives the field its Python type, its default and its
-validators, and `items_of` joins the field to the row (§ 2.1a). Two engines
+engine's class gives the field its Python type and its validators, its default
+the row's, and `items_of` joins the field to the row (§ 2.1a). Two engines
 answering one question differently is either an error in one of them or
 evidence they were never one question, and both need a person.
 
@@ -1464,7 +1469,7 @@ field nobody chose is written at the one default, the kind's recommendation
 where it states one, and recorded as nobody's (`source = "default"`, § 6.6);
 and `template_with_values(..., calculation=)` writes it as the `default`
 beside whatever value the config holds. The config class's own default is
-the item's own — a test holds the two equal, a blank included — never a
+the item's own, asked of the catalogue (§ 2.1a), a blank included — never a
 kind's recommendation: it is what a template is read with for an item it
 leaves unset or does not carry (`config_from_template`, § 8). After that
 the template is the answer and the person changes it like any other value —

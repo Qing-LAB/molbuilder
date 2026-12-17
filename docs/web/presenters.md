@@ -56,8 +56,9 @@ catch-alls — if they claimed a spot in the dropdown they would flood it with
 config files and READMEs.
 
 > *`trajectory` and `spectra` are built by `makePartialInspector`, which
-> defaults `isResult` to `true`, so their registration alone does not show them
-> as results; the count here is what the registry answers.*
+> sets `isResult` and `coverWhileLoading` to `true`, so their registration
+> alone does not show them as results; the count here is what the registry
+> answers.*
 
 > The rungs are separate folders you navigate into one at a time — the
 > presenter summarises them, it does not merge them. The picker asks
@@ -67,7 +68,7 @@ config files and READMEs.
 ## 2. How a viewer is chosen — the presenter contract
 
 The registry doesn't hard-code the file types. Each presenter is a small object
-that declares four things (and three optional ones), and calls `register` once:
+that declares four things (and four optional ones), and calls `register` once:
 
 - `name` — a unique key.
 - `displayName` — the label a user sees.
@@ -89,6 +90,10 @@ that declares four things (and three optional ones), and calls `register` once:
   ([`results.md`](?doc=web/results.md) § 2.3). *`absorbs` is what makes one
   PySCF relaxation one menu line instead of five; it cannot express a
   five-directory transport ladder.*
+- *(optional)* `coverWhileLoading` — `true` for a presenter whose first paint
+  comes late — it fetches and mounts a 3D viewer: `structure`, `trajectory`,
+  `spectra` — so the Results controller covers the panel until it announces
+  its load ended ([`results.md`](?doc=web/results.md) § 3).
 
 **`meta` is the server's answer about this file**, and it is the last argument
 to `match`, `resultCategory` and `absorbs` alike: `{role, label, stage, parser,
@@ -171,11 +176,15 @@ flowchart TB
 2. It **puts away** whatever was showing (calls the old handle's `dispose()` —
    dropping timers, listeners, and the old DOM) **before** mounting the new one.
 3. It mounts the chosen presenter into the panel.
-4. For the slow, 3D ones (structure, trajectory, spectra) it shows a
-   "parsing…" cover and lifts it when the presenter signals it has painted —
-   or that it could not load its file, which it says in its own status line.
-   The table viewers (bench sweep, transport, displacement sweep) draw at
-   once and signal the same way, which drops the dropdown's "Parsing…" line.
+4. For a presenter that says its first paint comes late (`coverWhileLoading`:
+   structure, trajectory, spectra) it shows a "parsing…" cover and lifts it
+   when the presenter signals it has painted — or that it could not load its
+   file, which it says in its own status line. The table viewers (bench
+   sweep, transport, displacement sweep) draw at once and signal the same
+   way, which drops the dropdown's "Parsing…" line. Every presenter, and the
+   registry's error card, signals through the one door,
+   `inspectorLifecycle.announceReady(name, detail)` (`lib/inspectors/
+   lifecycle.js`), once the browser has painted.
 
 **The markdown editor and the text pane never reach this panel.** They are
 `isResult: false`, so the dropdown never lists them, and nothing mounts a

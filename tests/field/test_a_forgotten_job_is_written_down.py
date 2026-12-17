@@ -25,14 +25,13 @@ Run ON the target, with its record (`molbuilder jobset probe --write`):
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
 
+from conftest import FIELD_RECORD
 from molbuilder.scheduler.record import read_environment
 
-RECORD = Path(os.environ.get("MOLBUILDER_FIELD_RECORD", "")).expanduser()
 
 #: An id no scheduler holds -- one it has forgotten, as
 #: `test_the_queue_says_why.py` asks it.
@@ -45,17 +44,17 @@ def sent(tmp_path, monkeypatch):
     the run folder prep opened (`materialize.latest_attempt`) -- recorded as
     sent to the queue as job :data:`_FORGOTTEN`, and the job's address kept
     as the one sender keeps it."""
-    env = read_environment(RECORD)
-    assert env is not None, f"{RECORD} does not read as a machine record"
+    env = read_environment(FIELD_RECORD)
+    assert env is not None, f"{FIELD_RECORD} does not read as a machine record"
     if not env.kind.queue:
         pytest.skip("a machine with no scheduler holds no job")
     assert env.scheduler.query and Path(env.scheduler.query).is_file(), (
         f"the record's query command, {env.scheduler.query}, is not here: "
-        f"run this on the machine {RECORD.name} describes")
+        f"run this on the machine {FIELD_RECORD.name} describes")
     # THIS MACHINE IS THE TARGET: its record, as the probe wrote it.
     from molbuilder.scheduler import machine_scope_path, write_environment
     write_environment(env, machine_scope_path())
-    from support.road import described, group_words, jobset, road_tree
+    from support.road import described, prep_groups, road_tree
     if not env.domains:
         pytest.skip("a record that names no queue sends no job")
     # THE QUEUE, WALL AND MEMORY its header carries, stated in its request
@@ -65,9 +64,7 @@ def sent(tmp_path, monkeypatch):
                      engine="siesta",
                      allocation={"domain": env.domains[0].name,
                                  "time": "0-00:05:00", "mem": "1G"})
-    r = jobset("prep", "task", *group_words(flat, "coarse"),
-               "--bundle", flat, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(flat, stages=("coarse",))
     from molbuilder import joblist
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.jobset.naming import stage_home

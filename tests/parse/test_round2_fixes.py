@@ -43,7 +43,8 @@ def test_registry_ambiguous_raises(tmp_path):
 
         @classmethod
         def can_parse(cls, path):
-            return path.name.endswith(".molstruct.json")
+            from molbuilder.sidecars import molstruct
+            return molstruct.is_sidecar(path)
 
         @classmethod
         def parse(cls, path):

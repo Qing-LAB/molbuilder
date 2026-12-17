@@ -16,8 +16,6 @@ has checked.
 """
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from molbuilder.runtime_config import (
@@ -25,23 +23,6 @@ from molbuilder.runtime_config import (
     get_checkpoint,
 )
 
-
-@pytest.fixture(autouse=True)
-def _own_scope(checkpoint_config):
-    """Every test in this file gets its own server-wide config directory.
-
-    Without it these read a `molbuilder.json` nobody wrote for them, which is
-    how a config test comes to pass for a reason nobody chose.
-    """
-    return checkpoint_config
-
-
-def _write_config(section) -> None:
-    """Put a ``checkpoint`` section where the contract says it lives -- this
-    machine's one config file, asked of its door."""
-    from molbuilder.runtime_config import machine_config_path
-    machine_config_path().write_text(json.dumps({"checkpoint": section}),
-                                     encoding="utf-8")
 
 
 # ------------------------------------------------------------------ #
@@ -54,9 +35,9 @@ def test_size_limit_defaults_to_ten_megabytes():
     assert get_checkpoint()["size_limit_bytes"] == 10 * 1024 * 1024
 
 
-def test_size_limit_is_changeable():
+def test_size_limit_is_changeable(checkpoint_config):
     """"...and you can change it" -- § 4."""
-    _write_config({"size_limit_bytes": 4096})
+    checkpoint_config(size_limit_bytes=4096)
     assert get_checkpoint()["size_limit_bytes"] == 4096
 
 
@@ -97,14 +78,15 @@ def test_an_unknown_engine_falls_back_to_generic_not_to_an_error():
     assert get_checkpoint("no-such-engine")["size_limit_bytes"] > 0
 
 
-def test_a_configured_engine_overrides_the_built_in_one():
-    _write_config({"engines": {"siesta": ["*.MYBIN"]}})
+def test_a_configured_engine_overrides_the_built_in_one(checkpoint_config):
+    checkpoint_config(engines={"siesta": ["*.MYBIN"]})
     assert get_checkpoint("siesta")["always_large"] == ["*.MYBIN"]
 
 
-def test_a_new_engine_can_be_added_without_touching_code():
+def test_a_new_engine_can_be_added_without_touching_code(
+        checkpoint_config):
     """The classification is config, so a fourth engine is a config edit."""
-    _write_config({"engines": {"vasp": ["*.CHGCAR", "*.WAVECAR"]}})
+    checkpoint_config(engines={"vasp": ["*.CHGCAR", "*.WAVECAR"]})
     assert get_checkpoint("vasp")["always_large"] == ["*.CHGCAR", "*.WAVECAR"]
 
 
@@ -127,13 +109,14 @@ def test_a_new_engine_can_be_added_without_touching_code():
      "a slash makes git and the size check disagree, and the file lands nowhere"),
     ({"engines": {"siesta": ["/abs/*.bin"]}}, "same, from the other end"),
 ])
-def test_a_malformed_section_is_refused_and_says_why(section, why):
+def test_a_malformed_section_is_refused_and_says_why(section, why,
+                                                    checkpoint_config):
     """Refused, not repaired.
 
     Every one of these would otherwise change where files are stored while
     looking healthy, which is S1's data-losing branch reached through a typo.
     """
-    _write_config(section)
+    checkpoint_config(**section)
     with pytest.raises(RuntimeConfigError) as exc:
         get_checkpoint()
     assert "checkpoint" in str(exc.value), why
@@ -144,16 +127,17 @@ def test_a_malformed_section_is_refused_and_says_why(section, why):
 # ------------------------------------------------------------------ #
 
 
-def test_the_classification_is_read_from_one_scope_only(tmp_path):
+def test_the_classification_is_read_from_one_scope_only(tmp_path,
+                                                       checkpoint_config):
     """Two folders under one molbuilder must classify a file the same way.
 
     S1c's own stated test: "two folders under different engines produce the
     same store decision for the same file".  Nothing about *where* the folder
     sits may enter the answer, which is why the accessor takes no directory.
     """
-    _write_config({"size_limit_bytes": 4096,
-                   "engines": {"generic": [], "siesta": ["*.DM"],
-                               "pyscf": ["*.chk"]}})
+    checkpoint_config(size_limit_bytes=4096,
+                      engines={"generic": [], "siesta": ["*.DM"],
+                               "pyscf": ["*.chk"]})
     here = tmp_path / "one"
     there = tmp_path / "two" / "deeper"
     there.mkdir(parents=True)

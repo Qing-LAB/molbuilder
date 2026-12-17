@@ -109,6 +109,11 @@ _WRAPPER_LOG_LINES = (
     ("binary",         re.compile(r"^\s+\S+ " + re.escape(BINARY_LABEL)
                                   + r"\s*:\s*(\S+)")),
 )
+#: THE NODE LINE'S FACTS, in the order its numbers stand: the node a run
+#: started on, as the session log states it -- read here, named by the
+#: record (`parse/dirs/record.py`) and left out of the bench card's "ran
+#: with", which the machine line says (`summarize.sweep_view`).
+NODE_KEYS = ("node_phys_cores", "node_sockets", "node_cores_per_socket")
 _WRAP_NODE = _pattern(NODE_LINE, phys=r"(\d+)", sockets=r"(\d+)",
                       cps=r"(\d+)")
 _WRAP_RANKS_OMP = _pattern(RANKS_OMP_LINE, ranks=r"(\d+)",
@@ -126,8 +131,7 @@ def read_wrapper_log(text: str) -> Dict[str, Any]:
     for line in (text or "").splitlines():
         m = _WRAP_NODE.search(line)
         if m:
-            for key, g in (("node_phys_cores", 1), ("node_sockets", 2),
-                           ("node_cores_per_socket", 3)):
+            for g, key in enumerate(NODE_KEYS, 1):
                 start.setdefault(key, int(m.group(g)))
             continue
         m = _WRAP_RANKS_OMP.search(line)

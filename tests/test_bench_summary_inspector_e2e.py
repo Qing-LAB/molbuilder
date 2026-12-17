@@ -48,15 +48,6 @@ def sweep(tmp_path, monkeypatch):
     return calc / "01_coarse" / "bench"
 
 
-@pytest.fixture
-def server(isolated_projects_root):
-    """A server for this test, on the test's own projects tree -- the one
-    the sweep is described in (`support.live_server.serve`)."""
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _open(page, base, folder, *, before=""):
     """The Results tab bound to the sweep's ``folder`` as a person binds it
     (`support.sidebar.results_on`) -- a benchmark's folder opens its
@@ -101,7 +92,7 @@ def test_the_sweeps_chart_exports_each_trials_numbers(page, real_h2_bench,
     import zipfile
     from conftest import point_the_one_door_at
     from molbuilder.postprocess import read_chart_data
-    from molbuilder.web import create_app
+    from support.road import served
     from support.live_server import serve
     from support.pages import chart_exported, export_clear_of_the_chart
     folder = real_h2_bench.bundle / "01_coarse" / "bench"
@@ -112,8 +103,19 @@ def test_the_sweeps_chart_exports_each_trials_numbers(page, real_h2_bench,
         export_clear_of_the_chart(box)
         path = chart_exported(page, box, "NetCDF", tmp_path)
         tables = chart_exported(page, box, "CSV", tmp_path)
-    summary = create_app(config={}).test_client().get(
+    summary = served().get(
         f"/api/bench/summary?path={folder / 'job-set.json'}").get_json()
+    # EACH CARD'S *ran with* says only what its other lines do not: no knob
+    # it was asked, no fact of the node its machine line names, no value its
+    # mismatch line shows (`web/bench-summary.md` § 3, *ran with*).
+    from molbuilder.bench.result import asked_and_ran
+    from molbuilder.wrapper_log import NODE_KEYS
+    for t in summary["trials"]:
+        elsewhere = ({ran for asked, ran in asked_and_ran()
+                      if asked in t["knobs"]}
+                     | set(NODE_KEYS) | set(t["mismatch"]))
+        assert not elsewhere & set(t["effective"]), (t["label"],
+                                                     t["effective"])
     data = read_chart_data(path)
     setting = data["attrs"]["chosen"]["setting"]
     assert setting in summary["varied"], (setting, summary["varied"])
@@ -135,11 +137,11 @@ def test_the_sweeps_chart_exports_each_trials_numbers(page, real_h2_bench,
     assert all(label in text for label in want), (want, text[:300])
 
 
-def test_the_page_says_when_it_last_looked(page, server, sweep):
+def test_the_page_says_when_it_last_looked(page, app_per_test, sweep):
     """B4's other half.  "The page is live, AND SAYS WHEN IT LAST LOOKED" --
     a sweep is watched precisely while it runs, so a silently stale verdict
     is worse than none."""
-    _open(page, server, sweep)
+    _open(page, app_per_test, sweep)
     foot = page.locator(".bench-foot").inner_text().strip()
     # The words AND the clock reading they name -- not the server's
     # `measured` time the foot also carries.
@@ -147,7 +149,8 @@ def test_the_page_says_when_it_last_looked(page, server, sweep):
     assert _re.search(r"last looked \d{1,2}:\d{2}", foot), foot
 
 
-def test_it_really_re_polls_and_stops_when_put_away(page, server, sweep):
+def test_it_really_re_polls_and_stops_when_put_away(page, app_per_test,
+                                                     sweep):
     """B4's first half: the page IS live, *"polled on the trajectory
     viewer's cadence (15 s)"* -- and put away, it stops and leaves nothing
     (the registry's dispose contract: a viewer that keeps polling after it
@@ -174,7 +177,7 @@ def test_it_really_re_polls_and_stops_when_put_away(page, server, sweep):
     armed at another delay); a failed look that stops the loop, or that is
     not said.
     """
-    errors = _open(page, server, sweep, before="""
+    errors = _open(page, app_per_test, sweep, before="""
         window.__starts = [];
         window.__armedBy = [];
         let firing = null;

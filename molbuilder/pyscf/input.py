@@ -10,9 +10,6 @@ The generated script runs as `"$_mb_py" <script>.py` beside `mb_pyscf.pyz`, the
 molbuilder code it imports (`engines/pyscf.md` § 3): build mole -> SCF ->
 (optional) optimization -> save outputs.
 
-We default to B3LYP+D3BJ/def2-SVP with density fitting -- the modern
-production default for organic chemistry / biomolecule work in PySCF.
-
 Module name: this lives at ``molbuilder/pyscf/input.py`` so an
 ``import pyscf`` inside the generated user script is unambiguous (the
 file name avoids any possibility that ``pyscf`` resolves to our local
@@ -185,7 +182,7 @@ CREATED_BY = "molbuilder jobset prep"
 
 
 def spec_for(struct: Structure,
-                  config: Optional[PySCFConfig] = None,
+                  config: PySCFConfig,
                   *,
                   names,
                   calculation: str) -> "_sc.DeckSpec":
@@ -193,8 +190,8 @@ def spec_for(struct: Structure,
     `script_emit.render_deck` renders into a runnable script.
 
     The result is what you'd write by hand if you knew exactly what
-    every PySCF knob does -- with verbose comments turned on by
-    default so you can read the file as documentation of the choices.
+    every PySCF knob does -- its verbose comments let you read the file
+    as documentation of the choices.
 
     ``names`` are the stage's (`runfiles.RunNames`): **which rung of the
     ladder this deck is**, and every name it chooses.  `stages.md` § 1.1a: a
@@ -213,21 +210,20 @@ def spec_for(struct: Structure,
     The deck's own filename carries the token too; the caller names it, not
     this function.
     """
-    cfg = config or PySCFConfig()
     # THE ONE PLACEMENT, computed once: the atom literal writes these
     # positions and the deck's ENGINE-OFFSET record states the same frame.
     from ..cell import to_engine as _to_engine
     _frame = _to_engine(struct)
-    is_dft = cfg.is_dft
-    label = cfg.job_name
-    v = cfg.verbose_comments
+    is_dft = config.is_dft
+    label = config.job_name
+    v = config.verbose_comments
 
     if calculation == "vibration":
         # The kind is a RENDER ARGUMENT, like the stage token: the seam
         # stays ONE per engine, and the vibration deck is this engine
         # learning a second calculation (spectra-migration plan § 2).
         from .vibration_deck import vibration_spec
-        return vibration_spec(struct, config or PySCFConfig(), names=names)
+        return vibration_spec(struct, config, names=names)
     # WHICH KINDS PySCF RUNS is the kind table's (`kind(...).on`), which
     # refuses another naming the engines it runs on.
     from ..kind_table import kind as _kind
@@ -245,7 +241,7 @@ def spec_for(struct: Structure,
     # is written only after the gate, so it never meets the None.
     from ..chemistry import every_label_resolves
     from ..electronic_state import electronic_state
-    state = (electronic_state(struct, cfg, kind=calculation)
+    state = (electronic_state(struct, config, kind=calculation)
              if every_label_resolves(struct) else None)
     charge = state.net_charge.value if state is not None else None
     # The CLASS is composed when the text is written, inside the blocks --
@@ -261,7 +257,7 @@ def spec_for(struct: Structure,
     # survived into it -- the rule that closes the loop between what this
     # deck intended and what PySCF will read (`script-preparation.md` § 4.3).
     # A list this writer kept would say what the writer believed.
-    def _science_a(struct, cfg) -> str:
+    def _science_a(struct, config) -> str:
         """One run of the deck's science, in the order PySCF reads it.
 
         The layout is walked in order, so what sits between two runs of
@@ -278,9 +274,9 @@ def spec_for(struct: Structure,
         out.append(f"System    : {docstring_words(struct.title or 'untitled')}")
         out.append(f"Atoms     : {summary_line}")
         out.append(f"Method    : {method_class} / "
-                   f"{cfg.functional if is_dft else 'HF'}")
-        out.append(f"Basis     : {cfg.basis}")
-        if cfg.optimize:
+                   f"{config.functional if is_dft else 'HF'}")
+        out.append(f"Basis     : {config.basis}")
+        if config.optimize:
             # ONE rung's targets, because one deck IS one rung: a ladder is N
             # decks and N jobs (`stages.md` § 1.1a).  A summary of the whole
             # ladder would be this deck describing runs it cannot see.
@@ -289,23 +285,23 @@ def spec_for(struct: Structure,
             # UNIT, the catalogue's (`layout.keyword`, `layout.unit_of`,
             # `engines/pyscf.md` § 3).
             out.append(f"            {_layout.keyword('geom_max_steps')}="
-                       f"{cfg.geom_max_steps}, "
-                       f"grms={cfg.geom_grms:.1e} "
+                       f"{config.geom_max_steps}, "
+                       f"grms={config.geom_grms:.1e} "
                        f"{_layout.unit_of('geom_grms')}, "
-                       f"gmax={cfg.geom_gmax:.1e} "
+                       f"gmax={config.geom_gmax:.1e} "
                        f"{_layout.unit_of('geom_gmax')}, "
-                       f"conv_tol={cfg.scf_conv_tol:.1e}")
-        out += solvent_header_lines(cfg)
+                       f"conv_tol={config.scf_conv_tol:.1e}")
+        out += solvent_header_lines(config)
         out.append("")
         out += emit_run_with(names)
         out.append("")
         out += emit_outputs_block(
-            names, log=cfg.log_file, chk=cfg.chkfile,
-            initial=cfg.save_initial_xyz,
-            optimized=cfg.save_optimized_xyz and cfg.optimize,
-            trajectory=cfg.optimize and cfg.write_trajectory,
-            progress_log=cfg.optimize and cfg.write_molwatch_log,
-            held=cfg.optimize and bool(held))
+            names, log=config.log_file, chk=config.chkfile,
+            initial=config.save_initial_xyz,
+            optimized=config.save_optimized_xyz and config.optimize,
+            trajectory=config.optimize and config.write_trajectory,
+            progress_log=config.optimize and config.write_molwatch_log,
+            held=config.optimize and bool(held))
         out.append("")
         out.append("Environment:")
         out.append("    The run script activates it; this is how it gets built.")
@@ -321,7 +317,7 @@ def spec_for(struct: Structure,
         # BLAS capped, before numpy loads -- and what it records about
         # itself (`runtime_info`, `engines/pyscf.md` § 3), then its words,
         # before anything that says one (:func:`emit_words`).
-        out += emit_run_settings_block(cfg)
+        out += emit_run_settings_block(config)
         out += emit_script_head()
         out += emit_runtime_facts()
         out += emit_words(CREATED_BY)
@@ -350,7 +346,7 @@ def spec_for(struct: Structure,
         # THE GPU, when this run asks for it -- probed now, on the node that
         # runs it, and moved onto below once the mf is assembled (`to_gpu`).
         out += emit_gpu_probe()
-        if cfg.optimize:
+        if config.optimize:
             # geomeTRIC is the one optimizer (`engines/pyscf.md` § 3).  Its
             # import is checked HERE, before any SCF is paid for, with a
             # one-line actionable message instead of a traceback; `relax`
@@ -368,7 +364,7 @@ def spec_for(struct: Structure,
             out.append("        " + repr(pyscf_repair_command() + "\n"))
             out.append('        f"(import error: {_exc})"')
             out.append("    )")
-        if solvent_of(cfg):
+        if solvent_of(config):
             out.append("from pyscf.solvent import pcm")
         out.append("")
         out.append("t0 = time.time()")
@@ -391,7 +387,7 @@ def spec_for(struct: Structure,
         # ---- _save_structure helper (the PAIR writer), defined EARLY
         #      so the initial-geometry snapshot can be
         # captured *before* any optimization mutates `mol` ------------
-        if cfg.save_initial_xyz or cfg.save_optimized_xyz:
+        if config.save_initial_xyz or config.save_optimized_xyz:
             out += emit_sidecar_constant(sidecar_for(struct))
             out += emit_save_helper(v)
 
@@ -425,12 +421,12 @@ def spec_for(struct: Structure,
         # asked for; ``validation`` is where a structure that looks like it
         # wants an ECP gets said out loud, for a person to confirm.
         from .ecp import resolve_ecp
-        ecp_chosen = resolve_ecp(struct, cfg.ecp, cfg.ecp_atoms)
+        ecp_chosen = resolve_ecp(struct, config.ecp, config.ecp_atoms)
         if ecp_chosen and v:
             _named = ", ".join(sorted(ecp_chosen))
             out += [
-                f"# ECP `{cfg.ecp}` applied to: {_named}",
-                f"# (from ecp_atoms = {list(cfg.ecp_atoms)!r}).  Empty either",
+                f"# ECP `{config.ecp}` applied to: {_named}",
+                f"# (from ecp_atoms = {list(config.ecp_atoms)!r}).  Empty either",
                 "# side = no ECP; nothing is added that you did not name.",
             ]
         # Geometry warm-restart hook.  The atom literal is bound to
@@ -452,11 +448,11 @@ def spec_for(struct: Structure,
         # of this deck's own -- not ``save_optimized_xyz``, which says whether this
         # run WRITES one, and not ``optimize``, which says whether this run relaxes
         # -- can answer whether to start from it.
-        if continues(cfg):
+        if continues(config):
             out += emit_continuation_read(names, struct.elements)
         out.append("mol = gto.M(")
         out.append("    atom       = _atom_block,")
-        out.append(f'    basis      = "{cfg.basis}",')
+        out.append(f'    basis      = "{config.basis}",')
         if ecp_chosen:
             # ONE shape: ``ecp.resolve_ecp`` returns ``{element: name}`` or
             # None, so this is a Python dict-literal every time.  It must NOT
@@ -465,9 +461,9 @@ def spec_for(struct: Structure,
             out.append(f'    ecp        = {ecp_chosen!r},')
         out.append(f"    charge     = {charge},")
         out.append(f"    spin       = {state.unpaired_electrons.value},")
-        out.append(f"    symmetry   = {cfg.symmetry},")
-        out.append(f"    verbose    = {cfg.verbose},")
-        if cfg.log_file:
+        out.append(f"    symmetry   = {config.symmetry},")
+        out.append(f"    verbose    = {config.verbose},")
+        if config.log_file:
             # The token reaches the engine's log, exactly as it reaches
             # SIESTA's ``.out`` (`stages.md` § 1.1a, consequence 1).  ``JOB``
             # itself stays unsuffixed (consequence 2) -- what the engine finds
@@ -488,7 +484,7 @@ def spec_for(struct: Structure,
                    f'charge={charge:+d}")')
         # Capture the user's actual input geometry NOW, before the
         # relaxation moves it.
-        if cfg.save_initial_xyz:
+        if config.save_initial_xyz:
             if v:
                 out.append("# Snapshot the input geometry before any optimization runs.")
             out.append(emit_save_call("mol", ROLE_INITIAL, names))
@@ -513,7 +509,7 @@ def spec_for(struct: Structure,
         out.append(f"mf = {_layout.scf_module(state)}.{method_class}(mol)")
         return "\n".join(out) if out else None
 
-    def _science_b(struct, cfg) -> str:
+    def _science_b(struct, config) -> str:
         """One run of the deck's science, in the order PySCF reads it.
 
         The layout is walked in order, so what sits between two runs of
@@ -524,11 +520,11 @@ def spec_for(struct: Structure,
         # mf.PCM() form -- not pcm.PCM(mf) -- is load-bearing: only the
         # decorated-SCF form exposes .with_solvent.
         from .scf_setup import emit_solvent_lines
-        out: List[str] = list(emit_solvent_lines(cfg))
+        out: List[str] = list(emit_solvent_lines(config))
         out.append("")
         return "\n".join(out) if out else None
 
-    def _science_c(struct, cfg) -> str:
+    def _science_c(struct, config) -> str:
         """One run of the deck's science, in the order PySCF reads it.
 
         The layout is walked in order, so what sits between two runs of
@@ -536,9 +532,9 @@ def spec_for(struct: Structure,
         """
         out: List[str] = []
         held = struct.held_atoms(for_spectrum=holds_for_spectrum)
-        if not cfg.level_shift:
+        if not config.level_shift:
             out += _layout.hard_scf_hint(state)
-        if cfg.chkfile:
+        if config.chkfile:
             out.append(f'{_layout.keyword("chkfile")} = _mb_outfile('
                        f'{run_file_expr(names, PYSCF_CHK)})')
             # Continuation: a rung that says ``continue`` starts its SCF from the
@@ -548,7 +544,7 @@ def spec_for(struct: Structure,
             # next one -- the geometry half is the ``_optimized.xyz`` read above
             # (`stages.md` § 1.1a; SIESTA carries the same pair as .DM and .XV).
             #
-            # Nested inside ``cfg.chkfile`` because PySCF reads the checkpoint
+            # Nested inside ``config.chkfile`` because PySCF reads the checkpoint
             # THROUGH ``mf.chkfile``: ``init_guess = "chkfile"`` with no path set
             # has nothing to open.  That is an engine coupling, not the write flag
             # doubling as a read gate -- ``restart`` is what decides, and this only
@@ -557,7 +553,7 @@ def spec_for(struct: Structure,
             # Gated at runtime on a non-empty file as well, so a stale 0-byte
             # checkpoint from a crashed run does not trigger.  ``_os`` is imported
             # at the top of the script.
-            if continues(cfg):
+            if continues(config):
                 out.append(f'_chk_path = _mb_outfile('
                            f'{run_file_expr(names, PYSCF_CHK)})')
                 out.append("if _os.path.exists(_chk_path) and "
@@ -581,7 +577,7 @@ def spec_for(struct: Structure,
         # gpu4pyscf's own SCF classes carry ``.newton()`` (checked against
         # gpu4pyscf 1.7.0), so wrapping last works on both paths and
         # wrapping first would hand ``to_gpu`` a class it need not know.
-        if cfg.scf_soscf:
+        if config.scf_soscf:
             if v:
                 out.append("")
                 out.append("# Second-order SCF: solve for the orbital rotation "
@@ -618,7 +614,7 @@ def spec_for(struct: Structure,
         # "we chose 3.2e-5" and "PySCF derived 3.2e-5" are different facts.
         out.append("")
         out += emit_scf_criteria_readback("mf")
-        out.append(f"{RUNTIME_NAME}['scf_soscf'] = {bool(cfg.scf_soscf)!r}")
+        out.append(f"{RUNTIME_NAME}['scf_soscf'] = {bool(config.scf_soscf)!r}")
         out.append(f"{RUNTIME_NAME}['scf_solver_class'] = type(mf).__name__")
         out.append("print(f\"[molbuilder] SCF convergence: energy "
                    f"{{{RUNTIME_NAME}['scf_conv_tol']:.1e}} Hartree, orbital "
@@ -626,7 +622,7 @@ def spec_for(struct: Structure,
                    f"      f\"({{{RUNTIME_NAME}['scf_conv_tol_grad_source']}}); "
                    f"solver {{{RUNTIME_NAME}['scf_solver_class']}}.\")")
 
-        out += emit_effective_parameters(cfg,
+        out += emit_effective_parameters(config,
                                           calculation=calculation,
                                           state=state)
         out += _emit_runtime_from_parameters()
@@ -639,9 +635,9 @@ def spec_for(struct: Structure,
         #
         # So the rule is: _RUNTIME_INFO is populated FIRST, the emitter is
         # built AFTER.  Any future runtime fact belongs above this line.
-        if cfg.optimize and cfg.write_molwatch_log:
+        if config.optimize and config.write_molwatch_log:
             out += emit_molwatch_emitter(
-                v, cfg, names,
+                v, config, names,
                 frozen_atoms=held)
             out.append(_emit_molwatch_callback_wire("mf"))
         out.append("")
@@ -654,10 +650,10 @@ def spec_for(struct: Structure,
         _stability_checked = state.spin_treatment.value == "unrestricted"
         _derived["stability_checked"] = _stability_checked
         if _stability_checked:
-            out += _emit_stability_block(cfg, v)
+            out += _emit_stability_block(config, v)
 
         # ------------------------------------------------------------- run
-        if cfg.optimize:
+        if config.optimize:
             if v:
                 out.append("# ============================================================")
                 out.append("#  Geometry optimization")
@@ -692,7 +688,7 @@ def spec_for(struct: Structure,
                 out += emit_constraints_file(frozen, names)
         return "\n".join(out) if out else None
 
-    def _science_d(struct, cfg) -> Optional[str]:
+    def _science_d(struct, config) -> Optional[str]:
         """The run itself: the optimiser call, or the single point.
 
         A block of its own so the six convergence targets are a SECTION of
@@ -700,9 +696,9 @@ def spec_for(struct: Structure,
         (`script-preparation.md` § 4.2, *The membership rule*).
         """
         out: List[str] = []
-        if cfg.optimize:
+        if config.optimize:
             out += _emit_optimization(
-                cfg, _derived["emit_constraints"], names)
+                config, _derived["emit_constraints"], names)
         else:
             if v:
                 out.append("# ============================================================")
@@ -722,7 +718,7 @@ def spec_for(struct: Structure,
         # _save_structure is defined early in the script (before mol is built),
         # and _initial.xyz was captured immediately after gto.M().  Here
         # we only write the FINAL geometry.
-        if cfg.save_optimized_xyz and cfg.optimize:
+        if config.save_optimized_xyz and config.optimize:
             out.append("")
             out.append(emit_title_by_verdict("_GEOM_CONVERGED"))
             out.append(emit_save_call("mol_eq", PYSCF_OPTIMIZED, names))
@@ -763,7 +759,7 @@ def spec_for(struct: Structure,
 
         # ------------------------------------------------------------- hints
         if v:
-            out += _emit_troubleshooting_block(cfg, state=state)
+            out += _emit_troubleshooting_block(config, state=state)
 
         return "\n".join(out) if out else None
 
@@ -792,9 +788,9 @@ def spec_for(struct: Structure,
                 _sc.Block("solvent and the SCF preamble", _science_b),
                 _layout.SCF_SECTION,
                 _sc.Block("what the run writes", _science_c),
-                *((_layout.GEOMETRY_SECTION,) if cfg.optimize else ()),
+                *((_layout.GEOMETRY_SECTION,) if config.optimize else ()),
                 _sc.Block("the run itself", _science_d)),
-        line=_layout.line(cfg, is_dft=is_dft),
+        line=_layout.line(config, is_dft=is_dft),
         # W10's context, DECLARED.  The SAME dict the blocks above write into
         # as they render -- passed by reference, so what the log prints after
         # the walk is what the blocks actually agreed on, not a copy taken

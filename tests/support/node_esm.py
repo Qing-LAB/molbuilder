@@ -17,6 +17,11 @@ side-effect, the ES module executes + exports. So ONE loader serves both.
 ``served(base)``: ``globals_js`` that answers the page's ``fetch`` from the app serving
   at ``base`` -- the real route's reply to the page's own request.
 
+``served_page(base, path)``: a page as the app serves it -- its markup, for ``dom``, and
+  the classic scripts its header loads, as ``files``.
+
+``STATIC``, ``LIB``: where the pages' files are, and their shared library.
+
 ``tab_storage(seed)``: ``globals_js`` for one browser tab on Node's own ``sessionStorage``
   (``run_node(..., storage=True)``), seeded, and read back by ``tabStorage()``.
 
@@ -24,7 +29,8 @@ side-effect, the ES module executes + exports. So ONE loader serves both.
   it takes not one character more, so the next write that grows it is refused by Node's
   own quota (a full quota made for real, never an error typed in its shape).
 
-``run_node(files, snippet, *, globals_js="", static_root=None, timeout=20, storage=False)``:
+``run_node(files, snippet, *, globals_js="", static_root=None, timeout=20, storage=False,
+dom=None)``:
   * ``files``   : ordered list of Path/str module files to load (dependencies first). Each is
                   dynamically imported (side effects apply; a later file sees earlier globals).
                   A classic file that hands its api to ``module.exports`` when it sees
@@ -41,6 +47,8 @@ side-effect, the ES module executes + exports. So ONE loader serves both.
                      "/static/lib/molview/index.js"``) resolve in Node too.
   * ``timeout`` : seconds before the run is failed.
   * ``storage`` : Node's own Web Storage for the page (``process/testing.md`` § 4).
+  * ``dom``     : the page's markup, a DOM made of it by jsdom -- the browser's own DOM run
+                  in Node (``process/testing.md`` § 4).
 """
 from __future__ import annotations
 
@@ -51,6 +59,12 @@ import tempfile
 from pathlib import Path
 
 import pytest
+
+#: THE APP'S STATIC TREE as Flask serves it under ``/static/`` -- what
+#: ``static_root`` maps that prefix to -- and its module packages, ``lib/``:
+#: where a test finds a page's scripts.
+STATIC = Path(__file__).resolve().parents[2] / "molbuilder" / "web" / "static"
+LIB = STATIC / "lib"
 
 
 def lifted(module, start: str, end: str) -> str:
@@ -66,6 +80,21 @@ def lifted(module, start: str, end: str) -> str:
     if j < 0:
         raise ValueError(f"{Path(module).name}: no {end!r} after {start!r}")
     return src[i:j].rstrip()
+
+
+def served_page(base: str, path: str):
+    """A page as the app at ``base`` serves ``path``: its markup, and the
+    classic scripts its header loads before the page's own module, as the
+    files :func:`run_node` runs before a test's snippet.  A deferred script
+    -- one a browser runs once the page is parsed -- is not among them: a
+    test that needs one names it."""
+    import re
+    import urllib.request
+    with urllib.request.urlopen(f"{base}{path}") as r:
+        page = r.read().decode()
+    classic = re.findall(r'<script src="([^"]+)"(?![^>]*\bdefer\b)', page)
+    return page, [STATIC / src.split("/static/", 1)[1].split("?")[0]
+                  for src in classic]
 
 
 def served(base: str) -> str:
@@ -222,12 +251,67 @@ def node() -> str:
     return str(found)
 
 
+def _a_page(html: str) -> str:
+    """The program's head that makes the page ``html`` a DOM -- jsdom's, the
+    JS test packages' (`support.tooling.jsdom`) -- and puts its names where
+    a page's scripts find them, beside Node's own: every name the window
+    holds that Node has not, the window's own listeners (``addEventListener``
+    and its two kin, which the window inherits), the page's own names on its
+    window (``molbuilder``: what its header loads, reached as
+    ``document.defaultView.molbuilder`` too), and the DOM's own events,
+    which its elements accept and Node's are not.  A script or a sheet the
+    page adds to its head is loaded as a browser loads it: the script
+    fetched from the app and run in the page's scope, each then told
+    ``load``.  Absent, the test skips by the one rule for missing tooling
+    (`process/testing.md` § 4)."""
+    from support import tooling
+    found = tooling.jsdom()
+    if found is None:
+        pytest.skip(tooling.missing(tooling.JSDOM))
+    return (
+        f"const {{ JSDOM: __JSDOM }} = (await import({json.dumps(found.as_uri())})).default;\n"
+        f"const __page = new __JSDOM({json.dumps(html)}, "
+        "{ url: 'http://127.0.0.1/', pretendToBeVisual: true });\n"
+        "for (const k of Object.getOwnPropertyNames(__page.window)) {\n"
+        "  if (!(k in globalThis)) {\n"
+        "    try { globalThis[k] = __page.window[k]; } catch (_e) { /* a getter */ }\n"
+        "  }\n"
+        "}\n"
+        "for (const k of ['Event', 'EventTarget', 'CustomEvent']) {\n"
+        "  globalThis[k] = __page.window[k];\n"
+        "}\n"
+        "for (const k of ['addEventListener', 'removeEventListener',\n"
+        "                 'dispatchEvent']) {\n"
+        "  globalThis[k] = (...a) => __page.window[k](...a);\n"
+        "}\n"
+        "Object.defineProperty(__page.window, 'molbuilder', {\n"
+        "  get: () => globalThis.molbuilder,\n"
+        "  set: (v) => { globalThis.molbuilder = v; }, configurable: true });\n"
+        "{\n"
+        "  const __vm = await import('node:vm');\n"
+        "  new __page.window.MutationObserver((records) => {\n"
+        "    for (const r of records) for (const n of r.addedNodes) {\n"
+        "      if (n.tagName === 'SCRIPT' && n.getAttribute('src')) {\n"
+        "        fetch(n.getAttribute('src')).then((a) => a.text()).then((t) => {\n"
+        "          __vm.runInThisContext(t, { filename: n.getAttribute('src') });\n"
+        "          n.dispatchEvent(new Event('load'));\n"
+        "        });\n"
+        "      } else if (n.tagName === 'LINK') {\n"
+        "        n.dispatchEvent(new Event('load'));\n"
+        "      }\n"
+        "    }\n"
+        "  }).observe(__page.window.document.head, { childList: true });\n"
+        "}\n"
+    )
+
+
 def run_node(files, snippet: str, *, globals_js: str = "", static_root=None,
-             timeout: int = 20, storage: bool = False):
+             timeout: int = 20, storage: bool = False, dom=None):
     """``storage``: Node's own Web Storage, the ``sessionStorage`` and
     ``localStorage`` a page keeps values in -- the real implementation, its
     ``localStorage`` file the run's own, gone with it
-    (`process/testing.md` § 4)."""
+    (`process/testing.md` § 4).  ``dom``: the page's markup, made a DOM
+    (:func:`_a_page`) before ``globals_js`` and the files."""
     imports = "\n".join(
         f"await import({json.dumps(Path(f).resolve().as_uri())});" for f in files
     )
@@ -251,6 +335,7 @@ def run_node(files, snippet: str, *, globals_js: str = "", static_root=None,
         f"{hook}"
         "globalThis.window = globalThis;\n"
         "globalThis.molbuilder = globalThis.molbuilder || {};\n"
+        f"{_a_page(dom) if dom is not None else ''}"
         f"{globals_js}\n"
         f"{imports}\n"
         f"{snippet}\n"

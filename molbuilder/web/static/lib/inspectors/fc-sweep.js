@@ -219,13 +219,10 @@
                 }
                 render(host, answer.body.record);
                 /* FIRST RENDER ON SCREEN: the picker drops its "Parsing…"
-                 * line on this event (`lib/results/file-picker.js`) rather
-                 * than waiting out its fallback timer.  A table draws
-                 * synchronously, so there is nothing to wait for. */
-                root.document.dispatchEvent(new root.CustomEvent(
-                    ((root.molbuilder || {}).constants || {})
-                        .EVENT_INSPECTOR_READY || "molbuilder:inspector:ready",
-                    { detail: { inspector: "fc-sweep" } }));
+                 * line on this word (`lib/results/file-picker.js`) rather
+                 * than waiting out its fallback timer -- said through the
+                 * inspectors' one door, once the table has painted. */
+                root.molbuilder.inspectorLifecycle.announceReady("fc-sweep");
             })();
             return {
                 dispose() {

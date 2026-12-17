@@ -567,11 +567,11 @@ One line per fact; the detail is in the linked chapter.
 | a voltage, in words — a bias point's, a round's, a refusal's | `units.volts_words` — `0 V`, `0.2 V`, its number as a bias point's folder spells it (`task.bias_token`); a table's aligned column keeps its width | 1 | [`engines/transport.md`](?doc=engines/transport.md) § 2a.16 |
 | an energy, in words — a run's cutoff, its spectra's cuts, a molecule's HOMO–LUMO gap, the floor a cut is read against | `units.energy_words` — `20 eV`, `9, 10, 11 eV`: three significant digits each, the unit once after the last, as a page shows it | 1 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12 |
 | the unit a quantity's name carries; the units molbuilder writes, as a name spells each and as a page shows it | `units.unit_of_name` — the longest ending after an underscore, an inverse none; `units.UNITS`, `UNIT_IN_NAME`, `UNIT_ON_A_PAGE`, the columns of one row per unit | 1 | [`model/datafiles.md`](?doc=model/datafiles.md) § 2c |
-| a structure's row in its one form, and its unit said in one place where a row is made | `structure.made_row` — the rule, asked by `Structure.set_customized` and MolView's Info page at Apply (`/api/structure/row`); `with_frames`' frame rows pass the same validator, `structure._customized_row`, which every reader passes too: a row read as written, the same unit beside its name and a text's `1` not kept | 1 | [`model/structure.md`](?doc=model/structure.md) § 2.2d |
+| a structure's row in its one form, and its unit said in one place where a row is made | `structure.made_row` — the rule, asked by `Structure.set_customized`, MolView's Info page at Apply through it (`/api/structure/row`); `with_frames`' frame rows pass the same validator, `structure._customized_row`, which every reader passes too: a row read as written, the same unit beside its name and a text's `1` not kept | 1 | [`model/structure.md`](?doc=model/structure.md) § 2.2d |
 | a unit given in the table's spelling or as a page shows it, as the table spells it | `units.unit_spelled` (`Å` is `angstrom`) | 1 | [`model/datafiles.md`](?doc=model/datafiles.md) § 2c |
 | a size in bytes, in words — a file's, a folder's, free disk, a cap | `units.size_words` — the largest binary unit it reaches, one decimal (`776.4 KiB`, `49.2 GiB`); a memory request is the scheduler's quantity, said in its own terms (`scheduler/quantities`) | 1 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9 |
 | a length of time, in words | a run's own — its wall time, a loop, the time left, how long since it last wrote — `report_fields.span_words`, the page's `timeSpan` rule in Python (`12s`, `5m`, `6h`); a benchmark's measured times keep the second (`summarize._fmt_duration`, `4m05s`), a measurement compared across trials, not a run's length | 1 | [`model/parse.md`](?doc=model/parse.md) § 2a; [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4 |
-| a structure's labels — every label's atoms, read and written; the atoms a calculation holds; each held label's share in words | the label store's doors (`Structure.label`, `labels`, `set_label`, `relabelled`, `labels_apart_from`, `labels_only`; a whole store at construction, `Structure(..., regions=…)`; of a metadata dict `structure.labels_in`); the held labels' meaning, `Structure.held_atoms(for_spectrum=kind(k).holds_for_spectrum)`, of a dict `structure.held_atoms_in`; their shares, `Structure.held_labels_words` — no label a door of its own | 1 | [`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2–3 |
+| a structure's labels — every label's atoms, read and written; the atoms a calculation holds; each held label's share in words | the label store's doors (`Structure.label`, `labels`, `set_label`, `relabelled`, `labels_apart_from`, `labels_only`; a whole store at construction, `Structure(..., regions=…)`; of a metadata dict `structure.labels_in`); the held labels' meaning, `Structure.held_atoms(for_spectrum=kind(k).holds_for_spectrum)`, of a dict `structure.held_atoms_in`; their shares, `Structure.held_labels_words`; each held label's sentence, `structure._HELD_LABELS`, served beside every structure MolView holds (`_shared.structure_answer`) — no label a door of its own | 1 | [`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2–3 |
 | a structure's data — its fields, its records (a sidecar's payload, a deck's ATOM-METADATA block), the box an engine had, the wire envelope, and in the browser | the structure module's doors: `replace` (every field write outside the module), the record reads `structure.atom_count_in`, `order_record_in`, `order_stated_in`, the record's builder `molstruct.atom_metadata_record`, `Structure.in_engine_box` (the box record read by `deck_record.engine_box_in`), `Structure.from_wire`; in the browser the translator, `lib/molview/model-jobs.js`, and MolView's `geometryOf` — nothing outside names a field | 1 | [`model/structure.md`](?doc=model/structure.md) § 0.1 |
 | the order of a structure's atoms, and the way back | the structure's `atom_order`; `transport.sort.sort_by` into an engine's order, `Structure.restored()` back | 1 | [`model/overview.md`](?doc=model/overview.md) § 2.2a |
 | a run's order record | its deck's ATOM-METADATA block, through `runs.declared(run)` | 2 | [`model/overview.md`](?doc=model/overview.md) § 2.2a |
@@ -645,8 +645,9 @@ own.
   ([`engines/transport.md`](?doc=engines/transport.md) § 4). `transport/sort.py`
   reads the leads' and these names here, and the server hands them, each with
   its sentence, beside every structure MolView holds (`labels`,
-  `_shared.structure_answer`): the label palette offers them, keeping no copy
-  ([`web/molview.md`](?doc=web/molview.md));
+  `_shared.structure_answer`), the held labels after them with their own
+  sentences (`structure._HELD_LABELS`): the label palette offers them, keeping
+  no copy ([`web/molview.md`](?doc=web/molview.md));
 - whether its deck relaxes the structure (`relaxes`), which the progress log
   seeded for its run reads as its targets;
 - whether it holds the spectrum's own label, `frozen_for_spectrum`, with
@@ -838,7 +839,11 @@ the one door, naming the engines it runs on.
   benchmark lane and no `keyword_reader` is refused as the table loads);
 - the id prefix of its form on a page — SIESTA's `p`, PySCF's `py` — so the
   ids of one page's forms never collide
-  ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.1) (`form_prefix`).
+  ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.1) (`form_prefix`);
+- what the trajectory viewer says of a run of it — its SCF line's heading,
+  the word its steps are counted by, what the panel says before the first
+  energy ([`web/trajectory.md`](?doc=web/trajectory.md) § 4)
+  (`viewer_words`, served with the file).
 
 **A part that is code is named, and lives on the floor that resolves it.** A
 record names each as `module:NAME`, or as a module named whole (a kind's

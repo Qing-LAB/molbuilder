@@ -12,7 +12,7 @@ emission); [`model/chemistry.md`](?doc=model/chemistry.md) (charge / ECP resolut
 This is how molbuilder turns a `Structure` + a `PySCFConfig` into a **runnable
 Python script**. Unlike SIESTA (a compiled binary reading an `.fdf`), PySCF is a
 Python library, so the emitter writes a `.py` file you run directly. The
-engine describes the deck — `spec_for(struct, config=None, *, names,
+engine describes the deck — `spec_for(struct, config, *, names,
 calculation) -> DeckSpec` (`pyscf/input.py`) — and `jobset prep`
 hands that spec to `script_emit.prepare_deck`, which validates, renders
 (`script_emit.render_deck`), writes and checks it.

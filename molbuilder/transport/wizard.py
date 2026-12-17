@@ -115,7 +115,7 @@ class ElectrodeModel:
         2026-09-16).
 
         What it buys is that the framework's seam can stay what it is. A deck
-        describes a structure, `spec_for(struct, cfg, …)` takes one, and an
+        describes a structure, `spec_for(struct, config, …)` takes one, and an
         electrode rung describes **this** structure while the device rung
         describes the junction. Without it the seam would have to grow an
         argument for a composite kind, and four other callers would carry a

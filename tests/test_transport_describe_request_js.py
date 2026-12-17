@@ -11,8 +11,8 @@ what that door needs before sending anything.  Which fields a tab hands it
 is that tab's (`transport/core.js` hands Describe's body whole); a browser
 reads that composition (the F9 e2e), not this file.
 
-Category: API -- the sender runs in node (`_node_esm.run_node`), its request
-answered by the app's own route (`_node_esm.served`) and read back.  No
+Category: API -- the sender runs in node (`support.node_esm.run_node`), its request
+answered by the app's own route (`support.node_esm.served`) and read back.  No
 engine is involved, so each door refuses, by its own rule: the describe door
 a junction no relaxation wrote, the hand-over door a SIESTA calculation with
 no pseudopotential to start from.  An accepted request is the browser's to
@@ -25,33 +25,34 @@ door's sentence, word for word, and nothing written.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from support.envelope import envelope
-from tests._node_esm import run_node, served
+from support.node_esm import LIB, run_node, served
 
-_ROOT = Path(__file__).resolve().parents[1]
-_SENDER = _ROOT / "molbuilder/web/static/lib/task-handover.js"
+_SENDER = LIB / "task-handover.js"
 #: The one reader of a server's answer, which the page's header loads before
 #: any click can send (`web/ui-contract.md` § 12).
-_READER = _ROOT / "molbuilder/web/static/lib/server.js"
+_READER = LIB / "server.js"
 #: ...and the one path door, which it loads beside it (`web/runtime.md` § 3).
-_PATH_DOOR = _ROOT / "molbuilder/web/static/lib/path-utils.js"
+_PATH_DOOR = LIB / "path-utils.js"
 
 pytestmark = pytest.mark.module
 
 _JUNCTION = "P/optimization/R/01_x/run-0"
 
-# (the tab's door, its kind, the fields its description carries): the
-# Transport tab's door as `transport/core.js` names it, with the rename among
-# its fields; the hand-over door every tab of a structure sends through.
+# (the door handed to the sender, its kind, the fields its description
+# carries): a door that writes the description itself, named by the route it
+# asks -- the describe door's URL; its words the test's own, since what is
+# guarded is the door the sender is handed, never the words a tab says
+# while it sends -- with the rename among its fields; and the hand-over door
+# every tab of a structure sends through.
 ROWS = [
     pytest.param({"url": "/api/transport/describe",
-                  "doing": "Describing\u2026",
-                  "checked": "The description was checked:",
-                  "next": "the road"},
+                  "doing": "sending",
+                  "checked": "checked:",
+                  "next": "then"},
                  "transport",
                  {"junction": _JUNCTION, "bias": [0.0], "stages": {},
                   "shared": {}, "swap_electrodes": True},
@@ -88,8 +89,8 @@ def _send(app_at, dest, door, calculation, fields):
             refresh: async () => ({{ ok: true }}),
         }};
         const handover = window.molbuilder.taskHandover;
-        // THE TAB'S DOOR as `transport/core.js` names it: its road after
-        // the send a function of the answer, as every door's is.
+        // THE DOOR HANDED TO THE SENDER: its road after the send a
+        // function of the answer, as every door's is.
         const door = choice.door === "handover" ? handover.HANDOVER
             : {{...choice.door, next: () => choice.door.next}};
         const said = [];

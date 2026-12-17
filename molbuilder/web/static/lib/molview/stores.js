@@ -7,9 +7,12 @@
  *           `measurement` — the ruler's own track: at most three atoms, in the
  *                           order they were clicked, and whether it is on.
  *           `view`        — style, radius, background, projection.
+ *           `FILTER_ROWS` — the filter's rows, as the menu offers them.
+ *           `subscribable` — the change-and-subscribe the stores share, the
+ *                           model's and the mount's own listeners on it.
  * Called by: assembled by the model and reached ONLY through it (§ 9.3), so a
  *           change asked for through a store meets the same rules as one asked
- *           for anywhere else (§ 9.4).
+ *           for anywhere else (§ 9.4); `FILTER_ROWS` read by the menu.
  * Shape:    change-and-subscribe. "They exist so state has a home that knows
  *           nothing about drawing."
  *
@@ -68,7 +71,11 @@ const VIEW_DEFAULTS = {
 };
 
 
-function subscribable() {
+/* A LIST OF LISTENERS, the one mechanism every change-and-subscribe surface of
+ * the module uses -- the stores here, the model's structure and frame, the
+ * handle's playback: `add(fn)` answers its own remover, and `fire(...args)`
+ * tells each listener added, in order, a listener's error its own. */
+export function subscribable() {
     const listeners = [];
     return {
         add(fn) {
@@ -143,19 +150,13 @@ export function createSelectionStore(handed) {
      * **A fact the store keeps but does not hand over does not exist.**
      */
     function snapshot() {
-        return {
+        return Object.assign({
             selection:  selected.slice(),
             mode:       mode,
             filters:    rows.map((r) => Object.assign({}, r)),
             combinator: combine,
             filterOutcome: lastApply,
-            isolate:    switches.isolate,
-            showIndex:  switches.showIndex,
-            showForces: switches.showForces,
-            showCell:   switches.showCell,
-            showAxis:   switches.showAxis,
-            forceScale: switches.forceScale,
-        };
+        }, switches);                // every switch `SWITCH_DEFAULTS` names
     }
 
     return {
@@ -221,7 +222,8 @@ export function createSelectionStore(handed) {
             changed.fire(snapshot());   // the panel redraws; the selection does not move
         },
         addFilter(row) {
-            rows.push(Object.assign({ kind: "by_element", value: "" }, row || {}));
+            rows.push(Object.assign({ kind: FILTER_ROWS[0].kind, value: "" },
+                                    row || {}));
             lastApply = null;                 // the question changed
             changed.fire(snapshot());
         },
@@ -317,15 +319,48 @@ export function createSelectionStore(handed) {
     };
 }
 
-/**
- * The rows, as one rule the server can evaluate.
+/* A row's value as the list the user typed: comma-separated, each trimmed,
+ * none empty. */
+const listOf = (raw) => raw.split(",").map((s) => s.trim()).filter(Boolean);
+
+/* THE FILTER'S ROW KINDS (§ 9.5), in the order the panel's menu offers them,
+ * the first a new row's: each one's `kind` -- the row's own name, which a
+ * restored session carries -- what the menu calls it, and the rule a row's
+ * typed value becomes (`toRule`; `null` for a value that says nothing).  One
+ * table, read by the menu and by `rowToRule`, so the menu cannot offer a kind
+ * that builds no rule.
  *
- * THE RULE VOCABULARY IS THE SERVER'S, NOT THIS MODULE'S. § 9.5 describes four
- * kinds of row in prose and § 11.1 says the field-level JSON belongs to
- * web-api.md — so the names below are `molbuilder/selection.py`'s own
- * (`by_element`, `by_index_range`, `by_residue_name`, `by_region`, composed with
- * `and`/`or` over `operands`). Inventing a shape here would give a panel that
- * builds rules nothing can evaluate.
+ * THE RULES ARE THE SERVER'S VOCABULARY, NOT THIS MODULE'S. § 9.5 describes the
+ * rows in prose and § 11.1 says the field-level JSON belongs to web-api.md — so
+ * each `toRule` writes `molbuilder/selection.py`'s own names (`by_element`,
+ * `by_index_range`, `by_residue_name`, `by_region`). Inventing a shape here
+ * would give a panel that builds rules nothing can evaluate. */
+export const FILTER_ROWS = [
+    { kind: "by_element", label: "By element",
+      toRule: (raw) => {
+          const elements = listOf(raw);
+          return elements.length ? { op: "by_element", elements: elements } : null;
+      } },
+    /* THE ONE ROW THAT CROSSES THE NUMBERING BOUNDARY (§ 9.5). The user types
+     * 1-based, matching what is on screen; the rule sent is 0-based; and the
+     * shift happens exactly once, here, at the point the row becomes a rule —
+     * through the one translation that owns it (§ 11.5). No caller writes the
+     * shift itself.  Every other row compares names to names and never
+     * touches a number. */
+    { kind: "by_index", label: "By atom number",
+      toRule: (raw) => ({ op: "by_index_range", expression: expressionToCode(raw) }) },
+    { kind: "by_residue", label: "By residue",
+      toRule: (raw) => {
+          const names = listOf(raw);
+          return names.length ? { op: "by_residue_name", names: names } : null;
+      } },
+    { kind: "by_label", label: "By label",
+      toRule: (raw) => ({ op: "by_region", name: raw }) },
+];
+
+/**
+ * The rows, as one rule the server can evaluate — each row through its kind's
+ * `toRule` (`FILTER_ROWS`), composed with `and`/`or` over `operands`.
  *
  * A HALF-TYPED ROW CONSTRAINS NOTHING — it does not match nothing. An empty row
  * is dropped BEFORE the rule is built, so a row the user has not finished
@@ -351,35 +386,11 @@ export function buildRule(rows, combine) {
 }
 
 function rowToRule(row) {
-    if (!row || !row.kind || typeof row.value !== "string") return null;
+    if (!row || typeof row.value !== "string") return null;
     const raw = row.value.trim();
     if (raw === "") return null;                    // the half-typed row
-    const list = () => raw.split(",").map((s) => s.trim()).filter(Boolean);
-
-    switch (row.kind) {
-        case "by_element": {
-            const elements = list();
-            return elements.length ? { op: "by_element", elements: elements } : null;
-        }
-        case "by_residue": {
-            const names = list();
-            return names.length ? { op: "by_residue_name", names: names } : null;
-        }
-        case "by_label":
-            return { op: "by_region", name: raw };
-        case "by_index":
-            // THE ONE ROW THAT CROSSES THE NUMBERING BOUNDARY (§ 9.5). The user
-            // types 1-based, matching what is on screen; the rule sent is
-            // 0-based; and the shift happens exactly once, here, at the point
-            // the row becomes a rule — through the one translation that owns it
-            // (§ 11.5). No caller writes the shift itself.
-            //
-            // Every other row above compares names to names and never touches a
-            // number, which is why this is the only case that calls it.
-            return { op: "by_index_range", expression: expressionToCode(raw) };
-        default:
-            return null;
-    }
+    const kind = FILTER_ROWS.find((k) => k.kind === row.kind);
+    return kind ? kind.toRule(raw) : null;
 }
 
 

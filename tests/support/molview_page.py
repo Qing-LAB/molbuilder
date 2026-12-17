@@ -3,7 +3,7 @@ under node (`web/molview.md` § 13.1, `process/testing.md` § 4):
 
 - the viewer through the page's host (`molview_host.mjs`: ``createModel``,
   ``mount``, ``ask`` -- the one reader of a server's answer a page hands
-  its viewer), the app's own routes answering (`_node_esm.served`), each
+  its viewer), the app's own routes answering (`support.node_esm.served`), each
   request kept in ``__calls`` and each answer in ``__answered``;
 - the structures a test opens, saved by the road's saver and named
   (`support.road.saved_by_name`), opened by path as a tab opens a file:
@@ -30,19 +30,12 @@ import json
 from pathlib import Path
 
 from support import workspace_page
-from tests._node_esm import lifted, run_node, served
+from support.node_esm import LIB, run_node, served
 
-REPO = Path(__file__).resolve().parents[2]
-_LIB = REPO / "molbuilder" / "web" / "static" / "lib"
 #: The page that hosts MolView, as a test plays it: it hands the viewer the
 #: one reader of a server's answer.
 HOST = Path(__file__).resolve().parent / "molview_host.mjs"
-UICTX = _LIB / "molview" / "ui-context.js"
-
-#: THE VIEW LANE'S OWN WRITE DELAY -- § 11.2b: changes are gathered and
-#: written once; a test waits that long, then for the write on the wire,
-#: never a number of its own.
-LANE_DELAY = lifted(UICTX, "const WRITE_DELAY_MS = ", ";")
+UICTX = LIB / "molview" / "ui-context.js"
 
 
 def header(app_at: str) -> dict:
@@ -119,8 +112,9 @@ async function loaded(name, opts) {{
         return page
     page += f"""
 /* The view lane's gathered write, then the wire quiet: written and
- * answered. */
-{LANE_DELAY};
+ * answered -- waited by the lane's own delay (§ 11.2b), never a number of
+ * the test's own. */
+const {{ WRITE_DELAY_MS }} = await import({json.dumps(UICTX.as_uri())});
 async function settled() {{
     await new Promise((r) => setTimeout(r, WRITE_DELAY_MS));
     await __quiet();
@@ -130,15 +124,17 @@ async function settled() {{
 
 
 def run(app_at: str, pairs: dict, snippet: str, *, workspace: bool = False,
-        globals_js: str = "", given: dict | None = None):
+        globals_js: str = "", given: dict | None = None, tab=None):
     """``snippet`` on the page, the app at ``app_at`` answering.
     ``workspace`` -- as :func:`prelude`; ``globals_js`` -- what a test puts
     on the page before any of its modules (the stand-ins for what node
     cannot run); ``given`` -- values a test worked out in Python, as
-    constants of the same names."""
+    constants of the same names; ``tab`` -- what the browser tab kept in an
+    earlier opening of the page (`support.workspace_page.run`)."""
     consts = "".join(f"const {k} = {json.dumps(v)};\n"
                      for k, v in (given or {}).items())
     script = prelude(pairs, workspace=workspace) + consts + snippet
     if workspace:
-        return workspace_page.run(app_at, script, globals_js=globals_js)
+        return workspace_page.run(app_at, script, globals_js=globals_js,
+                                  tab=tab)
     return run_node([], script, globals_js=served(app_at) + globals_js)

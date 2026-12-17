@@ -63,13 +63,6 @@ def pdb_under_root(isolated_projects_root):
     return dest, truth.n_atoms, truth.n_residues
 
 
-@pytest.fixture
-def web(pdb_under_root):
-    from molbuilder.web.app import create_app
-    app = create_app(config={})
-    return app.test_client()
-
-
 # --------------------------------------------------------------------- #
 # THE workflow test                                                     #
 # --------------------------------------------------------------------- #
@@ -96,13 +89,13 @@ class TestPdbWorkflowEndToEnd:
     def _path(self, pdb_path):
         return str(pdb_path.resolve())
 
-    def _saved(self, web, pdb_path, regions):
+    def _saved(self, web_client, pdb_path, regions):
         """The structure with ``regions`` saved through the save route as
         the Molbuilder tab saves it -- ``<stem>.xyz`` beside the PDB, the
         pair written by the codec (`model/structure.md` § 3.1) -- and its
         path returned."""
         saved = pdb_path.with_suffix(".xyz")
-        r = web.post("/api/structure/save", json={
+        r = web_client.post("/api/structure/save", json={
             "path": self._path(saved),
             "structure": self._envelope(pdb_path, regions)})
         assert r.status_code == 200, r.get_json()
@@ -111,12 +104,12 @@ class TestPdbWorkflowEndToEnd:
     # ----- Step 1: load the PDB through the one load door ---------- #
 
     def test_step_1_the_load_door_reads_pdb(
-        self, web, pdb_under_root,
+        self, web_client, pdb_under_root,
     ):
         """`/api/build/load` is the door; its structure is
         `_shared.structure_answer`'s."""
         pdb_path, n_atoms, n_residues = pdb_under_root
-        r = web.post("/api/build/load", json={"path": self._path(pdb_path)})
+        r = web_client.post("/api/build/load", json={"path": self._path(pdb_path)})
         assert r.status_code == 200, r.data
         structure = r.get_json()["structure"]
         assert len(structure["elements"]) == n_atoms, (
@@ -134,7 +127,7 @@ class TestPdbWorkflowEndToEnd:
     # ----- Step 2: assign frozen_atoms + a region, save, re-read ---- #
 
     def test_step_2_labels_saved_on_the_pair_come_back_on_the_atoms(
-        self, web, pdb_under_root,
+        self, web_client, pdb_under_root,
     ):
         """A PDB's save writes the `.xyz` pair, the PDB read and left as it
         was, and its labels and residue identity come back on the atoms
@@ -151,8 +144,8 @@ class TestPdbWorkflowEndToEnd:
 
         # The save writes the whole pair in one shot: the geometry and its
         # sidecar, the labels the structure carries.
-        saved = self._saved(web, pdb_path, {"L-electrode": region_indices,
-                                            "frozen_atoms": frozen_indices})
+        saved = self._saved(web_client, pdb_path, {"L-electrode": region_indices,
+                                                   "frozen_atoms": frozen_indices})
 
         # The sidecar lands on disk beside the saved .xyz, keyed by stem.
         sidecar = saved.with_name(saved.stem + ".molstruct.json")
@@ -164,7 +157,6 @@ class TestPdbWorkflowEndToEnd:
         # ONE label store on disk: the reserved label is a member of `regions`,
         # not a key beside it.
         assert on_disk["regions"]["frozen_atoms"] == frozen_indices
-        assert "frozen_atoms" not in on_disk, "a second key for one fact"
         assert on_disk["regions"]["L-electrode"] == region_indices
 
         # THE PDB'S RESIDUE IDENTITY rides the sidecar (`model/structure.md`
@@ -175,13 +167,12 @@ class TestPdbWorkflowEndToEnd:
         assert not StructureCodec().load(pdb_path).labels(), (
             "the .pdb took the .xyz's sidecar for its own")
 
-        meta = web.post("/api/build/load", json={"path": self._path(saved)}
-                        ).get_json()["structure"]["metadata"]
+        meta = web_client.post("/api/build/load", json={"path": self._path(saved)}
+                               ).get_json()["structure"]["metadata"]
         # ONE representation: every label an atom carries is in `regions`,
         # the reserved `frozen_atoms` among them.  There is no second member.
         regions = meta["regions"]
-        assert "frozen_atoms" not in meta and "is_frozen" not in meta, \
-            sorted(meta)
+        assert "is_frozen" not in meta, sorted(meta)
         assert 0 in regions["frozen_atoms"], regions
         assert 3 in regions["L-electrode"], regions
         # An untagged atom should NOT carry these:

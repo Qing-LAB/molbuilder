@@ -496,9 +496,9 @@ def test_stacking_period_is_abc_on_111_and_abab_otherwise():
     whether their layer count makes a natural boundary.  § 5: its surfaces,
     in its order -- (100), (110), (111) -- are the ones the Slab panel
     lists."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     assert cellmod.STACKING_PERIOD == {"111": 3, "100": 2, "110": 2}
-    meta = create_app(config={}).test_client().get(
+    meta = served().get(
         "/api/modify/meta").get_json()
     assert meta["fcc_planes"] == ["100", "110", "111"], meta["fcc_planes"]
 

@@ -213,12 +213,10 @@ def test_a_forced_env_is_installed_by_its_own_recipe_or_none(
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.jobset.naming import stage_home
     from molbuilder.task import of as task_of
-    from support.road import described, group_words, jobset, road_tree
+    from support.road import described, prep_groups, road_tree
     write_machine_record(env_init={"activation": "true", "preamble": "true"})
     bundle = described(road_tree(tmp_path, monkeypatch))
-    r = jobset("prep", "task", *group_words(bundle, "coarse"), "--bundle",
-               bundle, "--target", "this", "--env", forced)
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("coarse",), more=("--env", forced))
     home = stage_home(bundle, task_of(bundle), "coarse")
     text = (latest_attempt(home.dir) / home.names.run_script).read_text()
     stop = next(ln for ln in text.splitlines()

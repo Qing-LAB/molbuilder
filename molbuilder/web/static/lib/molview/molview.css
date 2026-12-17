@@ -59,16 +59,18 @@
 
    `color-control` is the control's BACKGROUND; `control-*` is its SIZE.
 
-   READ FROM SCRIPT, DELIBERATELY. Six are read back with `getComputedStyle`,
+   READ FROM SCRIPT, DELIBERATELY. Eight are read back with `getComputedStyle`,
    because they are facts the stylesheet owns and the script must agree with
    rather than restate:
 
      --molviewer-size-card-min-width   mount.js, is the host wide enough
      --molviewer-menu-gap              ui.js, how far an open menu hangs
      --molviewer-menu-margin           ui.js, how close to the edge it may come
+     --molviewer-color-surface         ui.js, the View menu's Dark swatch
      --molviewer-scene-background      3dmol-embed.js, the WebGL clear colour
      --molviewer-scene-cell-color      3dmol-embed.js, unit-cell wireframe
      --molviewer-scene-cell-radius     3dmol-embed.js, its thickness
+     --molviewer-scene-measure-color   3dmol-embed.js, the ruler's marks
 
    A number that both a rule and a script need lives here and nowhere else. */
 .molviewer-card {
@@ -1187,8 +1189,9 @@
 }
 /* ====================================================================
  * THE NAMES OFFERED BEFORE ANYONE HAS USED THEM — the labels a calculation
- * kind reads, served with the structure, then MolView's own (`offeredLabels`,
- * model-jobs.js), each numbered tone worn by its place in that list.
+ * kind reads, then MolView's own, then the held labels, the kind's and the
+ * held ones served with the structure (`offeredLabels`, model-jobs.js), each
+ * numbered tone worn by its place in that list.
  *
  * They mean nothing to MolView itself: they are offered so a user does not
  * retype a name a calculation reads as a near-duplicate and end up with two
@@ -1572,9 +1575,10 @@
      * global :root, so they never leak into the page's token namespace). */
     --molviewer-scene-cell-color:  #888;   /* exempt: per-module 3D-scene token (unit-cell box line colour, read by getComputedStyle for the WebGL draw); no UI palette token matches this mid-gray */
     --molviewer-scene-cell-radius: 0.04;   /* box line thickness, in ANGSTROM (3D world units, NOT px) */
+    --molviewer-scene-measure-color: #5ad2ff;   /* exempt: per-module 3D-scene token (the ruler's marks and arrows, read by getComputedStyle for the WebGL draw) */
     /* The 3D window's ground -- painted TWICE from this one value: by the
      * stylesheet on .molviewer-window-canvas below, and by the drawing library as its
-     * clear colour (3dmol-embed.js reads it here, as it does the two above).
+     * clear colour (3dmol-embed.js reads it here, as it does the three above).
      * WebGL cannot be styled by CSS, so a second literal in the script is the
      * only alternative.
      *

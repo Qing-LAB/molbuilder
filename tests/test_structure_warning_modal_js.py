@@ -19,14 +19,12 @@ module and imports the component beside it.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/lib/warning-modal.js"
+MODULE = LIB / "warning-modal.js"
 
 #: What the module and the component touch, and nothing more: an element
 #: holds its children, its listeners and its attributes; a `<dialog>` opens

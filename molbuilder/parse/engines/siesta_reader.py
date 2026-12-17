@@ -916,7 +916,12 @@ class SiestaReader:
             return part.words + (f" -- {part.note}" if part.note else "")
         last = self._row_in_flight()
         if last is not None:
-            words = _scf_words(last.get("phase"), last.get("cycle"))
+            # THE PHASE IN ITS WORDS (`siesta_grammar.SCF_PHASE_WORDS`), as
+            # every surface names it; one the grammar has no words for, as
+            # written.
+            phase = last.get("phase")
+            words = _scf_words(_G.SCF_PHASE_WORDS.get(phase, phase),
+                               last.get("cycle"))
             if words:
                 return words
         # A TBTRANS OUTPUT states no SCF and computes no file: its leads'
@@ -1553,9 +1558,11 @@ class SiestaReader:
         crit = self.criteria(negf=bool(counts.get(_G.PHASE_NEGF)))
         if crit:
             self.runtime_info["scf_criteria"] = crit
-        # WHAT EACH SCF ROW MEASURES, the engine's one declaration.
+        # WHAT EACH SCF ROW MEASURES, and each phase in words: the engine's
+        # one declaration.
         self.runtime_info["scf_residuals"] = [dict(r) for r in
                                               _G.SCF_RESIDUALS]
+        self.runtime_info["scf_phase_words"] = dict(_G.SCF_PHASE_WORDS)
         # THE ATOMS THE RUN HELD, as its own .out echoes them
         # (`siesta_grammar.CONSTRAINT_LINE`), 1-based as SIESTA prints --
         # stated here once for every reader of the pass (the registry's

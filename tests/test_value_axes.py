@@ -18,12 +18,10 @@ import re
 
 import pytest
 
-from molbuilder.config_dir import ensure_private_dir
+from conftest import write_machine_record
 from molbuilder.jobset.materialize import latest_attempt
 from molbuilder.jobset.model import JobSet
-from molbuilder.scheduler import (Domain, Environment, Topology,
-                                  environments_dir, named_environment_path,
-                                  write_environment)
+from molbuilder.scheduler import Domain, Topology
 from support.machines import SLURM
 from support.road import (declare_bench, described, jobset, road_tree,
                           shelf_headers)
@@ -46,23 +44,18 @@ def sol_calc(tmp_path, monkeypatch):
     lies (`preparing-for-another-machine.md` § 1): a 128-core login node with
     no local GPU, and a probed menu -- ``htc`` cpu-only; ``general`` and
     ``public`` carrying the a100 inventory and the probed ``max_cores`` cap."""
-    ensure_private_dir(environments_dir())
-    write_environment(
-        Environment(
-            scheduler=SLURM,
-            topology=Topology(sockets=2, cores_per_socket=64,
-                              gpus_per_node=None, gpu_type=None),
-            domains=[Domain(name="htc", partition="htc", qos="public",
-                            max_time="0-04:00:00"),
-                     Domain(name="general", partition="general", qos="public",
-                            max_time="7-00:00:00", max_cores=48,
-                            gpu={"a100": 4}),
-                     Domain(name="public", partition="public", qos="public",
-                            max_time="7-00:00:00", max_cores=48,
-                            gpu={"a100": 4})],
-            # how a shell enters an environment there -- the record's fact
-            env_init={"activation": "conda activate", "preamble": "true"}),
-        named_environment_path("sol"))
+    write_machine_record(
+        name="sol", scheduler=SLURM,
+        topology=Topology(sockets=2, cores_per_socket=64,
+                          gpus_per_node=None, gpu_type=None),
+        domains=[Domain(name="htc", partition="htc", qos="public",
+                        max_time="0-04:00:00"),
+                 Domain(name="general", partition="general", qos="public",
+                        max_time="7-00:00:00", max_cores=48,
+                        gpu={"a100": 4}),
+                 Domain(name="public", partition="public", qos="public",
+                        max_time="7-00:00:00", max_cores=48,
+                        gpu={"a100": 4})])
     # The queue, wall and memory every job sent to this scheduler states --
     # the trials share the calculation's (`architecture.md` § 5.2); a
     # benchmark measures on the one queue it names (`generator.md` § 4.3a).

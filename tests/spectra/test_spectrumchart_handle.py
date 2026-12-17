@@ -12,74 +12,22 @@ from pathlib import Path
 
 import pytest
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, STATIC, run_node
 
-MODULE = (
-    Path(__file__).resolve().parents[2]
-    / "molbuilder" / "web" / "static" / "lib" / "spectrumchart"
-)
+MODULE = LIB / "spectrumchart"
 ENTRY = MODULE / "index.js"
 
-DOM = (Path(__file__).resolve().parents[1] / "support" / "molview_dom_standin.js").read_text()
-
-BROWSER = DOM + """
-/* Browser behaviours the shared stand-in does not carry, added here rather than
-   in it: a head that loads what you append, and replaceChildren. */
-const head = document.createElement("head");
-const appendToHead = head.appendChild.bind(head);
-head.appendChild = (node) => {
-    appendToHead(node);
-    queueMicrotask(() => { if (node.onload) node.onload(); });
-    return node;
-};
-document.head = head;
-document.querySelector = () => null;
-
-const PLOTLY_CALLS = [];
-globalThis.__calls = PLOTLY_CALLS;
-globalThis.Plotly = {
-    react(el, traces, layout, config) {
-        PLOTLY_CALLS.push({ call: "react", traces, layout });
-        const area = document.createElement("div");
-        area.className = "nsewdrag";
-        area.getBoundingClientRect = () => ({ left: 0, width: 1000, top: 0, height: 200 });
-        el.appendChild(area);
-        el.querySelector = (sel) => (sel === ".nsewdrag" ? area : null);
-        el._fullLayout = { xaxis: { range: [0, 1000] } };   // 1 px == 1 cm-1
-    },
-    restyle(el, update, indices) { PLOTLY_CALLS.push({ call: "restyle", update, indices }); },
-    relayout(el, patch) { PLOTLY_CALLS.push({ call: "relayout", patch }); },
-    purge() { PLOTLY_CALLS.push({ call: "purge" }); },
-    Plots: { resize() { PLOTLY_CALLS.push({ call: "resize" }); } },
-};
-
-globalThis.__observed = [];
-globalThis.ResizeObserver = class {
-    constructor(fn) { this.fn = fn; }
-    observe(el) { globalThis.__observed.push(el); el.__resize = this.fn; }
-    disconnect() { globalThis.__observed = globalThis.__observed.filter(e => e.__resize !== this.fn); }
-};
-
-globalThis.__host = function () {
-    const host = document.createElement("div");
-    host.clientWidth = 900;
-    host.replaceChildren = () => { host.children.length = 0; };
-    host._customProps = {
-        "--spectrumchart-bg": "#111111", "--spectrumchart-ink": "#eeeeee",
-        "--spectrumchart-grid": "#222222", "--spectrumchart-stick": "#3333ff",
-        "--spectrumchart-chosen": "#00ff00", "--spectrumchart-edge": "#444444",
-        "--spectrumchart-pending": "#666666", "--spectrumchart-imaginary": "#ff0000",
-        "--spectrumchart-attention": "#ffbb00",
-        "--spectrumchart-hovered": "#cccc00",
-        "--spectrumchart-lane-up": "#0066bb", "--spectrumchart-lane-down": "#bb6600",
-        "--spectrumchart-rug-both": "#550055", "--spectrumchart-rug-ir": "#bb6601",
-        "--spectrumchart-rug-raman": "#0066bc", "--spectrumchart-rug-silent": "#777777",
-        "--spectrumchart-rug-partial": "#888888",
-    };
-    document.body.appendChild(host);
-    return host;
-};
-
+#: The browser and the drawing library, stood in for in node: the browser
+#: stand-in the MolView tests use, and the drawing library's
+#: (`support/spectrumchart_standin.js`, § 12's middle level) -- its plot
+#: area 1000 px from x = 0, over 0 to 1000 cm⁻¹: a pixel a wavenumber, so a
+#: pointer's position reads as the wavenumber under it -- and a person's
+#: pointer over the drawn chart: moved, gone, clicked at a wavenumber.
+_SUPPORT = Path(__file__).resolve().parents[1] / "support"
+BROWSER = ((_SUPPORT / "molview_dom_standin.js").read_text()
+           + "globalThis.__drawingArea = { left: 0, width: 1000, top: 0,"
+             " height: 200, range: [0, 1000] };\n"
+           + (_SUPPORT / "spectrumchart_standin.js").read_text() + """
 globalThis.__move = function (host, atCm1) {
     const el = host.children[0].children[0];
     el.dispatch("mousemove", { clientX: atCm1, clientY: 100, target: el });
@@ -91,7 +39,7 @@ globalThis.__click = function (host, atCm1) {
     const el = host.children[0].children[0];
     el.dispatch("click", { clientX: atCm1, clientY: 100, target: el });
 };
-"""
+""")
 
 # A mode carries one value PER CHANNEL, not "the activity": one Hessian
 # yields several property derivatives on one set of eigenvectors, so
@@ -788,13 +736,12 @@ def test_the_entry_resolves_by_the_path_the_page_uses():
     through that specifier, so a wrong relative import inside the package
     fails here rather than in a browser.
     """
-    static = Path(__file__).resolve().parents[2] / "molbuilder" / "web" / "static"
     got = run_node(
         [],
         'const m = await import("/static/lib/spectrumchart/index.js");\n'
         "console.log(JSON.stringify(Object.keys(m).sort()));",
         globals_js=BROWSER,
-        static_root=static,
+        static_root=STATIC,
     )
     assert got == ["mount", "strengthsKnown"]
 
@@ -823,7 +770,6 @@ def test_the_picture_a_list_makes_is_the_one_exported_rule(
     picture the chart draws two answers -- the heading the spectra viewer
     writes by it is asserted over real runs' files in
     `test_spectra_no_spectrum_sentence_e2e.py`."""
-    static = Path(__file__).resolve().parents[2] / "molbuilder" / "web" / "static"
     program = (
         'const m = await import("/static/lib/spectrumchart/index.js");\n'
         f"const MODES = {json.dumps(modes)};\n"
@@ -836,7 +782,7 @@ def test_the_picture_a_list_makes_is_the_one_exported_rule(
         "console.log(JSON.stringify({ rule: m.strengthsKnown(MODES, KEYS),\n"
         "  numbered: react.layout.yaxis.showticklabels !== false }));"
     )
-    got = run_node([], program, globals_js=BROWSER, static_root=static)
+    got = run_node([], program, globals_js=BROWSER, static_root=STATIC)
     assert got == {"rule": heights, "numbered": heights}, got
 
 

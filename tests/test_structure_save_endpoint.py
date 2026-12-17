@@ -22,38 +22,37 @@ import json
 
 import pytest
 from molbuilder.structure import FROZEN_LABEL
+from support.envelope import envelope
 
 
 @pytest.fixture
 def web(isolated_projects_root):
     from molbuilder.projects import populate_project_skeleton
-    from molbuilder.web.app import create_app
+    from support.road import served
 
     # The test's own projects tree, the one door pointed at it; a structure
     # saved where a person saves one -- a project's structure topic, the
     # project made as New project makes it.
     populate_project_skeleton(isolated_projects_root / "proj",
                               project_name="proj")
-    client = create_app(config={}).test_client()
+    client = served()
     client._root = isolated_projects_root / "proj" / "structure"
     return client
 
 
 def _browser_blob():
-    """Exactly what MolView's ``exportFile`` hands over (molview.md § 11.7): the
-    STRUCTURE, not bytes. The browser assembles no coordinate document -- the
-    server writes both files from this, through the one paired-file writer."""
-    return {
-        "elements":  ["C", "S"],
-        "positions": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
-        "metadata": {
-            "regions":     {"anchor": [0], "frozen_atoms": [1]},
-            "cell":          [[10, 0, 0], [0, 10, 0], [0, 0, 10]],
-            # An origin the person assigned at (-3, -4, -5), stored as -P
-            # (structure-periodicity.md § 6.0, *A stated offset*).
-            "engine_offset": [3.0, 4.0, 5.0],
-        },
-    }
+    """What MolView's ``exportFile`` hands over (molview.md § 11.7): the
+    STRUCTURE, not bytes -- its one shape, `Structure.to_dict()`, built by the
+    one door a test builds a body by (`support.envelope`).  The browser
+    assembles no coordinate document -- the server writes both files from
+    this, through the one paired-file writer."""
+    return envelope(
+        ["C", "S"], [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+        regions={"anchor": [0]}, frozen=[1],
+        cell=[[10.0, 0, 0], [0, 10.0, 0], [0, 0, 10.0]],
+        # An origin the person assigned at (-3, -4, -5), stored as -P
+        # (structure-periodicity.md § 6.0, *A stated offset*).
+        engine_offset=[3.0, 4.0, 5.0])
 
 
 def test_a_saved_browser_payload_reads_back_whole(web):
@@ -289,12 +288,12 @@ def test_a_save_names_the_run_records_the_pair_carries(tmp_path, monkeypatch):
     SILENT FAILURE: a pair written with records nobody sees until the
     Metadata page is opened."""
     from molbuilder.modify import translate
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.road import carried_into_runs, road_tree
     tree = road_tree(tmp_path, monkeypatch)
     _, (_, _, came_out, _) = carried_into_runs(tree, runs=2)
     moved = translate(came_out, [0.1, 0.0, 0.0])
-    client = create_app(config={}).test_client()
+    client = served()
 
     def saved(struct, stem):
         body = {"structure": struct.to_dict()}

@@ -25,11 +25,11 @@ from pathlib import Path
 import pytest
 
 from support import molview_page
+from support.node_esm import LIB, STATIC
 from support.road import H2, WATER, saved_by_name
 
-ROOT = Path(__file__).resolve().parents[1]
-PAGE_JS = ROOT / "molbuilder/web/static/modify/structure/page.js"
-DOORS = ROOT / "molbuilder/web/static/lib/projects/molview-doors.js"
+PAGE_JS = STATIC / "modify" / "structure" / "page.js"
+DOORS = LIB / "projects" / "molview-doors.js"
 
 
 @pytest.fixture(scope="module")

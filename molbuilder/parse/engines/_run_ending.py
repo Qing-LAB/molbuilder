@@ -84,6 +84,11 @@ class RunEnding:
     scf_converged: Optional[bool] = None  # P-S2 -- a fact, not a verdict
     error_message: Optional[str] = None
     phases:        Dict[str, Optional[bool]] = field(default_factory=dict)
+    #: EACH OF THOSE PHASES IN ITS WORDS, ``{phase: words}`` -- the reading
+    #: pass's (``runtime_info["scf_phase_words"]``, the grammar's
+    #: `SCF_PHASE_WORDS`) for the phases the run ran alone, so every surface
+    #: names a phase as the SCF plot does; empty where the run names none.
+    phase_words:   Dict[str, str] = field(default_factory=dict)
     #: ``True`` -- the relaxation converged; ``False`` -- it ran out of moves
     #: unconverged; ``None`` -- a single point, or not there yet.
     relaxed:       Optional[bool] = None
@@ -150,12 +155,20 @@ def siesta_reading(path, stderr=None) -> "Tuple[RunEnding, bool]":
     return _ending_of_reading(reader.finish()), final
 
 
+def _words_of(read: Dict[str, Any]) -> Dict[str, str]:
+    """Each phase the reading states, in its words -- the reading pass's own
+    (``runtime_info["scf_phase_words"]``), for the phases it ran alone."""
+    words = (read.get("runtime_info") or {}).get("scf_phase_words") or {}
+    return {ph: words[ph] for ph in read["phases"] if ph in words}
+
+
 def _ending_of_reading(read: Dict[str, Any]) -> RunEnding:
     """A SIESTA reading's ending -- the one constructor, for the ending
     reader and for a parse's reading handed over (:func:`keep_reading`)."""
     stress = read.get("stress_voigt_kbar")
     return RunEnding(read["run_state"], read["scf_converged"],
                      read["error_message"], read["phases"],
+                     phase_words=_words_of(read),
                      relaxed=read["relaxed"], cause=read["cause"],
                      max_force=read.get("max_force"),
                      max_force_all=read.get("max_force_all"),

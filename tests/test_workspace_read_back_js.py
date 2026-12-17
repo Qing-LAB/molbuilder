@@ -15,21 +15,20 @@ what they saved was there and could not be read.
 """
 from __future__ import annotations
 
-from pathlib import Path
 
 from support import workspace_page
+from support.node_esm import LIB
 
-_LIB = Path(__file__).resolve().parents[1] / "molbuilder" / "web" / "static" / "lib"
 #: The header's notification bar, which words a failed read, and the words'
 #: drawing it asks (`lib/dom.js`), loaded before it as the header loads them.
-_BAR = _LIB / "app-notifications.js"
-_DOM = _LIB / "dom.js"
+_BAR = LIB / "app-notifications.js"
+_DOM = LIB / "dom.js"
 
 #: The page around the store and the bar: its event bus, Node's own
 #: `EventTarget`, which the bar listens on, and the header's
 #: ``#app-notifications`` the bar draws its rows in -- what node lacks of a
 #: document, the elements and their text, stood in.  ONE browser tab's
-#: storage, Node's own (`_node_esm.tab_storage`), the same
+#: storage, Node's own (`support.node_esm.tab_storage`), the same
 #: tab's on every opening, so a second opening is that tab reloaded and finds
 #: its files (`workspace.md` § 4).
 _PAGE = """

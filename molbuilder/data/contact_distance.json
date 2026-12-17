@@ -3,7 +3,7 @@
     "_units": {
         "d": "angstrom"
     },
-    "_purpose": "The reference metal-to-anchor contact distance a measurement on the MolView panel is read against -- a reference, not a default (web/molview.md 11.6); mirrored by lib/molview/ui.js's CONTACT_REFERENCE. One value per metal (canonical M-S thiol-anchor bond, except Pt-N where pyridine is the typical anchor).",
+    "_purpose": "The reference metal-to-anchor contact distance a measurement on the MolView panel is read against -- a reference, not a default (web/molview.md 11.6); read by molbuilder.modify.contact_distances and served beside every structure. One value per metal (canonical M-S thiol-anchor bond, except Pt-N where pyridine is the typical anchor).",
     "_sources": "Au-S (Au) 2.40 A: Sellers H. et al. 1993 JACS 115, 9389 (thiolate SAMs).  Ag-S 2.50 A: Yates and Houston 1985 PRB 31 6878.  Cu-S 2.30 A: Crystallographic Cu-thiolate.  Ni-S 2.20 A: Ni(II) thiolates.  Pt-N 2.05 A: Pt-pyridine.  Pd-S 2.30 A: Pd-thiolate.  All approximate room-temperature values.",
     "metals": {
         "Au": { "d": 2.40, "anchor": "S", "note": "canonical Au-S thiolate; molecular-electronics workhorse" },

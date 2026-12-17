@@ -12,7 +12,8 @@ are standing in, so it is not something a person can infer.
 from __future__ import annotations
 
 import pytest
-from click.testing import CliRunner
+
+from support.road import jobset
 
 
 @pytest.fixture(autouse=True)
@@ -26,8 +27,7 @@ def _a_config_root_of_its_own(tmp_path, monkeypatch):
 
 
 def _first_line(args):
-    from molbuilder.jobset._cli import jobset_group
-    r = CliRunner().invoke(jobset_group, args)
+    r = jobset(*args)
     assert r.exit_code == 0, r.output
     return r.output.splitlines()[0]
 
@@ -42,8 +42,7 @@ def test_the_groups_own_help_has_no_config_line():
     """The GROUP's own ``--help`` carries no config line.  A verb's
     ``--help`` does: Click runs the group's callback before it parses the
     verb, whose eager ``--help`` fires only then (`_echo_config_root`)."""
-    from molbuilder.jobset._cli import jobset_group
-    r = CliRunner().invoke(jobset_group, ["--help"])
+    r = jobset("--help")
     assert "molbuilder.json:" not in r.output
 
 

@@ -33,7 +33,7 @@ import itertools
 
 import pytest
 
-from support.road import (WATER, described, group_words, jobset, read_request,
+from support.road import (WATER, described, prep_groups, read_request,
                           road_tree, set_by_the_person, stage_file,
                           write_request)
 from molbuilder.calculation import open as open_calculation
@@ -89,9 +89,7 @@ def _decks(tmp_path, monkeypatch, calculation, stage, axes):
         write_request(bundle, {**request,
                                "execution": {**request["execution"], **card}})
         set_by_the_person(bundle, values)
-        r = jobset("prep", "task", *group_words(bundle, stage),
-                   "--bundle", bundle, "--target", "this")
-        assert r.exit_code == 0, (over, r.output)
+        prep_groups(bundle, stages=(stage,))
         yield over, stage_file(bundle, stage, ".py").read_text()
 
 

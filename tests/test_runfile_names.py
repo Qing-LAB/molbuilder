@@ -17,10 +17,11 @@ import itertools
 
 import pytest
 
+from molbuilder import runfiles
 from molbuilder.runfiles import (ON_THE_LABEL, RunFile, RunFileError,
-                                 RunNames, find, find_by_role, find_on_label,
-                                 compose, manifest, named_beside, parse,
-                                 stem_before, tail)
+                                 RunNames, canonical_role, find, find_by_role,
+                                 find_on_label, compose, manifest,
+                                 named_beside, parse, stem_before, tail)
 
 
 def expect(label, stage, role):
@@ -41,28 +42,68 @@ STAGES = [None, "01_coarse", "02_medium", "02_electrode_L",
 ROLES = [".chk", ".out", ".py", ".run.sh", ".molwatch.log", ".pyscf.log",
          "_optimized.xyz", "_initial.xyz", "_geom_optim.xyz",
          ".XV", ".DM", ".BASIS_ENTHALPY"]
+#: ...each with no field, and a role that is a family, with the field its
+#: name carries (a transmission channel's digest).
+ROLES_AND_FIELDS = ([(role, {}) for role in ROLES]
+                    + [(runfiles.ROLE_TBT_DIGEST, {"tbt": "TBT_UP"})])
 
 
 # --------------------------------------------------------------------- #
 #  The generator over its whole parameter space                         #
 # --------------------------------------------------------------------- #
 
-@pytest.mark.parametrize("label,stage,role", list(itertools.product(
-    LABELS, STAGES, ROLES)))
+@pytest.mark.parametrize("label,stage,role_fields", list(itertools.product(
+    LABELS, STAGES, ROLES_AND_FIELDS)))
 def test_every_name_the_generator_makes_reads_back_to_its_segments(
-        label, stage, role):
+        label, stage, role_fields):
     """THE PROPERTY, over the whole product: what `compose` builds, `parse`
-    takes apart into the same three segments.
+    takes apart into the same three segments -- and a family's field, the
+    name's ``.name`` giving back the byte-identical filename, which is what
+    makes the role's template a declaration rather than a label.
 
     Round-tripping is the only claim that makes a name trustworthy without looking at it —
     a reader that can recover the segments never needs to know how the writer
     spelled them.
     """
-    name = compose(label, role, stage)
+    role, fields = role_fields
+    name = compose(label, role, stage, **fields)
     got = parse(name, label)
     assert got is not None, f"{name!r} did not parse"
-    assert got == expect(label, stage, role)
+    assert (got.label, got.stage, got.role, dict(got.fields)) == (
+        label, stage, role, fields)
     assert got.name == name
+
+
+def test_canonical_role_maps_a_name_back_to_its_TEMPLATE():
+    """A plain role must come back unchanged and must NOT become fuzzy — ``.out``
+    matching ``.pyscf.out``, or ``.log`` matching ``.pyscf.log``, is the failure
+    mode that would make every comparison in the module quietly approximate.
+    """
+    assert canonical_role(".TBT_UP.digest.nc") == (
+        runfiles.ROLE_TBT_DIGEST, {"tbt": "TBT_UP"})
+    # ...and an engine's file the catalogue names (`runfiles.ENGINE_FILES`):
+    # a lead's Green's functions at a voltage, a channel's data file.
+    assert canonical_role(".v0.2.TSGFL") == (
+        runfiles.SIESTA_TSGF, {"bias": "v0.2", "lead": "L"})
+    assert canonical_role(".TBT_DN.nc") == (
+        runfiles.TBTRANS_NC, {"tbt": "TBT_DN"})
+    for plain in (".out", ".pyscf.log", ".log", "_geom_optim.xyz", ".XV"):
+        assert canonical_role(plain) == (plain, {}), plain
+    # a value outside the field's shape stays foreign
+    assert canonical_role(".TBT_XX.digest.nc") == (".TBT_XX.digest.nc", {})
+    assert canonical_role(".x0.2.TSGFL") == (".x0.2.TSGFL", {})
+
+
+@pytest.mark.parametrize("name,role,fields", [
+    ("tsgf/AuBDT.v0.2.TSGFL", runfiles.SIESTA_TSGF,
+     {"bias": "v0.2", "lead": "L"}),
+    ("AuBDT.TSHS", runfiles.SIESTA_TSGF, None),
+], ids=["a-lead-of-ours", "not-of-the-role"])
+def test_a_templated_engine_name_reads_back_its_fields(name, role, fields):
+    """`runfiles.fields_of`: the fields an engine's file carries, read off
+    the name it prints (``Using GF-file '<path>'``) by its row's pattern.
+    THE SILENT FAILURE: a lead cut from the name by hand."""
+    assert runfiles.fields_of(name, role) == fields
 
 
 def test_a_file_taken_over_from_another_stage_is_named_for_the_stage_it_lies_in():
@@ -169,16 +210,25 @@ def test_a_stage_POSITION_cannot_become_a_name(bad):
         compose(LABEL, ".molwatch.log", bad)
 
 
-@pytest.mark.parametrize("field", [{"run": 0}, {"seg": 2}],
-                         ids=["a-try-number", "an-invented-field"])
-def test_a_field_the_role_does_not_carry_is_refused(field):
-    """A name carries what its role declares and nothing more: a try's
-    number is no part of a run's names (`project-layout.md` § 1.6.1), and
-    a caller inventing a field at the call site would spell a name nothing
-    reads back.  THE SILENT FAILURE: a ``run=`` left at a call site still
-    composing a ``-run0`` name that no reader of the run finds."""
-    with pytest.raises(RunFileError, match="carries no field"):
-        compose(LABEL, ".out", "01_coarse", **field)
+@pytest.mark.parametrize("role,fields,words", [
+    (".out", {"run": 0}, "carries no field"),
+    (".out", {"seg": 2}, "carries no field"),
+    (runfiles.ROLE_TBT_DIGEST, {}, "needs the field"),
+    (runfiles.ROLE_TBT_DIGEST, {"tbt": "TBT_XX"}, "declared shape"),
+], ids=["a-try-number", "an-invented-field", "a-family-s-field-left-out",
+        "a-field-of-the-wrong-shape"])
+def test_a_name_whose_fields_are_not_its_role_s_is_refused(role, fields,
+                                                           words):
+    """A name carries what its role declares and nothing more, each field
+    in its declared shape -- else `parse` could not read it back.  A try's
+    number is no part of a run's names (`project-layout.md` § 1.6.1), and a
+    caller inventing a field at the call site would spell a name nothing
+    reads back; a family's name without its field, or with a value outside
+    the field's shape, names no file of the family.  THE SILENT FAILURE: a
+    ``run=`` left at a call site still composing a ``-run0`` name that no
+    reader of the run finds."""
+    with pytest.raises(RunFileError, match=words):
+        compose(LABEL, role, "01_coarse", **fields)
 
 
 #: EVERY DOOR THAT TAKES A ROLE (`job-contracts.md` § 2.2a), asked alike: a
@@ -446,11 +496,19 @@ class TestTheReader:
 class TestFindingARoleWithNoLabel:
     """`find_by_role` — for the caller that has a folder and no label."""
 
-    def test_it_returns_every_file_in_that_role(self, tmp_path):
-        for n in ("JOB_01_c.fdf", "SOMEBODY_ELSE.fdf", "notes.txt"):
+    @pytest.mark.parametrize("names,role,found", [
+        (("JOB_01_c.fdf", "SOMEBODY_ELSE.fdf", "notes.txt"), ".fdf",
+         ["JOB_01_c.fdf", "SOMEBODY_ELSE.fdf"]),
+        (("a.TBT.digest.nc", "b.TBT_UP.digest.nc", "a.out"),
+         runfiles.ROLE_TBT_DIGEST, ["a.TBT.digest.nc", "b.TBT_UP.digest.nc"]),
+    ], ids=["a-plain-role", "a-family"])
+    def test_it_returns_every_file_in_that_role(self, tmp_path, names, role,
+                                                found):
+        """Every file of the role, whoever's label it carries -- a family's
+        too, its role recognisable on its own."""
+        for n in names:
             (tmp_path / n).write_text("")
-        assert [p.name for p in find_by_role(tmp_path, ".fdf")] == [
-            "JOB_01_c.fdf", "SOMEBODY_ELSE.fdf"]
+        assert [p.name for p in find_by_role(tmp_path, role)] == found
 
     def test_an_UNDERSCORE_role_is_refused_rather_than_answered(self, tmp_path):
         """`parse` states the reason: a stage NAME may contain `_` too, so an
@@ -479,3 +537,32 @@ def test_find_returns_files_and_not_directories(tmp_path):
     (tmp_path / "JOB.concluded").mkdir()         # a directory that parses
     got = [p.name for p, _ in find(tmp_path, "JOB")]
     assert got == ["JOB.out"], got
+
+
+#: The stage's names every deck of :func:`test_what_travels_beside_a_deck_is_its_engines_and_its_kinds` is named by.
+_NAMES = runfiles.RunNames("h2", "01_coarse")
+
+
+@pytest.mark.parametrize("engine,calculation,theirs", [
+    ("pyscf", "optimization", (runfiles.PYSCF_BUNDLE,)),
+    ("siesta", "optimization", (runfiles.MAKOV_PAYNE_SCRIPT,)),
+    ("pyscf", "vibration", (runfiles.PYSCF_BUNDLE,)),
+    ("siesta", "vibration", (runfiles.MAKOV_PAYNE_SCRIPT,
+                             "h2_01_coarse.finish.sh",
+                             "h2_01_coarse.plan.sh",
+                             runfiles.COORDINATES_FILE)),
+], ids=["a-PySCF-deck", "a-SIESTA-relaxation", "a-PySCF-vibration",
+        "a-SIESTA-vibration"])
+def test_what_travels_beside_a_deck_is_its_engines_and_its_kinds(
+        engine, calculation, theirs):
+    """`job-contracts.md` § 2.2: the files a launch brings beside a deck are
+    the catalogue's travelling rows, each narrowed by its own engine and
+    kind -- the run script, its header and the monitor beside every deck,
+    then what this engine's and this kind's runs open.  THE SILENT FAILURE:
+    one hand list for every deck -- SIESTA's charge-correction script and a
+    vibration call's coordinates file brought beside a PySCF script, and
+    claimed as prep's own beside it."""
+    names = _NAMES
+    assert sorted(runfiles.beside_the_deck(engine, calculation, None,
+                                           names)) == sorted(
+        (names.run_script, names.header, runfiles.MONITOR_BUNDLE, *theirs))

@@ -71,7 +71,7 @@ from .activity import (DEFAULT_ACTIVITY_SHARE,
                        channel_cut, read_share, share_words, words_beside)
 from .results import (OPTICAL_FINISHED, OPTICAL_PENDING, PHASE_COMPLETE,
                       PHASE_NOT_REQUESTED, ROUTE_FINITE_DIFFERENCE,
-                      ROUTE_OPTICAL)
+                      ROUTE_NONE, ROUTE_OPTICAL)
 from ..vibration import (DegenerateSet, degenerate_set_totals,
                          modes_the_step_could_not_take, outermost_move_ang,
                          raman_step_words)
@@ -537,6 +537,15 @@ def has_optical_route(result) -> bool:
     return result.raman_route == ROUTE_OPTICAL and bool(result.optical)
 
 
+def none_computed(result) -> bool:
+    """WHETHER THE RUN ASKED FOR ITS RAMAN AND COMPUTED NONE -- its phase
+    ended with no route (`engines/vibration.md` § 5.11, part 8): a SIESTA
+    *Raman for* range that kept no mode, so no optical call ran.  A PySCF
+    sweep still running states no route either, its phase not ended."""
+    return (result.phase_raman == PHASE_COMPLETE
+            and result.raman_route == ROUTE_NONE)
+
+
 def _way_on_without_a_spectrum(result) -> str:
     """WHAT A RESULT WITH NO SPECTRUM TO TAKE A LASER TO OFFERS INSTEAD, from
     its own facts (`engines/vibration.md` § 5.11, part 10): a run whose
@@ -554,7 +563,7 @@ def _way_on_without_a_spectrum(result) -> str:
                 "engines/vibration-postprocessing.md § 2)")
     if result.raman_route == ROUTE_OPTICAL:
         return "its optical calls are not cited -- run the vibration again"
-    if result.phase_raman == PHASE_COMPLETE:
+    if none_computed(result):
         from ..template import setting_label
         modes = setting_label("raman_modes")
         return (f"its {modes} kept no mode, so the run made no optical call "

@@ -38,19 +38,22 @@ const STYLE = { stick: { radius: 0.15 }, sphere: { scale: 0.25 } };
  * There are no colours or sizes in this file. WebGL cannot be styled and a canvas
  * cannot hold a `<div>`, so two appearance values have to reach code — and they
  * are READ from the module's own sheet rather than written down a second time
- * here. The fallbacks are for a page with no stylesheet at all, which is a test;
- * they are not a second palette.
+ * here (§ 13: no value written twice). A token the sheet does not answer hands
+ * the library nothing: its own ground, the atoms in their own colours.
  *
  * Everything the caption looks like is read the same way, off the live element,
  * so the compositor reproduces what the browser drew rather than a second styling
- * of its own (§ 12.3, § 13). */
+ * of its own (§ 12.3, § 13).
+ *
+ * The class names are the sheet's hooks, named here alone: the window's, the
+ * failed box's (`fail`), the caption's and the surface's. */
 const ROOT_CLASS    = "vibview-window";
 const FAILED_CLASS  = "vibview-window--failed";
 const CAPTION_CLASS = "vibview-caption";
 const SURFACE_CLASS = "vibview-surface";
 
-const GROUND      = { name: "--vibview-ground",     fallback: "#0f1217" };
-const HELD_STILL  = { name: "--vibview-held-still", fallback: "#555555" };
+const GROUND      = "--vibview-ground";
+const HELD_STILL  = "--vibview-held-still";
 
 const root = (typeof window !== "undefined") ? window : globalThis;
 
@@ -63,7 +66,7 @@ const STYLESHEET_ID = "vibrationview-style";
  *
  * A `<link>` loads asynchronously, so the tokens it declares are not readable the
  * instant it is appended — and this layer reads two of them to build the drawing
- * surface. Appending and carrying on would give every first mount the fallback.
+ * surface. Appending and carrying on would give every first mount none of them.
  *
  * `mount` is asynchronous (§ 8), so waiting costs a caller nothing. */
 function ensureStylesheet() {
@@ -75,8 +78,8 @@ function ensureStylesheet() {
             link.id   = STYLESHEET_ID;
             link.rel  = "stylesheet";
             link.href = new URL("./_style.css", import.meta.url).href;
-            // Resolve either way: a viewer that draws with fallback colours is
-            // better than one that never appears because a sheet 404'd.
+            // Resolve either way: a viewer drawn in the library's own colours
+            // is better than one that never appears because a sheet 404'd.
             link.onload  = function () { resolve(); };
             link.onerror = function () { resolve(); };
             document.head.appendChild(link);
@@ -85,12 +88,13 @@ function ensureStylesheet() {
 }
 
 
-function readCssVar(el, name, fallback) {
-    if (!el || typeof getComputedStyle !== "function") return fallback;
+/* A token of the module's own sheet, as the browser resolved it on ``el`` --
+ * "" where it answers none. */
+function readCssVar(el, name) {
+    if (!el || typeof getComputedStyle !== "function") return "";
     try {
-        const v = getComputedStyle(el).getPropertyValue(name).trim();
-        return v || fallback;
-    } catch (_) { return fallback; }
+        return getComputedStyle(el).getPropertyValue(name).trim();
+    } catch (_) { return ""; }
 }
 
 function xyzText(elements, positions) {
@@ -126,7 +130,9 @@ function takeWindow(hostEl, ground) {
         /* A WINDOW TAKEN IS A NEW ONE: the ground is this host's, and the camera
          * a new window's -- `setStructure` fits it from there. Its size the
          * library follows, as for any window: it watches the element. */
-        try { kept.viewer.setBackgroundColor(ground, 1); } catch (_) {}
+        if (ground) {
+            try { kept.viewer.setBackgroundColor(ground, 1); } catch (_) {}
+        }
         try { kept.viewer.setView(NEW_WINDOW_VIEW); } catch (_) {}
         return kept;
     }
@@ -134,14 +140,10 @@ function takeWindow(hostEl, ground) {
     const el = (hostEl.ownerDocument || root.document).createElement("div");
     el.className = SURFACE_CLASS;
     hostEl.appendChild(el);
+    const config = { defaultcolors: $3Dmol.elementColors.Jmol };
+    if (ground) config.backgroundColor = ground;
     try {
-        return {
-            el: el,
-            viewer: $3Dmol.createViewer(el, {
-                backgroundColor: ground,
-                defaultcolors:   $3Dmol.elementColors.Jmol,
-            }),
-        };
+        return { el: el, viewer: $3Dmol.createViewer(el, config) };
     } catch (e) {
         try { el.remove(); } catch (_) {}
         throw e;
@@ -153,6 +155,20 @@ function keepWindow(win) {
     try { win.viewer.clear(); } catch (_) {}
     try { win.el.remove(); } catch (_) {}
     KEPT.push(win);
+}
+
+
+/* ── A viewer that could not be built (§ 8) ─────────────────────────────────
+ *
+ * Says so where the molecule would have been: the host made the failed box,
+ * its words the reason. What the box looks like is the sheet's. */
+export function fail(hostEl, message) {
+    try {
+        if (hostEl && hostEl.classList) {
+            hostEl.classList.add(ROOT_CLASS, FAILED_CLASS);
+        }
+        if (hostEl && "textContent" in hostEl) hostEl.textContent = message;
+    } catch (_) {}
 }
 
 
@@ -169,8 +185,8 @@ export async function create(hostEl) {
     try { hostEl.classList.add(ROOT_CLASS); } catch (_) {}
     await ensureStylesheet();
 
-    const ground   = readCssVar(hostEl, GROUND.name, GROUND.fallback);
-    const heldGrey = readCssVar(hostEl, HELD_STILL.name, HELD_STILL.fallback);
+    const ground   = readCssVar(hostEl, GROUND);
+    const heldGrey = readCssVar(hostEl, HELD_STILL);
     const win      = takeWindow(hostEl, ground);
     const viewer   = win.viewer;
 
@@ -213,7 +229,7 @@ export async function create(hostEl) {
         // Always followed by a paint, so it does its own: half of the pair is a
         // style rebuilt and never shown.
         try { viewer.setStyle({}, STYLE); } catch (_) {}
-        if (state.heldStill.length) {
+        if (state.heldStill.length && heldGrey) {
             const grey = {
                 stick:  { radius: STYLE.stick.radius, color: heldGrey },
                 sphere: { scale:  STYLE.sphere.scale,  color: heldGrey },
@@ -364,14 +380,16 @@ export async function create(hostEl) {
             g.beginPath();
             if (typeof g.roundRect === "function") g.roundRect(x, y, boxW, boxH, radius);
             else g.rect(x, y, boxW, boxH);
-            g.fillStyle = (cs && cs.backgroundColor) || "rgba(15,18,23,0.62)";
-            g.fill();
+            if (cs && cs.backgroundColor) {
+                g.fillStyle = cs.backgroundColor;
+                g.fill();
+            }
             if (edge > 0) {
                 g.lineWidth = edge;
                 g.strokeStyle = (cs && cs.borderTopColor) || "transparent";
                 g.stroke();
             }
-            g.fillStyle = (cs && cs.color) || "#e6e9ef";
+            if (cs && cs.color) g.fillStyle = cs.color;
             lines.forEach((line, i) => {
                 g.fillText(line, x + padX, y + padY + i * lineHpx);
             });
@@ -517,6 +535,7 @@ export async function create(hostEl) {
             state.composite = null;
             keepWindow(win);
             try { hostEl.innerHTML = ""; } catch (_) {}
+            try { if (hostEl.classList) hostEl.classList.remove(ROOT_CLASS); } catch (_) {}
         },
     };
 }

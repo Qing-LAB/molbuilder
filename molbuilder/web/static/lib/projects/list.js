@@ -34,8 +34,9 @@ let elCrumb, elList;
 function _isDeletableEntry(entry, currentPath) {
   const projectsRoot = getProjectsRoot();
   if (!projectsRoot) return false;
-  // Depth 0 (at projects/ root): every entry is a project; user
-  // goes to the shell to delete those.
+  // At the tree's root the regular menu offers nothing: a project has its
+  // own menu (`_isProject`, the server's mark) and the tree's own folders
+  // none.
   if (atProjectsRoot(currentPath)) return false;
   // A topic folder is off-limits to the regular menu (it would orphan
   // the project layout); the server marks it (`web/projects.md` § 2).
@@ -44,8 +45,10 @@ function _isDeletableEntry(entry, currentPath) {
 }
 
 /**
- * Whether this entry is a depth-0 project dir (directly under
- * projects/ root).
+ * Whether this entry is a project -- the server's mark on the listing
+ * (`GET /api/files/list`, `projects.list_projects`): a folder at the
+ * tree's root, never one of the tree's own (its pseudopotential library,
+ * its notebooks; `job-contracts.md` § 2.5), which carry no menu.
  *
  * Used by the kebab menu to offer a SEPARATE single-item shape
  * "Delete project" for whole-project removal -- distinct from the
@@ -54,11 +57,8 @@ function _isDeletableEntry(entry, currentPath) {
  * via the same ``force=true`` override at /api/files/delete that
  * topic-dir delete uses.
  */
-function _isProjectDirAtDepth0(entry, currentPath) {
-  const projectsRoot = getProjectsRoot();
-  if (!projectsRoot) return false;
-  if (!atProjectsRoot(currentPath)) return false;
-  return entry.kind === "directory";
+function _isProject(entry) {
+  return entry.project === true;
 }
 
 /**
@@ -83,9 +83,9 @@ function _isTopicDir(entry) {
  *   - Topic-dir menu (Delete directory only) for a project's topic
  *     folders: lets the user wipe a whole topic subtree from the UI
  *     behind a strong confirmation prompt.
- *   - Project-dir menu (Delete project only) for depth-0 dirs
- *     directly under projects/ root: lets the user remove a whole
- *     project from the UI behind a name-typing confirmation.
+ *   - Project-dir menu (Delete project only) for a project, the
+ *     server's mark: lets the user remove a whole project from the UI
+ *     behind a name-typing confirmation.
  *   - No menu at all when none of the above match.  Predicate
  *     returns false so the kebab button is not rendered (avoids
  *     the empty-box bug class).
@@ -98,7 +98,7 @@ function _kebabHasActions(entry, currentPath) {
   if (entry.kind === "file") return true;
   if (_isDeletableEntry(entry, currentPath)) return true;
   if (_isTopicDir(entry)) return true;
-  if (_isProjectDirAtDepth0(entry, currentPath)) return true;
+  if (_isProject(entry)) return true;
   return false;
 }
 
@@ -361,7 +361,7 @@ function _openKebab(trigger, entry, fullPath, currentPath) {
     menu.appendChild(it);
   }
 
-  // Depth-0 project directory: a SEPARATE single-item menu shape
+  // A project: a SEPARATE single-item menu shape
   // "Delete project…" for whole-project removal.  Distinct from the
   // topic-dir menu (different scope: this wipes EVERY topic under
   // the project, plus any other files).  Strong confirmation: the user
@@ -369,7 +369,7 @@ function _openKebab(trigger, entry, fullPath, currentPath) {
   // through the delete door with both ``recursive`` AND ``force``
   // (the depth-0 path is special-cased in the backend too).  No
   // other items in this branch.
-  if (_isProjectDirAtDepth0(entry, currentPath)) {
+  if (_isProject(entry)) {
     _addItem("Delete project…", async () => {
       const sure = await confirmByTyping({
         title: "Delete the entire project \u201c" + entry.name

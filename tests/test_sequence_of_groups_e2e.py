@@ -25,7 +25,7 @@ import pytest
 
 from support.real_runs import (h2_optimization, makes_a_real_run, on_the_road,
                                stage_status)
-from support.road import jobset, molbuilder
+from support.road import jobset, molbuilder, prep_groups
 
 
 def _groups(bundle: Path):
@@ -53,17 +53,15 @@ def road(tmp_path_factory):
         whole = h2_optimization(tree, "P/optimization/H2seq", execution=one_rank)
         groups = _groups(whole)
         words = [w for n, _ in groups for w in ("--group", str(n))]
-        said["prep"] = jobset("prep", "task", *words, "--one-job",
-                              "--bundle", whole, "--target", "this")
-        assert said["prep"].exit_code == 0, said["prep"].output
+        said["prep"] = prep_groups(whole, *(n for n, _ in groups),
+                                   at_once=True, more=("--one-job",))
         said["launch"] = jobset("launch", "task", *words, "--bundle", whole,
                                 "--mode", "direct", "--foreground", "--yes")
         said["status"] = jobset("status", "--bundle", whole)
 
         left = h2_optimization(tree, "P/optimization/H2stop", execution=one_rank)
-        r = jobset("prep", "task", *words, "--one-job", "--bundle", left,
-                   "--target", "this")
-        assert r.exit_code == 0, r.output
+        prep_groups(left, *(n for n, _ in groups), at_once=True,
+                    more=("--one-job",))
         said["background"] = jobset("launch", "task", *words, "--bundle",
                                     left, "--mode", "direct", "--yes")
         assert said["background"].exit_code == 0, said["background"].output
@@ -72,9 +70,7 @@ def road(tmp_path_factory):
                                "--bundle", left, "--mode", "direct", "--yes")
         said["bare"] = jobset("launch", "task", "--bundle", left,
                               "--mode", "direct", "--yes")
-        said["prep_held"] = jobset("prep", "task", "--group",
-                                   str(groups[-1][0]), "--bundle", left,
-                                   "--target", "this")
+        said["prep_held"] = prep_groups(left, groups[-1][0], taken=False)
         said["jobs"] = molbuilder("jobs", "status")
         # THE READS ABOVE ARE OF A HELD GROUP only while the job has not
         # launched the last one -- asked of that group's own runs, after

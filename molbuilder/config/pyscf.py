@@ -6,18 +6,10 @@ L1 dataclass.  Its field metadata is read by the validation pass
 (``molbuilder/pyscf/input.py:spec_for``, and ``pyscf/vibration_deck.py``
 for a vibration) renders the configured values.
 
-Defaults are tuned for "build a small/medium molecule and relax it":
-
-    * B3LYP+D3BJ/def2-SVP  (modern hybrid, dispersion-corrected)
-    * Density fitting on -- bare ``mf.density_fit()``, so PySCF auto-picks
-      the *basis-matched* JK-fit set (``def2-svp-jkfit`` for this def2-SVP
-      default, ``def2-tzvp-jkfit`` for def2-TZVP, ...), verified via
-      ``mf.with_df.auxbasis`` on a real def2 hybrid.
-    * geomeTRIC optimizer with maxsteps=200, grms=3e-4 Ha/Bohr
-    * Kohn-Sham DFT, with the charge and the spin worked out from the
-      structure when left blank (`electronic_state`,
-      `science/chemistry-correctness.md` § 2a): the phosphate rule for the
-      charge, then open or closed shell at that charge
+A field states its name, its type and its validators; its default is its
+catalogue item's (`engines/template.md` § 2.1a,
+``template.defaults_from_catalogue``), whose ``help`` says why where it
+differs from the engine's own (§ 5.2).
 """
 
 from __future__ import annotations
@@ -26,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from ..selection import parse_index_list
+from ..template import defaults_from_catalogue
 from .siesta import _validate_basename     # shared with SiestaConfig
 
 
@@ -87,10 +80,10 @@ PYSCF_STAGE_PRESETS: Dict[int, Dict[str, Any]] = {
 
 
 @dataclass
+@defaults_from_catalogue
 class PySCFConfig:
     # ---------------- System ----------------
     job_name: str = field(
-        default="pyscf_relax",
         metadata={"validate": _validate_basename("job_name")})
     # THE ELECTRONIC STATE (`science/chemistry-correctness.md` § 2a) -- the
     # three merged items, declared once in `config/state.py` for both
@@ -100,24 +93,23 @@ class PySCFConfig:
     # `unpaired_electrons` -- one question asked of both engines, declared
     # once in the catalogue (`engines/template.md` § 6.3); a blank means
     # *work it out* (`electronic_state.electronic_state`).
-    net_charge: Optional[int] = None
-    spin_treatment: Optional[str] = None
-    unpaired_electrons: Optional[Union[int, str]] = None
-    symmetry: bool = False
+    net_charge: Optional[int]
+    spin_treatment: Optional[str]
+    unpaired_electrons: Optional[Union[int, str]]
+    symmetry: bool
 
     # ---------------- Method (main run) ----------------
     # WHICH THEORY -- Kohn-Sham DFT or Hartree-Fock -- and nothing else.  The
     # SCF class is COMPOSED from this and `spin_treatment` and written
     # explicitly (`dft.UKS`, `scf.ROHF`, ...; `pyscf/layout.scf_class`), never left
     # to PySCF to re-rule.
-    method: str = "DFT"
-    functional: str = "B3LYP"
-    basis: str = "def2-SVP"
-    # auxbasis: rarely set -- the auto-pick from density_fit() is the
-    # right default.
-    auxbasis: Optional[str] = None
-    density_fit: bool = True
-    dispersion: str = "d3bj"
+    method: str
+    functional: str
+    basis: str
+    # auxbasis: rarely set -- unset, density_fit() picks one.
+    auxbasis: Optional[str]
+    density_fit: bool
+    dispersion: str
     # Effective Core Potential -- TWO plain fields, ONE format each.  The
     # user's rulings (2026-08-13):
     #
@@ -132,24 +124,23 @@ class PySCFConfig:
     # Nothing is added behind the user's back.  ``validation`` still
     # HINTS when a structure looks like it wants an ECP and none was
     # declared -- a hint the user confirms, never a choice made for them.
-    ecp: str = ""
-    ecp_atoms: List[str] = field(default_factory=list)
+    ecp: str
+    ecp_atoms: List[str]
 
     # ---------------- SCF ----------------
-    scf_conv_tol: float = 1e-9
-    scf_conv_tol_grad: float = 0.0
-    scf_soscf: bool = False
-    scf_max_cycle: int = 100
-    scf_init_guess: str = "minao"
-    grid_level: int = 4
-    level_shift: float = 0.0
-    # Hard-SCF troubleshooting knobs.  Defaults preserve PySCF
-    # behaviour for the easy-converge case.
-    diis_space: int = 8
-    damp: float = 0.0
+    scf_conv_tol: float
+    scf_conv_tol_grad: float
+    scf_soscf: bool
+    scf_max_cycle: int
+    scf_init_guess: str
+    grid_level: int
+    level_shift: float
+    # Hard-SCF troubleshooting knobs.
+    diis_space: int
+    damp: float
 
     # ---------------- Main optimization ----------------
-    optimize: bool = True
+    optimize: bool
     # ---------------- geomeTRIC convergence (per-stage knobs) ----------
     #
     # **Flat, one value each** -- exactly as SIESTA's per-rung knobs
@@ -162,70 +153,70 @@ class PySCFConfig:
     # The SCF tolerance is not among them because it is already above:
     # ``scf_conv_tol`` declares ``mf.conv_tol``, and a per-stage twin of it
     # would be the same knob with two homes.
-    geom_gmax: float = 4.5e-4
-    geom_grms: float = 3.0e-4
-    geom_dmax: float = 1.8e-3
-    geom_drms: float = 1.2e-3
-    geom_etol: float = 1.0e-6
-    geom_max_steps: int = 200
-    on_nonconvergence: str = "halt"
-    geom_continue_retries: int = 1
+    geom_gmax: float
+    geom_grms: float
+    geom_dmax: float
+    geom_drms: float
+    geom_etol: float
+    geom_max_steps: int
+    on_nonconvergence: str
+    geom_continue_retries: int
     #: ``wall_slack`` -- seconds before its wall the deck stops itself
     #: (`engines/pyscf.md` § 3.9): the deadline it keeps.
-    wall_slack: int = 600
+    wall_slack: int
 
     # ---------------- Solvent (optional) ----------------
-    solvent: Optional[str] = None
-    solvent_method: str = "IEF-PCM"
+    solvent: Optional[str]
+    solvent_method: str
 
     # ---------------- Runtime ----------------
     # UNLIMITED unless the user asks for a cap -- the typical memory limit is
     # all physical memory (user, ruled 2026-08-13 and again 2026-08-14).
-    max_memory_mb: Optional[int] = None
-    threads: Optional[int] = None
-    gpu_count: Optional[int] = None
-    use_gpu: bool = False
-    verbose: int = 4
-    restart: str = "continue"
-    chkfile: bool = True
-    log_file: bool = True
-    # Always-on output knobs.
-    save_optimized_xyz: bool = True
-    save_initial_xyz: bool = True
-    write_trajectory: bool = True
+    max_memory_mb: Optional[int]
+    threads: Optional[int]
+    gpu_count: Optional[int]
+    use_gpu: bool
+    verbose: int
+    restart: str
+    chkfile: bool
+    log_file: bool
+    # Output knobs.
+    save_optimized_xyz: bool
+    save_initial_xyz: bool
+    write_trajectory: bool
     # Match SiestaConfig's naming (``write_molwatch_log``) so the two
     # configs read the same way.  Emission also requires ``optimize=True`` -- the
     # molwatch hooks ride on the SCF and geomeTRIC opt-step callbacks,
     # so a single-point run has nowhere to attach.
-    write_molwatch_log: bool = True
+    write_molwatch_log: bool
 
 
     # ----- Vibrational spectroscopy (the vibration calculation kind) -----
-    already_relaxed: bool = False
+    already_relaxed: bool
     # THE STRENGTHS, one meaning and one default on both engines
     # (`engines/vibration.md` § 3.1).  Raman for is read by SIESTA's
     # optical phase alone: the sweep below gives every mode at once.
-    compute_raman: bool = False
-    compute_ir: bool = True
-    raman_modes: str = 'all'
-    raman_freq_min_cm1: Optional[float] = None
-    raman_freq_max_cm1: Optional[float] = None
-    es_mode_selection: str = 'skip'
-    es_explicit_indices: str = ''
-    freq_min_cm1: Optional[float] = None
-    freq_max_cm1: Optional[float] = None
-    es_n_homo_below: int = 5
-    es_n_lumo_above: int = 5
+    compute_raman: bool
+    compute_ir: bool
+    raman_modes: str
+    raman_freq_min_cm1: Optional[float]
+    raman_freq_max_cm1: Optional[float]
+    es_mode_selection: str
+    es_explicit_indices: str
+    freq_min_cm1: Optional[float]
+    freq_max_cm1: Optional[float]
+    es_n_homo_below: int
+    es_n_lumo_above: int
     # THE PROBE'S STATE AND ITS NODES (`engines/vibration.md` § 6.11, part 4):
     # each selected mode computed at the nodes of its thermal state at this
     # temperature -- three, five or seven (`vibration.OFFERED_NODES`).
-    probe_temperature_K: float = 298.15
-    probe_nodes: int = 3
-    temperature_K: float = 298.15
-    pressure_atm: float = 1.0
+    probe_temperature_K: float
+    probe_nodes: int
+    temperature_K: float
+    pressure_atm: float
 
     # ---------------- Comments ----------------
-    verbose_comments: bool = True
+    verbose_comments: bool
 
     @property
     def is_dft(self) -> bool:
@@ -238,8 +229,8 @@ class PySCFConfig:
         optimization deck takes its module from the state too
         (`scf_module`) -- the same item, one value on every path: on this
         engine the state's method is this field, stated, or the catalogue's
-        default on a form that left it blank, this field's default too
-        (`science/chemistry-correctness.md` § 2a.1).  Hartree-Fock has no
+        default where nobody stated it (`science/chemistry-correctness.md`
+        § 2a.1).  Hartree-Fock has no
         functional and no integration grid, whatever those items hold.
         The dispersion correction is not asked of this answer: HF takes it
         like any method -- it has no correlation at all, so it misses

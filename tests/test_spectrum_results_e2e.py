@@ -867,13 +867,13 @@ def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
         # (`activity.read_share`; `ui-contract.md` § 12.1), the box named
         # by its label on the page as served (`web/spectra.md` § 2.1).
         from molbuilder.spectra.activity import read_share
-        from support.pages import label_of
+        from support.pages import drawn, label_of
         share_box = label_of(web_client.get("/partials/spectra-inspector")
                              .get_data(as_text=True), "activity-share")
         with pytest.raises(ValueError) as refused:
             read_share(1.5, spell=lambda name: f"the {share_box} box")
         expect(page.locator("#view-status")).to_contain_text(
-            str(refused.value).replace(" -- ", " \u2014 "), timeout=WAIT_MS)
+            drawn(str(refused.value)), timeout=WAIT_MS)
         expect(page.locator("#modes-table th[data-col='homo_eq_ev']")
                ).to_be_hidden()
         page.fill("#activity-share", "0.1")
@@ -918,12 +918,12 @@ def test_the_line_under_the_box_follows_the_size(real_water_vibration, page,
     a line still quoting the old distance."""
     import re
     from playwright.sync_api import expect
-    from support.spectra_page import spectrum_opened
+    from support.spectra_page import mode_shown, spectrum_opened
     said = lambda: float(re.search(r"further than ([0-9.]+) Å",
                                    page.locator("#viewer-status").text_content())[1])
     size = page.locator("#anim-amplitude")
     with spectrum_opened(page, real_water_vibration, monkeypatch.setenv):
-        expect(page.locator("#viewer-status")).to_contain_text("further than")
+        mode_shown(page)
         before, start = said(), float(size.input_value())
         end = float(size.get_attribute("max"))
         size.focus()

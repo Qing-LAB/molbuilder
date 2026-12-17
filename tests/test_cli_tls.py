@@ -12,12 +12,12 @@ the resolved pair to ``app.run(ssl_context=...)``.
 Tests cover the pair the serve command hands Flask, under the flags and
 the config as a person gives them, and the readability gate before it.
 The resolver reads the config directory's ``molbuilder.json`` alone, which
-the fixture below points at ``tmp_path``.
+each test writes through `conftest.machine_config` -- a malformed one, which
+no writer makes, typed where it is read (`runtime_config.machine_config_path`)
+-- in a config root of its own (`conftest.config_root`).
 """
 
 from __future__ import annotations
-
-import json
 
 import click
 import pytest
@@ -27,17 +27,7 @@ from molbuilder import cli
 from molbuilder.cli import _check_tls_readable
 
 
-@pytest.fixture(autouse=True)
-def _tmp_path_is_the_config_root(monkeypatch, tmp_path):
-    """These tests write their ``molbuilder.json`` into ``tmp_path``.
-
-    The directory is named outright: without it the resolver would answer
-    from the developer's own machine config.
-
-    `conftest.config_root` is the general form; this file writes to
-    ``tmp_path`` by name throughout.
-    """
-    monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(tmp_path))
+pytestmark = pytest.mark.usefixtures("config_root")
 
 
 # --------------------------------------------------------------------- #
@@ -54,7 +44,8 @@ def test_a_malformed_molbuilder_json_is_refused_where_it_is_read(
     (plan W36 ⑥).  Until 2026-09-29 `cli.main` took the machine snapshot
     before it parsed anything, so a broken file failed even ``--help``."""
     monkeypatch.chdir(tmp_path)
-    (tmp_path / "molbuilder.json").write_text("{ this is not json")
+    from molbuilder.runtime_config import machine_config_path
+    machine_config_path().write_text("{ this is not json")
     with pytest.raises(SystemExit) as excinfo:
         cli.main(["--help"])
     assert excinfo.value.code == 0
@@ -232,7 +223,7 @@ _SERVE_ROWS = [
 @pytest.mark.parametrize("row", _SERVE_ROWS,
                          ids=[r["name"] for r in _SERVE_ROWS])
 def test_serve_takes_the_pair_the_precedence_gives(
-        row, monkeypatch, tmp_path, capture_flask_run):
+        row, monkeypatch, tmp_path, capture_flask_run, machine_config):
     """`serve` hands Flask the pair the precedence above gives: a flag over
     the machine config, the half it does not name filled from the config;
     a pair still incomplete, plain HTTP, and said; neither naming one,
@@ -243,8 +234,7 @@ def test_serve_takes_the_pair_the_precedence_gives(
     at = {n: _touch(tmp_path / n)
           for n in ("json.pem", "json.key", "cli.pem", "cli.key")}
     if row["config"] is not None:
-        (tmp_path / "molbuilder.json").write_text(json.dumps(
-            {"tls": {k: at[v] for k, v in row["config"].items()}}))
+        machine_config({"tls": {k: at[v] for k, v in row["config"].items()}})
     flags = [w for flag, name in row["flags"].items() for w in (flag, at[name])]
     res = CliRunner().invoke(cli.cli, ["serve", "foreground", "--port", "0",
                                        "--no-supervise", *flags])

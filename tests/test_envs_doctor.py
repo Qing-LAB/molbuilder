@@ -12,21 +12,10 @@ import sys
 
 import pytest
 
-from molbuilder.diagnostics import Capabilities, set_capabilities
+from molbuilder.diagnostics import set_capabilities
+from support.machines import snapshot
 from molbuilder.envs import doctor, install as _install
-from molbuilder.envs.recipes import PipPackage, Recipe, recipe_by_name
-
-
-def _bind(*, conda_envs=(), conda_binary="/usr/bin/conda"):
-    """A snapshot of the machine: ``conda_envs`` a ``{name: prefix}``
-    mapping, as the real one carries, or bare names where only whether an
-    env exists is asked."""
-    set_capabilities(Capabilities(
-        runtime_config={},
-        conda_binary=conda_binary,
-        conda_envs=(dict(conda_envs) if isinstance(conda_envs, dict)
-                    else frozenset(conda_envs)),
-    ))
+from molbuilder.envs.recipes import PipPackage, Recipe
 
 
 # --------------------------------------------------------------------- #
@@ -72,7 +61,8 @@ def test_doctor_verify_uses_the_accept_rule(monkeypatch, tmp_path):
     mgr = tmp_path / "mgr"
     mgr.write_text("#!/bin/sh\nexit 0\n")
     mgr.chmod(0o755)
-    _bind(conda_envs={"synthetic": str(tmp_path)}, conda_binary=str(mgr))
+    set_capabilities(snapshot(envs={"synthetic": str(tmp_path)},
+                              manager=str(mgr)))
     recipe = Recipe(name="synthetic", category=None, description="d",
                     channels=("conda-forge",), conda_packages=("python",),
                     verify_argv=("true",), verify_expect_contains="LEaP")
@@ -85,7 +75,7 @@ def test_doctor_verify_uses_the_accept_rule(monkeypatch, tmp_path):
 # --------------------------------------------------------------------- #
 
 
-def test_repair_runs_the_step_the_installer_would(monkeypatch):
+def test_repair_runs_the_step_the_installer_would(monkeypatch, widget):
     """`repair` must map each issue back to its record and dispatch the
     installer's own step -- not a command of its own.
 
@@ -95,23 +85,24 @@ def test_repair_runs_the_step_the_installer_would(monkeypatch):
     invisible AND useless -- pip treats the bare name as already
     satisfied, so repair would report OK and the re-audit would
     immediately re-report the same issue.
-    """
+
+    THE AUDIT IS READ FOR REAL, on a package pip really installed from the
+    index while its record names a source -- `pyscf-properties`' shape: a
+    source, forced, the index its declared alternative -- so the issue
+    repair acts on is the one `doctor` reports, and the record is that
+    package's, looked up by the recipe's name as `repair` looks one up.
+    Two stand-ins, each a named need: the recipe (no registered recipe's
+    package is installable here, off the network), and the installer's
+    step runner, which would install."""
     from click.testing import CliRunner
     from molbuilder.envs import _cli
 
-    recipe = recipe_by_name("molbuilder-pySCF")
-    pkg = next(p for p in recipe.pip_packages
-               if p.name == "pyscf-properties")
-    _bind(conda_envs={recipe.name: "/fake/envs/x"})
-
-    # The audit says: present, but from the wrong tree.
-    issue = doctor.PackageAuditIssue(
-        kind="pip-source", name=pkg.name, spec=pkg.spec(),
-        found="(default index)", reason=pkg.reason)
-    monkeypatch.setattr(doctor, "audit_packages",
-                        lambda prefix, rec: doctor.PackageAudit(
-                            checked=True, n_conda_declared=0,
-                            n_pip_declared=1, issues=(issue,)))
+    pkg = PipPackage("widget", source=widget["source"], force=True,
+                     fallback_to_index=True, reason="the tree with the fix")
+    recipe = _a_recipe_of(pkg)
+    monkeypatch.setattr(_cli, "recipe_by_name",
+                        lambda name: recipe if name == recipe.name else None)
+    set_capabilities(snapshot(envs={recipe.name: str(widget["from_index"])}))
 
     dispatched = []
 
@@ -122,20 +113,23 @@ def test_repair_runs_the_step_the_installer_would(monkeypatch):
                               outcome=_install.Outcome.OK)
     monkeypatch.setattr(_install, "run_step", fake_run_step)
 
-    CliRunner().invoke(_cli.cmd_repair, ["molbuilder-pySCF"])
+    # The index's build where the record names a source: an issue the
+    # recipe accepts, so repair retries it when asked to.
+    CliRunner().invoke(_cli.cmd_repair, [recipe.name, "--include-optional"])
 
-    assert len(dispatched) == 1, "exactly one step should be dispatched"
-    argv = dispatched[0].argv
+    steps = [s for s in dispatched if any("widget" in a for a in s.argv)]
+    assert len(steps) == 1, ("exactly one step should be dispatched for "
+                             f"the package: {[s.argv for s in dispatched]}")
+    argv = steps[0].argv
     # It is the RECORD's step: the source, and the force flags that ride
     # with it because an installed version cannot prove it is that build.
-    assert any("git+https://github.com/pyscf/properties.git" in a
-               for a in argv), (
+    assert any(widget["source"] in a for a in argv), (
         f"repair dispatched a command that does not name the recorded "
         f"source: {argv}")
     assert "--force-reinstall" in argv
     assert "--no-deps" in argv
     # ...and it still carries the declared alternative.
-    assert dispatched[0].fallbacks, (
+    assert steps[0].fallbacks, (
         "the step must keep the index fallback the record declares")
 
 

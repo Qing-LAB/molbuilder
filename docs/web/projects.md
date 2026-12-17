@@ -137,8 +137,12 @@ kind (`optimization`, `spectrum`, `transport`, from the kind table), and
 `user`, the free-form escape hatch ([`job-contracts.md`](?doc=execution/job-contracts.md)
 § 2.5) — and a new folder at that top topic level must take one of those
 names; any other folder, made or renamed, takes a `[A-Za-z0-9_-]` token. The server marks which folders of a project are topics (a listing
-entry's `topic`); deleting a project or a topic folder needs a type-the-name
-confirmation, and a topic folder is not renamed from here.
+entry's `topic`) and which folders at the root are projects (its `project`);
+deleting a project or a topic folder needs a type-the-name confirmation, and a
+topic folder is not renamed from here. The tree's own folders at the root —
+its pseudopotential library and its notebooks, which installation makes
+([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5) — are no
+project, and the sidebar offers them no menu.
 
 ## 3. Opening and saving a molecule — the one door
 

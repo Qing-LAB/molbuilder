@@ -58,7 +58,7 @@ from pathlib import Path
 
 import pytest
 
-from _road import env_bin
+from support.real_engine import env_bin
 from support.real_runs import CO2_OPTICAL
 from support.road import CO2, H2
 from support.tooling import needs
@@ -75,7 +75,7 @@ _NOT_A_LABEL = {
 
 def _engine_binaries():
     """The molbuilder-siesta env's own `siesta` and `tbtrans`
-    (`_road.env_bin`): every test reading them asks for a run made in the
+    (`support.real_engine.env_bin`): every test reading them asks for a run made in the
     env, whose need that run states."""
     return [env_bin("molbuilder-siesta") / b for b in ("siesta", "tbtrans")]
 

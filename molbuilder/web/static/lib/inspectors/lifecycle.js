@@ -1,11 +1,13 @@
-/* lifecycle.js — the two helpers every inspector core needs.
+/* lifecycle.js — the helpers the inspectors share.
  *
  * `lib/spectra/core.js` and `lib/trajectory/core.js` are two inspectors with
- * one lifecycle: mount, listen, dispose, so a leak fix has one place.
+ * one lifecycle: mount, listen, dispose, so a leak fix has one place.  Every
+ * presenter, and the registry's error card, says its load ended through
+ * `announceReady` (`web/results.md` § 3).
  *
  * Exports (on window.molbuilder.inspectorLifecycle):
  *   listeners()          -> { on, defer, disposeAll }
- *   alias(state, k, b)   -> a legacy name that reads through to a bucket
+ *   alias(state, k, b)   -> a flat name that reads through to a bucket
  *   announceReady(name, detail) -> the load has ended: drawn, or refused
  */
 (function (root) {
@@ -52,9 +54,10 @@
     /**
      * Expose `state[key]` as a read/write view of `state[bucket][key]`.
      *
-     * The inspectors keep their real state in buckets and carry older flat
-     * names for the surfaces that still use them; an alias means the two can
-     * never disagree, because there is only one value.
+     * The inspectors keep their real state in buckets and carry flat names
+     * for the render code that reads them (`web/results.md` § 4.2: a bridge,
+     * not a second design); an alias means the two can never disagree,
+     * because there is only one value.
      */
     function alias(state, key, bucket) {
         Object.defineProperty(state, key, {

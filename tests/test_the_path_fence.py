@@ -58,11 +58,6 @@ def tree(isolated_projects_root, tmp_path):
     return {"root": root, "inside": inside, "outside": outside}
 
 
-def _client():
-    from molbuilder.web.app import create_app
-    return create_app(config={"rate_limit": {"enabled": False}}).test_client()
-
-
 def _filled(value, places):
     """``value`` with every ``{name}`` placeholder of ``places`` filled in."""
     if isinstance(value, str):
@@ -100,11 +95,11 @@ def _state(folder: Path):
             for p in sorted(folder.rglob("*")) if p.is_file()}
 
 
-def test_the_table_is_every_api_route():
+def test_the_table_is_every_api_route(app):
     """The table is the app's route map: no route without a row, no row for
     a route the app does not serve -- but one it registers only on a
     machine set up for it (`only_when`)."""
-    served = _served(_client().application)
+    served = _served(app)
     tabled = {(r["rule"], r["method"]) for r in _ROUTES}
     conditional = {(r["rule"], r["method"]) for r in _ROUTES
                    if r.get("only_when")}
@@ -122,7 +117,8 @@ def test_the_table_is_every_api_route():
     "route,probe", _PROBES,
     ids=[f"{r['method']} {r['rule']} {p['where']}:{p['name']}"
          for r, p in _PROBES])
-def test_a_path_outside_the_projects_tree_is_refused(tree, route, probe):
+def test_a_path_outside_the_projects_tree_is_refused(web_client, tree, route,
+                                                      probe):
     """Each place a path enters, given one outside the projects tree: the
     route refuses it in the fence's words, and nothing beside the tree
     changes."""
@@ -142,7 +138,7 @@ def test_a_path_outside_the_projects_tree_is_refused(tree, route, probe):
               "outside_from_docs_img": os.path.relpath(
                   outside / "loot.txt", docs_img)}
     before = _state(outside)
-    r = _send(_client(), route["method"], route["rule"],
+    r = _send(web_client, route["method"], route["rule"],
               _filled(probe["request"], places))
     said = r.get_data(as_text=True)
     if "status" in probe:

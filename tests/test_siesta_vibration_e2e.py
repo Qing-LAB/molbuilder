@@ -73,12 +73,15 @@ import pytest
 
 from support.real_runs import (RealRun, co2_vibration, copy_of,
                                makes_a_real_run, notified, on_the_road,
-                               road_at, stage_status, stopped_by_its_line,
-                               swept, taken, told, typed)
+                               prepped, road_at, stage_status,
+                               stopped_by_its_line, swept, taken, told, typed)
 from support.model_vibration import M_D
 from support.road import set_by_the_person
-from support.road import CO2, CO2_HELD_FIRST, all_written, group_words
-from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
+from support.road import CO2, CO2_HELD_FIRST, all_written
+from molbuilder.runfiles import SIESTA_EIG, SIESTA_EPSIMG, SIESTA_FC
+from molbuilder.spectra.activity import CLASS_PARTIAL
+from molbuilder.structure import (FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL,
+                                  Structure)
 
 
 #: q0² · ν̃ for every mode: the zero-point amplitude in mass-weighted units is
@@ -130,7 +133,7 @@ def by_half_its_zero_point_amplitude(tmp_path_factory):
     one mode's Raman asked under the Raman step *half of each mode's
     zero-point amplitude* (`engines/vibration.md` § 5.11, part 9): its `fc` call and
     three optical calls, `freq` prepared and launched."""
-    from support.real_runs import QUICK
+    from support.real_runs import QUICK, prepped
     from support.road import H2, described, structure_saved
     with on_the_road(tmp_path_factory, "zero-point-step") as tree:
         bundle = described(tree, "P/spectrum/H2zp",
@@ -143,8 +146,7 @@ def by_half_its_zero_point_amplitude(tmp_path_factory):
             **{k: QUICK[k] for k in ("mesh_cutoff", "basis_size",
                                      "pao_energy_shift", "max_scf_iter")}})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task",
-              *group_words(bundle, "freq"), "--target", "this")
+        prepped(run, "prep freq", stages=("freq",))
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -169,8 +171,7 @@ def ticked(tmp_path_factory):
         run = RealRun(tree=tree, bundle=co2_vibration(tree, info=NOTES))
         set_by_the_person(run.bundle, {"already_relaxed": True,
                                        "temperature_K": 350.0})
-        taken(run, "prep freq", "prep", "task",
-              *group_words(run.bundle, "freq"), "--target", "this")
+        prepped(run, "prep freq", stages=("freq",))
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -304,7 +305,7 @@ def _the_optical_record(run, computed_in, n: int = 0):
             c.mode, int(c.side or 0), row["facts"].get("dq_amu12_ang")), \
             (f, row)
         assert f["computed_in"] == computed_in[c.name], (c.rel, f)
-        got = through_the_registry(run_of(folder / c.rel).on_label(".EPSIMG"))
+        got = through_the_registry(run_of(folder / c.rel).on_label(SIESTA_EPSIMG))
         assert got.result_kind == "dielectric" and list(got.spin) == \
             data["spin"], got.spin
         assert np.array_equal(got.energy_ev, grid), c.rel
@@ -328,7 +329,7 @@ def _the_optical_record(run, computed_in, n: int = 0):
         # the registry reads the file as eigenvalues.  THE SILENT FAILURE: a
         # gap no one can trace to the call's own states, or none recorded.
         import sisl
-        eig = run_of(folder / c.rel).on_label(".EIG")
+        eig = run_of(folder / c.rel).on_label(SIESTA_EIG)
         sile = sisl.get_sile(str(eig))
         levels = sile.read_data() + sile.read_fermi_level()
         expect = [float(lv[lv > ef].min() - lv[lv < ef].max())
@@ -392,8 +393,8 @@ def _common_assertions(d, *, optical: bool):
     assert d["engine"] == "siesta" and d["schema_version"] == SCHEMA_VERSION
     # THE USER ORDER: the oxygens atoms 0 and 1, the held carbon atom 2.
     assert d["structure"]["elements"] == CO2["elements"]
-    assert d["structure"]["metadata"]["regions"]["frozen_atoms"] == [2]
-    assert d["free_atom_idxs"] == [0, 1] and "frozen_atom_idxs" not in d
+    assert Structure.from_dict(d["structure"]).label(FROZEN_LABEL) == [2]
+    assert d["free_atom_idxs"] == [0, 1]
     assert d["hessian_scope"] == "free" and d["n_atoms_in_hessian"] == 2
     # the two turns about the held carbon, about x and about y; four modes
     # left
@@ -429,7 +430,7 @@ def _common_assertions(d, *, optical: bool):
     _states_its_masses_and_derived_values(d)
     # no strength is computed from the force constants alone, so no mode
     # can be placed in a channel (`engines/vibration.md` § 6.5)
-    assert {m["activity_class"] for m in d["modes"]} == {"partial"}
+    assert {m["activity_class"] for m in d["modes"]} == {CLASS_PARTIAL}
     _states_its_charges_and_their_infrared(d)
 
 
@@ -605,7 +606,7 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     assert np.allclose(_deck_coordinates(fc),
                        relaxed[CO2_HELD_FIRST["sorted_to_original"]],
                        atol=1e-6)
-    fc_file = fc[2].on_label(".FC")
+    fc_file = fc[2].on_label(SIESTA_FC)
     assert fc_file is not None and fc_file.is_file(), \
         "the force-constant call must leave its .FC"
     # THE RUN DOOR ON THE RUN'S CALLS (`web/results.md` § 3a; § 5.11, parts 1
@@ -655,7 +656,7 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     for c in optical_calls:
         optical = _deck_of(folder / c.rel)
         assert _said(optical, "OpticalCalculation") == [".true."], c
-        assert optical[2].on_label(".EPSIMG") is not None, c
+        assert optical[2].on_label(SIESTA_EPSIMG) is not None, c
     # THE RUN REPORTED AS ONE RUN (§ 5.11, part 7a, `run-reports.md` § 2.9):
     # its start; a milestone at each phase it went on after -- the relaxation,
     # the force constants; its finish.
@@ -906,7 +907,7 @@ def test_the_finish_by_hand_states_what_the_runs_own_finish_states(
     Raman written as one that did not; then its optical data written over
     the run's root, beside no result citing it."""
     import subprocess
-    from _road import env_bin
+    from support.real_engine import env_bin
     from molbuilder.runfiles import (ROLE_OPTICAL, ROLE_SPECTRA,
                                      VIBRATION_BUNDLE, compose)
     from molbuilder.runs import on_label_at, run_of
@@ -969,7 +970,7 @@ def test_a_later_stage_finished_by_hand_says_the_tolerance_its_relaxation_ran_to
     stage's own tolerance beside a verdict taken against the
     relaxation's."""
     import subprocess
-    from _road import env_bin
+    from support.real_engine import env_bin
     from molbuilder.constants import HARTREE_BOHR_EV_ANGSTROM_ASE
     from molbuilder.deck_record import extract_vibration_record
     from molbuilder.runfiles import ROLE_SPECTRA, VIBRATION_BUNDLE, compose
@@ -1882,7 +1883,7 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
     from support.live_server import serve
-    from support.sidebar import results_on
+    from support.sidebar import result_picked, results_on
     point_the_one_door_at(ticked.tree.parent, monkeypatch.setenv)
     d = _the_result(ticked)
     attempt = ticked.attempt("freq")
@@ -1906,11 +1907,7 @@ def test_the_results_tab_shows_a_siesta_vibrations_free_atoms_infrared(
                                   if m.type == "error" else None))
     with serve() as base:
         results_on(page, base, attempt)
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')]"
-            "  .some(o => o.value === want)", arg=str(result), timeout=20000)
-        page.select_option("#results-file-picker-select", value=str(result))
+        result_picked(page, str(result))
         page.wait_for_selector("#modes-tbody tr", state="attached",
                                timeout=30000)
 
@@ -2230,7 +2227,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
     from molbuilder.task import of as task_of
     from support.live_server import serve
     from support.pages import summary_said
-    from support.sidebar import results_on
+    from support.sidebar import result_picked, results_on
     run = real_co2_vibration
     point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
     d = _the_result(run)
@@ -2252,11 +2249,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
                                   if m.type == "error" else None))
     with serve() as base:
         results_on(page, base, attempt)
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')]"
-            "  .some(o => o.value === want)", arg=str(result), timeout=20000)
-        page.select_option("#results-file-picker-select", value=str(result))
+        result_picked(page, str(result))
         page.wait_for_selector("#modes-tbody tr", state="attached",
                                timeout=30000)
 
@@ -2645,7 +2638,7 @@ def fc_unconverged(tmp_path_factory):
     basis: two SCF steps and SIESTA's own stop on an unconverged SCF off, so
     the call runs to its end unconverged and SIESTA exits 0 -- `freq`
     prepared and launched, waited on."""
-    from support.real_runs import QUICK
+    from support.real_runs import QUICK, prepped
     from support.road import H2, described, structure_saved
     with on_the_road(tmp_path_factory, "fc-unconverged") as tree:
         bundle = described(tree, "P/spectrum/H2",
@@ -2658,8 +2651,7 @@ def fc_unconverged(tmp_path_factory):
                                      "pao_energy_shift")},
             "max_scf_iter": 2, "scf_must_converge": False})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         typed(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -2700,7 +2692,7 @@ def two_geometries(tmp_path_factory):
     import json
     import re
     from molbuilder.task import of as task_of
-    from support.real_runs import QUICK
+    from support.real_runs import QUICK, prepped
     from support.road import H2, described, ladder_edited, structure_saved
     with on_the_road(tmp_path_factory, "two-geometries") as tree:
         bundle = described(tree, "P/spectrum/H2",
@@ -2712,15 +2704,13 @@ def two_geometries(tmp_path_factory):
             "relax_steps")})
         run = RealRun(tree=tree, bundle=bundle)
         record = bundle / f"{task_of(bundle).label}.fc-sweep.json"
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
         assert ladder_edited({"added": [{
             "name": "freq_fine",
             "overrides": {"mesh_cutoff": 2 * QUICK["mesh_cutoff"]}}]}, bundle)
-        taken(run, "prep freq_fine", "prep", "task",
-              *group_words(bundle, "freq_fine"), "--target", "this")
+        prepped(run, "prep freq_fine", stages=("freq_fine",))
         taken(run, "launch freq_fine cold", "launch", "task", "--stage",
               "freq_fine", "--cold", "--mode", "direct", "--foreground",
               "--yes")
@@ -2995,8 +2985,7 @@ def failed_parts(stopped, tmp_path_factory):
                                 "time": "00:00:20"}
         write_request(c.bundle, request)
         with road_at(c.tree.parent, tmp_path_factory):
-            taken(c, "prep freq for the wall", "prep", "task", "--group",
-                  "1", "--target", "this")
+            prepped(c, "prep freq for the wall", 1)
             typed(c, "launch freq warm", "launch", "task", "--stage",
                   "freq", "--mode", "direct", "--foreground", "--yes")
     return copy_of(stopped, "walled", walled)
@@ -3275,7 +3264,7 @@ def fixed_spin_raman(tmp_path_factory):
     the road's H2 holds one hydrogen; its Raman asked for the stretch
     (:data:`support.real_runs.CO2_OPTICAL`'s range), on :data:`QUICK`'s
     mesh and basis: `freq` prepared and launched, waited on."""
-    from support.real_runs import CO2_OPTICAL, QUICK
+    from support.real_runs import CO2_OPTICAL, QUICK, prepped
     from support.road import described, structure_saved
     o2 = {"elements": ["O", "O"],
           "positions": [[5.0, 5.0, 5.0], [5.0, 5.0, 6.21]],
@@ -3292,8 +3281,7 @@ def fixed_spin_raman(tmp_path_factory):
             **{k: QUICK[k] for k in ("mesh_cutoff", "basis_size",
                                      "pao_energy_shift", "max_scf_iter")}})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return run

@@ -20,11 +20,12 @@ from pathlib import Path
 import pytest
 
 from molbuilder import diagnostics as _diag
-from molbuilder.diagnostics import Capabilities, set_capabilities
+from molbuilder.diagnostics import set_capabilities
+from support.machines import ENVS, snapshot
 from molbuilder.envs import install
 from molbuilder.envs.recipes import (CondaPackage, PipPackage, Recipe,
                                      recipe_by_name)
-from support.tooling import HOST_ENV, needs
+from support.tooling import HOST_ENV, MANAGER, needs
 
 
 # A recipe that exercises EVERY install phase: conda create + pip
@@ -42,13 +43,6 @@ _ALL_PHASES_RECIPE = Recipe(
 )
 
 
-#: WHERE THE FAKE ENVS LIVE: the suite's sandbox home (testing.md § 2b).  An
-#: install makes its temp and cache folders under an env's prefix
-#: (`builds.env_for_step`), so a prefix a test names is a folder a test may
-#: write -- never a path at the machine's root.
-ENVS = Path.home() / "envs"
-
-
 def _with_its_python(prefix: Path) -> Path:
     """An env's folder holding its own Python, as the manager's create of
     any recipe leaves it (each declares ``python``): the door starts that
@@ -59,29 +53,13 @@ def _with_its_python(prefix: Path) -> Path:
     return prefix
 
 
-def _bind(*, conda_envs=(), conda_binary="/usr/bin/conda"):
-    """Bind a synthetic snapshot.
-
-    `conda_envs` may be a mapping of ``{name: prefix}`` -- which is what the
-    real snapshot carries -- or a bare sequence of names for the tests that
-    only ask whether an env exists.
-    """
-    envs_arg = (dict(conda_envs) if isinstance(conda_envs, dict)
-                else {name: f"{ENVS}/{name}" for name in conda_envs})
-    set_capabilities(Capabilities(
-        runtime_config={},
-        conda_binary=conda_binary,
-        conda_envs=envs_arg,
-    ))
-
-
 # --------------------------------------------------------------------- #
 #  plan_install: pure planner                                            #
 # --------------------------------------------------------------------- #
 
 
 def test_plan_includes_create_and_verify_for_siesta():
-    _bind()
+    set_capabilities(snapshot())
     recipe = recipe_by_name("molbuilder-siesta")
     name, steps = install.plan_install(recipe)
     labels = [s.label for s in steps]
@@ -92,7 +70,7 @@ def test_plan_includes_create_and_verify_for_siesta():
 
 
 def test_plan_includes_pip_and_extras_for_all_phases_recipe():
-    _bind()
+    set_capabilities(snapshot())
     recipe = _ALL_PHASES_RECIPE
     name, steps = install.plan_install(recipe)
     labels = [s.label for s in steps]
@@ -105,7 +83,7 @@ def test_plan_includes_pip_and_extras_for_all_phases_recipe():
 def test_plan_conda_create_has_channels_in_order():
     """MDtools lists dacase before conda-forge -- order is load-
     bearing for the solver (dacase wins for ambertools-dac=26)."""
-    _bind()
+    set_capabilities(snapshot())
     recipe = recipe_by_name("molbuilder-MDtools")
     name, steps = install.plan_install(recipe)
     create = next(s for s in steps if s.label == "conda create")
@@ -118,7 +96,7 @@ def test_plan_conda_create_has_channels_in_order():
 
 
 def test_plan_raises_without_conda_binary():
-    _bind(conda_binary=None)
+    set_capabilities(snapshot(manager=None))
     recipe = recipe_by_name("molbuilder-siesta")
     with pytest.raises(RuntimeError, match="no conda-compatible package manager was found"):
         install.plan_install(recipe)
@@ -178,7 +156,7 @@ def _stream_stub_factory(*outputs):
 
 
 def test_run_install_succeeds_when_all_steps_zero(monkeypatch):
-    _bind()
+    set_capabilities(snapshot())
     recipe = recipe_by_name("molbuilder-siesta")
     # The manager lists nothing, so the env reads FRESH; the create, the
     # conda set and verify run.  The env's folder holds no `conda-meta/`, so
@@ -214,7 +192,7 @@ def test_conda_set_is_not_dispatched_when_the_env_already_has_it(
         (meta / f"{name}-1.0-h0.json").write_text(
             json.dumps({"name": name, "version": "1.0", "build": "h0"}))
 
-    _bind(conda_envs={recipe.name: str(fake_env)})
+    set_capabilities(snapshot(envs={recipe.name: str(fake_env)}))
 
     def fake_run(argv, *a, **kw):
         argv_list = list(argv) if not isinstance(argv, str) else [argv]
@@ -255,7 +233,7 @@ def test_opt_in_is_the_difference_between_the_two_plans():
     until 2026-09-18, which is what a package the registry cannot express
     looks like.
     """
-    _bind()
+    set_capabilities(snapshot())
     recipe = recipe_by_name("molbuilder")
     flat = lambda plan: " ".join(" ".join(s.argv) for s in plan)
     default = flat(install.plan_install(recipe)[1])
@@ -322,7 +300,7 @@ def test_the_interpreter_reaches_an_env_that_already_exists(monkeypatch,
     for name in ("siesta", "numactl", "git"):        # note: NO python
         (meta / f"{name}-1.0-h0.json").write_text(
             json.dumps({"name": name, "version": "1.0", "build": "h0"}))
-    _bind(conda_envs={recipe.name: str(fake_env)})
+    set_capabilities(snapshot(envs={recipe.name: str(fake_env)}))
 
     def fake_run(argv, *a, **kw):
         argv_list = list(argv) if not isinstance(argv, str) else [argv]
@@ -349,7 +327,7 @@ def test_the_interpreter_reaches_an_env_that_already_exists(monkeypatch,
 
 
 def test_run_install_short_circuits_on_create_failure(monkeypatch):
-    _bind()
+    set_capabilities(snapshot())
     recipe = recipe_by_name("molbuilder-siesta")
     monkeypatch.setattr(_diag.subprocess, "run",
                         lambda *a, **kw: _stub(0, stdout='{"envs": []}'))
@@ -377,7 +355,7 @@ def test_run_install_skips_create_when_env_already_present(monkeypatch, tmp_path
     fake_env = tmp_path / recipe.name
     (fake_env / "conda-meta").mkdir(parents=True)
 
-    _bind(conda_envs=(recipe.name,))
+    set_capabilities(snapshot(recipe.name))
     # The folder the snapshot names for it, where its steps run.
     _with_its_python(ENVS / recipe.name)
 
@@ -445,7 +423,7 @@ def test_run_install_blocks_when_env_state_is_broken(monkeypatch, tmp_path):
     fake_env = tmp_path / recipe.name
     fake_env.mkdir(parents=True)          # ... and deliberately NO conda-meta/
 
-    _bind(conda_envs=(recipe.name,))
+    set_capabilities(snapshot(recipe.name))
 
     def fake_run(argv, *a, **kw):
         argv_list = list(argv) if not isinstance(argv, str) else [argv]
@@ -492,7 +470,7 @@ def test_clean_restores_a_ghost_env_by_running_the_create(monkeypatch,
     failed saying "re-run with --clean" -- the remedy it named, looping."""
     recipe = _ALL_PHASES_RECIPE
     gone = tmp_path / recipe.name          # registered, and NOT on disk
-    _bind(conda_envs=(recipe.name,))
+    set_capabilities(snapshot(recipe.name))
 
     def fake_run(argv, *a, **kw):
         argv_list = list(argv) if not isinstance(argv, str) else [argv]
@@ -545,7 +523,7 @@ def test_run_install_does_not_skip_create_when_caps_are_stale(monkeypatch):
     assertion catches it before users do.
     """
     # caps lies: env is allegedly already present.
-    _bind(conda_envs=("molbuilder-siesta",))
+    set_capabilities(snapshot("molbuilder-siesta"))
     recipe = recipe_by_name("molbuilder-siesta")
 
     # Live conda probes return the FRESH truth: env is gone.
@@ -600,7 +578,7 @@ def test_optional_package_failure_degrades_without_stopping(monkeypatch):
     a clean run or a required failure -- a mutation making DEGRADED stop
     the install passed the whole suite.
     """
-    _bind()
+    set_capabilities(snapshot())
     _Manager(monkeypatch, [
         (0, "solving..."),                      # conda create
         (0, "solving..."),                      # the conda set
@@ -627,7 +605,7 @@ def test_launch_failure_of_optional_step_also_degrades(monkeypatch):
     """The specific regression: `rc is None` -- the process never
     launched -- must not be treated as a special case that forgets
     `fatal`."""
-    _bind()
+    set_capabilities(snapshot())
     _Manager(monkeypatch, [
         (0, "solving..."),                      # conda create
         (0, "solving..."),                      # the conda set
@@ -735,7 +713,7 @@ def test_build_phases_carry_the_verdict_builds_gave_them(monkeypatch):
     from molbuilder.envs import builds as B
 
     recipe = recipe_by_name("molbuilder-siesta-gpu")
-    _bind()
+    set_capabilities(snapshot())
     _Manager(monkeypatch, itertools.repeat((0, "ok")))
 
     def mkstep(component, phase):
@@ -779,7 +757,7 @@ def test_run_install_verify_substring_failure_is_fatal(monkeypatch):
     """A verify step that exits 0 but lacks the expected substring
     must fail the install -- catches a silent regression where the
     binary is in the env but not the right binary."""
-    _bind()
+    set_capabilities(snapshot())
     recipe = recipe_by_name("molbuilder-siesta")
     _Manager(monkeypatch, [(0, "solving..."), (0, "solving..."),
                            (0, "oops wrong binary")])
@@ -886,7 +864,7 @@ def test_the_dry_run_says_what_the_machine_must_provide(monkeypatch):
     and runs fine on their laptop.
     """
     from molbuilder.envs import _cli as envs_cli
-    _bind(conda_binary="/fake/conda")
+    set_capabilities(snapshot(manager="/fake/conda"))
     result = _make_runner().invoke(
         envs_cli.envs_group, ["install", "molbuilder-siesta-gpu", "--dry-run"],
         catch_exceptions=False)
@@ -908,8 +886,9 @@ def test_a_dry_run_prints_each_line_as_the_door_runs_it(made, tmp_path):
     M6).  An env not made yet: its folder said as such."""
     from molbuilder.envs import _cli as envs_cli
     prefix = tmp_path / "envs" / "molbuilder-pySCF"
-    _bind(conda_binary="/fake/conda",
-          conda_envs={"molbuilder-pySCF": str(prefix)} if made else {})
+    set_capabilities(snapshot(
+        envs={"molbuilder-pySCF": str(prefix)} if made else {},
+        manager="/fake/conda"))
     result = _make_runner().invoke(
         envs_cli.envs_group, ["install", "molbuilder-pySCF", "--dry-run"],
         catch_exceptions=False)
@@ -944,7 +923,7 @@ def test_the_notebook_env_is_not_installed_by_bootstrap(monkeypatch):
     sees: not planned, and the command that installs it is printed.
     """
     from molbuilder.envs import _cli as envs_cli
-    _bind(conda_binary="/fake/conda")
+    set_capabilities(snapshot(manager="/fake/conda"))
     result = _make_runner().invoke(
         envs_cli.envs_group, ["bootstrap", "--dry-run", "--yes"],
         catch_exceptions=False)
@@ -959,7 +938,7 @@ def test_the_notebook_env_is_not_installed_by_bootstrap(monkeypatch):
 
 def test_bootstrap_dry_run_lists_recipes_without_installing(monkeypatch):
     """Dry-run path: shows the plan, runs zero installs, returns OK."""
-    _bind()
+    set_capabilities(snapshot())
     from molbuilder.envs import _cli
     install_stub, install_calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
@@ -994,11 +973,10 @@ def test_dry_run_writes_nothing_when_every_env_is_present(monkeypatch,
     cfg = tmp_path / "cfg"
     monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(cfg))
     # Every env present: nothing to install, every env brought up.
-    _bind(conda_envs=tuple(r.name for r in builtin_recipes()))
+    set_capabilities(snapshot(*(r.name for r in builtin_recipes())))
     from molbuilder import diagnostics as _diag_mod
-    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
-        runtime_config={}, conda_binary="/c/bin",
-        conda_envs=frozenset(r.name for r in builtin_recipes())))
+    monkeypatch.setattr(_diag_mod, "detect", lambda: snapshot(
+        *(r.name for r in builtin_recipes()), manager="/c/bin"))
 
     def _boom(*a, **k):
         raise AssertionError("a --dry-run must not ask or seed the config "
@@ -1036,14 +1014,13 @@ def test_bootstrap_gives_a_source_build_the_same_eyes_as_install(monkeypatch):
                              kw.get("build_on_progress"))
         return _installed(recipe)
 
-    _bind()
+    set_capabilities(snapshot())
     monkeypatch.setattr(_cli._install, "run_install", _fake_run_install)
     monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
     monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
     monkeypatch.setattr(_cli, "_write_config", lambda *a, **k: None)
     from molbuilder import diagnostics as _diag_mod
-    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
-        runtime_config={}, conda_binary="/c/bin", conda_envs=frozenset()))
+    monkeypatch.setattr(_diag_mod, "detect", lambda: snapshot(manager="/c/bin"))
 
     _make_runner().invoke(
         _cli.envs_group,
@@ -1117,7 +1094,7 @@ def test_bootstrap_hard_stops_on_a_wrecked_env_like_install_does(
     """
     from molbuilder.envs import _cli
     from molbuilder.envs.recipes import builtin_recipes
-    _bind(conda_envs={})
+    set_capabilities(snapshot())
     for recipe in builtin_recipes():
         (tmp_path / recipe.name / "conda-meta").mkdir(parents=True)
 
@@ -1170,9 +1147,10 @@ def test_the_environment_canary_notices_a_change(monkeypatch, tmp_path):
         return site
 
     ours, other = site_of("molbuilder"), site_of("someone-else")
-    _bind(conda_envs={"molbuilder": str(tmp_path / "envs" / "molbuilder"),
-                      "someone-else": str(tmp_path / "envs" / "someone-else")},
-          conda_binary="/fake/conda")
+    set_capabilities(snapshot(
+        envs={"molbuilder": str(tmp_path / "envs" / "molbuilder"),
+              "someone-else": str(tmp_path / "envs" / "someone-else")},
+        manager="/fake/conda"))
 
     from pathlib import Path as _Path
     _sys.path.insert(0, str(_Path(__file__).resolve().parent))
@@ -1205,7 +1183,7 @@ def test_the_clean_plan_removes_the_env_before_it_creates_one():
     wipe was still gated on `build_spec` -- accepted, wiped nothing, printed
     "install OK".
     """
-    _bind(conda_envs={"molbuilder-pySCF": f"{ENVS}/molbuilder-pySCF"})
+    set_capabilities(snapshot("molbuilder-pySCF"))
     recipe = recipe_by_name("molbuilder-pySCF")
 
     _name, plain = install.plan_install(recipe)
@@ -1235,7 +1213,8 @@ def test_the_clean_run_removes_a_PRESENT_env_and_installs_into_the_new_one(
     """
     from molbuilder import diagnostics as _diag
     old, new = f"{ENVS}/old-pySCF", f"{ENVS}/new-pySCF"
-    _bind(conda_envs={"molbuilder-pySCF": old}, conda_binary="/fake/conda")
+    set_capabilities(snapshot(envs={"molbuilder-pySCF": old},
+                              manager="/fake/conda"))
     recipe = recipe_by_name("molbuilder-pySCF")
     seen: list = []
 
@@ -1262,9 +1241,8 @@ def test_the_clean_run_removes_a_PRESENT_env_and_installs_into_the_new_one(
     monkeypatch.setattr(install, "probe_env_state", _probe)
     # What a fresh reading of the machine says once the env has been
     # re-created: the manager put it somewhere else.
-    monkeypatch.setattr(_diag, "detect", lambda: Capabilities(
-        runtime_config={}, conda_binary="/fake/conda",
-        conda_envs={"molbuilder-pySCF": new}))
+    monkeypatch.setattr(_diag, "detect", lambda: snapshot(
+        envs={"molbuilder-pySCF": new}, manager="/fake/conda"))
 
     result = install.run_install(recipe, clean=True)
 
@@ -1295,7 +1273,7 @@ def test_the_clean_run_on_a_fresh_machine_skips_the_removal_and_creates(
     conda 26.7.1, 2026-09-14) -- so `--clean` on a fresh machine, or the
     re-run after a `--clean` whose create then failed, died at step 1.  The
     removal is SKIPPED when nothing is on disk, and the create runs."""
-    _bind(conda_envs={}, conda_binary="/fake/conda")
+    set_capabilities(snapshot(manager="/fake/conda"))
     recipe = recipe_by_name("molbuilder-pySCF")
     manager = _Manager(monkeypatch, itertools.repeat((0, _VERIFY_OUTPUT)))
 
@@ -1590,7 +1568,7 @@ def test_bootstrap_warns_about_a_readonly_config_root_BEFORE_installing(
     The assertion that matters is ORDERING -- the warning must appear ahead of
     the first recipe banner in the output, not merely appear.
     """
-    _bind()
+    set_capabilities(snapshot())
     from molbuilder.envs import _cli
     import os as _os
 
@@ -1605,9 +1583,7 @@ def test_bootstrap_warns_about_a_readonly_config_root_BEFORE_installing(
     monkeypatch.setattr(_cli, "_render_doctor", lambda reports: 0)
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
-                        lambda: Capabilities(
-                            runtime_config={}, conda_binary="/c/bin",
-                            conda_envs=frozenset()))
+                        lambda: snapshot(manager="/c/bin"))
     try:
         result = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
         out = result.output
@@ -1644,7 +1620,7 @@ def test_bootstrap_that_could_not_seed_the_config_exits_nonzero(monkeypatch):
     tty on stdin (nohup, CI, a batch step), where its questions cannot be
     asked.
     """
-    _bind()
+    set_capabilities(snapshot())
     from molbuilder.envs import _cli
     install_stub, _calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
@@ -1659,9 +1635,7 @@ def test_bootstrap_that_could_not_seed_the_config_exits_nonzero(monkeypatch):
 
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
-                        lambda: Capabilities(
-                            runtime_config={}, conda_binary="/c/bin",
-                            conda_envs=frozenset()))
+                        lambda: snapshot(manager="/c/bin"))
 
     result = _make_runner().invoke(_cli.envs_group, ["bootstrap", "--yes"])
     assert result.exit_code != 0, (
@@ -1679,7 +1653,7 @@ def test_bootstrap_runs_install_for_each_conda_only_recipe(monkeypatch, isolated
     The rule is `Recipe.opt_in is None` (2026-09-14): the notebook env is
     cheap, conda-only and still opt-in.  All envs are absent here so
     none is brought up."""
-    _bind()  # caps with empty conda_envs set
+    set_capabilities(snapshot())  # caps with empty conda_envs set
     from molbuilder.envs import _cli
     install_stub, install_calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
@@ -1690,9 +1664,7 @@ def test_bootstrap_runs_install_for_each_conda_only_recipe(monkeypatch, isolated
     # the stub regardless of import-cache state.
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
-                        lambda: Capabilities(
-                            runtime_config={}, conda_binary="/c/bin",
-                            conda_envs=frozenset()))
+                        lambda: snapshot(manager="/c/bin"))
 
     runner = _make_runner()
     result = runner.invoke(
@@ -1722,7 +1694,7 @@ def test_bootstrap_runs_install_for_each_conda_only_recipe(monkeypatch, isolated
 def test_bootstrap_include_source_builds_adds_them(monkeypatch, isolated_projects_root):
     """``--include-source-builds`` opts the user into the source-build
     recipes too -- the default stack plus every source build."""
-    _bind()  # caps with empty conda_envs set
+    set_capabilities(snapshot())  # caps with empty conda_envs set
     from molbuilder.envs import _cli
     install_stub, install_calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
@@ -1733,9 +1705,7 @@ def test_bootstrap_include_source_builds_adds_them(monkeypatch, isolated_project
     # the stub regardless of import-cache state.
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
-                        lambda: Capabilities(
-                            runtime_config={}, conda_binary="/c/bin",
-                            conda_envs=frozenset()))
+                        lambda: snapshot(manager="/c/bin"))
 
     runner = _make_runner()
     result = runner.invoke(
@@ -1769,7 +1739,7 @@ def test_bootstrap_installs_no_env_that_is_there(monkeypatch, isolated_projects_
     ]
     # Pretend the FIRST conda-only env is already present.
     already_present = conda_only_names[0]
-    _bind(conda_envs=(already_present,))
+    set_capabilities(snapshot(already_present))
     from molbuilder.envs import _cli
     install_stub, install_calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
@@ -1777,9 +1747,7 @@ def test_bootstrap_installs_no_env_that_is_there(monkeypatch, isolated_projects_
                         lambda caps, **kw: [])
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
-                        lambda: Capabilities(
-                            runtime_config={}, conda_binary="/c/bin",
-                            conda_envs=frozenset({already_present})))
+                        lambda: snapshot(already_present, manager="/c/bin"))
 
     runner = _make_runner()
     result = runner.invoke(
@@ -1850,12 +1818,10 @@ def test_bootstrap_runs_the_post_install_steps_of_an_env_whose_check_fails(
     from molbuilder.envs.recipes import recipe_by_name
     notebook = recipe_by_name("molbuilder-jupyternb")
     envs = {notebook.name: str(ENVS / notebook.name)}
-    _bind(conda_envs=envs, conda_binary="/c/bin")
+    set_capabilities(snapshot(envs=envs, manager="/c/bin"))
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
-                        lambda: Capabilities(runtime_config={},
-                                             conda_binary="/c/bin",
-                                             conda_envs=envs))
+                        lambda: snapshot(envs=envs, manager="/c/bin"))
     install_stub, _calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
     monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
@@ -1914,7 +1880,7 @@ def test_bootstrap_runs_doctor_at_end(monkeypatch, isolated_projects_root):
     or brought up), doctor must run to verify env health.
     This is the user-facing smoke-check promise of the bootstrap CLI.
     """
-    _bind()
+    set_capabilities(snapshot())
     from molbuilder.envs import _cli
     install_stub, _ = _make_install_stub()
     doctor_called = []
@@ -1930,9 +1896,7 @@ def test_bootstrap_runs_doctor_at_end(monkeypatch, isolated_projects_root):
     # the stub regardless of import-cache state.
     from molbuilder import diagnostics as _diag_mod
     monkeypatch.setattr(_diag_mod, "detect",
-                        lambda: Capabilities(
-                            runtime_config={}, conda_binary="/c/bin",
-                            conda_envs=frozenset()))
+                        lambda: snapshot(manager="/c/bin"))
 
     runner = _make_runner()
     runner.invoke(
@@ -1952,21 +1916,11 @@ PATH_FILE = "molbuilder-source.pth"
 @pytest.fixture
 def scratch_host_env(tmp_path):
     """A host env this machine's manager made, holding a Python of its own
-    whose ``site-packages`` is the env's (a venv laid into it: the real
-    host env is off limits to a test), and the manager that made it."""
-    import sys
-    from molbuilder import diagnostics as D
-    manager, _source = D._find_conda_binary()
-    if not manager:
-        pytest.skip("no env manager on this machine")
-    prefix = tmp_path / "envs" / "molbuilder"
-    made = subprocess.run(
-        [manager, "create", "-y", "-q", "--offline", "-p", str(prefix)],
-        capture_output=True, text=True, timeout=180)
-    assert made.returncode == 0, made.stderr
-    subprocess.run([sys.executable, "-m", "venv", "--without-pip",
-                    str(prefix)], check=True, timeout=120)
-    return manager, prefix
+    (`support.tooling.scratch_env`: the real host env is off limits to a
+    test), and the manager that made it."""
+    from support.tooling import manager, scratch_env
+    prefix = scratch_env(tmp_path / "envs" / "molbuilder", python=True)
+    return manager(), prefix
 
 
 def _where_the_env_finds_molbuilder(prefix, cwd):
@@ -1980,6 +1934,7 @@ def _where_the_env_finds_molbuilder(prefix, cwd):
     return found.stdout.strip()
 
 
+@needs(MANAGER)
 def test_doctor_s_host_check_does_not_count_the_checkout_it_stands_in(
         monkeypatch, scratch_host_env):
     """`ops/deployment.md` § 0, *When something moves*: doctor's host check
@@ -2002,8 +1957,7 @@ def test_doctor_s_host_check_does_not_count_the_checkout_it_stands_in(
         capture_output=True, text=True, check=True).stdout.strip())
     (site / "the-suites-packages.pth").write_text(
         sysconfig.get_paths()["purelib"] + "\n")
-    caps = Capabilities(runtime_config={}, conda_binary=manager,
-                        conda_envs={"molbuilder": str(prefix)})
+    caps = snapshot(envs={"molbuilder": str(prefix)}, manager=manager)
     # THE SNAPSHOT doctor's env lookup asks first: the manager knows an env
     # made by its path by no name, and by name it would answer the
     # person's own host env.
@@ -2019,6 +1973,7 @@ def test_doctor_s_host_check_does_not_count_the_checkout_it_stands_in(
     assert after.verify_ok is True, after.verify_output
 
 
+@needs(MANAGER)
 @pytest.mark.parametrize("dry_run", [False, True], ids=["bootstrap",
                                                        "dry-run"])
 def test_bootstrap_points_the_host_env_at_this_checkout(
@@ -2034,8 +1989,7 @@ def test_bootstrap_points_the_host_env_at_this_checkout(
     from molbuilder import repo_root
     from molbuilder.envs import _cli
     manager, prefix = scratch_host_env
-    caps = Capabilities(runtime_config={}, conda_binary=manager,
-                        conda_envs={"molbuilder": str(prefix)})
+    caps = snapshot(envs={"molbuilder": str(prefix)}, manager=manager)
     set_capabilities(caps)
     monkeypatch.setattr(_diag_mod, "detect", lambda: caps)
     install_stub, install_calls = _make_install_stub()
@@ -2458,22 +2412,30 @@ def test_bootstrap_respects_condarc_when_channels_configured(tmp_path):
         f"script must not override .condarc; got:\n{create_lines[0]}")
 
 
-def test_bootstrap_falls_back_to_conda_forge_when_no_channels(tmp_path):
-    """When .condarc has no channels configured (fresh conda, default
-    ``defaults`` channel only), the script falls back to
-    ``-c conda-forge`` so the bootstrap can resolve the scientific
-    stack (numpy, ase, sisl, rdkit) that isn't in ``defaults``."""
+@pytest.mark.parametrize("configured", [(), ("defaults",)],
+                         ids=["no .condarc", "conda's stock defaults alone"])
+def test_bootstrap_falls_back_to_conda_forge_when_no_channels(tmp_path,
+                                                              configured):
+    """`env-framework.md` § 3.5 (the user, 2026-12-16: "the basic conda
+    install only has default ... set correctly the forge channel with strict
+    priority"): when .condarc lists no channel, or conda's stock `defaults`
+    alone -- a fresh Miniconda's, which carries none of the scientific stack
+    (numpy, ase, sisl, rdkit) -- the host env is solved from conda-forge
+    alone, at strict priority, `defaults` never mixed in.  THE SILENT
+    FAILURE: a WSL install on a stock conda solving from `defaults` and
+    failing, or mixing its builds with conda-forge's."""
     r = _run_install_env_sh(
         ["bootstrap", "--yes"],
         tmp_path=tmp_path, host_env_present=False,
-        configured_channels=(),
+        configured_channels=configured,
     )
     assert r.returncode == 0, r.stderr
-    assert "no channels configured in .condarc" in r.stderr
     create_lines = [ln for ln in r.stdout.splitlines()
                     if ln.startswith("[stub-create]")]
     assert create_lines, f"no create line; got:\n{r.stdout}"
-    assert "-c conda-forge" in create_lines[0]
+    assert ("-c conda-forge --override-channels --strict-channel-priority"
+            in create_lines[0]), (create_lines[0], r.stderr)
+    assert "the host env's own alone, at strict priority" in r.stderr
 
 
 def test_bootstrap_honors_molbuilder_channels_override(tmp_path):
@@ -2495,22 +2457,31 @@ def test_bootstrap_honors_molbuilder_channels_override(tmp_path):
     assert "-c conda-forge" in create_lines[0]
 
 
+#: The recipe's own channels alone, at strict priority (§ 3.5), the
+#: recipe's channels as it declares them.
+_RECIPE_ALONE = ("-c", "dacase", "-c", "conda-forge",
+                 "--override-channels", "--strict-channel-priority")
+
+
 @pytest.mark.parametrize("configured, override, expected", [
-    ((), None, ("-c", "dacase", "-c", "conda-forge")),
+    ((), None, _RECIPE_ALONE),
+    (("defaults",), None, _RECIPE_ALONE),
     (("site-mirror",), None, ()),
     (("site-mirror",), "mine,conda-forge", ("-c", "mine", "-c", "conda-forge")),
-], ids=["no .condarc: the recipe's", ".condarc lists some: none passed",
-        "the override first"])
+], ids=["no .condarc: the recipe's", "conda's stock defaults: the recipe's",
+        ".condarc lists some: none passed", "the override first"])
 def test_every_env_takes_its_channels_by_the_hosts_rule(
         tmp_path, monkeypatch, configured, override, expected):
-    """`env-framework.md` § 3.5 (the user, 2026-12-10): an engine env's conda
-    command takes its channels as the host env's does -- the override, else
-    none where the manager's configuration lists channels (so a site's
-    mirror drives the solve), else the recipe's own; the package that needs
-    a channel still names it on its spec.
+    """`env-framework.md` § 3.5 (the user, 2026-12-10, 2026-12-16): an engine
+    env's conda command takes its channels as the host env's does -- the
+    override, else none where the manager's configuration lists a channel
+    other than conda's stock `defaults` (so a site's mirror drives the
+    solve), else the recipe's own alone, at strict priority; the package
+    that needs a channel still names it on its spec.
 
     THE SILENT FAILURE: a site's `.condarc` mirror honoured for the host
-    env and bypassed for every engine env."""
+    env and bypassed for every engine env; or a stock conda's `defaults`
+    taken for a site's configuration, every engine env solved from it."""
     from molbuilder.envs import install
     from molbuilder.envs.recipes import recipe_by_name
     manager = tmp_path / "conda"
@@ -2528,8 +2499,15 @@ def test_every_env_takes_its_channels_by_the_hosts_rule(
     recipe = recipe_by_name("molbuilder-MDtools")
     argv = install.conda_packages_step_for(recipe, str(manager),
                                            recipe.name).argv
-    passed = tuple(w for i, w in enumerate(argv)
-                   if w == "-c" or (i and argv[i - 1] == "-c"))
+    # THE CHANNEL WORDS, as the command line says them: after `-y`, the
+    # words before the first spec.
+    words = argv[argv.index("-y") + 1:]
+    passed = []
+    for i, w in enumerate(words):
+        if not (w.startswith("-") or (i and words[i - 1] == "-c")):
+            break
+        passed.append(w)
+    passed = tuple(passed)
     assert passed == expected, argv
     assert "dacase::ambertools-dac=26" in argv, argv
 
@@ -2604,6 +2582,9 @@ def test_the_install_log_lands_in_the_home_of_the_moment(monkeypatch, tmp_path):
     run left five zero-byte install logs in the real ``~/.molbuilder/logs``
     (2026-08-28).  Mutation: restore the constant and this fails."""
     from molbuilder.envs import _cli
+    # A machine with no state folder of its own named: HOME's
+    # (`config_dir.state_dir`).
+    monkeypatch.delenv("XDG_STATE_HOME", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     p = _cli._resolve_install_log_path("molbuilder-siesta")
     assert str(p).startswith(str(tmp_path)), (
@@ -2634,9 +2615,8 @@ def _every_env_there(monkeypatch, tmp_path, *, missing=None):
         (prefix / "bin").mkdir()
         prefixes[r.name] = prefix
     envs = {name: str(prefix) for name, prefix in prefixes.items()}
-    _bind(conda_envs=envs)
-    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
-        runtime_config={}, conda_binary="/usr/bin/conda", conda_envs=envs))
+    set_capabilities(snapshot(envs=envs))
+    monkeypatch.setattr(_diag_mod, "detect", lambda: snapshot(envs=envs))
     monkeypatch.setattr(_cli._install, "_env_prefix",
                         lambda name, conda=None: envs.get(name))
     wanted = dict(missing or {})
@@ -2798,7 +2778,7 @@ def test_bootstrap_asks_its_questions_before_it_installs(
     THE SILENT FAILURE: a person who walks away from a forty-minute install
     and comes back to a question it has waited on since."""
     from molbuilder.envs import _cli
-    _bind()
+    set_capabilities(snapshot())
     install_stub, _calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
     monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
@@ -2806,9 +2786,7 @@ def test_bootstrap_asks_its_questions_before_it_installs(
     monkeypatch.setattr(_cli._hints, "stdin_can_answer", lambda: True)
     _dispatch_log(monkeypatch)
     from molbuilder import diagnostics as _diag_mod
-    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
-        runtime_config={}, conda_binary="/usr/bin/conda",
-        conda_envs=frozenset()))
+    monkeypatch.setattr(_diag_mod, "detect", lambda: snapshot())
 
     result = _make_runner().invoke(_cli.envs_group, ["bootstrap"],
                                    input="y\n1\ny\n")
@@ -2915,9 +2893,8 @@ def test_doctor_says_what_changed_in_an_env_since_molbuilder_built_it(
     _package("python", "3.12.4")
     _package("ambertools-dac", "26.0")
     envs = {"molbuilder-MDtools": str(prefix)}
-    _bind(conda_envs=envs)
-    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
-        runtime_config={}, conda_binary="/usr/bin/conda", conda_envs=envs))
+    set_capabilities(snapshot(envs=envs))
+    monkeypatch.setattr(_diag_mod, "detect", lambda: snapshot(envs=envs))
     monkeypatch.setattr(_cli._install, "_env_prefix",
                         lambda name, conda=None: envs.get(name))
     _dispatch_log(monkeypatch)
@@ -2981,10 +2958,8 @@ def test_bootstrap_offers_gpu_siesta_while_it_is_absent(
     from molbuilder import diagnostics as _diag_mod
     from molbuilder.envs import _cli
     from molbuilder.envs.hints import install_cmd
-    _bind()
-    monkeypatch.setattr(_diag_mod, "detect", lambda: Capabilities(
-        runtime_config={}, conda_binary="/usr/bin/conda",
-        conda_envs=frozenset()))
+    set_capabilities(snapshot())
+    monkeypatch.setattr(_diag_mod, "detect", lambda: snapshot())
     install_stub, _calls = _make_install_stub()
     monkeypatch.setattr(_cli._install, "run_install", install_stub)
     monkeypatch.setattr(_cli._doctor, "report_all", lambda caps, **kw: [])
@@ -3098,7 +3073,7 @@ def test_an_install_keeps_what_it_left_in_the_env(monkeypatch, tmp_path):
         urls.append(url)
         (meta / f"{name}-1.0-h0.json").write_text(json.dumps(
             {"name": name, "version": "1.0", "build": "h0", "url": url}))
-    _bind(conda_envs={recipe.name: str(fake_env)})
+    set_capabilities(snapshot(envs={recipe.name: str(fake_env)}))
 
     def fake_run(argv, *a, **kw):
         argv_list = list(argv) if not isinstance(argv, str) else [argv]
@@ -3188,7 +3163,7 @@ def test_bootstrap_every_step_only_brings_up_an_opt_in_env(
 
 def test_the_shim_trims_the_channels_it_is_given(tmp_path):
     """`env-framework.md` § 3.5: `MOLBUILDER_CHANNELS` is read as Python's
-    `channels_for` reads it, each name trimmed -- `site-mirror, conda-forge`
+    `channel_args` reads it, each name trimmed -- `site-mirror, conda-forge`
     passes `-c conda-forge`, never a channel named with a space."""
     r = _run_install_env_sh(
         ["bootstrap", "--yes"], tmp_path=tmp_path, host_env_present=False,

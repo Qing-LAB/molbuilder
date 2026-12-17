@@ -151,7 +151,7 @@ Three methods on `Structure` (`structure.py`), all shipped:
 |---|---|---|
 | `to_dict()` → `dict` | The ONE canonical serializer: coordinates + per-atom columns + the full metadata block (via `metadata_to_dict()`). | **Yes** — `from_dict(s.to_dict())` reproduces `s` exactly. |
 | `from_dict(d)` → `Structure` | The ONE canonical deserializer: builds the object, then `apply_metadata_dict` (the same validator a fresh Structure runs). | inverse of `to_dict` |
-| `to_wire()` → `dict` | What the server works out about the structure that `to_dict` does not carry, sent beside it in every structure answer (`web-api.md` § 1): `resolved_box` — `resolved_cell`, `box_corner`, `resolved_vacuum`, the box as it will be used, through the one resolver and placement rule, which the client must not recompute (`structure-periodicity.md` § 6.0), and `outside`, the box's findings that atoms lie outside it or past a face (`cell.outside_said`) — and `atom_order_said`, the order the atoms are in, in words. Nothing `to_dict` carries | No — derived, read-only |
+| `to_wire()` → `dict` | What the server works out about the structure that `to_dict` does not carry, sent beside it in every structure answer (`web-api.md` § 1): `resolved_box` — `resolved_cell`, `box_corner`, `resolved_vacuum`, the box as it will be used, through the one resolver and placement rule, which the client must not recompute (`structure-periodicity.md` § 6.0), and `outside`, the box's findings that atoms lie outside it or past a face (`cell.outside_said`) — `atom_order_said`, the order the atoms are in, in words, and `box_fields`, the keys of the metadata that make the box (`_BOX_FIELDS`), which the browser composes the box from and writes it back under. Nothing `to_dict` carries | No — derived, read-only |
 
 ```python
 # to_dict() — the loss-free round-trip unit; NOBODY else assembles this dict
@@ -222,8 +222,9 @@ frozen, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); (4)
 nothing in the browser:
 MolView carries every metadata key it does not shape whole, in
 `otherMetadata`, through its two translators (`web/molview.md` § 6.2) — only a
-key MolView must show or edit in a shape of its own joins
-`SHAPED_METADATA_KEYS` and is folded and unfolded there; (5) add a
+key MolView must show or edit in a shape of its own joins its shaped keys
+(`model-jobs.js`'s `shapedMetadataKeys`) and is folded and unfolded there;
+(5) add a
 save→load→apply round-trip test. You do **not** touch `to_dict`, the sidecar
 writer (`sidecars/molstruct.to_dict`), its reader
 (`parse/sidecars/molstruct.load_record`) or `apply_to_structure` — each SPREADS
@@ -586,9 +587,11 @@ or true/false states none.
 browser's rows are judged, 2026-11-24: at Apply)*: at the script's doors
 (`set_customized`, and `with_frames`' frame rows, § 2.2e) and at MolView's
 Info page when a person applies a named value — the one place a row is made
-in the browser, which asks the server (`/api/structure/row`,
+in the browser, which asks the server to write it into the structure on
+screen through `set_customized` (`/api/structure/row`,
 [`web/molview.md`](?doc=web/molview.md) § 9.3) — all through one rule,
-`structure.made_row`. A unit beside a name that carries another, a number of
+`structure.made_row`, and every rule of the section with it: a name the
+structure's or the frames', never both, refused there, at Apply. A unit beside a name that carries another, a number of
 no unit in its name stating none, or a text or true/false stating one is
 refused by name, saying the fix: the ending it read and the rename (*the
 name ends in _a, which says its unit is 'A' (ampere) … (lattice_a_ang)*), or
@@ -621,9 +624,9 @@ toolkit its sets', [`engines/vibration-frames.md`](?doc=engines/vibration-frames
 
 | | the door |
 |---|---|
-| write a row | `Structure.set_customized(name, value, unit=None, note=None, frame=None)` — `frame=None` the structure's rows, an index that frame's; an index outside `0 … F−1` refused, naming `F` |
+| write a row | `Structure.set_customized(name, value, unit=None, note=None, frame=None, *, where=…)` — `frame=None` the structure's rows, an index that frame's; an index outside `0 … F−1` refused, naming `F`; every rule of a named value asked, a refusal's words starting with `where`, the caller's name for the value |
 | read | `Structure.customized_rows(frame=None)` — that set only, never a fall-back to the other |
-| the browser | MolView's `data.customized.list(frame)` / `made(name, value, {unit, note})` / `set(name, value, {unit, note, frame})` / `remove(name, {frame})` (`web/molview.md` § 9.3) — `set` checks the row's shape; the unit rule is the server's, asked by `made` (`/api/structure/row`) at the Metadata page's Apply, which sets the row as answered |
+| the browser | MolView's `data.customized.list(frame)` / `made(name, value, {unit, note, frame})` / `set(name, value, {unit, note, frame})` / `remove(name, {frame})` (`web/molview.md` § 9.3) — every rule of a named value is the server's, asked by `made` at the Metadata page's Apply: the structure on screen and the row sent to `/api/structure/row`, written there through `set_customized`; the page `set`s the row as answered |
 
 **On the wire and on disk** it is one block of the metadata dict, written by
 `metadata_to_dict` and applied by `apply_metadata_dict` like every structural
@@ -1261,10 +1264,11 @@ structure}` — ONE envelope, the range's frames and their rows inside it
 in **one** place — the model's accessors (`getUnitCell`,
 `getUnitCellOrigin`, `getVacuum`, `getAxisKind`, …), the JS analogue of
 Structure's codec. The inbound translator composes `periodicity` from the
-box keys of the structure's metadata (`BOX_METADATA_KEYS`, Python's
-`_BOX_FIELDS`) and the resolved box beside them; every other metadata key rides
-whole in `otherMetadata`, so a server-added field survives persistence
-untouched — a box key the list does not name among them. The one
+box keys of the structure's metadata — the ones the answer names
+(`box_fields`, `Structure.to_wire`: `_BOX_FIELDS`), which the outbound
+translator writes the box back under — and the resolved box beside them;
+every other metadata key rides whole in `otherMetadata`, so a server-added
+field survives persistence untouched. The one
 periodicity writer, `commitPeriodicityOp`, posts the op to the server's door
 and adopts the block it answers — it carries no key list of its own, so it
 cannot drop an unlisted field.

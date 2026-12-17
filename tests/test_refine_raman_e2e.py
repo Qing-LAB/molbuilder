@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from support.real_runs import (RealRun, copy_of, makes_a_real_run, road_at,
-                               stage_status, taken)
+from support.real_runs import (RealRun, copy_of, makes_a_real_run, prepped,
+                               road_at, stage_status, taken)
 
 #: THE REFINEMENT'S OWN SETTINGS: the switch, *Raman for* above 1280 cm-1 --
 #: of the shared run's two stretches (1250 and 1312 cm-1 at its 150 Ry), the
@@ -28,15 +28,14 @@ def refined(real_co2_vibration, tmp_path_factory) -> RealRun:
     """The shared CO2 vibration's copy with `refine` added, prepared and
     launched, waited on, on the road the run was made on (`road_at`) -- its
     launch's words written down."""
-    from support.road import group_words, ladder_edited
+    from support.road import ladder_edited
 
     def alter(copy: RealRun) -> None:
         with road_at(copy.tree.parent, tmp_path_factory):
             assert ladder_edited({"added": [{"name": "refine",
                                              "overrides": REFINE}]},
                                  copy.bundle)
-            taken(copy, "prep refine", "prep", "task",
-                  *group_words(copy.bundle, "refine"), "--target", "this")
+            prepped(copy, "prep refine", stages=("refine",))
             taken(copy, "launch refine", "launch", "task", "--stage",
                   "refine", "--mode", "direct", "--foreground", "--yes")
     run = copy_of(real_co2_vibration, "refined", alter)

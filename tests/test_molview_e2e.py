@@ -21,51 +21,21 @@ from __future__ import annotations
 import pytest
 
 
-# --------------------------------------------------------------------- #
-#  A real server, on its own port, with no login                        #
-# --------------------------------------------------------------------- #
-
-@pytest.fixture(scope="module")
-def molview_server(isolated_projects_root_module):
-    """The app on a free port, through THE way a test starts one
-    (`support/live_server.serve`): the no-auth, no-TLS build, with a
-    projects tree of its own (`process/testing.md` § 2a)."""
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
-#: A workspace a test's own viewer saves through: the calls `workspace.md`
-#: § 5 lists, answered from memory -- the demo page's stand-in, as a
-#: JavaScript expression (`molview.md` § 8: a stand-in provides those same
-#: calls, or the viewer's view context goes quietly off).
-_MEMORY_WORKSPACE = """(() => {
-    const drafts = new Map(), points = new Map();
-    const of = (tag) => {
-        if (!points.has(tag)) points.set(tag, new Map());
-        return points.get(tag);
-    };
-    return {
-        persist(tag, bytes, step) { of(tag).set(step, bytes); return true; },
-        async readState(tag, step) {
-            return of(tag).has(step) ? of(tag).get(step) : null;
-        },
-        pruneStatesAbove(tag, index) {
-            for (const step of Array.from(of(tag).keys())) {
-                if (step > index) of(tag).delete(step);
-            }
-        },
-        persistDraft(tag, bytes) { drafts.set(tag, bytes); return true; },
-        async readDraft(tag) { return drafts.has(tag) ? drafts.get(tag) : null; },
-        onPersistError() { return () => {}; },
-    };
-})()"""
+#: THE PAGE'S REAL WORKSPACE (`workspace.md` § 5), as a JavaScript snippet:
+#: what a page that mounts a viewer loads -- what the tab keeps first
+#: (`page-prefs.js`, where the tab's own id lives), then the workspace's one
+#: door (`workspace/dispatcher.js`) -- its files on the app's own routes, so
+#: a test's own viewer saves through the real thing (`molview.md` § 13.1).
+_REAL_WORKSPACE = """
+            await import("/static/lib/page-prefs.js");
+            await import("/static/lib/workspace/dispatcher.js");
+            const ws = window.molbuilder.workspace;"""
 
 
 @pytest.fixture
-def demo(page, molview_server):
+def demo(page, app_at):
     """The demo page with a structure loaded and the drawing settled."""
-    page.goto(f"{molview_server}/molview-demo")
+    page.goto(f"{app_at}/molview-demo")
     page.wait_for_selector(".molviewer-card .molviewer-rail button")
     page.click("#demo-benzene")
     page.wait_for_function(
@@ -197,7 +167,7 @@ def test_showing_the_unit_cell_draws_the_box_the_structure_uses(demo):
             // ...HANDED THE PAGE'S ONE READER, as a page that mounts a viewer
             // hands it (`molview.md` § 4).
             const { ask } = await import("/static/lib/server.js");
-            const ws = """ + _MEMORY_WORKSPACE + """;
+""" + _REAL_WORKSPACE + """
             const water = { text: "3\\n\\nO 0 0 0\\nH 0.957 0 0\\nH -0.239 0.927 0\\n",
                             filename: "water.xyz" };
             const host = () => {
@@ -622,7 +592,7 @@ def test_the_cell_door_speaks_the_route_it_posts_to(demo):
             const host = document.createElement("div");
             host.style.width = "900px";
             document.body.appendChild(host);
-            const ws = """ + _MEMORY_WORKSPACE + """;
+""" + _REAL_WORKSPACE + """
             const v = await mount(host, ws, { server: { ask }, owner: "cell-door" });
 
             await v.data.installMolecule({
@@ -703,7 +673,7 @@ def test_the_chip_says_which_origin_the_box_has(demo):
             const host = document.createElement("div");
             host.style.width = "900px";
             document.body.appendChild(host);
-            const ws = """ + _MEMORY_WORKSPACE + """;
+""" + _REAL_WORKSPACE + """
             const v = await mount(host, ws, { server: { ask }, owner: "origin-chip" });
             await v.data.installMolecule({
                 text: "2\\n\\nAu 0 0 0\\nAu 2 2 0\\n", filename: "au.xyz" });
@@ -777,7 +747,7 @@ def test_the_chip_says_which_origin_the_box_has(demo):
     assert got["readonly"]["rowHeightKept"], got
 
 
-def test_two_viewers_on_one_page_collide_over_nothing(demo, molview_server):
+def test_two_viewers_on_one_page_collide_over_nothing(demo, app_at):
     """§ 5.6 and § 12.6: two mounts are two viewers that share nothing — and the
     things they can collide over in a real document are NAMES: element ids, and
     radio-group names.
@@ -794,7 +764,7 @@ def test_two_viewers_on_one_page_collide_over_nothing(demo, molview_server):
             // ...HANDED THE PAGE'S ONE READER, as a page that mounts a viewer
             // hands it (`molview.md` § 4).
             const { ask } = await import("/static/lib/server.js");
-            const ws = """ + _MEMORY_WORKSPACE + """;
+""" + _REAL_WORKSPACE + """
             window.__second = await mount(host, ws, { server: { ask }, owner: "second-viewer" });
         }"""
     )
@@ -855,7 +825,7 @@ def test_a_viewer_on_a_kept_surface_draws_as_a_new_one(demo):
             // ...HANDED THE PAGE'S ONE READER, as a page that mounts a viewer
             // hands it (`molview.md` § 4).
             const { ask } = await import("/static/lib/server.js");
-            const ws = """ + _MEMORY_WORKSPACE + """;
+""" + _REAL_WORKSPACE + """
             const water = { elements: ["O", "H", "H"],
                             positions: [[0, 0, 0], [0.96, 0, 0], [-0.24, 0.93, 0]],
                             metadata: {} };
@@ -950,7 +920,7 @@ def test_a_molecule_along_z_is_seen_side_on(demo):
             // ...HANDED THE PAGE'S ONE READER, as a page that mounts a viewer
             // hands it (`molview.md` § 4).
             const { ask } = await import("/static/lib/server.js");
-            const ws = """ + _MEMORY_WORKSPACE + """;
+""" + _REAL_WORKSPACE + """
             const chain = (k) => ({
                 elements: ["H", "H", "H", "H"],
                 positions: [0, 0.74, 2.0, 2.74].map((d) => {
@@ -1016,7 +986,7 @@ def test_a_molecule_along_z_is_seen_side_on(demo):
 @pytest.mark.parametrize("width, mounts", [(340, False), (1100, True)],
                          ids=["narrower-than-its-floor", "wide-enough"])
 def test_a_host_narrower_than_the_stylesheets_floor_says_so(
-        page, molview_server, width, mounts):
+        page, app_at, width, mounts):
     """`web/molview.md` § 8.2: the card's floor is the stylesheet's -- the
     card's `min-width`, the wider of the window and the panel plus the
     card's own surface (`molview.css`) -- and mount reads it there: a host
@@ -1028,7 +998,7 @@ def test_a_host_narrower_than_the_stylesheets_floor_says_so(
     text, a `calc(...)` no number parses from, so no host was ever too
     narrow -- a viewer squeezed into a sliver, with no word."""
     page.set_viewport_size({"width": width, "height": 900})
-    page.goto(f"{molview_server}/molview-demo")
+    page.goto(f"{app_at}/molview-demo")
     floor = page.evaluate("""() => {
         const card = document.createElement("div");
         card.className = "molviewer-card";

@@ -19,17 +19,8 @@ edits without a word.
 """
 from __future__ import annotations
 
-import pytest
-
 from support.sidebar import WAIT_MS
 from support.task_setup_page import task_setup_on
-
-
-@pytest.fixture
-def flask_server(isolated_projects_root):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
 
 
 def _renamed_in_the_sidebar(page, name, to):
@@ -44,9 +35,9 @@ def _renamed_in_the_sidebar(page, name, to):
     page.wait_for_selector(f'.ps-entry[data-path$="/{to}"]', timeout=WAIT_MS)
 
 
-def test_nothing_unsaved_the_page_reads_its_folder_again(page, flask_server,
+def test_nothing_unsaved_the_page_reads_its_folder_again(page, app_per_test,
                                                          calc_dir):
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_per_test, calc_dir)
     page.wait_for_selector('#ts-f-req[data-exists="yes"]', state="attached",
                            timeout=WAIT_MS)
     # NOTHING UNSAVED, SAID IN THE CHAPTER'S WORDS (`task-setup.md` § 8),
@@ -62,9 +53,9 @@ def test_nothing_unsaved_the_page_reads_its_folder_again(page, flask_server,
                            timeout=WAIT_MS)
 
 
-def test_an_unsaved_edit_is_kept_and_the_change_said(page, flask_server,
+def test_an_unsaved_edit_is_kept_and_the_change_said(page, app_per_test,
                                                      calc_dir):
-    task_setup_on(page, flask_server, calc_dir)
+    task_setup_on(page, app_per_test, calc_dir)
     field = page.locator(
         '.ts-next-step:not([hidden]) .ts-runcard input[aria-label="value for '
         'OMP threads per rank"]').first

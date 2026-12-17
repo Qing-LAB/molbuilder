@@ -19,16 +19,19 @@ _DRAWN = """(scopes) => {
 
 
 def _said(issues) -> list:
-    # A command in a message is drawn as code, its backticks gone.
-    return [[i["severity"], i["message"].replace("`", ""),
+    # Each message as the page draws a server's sentence (`pages.drawn`).
+    from support.pages import drawn
+    return [[i["severity"], drawn(i["message"]),
              i.get("where") or None] for i in issues]
 
 
-def assert_every_finding_drawn(page, scopes, issues, *, timeout=10_000):
+def assert_every_finding_drawn(page, scopes, issues):
     """``issues`` -- one answer of the page's check -- drawn inside
     ``scopes``, a row each and nothing besides: waited for until the rows
-    there are those findings, then compared row for row."""
+    there are those findings (`support.sidebar.WAIT_MS`), then compared row
+    for row."""
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    from support.sidebar import WAIT_MS
     want = _said(issues)
     try:
         page.wait_for_function(
@@ -38,7 +41,7 @@ def assert_every_finding_drawn(page, scopes, issues, *, timeout=10_000):
                 const exp = want.map(key).sort();
                 return got.length === exp.length
                     && got.every((k, i) => k === exp[i]); }}""",
-            arg=[scopes, want], timeout=timeout)
+            arg=[scopes, want], timeout=WAIT_MS)
     except PlaywrightTimeout:
         pass                    # the comparison below says what differs
     drawn = page.evaluate(_DRAWN, scopes)

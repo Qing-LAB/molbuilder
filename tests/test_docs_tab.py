@@ -16,13 +16,7 @@ import json
 import pytest
 
 
-@pytest.fixture()
-def client():
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client()
-
-
-def test_toc_returns_each_document_once(client, tmp_path, monkeypatch):
+def test_toc_returns_each_document_once(web_client, tmp_path, monkeypatch):
     """A live-edited toc.json must not make duplicate sidebar entries.
 
     Read from a copy of the tree: the route writes a document it finds
@@ -33,7 +27,7 @@ def test_toc_returns_each_document_once(client, tmp_path, monkeypatch):
     copy = tmp_path / "docs"
     shutil.copytree(docs_bp._docs_root(), copy)
     monkeypatch.setattr(docs_bp, "_docs_root", lambda: copy)
-    tree = client.get("/api/docs/toc").get_json()["tree"]
+    tree = web_client.get("/api/docs/toc").get_json()["tree"]
     paths = []
 
     def collect(nodes):
@@ -75,12 +69,12 @@ def test_toc_build_survives_readonly_docs(tmp_path):
     assert toc_path.read_text(encoding="utf-8") == before   # ...file kept
 
 
-def test_toc_endpoint_tolerates_corrupt_json(client, tmp_path, monkeypatch):
+def test_toc_endpoint_tolerates_corrupt_json(web_client, tmp_path, monkeypatch):
     """A corrupt toc.json degrades to the empty-tree fallback, not a 500."""
     (tmp_path / "toc.json").write_text("{not json", encoding="utf-8")
     monkeypatch.setattr("molbuilder.web.blueprints.docs._docs_root",
                         lambda: tmp_path)
-    r = client.get("/api/docs/toc")
+    r = web_client.get("/api/docs/toc")
     assert r.status_code == 200
     body = r.get_json()
     assert body["ok"] is True and body["tree"] == []
@@ -92,7 +86,7 @@ def test_toc_endpoint_tolerates_corrupt_json(client, tmp_path, monkeypatch):
 # --------------------------------------------------------------------- #
 
 
-def test_img_serves_an_image_under_docs_img(client, tmp_path, monkeypatch):
+def test_img_serves_an_image_under_docs_img(web_client, tmp_path, monkeypatch):
     """An image in ``docs/img/`` is served as its own bytes.  THE SILENT
     FAILURE: every picture in a document broken while each refusal below still
     holds.  A file of the test's own, so no picture of the real tree is needed."""
@@ -101,7 +95,7 @@ def test_img_serves_an_image_under_docs_img(client, tmp_path, monkeypatch):
     (tmp_path / "img" / "a.png").write_bytes(png)
     monkeypatch.setattr("molbuilder.web.blueprints.docs._docs_root",
                         lambda: tmp_path)
-    r = client.get("/api/docs/img/a.png")
+    r = web_client.get("/api/docs/img/a.png")
     assert r.status_code == 200
     assert r.data == png
 
@@ -110,29 +104,29 @@ def test_img_serves_an_image_under_docs_img(client, tmp_path, monkeypatch):
     "../design.md",                   # docs/ file OUTSIDE img/ (the old hole)
     "../toc.json",                    # ditto — served pre-hardening
 ])
-def test_img_rejects_paths_outside_docs_img(client, bad):
-    r = client.get("/api/docs/img/" + bad)
+def test_img_rejects_paths_outside_docs_img(web_client, bad):
+    r = web_client.get("/api/docs/img/" + bad)
     assert r.status_code == 400
 
 
-def test_img_rejects_non_image_files(client, tmp_path, monkeypatch):
+def test_img_rejects_non_image_files(web_client, tmp_path, monkeypatch):
     (tmp_path / "img").mkdir(parents=True)
     (tmp_path / "img" / "note.txt").write_text("hi", encoding="utf-8")
     monkeypatch.setattr("molbuilder.web.blueprints.docs._docs_root",
                         lambda: tmp_path)
-    r = client.get("/api/docs/img/note.txt")
+    r = web_client.get("/api/docs/img/note.txt")
     assert r.status_code == 400
     assert "not an image" in r.get_json()["error"]
 
 
-def test_img_missing_file_is_404(client):
-    assert client.get("/api/docs/img/nope.png").status_code == 404
+def test_img_missing_file_is_404(web_client):
+    assert web_client.get("/api/docs/img/nope.png").status_code == 404
 
 
 # --------------------------------------------------------------------- #
 
 
-def test_read_returns_text_and_h1_title(client, tmp_path, monkeypatch):
+def test_read_returns_text_and_h1_title(web_client, tmp_path, monkeypatch):
     """One document's text, titled by its first Markdown H1.  THE SILENT
     FAILURE: a document shown under its file name.  A document of the test's
     own, so an edit of the real tree's words never reddens this."""
@@ -140,22 +134,22 @@ def test_read_returns_text_and_h1_title(client, tmp_path, monkeypatch):
     (tmp_path / "a.md").write_text(text, encoding="utf-8")
     monkeypatch.setattr("molbuilder.web.blueprints.docs._docs_root",
                         lambda: tmp_path)
-    r = client.get("/api/docs/read?path=a.md").get_json()
+    r = web_client.get("/api/docs/read?path=a.md").get_json()
     assert r["ok"] is True
     assert r["path"] == "a.md"
     assert r["title"] == "The title of it"
     assert r["text"] == text
 
 
-def test_read_returns_root_readme_and_license(client):
+def test_read_returns_root_readme_and_license(web_client):
     """The two whitelisted root-document entries are readable in the tab.
     THE FAILURE: either answering an error when the tab opens it."""
-    readme = client.get("/api/docs/read?path=../README.md").get_json()
+    readme = web_client.get("/api/docs/read?path=../README.md").get_json()
     assert readme["ok"] is True
     assert readme["path"] == "../README.md"
     assert readme["text"].strip()
 
-    license_doc = client.get("/api/docs/read?path=../LICENSE").get_json()
+    license_doc = web_client.get("/api/docs/read?path=../LICENSE").get_json()
     assert license_doc["ok"] is True
     assert license_doc["path"] == "../LICENSE"
     assert license_doc["text"].strip()
@@ -169,16 +163,16 @@ def test_read_returns_root_readme_and_license(client):
     "README",                         # no .md suffix
     "",                               # empty
 ])
-def test_read_rejects_unsafe_or_invalid_paths(client, bad):
-    r = client.get("/api/docs/read?path=" + bad)
+def test_read_rejects_unsafe_or_invalid_paths(web_client, bad):
+    r = web_client.get("/api/docs/read?path=" + bad)
     assert r.status_code in (400, 404)
     assert r.get_json()["ok"] is False
 
 
-def test_read_rejects_a_real_file_outside_docs_via_traversal(client):
+def test_read_rejects_a_real_file_outside_docs_via_traversal(web_client):
     """A path that resolves to a real, readable file OUTSIDE docs/ must still
     be refused (the escape check, not just existence)."""
-    r = client.get("/api/docs/read?path=../pyproject.toml")
+    r = web_client.get("/api/docs/read?path=../pyproject.toml")
     assert r.status_code == 400
     assert r.get_json()["ok"] is False
 
@@ -251,7 +245,7 @@ def test_a_new_archive_doc_appears_once_on_the_FIRST_render(tmp_path):
     ("engines/transport-brand-new.md", "engines/transport.md"),
 ], ids=["in-a-domain", "named-for-its-parent"])
 def test_the_route_regenerates_the_index_as_documents_come_and_go(
-        client, tmp_path, monkeypatch, new, nested_under):
+        web_client, tmp_path, monkeypatch, new, nested_under):
     """`web/tabs.md` § 5.3: `GET /api/docs/toc` is the door that keeps
     `toc.json`.  A document dropped in a domain is on the tree at the first
     answer, under its parent where its name says so, and written back; gone,
@@ -286,13 +280,13 @@ def test_the_route_regenerates_the_index_as_documents_come_and_go(
         return None
 
     (root / new).write_text("# Brand new\n", encoding="utf-8")
-    tree = client.get("/api/docs/toc").get_json()["tree"]
+    tree = web_client.get("/api/docs/toc").get_json()["tree"]
     assert list(paths_in(tree)).count(new) == 1
     if nested_under:
         assert new in list(paths_in(node_of(tree, nested_under)["children"]))
     assert new in paths_in(read_json(root / "toc.json")["tree"])
     (root / new).unlink()
-    tree = client.get("/api/docs/toc").get_json()["tree"]
+    tree = web_client.get("/api/docs/toc").get_json()["tree"]
     assert new not in paths_in(tree)
     assert new not in paths_in(read_json(root / "toc.json")["tree"])
 
@@ -384,16 +378,16 @@ def _references(app):
     ("routes", _routes), ("modules", _modules), ("files", _files),
     ("references", _references),
 ], ids=["routes", "modules", "files", "references"])
-def test_each_index_holds_a_row_for_every_thing_it_lists(client, name,
+def test_each_index_holds_a_row_for_every_thing_it_lists(web_client, name,
                                                          things):
     """`web/tabs.md` § 5.6: each index, read as a document, holds one row
     for every thing it lists -- every route the server answers, every module
     of the package, every file of the run-file catalogue, every constant and
     every bibliography entry.  The silent failure: an index built from a
     list that is not the code's, missing what was added since."""
-    got = client.get(f"/api/docs/read?path=index/{name}.md")
+    got = web_client.get(f"/api/docs/read?path=index/{name}.md")
     assert got.status_code == 200, got.get_json()
-    missing = things(client.application) - set(_rows(got.get_json()["text"]))
+    missing = things(web_client.application) - set(_rows(got.get_json()["text"]))
     assert not missing, sorted(missing)
 
 
@@ -417,14 +411,14 @@ def _title_of(key):
         "siesta/en/school-2021/tutorials/optical-properties)")),
 ], ids=["an-L1-module", "an-L3-module", "an-L2-module", "a-citation",
         "a-web-page-citation"])
-def test_an_index_row_says_what_its_owner_says(client, name, thing, column,
+def test_an_index_row_says_what_its_owner_says(web_client, name, thing, column,
                                                 said):
     """`web/tabs.md` § 5.6: a row's cells are its owner's -- a module's
     layer by `architecture.md` § 3's rule, a citation's title by its
     bibliography entry.  The silent failure: a row that names its thing and
     says nothing true of it, a column read from a field its owner never
     gives."""
-    text = client.get(f"/api/docs/read?path=index/{name}.md").get_json()["text"]
+    text = web_client.get(f"/api/docs/read?path=index/{name}.md").get_json()["text"]
     assert _rows(text)[thing][column] == said(), _rows(text)[thing]
 
 
@@ -446,7 +440,7 @@ def test_the_references_index_names_a_chapter_citing_a_key_in_a_list(
 
 
 def test_the_indexes_folder_holds_the_four_before_the_archive(
-        client, tmp_path, monkeypatch):
+        web_client, tmp_path, monkeypatch):
     """`web/tabs.md` § 5.6: the sidebar's Indexes folder, the server's own,
     holds the four indexes, each a document the tab opens; the archive
     stays last.  The silent failure: indexes no sidebar shows.  Read from a
@@ -457,7 +451,7 @@ def test_the_indexes_folder_holds_the_four_before_the_archive(
     copy = tmp_path / "docs"
     shutil.copytree(docs_bp._docs_root(), copy)
     monkeypatch.setattr(docs_bp, "_docs_root", lambda: copy)
-    tree = client.get("/api/docs/toc").get_json()["tree"]
+    tree = web_client.get("/api/docs/toc").get_json()["tree"]
     labels = [n.get("label") for n in tree]
     folder = tree[labels.index("Indexes")]
     assert [c["path"] for c in folder["children"]] == [
@@ -466,5 +460,5 @@ def test_the_indexes_folder_holds_the_four_before_the_archive(
     if "Archive" in labels:
         assert labels.index("Indexes") == labels.index("Archive") - 1
     for c in folder["children"]:
-        read = client.get(f"/api/docs/read?path={c['path']}").get_json()
+        read = web_client.get(f"/api/docs/read?path={c['path']}").get_json()
         assert read["ok"] and read["title"] == c["label"], read

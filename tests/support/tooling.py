@@ -5,15 +5,18 @@
 The tooling is the host recipe's opt-in records (`ops/env-framework.md`
 § 3.2a), all installed by one command, :data:`INSTALL`.  A test that needs a
 piece of it and finds it absent skips, naming that command -- never an
-error, never a reason of its own.  Two places meet the rule, and both ask
-this module: the harness's `_node_esm.node()`, the one way a test reaches
-Node, and `conftest.py`'s collection hook, for every test that asks for a
-fixture of the browser plugin (:func:`browser_fixtures_asked`) -- skipped
-there, before any fixture of the test is set up.
+error, never a reason of its own.  Three places meet the rule, and each
+asks this module: the harness's `support.node_esm.node()`, the one way a test
+reaches Node; its page, `support.node_esm.run_node(..., dom=)`, the one way a
+test makes a page's DOM (:func:`jsdom`); and `conftest.py`'s collection hook,
+for every test that asks for a fixture of the browser plugin
+(:func:`browser_fixtures_asked`) -- skipped there, before any fixture of the
+test is set up.
 
 What a test needs of the MACHINE beyond the host env -- an env of its own
-recipe, a visible GPU -- follows the same rule
-(`process/testing.md` § 3): :func:`unmet` is the one answer and its reason.
+recipe, a visible GPU, the env manager -- follows the same rule
+(`process/testing.md` § 3): :func:`unmet` is the one answer and its reason;
+a scratch env the manager makes is made by one maker, :func:`scratch_env`.
 The collection hook asks it, in one place and after the browser's reason,
 for the needs a real run's fixture declares
 (`support.real_runs.makes_a_real_run`) and those a test states of its own
@@ -45,6 +48,8 @@ BROWSER_PLUGIN = "playwright"
 BROWSER = "the browser plugin (pytest-playwright)"
 #: How a reason names Node.
 NODE = "Node (the host env's opt-in nodejs)"
+#: ...and the JS test packages a page's DOM is made of.
+JSDOM = "the JS test packages (jsdom, the host env's opt-in)"
 
 #: EVERY FIXTURE THE BROWSER PLUGIN PROVIDES -- its public ones.  Declared
 #: here because a machine without the plugin cannot ask it; checked against
@@ -60,8 +65,11 @@ BROWSER_FIXTURES = frozenset({
 
 #: A need beside the envs: a visible NVIDIA GPU.
 GPU = "an NVIDIA GPU"
-#: Every need a test may state: an env named as its recipe is, or the GPU.
-NEEDS = frozenset({HOST_ENV, *DEFAULT_ENV_NAMES.values(), GPU})
+#: ...and this machine's env manager itself.
+MANAGER = "an env manager"
+#: Every need a test may state: an env named as its recipe is, the GPU, the
+#: env manager.
+NEEDS = frozenset({HOST_ENV, *DEFAULT_ENV_NAMES.values(), GPU, MANAGER})
 
 
 def known(stated) -> tuple:
@@ -76,12 +84,15 @@ def known(stated) -> tuple:
 
 def unmet(need: str) -> Optional[str]:
     """Why ``need`` -- one of :data:`NEEDS` -- is not met on this machine:
-    no GPU visible, or the env not in the env manager's list, naming the
-    command that installs it; ``None`` when it is met."""
-    from _road import env_available, gpu_visible
+    no GPU visible, no env manager found, or the env not in the env
+    manager's list, naming the command that installs it; ``None`` when it is
+    met."""
+    from support.real_engine import env_available, env_manager, gpu_visible
     known([need])
     if need == GPU:
         return None if gpu_visible() else "no NVIDIA GPU is visible here"
+    if need == MANAGER:
+        return None if env_manager() else "no env manager is found here"
     if env_available(need):
         return None
     return f"the {need} env is not installed here: {install_cmd(need)}"
@@ -102,10 +113,48 @@ def needs(*stated: str):
     return pytest.mark.needs(*known(stated))
 
 
+def manager() -> str:
+    """This machine's env manager, for a test whose own body uses it -- a
+    test that states the need, ``needs(MANAGER)``, which the collection hook
+    skips where none is found (:func:`unmet`, `process/testing.md` § 3: no
+    file writes a skip of its own for the manager)."""
+    from support.real_engine import env_manager
+    return env_manager()
+
+
+def scratch_env(prefix, *, python: bool = False) -> Path:
+    """THE ONE MAKER OF A SCRATCH ENV: an env this machine's manager makes
+    at ``prefix`` (:func:`manager`), offline -- holding nothing, or, with
+    ``python``, a Python of its own whose ``site-packages`` is the env's (a
+    venv laid into it: no real env is a test's to change).  ``prefix``,
+    answered."""
+    import subprocess
+    made = subprocess.run(
+        [manager(), "create", "-y", "-q", "--offline", "-p", str(prefix)],
+        capture_output=True, text=True, timeout=180)
+    assert made.returncode == 0, made.stderr
+    if python:
+        subprocess.run([sys.executable, "-m", "venv", "--without-pip",
+                        str(prefix)], check=True, timeout=120)
+    else:
+        assert not (Path(prefix) / "bin" / "python").exists()
+    return Path(prefix)
+
+
 def missing(what: str) -> str:
     """The one reason a test that needs ``what`` skips with -- "not
     available": not installed, or a run told not to load it."""
     return f"{what} is not available in this env ({sys.prefix}): {INSTALL}"
+
+
+def jsdom() -> Optional[Path]:
+    """jsdom's entry, where the opt-in step installs the JS test packages
+    (`envs.recipes.JS_TEST_PACKAGES_HOME`) under the prefix of the env this
+    suite runs in; ``None`` when they are not installed."""
+    from molbuilder.envs.recipes import JS_TEST_PACKAGES_HOME
+    found = (Path(sys.prefix) / JS_TEST_PACKAGES_HOME / "node_modules"
+             / "jsdom" / "lib" / "api.js")
+    return found if found.exists() else None
 
 
 def node() -> Optional[Path]:

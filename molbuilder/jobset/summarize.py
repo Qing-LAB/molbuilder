@@ -584,17 +584,28 @@ def sweep_view(calc, jobset) -> Dict:
     # name (its StageRef's, `naming.stage_refs`) are both it.
     status_of = {s.name: s for s in status.stages}
 
+    from ..bench.result import asked_and_ran
+    from ..wrapper_log import NODE_KEYS
     trials = []
     for p in points:
         st = status_of[p.label]
+        # WHAT THE RUN SETTLED that the card's other lines do not already
+        # say: a knob it was asked is the knob line's, the node the machine
+        # line's, a value that differs from what was asked the mismatch
+        # line's -- one fact, one line (B2).
+        said = {ran for asked, ran in asked_and_ran() if asked in p.knobs}
+        said.update(NODE_KEYS)
+        said.update(p.mismatch)
         trials.append({
             "label":      p.label,
             "engine":     p.engine,
             "point":      dict(p.point),
             "knobs":      dict(p.knobs),
-            "effective":  dict(p.effective),
+            "effective":  {k: v for k, v in p.effective.items()
+                           if k not in said},
             "mismatch":   dict(p.mismatch),
             "metrics":    dict(p.metrics),
+            "metrics_words": metrics_words(p.metrics),
             "s_per_iter": p.s_per_iter(),
             "bound":      p.bound,
             # What kind of node was under the run, and its one short
@@ -635,6 +646,18 @@ def sweep_view(calc, jobset) -> Dict:
         "n_trials":     len(trials),
         "n_done":       sum(1 for s in status.stages if s.state == "finished"),
     }
+
+
+def metrics_words(metrics: Dict) -> Dict[str, str]:
+    """EACH MEMORY FIGURE OF A TRIAL'S ``metrics`` IN WORDS -- the peak and
+    the accelerator's peak, ``{key: words}`` -- as every page says a run's
+    memory (`instruments.utilisation.memory_words`): what the bench card
+    draws them in (`web/bench-summary.md`, *what it used*).  A figure not
+    measured has none."""
+    from ..parse.instruments.utilisation import memory_words
+    return {k: memory_words(metrics[k])
+            for k in ("mem_peak_gb", "gpu_vram_peak_gb")
+            if isinstance(metrics.get(k), (int, float))}
 
 
 def swept_coordinates(points: List[BenchPoint]) -> List[str]:
@@ -713,7 +736,7 @@ def task_summary(calc) -> Optional[TaskSum]:
 
 __all__ = [
     "parse_point", "discover_points_from_jobset", "run_summarize_jobset",
-    "sweep_view", "swept_coordinates",
+    "sweep_view", "swept_coordinates", "metrics_words",
     "bench_record",
     "summary_text",
     "recommendation_text", "sum_of", "task_summary", "TaskSum", "Summed",

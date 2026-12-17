@@ -184,7 +184,8 @@ def test_a_teardown_failure_is_a_failure_and_not_a_second_test(tmp_path):
     p = tmp_path / "b.jsonl"
     recs = _run("r1", 10, collected=10, done=1)
     recs.insert(-1, {"event": "test", "run": "r1",
-                     "nodeid": "t.py::t9 [teardown]", "outcome": "failed",
+                     "nodeid": "t.py::t9" + testrun.TEARDOWN,
+                     "outcome": "failed",
                      "duration": 0.0, "reason": "AssertionError: canary",
                      "time": 200.0})
     _write(p, recs)
@@ -192,7 +193,8 @@ def test_a_teardown_failure_is_a_failure_and_not_a_second_test(tmp_path):
     assert s["state"] == "done", s
     assert (s["ran"], s["collected"]) == (10, 10), \
         "the teardown record was counted as an eleventh test"
-    assert s["failed"] == 1 and s["failed_ids"][0][0].endswith("[teardown]")
+    assert (s["failed"] == 1
+            and s["failed_ids"][0][0].endswith(testrun.TEARDOWN))
 
 
 def test_the_plugin_records_a_teardown_failure_at_all(tmp_path):
@@ -225,7 +227,7 @@ def test_the_plugin_records_a_teardown_failure_at_all(tmp_path):
         progress_plugin._STATE.update(saved)
     assert len(written) == 1, "the teardown failure was dropped"
     assert written[0]["outcome"] == "failed"
-    assert written[0]["nodeid"] == "t.py::t0 [teardown]", (
+    assert written[0]["nodeid"] == "t.py::t0" + testrun.TEARDOWN, (
         "without the suffix it collides with the same test's passing CALL "
         "record and the reader shows one test as both passed and failed")
 

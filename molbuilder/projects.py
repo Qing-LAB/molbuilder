@@ -602,6 +602,57 @@ def write_examples(*, base: Optional[Path] = None) -> List[ExampleWritten]:
 
 
 # ---------------------------------------------------------------- #
+#  The tree's own pseudopotential library                            #
+# ---------------------------------------------------------------- #
+
+def library_dir(*, base: Optional[Path] = None) -> Path:
+    """``<projects root>/pseudopotential`` (`pseudos.CONVENTIONAL_LIBRARY`)
+    under :func:`projects_root` -- the tree's own library (`job-contracts.md`
+    § 2.5a).  Says nothing of whether it exists."""
+    from .pseudos import CONVENTIONAL_LIBRARY
+    return projects_root(base) / CONVENTIONAL_LIBRARY
+
+
+def _library_readme() -> str:
+    """The README of the tree's own pseudopotential library: what goes there,
+    and the Pseudopotential directory (`psml_lib`) that reaches it."""
+    from .pseudos import CONVENTIONAL_LIBRARY
+    return (f"# {CONVENTIONAL_LIBRARY}/\n\n"
+            "The projects tree's own SIESTA pseudopotential library.  Put one\n"
+            "set of `.psml` files here, every file from the same download --\n"
+            "PseudoDojo's PSML, of the functional your calculations use -- one\n"
+            "per element, named for it "
+            f"(`{fixed_name(PSEUDO_FILE, species='H')}`, "
+            f"`{fixed_name(PSEUDO_FILE, species='O')}`, ...).\n"
+            "A SIESTA calculation whose Pseudopotential directory (`psml_lib`)\n"
+            f"is `{CONVENTIONAL_LIBRARY}` takes the files it lacks from here at "
+            "prep.\n")
+
+
+def make_library(*, base: Optional[Path] = None) -> Tuple[Path, str]:
+    """THE TREE'S OWN PSEUDOPOTENTIAL LIBRARY MADE -- the one door every
+    installation asks (`envs init-config`; `job-contracts.md` § 2.5: a
+    folder at the tree's root is made by no sidebar): :func:`library_dir`
+    made where it is not, and its README, molbuilder's own text, written --
+    ``"created"`` where none was, ``"rewritten"`` where its text is another,
+    ``"kept"`` where it is this one.  Nothing else there is read or written:
+    the ``.psml`` files are the person's.  Returns the README's path and what
+    was done."""
+    from .persist import write_bytes
+    readme = library_dir(base=base) / "README.md"
+    text = _library_readme().encode("utf-8")
+    try:
+        current = readme.read_bytes()
+    except OSError:
+        current = None
+    if current == text:
+        return readme, "kept"
+    readme.parent.mkdir(parents=True, exist_ok=True)
+    write_bytes(readme, text)
+    return readme, "created" if current is None else "rewritten"
+
+
+# ---------------------------------------------------------------- #
 #  Discovery (read-only filesystem traversal)                       #
 # ---------------------------------------------------------------- #
 
@@ -693,6 +744,8 @@ __all__ = [
     "examples_dir",
     "ExampleWritten",
     "write_examples",
+    "library_dir",
+    "make_library",
     "list_projects",
     "list_topics",
     "list_structures",

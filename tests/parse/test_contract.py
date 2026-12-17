@@ -11,14 +11,12 @@ from molbuilder.parse.contract import contract_of
 def _prepared_deck(tmp_path, monkeypatch, **template):
     """The deck prep wrote for the road's H2, ``template``'s values the
     person's."""
-    from support.road import (described, jobset, road_tree, set_by_the_person,
-                              stage_file)
+    from support.road import (described, prep_groups, road_tree,
+                              set_by_the_person, stage_file)
     bundle = described(road_tree(tmp_path, monkeypatch), stage_strategy="")
     if template:
         set_by_the_person(bundle, template)
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1)
     return stage_file(bundle, "coarse", ".fdf")
 
 

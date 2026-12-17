@@ -67,15 +67,12 @@ def test_the_reserved_label_lives_in_the_label_store_with_every_other_label():
 
 
 def test_there_is_no_second_place_the_fact_is_kept():
-    """The whole defect in one assertion: if a second store existed, the two
-    could disagree — and the only way to be sure they cannot is for the second
-    one not to exist. Checked on the serialised form, where a second store would
-    have to surface as a second key."""
+    """If a second store existed, the two could disagree.  On the serialised
+    form the held atoms are a member of the one label store, `regions`; that
+    no member stands beside it is the members' set, pinned below
+    (`test_the_metadata_dict_has_exactly_these_members`), and on the saved
+    file, `test_the_saved_file_keeps_one_key_for_labels`."""
     meta = _labelled().metadata_to_dict()
-
-    assert "frozen_atoms" not in meta, (
-        f"a second home for the fact the label store already holds: {sorted(meta)}"
-    )
     assert meta["regions"][FROZEN_LABEL] == [1, 2]
 
 
@@ -313,26 +310,11 @@ def served(isolated_projects_root):
     pointed at it (`isolated_projects_root`), and a client -- these routes
     resolve a path against the projects tree, so a path outside it is
     refused."""
-    from molbuilder.web.app import create_app
+    from support import road
 
     xyz = isolated_projects_root / "labelled.xyz"
     StructureCodec().write(_labelled(), xyz)
-    return create_app(config={}).test_client(), str(xyz.resolve())
-
-
-def _atoms_as_loaded(client, path):
-    """The atoms the load door answers, each with the labels it carries --
-    read from the one label store the answer's structure holds (label ->
-    its atoms), as MolView reads them (`model-jobs.js`)."""
-    answer = client.post("/api/build/load", json={"path": path}).get_json()
-    assert answer.get("ok"), answer
-    structure = answer["structure"]
-    labels = [[] for _ in structure["elements"]]
-    for name, idxs in structure["metadata"]["regions"].items():
-        for i in idxs:
-            labels[i].append(name)
-    return [{"index": i, "element": el, "labels": labels[i]}
-            for i, el in enumerate(structure["elements"])]
+    return road.served(), str(xyz.resolve())
 
 
 def test_an_atom_carries_the_reserved_label_once_and_only_as_a_label(served):
@@ -363,13 +345,14 @@ def test_filtering_by_the_reserved_label_needs_no_case_of_its_own(served):
     by-label rule that finds `L-electrode` finds this with the same rule and the
     same name -- nothing synthetic injected onto the structure first."""
     client, path = served
-    # The atoms come from the load door, as they do in the browser: MolView
-    # holds the structure and hands the filter the atoms it is showing.
-    atoms = _atoms_as_loaded(client, path)
+    # The structure comes from the load door, as it does in the browser:
+    # MolView holds it and hands the filter the structure it is showing.
+    loaded = client.post("/api/build/load", json={"path": path}).get_json()
+    assert loaded.get("ok"), loaded
 
     def by_label(name):
         answer = client.post("/api/selection/eval", json={
-            "atoms": atoms,
+            "structure": loaded["structure"],
             "rule": {"op": "by_region", "name": name},
         }).get_json()
         assert answer.get("ok"), answer
@@ -397,9 +380,6 @@ def test_the_metadata_dict_has_exactly_these_members():
     assert set(written) == {"regions", "cell", "engine_offset", "offset_by",
                             "axis_kind", "vacuum", "annotations",
                             "customized", "atom_order", "order_unstated"}
-    assert "frozen_atoms" not in written, (
-        "the reserved label is a member of `regions`, not a field beside it"
-    )
     # ...AND THE ONE READER TAKES IT BACK WHOLE: read into a fresh structure
     # of the same atoms, the members written are the members it holds.
     labelled = _labelled()

@@ -24,6 +24,8 @@ from pathlib import Path
 import pytest
 
 from molbuilder.web.app import create_app
+from support.pages import signed_in
+from support.road import served
 
 CH = "/api/notify/channels"
 
@@ -31,12 +33,11 @@ CH = "/api/notify/channels"
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
-    app = create_app(config={"rate_limit": {"enabled": False}})
     # ASK THE DOOR for the path.  Taken from the monitor's own resolver, each
     # test taking `path` from this fixture also proves the page writes where
     # the reader reads.
     from molbuilder.monitor import default_notify_path
-    return app.test_client(), default_notify_path()
+    return served(), default_notify_path()
 
 
 SECRET = "s3cr3t-value-nobody-should-see"
@@ -522,7 +523,7 @@ def test_the_launch_mode_does_not_gate_the_write(tmp_path, monkeypatch):
     (cfgdir / "molbuilder.json").write_text(
         json.dumps({"launch": {"mode": "submit"}}))
     monkeypatch.chdir(tmp_path)
-    c = create_app(config={"rate_limit": {"enabled": False}}).test_client()
+    c = served()
     r = c.put(CH + "/lab", json={"url": "https://qlab/api/x", "key": SECRET})
     assert r.status_code == 200, "a scheduler on this box refused the write"
     from molbuilder.monitor import default_notify_path
@@ -1067,8 +1068,8 @@ def test_the_tab_lists_every_report_whoever_s_key_sent_it(tmp_path,
     from molbuilder.web.blueprints.notify import SCHEMA, _logger_for
     N._loggers.clear()            # rotating handlers are cached per user
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
+    # SIGN-IN ON, a section of its own: the tab asks for the signed-in email.
     app = create_app(config={
-        "rate_limit": {"enabled": False},
         "auth": auth_setup.build_auth_block(
             [auth_setup.build_asu_cas_entry("alice")])})
     c = app.test_client()
@@ -1079,8 +1080,7 @@ def test_the_tab_lists_every_report_whoever_s_key_sent_it(tmp_path,
             "sent_at": now - 10 + n, "event": "start",
             "text": "running | step 0", "state": "running", "v": SCHEMA,
             "user": user, "received_at": now}))
-    with c.session_transaction() as s:
-        s["user"] = {"email": "alice@asu.edu", "name": "alice@asu.edu"}
+    signed_in(c, "alice@asu.edu")
     r = c.get("/api/notify/reports")
     assert r.status_code == 200, r.get_data(as_text=True)[:300]
     d = r.get_json()
@@ -1146,16 +1146,9 @@ def _clean_app(monkeypatch, tmp_path, admins):
     """An app whose admin list is ``admins`` (empty: anyone signed in), a
     session's signing key supplied as the admin tests do."""
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / ".config"))
-    app = create_app(config={"rate_limit": {"enabled": False},
-                             "admin": {"emails": admins}})
+    app = create_app(config={"admin": {"emails": admins}})
     app.secret_key = "test-only-not-a-real-key"
     return app.test_client()
-
-
-def _signed_in(c, email):
-    with c.session_transaction() as s:
-        s["user"] = {"email": email}
-    return c
 
 
 def _report(run, sent_at, user="alice"):
@@ -1180,7 +1173,7 @@ def test_an_admin_removes_the_reports_older_than_the_days_given(
 
     from molbuilder.web.blueprints import notify as N
     N._loggers.clear()            # rotating handlers are cached per user
-    c = _signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
+    c = signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
     day, now = 86400, time.time()
     N._logger_for("alice").info(_report("new_alice", now - 1 * day).strip())
     alice = N.reports_path("alice")
@@ -1222,12 +1215,12 @@ def test_only_an_admin_may_clean_up(tmp_path, monkeypatch):
     N.reports_path("alice").write_text(_report("old", time.time() - 99 * 86400))
     for who in (None, "alice@asu.edu"):
         if who:
-            _signed_in(c, who)
+            signed_in(c, who)
         assert c.get("/api/notify/reports").get_json().get("can_clean") is False
         r = c.post("/api/notify/reports/clean", json={"days": 30})
         assert r.status_code == 403 and r.get_json()["error"] == NOT_AN_ADMIN
     assert c.get("/api/notify/reports").get_json()["total"] == 1
-    _signed_in(c, "boss@example.org")
+    signed_in(c, "boss@example.org")
     for bad in (-1, 1.5, "30", True, None):
         r = c.post("/api/notify/reports/clean", json={"days": bad})
         assert r.status_code == 400, (bad, r.get_json())
@@ -1244,7 +1237,7 @@ def test_a_person_whose_every_report_is_old_still_receives_the_next(
 
     from molbuilder.web.blueprints import notify as N
     N._loggers.clear()            # rotating handlers are cached per user
-    c = _signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
+    c = signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
     now = time.time()
     N._logger_for("bob").info(_report("old_bob", now - 40 * 86400,
                                       user="bob").strip())
@@ -1262,7 +1255,7 @@ def test_zero_days_removes_every_report(tmp_path, monkeypatch):
 
     from molbuilder.web.blueprints import notify as N
     N._loggers.clear()
-    c = _signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
+    c = signed_in(_clean_app(monkeypatch, tmp_path, []), "alice@asu.edu")
     now = time.time()
     N.reports_path("alice").parent.mkdir(parents=True, exist_ok=True)
     N.reports_path("alice").write_text(_report("a", now - 3600)

@@ -42,21 +42,26 @@
     }
 
     /* A layout's colours from the theme, merged under what the chart sets
-     * itself (`Object.assign` order: the chart's own keys win). */
+     * itself (`Object.assign` order: the chart's own keys win) -- its
+     * `xaxis` and `yaxis`, and every further axis it names (`yaxis2`, ...:
+     * the bench chart's stacked panels). */
     function themedLayout(layout, theme) {
         const t = theme || plotTheme();
+        const own = layout || {};
         const axis = (a) => Object.assign({
             gridcolor: t.grid, linecolor: t.axis, zerolinecolor: t.axis,
             color: t.ink,
         }, a || {});
-        return Object.assign({}, layout, {
+        const axes = { xaxis: axis(own.xaxis), yaxis: axis(own.yaxis) };
+        Object.keys(own).forEach((k) => {
+            if (/^[xy]axis[0-9]+$/.test(k)) axes[k] = axis(own[k]);
+        });
+        return Object.assign({}, own, {
             paper_bgcolor: "rgba(0,0,0,0)",
             plot_bgcolor:  "rgba(0,0,0,0)",
             font: Object.assign({ family: t.font, size: 10,
-                                  color: t.ink }, (layout || {}).font),
-            xaxis: axis((layout || {}).xaxis),
-            yaxis: axis((layout || {}).yaxis),
-        });
+                                  color: t.ink }, own.font),
+        }, axes);
     }
 
     /* AN ENERGY AXIS, for every chart of an energy: its ticks as plain

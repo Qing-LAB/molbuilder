@@ -12,8 +12,8 @@
     flex-direction:    column;
     height:            100%;
     min-height:        60vh;
-    background:        var(--ps-bg, #181818);
-    color:             var(--ps-fg, #dddddd);
+    background:        var(--ps-bg);
+    color:             var(--ps-fg);
     font:              0.9rem var(--font-sans);
 }
 
@@ -22,28 +22,28 @@
     align-items:       center;
     gap: var(--space-sm);
     padding: var(--space-sm) var(--space-sm2);
-    border-bottom:     1px solid var(--ps-border, #2a2a2a);
-    background:        var(--ps-bg-tile, #1c1c1c);
+    border-bottom:     1px solid var(--ps-border);
+    background:        var(--ps-bg-tile);
     flex-shrink:       0;
 }
 
 .md-toolbar-title {
     font-weight: var(--weight-semibold);
     font-size: var(--text-sm);
-    color:             var(--ps-fg, #dddddd);
+    color:             var(--ps-fg);
 }
 
 .md-toolbar-spacer { flex: 1; }
 
 .md-dirty-flag {
-    color:             var(--ps-ck-restore-fg, #e0a868);
+    color:             var(--ps-ck-restore-fg);
     font-size: var(--text-xs);
     font-style:        italic;
 }
 
 .md-save-btn {
-    background:        var(--ps-accent, #4f7ab8);
-    color:             var(--ps-selected-fg, #fff);
+    background:        var(--ps-accent);
+    color:             var(--ps-selected-fg);
     border:            none;
     padding: var(--space-xs) var(--space-sm2);
     border-radius: var(--radius-sm);
@@ -51,8 +51,8 @@
     cursor:            pointer;
 }
 .md-save-btn:disabled {
-    background:        var(--ps-bg-tile, #1c1c1c);
-    color:             var(--ps-fg-muted, #999999);
+    background:        var(--ps-bg-tile);
+    color:             var(--ps-fg-muted);
     cursor:            not-allowed;
 }
 .md-save-btn:not(:disabled):hover {
@@ -75,7 +75,7 @@
 }
 
 .md-edit-pane {
-    border-right:      1px solid var(--ps-border, #2a2a2a);
+    border-right:      1px solid var(--ps-border);
 }
 
 /* CodeMirror sits inside the edit pane.  Match the surrounding font
@@ -84,8 +84,8 @@
     height:            100%;
     font-size: var(--text-sm);
     line-height:       1.4;
-    background:        var(--ps-bg, #181818);
-    color:             var(--ps-fg, #dddddd);
+    background:        var(--ps-bg);
+    color:             var(--ps-fg);
 }
 
 /* Rendered Markdown styling — minimal, readable, matches the dark
@@ -101,25 +101,25 @@
 .md-render-pane h4 {
     margin-top: 1.4em;
     margin-bottom: 0.5em;
-    color:             var(--ps-fg, #dddddd);
+    color:             var(--ps-fg);
 }
-.md-render-pane h1 { font-size: 1.5rem; border-bottom: 1px solid var(--ps-border, #2a2a2a); padding-bottom: 0.3rem; }
+.md-render-pane h1 { font-size: 1.5rem; border-bottom: 1px solid var(--ps-border); padding-bottom: 0.3rem; }
 .md-render-pane h2 { font-size: 1.25rem; }
 .md-render-pane h3 { font-size: 1.05rem; }
 
 .md-render-pane p { margin: 0.8em 0; }
 
 .md-render-pane code {
-    background:        var(--ps-bg-tile, #1c1c1c);
-    color:             var(--ps-ck-dirty-fg, #e0c898);
+    background:        var(--ps-bg-tile);
+    color:             var(--ps-ck-dirty-fg);
     padding: 0.1em 0.3em;
     border-radius: var(--radius-sm);
     font-family:       var(--font-mono);
     font-size: 0.85em;
 }
 .md-render-pane pre {
-    background:        var(--ps-bg-tile, #1c1c1c);
-    border:            1px solid var(--ps-border, #2a2a2a);
+    background:        var(--ps-bg-tile);
+    border:            1px solid var(--ps-border);
     border-radius: var(--radius-sm);
     padding: var(--space-sm2);
     overflow-x:        auto;
@@ -127,7 +127,7 @@
 .md-render-pane pre code {
     background:        transparent;
     padding: 0;
-    color:             var(--ps-fg, #dddddd);
+    color:             var(--ps-fg);
 }
 
 .md-render-pane table {
@@ -137,23 +137,23 @@
 }
 .md-render-pane th,
 .md-render-pane td {
-    border:            1px solid var(--ps-border, #2a2a2a);
+    border:            1px solid var(--ps-border);
     padding: var(--space-sm) var(--space-sm);
     text-align:        left;
 }
 .md-render-pane th {
-    background:        var(--ps-bg-tile, #1c1c1c);
+    background:        var(--ps-bg-tile);
 }
 
 .md-render-pane blockquote {
-    border-left:       4px solid var(--ps-accent, #4f7ab8);
+    border-left:       4px solid var(--ps-accent);
     margin: 0.8em 0;
     padding-left: 0.8em;
-    color:             var(--ps-fg-muted, #999999);
+    color:             var(--ps-fg-muted);
 }
 
 .md-render-pane a {
-    color:             var(--ps-accent, #4f7ab8);
+    color:             var(--ps-accent);
 }
 
 .md-render-pane ul,
@@ -165,7 +165,7 @@
 
 .md-render-pane hr {
     border:            none;
-    border-top:        1px solid var(--ps-border, #2a2a2a);
+    border-top:        1px solid var(--ps-border);
     margin: 1.5em 0;
 }
 
@@ -173,8 +173,8 @@
  * tones page-shell's (`ui-contract.md` § 5). */
 .md-status {
     padding: var(--space-sm) var(--space-sm2);
-    border-top:        1px solid var(--ps-border, #2a2a2a);
-    background:        var(--ps-bg-tile, #1c1c1c);
+    border-top:        1px solid var(--ps-border);
+    background:        var(--ps-bg-tile);
     margin: 0;
     flex-shrink:       0;
 }
@@ -187,5 +187,5 @@
         flex:        none;
         height:      40vh;
     }
-    .md-edit-pane { border-right: none; border-bottom: 1px solid var(--ps-border, #2a2a2a); }
+    .md-edit-pane { border-right: none; border-bottom: 1px solid var(--ps-border); }
 }

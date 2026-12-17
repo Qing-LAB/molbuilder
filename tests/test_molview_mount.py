@@ -12,7 +12,7 @@ The rows of ``docs/web/molview.md`` § 13.3 guarded here:
     § 5.6  a viewer is owned
 
 Level 2 of § 13.2: boundary behaviour, the real mount.  THE SERVER IS THE
-APP'S OWN (`_node_esm.served`, `molview.md` § 13.1): each structure a pair on
+APP'S OWN (`support.node_esm.served`, `molview.md` § 13.1): each structure a pair on
 disk, written as the road writes one (`support.road`), opened by path through
 `/api/build/load` -- its labels, the kinds' labels and its notices the
 route's own answer; the workspace a viewer is handed is the real one
@@ -23,8 +23,8 @@ TWO STAND-INS STAY, each for what node cannot run (`process/testing.md` § 3b):
 
   * the drawing library (`support/molview_3dmol_standin.js`): 3Dmol needs
     WebGL.  It records what it is told, so a test counts the work a change
-    cost.  Its record is the wire's too (`__calls`): a drawing call carries
-    a ``name``, a request a ``url``.
+    cost -- in a record of its own (`__drawn`), apart from the wire's
+    (`__calls`).
   * a DOM (`support/molview_dom_standin.js`): node has none, and mount builds
     the card in one.  It does no layout -- what a viewer LOOKS like is § 13.2's
     third level, in a real page, and nothing here pretends to check it.
@@ -37,19 +37,38 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from molbuilder.kind_table import labels as kind_labels
+from molbuilder.structure import (_HELD_LABELS, FROZEN_FOR_SPECTRUM_LABEL,
+                                  FROZEN_LABEL)
 from support import molview_page
 from support.road import CO2, H2, WATER, saved_by_name
+from support.node_esm import LIB
 
-REPO = Path(__file__).resolve().parents[1]
-MODULE_DIR = REPO / "molbuilder" / "web" / "static" / "lib" / "molview"
+MODULE_DIR = LIB / "molview"
 INDEX = MODULE_DIR / "index.js"
 SUPPORT = Path(__file__).parent / "support"
 
-#: THE TWO STAND-INS, for what node cannot run (the module's docstring).
-#: ORDER MATTERS: both offer a host element, and the DOM one must win -- mount
-#: builds real elements inside it, which the drawing's minimal host cannot do.
+#: THE TWO STAND-INS, for what node cannot run (the module's docstring); a
+#: viewer is mounted in the DOM one's host (`__makeHost`).
 STAND_INS = ((SUPPORT / "molview_3dmol_standin.js").read_text()
              + (SUPPORT / "molview_dom_standin.js").read_text())
+
+#: THE NAMES OFFERED BEFORE ANYONE HAS USED THEM, in their order
+#: (`web/molview.md` § 6.6), each read from its owner: the labels a kind reads
+#: (the kind table's), MolView's own `interface`, then the held labels (the
+#: structure model's).
+KIND_LABELS = [name for name, _ in kind_labels()]
+OFFERED = KIND_LABELS + ["interface", FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL]
+
+
+def _reference(metal: str) -> str:
+    """The readout's reference line for ``metal`` and its anchor, read from
+    the package's measured table through its one reader
+    (`modify.contact_distances`, § 11.6)."""
+    from molbuilder.modify import contact_distances
+    anchor, d = next((a, d) for m, a, d in contact_distances() if m == metal)
+    return f"{metal}–{anchor} reference: {d:.2f} Å"
+
 
 #: A gold atom with a thiol sulfur on it and the carbon beyond -- the
 #: metal-anchor pair § 11.6's reference table holds, beside a pair it does
@@ -143,6 +162,31 @@ async function mounted(opts) {
     const viewer = await mount(host, ws,
         Object.assign({ owner: "test" }, (opts && opts.mount) || {}));
     return { host, viewer };
+}
+
+/* THE PANEL, DRIVEN AS A PERSON DRIVES IT -- the selection's writes a tab
+ * cannot reach through the handle (§ 9.2a): the editor chosen by its label,
+ * a name assigned to what is selected, the bulk buttons, a filter row added.
+ * Atoms are picked through `pickAtom`, the one door a click goes through. */
+const cardOf = (host) => host.querySelector(".molviewer-card");
+function chooseEditor(host, label) {                  // "Atom list" | "Filter"
+    const radio = cardOf(host).querySelectorAll(".molviewer-selection-mode-option")
+        .find((o) => o.children[1].textContent === label).children[0];
+    radio.dispatch("change", { target: radio });
+}
+function assign(host, name) {
+    const chooser = cardOf(host).querySelector(".molviewer-selection-assign-select");
+    chooser.value = name;
+    chooser.dispatch("change", { target: chooser });
+    cardOf(host).querySelectorAll(".molviewer-selection-assign-btn")[0].click();
+}
+function press(host, text) {                          // "Clear" | "Invert" | "All"
+    cardOf(host).querySelectorAll(text === "Clear"
+            ? ".molviewer-selection-clear-btn" : ".molviewer-selection-add-btn")
+        .find((b) => b.textContent === text).click();
+}
+function addFilterRow(host) {
+    cardOf(host).querySelector(".molviewer-selection-add-filter-row").click();
 }
 """
 
@@ -483,11 +527,11 @@ def test_a_movie_saves_the_frame_it_stops_on_and_none_it_passes(app_at, pairs):
         // THE LANE'S OWN FILE, named by the workspace itself: the id its
         // draft is read under (`<owner>:ui`, § 11.2b).
         await ws.readDraft("test:ui");
-        const laneId = __calls.filter((c) => c.url
-            && c.url.endsWith("/api/workspace-storage/read"))
+        const laneId = __calls.filter((c) =>
+            c.url.endsWith("/api/workspace-storage/read"))
             .at(-1).body.workspace_id;
-        const lane = () => __calls.filter((c) => c.url
-            && c.url.endsWith("/api/workspace-storage/write")
+        const lane = () => __calls.filter((c) =>
+            c.url.endsWith("/api/workspace-storage/write")
             && c.body.workspace_id === laneId).map((c) => c.body.data.frame);
         const before = lane().length;
 
@@ -627,28 +671,28 @@ def test_a_switch_and_a_selection_reach_the_drawing(app_at, pairs):
         // held and not drawn -- "the rebuild reads the switches when it runs"
         // (§ 10.9). Exercising switches before then tests the window, not the
         // wiring this test is about.
-        await waitForDrawing(() => globalThis.__callNames().includes("addModelsAsFrames"),
+        await waitForDrawing(() => globalThis.__drawnNames().includes("addModelsAsFrames"),
                     "the load's rebuild to finish");
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.selection.setSwitch("showIndex", true);
-        const labelled = globalThis.__countCalls("addLabel");
+        const labelled = globalThis.__countDrawn("addLabel");
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.pickAtom(1);
-        const highlighted = globalThis.__countCalls("addSphere");
+        const highlighted = globalThis.__countDrawn("addSphere");
 
         // Isolate changes WHICH atoms are drawn, so the movie is reloaded and
         // carries only the selected one (§ 10.5's rebuild).
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.selection.setSwitch("isolate", true);
         await new Promise((r) => setTimeout(r, 0));
-        const reloads = globalThis.__countCalls("addModelsAsFrames");
-        const drawn = globalThis.__lastCall("setStyle") ? true : false;
+        const reloads = globalThis.__countDrawn("addModelsAsFrames");
+        const drawn = globalThis.__lastDrawn("setStyle") ? true : false;
 
         console.log(JSON.stringify({
             labelled, highlighted, reloads, drawn,
-            frames: globalThis.__lastCall("addModelsAsFrames") ? 1 : 0,
+            frames: globalThis.__lastDrawn("addModelsAsFrames") ? 1 : 0,
         }));
         """
     )
@@ -710,9 +754,9 @@ def test_the_switches_are_a_rail_of_buttons_outside_the_window(app_at, pairs):
         // The load's rebuild runs in its own turn and a press cannot reach
         // the window until its cover is down (§ 10.9), so the turn is given.
         await new Promise((r) => setTimeout(r, 0));
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         buttons[0].click();                       // Reset view
-        const refit = globalThis.__countCalls("zoomTo");
+        const refit = globalThis.__countDrawn("zoomTo");
 
         console.log(JSON.stringify({ shape, afterPress, litFromStore, refit,
                                     measuringAfterPress, measureLitFromStore,
@@ -883,38 +927,38 @@ def test_each_write_costs_what_the_cost_table_says_it_costs(app_at, pairs):
     """
     out = _run(app_at, pairs,
         """
-        const { viewer } = await mounted();
+        const { host, viewer } = await mounted();
         await opened(viewer.data, "H2");
         viewer.data.reloadFrames([[[0,0,0],[1,0,0]], [[0,1,0],[1,1,0]]]);
         await new Promise((r) => setTimeout(r, 0));
 
-        const reloads = () => globalThis.__countCalls("addModelsAsFrames");
+        const reloads = () => globalThis.__countDrawn("addModelsAsFrames");
         const counted = {};
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.addFrames([[[0,2,0],[1,2,0]]]);
         await new Promise((r) => setTimeout(r, 0));
         counted.append = reloads();
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.pickAtom(0);
-        viewer.data.selection.writeLabel("L-electrode");
+        assign(host, "L-electrode");
         await new Promise((r) => setTimeout(r, 0));
         counted.tag = reloads();
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.setForces([[[0,0,1],[0,0,1]], [[0,0,1],[0,0,1]],
                                [[0,0,1],[0,0,1]]]);
         await new Promise((r) => setTimeout(r, 0));
         counted.forces = reloads();
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.setCurrentFrame(1);
         await new Promise((r) => setTimeout(r, 0));
         counted.seek = reloads();
 
         // And the one that IS a rebuild, so the counter is not simply dead.
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.reloadFrames([[[9,0,0],[9,1,0]]]);
         await new Promise((r) => setTimeout(r, 0));
         counted.load = reloads();
@@ -966,7 +1010,7 @@ def test_the_readout_measures_from_the_truth_in_pick_order(app_at, pairs):
             .map((n) => n.textContent);
 
         // Off, it says nothing at all — even with atoms selected.
-        viewer.data.selection.add([0, 1, 2]);
+        for (const i of [0, 1, 2]) viewer.data.pickAtom(i);
         const whileOff = readout.hidden;
 
         viewer.data.measurement.setActive(true);
@@ -995,7 +1039,7 @@ def test_the_readout_measures_from_the_truth_in_pick_order(app_at, pairs):
 
         // A BULK SELECTION CANNOT REACH THE TRACK, so the no-trail case the
         // geometric guess existed for cannot arise.
-        viewer.data.selection.all(3);
+        press(host, "All");
         const afterBulk = result();
         const trackAfterBulk = viewer.data.measurement.getState().picks;
 
@@ -1121,11 +1165,11 @@ def test_a_known_pair_shows_its_literature_distance(app_at, pairs):
         console.log(JSON.stringify({ known, reversed, farApart, unknown, single }));
         """
     )
-    assert out["known"] == ["Au–S reference: 2.40 Å"], out["known"]
-    assert out["reversed"] == ["Au–S reference: 2.40 Å"], (
+    assert out["known"] == [_reference("Au")], out["known"]
+    assert out["reversed"] == [_reference("Au")], (
         "the pair must be unordered -- the click order is not chemistry: "
         f"{out['reversed']}")
-    assert out["farApart"] == ["Au–S reference: 2.40 Å"], (
+    assert out["farApart"] == [_reference("Au")], (
         "the reference vanished at 7.5 Å.  Silence would then mean both "
         f"'unknown pair' and 'far off', and the second is the useful one: "
         f"{out['farApart']}")
@@ -1222,7 +1266,7 @@ def test_the_structure_leaves_through_the_door_and_its_facts_go_with_it(
 
         // A label, so there is something for the export to lose.
         viewer.data.pickAtom(0);
-        viewer.data.selection.writeLabel("L-electrode");
+        assign(host, "L-electrode");
 
         const card = host.querySelector(".molviewer-card");
         const sections = card.querySelectorAll(".molviewer-export-section");
@@ -1417,7 +1461,8 @@ def test_switching_editors_redraws_the_panel_and_moves_no_selection(app_at, pair
         """
         const { host, viewer } = await mounted();
         await opened(viewer.data, "H2");
-        viewer.data.selection.add([0, 1]);
+        viewer.data.pickAtom(0);
+        viewer.data.pickAtom(1);
 
         const card = host.querySelector(".molviewer-card");
         const clickBody = card.querySelector(".molviewer-selection-click-section");
@@ -1425,7 +1470,7 @@ def test_switching_editors_redraws_the_panel_and_moves_no_selection(app_at, pair
 
         const inClick = { click: clickBody.hidden, filter: filterBody.hidden,
                           selection: viewer.data.selection.get() };
-        viewer.data.selection.setEditor("filter");
+        chooseEditor(host, "Filter");
         const inFilter = { click: clickBody.hidden, filter: filterBody.hidden,
                            selection: viewer.data.selection.get() };
         console.log(JSON.stringify({ inClick, inFilter }));
@@ -1581,7 +1626,7 @@ def test_an_atom_row_ticks_shows_its_labels_and_lets_one_be_taken_off(app_at, pa
         const afterTick = viewer.data.selection.get();
 
         // Set from elsewhere: the box follows the store (§ 8.4).
-        viewer.data.selection.clear();
+        press(host, "Clear");
         const afterClear = rows()[0].querySelectorAll(".molviewer-atoms-column-check input")[0].checked;
 
         // THE ×, on an atom nothing has selected — and on the RESERVED label,
@@ -1754,7 +1799,8 @@ def test_the_names_molview_offers_each_read_differently_and_frozen_stands_out(ap
 
     THE FOUR A KIND READS COME WITH THE STRUCTURE (decided 6, 2.65.0), never
     handed in at mount -- five pages would each have had to repeat them (the
-    user, 2026-08-03) -- and MolView keeps its own three.
+    user, 2026-08-03) -- and so do the held labels, each with what it does,
+    from the structure model; MolView keeps its own `interface`.
     """
     out = _run(app_at, pairs,
         """
@@ -1769,15 +1815,15 @@ def test_the_names_molview_offers_each_read_differently_and_frozen_stands_out(ap
         """
     )
     chip = {c["name"]: c for c in out["chips"]}
-    assert set(chip) == {"frozen_atoms", "L-electrode", "bridge", "my-notes",
-                         "frozen_for_spectrum"}, (
+    assert set(chip) == {FROZEN_LABEL, "L-electrode", "bridge", "my-notes",
+                         FROZEN_FOR_SPECTRUM_LABEL}, (
         "every label the atom carries must show, offered by MolView or not"
     )
     assert "molviewer-label-region" in chip["my-notes"]["classes"], (
         "a name the user invented must read as an ordinary label"
     )
-    for name in ("L-electrode", "bridge", "frozen_atoms",
-                 "frozen_for_spectrum"):
+    for name in ("L-electrode", "bridge", FROZEN_LABEL,
+                 FROZEN_FOR_SPECTRUM_LABEL):
         assert "molviewer-label-region" not in chip[name]["classes"], (
             f"{name} is one of the names MolView offers and reads as an "
             f"ordinary label — which is what it looked like when nobody handed "
@@ -1787,11 +1833,12 @@ def test_the_names_molview_offers_each_read_differently_and_frozen_stands_out(ap
         "two of the offered names look identical, so the colour says only that "
         "they came from the list — the point is telling them apart"
     )
-    assert "molviewer-label-frozen" in chip["frozen_atoms"]["classes"], (
-        "frozen_atoms is the one the calculation acts on and must not look like "
-        f"the conveniences beside it: {chip['frozen_atoms']['classes']}"
+    frozen, for_spectrum = chip[FROZEN_LABEL], chip[FROZEN_FOR_SPECTRUM_LABEL]
+    assert "molviewer-label-frozen" in frozen["classes"], (
+        f"{FROZEN_LABEL} is the one the calculation acts on and must not look "
+        f"like the conveniences beside it: {frozen['classes']}"
     )
-    assert "held still" in (chip["frozen_atoms"]["title"] or ""), (
+    assert _HELD_LABELS[FROZEN_LABEL] in (frozen["title"] or ""), (
         "the chip must say what the name does, so a user can find out without "
         "leaving the panel"
     )
@@ -1799,18 +1846,15 @@ def test_the_names_molview_offers_each_read_differently_and_frozen_stands_out(ap
     # different calculations' atoms (`web/molview.md` § 6.6; the user,
     # 2026-12-10: "make sure UI support for the additional reserved label is
     # built too").
-    assert "molviewer-label-frozen-spectrum" in \
-        chip["frozen_for_spectrum"]["classes"], chip["frozen_for_spectrum"]
-    assert chip["frozen_for_spectrum"]["classes"] != \
-        chip["frozen_atoms"]["classes"], chip
-    assert "a vibration alone" in (chip["frozen_for_spectrum"]["title"] or ""), \
-        chip["frozen_for_spectrum"]
+    assert "molviewer-label-frozen-spectrum" in for_spectrum["classes"], \
+        for_spectrum
+    assert for_spectrum["classes"] != frozen["classes"], chip
+    assert _HELD_LABELS[FROZEN_FOR_SPECTRUM_LABEL] in (
+        for_spectrum["title"] or ""), for_spectrum
 
 
-@pytest.mark.parametrize("held, does", [
-    ("frozen_atoms", "held still"),
-    ("frozen_for_spectrum", "held still by a vibration alone"),
-])
+@pytest.mark.parametrize("held, does", list(_HELD_LABELS.items()),
+                         ids=list(_HELD_LABELS))
 def test_typing_a_reserved_name_says_what_it_does(app_at, pairs, held, does):
     """`web/molview.md`, *Typing a reserved name is allowed, and the viewer
     says so*: nothing refuses it, but the moment what is typed matches a
@@ -1853,8 +1897,9 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
     anything downstream is concerned.
 
     TWO SOURCES, ONE LIST. The offered names -- the labels a calculation kind
-    reads, served with the structure, then MolView's own three
-    (`web/molview.md` § 6.6) -- come before anyone has used them, because nearly every device
+    reads, served with the structure, then MolView's own `interface`, then the
+    held labels, served too (`web/molview.md` § 6.6) -- come before anyone has
+    used them, because nearly every device
     structure needs them and typing `L-electrode` by hand is where
     `L-Electrode` comes from. Everything the
     structure itself carries is offered beside them, read from `getRegions` and
@@ -1878,7 +1923,7 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
         const boxHiddenForExisting = box.hidden;
 
         // Applying uses the CHOSEN name, with nothing typed anywhere.
-        viewer.data.selection.adopt([1]);
+        viewer.data.pickAtom(1);
         card.querySelectorAll(".molviewer-selection-assign-btn")[0].click();
         const afterAssign = viewer.data.getRegions();
 
@@ -1887,7 +1932,8 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
         chooser.dispatch("change", { target: chooser });
         const boxShownForNew = !box.hidden;
         box.value = "interface";
-        viewer.data.selection.adopt([0]);
+        press(host, "Clear");
+        viewer.data.pickAtom(0);
         card.querySelectorAll(".molviewer-selection-assign-btn")[0].click();
 
         console.log(JSON.stringify({
@@ -1898,11 +1944,9 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
         }));
         """
     )
-    assert out["offered"][:7] == ["L-electrode", "R-electrode", "bridge",
-                                  "buffer", "interface",
-                                  "frozen_atoms", "frozen_for_spectrum"], (
+    assert out["offered"][:len(OFFERED)] == OFFERED, (
         "the kind's four come first, as the kind table lists them, then "
-        f"MolView's own three (web/molview.md): {out['offered']}"
+        f"MolView's own, then the held labels (web/molview.md): {out['offered']}"
     )
     assert out["offered"][-1] == "", (
         f"the last entry is the way to name a new label: {out['offered']}"
@@ -1914,8 +1958,8 @@ def test_the_labels_in_play_are_offered_so_none_has_to_be_retyped(app_at, pairs)
         "the reserved label is offered like any other, and only once — it is an "
         f"ordinary label (§ 6.6): {out['offered']}"
     )
-    assert len(out["offered"]) == 8, (
-        f"seven predefined + nothing else carried + a way to name a new one: {out['offered']}"
+    assert len(out["offered"]) == len(OFFERED) + 1, (
+        f"the offered names + nothing else carried + a way to name a new one: {out['offered']}"
     )
     assert out["boxHiddenForExisting"] is True, (
         "the typing box is in the way once an existing label is chosen"
@@ -1954,8 +1998,8 @@ def test_typing_in_a_filter_row_does_not_replace_the_control_being_typed_in(app_
         """
         const { host, viewer } = await mounted();
         await opened(viewer.data, "H2");
-        viewer.data.selection.setEditor("filter");
-        viewer.data.selection.addFilter();
+        chooseEditor(host, "Filter");
+        addFilterRow(host);
         const card = host.querySelector(".molviewer-card");
 
         const typedInto = card.querySelector(".molviewer-filter-text");
@@ -1982,7 +2026,7 @@ def test_typing_in_a_filter_row_does_not_replace_the_control_being_typed_in(app_
             card.querySelector(".molviewer-filter-text") === typedInto;
 
         // But ADDING a row is a change to the SET, so the rows are rebuilt.
-        viewer.data.selection.addFilter();
+        addFilterRow(host);
         const rowsNow = card.querySelectorAll(".molviewer-filter-row").length;
 
         console.log(JSON.stringify({
@@ -2024,7 +2068,7 @@ def test_by_label_offers_the_defined_names_and_nothing_else(app_at, pairs):
         """
         const { host, viewer } = await mounted();
         await opened(viewer.data, "H2, a label of its own");
-        viewer.data.selection.setEditor("filter");
+        chooseEditor(host, "Filter");
         const card = host.querySelector(".molviewer-card");
         card.querySelector(".molviewer-selection-add-filter-row").click();
 
@@ -2092,11 +2136,9 @@ def test_by_label_offers_the_defined_names_and_nothing_else(app_at, pairs):
         f"the leftover atom range was offered as though somebody had defined a "
         f"label called it: {out['offered']}"
     )
-    assert out["offered"][1:8] == ["L-electrode", "R-electrode", "bridge",
-                                   "buffer", "interface",
-                                   "frozen_atoms", "frozen_for_spectrum"], (
-        f"the seven names offered come first -- the kind's, then MolView's own: "
-        f"{out['offered']}"
+    assert out["offered"][1:1 + len(OFFERED)] == OFFERED, (
+        f"the names offered come first -- the kind's, then MolView's own, then "
+        f"the held labels: {out['offered']}"
     )
     assert "custom-tag" in out["offered"], (
         "a label the structure carries must be offered beside the predefined "
@@ -2115,7 +2157,7 @@ def test_a_filter_row_is_added_typed_and_removed_from_the_panel(app_at, pairs):
         """
         const { host, viewer } = await mounted();
         await opened(viewer.data, "H2");
-        viewer.data.selection.setEditor("filter");
+        chooseEditor(host, "Filter");
         const card = host.querySelector(".molviewer-card");
 
         const empty = card.querySelector(".molviewer-filter-empty") !== null;
@@ -2491,22 +2533,22 @@ def test_loading_a_structure_reaches_the_drawing(app_at, pairs):
     """
     out = _run(app_at, pairs,
         """
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         const { viewer } = await mounted();
         await opened(viewer.data, "H2");
-        await waitForDrawing(() => globalThis.__callNames().includes("addModelsAsFrames"),
+        await waitForDrawing(() => globalThis.__drawnNames().includes("addModelsAsFrames"),
                     "addModelsAsFrames after a load");
-        const afterLoad = globalThis.__callNames().slice();
+        const afterLoad = globalThis.__drawnNames().slice();
 
         viewer.data.reloadFrames([[[0,0,0],[1,0,0]], [[5,0,0],[6,0,0]]]);
         viewer.data.setCurrentFrame(1);
 
         console.log(JSON.stringify({
             drewOnLoad: afterLoad.includes("addModelsAsFrames"),
-            swapped: globalThis.__countCalls("setFrame") > 0,
-            painted: globalThis.__countCalls("render") > 0,
-            styled: globalThis.__countCalls("setStyle") > 0,
-            fitted: globalThis.__countCalls("zoomTo") > 0,
+            swapped: globalThis.__countDrawn("setFrame") > 0,
+            painted: globalThis.__countDrawn("render") > 0,
+            styled: globalThis.__countDrawn("setStyle") > 0,
+            fitted: globalThis.__countDrawn("zoomTo") > 0,
         }));
         """
     )
@@ -2530,14 +2572,17 @@ def test_the_handle_hands_out_surfaces_not_the_stores(app_at, pairs):
     """User, 2026-08-31: *"why would you expose all internal when there is no
     need for outside user to have them?"*
 
-    `mount` returns `data`, and a tab is not the module.  The one door left out
-    of each store is the one with a ROUTER: a pick is written by `pickAtom`,
-    which decides measuring-vs-selecting, so `toggle` must not be reachable
-    beside it.
+    `mount` returns `data`, and a tab is not the module.  "Reads are open, and
+    the only writes that leave are the ones a consumer was found to need"
+    (§ 9.2a): the selection's reads and one write, a switch -- picking,
+    filtering and labelling are the panel's.  And a door with a ROUTER never
+    leaves: a pick is written by `pickAtom`, which decides
+    measuring-vs-selecting, so `toggle` must not be reachable beside it.
     """
     out = _run(app_at, pairs, """
         const { viewer } = await mounted();
         console.log(JSON.stringify({
+            select:     Object.keys(viewer.data.selection).sort(),
             selToggle:  typeof viewer.data.selection.toggle,
             measToggle: typeof viewer.data.measurement.toggle,
             measAdopt:  typeof viewer.data.measurement.adopt,
@@ -2552,6 +2597,10 @@ def test_the_handle_hands_out_surfaces_not_the_stores(app_at, pairs):
             hasPick:    typeof viewer.data.pickAtom,
         }));
     """)
+    assert out["select"] == ["get", "getState", "setSwitch", "subscribe"], (
+        "the selection hands a tab a write no consumer needs -- the panel's "
+        f"picking, filtering and labelling (§ 9.2a): {out['select']}"
+    )
     assert out["selToggle"] == "undefined", (
         "`selection.toggle` is reachable from a tab — a caller can write a pick "
         "without `pickAtom`, so the measuring-vs-selecting rule never runs"
@@ -2581,23 +2630,23 @@ def test_a_pick_reaches_the_drawing_as_a_mark_then_an_arrow(app_at, pairs):
     out = _run(app_at, pairs, """
         const { viewer } = await mounted();
         await opened(viewer.data, "H2");
-        await waitForDrawing(() => globalThis.__lastCall("addModelsAsFrames"),
+        await waitForDrawing(() => globalThis.__lastDrawn("addModelsAsFrames"),
                              "the structure never reached the window");
         const frame = viewer.data.getFrameAllAtoms(viewer.data.currentFrame());
         viewer.data.measurement.setActive(true);
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.pickAtom(1);
-        const one = { arrows: globalThis.__countCalls("addArrow"),
-                      marks:  globalThis.__countCalls("addSphere") };
+        const one = { arrows: globalThis.__countDrawn("addArrow"),
+                      marks:  globalThis.__countDrawn("addSphere") };
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.pickAtom(0);
-        const arrow = globalThis.__lastCall("addArrow");
+        const arrow = globalThis.__lastDrawn("addArrow");
         const at = (p) => p ? [p.x, p.y, p.z] : null;
         console.log(JSON.stringify({
             one,
-            twoArrows: globalThis.__countCalls("addArrow"),
+            twoArrows: globalThis.__countDrawn("addArrow"),
             start: arrow ? at(arrow.args[0].start) : null,
             end:   arrow ? at(arrow.args[0].end)   : null,
             atom1: frame[1], atom0: frame[0],
@@ -2629,22 +2678,23 @@ def test_a_pick_that_is_not_drawn_breaks_the_chain(app_at, pairs):
     out = _run(app_at, pairs, """
         const { viewer } = await mounted();
         await opened(viewer.data, "water");
-        await waitForDrawing(() => globalThis.__lastCall("addModelsAsFrames"),
+        await waitForDrawing(() => globalThis.__lastDrawn("addModelsAsFrames"),
                              "the structure never reached the window");
-        viewer.data.selection.add([0, 2]);
-        globalThis.__resetCalls();
+        viewer.data.pickAtom(0);
+        viewer.data.pickAtom(2);
+        globalThis.__resetDrawn();
         viewer.data.selection.setSwitch("isolate", true);
-        await waitForDrawing(() => globalThis.__lastCall("addModelsAsFrames"),
+        await waitForDrawing(() => globalThis.__lastDrawn("addModelsAsFrames"),
                              "isolating never redrew the window");
         viewer.data.measurement.setActive(true);
         viewer.data.pickAtom(0);
         viewer.data.pickAtom(1);
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         viewer.data.pickAtom(2);
         console.log(JSON.stringify({
             picks:  viewer.data.measurement.getState().picks,
-            arrows: globalThis.__countCalls("addArrow"),
-            marks:  globalThis.__countCalls("addSphere"),
+            arrows: globalThis.__countDrawn("addArrow"),
+            marks:  globalThis.__countDrawn("addSphere"),
         }));
     """)
     assert out["picks"] == [0, 1, 2], f"the picks did not land: {out['picks']}"
@@ -2659,8 +2709,8 @@ def test_a_pick_that_is_not_drawn_breaks_the_chain(app_at, pairs):
 #: offered list when the kind's labels arrive with the structure -- and a
 #: pick is kept (`web/molview.md`, *Where a label can be chosen*).
 CHOOSER_ROWS = [
-    (None, "L-electrode"),
-    ("frozen_atoms", "frozen_atoms"),
+    (None, KIND_LABELS[0]),
+    ("interface", "interface"),
 ]
 
 
@@ -2678,7 +2728,7 @@ def test_both_choosers_follow_the_labels_a_structure_arrives_with(
     out = _run(app_at, pairs,
         """
         const { host, viewer } = await mounted();
-        viewer.data.selection.setEditor("filter");
+        chooseEditor(host, "Filter");
         const card = host.querySelector(".molviewer-card");
         const chooser = card.querySelector(".molviewer-selection-assign-select");
         const picked = PICKED;
@@ -2700,9 +2750,9 @@ def test_both_choosers_follow_the_labels_a_structure_arrives_with(
         }));
         """, PICKED=picked
     )
-    assert out["before"] == ["interface", "frozen_atoms",
-                             "frozen_for_spectrum"], out
+    # Before a structure, MolView's own alone: the kind's labels and the held
+    # ones come with the structure (§ 6.6).
+    assert out["before"] == ["interface"], out
     assert out["after"] == out["assignOffered"], out
-    assert out["after"][:4] == ["L-electrode", "R-electrode", "bridge",
-                                "buffer"], out
+    assert out["after"][:len(KIND_LABELS)] == KIND_LABELS, out
     assert out["shown"] == shown, out

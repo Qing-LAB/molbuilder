@@ -1526,7 +1526,7 @@ repeated.
    *Test:* the SIESTA run script is held by the road — the catalogue rows
    (`tests/data/the_catalogue.toml`) launch it and need the run's files where
    launch ran it; the PySCF run script prep writes holds no `cd`
-   (`tests/test_warm_file_inventory.py`).
+   (`tests/test_a_run_script_never_changes_directory.py`).
 6b. **Every directory made below the calculation root carries a
    `calcdir.json`, and the root carries `task.json`** (§ 1.4a) — stamped by the
    one opener (§ 1.6.2), its siblings (`naming.open_container`,

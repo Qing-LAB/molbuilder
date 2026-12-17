@@ -1115,6 +1115,17 @@ def _render_sections(spec: "DeckSpec", cfg, *, verbose: bool = True,
         other_kind: List[str] = []
         for name in section.items:
             param = parameter(name, spec.engine, config=cfg)
+            # A SECTION IS A RUN OF CATALOGUE ITEMS (`script-preparation.md`
+            # § 4.2): a name the catalogue does not declare for this engine
+            # is the layout's own mistake, never a keyword declined -- handed
+            # to `line`, it would answer None and the setting would drop from
+            # every deck with nothing said.  Every deck walks here, so every
+            # test that renders one checks every section it lists.
+            if not param.known:
+                raise LookupError(
+                    f"the {spec.engine} deck's section {section.title!r} "
+                    f"lists {name!r}, which the catalogue does not declare "
+                    f"for {spec.engine} -- a mistake in the engine's layout.")
             # THE KIND GATE, and it belongs HERE because a Section is a table
             # of catalogue ITEM NAMES while which kinds an item belongs to is
             # the ITEM's own declaration (`engines/template.md` § 6.3's kind
@@ -1128,14 +1139,14 @@ def _render_sections(spec: "DeckSpec", cfg, *, verbose: bool = True,
             # An untagged row belongs to every kind (`Item.carried_by`);
             # every spec names its kind (`DeckSpec.calculation`, no default).
             _decl = param.declaration
-            if param.known and not _decl.carried_by(spec.calculation):
+            if not _decl.carried_by(spec.calculation):
                 other_kind.append(name)
                 continue
             # ...and a ROLE item is written like any other: its value in the
             # config IS the rung's own answer, laid on last by `resolve`
             # (`engines/template.md` § 6.4), so the note says it is fixed
             # and nothing else differs.
-            fixed = param.known and spec.calculation in _decl.role
+            fixed = spec.calculation in _decl.role
             # EVERY ENGINE HOOK IS CALLED THROUGH THE BOUNDARY
             # (`script-preparation.md` § 4.5).  This walk is a walk over the
             # engine's functions, so an exception with no owner on it is the

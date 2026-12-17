@@ -13,16 +13,13 @@ refused by name (`configuration.md` § 4, § 5 M-1).
 import pytest
 
 from conftest import write_machine_record
-from molbuilder.config_dir import ensure_private_dir
 from molbuilder.scheduler import machine_for
 from molbuilder.scheduler.record import queues_of
-from molbuilder.scheduler import (Domain, Environment, Topology,
-                                  environments_dir, known_machines,
-                                  machine_scope_path, named_environment_path,
-                                  write_environment)
+from molbuilder.scheduler import (Domain, Topology, known_machines,
+                                  machine_scope_path)
 from molbuilder.scheduler.quantities import parse_walltime
 from support.machines import SLURM
-from support.road import described, jobset, road_tree
+from support.road import described, prep_groups, road_tree
 
 
 def _queues(project_dir=None):
@@ -56,9 +53,7 @@ def carried(tmp_path, monkeypatch):
     when carried to another machine, or after a new probe."""
     _this_machine_lists(_DOMAINS)
     bundle = described(road_tree(tmp_path, monkeypatch))
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this", "--no-sbatch")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1, more=("--no-sbatch",))
     _this_machine_lists([Domain(name="elsewhere", partition="p", qos="q")])
     return bundle
 
@@ -204,14 +199,11 @@ def test_a_column_the_reader_does_not_understand_is_SAID(column, said):
     summary.  The record still parses, every other fact still prints, and the
     typo is silent again.
     """
-    ensure_private_dir(environments_dir())
-    write_environment(
-        Environment(
-            scheduler=SLURM, topology=Topology(sockets=2, cores_per_socket=24),
-            domains=[Domain.from_row({"name": "gpu", "partition": "gpu",
-                                      "qos": "public",
-                                      column: "1-00:00:00"})]),
-        named_environment_path("sol"))
+    write_machine_record(
+        name="sol", scheduler=SLURM,
+        topology=Topology(sockets=2, cores_per_socket=24),
+        domains=[Domain.from_row({"name": "gpu", "partition": "gpu",
+                                  "qos": "public", column: "1-00:00:00"})])
     summary = next(m for m in known_machines() if m["name"] == "sol")["summary"]
     # The marker is what makes it catch the eye in a line of ordinary facts
     # (user, 2026-09-06).

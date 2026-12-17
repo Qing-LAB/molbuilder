@@ -3,9 +3,10 @@ again.
 
 A tab return -- ``visibilitychange`` to visible -- re-reads the folder the
 panel is bound to (`web/results.md` § 2.1, *Come back to the browser tab*)
-and re-announces the file on screen; the viewer showing it answers ready from
-inside that announcement, so the picker's *Parsing…* line lifts at once, not
-after its safety timer (§ 2.2; `web/presenters.md` § 3, step 4).
+and re-announces the file on screen; the viewer showing it answers that its
+view is on screen, through the inspectors' one door once the browser has
+painted, so the picker's *Parsing…* line lifts at once, not after its safety
+timer (§ 2.2; `web/presenters.md` § 3, step 4).
 
 The menu is read only after the scan has landed (``_open_results``): the
 picker bar is always visible, so its visibility says nothing about the scan.
@@ -25,13 +26,6 @@ pytestmark = pytest.mark.e2e
 # --------------------------------------------------------------------- #
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 @pytest.fixture
 def project_with_one_xyz(isolated_projects_root):
     """A folder holding one structure and nothing else -- no calculation, so
@@ -40,12 +34,11 @@ def project_with_one_xyz(isolated_projects_root):
     reload its own file when the tab comes back, so a rescan's
     re-announcement is the only thing that can end the picker's "Parsing…"
     line for it.  In a projects tree of the test's own, the one door
-    pointed at it."""
-    proj = isolated_projects_root / "myproj" / "structure" / "w"
-    proj.mkdir(parents=True)
-    (proj / "w.xyz").write_text(
-        "3\nwater\nO 0.0 0.0 0.119\nH 0.0 0.757 -0.477\nH 0.0 -0.757 -0.477\n")
-    return proj
+    pointed at it: the road's structure, saved as the app saves one -- a
+    pair, through the codec (`support.road.structure_saved`)."""
+    from support.road import structure_saved
+    structure_saved(isolated_projects_root, at="myproj/structure/w.xyz")
+    return isolated_projects_root / "myproj" / "structure"
 
 
 # --------------------------------------------------------------------- #
@@ -106,29 +99,25 @@ class TestVisibilityChangeForcesRescan:
     (`web/results.md` § 2.1, *Come back to the browser tab*)."""
 
     def test_a_rescan_of_the_file_on_screen_does_not_leave_parsing_up(
-            self, page, flask_server, project_with_one_xyz):
+            self, page, app_at, project_with_one_xyz):
         """A tab return rescans the folder and re-announces the file already
-        on screen, and its viewer answers ready at once -- from inside that
-        announcement -- which lifts the "Parsing…" line (`web/results.md`
-        § 2.1-§ 2.2; `web/presenters.md` § 3, step 4).  The picker started
-        that line only AFTER announcing, so the answer met nothing to clear
-        and the line sat busy for its whole timer (the Results-tab review,
-        2026-09-28).
+        on screen, and its viewer answers that its view is on screen --
+        through the inspectors' one door, once the browser has painted --
+        which lifts the "Parsing…" line (`web/results.md` § 2.1-§ 2.2;
+        `web/presenters.md` § 3, step 4).
 
-        MUTATION THIS MUST FAIL AGAINST: `_startParseStatus` called after
-        the dispatch in `_emitFileSelected`.
+        MUTATION THIS MUST FAIL AGAINST: the controller answering nothing
+        when the file on screen is announced again (`results/viewer.js`,
+        *the same file is not a new mount*).
         """
         from playwright.sync_api import expect
+        from support.sidebar import result_picked
         proj = project_with_one_xyz
-        _setup_modify_dir(page, flask_server, proj)
-        _open_results(page, flask_server)
+        _setup_modify_dir(page, app_at, proj)
+        _open_results(page, app_at)
         xyz = str(proj / "w.xyz")
-        page.wait_for_function(
-            "(want) => [...document.querySelectorAll("
-            "  '#results-file-picker-select option')].some(o => o.value === want)",
-            arg=xyz, timeout=20000)
         # the person picks the structure; it mounts and says it is drawn
-        page.select_option("#results-file-picker-select", value=xyz)
+        result_picked(page, xyz)
         page.wait_for_selector("#inspector-host .structure-status",
                                timeout=20000)
         page.wait_for_function("""() => {

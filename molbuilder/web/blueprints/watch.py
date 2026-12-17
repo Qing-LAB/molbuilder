@@ -160,14 +160,32 @@ def _answer(state, search_dir) -> Dict[str, Any]:
     it was uploaded.  Each door adds its own fields (`web/results.md`
     § 4.1)."""
     parser_cls = state["parser"]
+    fmt = _engine_of(search_dir, state["data"], parser_cls)
     return {"ok":       True,
             "path":     state["path"],
             "mtime":    state["mtime"],
-            "format":   _engine_of(search_dir, state["data"], parser_cls),
+            "format":   fmt,
+            # WHAT THE VIEWER SAYS OF A RUN OF THIS ENGINE -- its SCF line's
+            # heading, its step's word, what it says before the first
+            # energy -- the engine table's (`engine_table.ViewerWords`);
+            # `None` for a run no engine of the table declares, which the
+            # page says in its own neutral words.
+            "viewer_words": _viewer_words(fmt),
             "label":    parser_cls.label,
             "data":     state["data"],
             "targets":  _targets_of(state["data"]),
             "uploaded": bool(state.get("uploaded"))}
+
+
+def _viewer_words(engine) -> Optional[Dict[str, str]]:
+    """The trajectory viewer's words for a run of ``engine`` -- its
+    record's ``viewer_words`` -- or ``None`` for a name the engine table
+    does not hold (a format a parser found, `_engine_of`'s fallback)."""
+    import dataclasses
+    from molbuilder.engine_table import engine as _engine, engines
+    if engine not in engines():
+        return None
+    return dataclasses.asdict(_engine(engine).viewer_words)
 
 
 def _engine_of(search_dir, payload, parser_cls) -> str:
@@ -320,6 +338,15 @@ def _refresh_if_changed() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     except Exception as exc:  # pragma: no cover - defensive
         return None, f"Parse error: {exc}"
     new_data["stop_reason"] = _stop_reason(traj, path)
+    # WHETHER THE FILE'S OWN ENDING DID NOT REACH ITS END -- stopped, or out
+    # of memory: the one door's two (`_run_ending.FAILED_STATES`) -- what a
+    # viewer reads for a file that belongs to no run (`web/trajectory.md`
+    # § 4), never a copy of the two kept by the page.
+    from molbuilder.parse.engines._run_ending import FAILED_STATES
+    new_data["stopped"] = getattr(traj, "run_state", None) in FAILED_STATES
+    # THE MEMORY CAP THE RUN SET, in the one spelling of a size
+    # (`units.size_words`) -- its `max_memory_mb`, in MiB.
+    new_data["memory_cap_words"] = _memory_cap_words(new_data)
     # THE RATE IS THE RUN'S STAMPED SCF ROWS' (`model/parse.md` § 2a P-T4,
     # § 5c): the SIESTA tee or a PySCF progress log, by the one rule the run
     # record reads them by, re-read with the output.  ``None`` -- not stated
@@ -348,6 +375,15 @@ def _refresh_if_changed() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
         out = dict(_state)
         out["parsed"] = (path, traj)
         return out, None
+
+
+def _memory_cap_words(data) -> Optional[str]:
+    """The run's memory cap (``runtime_info.max_memory_mb``) in words, or
+    ``None`` where its header states none."""
+    from molbuilder.units import finite_number, size_words
+    rt = (data or {}).get("runtime_info") or {}
+    mb = finite_number(rt.get("max_memory_mb"))
+    return size_words(mb * 1024 ** 2) if mb is not None else None
 
 
 def _stop_reason(traj, path) -> Optional[str]:

@@ -17,7 +17,8 @@ from typing import Any, Dict, Optional
 
 
 def scf_words(phase: Optional[str], cycle: Optional[int]) -> str:
-    """``negf SCF iteration 12`` -- the phase and the iteration an SCF row
+    """``NEGF SCF iteration 12`` -- the phase, in the words its caller names
+    it by (`siesta_grammar.SCF_PHASE_WORDS`), and the iteration an SCF row
     states; ``""`` with neither."""
     return " ".join(b for b in (
         phase, "SCF" if (phase or cycle is not None) else "",

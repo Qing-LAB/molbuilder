@@ -2,18 +2,14 @@
  * .json / .log / .txt / .md files the user wants to peek at without
  * leaving the page.
  *
- * Fetches a 256 KB window through ``ctx.readRange``, appends chunks as
+ * Fetches the server's own window through ``ctx.readRange`` -- the page
+ * naming no byte count (`web-api.md`, the files row) -- appends chunks as
  * the user scrolls near the bottom, and offers an explicit "Jump to end"
- * for the tail of a large log, so the DOM grows only with what the user
- * has actually scrolled past.
+ * for the tail of a large log, one window long, so the DOM grows only with
+ * what the user has actually scrolled past.
  */
 (function (root) {
     "use strict";
-
-    // Window size per range fetch.  The server's default is also
-    // 256 KB; we mirror it explicitly so a future server-side bump
-    // doesn't silently change the client's behaviour.
-    const PAGE_BYTES = 256 * 1024;
 
     // Threshold (in pixels) for auto-loading the next page as the
     // user scrolls.  When ``scrollTop + clientHeight >= scrollHeight
@@ -106,6 +102,8 @@
                 offset:     0,        // start byte of the first chunk
                 length:     0,        // total bytes loaded so far
                 fileSize:   null,
+                sizeWords:  "",       // the file's size, the server's words
+                window:     null,     // the server's read window, in bytes
                 disposed:   false,
                 loading:    false,
                 eof:        false,
@@ -114,11 +112,12 @@
 
             // ---- Range-fetch helper --------------------------- //
 
-            function _fetchRange(offset, maxBytes) {
+            function _fetchRange(offset) {
                 // Read the byte window through the framework-injected reader
                 // (ctx.readRange -> projects.readRange, the ONE byte layer); the handler
-                // never hand-rolls an /api/files/* fetch.
-                return ctx.readRange(file, offset, maxBytes);
+                // never hand-rolls an /api/files/* fetch.  The window is the
+                // server's (`window_bytes` in its answer).
+                return ctx.readRange(file, offset);
             }
 
             function _renderStatus() {
@@ -132,23 +131,23 @@
                     status.textContent = "Loading…";
                     return;
                 }
-                const kbLoaded = Math.round(state.length / 1024);
-                const kbTotal  = Math.round(state.fileSize / 1024);
                 const verb = state.mode === "tail"
                     ? "tail (latest)"
                     : "head";
                 const pct = state.fileSize === 0
                     ? 100
                     : Math.round(100 * state.length / state.fileSize);
+                // THE SIZE IN THE SERVER'S WORDS (`size_words`), the share
+                // shown beside it.
                 status.textContent =
-                    "Showing " + verb + ": " + kbLoaded + " KB of "
-                    + kbTotal + " KB (" + pct + "%)";
+                    "Showing " + verb + ": " + pct + "% of "
+                    + state.sizeWords;
             }
 
             function _loadInitial() {
                 state.loading = true;
                 _renderStatus();
-                _fetchRange(0, PAGE_BYTES).then((r) => {
+                _fetchRange(0).then((r) => {
                     if (state.disposed) return;
                     state.loading = false;
                     if (!r.ok) {
@@ -156,10 +155,12 @@
                         _renderStatus();
                         return;
                     }
-                    state.offset   = r.offset;
-                    state.length   = r.length;
-                    state.fileSize = r.file_size;
-                    state.eof      = r.eof;
+                    state.offset    = r.offset;
+                    state.length    = r.length;
+                    state.fileSize  = r.file_size;
+                    state.sizeWords = r.size_words;
+                    state.window    = r.window_bytes;
+                    state.eof       = r.eof;
                     pre.textContent = r.text || "";
                     jumpEnd.disabled = state.eof;
                     _renderStatus();
@@ -172,7 +173,7 @@
                 state.loading = true;
                 _renderStatus();
                 const nextOffset = state.offset + state.length;
-                _fetchRange(nextOffset, PAGE_BYTES).then((r) => {
+                _fetchRange(nextOffset).then((r) => {
                     if (state.disposed) return;
                     state.loading = false;
                     if (!r.ok) {
@@ -200,9 +201,10 @@
                 state.mode    = "tail";
                 state.eof     = true;
                 _renderStatus();
-                // Negative offset = last N bytes.  Server clamps if
-                // file is smaller than the page size.
-                _fetchRange(-PAGE_BYTES, PAGE_BYTES).then((r) => {
+                // Negative offset = the last N bytes: one window of the
+                // server's, as the first answer said it (the button waits
+                // on that answer).  Server clamps if the file is smaller.
+                _fetchRange(-state.window).then((r) => {
                     if (state.disposed) return;
                     state.loading = false;
                     if (!r.ok) {
@@ -210,9 +212,10 @@
                         _renderStatus();
                         return;
                     }
-                    state.offset   = r.offset;
-                    state.length   = r.length;
-                    state.fileSize = r.file_size;
+                    state.offset    = r.offset;
+                    state.length    = r.length;
+                    state.fileSize  = r.file_size;
+                    state.sizeWords = r.size_words;
                     pre.textContent = r.text || "";
                     jumpEnd.disabled = true;   // already at the end
                     _renderStatus();

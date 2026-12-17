@@ -4,20 +4,17 @@ listRegistered / listPending``, the load-order contract every other module
 relies on.
 
 Pure JS in node, no DOM (`process/testing.md` § 4): the registry is loaded
-as a page loads it, first and through its own file (`_node_esm.run_node`),
+as a page loads it, first and through its own file (`support.node_esm.run_node`),
 and each test is a page of its own -- its own node run -- so the registry's
 maps start empty.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-ROOT   = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/lib/molbuilder-runtime.js"
+MODULE = LIB / "molbuilder-runtime.js"
 
 
 def _run_node(snippet: str) -> object:

@@ -48,6 +48,10 @@ import { basename, dirname } from "../path-utils.js";
         // (`presenters.md` § 2).  A result a person wants to see, so the
         // file picker on /results surfaces it.
         isResult:    true,
+        // ITS FIRST PAINT COMES LATE -- MolView mounted, then the file
+        // opened through the server -- so the controller covers the panel
+        // until the load is announced ended (`results.md` § 3).
+        coverWhileLoading: true,
         match:       (file) => isStructureFile(file),
         resultCategory: (_file) => "Structure",
 
@@ -110,25 +114,19 @@ import { basename, dirname } from "../path-utils.js";
             let handle   = null;
             let disposed = false;
             /* THE LOAD HAS ENDED -- drawn, or refused with its reason on the
-             * status line.  One signal for both, ONCE, so the tab's loading
-             * cover and the picker's "Parsing…" line go when the answer is on
-             * screen, whichever it is. */
-            let readyFired = false;
-            const signalReady = (detail) => {
-                if (readyFired || disposed) return;
-                readyFired = true;
-                try {
-                    document.dispatchEvent(new CustomEvent(
-                        ((root.molbuilder || {}).constants || {})
-                            .EVENT_INSPECTOR_READY || "molbuilder:inspector:ready",
-                        { detail: Object.assign({ inspector: "structure" },
-                                                detail) }));
-                } catch (_) { /* see core.js for context */ }
+             * status line: said through the inspectors' one door
+             * (`lib/inspectors/lifecycle.js`), once the browser has painted,
+             * so the tab's loading cover and the picker's "Parsing…" line go
+             * when the answer is on screen, whichever it is. */
+            const announce = (detail) => {
+                if (disposed) return;
+                root.molbuilder.inspectorLifecycle
+                    .announceReady("structure", detail);
             };
             const fail = (msg) => {
                 status.replaceChildren(root.molbuilder.dom.codeWords(msg));
                 root.molbuilder.status.tone(status, "error");
-                signalReady({ error: msg });
+                announce({ error: msg });
             };
 
             // The ONE door (projects.parser.openMolecule) reads the .xyz + its
@@ -139,13 +137,6 @@ import { basename, dirname } from "../path-utils.js";
             // load-time cell override (edit it on the Cell page if a change is needed).
             (async () => {
                 if (disposed) return;
-                // NOT gated on a viewer existing: the mount below is what
-                // creates one.
-                if (typeof mount !== "function") {
-                    fail("Viewer unavailable: the MolView module is missing "
-                         + "from the template script tags.");
-                    return;
-                }
 
                 // The REAL workspace persistence layer.  The workspace namespaces
                 // by ``owner`` so this inspector's session never mixes with the
@@ -157,108 +148,80 @@ import { basename, dirname } from "../path-utils.js";
                     return;
                 }
 
-                try {
-                    // ONE call mounts the whole read-only component.  The panel is
-                    // wired read-only (no assign/write controls); the measurement
-                    // overlay and view-controls (Show selected only) all come
-                    // for free through molview.mount.
-                    handle = await mount(molviewHost, ws, {
-                        mode:  "readonly",
-                        owner: WORKSPACE_TAG,
-                        ...molviewDoors,
-                    });
-                    if (disposed) {
-                        if (handle && typeof handle.dispose === "function") {
-                            try { handle.dispose(); } catch (_) {}
-                        }
-                        return;
-                    }
-                    if (!handle || !handle.ok) {
-                        fail("Viewer failed: "
-                             + ((handle && handle.error) || "molview.mount failed."));
-                        return;
-                    }
-
-                    // ALWAYS A FRESH OPEN.  There is no restore branch, and there
-                    // must not be one: this viewer is mounted `mode:"readonly"`, and
-                    // § 9.4's gate makes every truth-changing door a NO-OP there --
-                    // including `load`, which returns `Promise.resolve(null)` without
-                    // touching the master copy (model.js: `load: gated(...)`).
-                    //
-                    // Re-opening is also what the contract says: a read-only tab
-                    // keeps its structure by RELOADING it (the tab owns that, not the
-                    // viewer -- molview.md § 12.3).  The camera and selection are not
-                    // preserved.
-                    //
-                    // The registry only dispatches .xyz / .pdb
-                    // to this inspector (see `match`), so the picked file IS the structure
-                    // path -- no sidecar-path rewrite.  (Clicking the paired
-                    // .molstruct.json shows its JSON via the `source` inspector: it is a
-                    // metadata file; open the .xyz to view the structure.)
-                    const structPath = file;
-                    {
-                        // The format-aware sidebar door reads the .xyz +
-                        // .molstruct.json (labels/regions/frozen + periodicity) and
-                        // installs the model -- the sidecar rides along.
-                        const _proj = root.molbuilder && root.molbuilder.projects;
-                        if (!_proj || !_proj.parser
-                                || typeof _proj.parser.openMolecule !== "function") {
-                            fail("Viewer unavailable: the projects "
-                                 + "file package is missing from the template.");
-                            return;
-                        }
-                        const res = await _proj.parser.openMolecule(handle, structPath);
-                        if (res && res.ok === false) {
-                            fail(_proj.parser.notLoaded(
-                                structPath, res.error || "its read answered "
-                                + "nothing"));
-                            return;
-                        }
-                    }
-                    if (disposed) return;
-
-                    const elems = handle.data.getElements() || [];
-                    status.textContent = elems.length > 0
-                        ? "Loaded " + elems.length + " atoms."
-                        : "Loaded.";
-
-                    // Signal "first render visible" so the /results tab-level picker
-                    // drops its "Parsing…" status.  Deferred via double-rAF so the
-                    // browser paints the 3Dmol canvas before the picker meta clears
-                    // -- matches the trajectory inspector's pattern (core.js).
-                    try {
-                        // ONCE, whichever of rAF and the timer wins.
-                        const dispatch = function () { signalReady({}); };
-                        // Prefer a post-paint dispatch (double-rAF) so the 3Dmol
-                        // canvas is on screen before the picker drops its "parsing…"
-                        // overlay -- no flash of empty viewer.  BUT rAF is paused in a
-                        // BACKGROUNDED tab, which would leave the overlay stuck until
-                        // the picker's 15s fallback ("parsing for a long time").  A
-                        // short timer guarantees the ready signal fires regardless of
-                        // paints; whichever wins, ``dispatch`` runs exactly once.
-                        if (typeof requestAnimationFrame === "function") {
-                            requestAnimationFrame(
-                                () => requestAnimationFrame(dispatch));
-                            setTimeout(dispatch, 250);
-                        } else {
-                            dispatch();
-                        }
-                    } catch (_) { /* see core.js for context */ }
-                } catch (e) {
-                    fail("Viewer failed: "
-                         + (e && e.message ? e.message : String(e)));
+                // ONE call mounts the whole read-only component.  The panel is
+                // wired read-only (no assign/write controls); the measurement
+                // overlay and view-controls (Show selected only) all come
+                // for free through molview.mount, which always answers
+                // `{ok, dispose}`, its `error` saying why when not ok
+                // (molview.md § 8).
+                handle = await mount(molviewHost, ws, {
+                    mode:  "readonly",
+                    owner: WORKSPACE_TAG,
+                    ...molviewDoors,
+                });
+                if (disposed) {
+                    handle.dispose();
+                    return;
                 }
+                if (!handle.ok) {
+                    fail("Viewer failed: " + handle.error);
+                    return;
+                }
+
+                // ALWAYS A FRESH OPEN.  There is no restore branch, and there
+                // must not be one: this viewer is mounted `mode:"readonly"`, and
+                // § 9.4's gate makes every truth-changing door a NO-OP there --
+                // including `load`, which returns `Promise.resolve(null)` without
+                // touching the master copy (model.js: `load: gated(...)`).
+                //
+                // Re-opening is also what the contract says: a read-only tab
+                // keeps its structure by RELOADING it (the tab owns that, not the
+                // viewer -- molview.md § 12.3).  The camera and selection are not
+                // preserved.
+                //
+                // The registry only dispatches .xyz / .pdb
+                // to this inspector (see `match`), so the picked file IS the structure
+                // path -- no sidecar-path rewrite.  (Clicking the paired
+                // .molstruct.json shows its JSON via the `source` inspector: it is a
+                // metadata file; open the .xyz to view the structure.)
+                const structPath = file;
+                {
+                    // The format-aware sidebar door reads the .xyz +
+                    // .molstruct.json (labels/regions/frozen + periodicity) and
+                    // installs the model -- the sidecar rides along.
+                    const _proj = root.molbuilder && root.molbuilder.projects;
+                    if (!_proj || !_proj.parser
+                            || typeof _proj.parser.openMolecule !== "function") {
+                        fail("Viewer unavailable: the projects "
+                             + "file package is missing from the template.");
+                        return;
+                    }
+                    const res = await _proj.parser.openMolecule(handle, structPath);
+                    if (res && res.ok === false) {
+                        fail(_proj.parser.notLoaded(
+                            structPath, res.error || "its read answered "
+                            + "nothing"));
+                        return;
+                    }
+                }
+                if (disposed) return;
+
+                const elems = handle.data.getElements() || [];
+                status.textContent = elems.length > 0
+                    ? "Loaded " + elems.length + " atoms."
+                    : "Loaded.";
+                // FIRST RENDER ON SCREEN, said once the browser has painted
+                // the 3Dmol canvas.
+                announce({});
             })();
 
             return {
                 dispose() {
                     disposed = true;
                     // molview.mount's handle tears down the whole assembly (viewer,
-                    // panel, controls, overlays, subscriptions).
-                    if (handle && typeof handle.dispose === "function") {
-                        try { handle.dispose(); }
-                        catch (_) { /* already torn down */ }
-                    }
+                    // panel, controls, overlays, subscriptions); a mount still on
+                    // its way disposes its own handle when it lands.
+                    if (handle) handle.dispose();
                     host.innerHTML = "";
                 },
             };

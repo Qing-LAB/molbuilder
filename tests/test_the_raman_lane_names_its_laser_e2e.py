@@ -42,7 +42,7 @@ _DRAWN_IN_THE_RAMAN_PANEL = (
 
 
 def test_the_raman_lane_asks_for_its_laser_then_names_it(
-        isolated_projects_root, page):
+        isolated_projects_root, app_per_test, page):
     """Before a laser the Raman lane's words are the bar's, *type the laser's
     wavelength -- the strength depends on it*, drawn in the attention colour;
     633 nm applied, the lane draws its strengths and names *laser 633 nm* in
@@ -52,34 +52,32 @@ def test_the_raman_lane_asks_for_its_laser_then_names_it(
     which laser it was drawn at."""
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
-    from support.live_server import serve
     from support.real_runs import carried
     from support.sidebar import WAIT_MS, result_picked, results_on
     attempt = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0"
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    with serve() as base:
-        results_on(page, base, attempt)
-        result_picked(page, on_label_at(attempt, ROLE_SPECTRA))
-        page.wait_for_function(
-            f"() => ({_LANE_WORDS})().some(a => a.text === {PROMPT!r})",
-            timeout=WAIT_MS)
-        before = page.evaluate(_LANE_WORDS)
-        asked = [a for a in before if a["text"] == PROMPT]
-        assert [a["colour"] for a in asked] == [ATTENTION], before
-        assert not any(a["text"].startswith("laser ") for a in before), before
-        page.fill("#raman-laser", str(LASER_NM))
-        page.click("#view-update")
-        # THE VIEW APPLIED, as the table says it: the Raman lane then draws.
-        page.wait_for_function(
-            "() => document.getElementById('raman-col-head').textContent"
-            "  === 'Raman strength\u2021 (\u00c5\u2074/amu)'",
-            timeout=WAIT_MS)
-        page.wait_for_function(
-            f"() => !({_LANE_WORDS})().some(a => a.text === {PROMPT!r})",
-            timeout=WAIT_MS)
-        after = page.evaluate(_LANE_WORDS)
-        drawn = page.evaluate(_DRAWN_IN_THE_RAMAN_PANEL, f"laser {LASER_NM} nm")
+    results_on(page, app_per_test, attempt)
+    result_picked(page, on_label_at(attempt, ROLE_SPECTRA))
+    page.wait_for_function(
+        f"() => ({_LANE_WORDS})().some(a => a.text === {PROMPT!r})",
+        timeout=WAIT_MS)
+    before = page.evaluate(_LANE_WORDS)
+    asked = [a for a in before if a["text"] == PROMPT]
+    assert [a["colour"] for a in asked] == [ATTENTION], before
+    assert not any(a["text"].startswith("laser ") for a in before), before
+    page.fill("#raman-laser", str(LASER_NM))
+    page.click("#view-update")
+    # THE VIEW APPLIED, as the table says it: the Raman lane then draws.
+    page.wait_for_function(
+        "() => document.getElementById('raman-col-head').textContent"
+        "  === 'Raman strength\u2021 (\u00c5\u2074/amu)'",
+        timeout=WAIT_MS)
+    page.wait_for_function(
+        f"() => !({_LANE_WORDS})().some(a => a.text === {PROMPT!r})",
+        timeout=WAIT_MS)
+    after = page.evaluate(_LANE_WORDS)
+    drawn = page.evaluate(_DRAWN_IN_THE_RAMAN_PANEL, f"laser {LASER_NM} nm")
     named = [a for a in after if a["text"] == f"laser {LASER_NM} nm"]
     assert [(a["colour"], a["x"], a["y"]) for a in named] == [(INK, 1, 1)], \
         after

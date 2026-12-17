@@ -15,10 +15,6 @@ import functools
 from contextlib import contextmanager
 from pathlib import Path
 
-import support  # refuses to load outside a pytest run (testing.md § 2b)
-
-del support
-
 
 @functools.cache
 def _machine():
@@ -39,6 +35,12 @@ def conda_hook() -> Path:
     return Path(binary).parent.parent / "etc" / "profile.d" / "conda.sh"
 
 
+def env_manager():
+    """This machine's env manager, as the product finds it; ``None`` where
+    there is none."""
+    return _machine().conda_binary
+
+
 def env_available(name: str) -> bool:
     """Through ``Capabilities.env_available`` -- the door that knows the
     manager's own env list."""
@@ -54,38 +56,38 @@ def env_bin(name: str) -> Path:
 
 @functools.cache
 def gpu_visible() -> bool:
-    """Whether an NVIDIA GPU is visible here -- ``nvidia-smi -L`` lists one:
-    the machine fact a GPU run is skipped on."""
+    """Whether an NVIDIA GPU is visible here -- ``nvidia-smi -L`` lists one,
+    as the product reads the listing (`runtime_info.gpu_models`): the
+    machine fact a GPU run is skipped on."""
     import shutil
     import subprocess
+
+    from molbuilder.runtime_info import gpu_models
     if shutil.which("nvidia-smi") is None:
         return False
     r = subprocess.run(["nvidia-smi", "-L"], capture_output=True, text=True)
-    return r.returncode == 0 and "GPU" in r.stdout
+    return r.returncode == 0 and bool(gpu_models(r.stdout))
 
 
 #: The pseudopotentials a live run needs -- H, C and O, one PseudoDojo
 #: release: inputs, checked in (`tests/fixtures/psml/README.md`).
-PSML_DIR = Path(__file__).resolve().parent / "fixtures" / "psml"
+PSML_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "psml"
 H_PSML = PSML_DIR / "H.psml"
 
 
 @contextmanager
 def _live(tree: Path, tmp_path_factory):
-    """A module's road with a real engine: no read of the developer's
-    config directory, nor a write into their state folder
-    (`conftest.config_root_is_never_the_developers`, which a module fixture
-    does not get), this box probed with the conda the wrapper sources
+    """A module's road with a real engine: in folders of its own
+    (`conftest.folders_of_its_own`, which a module fixture does not get
+    per test), this box probed with the conda the wrapper sources
     (`configuration.md` § 4), and the working folder beside the tree.
     Yields the monkeypatch, undone on exit."""
     import pytest
 
-    from conftest import write_machine_record
+    from conftest import folders_of_its_own, write_machine_record
     mp = pytest.MonkeyPatch()
     try:
-        from conftest import outside_the_developers_folders
-        outside_the_developers_folders(mp.setenv, mp.delenv,
-                                       tmp_path_factory)
+        folders_of_its_own(mp.setenv, mp.delenv, tmp_path_factory)
         write_machine_record(env_init={
             "activation": "conda activate",
             "preamble": f"source {conda_hook()}"})

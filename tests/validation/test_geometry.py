@@ -12,7 +12,6 @@ import pytest
 from molbuilder.config.siesta import SiestaConfig
 from molbuilder.structure import Structure
 from molbuilder.validation import validate, validate_geometry
-from ._helpers import _vacuum_cell
 
 
 
@@ -263,7 +262,7 @@ def test_cell_volume_tight_is_warn(water_structure):
 
 def test_cell_volume_generous_no_warn(water_structure):
     """A 30 Å cubic box around water is generously vacuum-padded."""
-    issues = validate(water_structure, SiestaConfig(), cell=_vacuum_cell(30.0), calculation="optimization", stated=frozenset())
+    issues = validate(water_structure, SiestaConfig(), cell=np.eye(3) * 30.0, calculation="optimization", stated=frozenset())
     vol = [i for i in issues if i.where == "cell.volume"]
     assert vol == []
 
@@ -277,7 +276,7 @@ def test_cell_volume_generous_no_warn(water_structure):
 def test_image_distance_too_close_is_warn(water_structure):
     """A 5 Å cubic cell makes water see its own image ~5 Å away --
     well below the 6 Å "atoms still interacting" threshold."""
-    cell = _vacuum_cell(5.0)
+    cell = np.eye(3) * 5.0
     issues = validate(water_structure, SiestaConfig(), cell=cell, calculation="optimization", stated=frozenset())
     msgs = [i for i in issues if i.where == "cell.image_distance"]
     assert len(msgs) == 1
@@ -288,7 +287,7 @@ def test_image_distance_too_close_is_warn(water_structure):
 def test_image_distance_generous_no_warn(water_structure):
     """A 30 Å cubic cell puts water's image >25 Å away; safely
     isolated, no warning."""
-    issues = validate(water_structure, SiestaConfig(), cell=_vacuum_cell(30.0), calculation="optimization", stated=frozenset())
+    issues = validate(water_structure, SiestaConfig(), cell=np.eye(3) * 30.0, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "cell.image_distance"] == []
 
 
@@ -311,7 +310,7 @@ def test_dipole_in_vacuum_polar_molecule_is_warn(elements):
         positions=np.array([[0.0, 0.0, 0.0], [0.92, 0.0, 0.0]]),
     )
     cfg = SiestaConfig(kgrid=(1, 1, 1))
-    issues = validate(s, cfg, cell=_vacuum_cell(30.0), calculation="optimization", stated=frozenset())
+    issues = validate(s, cfg, cell=np.eye(3) * 30.0, calculation="optimization", stated=frozenset())
     msgs = [i for i in issues if i.where == "geometry.dipole"]
     assert len(msgs) == 1
     assert msgs[0].severity == "warn"
@@ -326,7 +325,7 @@ def test_dipole_in_vacuum_nonpolar_molecule_no_warn():
         positions=np.array([[0.0, 0.0, 0.0], [1.10, 0.0, 0.0]]),
     )
     cfg = SiestaConfig(kgrid=(1, 1, 1))
-    issues = validate(s, cfg, cell=_vacuum_cell(30.0), calculation="optimization", stated=frozenset())
+    issues = validate(s, cfg, cell=np.eye(3) * 30.0, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "geometry.dipole"] == []
 
 
@@ -413,7 +412,7 @@ def test_kgrid_long_vacuum_padded_axis_no_false_positive():
 
 def test_all_gamma_in_vacuum_no_warn(water_structure):
     """Pure 1x1x1 Gamma in vacuum is the molecule case; no kgrid warning."""
-    cell = _vacuum_cell(30.0)
+    cell = np.eye(3) * 30.0
     cfg = SiestaConfig(kgrid=(1, 1, 1))
     issues = validate(water_structure, cfg, cell=cell, calculation="optimization", stated=frozenset())
     assert [i for i in issues if i.where == "config.kgrid"] == []

@@ -53,6 +53,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 import pytest
 
+from support.node_esm import LIB
 from support.road import (described, jobset, prep_groups, road_tree,
                           said_of, served, typed_here)
 
@@ -2303,16 +2304,13 @@ def test_a_pages_notes_are_on_its_answer_and_shown_once(
     is the app's own: Task setup's folder of the road's H2 whose template a
     later molbuilder wrote.  THE SILENT FAILURE: a page that read a file of
     another version showing nothing of it, or the same note at every poll."""
-    from pathlib import Path as _Path
-
-    from tests._node_esm import run_node, served
+    from support.node_esm import run_node, served
     case = _h2(tmp_path, monkeypatch)
     _toml_set(case.calc / "H2.template.toml", None, "schema",
               '"molbuilder/template@4"')
-    lib = _Path(__file__).resolve().parents[1] / "molbuilder/web/static/lib"
     url = f"/api/task-setup/folder?dir={case.calc}"
     snippet = f"""
-        const {{ ask }} = await import({json.dumps((lib / "server.js").as_uri())});
+        const {{ ask }} = await import({json.dumps((LIB / "server.js").as_uri())});
         const shown = [];
         const show = molbuilder.notify.show;
         molbuilder.notify.show = (o) => {{ shown.push(o.message); return show(o); }};
@@ -2325,12 +2323,12 @@ def test_a_pages_notes_are_on_its_answer_and_shown_once(
                                       again: again.said, own_again: own_again.said,
                                       after_own, shown }}));
     """
-    got = run_node([lib / "app-notifications.js"], snippet,
+    got = run_node([LIB / "app-notifications.js"], snippet,
                    globals_js=served(app_at))
     # THE NOTIFICATIONS FIRST, on another page: what they showed is never
     # handed to the asker that shows its own.
-    shown_first = run_node([lib / "app-notifications.js"], f"""
-        const {{ ask }} = await import({json.dumps((lib / "server.js").as_uri())});
+    shown_first = run_node([LIB / "app-notifications.js"], f"""
+        const {{ ask }} = await import({json.dumps((LIB / "server.js").as_uri())});
         const first = await ask({json.dumps(url)});
         const own = await ask({json.dumps(url)}, {{ ownSaid: true }});
         console.log(JSON.stringify({{ first: first.said, own: own.said }}));
@@ -2353,3 +2351,31 @@ def test_a_pages_notes_are_on_its_answer_and_shown_once(
     assert got["shown"] == [], got
     assert got["own_again"] == got["own"], got
     assert shown_first["first"] and shown_first["own"] == [], shown_first
+
+
+def test_a_scratch_copy_says_no_note_of_itself(tmp_path, monkeypatch):
+    """`job-contracts.md` § 6.1b (the user's browser walk, 2026-12-16: the
+    Transport tab, extending a calculation an older molbuilder finished,
+    said a notice naming `.molbuilder-plan-…/lowbias/lowbias.template.toml`
+    beside the same notice of the person's own template): a copy molbuilder
+    writes into a hidden scratch folder of its own and reads once -- an
+    extension's plan alone (`transport.describe`) -- says no note of
+    itself (`persist.unsaid`); the file it was copied from says its own.
+    The calculation is the road's H2, its template stamped as 2.100.0
+    stamped it, the copy beside it in the tree as the plan's is.  THE SILENT FAILURE: a
+    notice naming a folder the person never sees, repeating one about
+    their file."""
+    import shutil
+    from molbuilder import persist
+    from molbuilder.calculation import open as open_calculation
+    case = _h2(tmp_path, monkeypatch)
+    template = next(case.calc.glob("*.template.toml"))
+    _toml_set(template, None, "schema", '"molbuilder/template@2"')
+    scratch = case.tree / ".molbuilder-plan-test"
+    shutil.copytree(case.calc, scratch / case.calc.name)
+    with persist.notes() as said:
+        open_calculation(case.calc)
+        with persist.unsaid(scratch):
+            open_calculation(scratch / case.calc.name)
+    assert [n for n in said if template.name in n and "template@2" in n], said
+    assert not [n for n in said if scratch.name in n], said

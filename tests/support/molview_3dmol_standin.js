@@ -14,24 +14,27 @@
  *     § 13.1 names as the specific way a stand-in goes wrong.
  *
  * It records every call, so a test can assert what work a change actually cost
- * rather than only what it looked like afterwards.
+ * rather than only what it looked like afterwards -- in a record of its own,
+ * `__drawn`, and its host maker is `__makeDrawingHost`: a page also carries
+ * the app's requests (`__calls`, `support.node_esm.served`) and the DOM stand-in's
+ * host (`__makeHost`), and neither is this one's.
  */
 
-globalThis.__calls = [];
-function __rec(name, args) { globalThis.__calls.push({ name: name, args: args }); }
-globalThis.__callNames = function (only) {
-    return globalThis.__calls
+globalThis.__drawn = [];
+function __rec(name, args) { globalThis.__drawn.push({ name: name, args: args }); }
+globalThis.__drawnNames = function (only) {
+    return globalThis.__drawn
         .map(function (c) { return c.name; })
         .filter(function (n) { return !only || only.indexOf(n) >= 0; });
 };
-globalThis.__countCalls = function (name) {
-    return globalThis.__calls.filter(function (c) { return c.name === name; }).length;
+globalThis.__countDrawn = function (name) {
+    return globalThis.__drawn.filter(function (c) { return c.name === name; }).length;
 };
-globalThis.__lastCall = function (name) {
-    const hits = globalThis.__calls.filter(function (c) { return c.name === name; });
+globalThis.__lastDrawn = function (name) {
+    const hits = globalThis.__drawn.filter(function (c) { return c.name === name; });
     return hits.length ? hits[hits.length - 1] : null;
 };
-globalThis.__resetCalls = function () { globalThis.__calls = []; };
+globalThis.__resetDrawn = function () { globalThis.__drawn = []; };
 
 // Parse the multi-frame XYZ the sealed layer builds. Deliberately strict: the
 // format is the ONE fact the drawing commands own, so a test that feeds a bad
@@ -58,6 +61,15 @@ function __parseMultiXyz(text) {
     }
     return frames;
 }
+
+/* A PERSON'S DRAG ON THE WINDOW, which node has no pointer for: the library
+ * takes it as a new camera of the newest window it made -- its own state, not
+ * a call MolView makes, so it is not in `__drawn`. */
+const __windowsMade = [];
+globalThis.__dragCamera = function (pose) {
+    const v = __windowsMade[__windowsMade.length - 1];
+    if (v) v._view = pose.slice();
+};
 
 globalThis.$3Dmol = {
     elementColors: { Jmol: {} },
@@ -163,6 +175,7 @@ globalThis.$3Dmol = {
                 v._view = Array.isArray(arr) ? arr.slice() : v._view;
             },
         };
+        __windowsMade.push(v);
         return v;
     },
 };
@@ -187,7 +200,7 @@ globalThis.__makeElement = function () {
 };
 
 // A host element that answers only what the sealed layer actually asks of it.
-globalThis.__makeHost = function () {
+globalThis.__makeDrawingHost = function () {
     const busyMsg = { textContent: "" };
     const busy = { hidden: true, querySelector: function () { return busyMsg; } };
     const host = {

@@ -4,13 +4,12 @@ storages a browser has (`process/testing.md` § 4)."""
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import TO_THE_BRIM, run_node
+from support.node_esm import STATIC, TO_THE_BRIM, run_node
 
-_PREFS = (Path(__file__).resolve().parents[1] / "molbuilder" / "web" / "static"
+_PREFS = (STATIC
           / "lib" / "page-prefs.js")
 
 #: What a storage holds, read through its own API.
@@ -19,7 +18,7 @@ _KEYS = ("const keysOf = (s) => "
 
 #: A STORAGE THE BROWSER REFUSES, three ways (`runtime.md` § 3: storage the
 #: browser refuses reads as nothing kept).  A full quota is made for real
-#: (`_node_esm.TO_THE_BRIM`, Node enforcing its own); every call refused, or
+#: (`support.node_esm.TO_THE_BRIM`, Node enforcing its own); every call refused, or
 #: storage blocked outright -- the storage itself refused when it is asked
 #: for -- are not states Node can be brought to (`process/testing.md` § 3b: a
 #: failure that cannot be caused for real), so the real `Storage`, or the

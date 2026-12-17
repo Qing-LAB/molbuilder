@@ -15,12 +15,7 @@ from __future__ import annotations
 
 import pytest
 
-from support.road import described, group_words, jobset, road_tree
-
-
-def _prep(bundle, stage, *more):
-    return jobset("prep", "task", *group_words(bundle, stage), "--bundle", bundle,
-                  "--target", "this", *more)
+from support.road import described, prep_groups, road_tree
 
 
 def test_a_mistyped_amount_is_refused_by_its_flag(tmp_path, monkeypatch):
@@ -32,7 +27,8 @@ def test_a_mistyped_amount_is_refused_by_its_flag(tmp_path, monkeypatch):
     bundle = described(road_tree(tmp_path, monkeypatch))
     for flag, said in (("--time", "4x"), ("--mem", "12Q"),
                        ("--gpus", "a100x2")):
-        r = _prep(bundle, "coarse", flag, said)
+        r = prep_groups(bundle, stages=("coarse",), more=(flag, said),
+                        taken=False)
         assert r.exit_code != 0 and f"{flag}:" in r.output, (flag, r.output)
 
 
@@ -55,8 +51,7 @@ def test_a_label_longer_than_its_engine_keeps_is_refused_at_prep(
     engine (the PySCF row is refused)."""
     bundle = described(road_tree(tmp_path, monkeypatch, engine=engine),
                        name=LONG_LABEL, engine=engine)
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
+    r = prep_groups(bundle, 1, taken=False)
     if refused:
         assert r.exit_code != 0, r.output
         assert "49 characters" in r.output and "SIESTA" in r.output \

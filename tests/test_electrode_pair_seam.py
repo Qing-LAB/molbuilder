@@ -27,11 +27,9 @@ def _junction(tmp_path, plane, layers, *, registry_plus="", registry_minus=""):
 
     The command's own refusal is a failure.
     """
-    from click.testing import CliRunner
-
     from molbuilder.cell import classify_seam
-    from molbuilder.cli import cli
     from molbuilder.workingcopy_structure import StructureCodec
+    from support.road import molbuilder
 
     src, out = tmp_path / "in.xyz", tmp_path / "out.xyz"
     src.write_text("1\none atom\nH 0 0 0\n")
@@ -41,7 +39,7 @@ def _junction(tmp_path, plane, layers, *, registry_plus="", registry_minus=""):
                  f"Au:{plane}:2x2x{layers}@contact=2.4{reg}:{side}=0"]
     if plane != "111":              # FCC_ORTHOGONAL_CHOICES: only (111) is free
         argv.append("--orthogonal")
-    res = CliRunner().invoke(cli, argv)
+    res = molbuilder(*argv)
     if res.exit_code != 0:
         pytest.fail(f"modify refused the pair: {res.output}")
     struct = StructureCodec().load(out)

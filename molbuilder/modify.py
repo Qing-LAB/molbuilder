@@ -43,6 +43,7 @@ Geometry conventions for the nanojunction workflow:
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -554,6 +555,32 @@ def load_fcc_lattice_full() -> dict:
         raise RuntimeError(f"FCC lattice table at {path!s} contains zero "
                            f"entries")
     return metals
+
+
+@lru_cache(maxsize=1)
+def contact_distances() -> Tuple[Tuple[str, str, float], ...]:
+    """THE MEASURED METAL-TO-ANCHOR CONTACT DISTANCES -- the package's one
+    table (``contact_distance.json``, each value's source in its own
+    ``_sources``), read once: ``(metal, anchor, d)`` per metal, ``d``
+    in Å, in the table's order.  A reference a two-atom measurement on the
+    MolView panel is read against, never a default (`web/molview.md`
+    § 11.6): served beside every structure
+    (`web/blueprints/_shared.structure_answer`).  A table that does not
+    read is refused with its path."""
+    path = data_dir() / "contact_distance.json"
+    try:
+        data = read_object(path)
+    except (ValueError, OSError) as exc:
+        raise RuntimeError(
+            f"failed to read the contact-distance table at {path!s}: "
+            f"{exc}") from exc
+    try:
+        return tuple((str(metal), str(entry["anchor"]), float(entry["d"]))
+                     for metal, entry in data["metals"].items())
+    except (KeyError, TypeError, ValueError, AttributeError) as exc:
+        raise RuntimeError(
+            f"the contact-distance table at {path!s} is malformed: "
+            f"{exc}") from exc
 
 
 def _load_fcc_lattice() -> dict:

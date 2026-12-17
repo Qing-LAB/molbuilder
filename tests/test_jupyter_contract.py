@@ -29,7 +29,7 @@ import pytest
 
 from molbuilder import jupyter as J
 from support.live_server import free_serve_port
-from support.pages import SIGN_INS, SIGNED_IN
+from support.pages import SIGN_INS, SIGNED_IN, signed_in
 from support.tooling import needs
 
 
@@ -262,8 +262,8 @@ def test_no_supervisor_answers_404_on_every_gated_route(method, route,
     building an app without one produced an app without them.
     """
     monkeypatch.delenv("MOLBUILDER_SUPERVISED", raising=False)
-    from molbuilder.web.app import create_app
-    app = create_app(config={})
+    from support.road import served
+    app = served().application
     app.config["MOLBUILDER_SERVE_PORT"] = 8000
     r = app.test_client().open(route, method=method, headers=headers)
     assert r.status_code == 404
@@ -278,14 +278,15 @@ _REFUSED = [
     pytest.param({}, None, "10.0.0.7", id="another-machine"),
     pytest.param({"auth": {"providers": [SIGN_INS[0]]},
                   "admin": {"emails": ["boss@example.org"]}},
-                 SIGNED_IN, "127.0.0.1", id="signed-in-not-an-admin"),
+                 SIGNED_IN["email"], "127.0.0.1",
+                 id="signed-in-not-an-admin"),
 ]
 
 
-@pytest.mark.parametrize("config, user, peer", _REFUSED)
+@pytest.mark.parametrize("config, email, peer", _REFUSED)
 @pytest.mark.parametrize("method,route,headers", _GATED)
 def test_a_caller_who_may_not_control_gets_403_not_404(
-        method, route, headers, config, user, peer, monkeypatch):
+        method, route, headers, config, email, peer, monkeypatch):
     """With a supervisor present, the refusal changes meaning -- and
     reaching the notebook through ``/jupyter/``, its kernel's WebSocket
     included, is refused as starting one is (`jupyter.md` § 6).
@@ -305,9 +306,8 @@ def test_a_caller_who_may_not_control_gets_403_not_404(
     app = create_app(config=config)
     app.config["MOLBUILDER_SERVE_PORT"] = 8000
     client = app.test_client()
-    if user:
-        with client.session_transaction() as session:
-            session["user"] = user
+    if email:
+        signed_in(client, email)
     r = client.open(route, method=method,
                     headers={"Host": "localhost:5050", **headers},
                     environ_base={"REMOTE_ADDR": peer})
@@ -325,11 +325,11 @@ def test_a_signal_that_cannot_be_delivered_is_refused_in_the_envelope(
 
     THE SILENT FAILURE: through 2.68.5 the reason rode as ``message``, and a
     page reading the envelope could say only that the server refused."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     from molbuilder.web.blueprints import jupyter as bp
     monkeypatch.setattr(bp, "_supervised", lambda: True)
     monkeypatch.setattr(bp, "_may_control", lambda: True)
-    app = create_app(config={})
+    app = served().application
     app.config["MOLBUILDER_SERVE_PORT"] = free_serve_port()
     r = app.test_client().post("/api/jupyter/stop")
     assert r.status_code == 409, r.get_data(as_text=True)
@@ -354,10 +354,10 @@ def test_with_no_sign_in_this_machine_passes_by_a_loopback_name_only(
     502; refused, the gate's 403.
 
     MUTATION THIS MUST FAIL AGAINST: rule 3 asking the peer address alone."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     from molbuilder.web.blueprints import jupyter as bp
     monkeypatch.setattr(bp, "_supervised", lambda: True)
-    app = create_app(config={})
+    app = served().application
     app.config["MOLBUILDER_SERVE_PORT"] = free_serve_port()
     r = app.test_client().get("/jupyter/lab", headers={"Host": asked_by},
                               environ_base={"REMOTE_ADDR": "127.0.0.1"})
@@ -379,10 +379,10 @@ def test_the_gate_refuses_another_pages_request(origin, passes,
     notebook running, 502; refused, the gate's 403.
 
     MUTATION THIS MUST FAIL AGAINST: the gate asking no ``Origin``."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     from molbuilder.web.blueprints import jupyter as bp
     monkeypatch.setattr(bp, "_supervised", lambda: True)
-    app = create_app(config={})
+    app = served().application
     app.config["MOLBUILDER_SERVE_PORT"] = free_serve_port()
     headers = {"Host": "127.0.0.1:5050"}
     if origin:
@@ -521,8 +521,8 @@ def test_the_tab_names_what_the_kernel_has_from_the_recipe():
     scipy, pandas, matplotlib) beside an env that also carries ase, sisl,
     netcdf4 and xarray."""
     from molbuilder.envs.recipes import _JUPYTER
-    from molbuilder.web.app import create_app
-    said = create_app(config={}).test_client().get(
+    from support.road import served
+    said = served().get(
         "/api/jupyter/status").get_json()
     # THE CHAPTER'S LIST (`web/jupyter.md` § 7): the analysis stack and the
     # file-level science libraries.

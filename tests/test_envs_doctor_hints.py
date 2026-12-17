@@ -372,11 +372,10 @@ def test_a_missing_env_named_to_a_command_carries_its_fix(
     gone told to `install molbuilder --yes`, which the install script
     refuses."""
     from click.testing import CliRunner
-    from molbuilder.diagnostics import Capabilities, set_capabilities
+    from molbuilder.diagnostics import set_capabilities
+    from support.machines import snapshot
     from molbuilder.envs._cli import envs_group
-    set_capabilities(Capabilities(runtime_config={},
-                                  conda_binary="/usr/bin/conda",
-                                  conda_envs={}))
+    set_capabilities(snapshot())
     result = CliRunner().invoke(envs_group, [command, recipe.name])
     said = result.output + (getattr(result, "stderr", "") or "")
     assert _fix_cmd(*fix) in said, said
@@ -419,11 +418,10 @@ def test_a_command_with_no_package_manager_says_the_one_sentence(
     install it again; `clean` naming another verb; "load it" where loading
     cannot help."""
     from click.testing import CliRunner
-    from molbuilder.diagnostics import Capabilities, set_capabilities
+    from molbuilder.diagnostics import set_capabilities
+    from support.machines import snapshot
     from molbuilder.envs._cli import envs_group
-    set_capabilities(Capabilities(runtime_config={}, conda_binary=None,
-                                  conda_binary_source=refusal,
-                                  conda_envs={}))
+    set_capabilities(snapshot(manager=None, manager_source=refusal))
     result = CliRunner().invoke(envs_group, words)
     said = result.output + (getattr(result, "stderr", "") or "")
     assert result.exit_code != 0, said

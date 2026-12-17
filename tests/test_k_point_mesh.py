@@ -19,7 +19,7 @@ Nothing here launches an engine: prep writes the decks and stops.
 """
 from __future__ import annotations
 
-from support.road import described, jobset, road_tree, set_by_the_person
+from support.road import described, prep_groups, road_tree, set_by_the_person
 
 
 def _mesh(deck: str, block: str = "kgrid_Monkhorst_Pack"):
@@ -54,9 +54,7 @@ def test_a_relaxation_samples_every_axis_by_its_kind(tmp_path, monkeypatch):
         stage_strategy="")
     set_by_the_person(dest, {"kgrid": [2, 3, 1],
                              "kgrid_displacement": [0.0, 0.0, 1.0]})
-    r = jobset("prep", "task", "--group", "1", "--bundle", dest,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(dest, 1)
     assert _mesh(next(dest.rglob("*.fdf")).read_text()) == (
         (2, 3, 1), (0.0, 0.0, 1.0))
     report = next(dest.rglob("*.validation.txt")).read_text()

@@ -6,14 +6,12 @@ layout).
 
 from __future__ import annotations
 
-import shutil
-
 import pytest
 
-from _road import PSML_DIR
+from conftest import write_pseudos
+from support.road import peptide, water_in_vacuum
 from molbuilder.config.siesta import SiestaConfig
 from molbuilder.validation import validate
-from ._helpers import _peptide_struct
 
 
 # --------------------------------------------------------------------- #
@@ -245,7 +243,7 @@ def test_siesta_mesh_cutoff_below_slider_floor_emits_only_one_warning(
 def test_siesta_peptide_protonation_warn(water_structure):
     """Same hint fires under the SIESTA validator (it's an engine-
     independent property of the structure + charge config)."""
-    s = _peptide_struct(["ALA","LYS","ASP","ASP","GLY"])  # +1 -2 = -1
+    s = peptide("AKDDG")  # +1 -2 = -1
     cfg = SiestaConfig(net_charge=None)   # auto -> 0 for non-nucleic
     issues = validate(s, cfg, calculation="optimization", stated=frozenset())
     msgs = [i for i in issues if i.where == "config.net_charge"]
@@ -264,12 +262,6 @@ class TestSiestaPseudoCoverageInPreflight:
     """Pin the actual wiring: validate(struct, SiestaConfig, calculation="optimization") MUST
     surface pseudo-coverage findings as Issues."""
 
-    def _water(self):
-        from molbuilder.structure import Structure
-        import numpy as np
-        return Structure(elements=["O", "H", "H"],
-                         positions=np.array([[0, 0, 0], [1, 0, 0], [-1, 0, 0]]))
-
     def test_psml_lib_unset_emits_actionable_warn(self):
         """Default config (psml_lib=None), and NO calculation folder yet ->
         WARN telling the user how to get pseudos.  Without this warning the
@@ -285,7 +277,7 @@ class TestSiestaPseudoCoverageInPreflight:
         """
         from molbuilder.config.siesta import SiestaConfig
         from molbuilder.validation import validate
-        issues = validate(self._water(), SiestaConfig(), calculation="optimization", stated=frozenset())
+        issues = validate(water_in_vacuum(), SiestaConfig(), calculation="optimization", stated=frozenset())
         psml_issues = [i for i in issues if i.where == "config.psml_lib"]
         assert psml_issues
         assert psml_issues[0].severity == "warn"
@@ -319,7 +311,7 @@ class TestSiestaPseudoCoverageInPreflight:
         from molbuilder.validation.siesta import (
             _check_siesta_pseudo_coverage as _check)
 
-        water, cfg = self._water(), SiestaConfig()      # psml_lib unset
+        water, cfg = water_in_vacuum(), SiestaConfig()      # psml_lib unset
 
         empty = tmp_path / "nothing"
         empty.mkdir()
@@ -329,21 +321,20 @@ class TestSiestaPseudoCoverageInPreflight:
 
         supplied = tmp_path / "beside"
         supplied.mkdir()
-        for el in ("O", "H"):
-            shutil.copy(PSML_DIR / f"{el}.psml", supplied)
+        write_pseudos(supplied, ["O", "H"])
         assert _check(water, cfg, dest_dir=supplied) == [], (
             "the folder supplies them, so an unset psml_lib is correct")
 
         half = tmp_path / "partial"
         half.mkdir()
-        shutil.copy(PSML_DIR / "H.psml", half)
+        write_pseudos(half, ["H"])
         assert [i.severity for i in _check(water, cfg, dest_dir=half)] == [
             "error"], "covering SOME elements is not covering them"
 
     def test_psml_lib_bad_path_emits_error(self):
         from molbuilder.config.siesta import SiestaConfig
         from molbuilder.validation import validate
-        issues = validate(self._water(),
+        issues = validate(water_in_vacuum(),
                            SiestaConfig(psml_lib="/no/such/dir"),
                            calculation="optimization", stated=frozenset())
         errs = [i for i in issues if i.where == "config.psml_lib"
@@ -355,11 +346,10 @@ class TestSiestaPseudoCoverageInPreflight:
         """All elements present + matching XC -> NO psml-related issues
         (other checks may fire; we filter to just the psml ones)."""
         lib = isolated_projects_root
-        for el in ("O", "H"):
-            shutil.copy(PSML_DIR / f"{el}.psml", lib)
+        write_pseudos(lib, ["O", "H"])
         from molbuilder.config.siesta import SiestaConfig
         from molbuilder.validation import validate
-        issues = validate(self._water(),
+        issues = validate(water_in_vacuum(),
                            SiestaConfig(psml_lib=str(lib), xc_authors="PBE"),
                            calculation="optimization", stated=frozenset())
         psml_issues = [i for i in issues if "psml" in i.where.lower()]
@@ -368,10 +358,10 @@ class TestSiestaPseudoCoverageInPreflight:
     def test_missing_element_emits_error(self, isolated_projects_root):
         """Only O.psml is present; H is missing -> ERROR Issue."""
         lib = isolated_projects_root
-        shutil.copy(PSML_DIR / "O.psml", lib)
+        write_pseudos(lib, ["O"])
         from molbuilder.config.siesta import SiestaConfig
         from molbuilder.validation import validate
-        issues = validate(self._water(),
+        issues = validate(water_in_vacuum(),
                            SiestaConfig(psml_lib=str(lib)),
                            calculation="optimization", stated=frozenset())
         h_issues = [i for i in issues
@@ -396,9 +386,8 @@ class TestSiestaPseudoCoverageInPreflight:
         an offered choice never preparable; then every species of it told of
         a "minor" author difference, DRSLL against PBE."""
         lib = isolated_projects_root
-        for el in ("O", "H"):
-            shutil.copy(PSML_DIR / f"{el}.psml", lib)
-        issues = validate(self._water(),
+        write_pseudos(lib, ["O", "H"])
+        issues = validate(water_in_vacuum(),
                           SiestaConfig(psml_lib=str(lib),
                                        xc_functional=xc_functional,
                                        xc_authors=xc_authors),

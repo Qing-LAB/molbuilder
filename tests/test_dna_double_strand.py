@@ -17,35 +17,48 @@ from support import tooling
 #  Notation parser (pure -- no backend)                                 #
 # --------------------------------------------------------------------- #
 
-def test_bare_sequence_is_single_strand():
-    assert parse_dna_notation("ATGC") == ("ss", "ATGC", None)
-    assert parse_dna_notation("  atgc  ") == ("ss", "ATGC", None)
+#: WHAT THE NOTATION READS (`engines/builders.md` § 3; the direction rule
+#: § 2): a bare sequence is
+#: one strand; ``ds,`` (or ``DS:``) the canonical duplex; two
+#: comma-separated strands an explicit one, the ``ds`` prefix optional.  Each
+#: strand is read by the one grammar (`residues.parse_dna_sequence`, its own
+#: rows in `tests/test_residues.py`) and given 5'->3': a strand typed 3'->5'
+#: is reversed, per strand in a duplex.
+_NOTATION = [
+    ("ATGC", ("ss", "ATGC", None)),
+    ("  atgc  ", ("ss", "ATGC", None)),
+    ("ds,ATGC", ("ds", "ATGC", None)),
+    ("DS:ATGC", ("ds", "ATGC", None)),
+    ("5'-ATGC-3'", ("ss", "ATGC", None)),
+    ("3'-ATGC-5'", ("ss", "CGTA", None)),
+    ("ds,3'-ATGC-5'", ("ds", "CGTA", None)),
+    ("ATGC,GCAT", ("ds", "ATGC", "GCAT")),
+    ("ds,ATGC,GCAT", ("ds", "ATGC", "GCAT")),
+    ("3'-ATGC-5',3'-GCAT-5'", ("ds", "CGTA", "TACG")),
+    ("ATGC,3'-CGTA-5'", ("ds", "ATGC", "ATGC")),
+]
 
 
-def test_ds_prefix_is_double_strand():
-    assert parse_dna_notation("ds,ATGC") == ("ds", "ATGC", None)
-    assert parse_dna_notation("DS:ATGC") == ("ds", "ATGC", None)
+@pytest.mark.parametrize("typed, read", _NOTATION,
+                         ids=[t.strip() for t, _r in _NOTATION])
+def test_the_notation_reads_each_strand_5_to_3(typed, read):
+    """``(kind, strand, second strand)`` as the builder takes it."""
+    assert parse_dna_notation(typed) == read
 
 
-def test_direction_markers_normalise_to_5to3():
-    assert parse_dna_notation("5'-ATGC-3'") == ("ss", "ATGC", None)
-    # 3'->5' input is reversed to internal 5'->3'.
-    assert parse_dna_notation("3'-ATGC-5'") == ("ss", "CGTA", None)
-    assert parse_dna_notation("ds,3'-ATGC-5'") == ("ds", "CGTA", None)
-
-
-def test_two_explicit_strands_parse_to_a_duplex():
-    # Two comma-separated strands -> an explicit duplex (ds), each 5'->3'.  The
-    # ds prefix is optional (two strands already imply a duplex).
-    assert parse_dna_notation("ATGC,GCAT") == ("ds", "ATGC", "GCAT")
-    assert parse_dna_notation("ds,ATGC,GCAT") == ("ds", "ATGC", "GCAT")
-    # Direction markers apply per strand.
-    assert parse_dna_notation("3'-ATGC-5',3'-GCAT-5'") == ("ds", "CGTA", "TACG")
-
-
-def test_more_than_two_strands_rejected():
-    with pytest.raises(BuildRefused, match="exactly two"):
-        parse_dna_notation("ATGC,GCAT,TTTT")
+@pytest.mark.parametrize("typed, said", [
+    ("ATGC,3'-GCAT-3'", None),
+    ("ATGC,GCAT,TTTT", "exactly two"),
+], ids=["a-duplex-strand-the-grammar-refuses", "three-strands"])
+def test_what_the_notation_does_not_take_is_refused(typed, said):
+    """Every strand goes through the one grammar, a duplex's second strand
+    too, and what it does not take is refused -- never dropped and the rest
+    built.  THE REGRESSION (2026-07-27): a permissive local strand reader
+    silently reversed ``3'-ATGC-3'`` and kept one-sided labels, so a duplex
+    strand could be built in the wrong 5'->3' order with no error.  And a
+    duplex is two strands, exactly."""
+    with pytest.raises(BuildRefused, match=said):
+        parse_dna_notation(typed)
 
 
 # --------------------------------------------------------------------- #

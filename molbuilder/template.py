@@ -45,6 +45,7 @@ answered.  A config class is a translator on the way OUT: template → config
 """
 from __future__ import annotations
 
+import copy
 import dataclasses
 import functools
 import re
@@ -1704,10 +1705,10 @@ def items_of(cls_or_cfg=None, *, engine: Optional[str] = None
              ) -> "Dict[str, Item]":
     """THE CATALOGUE'S ITEMS FOR A CONFIG, by field name -- the one home of
     every fact about a parameter (§ 2.1: a config class is a translator; its
-    field's name, type, default and validators are its own, and every other
-    fact -- the label, the unit, the range, the choices, the engine keyword,
-    the card, the category, whether the machine answers it -- is the
-    catalogue's).  Asked with the class or an instance; the engine is the
+    field's name, type and validators are its own, and every other fact --
+    the default (§ 2.1a), the label, the unit, the range, the choices, the
+    engine keyword, the card, the category, whether the machine answers it --
+    is the catalogue's).  Asked with the class or an instance; the engine is the
     engine whose record names the class (`engine_table.engine_of_config`).
     Every reader of such a fact asks this:
     the settings gate, the description check, the form's coercion, finding
@@ -3313,6 +3314,39 @@ def default_of(item: "Item", kind: str) -> Any:
     named in § 5.4."""
     rec = recommended_for(item, kind)
     return rec if rec is not None else item.default
+
+
+def defaults_from_catalogue(cls):
+    """A CONFIG CLASS'S DEFAULTS ARE THE CATALOGUE'S (§ 2.1a): every field
+    of ``cls`` defaults to its item's one default with no kind
+    (:func:`default_of` -- the item's `default`), asked as an instance is
+    made, never as the class is defined, so the class reads no catalogue at
+    import.  Applied beneath ``@dataclass``.  A field states its type and,
+    through ``field(metadata=...)``, its validators -- never a default: a
+    value written beside the field would be a second home of the catalogue's
+    fact, so one is refused here, as the class is defined."""
+    for name in cls.__dict__.get("__annotations__", {}):
+        declared = cls.__dict__.get(name, dataclasses.MISSING)
+        if declared is dataclasses.MISSING:
+            declared = field()
+        # A DEFAULT IN ANY OF ITS THREE SPELLINGS -- a value beside the
+        # field, ``field(default=...)``, ``field(default_factory=...)``.
+        elif (not isinstance(declared, dataclasses.Field)
+              or declared.default is not dataclasses.MISSING
+              or declared.default_factory is not dataclasses.MISSING):
+            raise TypeError(
+                f"{cls.__name__}.{name} states a default of its own; a config "
+                f"field's default is its catalogue item's (template.md "
+                f"§ 2.1a).")
+        declared.default_factory = functools.partial(_catalogue_default, name)
+        setattr(cls, name, declared)
+    return cls
+
+
+def _catalogue_default(name: str) -> Any:
+    """Item ``name``'s one default, a copy of its own: a list the catalogue
+    holds is never shared with the instance that takes it."""
+    return copy.deepcopy(default_of(one(catalogue(), name), ""))
 
 
 def run_settings_chosen(template_text: Optional[str], *, engine: str,

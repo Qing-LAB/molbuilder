@@ -9,8 +9,12 @@
  * Each run's ``rows`` are one step's SCF cycles as the readers give them
  * (``{cycle, energy, delta_E, dDmax, dHmax, dq | gnorm, phase?}``).  **Each
  * phase is a trace on its own iteration axis** — a TranSIESTA device's
- * periodic start and its NEGF loop are different calculations — and the last
- * phase is shown by default, the earlier ones a legend click away.
+ * periodic start and its NEGF loop are different calculations — named in
+ * the run's words for it (``phaseWords``: the engine's one declaration,
+ * `siesta_grammar.SCF_PHASE_WORDS`, served with a SIESTA run beside its
+ * residuals as ``scf_phase_words``; a phase it names none for as written),
+ * and the last phase is shown by default, the earlier ones a legend click
+ * away; a run whose rows state no phase is its one SCF.
  *
  * **Every residual the engine converges on is drawn** (`web/trajectory.md`
  * § 3.0) -- **as the run declares them** (``residuals``: the engine's one
@@ -57,8 +61,11 @@
                           : null;
     }
 
-    function _name(ph) {
-        return ph === "negf" ? "NEGF" : (ph ? ph : "SCF");
+    /* A phase as the run names it (``words``, the served
+     * ``scf_phase_words``) -- one it names none for as written, and a
+     * run's one unnamed phase its SCF. */
+    function _name(ph, words) {
+        return ph ? (words[ph] || ph) : "SCF";
     }
 
     /* Draw ``runs`` -- ``[{name, rows, colour?, bold?}]``, one run's SCF
@@ -77,6 +84,7 @@
      * the chart table, each curve tagged with what it is. */
     function draw(energyEl, residualEl, runs, opts) {
         const o = opts || {};
+        const words = o.phaseWords || {};
         const Plotly = root.Plotly;
         const given = (Array.isArray(runs) ? runs : []).filter(
             (r) => r && Array.isArray(r.rows) && r.rows.length);
@@ -94,7 +102,8 @@
             groups.forEach((g, i) => traces.push({
                 run: r, group: g, last: i === groups.length - 1,
                 name: (many ? run.name + (groups.length > 1
-                    ? " · " + _name(g.phase) : "") : _name(g.phase)),
+                    ? " · " + _name(g.phase, words) : "")
+                    : _name(g.phase, words)),
                 colour: many && run.colour ? run.colour : colour(many ? r : i),
                 width: run.bold ? 2.5 : 1.5,
             }));
@@ -196,6 +205,5 @@
     }
 
     root.molbuilder = root.molbuilder || {};
-    root.molbuilder.scfPlot = { draw: draw, phasesOf: phasesOf,
-                                residualsOf: residualsOf };
+    root.molbuilder.scfPlot = { draw: draw, residualsOf: residualsOf };
 })(typeof window !== "undefined" ? window : this);

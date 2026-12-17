@@ -21,8 +21,8 @@ def client(isolated_projects_root):
     """The app on the test's own projects tree, the one door pointed at it
     (`isolated_projects_root`): the endpoint's ``_resolve_within_roots``
     accepts paths inside it and nothing else."""
-    from molbuilder.web.app import create_app
-    app = create_app(config={})
+    from support.road import served
+    app = served().application
     app.config.update(TESTING=True)
     return app.test_client()
 

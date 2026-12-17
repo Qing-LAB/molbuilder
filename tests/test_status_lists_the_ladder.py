@@ -52,8 +52,8 @@ def test_status_answers_what_it_cannot_read_and_where_it_was_asked(
     MUTATIONS THIS MUST FAIL AGAINST: the continuation door raising (a
     traceback); stages joined to jobs by exact name; a stage folder told to
     run `molbuilder describe`."""
-    from support.road import (described, jobset, read_request, road_tree,
-                              save_both)
+    from support.road import (described, jobset, prep_groups, read_request,
+                              road_tree, save_both)
     bundle = described(road_tree(tmp_path, monkeypatch))
 
     template = next(bundle.glob("*.template.toml"))
@@ -66,8 +66,7 @@ def test_status_answers_what_it_cannot_read_and_where_it_was_asked(
     assert "continues from cannot be read" in r.output, r.output
     template.write_text(kept)
 
-    assert jobset("prep", "task", "--group", "1", "--bundle", bundle,
-                  "--target", "this").exit_code == 0
+    prep_groups(bundle, 1)
 
     task = json.loads((bundle / "task.json").read_text())
     task["stages"][0]["name"] = "COARSE"
@@ -91,7 +90,7 @@ def test_status_ends_with_each_groups_next_step(tmp_path, monkeypatch):
     launch of group 1 -- the groups after it not prepared, with no line.
     The silent failures: a person told no next line after a prep, or the
     line of a group whose turn has not come."""
-    from support.road import described, jobset, road_tree
+    from support.road import described, jobset, prep_groups, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch))
     r = jobset("status", "--bundle", bundle)
     assert r.exit_code == 0, r.output
@@ -100,8 +99,7 @@ def test_status_ends_with_each_groups_next_step(tmp_path, monkeypatch):
     assert "prep task --group 1 --bundle" in first, steps
     assert rest and all("next" not in g and "jobset" not in g
                         for g in rest), steps
-    assert jobset("prep", "task", "--group", "1", "--bundle", bundle,
-                  "--target", "this").exit_code == 0
+    prep_groups(bundle, 1)
     r = jobset("status", "--bundle", bundle)
     first, *rest = steps = _steps(r.output)
     assert "ready to launch -- next:" in first, steps
@@ -204,7 +202,7 @@ def test_a_stage_put_into_a_group_that_has_run_is_offered_no_prep_refused(
     is prepared.  THE SILENT FAILURE: `status` offering `prep task --group
     1`, which prep refuses, and its last way on ending with no line under
     it; prep claiming every group prepared while one is held."""
-    from support.road import (group_words, jobset, left_in_the_background,
+    from support.road import (jobset, left_in_the_background, prep_groups,
                               prepared_here, read_request, save_both)
     calc, _run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
     with left_in_the_background("task", "--stage", "coarse", "--bundle",
@@ -218,9 +216,7 @@ def test_a_stage_put_into_a_group_that_has_run_is_offered_no_prep_refused(
     req["stages"]["extra"] = {**req["stages"]["coarse"], "group": 1}
     saved = save_both(calc, task, req, web_client)
     assert saved.status_code == 200, saved.get_json()
-    r = jobset("prep", "task", *group_words(calc, "medium"), "--bundle",
-               calc, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(calc, stages=("medium",))
     r = jobset("status", "--bundle", calc)
     assert r.exit_code == 0, r.output
     (step,) = [s for s in _steps(r.output)

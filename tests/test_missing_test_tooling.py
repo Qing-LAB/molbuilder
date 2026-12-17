@@ -147,16 +147,20 @@ def test_a_node_test_skips_naming_the_command_in_an_env_without_node(
         tmp_path):
     """A Node test on an env without Node skipping with a reason of its own,
     which names no way to install it: every Node test of a file, run in an
-    env that has none, skips naming the command.  Fails on the harness's
-    skip giving a reason of its own."""
+    env that has none, skips naming the command -- one that runs on a page's
+    DOM too (`run_node(..., dom=)`), the JS test packages not there either.
+    Fails on the harness's skip giving a reason of its own."""
     env = tmp_path / "env-without-node"
     subprocess.run([sys.executable, "-m", "venv", "--system-site-packages",
                     "--without-pip", str(env)], check=True, timeout=120)
     assert not (env / "bin" / "node").exists()
     code, tests, said = _pytest(env / "bin" / "python",
                                 tmp_path / "record.jsonl",
-                                "tests/test_molbuilder_runtime_js.py")
+                                "tests/test_molbuilder_runtime_js.py",
+                                "tests/test_tab_strip_js.py")
     assert code == 0, said[-3000:]
+    assert {f for f, _, _ in tests} == {"tests/test_molbuilder_runtime_js.py",
+                                        "tests/test_tab_strip_js.py"}, tests
     assert tests and all(outcome == "skipped" and THE_COMMAND in why
                          for _, outcome, why in tests), tests
 
@@ -166,12 +170,10 @@ def _without_an_env_manager() -> dict:
     found -- PATH without the folders that hold one, and neither manager's
     variable -- so no env is listed, as on a machine with none; the envs
     themselves untouched."""
+    from support.machines import path_without
     env = {k: v for k, v in os.environ.items()
            if k not in ("CONDA_EXE", "MAMBA_EXE")}
-    env["PATH"] = os.pathsep.join(
-        d for d in env["PATH"].split(os.pathsep)
-        if not any((Path(d) / m).exists()
-                   for m in ("conda", "mamba", "micromamba")))
+    env["PATH"] = path_without("conda", "mamba", "micromamba")
     return env
 
 
@@ -211,7 +213,10 @@ def test_what_a_test_needs_of_the_machine_skips_by_the_one_rule(tmp_path):
         "    pass\n"
         "@needs('molbuilder-pySCF')\n"
         "def test_states_its_own_need_and_drives_a_browser(page):\n"
-        "    pass\n")})
+        "    pass\n"
+        "@needs('an env manager')\n"
+        "def test_states_it_needs_the_env_manager():\n"
+        "    raise AssertionError('ran, no env manager here')\n")})
     code, tests, said = _pytest(sys.executable, tmp_path / "record.jsonl",
                                 str(suite), without_the_browser=True,
                                 env=_without_an_env_manager())
@@ -224,7 +229,8 @@ def test_what_a_test_needs_of_the_machine_skips_by_the_one_rule(tmp_path):
     assert set(why) == {
         "test_asks_for_the_run", "test_asks_for_it_through_another",
         "test_states_its_own_need", "test_drives_a_browser_on_the_run",
-        "test_states_its_own_need_and_drives_a_browser"}, why
+        "test_states_its_own_need_and_drives_a_browser",
+        "test_states_it_needs_the_env_manager"}, why
     assert all(outcome == "skipped" for outcome, _ in why.values()), why
     for name, env in (("test_asks_for_the_run", "molbuilder-siesta"),
                       ("test_asks_for_it_through_another", "molbuilder-siesta"),
@@ -233,6 +239,9 @@ def test_what_a_test_needs_of_the_machine_skips_by_the_one_rule(tmp_path):
     for name in ("test_drives_a_browser_on_the_run",
                  "test_states_its_own_need_and_drives_a_browser"):
         assert THE_COMMAND in why[name][1], why
+    # ...and the env manager's, in the one rule's words (`tooling.unmet`).
+    assert why["test_states_it_needs_the_env_manager"][1].endswith(
+        "no env manager is found here"), why
 
 
 @pytest.mark.parametrize("package, required", [

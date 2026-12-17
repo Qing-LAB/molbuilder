@@ -5,28 +5,17 @@ values ⊕ that stage's ``overrides``*, one object validated **and** rendered
 (R1), validated as a resolved whole and never as a diff (R2).
 
 The stage's value beats the shared one, and a field the stage says nothing
-about keeps the shared value; a stage names any field of the shared schema
-through ``overrides``.
+about keeps the shared value -- the one door's row, `tests/test_resolve.py`;
+here, what a ladder refuses and that two stages resolve apart.
 """
 from __future__ import annotations
 
 import dataclasses
 
-import numpy as np
 import pytest
 
 from molbuilder.config.siesta import SiestaConfig
-from molbuilder.structure import Structure
 from molbuilder.task import Stage
-
-
-@pytest.fixture
-def h2() -> Structure:
-    return Structure(
-        elements=["H", "H"],
-        positions=np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]]),
-        vacuum=(12.0, 12.0, 12.0),
-    )
 
 
 # --------------------------------------------------------------------- #
@@ -99,26 +88,6 @@ def _template() -> SiestaConfig:
     return SiestaConfig(system_label="JOB", mesh_cutoff=150.0,
                         relax_type="CG", relax_force_tol=0.05,
                         restart="clean")
-
-
-def test_an_override_wins_over_the_template():
-    cfg = effective_config(_template(), {"mesh_cutoff": 300.0})
-    assert cfg.mesh_cutoff == 300.0
-
-
-def test_a_field_the_stage_does_not_name_keeps_the_templates_value():
-    """§ 6.2's subset rule: absent means 'use the template's value'."""
-    cfg = effective_config(_template(), {"mesh_cutoff": 300.0})
-    assert cfg.relax_type == "CG"
-    assert cfg.relax_force_tol == 0.05
-
-
-def test_it_returns_an_ordinary_config_of_the_engines_own_type():
-    """§ 4: 'an ordinary instance of the engine's config dataclass — a
-    SiestaConfig, not a new type'.  Which is what lets the SHIPPED
-    validator and the SHIPPED emitter take it unchanged."""
-    cfg = effective_config(_template(), {})
-    assert type(cfg) is SiestaConfig
 
 
 def test_the_template_is_not_mutated():

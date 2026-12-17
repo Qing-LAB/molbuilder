@@ -41,7 +41,6 @@ import os
 import sys
 import shutil
 import subprocess
-import collections.abc as _abc
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -159,18 +158,8 @@ class Capabilities:
         install, mid-process) is absent here and found by `install._env_prefix`'s
         fresh read.  `reset_capabilities()` is how a caller that just changed the
         machine says so.
-
-        It also answers ``None`` for a snapshot whose ``conda_envs`` is a plain
-        set of names.  `detect` always builds the mapping, but a test binding a
-        synthetic snapshot usually cares only whether an env EXISTS, and a
-        membership-only container can answer *whether* and never *where*.
-        ``None`` is the honest answer there rather than an error, and the live
-        resolution then runs -- which is what such a test is exercising anyway.
         """
-        envs = self.conda_envs
-        if not isinstance(envs, _abc.Mapping):
-            return None
-        value = envs.get(env_name)
+        value = self.conda_envs.get(env_name)
         return str(value) if value else None
 
     def routed_env(self, tool: str) -> Optional[str]:

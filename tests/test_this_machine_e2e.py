@@ -81,7 +81,10 @@ def config_home(tmp_path, monkeypatch):
 @pytest.fixture
 def flask_server(config_home, isolated_projects_root):
     """A server for this test, on the test's own projects tree
-    (`support.live_server.serve`)."""
+    (`support.live_server.serve`) -- `conftest.app_per_test`'s, kept here
+    because it must start once `config_home` stands: a fixture that needs
+    the other is set up after it, where a test asking the two would leave
+    the order to its argument list."""
     from support.live_server import serve
     with serve() as base_url:
         yield base_url

@@ -174,6 +174,25 @@ def notes():
 
 
 @contextlib.contextmanager
+def unsaid(scratch: Path):
+    """NOTES OF A SCRATCH COPY NOT SAID -- a folder molbuilder writes for
+    itself, to read once and remove (a transport extension's plan alone,
+    `transport.describe`): a note said while it is open that names a file
+    in ``scratch`` is dropped -- it names a folder the person never sees,
+    and the file it was copied from says its own when it is read.  Every
+    other note is said as ever."""
+    got = _NOTES.get()
+    if got is None:
+        yield
+        return
+    before = len(got)
+    try:
+        yield
+    finally:
+        got[before:] = [n for n in got[before:] if Path(scratch).name not in n]
+
+
+@contextlib.contextmanager
 def acting(verb: str):
     """THE READING OF AN ACTING VERB, by its name -- ``describe``, ``prep``,
     ``launch``, ``probe`` (`job-contracts.md` § 6.1b): inside it every

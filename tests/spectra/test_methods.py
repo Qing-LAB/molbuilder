@@ -21,8 +21,9 @@ import numpy as np
 import pytest
 
 
+from support.road import water_in_vacuum
 from tests.spectra._helpers import _spectra_cfg
-from molbuilder.structure import FROZEN_LABEL
+from molbuilder.structure import FROZEN_LABEL, Structure
 
 
 # --------------------------------------------------------------------- #
@@ -219,10 +220,9 @@ class TestRenderMethodsMdPreRun:
         alone.  THE SILENT FAILURE: a paper's Methods claiming five modes
         probed where the run's file holds one."""
         from molbuilder.spectra.methods import render_methods_md
-        from tests.spectra._helpers import _struct_water
         cfg = _spectra_cfg(es_mode_selection="explicit",
                             es_explicit_indices="3, 5-7, 12")
-        md = render_methods_md(cfg, struct=_struct_water())
+        md = render_methods_md(cfg, struct=water_in_vacuum())
         assert "user-specified set of 1 mode," in md, md
 
     def test_frequency_window_clause_both_bounds(self):
@@ -338,64 +338,51 @@ class TestRenderMethodsMdWithStruct:
         # When struct is None, the first paragraph has no atom counts.
         assert "non-translational" not in md
 
-    def test_struct_provided_emits_atom_clause(self):
-        """When a Structure is provided, the prose names total
-        atoms, free atoms, and the 3N-6 mode count."""
-        from molbuilder.spectra.methods import render_methods_md
-
-        # A REAL STRUCTURE of five atoms (the one shape `methods` reads), no
-        # atoms fixed...
-        import numpy as np
-        from molbuilder.structure import Structure
-        # ...bent, not collinear: a linear chain has five rigid motions
-        # and the clause counts 3N - 6 for a bent one.
-        struct = Structure(elements=["H"] * 5,
+    @pytest.mark.parametrize("struct,atoms,modes", [
+        # Five atoms, bent, not collinear: a linear chain has five rigid
+        # motions and the clause counts 3N - 6 for a bent one -- 9.
+        (lambda: Structure(elements=["H"] * 5,
                            positions=np.array([[1.2 * i, 0.4 * (i % 2), 0.0]
-                                               for i in range(5)]))
-
-        md = render_methods_md(_spectra_cfg(), struct=struct)
-        assert "5 atoms" in md
-        # 3*5 - 6 = 9 modes for all-free.
-        assert "9 non-translational" in md
-
-    def test_struct_with_frozen_atoms_counts_correctly(self):
-        """Frozen atoms subtract from n_free.  Named by INDEX -- the
-        region store holds indices and the deck writes those into
-        geomeTRIC's constraints file.
-        """
-        import numpy as np
-
+                                               for i in range(5)])),
+         "5 atoms", "9 non-translational"),
+        # The road's water: 3*3 - 6 = 3.
+        (water_in_vacuum, "3 atoms", "3 non-translational"),
+    ], ids=["five-atoms-bent", "water"])
+    def test_a_structure_gives_the_atom_clause(self, struct, atoms, modes):
+        """When a Structure is provided, the prose names its atoms and the
+        3N-6 mode count of a bent molecule, none held (`engines/
+        vibration.md` § 4.10).  THE SILENT FAILURE: a Methods paragraph
+        pasted into a paper counting atoms or modes the run did not have."""
         from molbuilder.spectra.methods import render_methods_md
-        from molbuilder.structure import Structure
+        md = render_methods_md(_spectra_cfg(), struct=struct())
+        assert atoms in md
+        assert modes in md
 
-        # 4 Au + 3 organic = 7 atoms; freeze the four Au -> n_free = 3.
-        # ONE STRUCTURE for the deck's view and its paragraph, as the deck
-        # renders them (`vibration_deck`: the view is built from the
-        # structure the paragraph is given).
-        struct = Structure(
-            elements=["Au", "Au", "Au", "Au", "C", "H", "H"],
-            positions=np.array([[float(i), 0.0, 0.0] for i in range(7)]),
-            regions={FROZEN_LABEL: [0, 1, 2, 3]})
+    @pytest.mark.parametrize("elements,positions,held,free,frozen", [
+        # 4 Au + 3 organic = 7 atoms; freeze the four Au -> 3 free.
+        (["Au", "Au", "Au", "Au", "C", "H", "H"],
+         [[float(i), 0.0, 0.0] for i in range(7)], [0, 1, 2, 3],
+         "3 free", "4 frozen"),
+        # The two Au atoms, 0 and 1, of four -> 2 free.
+        (["Au", "Au", "C", "H"],
+         [[0., 0., 0.], [2., 0., 0.], [4., 0., 0.], [5., 0., 0.]], [0, 1],
+         "2 free", "2 frozen"),
+    ], ids=["four-of-seven-held", "two-of-four-held"])
+    def test_held_atoms_leave_the_free_count(self, elements, positions, held,
+                                             free, frozen):
+        """Frozen atoms subtract from the free count (`engines/vibration.md`
+        § 4.10).  Named by INDEX -- the region store holds indices and the
+        deck writes those into geomeTRIC's constraints file.  ONE STRUCTURE
+        for the deck's view and its paragraph, as the deck renders them
+        (`vibration_deck`: the view is built from the structure the
+        paragraph is given)."""
+        from molbuilder.spectra.methods import render_methods_md
+        struct = Structure(elements=elements, positions=np.array(positions),
+                           regions={FROZEN_LABEL: held})
         cfg = _spectra_cfg(struct=struct)
         md = render_methods_md(cfg, struct=struct)
-        assert "3 free" in md
-        assert "4 frozen" in md
-
-    def test_real_structure_dataclass_works(self):
-        """A real molbuilder.Structure (elements as List[str], not
-        list-of-atom-objects) should feed atom counts correctly."""
-        from molbuilder.spectra.methods import render_methods_md
-        from molbuilder.structure import Structure
-        struct = Structure(
-            elements  = ["O", "H", "H"],
-            positions = np.array([[0., 0., 0.],
-                                  [0.96, 0., 0.],
-                                  [-0.24, 0.93, 0.]]),
-        )
-        md = render_methods_md(_spectra_cfg(), struct=struct)
-        assert "3 atoms" in md
-        # 3*3 - 6 = 3 modes for water.
-        assert "3 non-translational" in md
+        assert free in md
+        assert frozen in md
 
     def test_a_linear_molecule_gets_3N_MINUS_5(self):
         """CO2 has FOUR vibrations, not three.
@@ -446,26 +433,6 @@ class TestRenderMethodsMdWithStruct:
             f"the fragment states a projection count it cannot know:\n{frag}"
         )
 
-    def test_real_structure_with_frozen_atoms(self):
-        """A real Structure with its two Au atoms frozen -> they leave
-        the free count."""
-        from molbuilder.spectra.methods import render_methods_md
-        from molbuilder.structure import Structure
-        # Frozen atoms are INDICES -- the TWO Au atoms are 0 and 1 -- on
-        # the one structure the view and the paragraph are given.
-        struct = Structure(
-            elements  = ["Au", "Au", "C", "H"],
-            positions = np.array([[0., 0., 0.],
-                                  [2., 0., 0.],
-                                  [4., 0., 0.],
-                                  [5., 0., 0.]]),
-            regions={FROZEN_LABEL: [0, 1]},
-        )
-        cfg = _spectra_cfg(struct=struct)
-        md = render_methods_md(cfg, struct=struct)
-        assert "2 free" in md
-        assert "2 frozen" in md
-
 
 #: THE SENTENCE SAYING THE WHOLE-BODY MOTIONS WERE REMOVED, a row per engine
 #: and held set (`engines/vibration.md` § 4.10, § 5.5): water, six motions
@@ -503,14 +470,10 @@ def test_the_whole_body_projection_is_said_once_cited_where_atoms_are_held(
     from molbuilder.pyscf.vibration_emitters import pyscf_methods_fragment
     from molbuilder.spectra.methods import (render_methods_md,
                                            siesta_methods_text)
-    from molbuilder.structure import Structure
-    from tests.spectra._helpers import _struct_water
     engine, held, said = _PROJECTION[row]
     if engine == "pyscf":
-        water = _struct_water()
-        struct = Structure(elements=list(water.elements),
-                           positions=water.positions.copy(),
-                           regions={FROZEN_LABEL: held} if held else {})
+        struct = water_in_vacuum().replace(
+            regions={FROZEN_LABEL: held} if held else {})
         cfg = _spectra_cfg(struct=struct)
         md = render_methods_md(cfg, fragment_md=pyscf_methods_fragment(cfg),
                                struct=struct)

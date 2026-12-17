@@ -5,9 +5,9 @@ smiles.js`` — the Sources-card panel that POSTs to
 ``/api/build/molecule`` and routes the generated structure through the
 canvas-state gate.
 
-The panel runs under node (`_node_esm.run_node`), loaded after the shared
+The panel runs under node (`support.node_esm.run_node`), loaded after the shared
 wiring as the page loads it; its request is answered by the app's own
-`/api/build/molecule` (`_node_esm.served`) -- the real RDKit and 3DNA builds.
+`/api/build/molecule` (`support.node_esm.served`) -- the real RDKit and 3DNA builds.
 The page's load gate and findings renderer are registered where the page
 registers them (``window.molbuilder.structurePage``, ``validationFindings``),
 which the panel reads at each call: the gate a recorder of what it was handed,
@@ -26,36 +26,42 @@ in this suite may reach (`process/testing.md` § 2b), and what it sends is
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
 from support import tooling
-from tests._node_esm import run_node, served
+from support.node_esm import LIB, STATIC, run_node, served
 
 
-ROOT = Path(__file__).resolve().parents[1]
 #: The panel reads its dependency slots from the shared wiring
 #: (`panel-deps.js`), which the page loads before it, and asks through the
 #: page's one reader (`lib/server.js`, in the shared header).  A harness that
 #: skips either is testing a module the browser never runs.
-PANEL_DEPS = ROOT / "molbuilder/web/static/modify/structure/panel-deps.js"
-SERVER = ROOT / "molbuilder/web/static/lib/server.js"
+PANEL_DEPS = STATIC / "modify" / "structure" / "panel-deps.js"
+SERVER = LIB / "server.js"
+
+#: THE BOUND OF A RUN WHOSE REQUEST THE SERVER REALLY BUILDS, in seconds --
+#: a DNA duplex with its clashes relieved, a minimized build: a ceiling for
+#: that work, never a timing (`process/testing.md` § 5).  Under the whole
+#: suite's load the relieved duplex passed node's default bound and its row
+#: failed, alone it passed (2.98.4).
+A_BUILD = 120
 
 
 def _run(snippet: str, app_at: "str | None" = None, *,
          panel: str = "smiles"):
     """``snippet`` against the builder panel ``panel`` -- its exports under
     its own name -- loaded after the shared wiring; with ``app_at``, the
-    page's ``fetch`` answered by the app serving there (`_node_esm.served`:
+    page's ``fetch`` answered by the app serving there (`support.node_esm.served`:
     ``__calls`` each request as it left, ``__answered`` each answer,
-    read)."""
+    read), within the bound of a build (:data:`A_BUILD`)."""
     module = (PANEL_DEPS.parent / f"{panel}.js").as_uri()
+    asks_the_server = ({"globals_js": served(app_at), "timeout": A_BUILD}
+                       if app_at else {})
     return run_node(
         [SERVER, PANEL_DEPS],
         f"const {panel} = (await import({json.dumps(module)})).default;\n"
-        f"{snippet}",
-        globals_js=served(app_at) if app_at else "")
+        f"{snippet}", **asks_the_server)
 
 
 class TestLazyResolve:

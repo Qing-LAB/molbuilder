@@ -15,53 +15,13 @@ to a button.  The real folder that prompted this work
 differences and two that came along from an older session; a single
 reset would have discarded the surface k-grid to fix the mixing weight.
 
-Behavioural tests run through Playwright against the real module — the
-same harness ``test_form_schema_setvalues_js.py`` uses — so a
+Behavioural tests run through Playwright against the real module on a
+page the app serves -- as ``test_form_schema_setvalues_js.py`` does -- so a
 regression in any field-kind branch surfaces here.
 """
 from __future__ import annotations
 
-import threading
-import textwrap
-from pathlib import Path
-
-import pytest
-
-
-ROOT = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "molbuilder" / "web" / "static"
-
-
-@pytest.fixture
-def flask_server():
-    from werkzeug.serving import make_server
-    from flask import Flask, send_from_directory
-
-    app = Flask(__name__)
-
-    @app.route("/lib/<path:p>")
-    def lib(p):
-        return send_from_directory(STATIC / "lib", p)
-
-    @app.route("/")
-    def root():
-        return textwrap.dedent("""
-            <!doctype html><html><body>
-              <div id="container"></div>
-              <script src="/lib/dom.js"></script>
-              <script src="/lib/form-schema.js"></script>
-            </body></html>
-        """)
-
-    server = make_server("127.0.0.1", 0, app, threaded=True)
-    port = server.server_port
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        yield f"http://127.0.0.1:{port}"
-    finally:
-        server.shutdown()
-        thread.join(timeout=5)
+from support.form_schema_page import mounted
 
 
 SCHEMA = {
@@ -90,24 +50,6 @@ SCHEMA = {
 }
 
 
-def _mount(page, base_url):
-    page.goto(base_url, wait_until="domcontentloaded")
-    page.wait_for_function(
-        "() => window.molbuilder && window.molbuilder.formSchema"
-        "      && typeof window.molbuilder.formSchema.diffFromDefaults"
-        "             === 'function'",
-        timeout=5000,
-    )
-    page.evaluate(
-        "(schema) => {"
-        "  const c = document.getElementById('container');"
-        "  window.molbuilder.formSchema.renderForm(c, schema);"
-        "  window.__schema = schema;"
-        "}",
-        SCHEMA,
-    )
-
-
 def _diff(page):
     return page.evaluate(
         "() => window.molbuilder.formSchema.diffFromDefaults("
@@ -127,18 +69,18 @@ def _set(page, values):
 # behaviour
 # ------------------------------------------------------------------ #
 
-def test_a_freshly_rendered_form_differs_in_nothing(page, flask_server):
+def test_a_freshly_rendered_form_differs_in_nothing(page, app_at):
     """A fresh form holds nothing -- every field blank, not chosen, so the
     recommendation is what applies (form-schema.md § 1.1) -- and the panel
     must start empty.  A form that reports differences before anybody has
     touched it is the failure that makes the whole feature noise."""
-    _mount(page, flask_server)
+    mounted(page, app_at, SCHEMA)
     assert _diff(page) == []
 
 
 def test_it_names_the_changed_parameter_and_what_it_goes_back_to(page,
-                                                                flask_server):
-    _mount(page, flask_server)
+                                                                app_at):
+    mounted(page, app_at, SCHEMA)
     _set(page, {"mesh_cutoff": 450.0})
     diffs = _diff(page)
     assert [d["name"] for d in diffs] == ["mesh_cutoff"]
@@ -148,10 +90,10 @@ def test_it_names_the_changed_parameter_and_what_it_goes_back_to(page,
     assert d["label"] == "Mesh cutoff" and d["unit"] == "Ry"
 
 
-def test_the_composite_kinds_are_compared_as_wholes(page, flask_server):
+def test_the_composite_kinds_are_compared_as_wholes(page, app_at):
     """A k-grid is one decision, not three.  Comparing element-wise would
     report `kgrid` three times and reset it a third at a time."""
-    _mount(page, flask_server)
+    mounted(page, app_at, SCHEMA)
     _set(page, {"kgrid": [4, 4, 1]})
     diffs = _diff(page)
     assert [d["name"] for d in diffs] == ["kgrid"]
@@ -159,11 +101,11 @@ def test_the_composite_kinds_are_compared_as_wholes(page, flask_server):
     assert diffs[0]["recommended"] == [1, 1, 1]
 
 
-def test_a_number_typed_as_text_is_not_a_difference(page, flask_server):
+def test_a_number_typed_as_text_is_not_a_difference(page, app_at):
     """An input reads back as a string.  Comparing JSON alone would make
     "300" ≠ 300 and flag every numeric field the moment it is focused —
     a panel that cries wolf is one nobody reads."""
-    _mount(page, flask_server)
+    mounted(page, app_at, SCHEMA)
     page.evaluate(
         "() => { const el = document.getElementById('f-mesh');"
         "        el.value = '300';"
@@ -172,17 +114,17 @@ def test_a_number_typed_as_text_is_not_a_difference(page, flask_server):
     assert [d["name"] for d in _diff(page)] == []
 
 
-def test_a_field_with_no_default_is_never_offered(page, flask_server):
+def test_a_field_with_no_default_is_never_offered(page, app_at):
     """There is nothing to recommend, so 'reset' would mean blanking it."""
-    _mount(page, flask_server)
+    mounted(page, app_at, SCHEMA)
     _set(page, {"note": "anything at all"})
     assert "note" not in [d["name"] for d in _diff(page)]
 
 
-def test_resetting_one_leaves_the_others_alone(page, flask_server):
+def test_resetting_one_leaves_the_others_alone(page, app_at):
     """The whole reason this is a list: a deliberate k-grid survives while
     a stale mixing weight goes back.  This is the HPC-BDT-Au111 case."""
-    _mount(page, flask_server)
+    mounted(page, app_at, SCHEMA)
     _set(page, {"kgrid": [4, 4, 1], "mixing_weight": 0.1})
     assert sorted(d["name"] for d in _diff(page)) == ["kgrid", "mixing_weight"]
 
@@ -196,16 +138,16 @@ def test_resetting_one_leaves_the_others_alone(page, flask_server):
     assert diffs[0]["current"] == [4, 4, 1]
 
 
-def test_booleans_compare_without_a_number_detour(page, flask_server):
+def test_booleans_compare_without_a_number_detour(page, app_at):
     """`false` and `0` are not the same answer, and Number(false) === 0
     would quietly merge them."""
-    _mount(page, flask_server)
+    mounted(page, app_at, SCHEMA)
     _set(page, {"flag": True})
     assert [d["name"] for d in _diff(page)] == ["flag"]
     assert _diff(page)[0]["current"] is True
 
 
-def test_each_value_is_said_in_the_servers_words(page, flask_server):
+def test_each_value_is_said_in_the_servers_words(page, app_at):
     """`form-schema.md` § 1.1; `template.value_labels`: a switch is *on* /
     *off*, a choice its words, a value its unit -- in the diff the
     Recommended panel draws and in a three-way switch's options alike.
@@ -227,13 +169,7 @@ def test_each_value_is_said_in_the_servers_words(page, flask_server):
          "choices": ["auto", "true", "false"],
          "choice_labels": {"true": "on", "false": "off"}},
     ]}]}
-    page.goto(flask_server, wait_until="domcontentloaded")
-    page.wait_for_function(
-        "() => window.molbuilder && window.molbuilder.formSchema", timeout=5000)
-    page.evaluate(
-        "(schema) => { window.__schema = schema; window.molbuilder.formSchema"
-        ".renderForm(document.getElementById('container'), schema); }",
-        schema)
+    mounted(page, app_at, schema)
     options = page.eval_on_selector_all(
         "#f-must option", "os => os.map(o => o.textContent)")
     assert options == ["auto", "on", "off"], options

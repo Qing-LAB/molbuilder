@@ -13,7 +13,8 @@ prep task`, then the deck on disk.  Per engine:
 """
 from __future__ import annotations
 
-from support.road import stage_file, water_with_an_assigned_origin
+from support.road import (stage_file, water_in_vacuum,
+                          water_with_an_assigned_origin)
 
 import ast
 import re
@@ -45,14 +46,6 @@ def _slab():
                      positions=np.column_stack([xy, z]), cell=_HEX.copy(),
                      axis_kind=("periodic", "periodic", "periodic"),
                      regions={FROZEN_LABEL: [0, 1]})
-
-
-def _water():
-    """A molecule that states no cell: its box is derived from its vacuum."""
-    return Structure(elements=["O", "H", "H"],
-                     positions=np.array([[0.0, 0.0, 0.0], [0.757, 0.586, 0.0],
-                                         [-0.757, 0.586, 0.0]]),
-                     vacuum=(5.0, 5.0, 5.0))
 
 
 def _design(dest):
@@ -130,7 +123,7 @@ def test_a_pyscf_deck_writes_the_design_coordinates_plus_the_offset(
     CONTRACT: `model/structure-periodicity.md` § 6.0 (every engine is handed
     the design coordinates plus the offset).
     """
-    dest, _stage, text = prepared(_water(), "pyscf", calculation=calculation,
+    dest, _stage, text = prepared(water_in_vacuum(5.0), "pyscf", calculation=calculation,
         template={"already_relaxed": True} if calculation == "vibration"
         else None)
     written = _written("pyscf", text)
@@ -233,7 +226,7 @@ def test_a_box_nothing_can_be_placed_in_is_refused_in_a_sentence(
     CONTRACT: `workflow.md` § 9 (a gate refuses with its reason);
     `model/structure-periodicity.md` § 6.1a (`cell.no_volume`, an error).
     """
-    flat = Structure(elements=["O", "H", "H"], positions=_water().positions,
+    flat = Structure(elements=["O", "H", "H"], positions=water_in_vacuum(5.0).positions,
                      vacuum=(5.0, 5.0, 0.0))
     _dest, _stage, said = prepared(flat,
                                                   engine, refused=True)
@@ -321,7 +314,7 @@ def _engine_frame():
     atom already inside, so the engine's frame is placeable as it stands, and
     the rule would centre it elsewhere."""
     return Structure(elements=["O", "H", "H"],
-                     positions=_water().positions + np.array([3.0, 3.0, 3.0]),
+                     positions=water_in_vacuum(5.0).positions + np.array([3.0, 3.0, 3.0]),
                      cell=np.eye(3) * 10.0, axis_kind=("isolated",) * 3,
                      engine_offset=[0.0, 0.0, 0.0], offset_by="engine")
 
@@ -371,7 +364,7 @@ def test_an_engines_origin_that_leaves_an_atom_outside_is_said_at_that_step(
     is kept*, and check 1.
     """
     struct = Structure(elements=["O", "H", "H"],
-                       positions=_water().positions + np.array([0.5, 1.0, 1.0]),
+                       positions=water_in_vacuum(5.0).positions + np.array([0.5, 1.0, 1.0]),
                        cell=np.eye(3) * 10.0, axis_kind=("isolated",) * 3,
                        engine_offset=[0.0, 0.0, 0.0], offset_by="engine")
     _dest, _stage, deck, said = prepared(struct, "siesta", said_too=True)
@@ -441,16 +434,14 @@ def test_a_runs_view_states_the_box_its_engine_had(tmp_path, monkeypatch):
     origin out, or recording it as the person's -- the Results tab would
     then draw the box a whole offset away from the atoms the engine had in
     it."""
-    from support.road import described, jobset, road_tree
+    from support.road import described, prep_groups, road_tree
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.jobset.naming import stage_home
     from molbuilder.runs import run_of, view_of
     from molbuilder.task import of as task_of
     bundle = described(road_tree(tmp_path, monkeypatch, _IN_A_STATED_BOX),
                        name="H4")
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1)
     run = run_of(latest_attempt(
         stage_home(bundle, task_of(bundle), "coarse").dir))
     record = extract_engine_offset(stage_file(bundle, "coarse", ".fdf")

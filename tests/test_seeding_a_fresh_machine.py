@@ -28,6 +28,7 @@ import pytest
 
 from molbuilder.envs import initconfig
 from molbuilder.runtime_config import ACTIVATION_FORMS, CONFIG_FILENAME
+from support.road import molbuilder
 
 
 def _the_gate():
@@ -46,7 +47,7 @@ def fresh(tmp_path, monkeypatch, isolated_projects_root):
     """A machine that has never run molbuilder -- returns its config dir.
 
     Isolated by ``XDG_CONFIG_HOME``, which the suite-wide
-    ``config_root_is_never_the_developers`` fixture deliberately leaves working
+    ``each_test_has_folders_of_its_own`` fixture deliberately leaves working
     (it clears the ``MOLBUILDER_CONFIG_DIR`` override rather than pinning it,
     so a test's own arrangement still decides) -- and its projects tree a
     tree of the test's own (``isolated_projects_root``), where the seeding
@@ -107,12 +108,10 @@ def test_seeding_writes_molbuilders_examples_into_the_projects_tree(
     `molbuilder examples` asks.  THE SILENT FAILURE: an installed machine
     whose Jupyter tab opens on no example, or on one an older molbuilder
     wrote."""
-    from click.testing import CliRunner
     from molbuilder import data_dir
-    from molbuilder.envs._cli import envs_group
     shipped = sorted((data_dir() / "examples").glob("*.ipynb"))
     assert shipped, "molbuilder ships no example notebook"
-    r = CliRunner().invoke(envs_group, ["init-config", "--no-probe", "--yes"])
+    r = molbuilder("envs", "init-config", "--no-probe", "--yes")
     assert r.exit_code == 0, r.output
     examples = isolated_projects_root / "notebooks" / "examples"
     for source in shipped:
@@ -120,17 +119,46 @@ def test_seeding_writes_molbuilders_examples_into_the_projects_tree(
         assert str(examples / source.name) in r.output, r.output
 
 
+def test_seeding_makes_the_trees_pseudopotential_library(
+        fresh, isolated_projects_root):
+    """`job-contracts.md` § 2.5, `configuration.md` § 3.2 (the user,
+    2026-12-16: "install-env bootstrap did not create the pseudopotential
+    directory under project, and our principle forbid user to create
+    directory at the projects root dir"): `envs init-config` -- the seeding
+    `bootstrap` runs -- makes the tree's own library, the folder a SIESTA
+    calculation's Pseudopotential directory `pseudopotential` names, with a
+    README saying what goes there; seeding again keeps it, and the files a
+    person put there.  THE SILENT FAILURE: an installed machine whose every
+    SIESTA calculation is told to put its pseudopotentials into a folder
+    that is not there, and that no page can make."""
+    from molbuilder.pseudos import CONVENTIONAL_LIBRARY, resolve_psml_lib
+    r = molbuilder("envs", "init-config", "--no-probe", "--yes")
+    assert r.exit_code == 0, r.output
+    library = resolve_psml_lib(CONVENTIONAL_LIBRARY)
+    assert library.is_dir(), r.output
+    assert library.parent == isolated_projects_root.resolve(), library
+    readme = library / "README.md"
+    assert "`.psml`" in readme.read_text() and str(readme) in r.output, (
+        r.output)
+    mine = library / "H.psml"
+    mine.write_text("<psml/>")
+    again = molbuilder("envs", "init-config", "--no-probe", "--yes")
+    assert again.exit_code == 0, again.output
+    assert mine.read_text() == "<psml/>"
+    assert sorted(p.name for p in library.iterdir()) == ["H.psml",
+                                                         "README.md"]
+
+
 def test_a_tree_that_cannot_be_written_is_said_and_the_seeding_finishes(
         fresh, tmp_path, monkeypatch):
     """`execution/project-layout.md` § 2.6, `configuration.md` § 3.2: the
-    examples are the seeding's last step and never fatal -- a declared tree
-    under a folder that cannot be written (0555) leaves `molbuilder.json` and
-    this machine's record written, the examples' line saying the tree could
-    not be written and naming `molbuilder examples`, and the command
-    finishing.  THE SILENT FAILURE: an installation stopped -- its record
+    tree's own folders are the seeding's last steps and never fatal -- a
+    declared tree under a folder that cannot be written (0555) leaves
+    `molbuilder.json` and this machine's record written, the library's line
+    saying it could not be made and naming `envs init-config`, the
+    examples' saying the tree could not be written and naming `molbuilder
+    examples`, and the command finishing.  THE SILENT FAILURE: an installation stopped -- its record
     never probed -- by a projects tree it could not write into."""
-    from click.testing import CliRunner
-    from molbuilder.envs._cli import envs_group
     from molbuilder.projects import PROJECTS_ROOT_ENV
     from molbuilder.runtime_config import machine_config_path
     from molbuilder.scheduler import machine_scope_path
@@ -139,15 +167,18 @@ def test_a_tree_that_cannot_be_written_is_said_and_the_seeding_finishes(
     shut.mkdir()
     shut.chmod(0o555)
     try:
-        r = CliRunner().invoke(envs_group, [
-            "init-config", "--projects", str(shut / "projects"), "--yes"])
+        r = molbuilder("envs", "init-config", "--projects",
+                       shut / "projects", "--yes")
     finally:
         shut.chmod(0o755)
     assert r.exit_code == 0, (r.output, r.exception)
     assert machine_config_path().is_file() and machine_scope_path().is_file()
     lines = r.output.splitlines()
-    said = [i for i, line in enumerate(lines) if "could not be written" in line]
-    assert said and "examples" in lines[said[0]], r.output
+    said = [i for i, line in enumerate(lines) if "could not be" in line]
+    # EACH OF THE TREE'S OWN FOLDERS SAYS SO, naming what makes it later.
+    assert any("pseudopotential library" in lines[i]
+               and "init-config" in lines[i] for i in said), r.output
+    assert any("examples" in lines[i] for i in said), r.output
     # THE LAST STEP: said after this machine's record, which it never stops.
     record = [i for i, line in enumerate(lines)
               if str(machine_scope_path()) in line]
@@ -229,13 +260,10 @@ def test_a_value_typed_replaces_its_one_key_and_nothing_else(
 
     THE SILENT FAILURE: an override typed and reported "left as it is"; a
     `module load` preamble replaced by conda's hook, unsaid."""
-    from click.testing import CliRunner
-    from molbuilder.envs._cli import envs_group
     fresh.mkdir(parents=True)
     (fresh / CONFIG_FILENAME).write_text(json.dumps(
         {**mine, "launch": {"mode": "direct"}}))
-    result = CliRunner().invoke(
-        envs_group, ["init-config", *typed, "--no-probe", "--yes"])
+    result = molbuilder("envs", "init-config", *typed, "--no-probe", "--yes")
     assert result.exit_code == 0, result.output
     doc = json.loads((fresh / CONFIG_FILENAME).read_text())
     for key, value in holds.items():
@@ -292,16 +320,13 @@ def test_a_typed_projects_tree_is_checked_as_on_a_fresh_file(fresh):
     THE SILENT FAILURE: `--projects /scratch/me/calcs` written into an
     existing file, said as done -- and every later command refusing the
     file."""
-    from click.testing import CliRunner
-    from molbuilder.envs._cli import envs_group
     from molbuilder.runtime_config import RuntimeConfigError
     fresh.mkdir(parents=True)
     mine = fresh / CONFIG_FILENAME
     mine.write_text(json.dumps({"env_init": {"activation": "source activate"}}))
     before = mine.read_bytes()
-    result = CliRunner().invoke(
-        envs_group, ["init-config", "--projects", "/scratch/me/calcs",
-                     "--no-probe", "--yes"])
+    result = molbuilder("envs", "init-config", "--projects", "/scratch/me/calcs",
+                        "--no-probe", "--yes")
     assert isinstance(result.exception, RuntimeConfigError), result.output
     assert "a folder called 'calcs'" in str(result.exception)
     assert mine.read_bytes() == before
@@ -354,8 +379,6 @@ def test_what_the_file_says_is_not_asked_again(fresh, tmp_path, monkeypatch):
 
     THE SILENT FAILURE: a re-run asking what the file states, its answer
     then dropped -- and under a batch step, the question aborting it."""
-    from click.testing import CliRunner
-    from molbuilder.envs._cli import envs_group
     from molbuilder.projects import PROJECTS_ROOT_ENV
     monkeypatch.delenv(PROJECTS_ROOT_ENV)
     declared = tmp_path / "scratch" / "projects"
@@ -363,8 +386,7 @@ def test_what_the_file_says_is_not_asked_again(fresh, tmp_path, monkeypatch):
     (fresh / CONFIG_FILENAME).write_text(json.dumps(
         {"env_init": {"activation": "source activate"},
          "paths": {"projects": str(declared)}}))
-    result = CliRunner().invoke(envs_group, ["init-config", "--no-probe"],
-                                input="")
+    result = molbuilder("envs", "init-config", "--no-probe", input="")
     assert result.exit_code == 0, result.output
     assert f"projects  {declared}" in result.output, result.output
 
@@ -481,12 +503,8 @@ def test_source_activate_carries_no_conda_hook_preamble(fresh):
     lives -- a preamble offered alongside the recommendation must be dropped
     when the person picks the other form.
     """
-    from click.testing import CliRunner
-    from molbuilder.envs._cli import envs_group
-
-    result = CliRunner().invoke(
-        envs_group, ["init-config", "--activation", "source activate",
-                     "--yes"])
+    result = molbuilder("envs", "init-config", "--activation",
+                        "source activate", "--yes")
 
     assert result.exit_code == 0, result.output
     assert _the_gate().env_init == {"activation": "source activate"}
@@ -505,12 +523,11 @@ def test_a_machine_declaring_no_activation_is_warned(fresh, monkeypatch):
     """
     from molbuilder import diagnostics
     from molbuilder.scheduler import resolve_environment
+    from support.machines import snapshot
 
     monkeypatch.setattr(diagnostics, "get_capabilities",
-                        lambda: diagnostics.Capabilities(
-                            runtime_config={}, conda_binary="/x/bin/conda",
-                            conda_binary_source="test",
-                            conda_envs=frozenset({"molbuilder"})))
+                        lambda: snapshot("molbuilder", manager="/x/bin/conda",
+                                         manager_source="test"))
 
     env, notes = diagnostics.local_facts(resolve_environment())
 
@@ -554,12 +571,6 @@ def _the_config_step(steps):
 # change meant to make a fresh machine work would have stopped the sign-in
 # wizard on every fresh machine.  These two are the pair: the wizard runs, and
 # what it is actually guarding still gets guarded.
-
-def _auth_setup(*args):
-    from click.testing import CliRunner
-    from molbuilder.cli import cli
-    return CliRunner().invoke(cli, ["auth-setup", *args])
-
 
 def test_the_seeded_template_loads_and_names_every_section(fresh):
     """The template must be a LOADABLE file, not a commented-out example.
@@ -696,7 +707,7 @@ def test_the_sign_in_wizard_runs_on_a_seeded_config(fresh):
     """Seed, then wire up sign-in -- and keep both halves."""
     initconfig.init_config("conda activate", probe=False)
 
-    result = _auth_setup("--provider", "asu", "--asurite", "someone")
+    result = molbuilder("auth-setup", "--provider", "asu", "--asurite", "someone")
 
     assert result.exit_code == 0, result.output
     doc = json.loads((fresh / CONFIG_FILENAME).read_text())
@@ -713,9 +724,10 @@ def test_the_sign_in_wizard_runs_on_a_seeded_config(fresh):
 def test_an_existing_auth_block_is_still_not_replaced_silently(fresh):
     """What the guard is for.  Replacing sign-in config needs --force."""
     initconfig.init_config("conda activate", probe=False)
-    assert _auth_setup("--provider", "asu", "--asurite", "someone").exit_code == 0
+    first = molbuilder("auth-setup", "--provider", "asu", "--asurite", "someone")
+    assert first.exit_code == 0
 
-    again = _auth_setup("--provider", "asu", "--asurite", "other")
+    again = molbuilder("auth-setup", "--provider", "asu", "--asurite", "other")
 
     assert again.exit_code == 2
     assert "auth" in again.output

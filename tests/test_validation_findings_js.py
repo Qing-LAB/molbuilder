@@ -26,13 +26,11 @@ Whether each page that shows findings draws them is asked of the page:
 from __future__ import annotations
 
 import json
-import pathlib
 
 from support.road import CO2, H2
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
-MODULE = REPO / "molbuilder/web/static/lib/validation-findings.js"
+MODULE = LIB / "validation-findings.js"
 
 # A DOM stub: just enough element/list semantics for the module under test.
 _STUB = r"""
@@ -85,9 +83,9 @@ def _rows(panel_expr: str) -> str:
 def _answer(structure, engine, calculation, params):
     """What `/api/build/preflight` answers of ``structure`` and a form
     holding ``params``: its findings, in its order."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.road import road_structure
-    r = create_app(config={}).test_client().post("/api/build/preflight", json={
+    r = served().post("/api/build/preflight", json={
         "structure": road_structure(structure).to_dict(), "engine": engine,
         "calculation": calculation, "params": params})
     assert r.status_code == 200, r.get_json()
@@ -97,8 +95,8 @@ def _answer(structure, engine, calculation, params):
 def _drawn_cards(url):
     """The cards the form the served schema at ``url`` draws: each one a
     field of it names."""
-    from molbuilder.web.app import create_app
-    schema = create_app(config={}).test_client().get(url).get_json()["schema"]
+    from support.road import served
+    schema = served().get(url).get_json()["schema"]
     return sorted({f["card"] for sec in schema["sections"]
                    for f in sec.get("fields", []) if f.get("card")})
 

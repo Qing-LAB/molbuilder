@@ -428,10 +428,14 @@ bash scripts/install-env.sh init-config     # idempotent; asks only what the fil
 `--no-probe` seeds the config and writes no `environment.json`; `jobset probe
 --write` makes it later, copying the activation from `molbuilder.json`.
 
-**And molbuilder's example notebooks**: the last of `init-config`'s steps
-writes them into the projects tree the config answers, a line each, by their
-one rule ([`execution/project-layout.md`](?doc=execution/project-layout.md)
-§ 2.6). To write them again without seeding anything:
+**And the projects tree's own folders**: the last of `init-config`'s steps
+make them in the projects tree the config answers, a line each — its
+pseudopotential library, `pseudopotential/`, with a README saying what goes
+there (one set of `.psml` files, one per element; a SIESTA calculation whose
+Pseudopotential directory is `pseudopotential` takes its files from there),
+and molbuilder's example notebooks, by their one rule
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6); `init-config` run again makes whichever is missing. To write the
+notebooks again without seeding anything:
 
 ```bash
 bash scripts/install-env.sh examples      # molbuilder examples, through the shim

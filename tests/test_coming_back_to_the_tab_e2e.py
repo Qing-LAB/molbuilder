@@ -40,13 +40,6 @@ import pytest
 
 
 @pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
-@pytest.fixture(scope="module")
 def live_output(real_co2_vibration):
     """A real run's output -- the trajectory inspector's primary file type
     -- made on the road with the real SIESTA, once in this pass
@@ -140,7 +133,7 @@ def _asks_at_once(page, came_back, how):
 
 
 def test_a_page_restored_from_the_cache_asks_the_server_once(
-        caching_browser, flask_server, project_with_trajectory):
+        caching_browser, app_at, project_with_trajectory):
     """A page shown again from the browser's back/forward cache makes ONE
     scan of the bound folder (`/api/results/dir`, `web/results.md` § 2.1-
     § 2.2) and ONE `/api/watch/data`, at once, live run or not
@@ -164,7 +157,7 @@ def test_a_page_restored_from_the_cache_asks_the_server_once(
     scanning on the restore's `pageshow` as well."""
     page = caching_browser.new_page()
     try:
-        _loaded(page, flask_server, project_with_trajectory)
+        _loaded(page, app_at, project_with_trajectory)
         page.locator('.app-tabs a[href="/molbuilder"]').click()
         page.wait_for_url("**/molbuilder")
         asked = []
@@ -188,21 +181,21 @@ def test_a_page_restored_from_the_cache_asks_the_server_once(
 
 
 def test_a_tab_made_visible_again_asks_the_server_at_once(
-        page, flask_server, project_with_trajectory):
+        page, app_at, project_with_trajectory):
     """A tab made visible again asks `/api/watch/data` at once, live run or
     not (`web/trajectory.md` § 5).  The event is dispatched in the page: no
     action makes it in a headless browser (the module's header).
 
     MUTATION THIS MUST FAIL AGAINST: the viewer's `visibilitychange`
     listener left out, or asking only while the run is live."""
-    _loaded(page, flask_server, project_with_trajectory)
+    _loaded(page, app_at, project_with_trajectory)
     _asks_at_once(page, lambda: page.evaluate(
         "() => document.dispatchEvent(new Event('visibilitychange'))"),
         "a tab made visible again")
 
 
 def test_the_panel_scans_its_folder_once_and_only_reload_moves_it(
-        page, flask_server, project_with_trajectory, real_co2_vibration):
+        page, app_at, project_with_trajectory, real_co2_vibration):
     """THE PICKER'S OWN RULES (`web/results.md` § 2.1, *You do this / What
     happens*): opening the tab binds the panel to the folder this tab was
     last pointed at and scans it once; walking the sidebar to another
@@ -221,7 +214,7 @@ def test_the_panel_scans_its_folder_once_and_only_reload_moves_it(
     page.on("request", lambda r: scanned.append(Path(
         parse_qs(urlparse(r.url).query)["path"][0]))
         if "/api/results/dir" in r.url else None)
-    _loaded(page, flask_server, project_with_trajectory)
+    _loaded(page, app_at, project_with_trajectory)
     assert scanned == [Path(project_with_trajectory).parent], scanned
     elsewhere = real_co2_vibration.bundle
     walk_to(page, elsewhere)

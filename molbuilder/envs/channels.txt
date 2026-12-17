@@ -1,0 +1,26 @@
+# THE CHANNEL RULE'S VALUES -- one list, written here and nowhere else.
+#
+# Read by both (docs/ops/env-framework.md § 3.5):
+#   * molbuilder/envs/install.py, whose `channel_args` gives every engine
+#     env's conda command its channel words;
+#   * scripts/install-env.sh, whose `resolve_host_env_channels` gives the host
+#     env's create its own, before any python exists to ask.
+# The rule itself is § 3.5's, in that order: the override, as given; else
+# none, where the manager's configuration lists a channel other than the
+# stock ones; else the env's own channels alone.
+#
+# One entry per line, `<kind> <value>...`; a line starting `#` is a comment:
+#   override <VARIABLE>   the variable that names the channels, comma-
+#                         separated -- first of all, as given
+#   stock <channel>...    conda's stock channel list: listed alone it is no
+#                         configuration of a person's or a site's -- a fresh
+#                         Miniconda's `defaults` carries none of the stack
+#                         (the user, 2026-12-16)
+#   alone <flag>...       the words that pass an env's own channels alone, at
+#                         strict priority: nothing the configuration lists is
+#                         mixed in, and a package comes from the first channel
+#                         that has it
+
+override MOLBUILDER_CHANNELS
+stock defaults
+alone --override-channels --strict-channel-priority

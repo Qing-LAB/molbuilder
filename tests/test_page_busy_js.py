@@ -21,100 +21,44 @@ under guard, each named for its failure:
   it, or, when the fence went up as Tab or a click moved focus, to where it
   went; a control the operation redrew found again, never guessed: a value
   typed and Tab otherwise left the person on the page's body.
+
+The module runs on a page's DOM (`support.node_esm.run_node`, ``dom``): the
+cover drawn into it, the clicks, keys and focus moves the browser's own.
 """
 from __future__ import annotations
 
-import json
-import subprocess
-from pathlib import Path
-
 import pytest
 
-from tests._node_esm import node as the_envs_node
+from support.node_esm import LIB, run_node
 
-ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/lib/page-busy.js"
+MODULE = LIB / "page-busy.js"
 
-
-def _run_node(snippet: str) -> object:
-    node = the_envs_node()
-    module_url = MODULE.resolve().as_uri()
-    # A DOM stub rich enough to satisfy _canPaint, recording what the
-    # cover does: created elements keep className / hidden / children /
-    # textContent, and click handlers are capturable; the document keeps
-    # its listeners, which ``fire`` calls as the browser would.
-    bootstrap = f"""
-        function _mkEl(tag) {{
-            return {{
-                tagName: tag, className: "", hidden: false, style: {{}},
-                textContent: "", children: [], attrs: {{}},
-                handlers: {{}},
-                setAttribute(k, v) {{ this.attrs[k] = v; }},
-                appendChild(c) {{ this.children.push(c); return c; }},
-                addEventListener(ev, fn) {{ this.handlers[ev] = fn; }},
-                contains(x) {{ return x === this || this.children.some(
-                    (c) => c.contains(x)); }},
-            }};
-        }}
-        const _head = _mkEl("head");
-        const _body = _mkEl("body");
-        global.window = global;
-        const _on = {{}};
-        global.document = {{
-            createElement: t => _mkEl(t),
-            querySelector: () => null,
-            head: _head,
-            body: _body,
-            activeElement: _body,
-            addEventListener(ev, fn) {{ (_on[ev] = _on[ev] || []).push(fn); }},
-            removeEventListener(ev, fn) {{
-                _on[ev] = (_on[ev] || []).filter((f) => f !== fn); }},
-        }};
-        const fire = (ev, e) => (_on[ev] || []).slice().forEach((f) => f(e));
-        const modPromise = import("{module_url}");
-        modPromise.then(async (mod) => {{
-            const pageBusy = mod.pageBusy;
-            const body = _body;
-            {snippet}
-        }}).catch(err => {{
-            console.log(JSON.stringify({{
-                __test_unexpected_throw: true,
-                message: err && err.message ? err.message : String(err),
-            }}));
-        }});
-    """
-    proc = subprocess.run([node, "--input-type=commonjs", "-e", bootstrap],
-                          capture_output=True, text=True, timeout=15)
-    if proc.returncode != 0:
-        pytest.fail(f"node exited {proc.returncode}\n"
-                    f"stderr:\n{proc.stderr}\nstdout:\n{proc.stdout}")
-    out = json.loads(proc.stdout.strip().splitlines()[-1])
-    if isinstance(out, dict):
-        assert "__test_unexpected_throw" not in out, "module threw: " + str(out)
-    return out
+#: A PAGE AS AN OPERATION FINDS IT: a run card (its panel carries an id, as
+#: Task setup's do) in the page's main column, and a button.
+_MARKUP = """
+<main><div id="ts-steppanel-2"></div></main>
+<button id="send">Send</button>
+"""
 
 
-def _cover(snippet_result):
-    """The cover element the module appended to <body>, by class."""
-    return next(c for c in snippet_result if c["className"] == "page-busy-cover")
+def _run(snippet: str) -> object:
+    return run_node([MODULE], "const pageBusy = window.molbuilder.pageBusy;\n"
+                    "const cover = () => document.querySelector("
+                    "'.page-busy-cover');\n" + snippet, dom=_MARKUP)
 
 
 def test_claim_raises_the_cover_with_the_reason():
-    out = _run_node('''
+    out = _run('''
         pageBusy.claim("Generating 3-D structure…", []);
-        const cover = body.children.find(
-            c => c.className === "page-busy-cover");
-        const panel = cover.children[0];
+        const panel = cover().querySelector(".page-busy-panel");
         console.log(JSON.stringify({
             claimed:  pageBusy.isClaimed(),
             reason:   pageBusy.reason(),
-            hidden:   cover.hidden,
-            ariaBusy: cover.attrs["aria-busy"],
-            msg:      panel.children.find(
-                          e => e.className === "page-busy-msg").textContent,
-            hasSpinner: panel.children.some(e => e.className === "spinner"),
-            hasCancel:  panel.children.some(
-                          e => e.className === "page-busy-cancel"),
+            hidden:   cover().hidden,
+            ariaBusy: cover().getAttribute("aria-busy"),
+            msg:      panel.querySelector(".page-busy-msg").textContent,
+            hasSpinner: !!panel.querySelector(".spinner"),
+            hasCancel:  !!panel.querySelector(".page-busy-cancel"),
         }));
     ''')
     assert out["claimed"] is True
@@ -127,7 +71,7 @@ def test_claim_raises_the_cover_with_the_reason():
 
 
 def test_claim_while_claimed_throws_naming_both_reasons():
-    out = _run_node('''
+    out = _run('''
         pageBusy.claim("first op", []);
         let threw = false, msg = "";
         try { pageBusy.claim("second op", []); }
@@ -142,18 +86,14 @@ def test_claim_while_claimed_throws_naming_both_reasons():
 
 
 def test_cancel_runs_cancelers_in_order_and_does_not_release():
-    out = _run_node('''
+    out = _run('''
         const ran = [];
         pageBusy.claim("op", [
             () => ran.push("a"),
             () => { throw new Error("bad canceler"); },
             () => ran.push("b"),
         ]);
-        const cover = body.children.find(
-            c => c.className === "page-busy-cover");
-        const cancelBtn = cover.children[0].children.find(
-            e => e.className === "page-busy-cancel");
-        cancelBtn.handlers["click"]();
+        cover().querySelector(".page-busy-cancel").click();
         console.log(JSON.stringify({
             ran, stillClaimed: pageBusy.isClaimed(),
         }));
@@ -168,13 +108,11 @@ def test_cancel_runs_cancelers_in_order_and_does_not_release():
 def test_release_lowers_the_cover_and_is_idempotent():
     """`ui-contract.md` § 10.  THE SILENT FAILURE: every heavy operation leaving
     the page under its cover."""
-    out = _run_node('''
+    out = _run('''
         pageBusy.claim("op", []);
-        const cover = body.children.find(
-            c => c.className === "page-busy-cover");
-        const up = cover.hidden;
+        const up = cover().hidden;
         pageBusy.release();
-        const lowered = cover.hidden;
+        const lowered = cover().hidden;
         pageBusy.release();      // idempotent -- must not throw
         pageBusy.claim("again", []);   // reclaimable
         console.log(JSON.stringify({
@@ -192,36 +130,23 @@ def test_the_keyboard_is_fenced_and_cancel_shows_only_with_cancelers():
     """§ 10: a key pressed outside the cover does nothing while claimed, and
     focus rests on the cover -- on Cancel when there is one to run, on the
     panel when there is none -- until the release lets the page go."""
-    out = _run_node('''
-        let focused = null;
-        const mk = document.createElement;
-        document.createElement = t => Object.assign(mk(t), {
-            contains(x) { return x === this || this.children.includes(x); },
-            focus() { focused = this.className; },
-        });
-        const listeners = {};
-        document.addEventListener = (ev, fn) => { listeners[ev] = fn; };
-        document.removeEventListener = (ev, fn) => {
-            if (listeners[ev] === fn) delete listeners[ev];
-        };
+    out = _run('''
+        const send = document.getElementById("send");
         // the button just clicked holds focus as the fence goes up
-        document.activeElement = { isConnected: true, focus() {} };
+        send.focus();
+        // ENTER ON IT: whether the page stopped the key.
+        const stops = () => !send.dispatchEvent(new KeyboardEvent("keydown",
+            { key: "Enter", bubbles: true, cancelable: true }));
         pageBusy.claim("nothing to cancel", []);
-        const cover = body.children.find(
-            c => c.className === "page-busy-cover");
-        const cancel = cover.children[0].children.find(
-            e => e.className === "page-busy-cancel");
+        const cancel = cover().querySelector(".page-busy-cancel");
         const hiddenWithout = cancel.hidden;
-        const focusWithout = focused;
-        let stopped = false;
-        listeners["keydown"]({ target: { closest: () => null },
-                               preventDefault() { stopped = true; },
-                               stopPropagation() {} });
+        const focusWithout = document.activeElement.className;
+        const stopped = stops();
         pageBusy.release();
-        const fencedAfter = "keydown" in listeners;
+        const fencedAfter = stops();
         pageBusy.claim("cancellable", [() => {}]);
         const hiddenWith = cancel.hidden;
-        const focusWith = focused;
+        const focusWith = document.activeElement.className;
         pageBusy.release();
         console.log(JSON.stringify({ hiddenWithout, focusWithout, stopped,
                                      fencedAfter, hiddenWith, focusWith }));
@@ -237,7 +162,7 @@ def test_the_keyboard_is_fenced_and_cancel_shows_only_with_cancelers():
 def test_run_releases_on_a_throw_and_composes_inside_a_claim():
     """§ 10: ``run`` claims, runs and releases in a ``finally``; held
     already, it runs the step inside the claim that holds it."""
-    out = _run_node('''
+    out = _run('''
         let during = null;
         const got = await pageBusy.run("Saving…", [], async () => {
             during = pageBusy.reason();
@@ -269,78 +194,50 @@ def test_run_releases_on_a_throw_and_composes_inside_a_claim():
         "the step lowered the claim of the operation holding it")
 
 
-#: A page of controls, enough to find one again: each node has its parent,
-#: its id and attributes, and is in the page while its chain reaches it.
-_PAGE = """
+#: The page's controls, made and taken out as a page does, focus moved by
+#: the browser's own steps (``focus()``, ``blur()``).
+_CONTROLS = """
+    const page = document.querySelector("main");
+    const card = document.getElementById("ts-steppanel-2");
     function node(tag, attrs, parent) {
-        const n = {
-            tagName: tag.toUpperCase(), id: attrs.id || "",
-            attrs: Object.assign({}, attrs), children: [],
-            parentElement: parent || null, textContent: attrs.text || "",
-            getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; },
-            get isConnected() {
-                let p = this; while (p.parentElement) p = p.parentElement;
-                return p === page; },
-            focus() {               // a disabled control takes no focus
-                if (!("disabled" in this.attrs)) document.activeElement = this; },
-            querySelectorAll(tag) {
-                const out = [];
-                const walk = (x) => x.children.forEach((c) => {
-                    if (c.tagName === tag.toUpperCase()) out.push(c);
-                    walk(c); });
-                walk(this);
-                return out; },
-        };
-        if (parent) parent.children.push(n);
+        const n = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs)) {
+            if (k === "text") n.textContent = v; else n.setAttribute(k, v);
+        }
+        parent.appendChild(n);
         return n;
     }
-    const page = node("main", {});
-    // The cover's controls take focus as a browser's do.
-    const make = document.createElement;
-    document.createElement = (tag) => Object.assign(make(tag), {
-        focus() { document.activeElement = this; } });
-    document.getElementById = (id) => {
-        let hit = null;
-        const walk = (x) => x.children.forEach((c) => {
-            if (!hit && c.id === id) hit = c; walk(c); });
-        walk(page);
-        return hit;
-    };
     // A FOCUSED CONTROL TAKEN OUT says focus went to nothing, still in the
-    // page as it says so -- as Chrome does.
+    // page as it says so -- as Chrome does; jsdom, as the standard, says
+    // nothing, so it is said here where Chrome says it.
     function detach(n) {
         if (document.activeElement === n) {
-            fire("focusout", { target: n, relatedTarget: null });
-            document.activeElement = body;
+            n.dispatchEvent(new FocusEvent("focusout",
+                                           { bubbles: true, relatedTarget: null }));
         }
-        const up = n.parentElement;
-        up.children.splice(up.children.indexOf(n), 1);
-        n.parentElement = null;
+        n.remove();
     }
-    // A run card: its panel carries an id, its fields their names.
-    const card = node("div", { id: "ts-steppanel-2" }, page);
     const field = (name, attrs) => node("input",
         Object.assign({ "aria-label": name }, attrs || {}), card);
     // THE WRITE REDRAWS THE CARD: every field replaced by a new one.
     function redraw(names) {
-        card.children.slice().forEach(detach);
+        [...card.children].forEach(detach);
         return names.map((nm) => field(nm));
     }
+    // A VALUE TYPED IN ``left`` AND THE FIELD LEFT for ``to`` (none: a click
+    // on bare page).  The field's change -- its write -- runs as Chrome runs
+    // it as focus leaves the field: no control named focused, before its
+    // blur; jsdom fires no change on a move, so the field's blur fires it.
     async function typedAndLeft(left, to, endsAtOnce) {
-        fire("focusin", { target: left });
-        // the field's change runs with no control named focused
-        document.activeElement = body;
-        pageBusy.claim("Writing", []);
-        // a write that ends inside the change, before the browser's move
-        if (endsAtOnce) pageBusy.release();
-        // THE BROWSER FINISHES ITS MOVE -- unless focus was taken meanwhile.
-        const taken = document.activeElement !== body;
-        fire("focusout", { target: left, relatedTarget:
-                           taken ? document.activeElement : (to || null) });
-        if (to && !taken) {
-            fire("focusin", { target: to });
-            document.activeElement = to;
-        }
+        left.focus();
+        left.addEventListener("change", () => {
+            pageBusy.claim("Writing", []);
+            // a write that ends inside the change, before the browser's move
+            if (endsAtOnce) pageBusy.release();
+        }, { once: true });
+        left.addEventListener("blur", () => left.dispatchEvent(
+            new Event("change", { bubbles: true })), { once: true });
+        if (to) to.focus(); else left.blur();
         await Promise.resolve();        // the operation waits on the server
     }
 """
@@ -360,14 +257,13 @@ _FOCUS = [
      None),
     ("a button that held focus gets it back",
      """const go = node("button", { text: "Prep" }, card);
-        fire("focusin", { target: go });
-        document.activeElement = go;
+        go.focus();
         pageBusy.claim("Prepping", []);""",
      "Prep"),
     ("Shift+Tab to a group's tab: found again by its id",
      """const nav = node("nav", {}, page);
         const tab = node("button", { id: "ts-steptab-1",
-                                     text: "group 2 \u00b7 device" }, nav);
+                                     text: "group 2 · device" }, nav);
         const a = field("value for wall_slack");
         await typedAndLeft(a, tab);
         detach(tab); detach(nav);
@@ -382,11 +278,9 @@ _FOCUS = [
      "value for mem"),
     ("a control the operation gave focus to keeps it",
      """const go = node("button", { text: "Prep" }, card);
-        fire("focusin", { target: go });
-        document.activeElement = go;
+        go.focus();
         pageBusy.claim("Prepping", []);
         const told = field("the refusal");
-        fire("focusin", { target: told });
         told.focus();""",
      "the refusal"),
     ("two stages named alike, before Save refuses it: none is guessed",
@@ -400,8 +294,7 @@ _FOCUS = [
      None),
     ("a second operation right after a button's: focus back on the button",
      """const go = node("button", { text: "Prep" }, card);
-        fire("focusin", { target: go });
-        document.activeElement = go;
+        go.focus();
         pageBusy.claim("Prepping", []);
         pageBusy.release();
         pageBusy.claim("Reading the folder again", []);
@@ -409,18 +302,16 @@ _FOCUS = [
      "Prep"),
     ("a button the operation disabled gets focus back once enabled again",
      """const go = node("button", { text: "Generate" }, card);
-        fire("focusin", { target: go });
-        document.activeElement = go;
+        go.focus();
         pageBusy.claim("Generating", []);
-        go.attrs.disabled = "";
+        go.disabled = true;
         await Promise.resolve();
         pageBusy.release();
-        delete go.attrs.disabled;       // the caller, as its operation ends""",
+        go.disabled = false;            // the caller, as its operation ends""",
      "Generate"),
     ("a control taken out with no operation running is not brought back",
      """const add = node("button", { text: "+ Add setting" }, card);
-        fire("focusin", { target: add });
-        document.activeElement = add;
+        add.focus();
         detach(add);                    // its card drawn again, unfenced
         node("button", { text: "+ Add setting" }, card);
         await Promise.resolve();
@@ -431,8 +322,12 @@ _FOCUS = [
      """const a = field("value for wall_slack");
         const n = field("value for mpi_np");
         await typedAndLeft(a, n);
+        // THE WINDOW LEFT: jsdom keeps no focus of the window's own -- the
+        // document says it has none, and the field hears focus go to
+        // nothing, as Chrome says it.
         document.hasFocus = () => false;
-        fire("focusout", { target: n, relatedTarget: null });
+        n.dispatchEvent(new FocusEvent("focusout",
+                                       { bubbles: true, relatedTarget: null }));
         await Promise.resolve();
         redraw(["value for wall_slack", "value for mpi_np"]);""",
      "value for mpi_np"),
@@ -459,12 +354,12 @@ def test_focus_comes_back_where_the_person_left_it(what, steps, lands):
     ended its operation and inside a move the browser is making; a give-back
     skipped while another operation holds the fence; focus taken from a
     control that has it; a name two controls carry taken for the first."""
-    out = _run_node(_PAGE + steps + """
+    out = _run(_CONTROLS + steps + """
         await Promise.resolve();        // the operation's last step returns
         pageBusy.release();
         await new Promise((r) => setTimeout(r, 0));
         const at = document.activeElement;
-        console.log(JSON.stringify({ lands: (at && at !== body && at.attrs)
-            ? (at.attrs["aria-label"] || at.textContent) : null }));
+        console.log(JSON.stringify({ lands: (at && at !== document.body)
+            ? (at.getAttribute("aria-label") || at.textContent) : null }));
     """)
     assert out == {"lands": lands}, what

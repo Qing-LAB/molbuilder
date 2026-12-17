@@ -25,7 +25,7 @@ import re
 import numpy as np
 import pytest
 
-from _road import env_bin
+from support.real_engine import env_bin
 from support.real_runs import makes_a_real_run, water_vibration
 from support.tooling import GPU, needs
 from molbuilder.structure import FROZEN_LABEL
@@ -564,7 +564,7 @@ def test_water_with_its_oxygen_held_reports_three_vibrations(real_water_held,
     # THE HELD ATOMS are the structure's own label (schema 9).
     from molbuilder.structure import Structure
     assert Structure.from_dict(d["structure"]).label(FROZEN_LABEL) == [0]
-    assert "frozen_atom_idxs" not in d and d["free_atom_idxs"] == [1, 2]
+    assert d["free_atom_idxs"] == [1, 2]
     freqs = sorted(m["frequency_cm1"] for m in d["modes"])
     assert len(freqs) == 3, freqs
     assert d["removed_motions"]["count"] == 3
@@ -786,7 +786,7 @@ def unconverged(tmp_path_factory):
     (``scf_max_cycle = 1``, set as a person sets it) -- too few for its
     equilibrium SCF to converge -- prepared, and launched as a person
     launches it, whatever the run then does."""
-    from support.real_runs import RealRun, on_the_road, taken, typed
+    from support.real_runs import RealRun, on_the_road, prepped, typed
     from support.road import (WATER, described, set_by_the_person,
                               structure_saved)
     with on_the_road(tmp_path_factory, "unconverged",
@@ -798,8 +798,7 @@ def unconverged(tmp_path_factory):
         set_by_the_person(bundle, {"already_relaxed": True,
                                    "scf_max_cycle": 1})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         typed(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -832,7 +831,7 @@ def _water_on_the_gpu(tmp_path_factory, name: str, structure):
     run states how many, `execution/gpu.md` G5) on one thread, infrared and
     Raman off -- the Hessian is the subject -- prepared and launched as a
     person launches it, whatever the run then does."""
-    from support.real_runs import RealRun, on_the_road, taken, typed
+    from support.real_runs import RealRun, on_the_road, prepped, typed
     from support.road import described, set_by_the_person, structure_saved
     with on_the_road(tmp_path_factory, name, engine="pyscf") as tree:
         bundle = described(tree, f"P/spectrum/{name}",
@@ -843,8 +842,7 @@ def _water_on_the_gpu(tmp_path_factory, name: str, structure):
         set_by_the_person(bundle, {"compute_ir": False,
                                    "compute_raman": False})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         typed(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return run

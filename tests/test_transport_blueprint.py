@@ -11,12 +11,6 @@ import pytest
 from molbuilder.transport.stages import TRANSPORT_STAGES
 
 
-@pytest.fixture
-def web():
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client()
-
-
 class TestTransportSchemaEndpoint:
 
     @pytest.mark.parametrize("query, refused", [
@@ -25,12 +19,12 @@ class TestTransportSchemaEndpoint:
         ("?engine=pyscf", "no PySCF transport backend is built yet"),
         ("?engine=siesta", None),
     ])
-    def test_the_engine_is_named_never_defaulted(self, web, query, refused):
+    def test_the_engine_is_named_never_defaulted(self, web_client, query, refused):
         """`engines/transport.md` § 3.8.8: the schema answers per engine; an
         engine that runs no transport -- unknown, or known with no backend --
         is a clean refusal saying why, and no engine is never a defaulted
         answer."""
-        r = web.get("/api/transport/schema" + query)
+        r = web_client.get("/api/transport/schema" + query)
         body = r.get_json()
         if refused:
             assert r.status_code == 400 and refused in body["error"], body
@@ -38,7 +32,7 @@ class TestTransportSchemaEndpoint:
             assert r.status_code == 200 and body["ok"] is True, body
             assert body["engine"] == "siesta" and "schema" in body
 
-    def test_a_rungs_tab_offers_its_own_items_and_what_any_rung_may_set(self, web):
+    def test_a_rungs_tab_offers_its_own_items_and_what_any_rung_may_set(self, web_client):
         """`engines/transport.md` § 3.8.2a: the per-rung form is a tab per
         rung.  `?surface=rung&rung=<name>` answers that tab -- the items
         whose `stages` names the rung, plus the items declaring no rung --
@@ -47,13 +41,13 @@ class TestTransportSchemaEndpoint:
         un-narrowed answer carries the rung list the strip is built from:
         name, one-based ladder index, one-line note."""
         from molbuilder.transport.stages import TRANSPORT_STAGES, rung_notes
-        body = web.get("/api/transport/schema?engine=siesta&surface=rung").get_json()
+        body = web_client.get("/api/transport/schema?engine=siesta&surface=rung").get_json()
         assert [r["name"] for r in body["rungs"]] == list(TRANSPORT_STAGES)
         assert [r["index"] for r in body["rungs"]] == [1, 2, 3, 4, 5]
         notes = rung_notes()
         assert all(r["note"] == notes[r["name"]] and r["note"]
                    for r in body["rungs"])
-        seed = web.get("/api/transport/schema?engine=siesta&surface=rung&rung=seed").get_json()
+        seed = web_client.get("/api/transport/schema?engine=siesta&surface=rung&rung=seed").get_json()
         assert seed["ok"] and seed["rung"] == "seed"
         fields = [f for s in seed["schema"]["sections"] for f in s["fields"]]
         assert fields and all("stages" in f for f in fields)
@@ -61,7 +55,7 @@ class TestTransportSchemaEndpoint:
             [f["name"] for f in fields if f["stages"] and "seed" not in f["stages"]])
         names = {f["name"] for f in fields}
         assert "transmission_n_points" not in names and "dm_tolerance" in names
-        tr = web.get("/api/transport/schema?engine=siesta&surface=rung&rung=transmission").get_json()
+        tr = web_client.get("/api/transport/schema?engine=siesta&surface=rung&rung=transmission").get_json()
         tr_fields = [f for s in tr["schema"]["sections"] for f in s["fields"]]
         tr_names = {f["name"] for f in tr_fields}
         # tbtrans runs no SCF (`transport.md` § 6.1b): its tab offers none
@@ -81,7 +75,7 @@ class TestTransportSchemaEndpoint:
         from molbuilder.template import GROUPS
         ids = {}
         for rung in TRANSPORT_STAGES:
-            got = web.get(f"/api/transport/schema?engine=siesta&surface=rung&rung={rung}").get_json()
+            got = web_client.get(f"/api/transport/schema?engine=siesta&surface=rung&rung={rung}").get_json()
             ids[rung] = {f["id"] for s in got["schema"]["sections"] for f in s["fields"]}
             assert got["schema"]["card_prefix"] == rung
             assert got["schema"]["stage_words"].startswith(rung + "'s own values")
@@ -90,12 +84,12 @@ class TestTransportSchemaEndpoint:
             for b in TRANSPORT_STAGES:
                 if a < b:
                     assert ids[a].isdisjoint(ids[b]), (a, b, ids[a] & ids[b])
-        r = web.get("/api/transport/schema?engine=siesta&surface=rung&rung=lead")
+        r = web_client.get("/api/transport/schema?engine=siesta&surface=rung&rung=lead")
         assert r.status_code == 400 and "rung must name" in r.get_json()["error"]
 
     @pytest.mark.parametrize("rung", (None, *TRANSPORT_STAGES))
     def test_a_rung_tab_offers_what_its_rung_may_set_and_echoes_what_it_fixes(
-            self, web, rung):
+            self, web_client, rung):
         """`engines/transport.md` § 3.8.2: the per-rung form edits a rung's
         override bag and never offers a value that binds every rung -- the
         catalogue's `shared` marker (§ 3.8.6, decided 2026-09-24), nor a
@@ -118,8 +112,8 @@ class TestTransportSchemaEndpoint:
                    else role_answers("siesta", "transport", rung))
         for lane in ("", "&surface=rung"):
             asked = lane + (f"&rung={rung}" if rung else "")
-            body = web.get(f"/api/transport/schema?engine=siesta{asked}"
-                           ).get_json()
+            body = web_client.get(f"/api/transport/schema?engine=siesta{asked}"
+                                  ).get_json()
             assert body["ok"] is True and body["surface"] == "rung"
             fields = [f for s in body["schema"]["sections"]
                       for f in s["fields"]]
@@ -133,7 +127,7 @@ class TestTransportSchemaEndpoint:
             assert echoed == set(answers), (rung, sorted(echoed),
                                             sorted(answers))
 
-    def test_the_shared_surface_offers_every_shared_value_outside_setup(self, web):
+    def test_the_shared_surface_offers_every_shared_value_outside_setup(self, web_client):
         """The other surface: every item the catalogue marks `shared` for
         transport, except the `setup` group -- the identity the description
         derives and the pseudopotential directory the citation supplies
@@ -142,23 +136,23 @@ class TestTransportSchemaEndpoint:
         cat = catalogue()
         expected = {it.name for it in select(cat, engine="siesta", shared=True)
                     if "transport" in it.shared and it.group != "setup"}
-        body = web.get("/api/transport/schema?engine=siesta&surface=shared").get_json()
+        body = web_client.get("/api/transport/schema?engine=siesta&surface=shared").get_json()
         assert body["ok"] is True and body["surface"] == "shared"
         offered = {f["name"] for s in body["schema"]["sections"]
                    for f in s["fields"]}
         assert offered == expected, (sorted(offered ^ expected))
         assert body["source"] == {"kind": "none", "name": ""}
 
-    def test_an_unknown_surface_is_refused(self, web):
-        r = web.get("/api/transport/schema?engine=siesta&surface=lane")
+    def test_an_unknown_surface_is_refused(self, web_client):
+        r = web_client.get("/api/transport/schema?engine=siesta&surface=lane")
         assert r.status_code == 400
 
 
-    def test_schema_carries_field_metadata_for_render(self, web):
+    def test_schema_carries_field_metadata_for_render(self, web_client):
         """Every field must carry the metadata form-schema.js needs
         to render (kind + label).  A bare ``{name: ...}`` blob
         would crash renderForm at runtime."""
-        body = web.get("/api/transport/schema?engine=siesta").get_json()
+        body = web_client.get("/api/transport/schema?engine=siesta").get_json()
         missing = []
         for s in body["schema"]["sections"]:
             for f in s.get("fields", []):
@@ -171,25 +165,25 @@ class TestTransportSchemaEndpoint:
         )
 
 
-def test_a_tab_for_an_engine_that_runs_no_transport_is_disabled_and_says_why(web):
+def test_a_tab_for_an_engine_that_runs_no_transport_is_disabled_and_says_why(web_client):
     """ONE TAB PER ENGINE (`engines/transport.md` § 3.8.8): an engine that runs
     no transport is drawn DISABLED, its title saying why, in the contract's
     words."""
     from molbuilder.kind_table import kind
-    r = web.get("/transport-calculation")
+    r = web_client.get("/transport-calculation")
     assert r.status_code == 200
     pyscf = r.data.decode().split('data-tab="pyscf"')[1].split(">")[0]
     assert "disabled" in pyscf and kind("transport").why_not_on("pyscf") in pyscf
     assert "no PySCF transport backend is built yet" in pyscf
 
 
-def test_a_rung_tab_offers_no_run_setting(web):
+def test_a_rung_tab_offers_no_run_setting(web_client):
     """A run setting is the rung's run card's, never a rung override
     (`stages.md` § 6.8d, plan § 5w K5): the rung tabs offered the solver,
     `block_size` and `parallel_over_k` -- each then refused at the save
     with *"put it on the run card"* (the K5 review's A2, 2026-09-30)."""
     from molbuilder.template import run_settings
-    body = web.get("/api/transport/schema?engine=siesta&surface=rung").get_json()
+    body = web_client.get("/api/transport/schema?engine=siesta&surface=rung").get_json()
     names = {f["name"] for s in body["schema"]["sections"]
              for f in s["fields"]}
     assert names, "the rung surface offered nothing"
@@ -227,13 +221,13 @@ DESCRIBE_REFUSALS = [
 
 @pytest.mark.parametrize("body, refused", DESCRIBE_REFUSALS)
 def test_the_describe_door_refuses_what_it_cannot_describe(
-        web, isolated_projects_root, body, refused):
+        web_client, isolated_projects_root, body, refused):
     """400, nothing written.  THE SILENT FAILURE: a door that took the
     engine as given would describe a calculation on an engine no transport
     backend runs, refused first by prep; one that took a citation or a
     finished calculation unread would write a description prep cannot
     compose."""
-    r = web.post("/api/transport/describe", json=body)
+    r = web_client.post("/api/transport/describe", json=body)
     got = r.get_json()
     assert r.status_code == 400 and refused in got["error"], got
     assert not any(isolated_projects_root.iterdir())

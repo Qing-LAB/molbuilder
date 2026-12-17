@@ -79,6 +79,7 @@ from .materialize import (CONTINUED, GATHERED, HandOver, ever_launched,
                           gather_into, hand_over, job_folder, latest_attempt,
                           newest_launched)
 from .naming import job_dir_names, open_container, run_names
+from ..runpoints import FAILED, NOT_RUN
 from ..runrecord import TAKEN_OVER, LaunchRecordError, RunRef, took_over_said
 from ..scheduler.kinds import (CPUS_PER_TASK, JOB_ID, LAUNCH_CLAIM,
                                LAUNCH_CLAIM_VAR, NTASKS)
@@ -2399,8 +2400,10 @@ def _walk_script(name: str, steps, *, where: str, log: str,
         told = f"{WALL_VAR}={int(wall)} " if wall else ""
         # WHAT ITS FAILURE DOES: with ``needs``, its flag stays 0 and the
         # steps that build on it are not run; else nothing, the rest run.
-        failed = (f' || {{ echo "{head} {when} {member} failed -- what '
-                  f'builds on it is not run" >> "$LOG"; }}'
+        # THE POINT WORDS FROM THEIR HOME (`runpoints`; `execution/
+        # runs-of-points.md` § 6), as every reader of the walk says them.
+        failed = (f' || {{ echo "{head} {when} {member} {FAILED} -- what '
+                  f'builds on it is {NOT_RUN}" >> "$LOG"; }}'
                   if needs is not None else " || true")
         if isinstance(run_sh, WalkLoop):
             # THE LOOP STEP: the folders there when it runs, each its own
@@ -2417,7 +2420,7 @@ def _walk_script(name: str, steps, *, where: str, log: str,
                 pq = _shlex.quote(os.path.dirname(run_sh.next) or ".")
                 skip = " ".join(run_sh.skip)
                 run = ([f'for _n in {skip}; do echo "{head} {when} '
-                        f'{member}@$_n {TAKEN_OVER} -- not run" >> "$LOG"; '
+                        f'{member}@$_n {TAKEN_OVER} -- {NOT_RUN}" >> "$LOG"; '
                         f'done'] if run_sh.skip else [])
                 run += [
                     '_ran=" "',
@@ -2450,7 +2453,7 @@ def _walk_script(name: str, steps, *, where: str, log: str,
                 if copies:
                     run.append(
                         f'    if ! {copies}; then echo "{head} {when} '
-                        f'{member}@$_n not run -- its start could not be '
+                        f'{member}@$_n {NOT_RUN} -- its start could not be '
                         f'copied" >> "$LOG"; fails=$((fails+1)); continue; '
                         f'fi')
                 run += [f'    {told}run_member "{member}@$_n" "$_d" '
@@ -2468,11 +2471,11 @@ def _walk_script(name: str, steps, *, where: str, log: str,
                     run.append(
                         f'    case " {" ".join(run_sh.skip)} " in *" $_n "*) '
                         f'echo "{head} {when} {member}@$_n {TAKEN_OVER} -- '
-                        f'not run" >> "$LOG"; continue ;; esac')
+                        f'{NOT_RUN}" >> "$LOG"; continue ;; esac')
                 if copies:
                     run.append(
                         f'    if ! {copies}; then echo "{head} {when} '
-                        f'{member}@$_n not run -- its start could not be '
+                        f'{member}@$_n {NOT_RUN} -- its start could not be '
                         f'copied" >> "$LOG"; fails=$((fails+1)); continue; fi')
                 run += [f'    {told}run_member "{member}@$_n" "$_d" '
                         f'bash "{run_sh.run_sh}"'
@@ -2501,7 +2504,7 @@ def _walk_script(name: str, steps, *, where: str, log: str,
                           f'>> "$LOG"' for src, _dst in before]
                        + [f"    {call}",
                           "else",
-                          f'    echo "{head} {when} {member} not run -- its '
+                          f'    echo "{head} {when} {member} {NOT_RUN} -- its '
                           f'start could not be copied" >> "$LOG"',
                           "    fails=$((fails+1))",
                           "fi"])
@@ -2515,8 +2518,8 @@ def _walk_script(name: str, steps, *, where: str, log: str,
         lines += [f"if {' && '.join(f'[ "${{_ok_{n}}}" -eq 1 ]' for n in on)}; then",
                   *[f"    {r}" for r in run],
                   "else",
-                  f'    echo "{head} {when} {member} not run -- what it '
-                  f'builds on failed or did not run" >> "$LOG"',
+                  f'    echo "{head} {when} {member} {NOT_RUN} -- what it '
+                  f'builds on {FAILED} or did not run" >> "$LOG"',
                   "fi"]
     if empty_at_end:
         lines.append(f"empty_scratch {_shlex.quote(empty_at_end)}")

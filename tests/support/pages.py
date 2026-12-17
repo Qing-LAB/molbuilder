@@ -1,6 +1,7 @@
 """The pages the app serves, as the browser receives them -- for a test that
 reads what was served rather than the templates it was rendered from --
 what a page's request is served of a result (:func:`spectra_served`), a
+person signed in as the login stores them (:func:`signed_in`), a
 server sentence as a page draws it (:func:`drawn`), the words on a box
 (:func:`label_of`), what a chart's own
 Export hands over (:func:`chart_exported`), where it stands beside the
@@ -108,6 +109,15 @@ SIGNED_IN = {"email": "user@example.com", "provider_id": "cas",
              "name": "A person", "picture": None, "sub": None}
 
 
+def signed_in(client, email: str = SIGNED_IN["email"]):
+    """``client`` signed in as ``email`` -- its session holding the person
+    as the login stores them (:data:`SIGNED_IN`, `web/auth.py`), by that
+    address; the client, answered."""
+    with client.session_transaction() as session:
+        session["user"] = {**SIGNED_IN, "email": email}
+    return client
+
+
 def every_served_page() -> dict:
     """Every page the app serves -- the plain app's; one that has sign-in
     of every kind, signed out (its sign-in page) and signed in (every page,
@@ -115,11 +125,12 @@ def every_served_page() -> dict:
     ``"<path> (signed in)"``) -- ``{path: html}``."""
     from molbuilder.runtime_config import _PROVIDER_KINDS
     from molbuilder.web.app import create_app
+    from support.road import served
     assert {s["kind"] for s in SIGN_INS} == set(_PROVIDER_KINDS), \
         sorted(_PROVIDER_KINDS)
-    quiet = {"rate_limit": {"enabled": False}}
-    pages = dict(served_pages(create_app(config=quiet)))
-    signed = create_app(config={**quiet, "auth": {"providers": SIGN_INS}})
+    pages = dict(served_pages(served().application))
+    # SIGN-IN ON, a section of its own.
+    signed = create_app(config={"auth": {"providers": SIGN_INS}})
     pages.update(served_pages(signed))
     pages.update({f"{path} (signed in)": html
                   for path, html in served_pages(signed, user=SIGNED_IN)})

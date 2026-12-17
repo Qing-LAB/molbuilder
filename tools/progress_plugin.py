@@ -51,7 +51,7 @@ import time
 
 import pytest
 
-from tools.testrun import code_now
+from tools.testrun import TEARDOWN, code_now
 
 _STATE = {"path": None, "run": None, "collected": False}
 
@@ -215,7 +215,7 @@ def pytest_runtest_logreport(report):
         # The phase is part of the identity: a teardown failure shares its
         # nodeid with the same test's passing CALL record, and without this
         # the reader sees one test both passed and failed.
-        "nodeid": (f"{report.nodeid} [teardown]" if is_teardown_failure
+        "nodeid": (f"{report.nodeid}{TEARDOWN}" if is_teardown_failure
                    else report.nodeid),
         "outcome": outcome,
         "duration": round(getattr(report, "duration", 0.0), 2),

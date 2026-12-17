@@ -21,8 +21,8 @@ def client_project(isolated_projects_root, monkeypatch):
     import molbuilder.web.blueprints.workspace_storage as wsbp
     from molbuilder.projects import projects_root
     monkeypatch.setattr(wsbp, "projects_root", projects_root)
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client(), isolated_projects_root
+    from support.road import served
+    return served(), isolated_projects_root
 
 
 def _json(r):

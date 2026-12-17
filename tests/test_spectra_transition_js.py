@@ -9,35 +9,37 @@ state -- and the choices a person kept, on the route's own answers.
 * the page's own write of an answer: under its own file's name or not at
   all, one that names no file refused, after dispose nothing (§ 4.2) --
   the answer an opaque token here, as no line of this asks inside it;
-* the legacy flat names and the buckets are one value, and a knob's write
+* the flat names and the buckets are one value, and a knob's write
   is saved (`spectra.md` § 7);
 * the choices a person kept: a load refused for one of its asks puts back
   that ask's choices alone, and a temperature typed while a load is on its
   way is asked once the load lands -- each on the real route's answers
-  (`spectra.md` § 4.1, § 7).
+  (`spectra.md` § 4.1, § 7);
+* a load the server refuses is said in the server's words
+  (`ui-contract.md` § 12.1).
 
 What the viewer makes of the server's ANSWERS -- whether it follows the run
 a load or a poll names, a poll answered after the file was opened again, a
 poll answering an older ask -- is fed what `/api/spectra/load` answered of a
 real run: `test_the_viewers_follow_a_real_run_e2e.py`.
 
-**These RUN the shipped functions**, lifted from `lib/spectra/core.js`
-(`_node_esm.lifted`) and run against fakes at the edge -- the timers, the
-abort controllers -- so what is asserted is what the viewer then holds.
+**These RUN the shipped functions** on the state the shipped module
+declares, lifted from `lib/spectra/core.js` (`support.spectra_page`) and run
+against fakes at the edge -- the timers, the abort controllers -- so what
+is asserted is what the viewer then holds.
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import lifted, run_node, served
+from support.node_esm import LIB, lifted, run_node, served
+from support.spectra_page import (CORE, PARTIAL, constant, function_of,
+                                  state_declared, state_started)
 
 
-_LIB = Path(__file__).resolve().parents[1] / "molbuilder/web/static/lib"
-MODULE = _LIB / "spectra" / "core.js"
-LIFECYCLE = _LIB / "inspectors" / "lifecycle.js"
+LIFECYCLE = LIB / "inspectors" / "lifecycle.js"
 
 
 # --------------------------------------------------------------------- #
@@ -54,10 +56,12 @@ _HELD_RUN = {"held": "the run a server answer named"}
 
 def _viewer(script, *, machine, path=_A, results="A", polling=True,
             run=None):
-    """The spectra viewer's state -- ``machine``, showing ``path`` with
-    ``results`` (a mark, or none), its poll timer running when ``polling``
-    and a poll on the wire -- driven by ``script`` through the REAL
-    `transition` and `dispose`; what it then holds.
+    """The spectra viewer's state as the shipped module declares it
+    (`support.spectra_page`) -- ``machine``, showing ``path`` with
+    ``results`` (a mark, or none), the person's preferences, its poll timer
+    running when ``polling`` and a poll on the wire -- driven by ``script``
+    through the REAL `transition` and `dispose`; what it then holds, and
+    the preferences as they were before ``script``.
 
     Faked at the edge: the timers and the abort controllers (each says
     when it is used), the listener registrar, and what dispose lets go of
@@ -72,7 +76,7 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
         let _polling = {json.dumps(polling)};
         globalThis.setInterval = () => {{ _polling = true; return 7; }};
         globalThis.clearInterval = () => {{ _polling = false; }};
-        const WATCH_INTERVAL_MS = 2000;
+        {constant("WATCH_INTERVAL_MS")}
         // What the poll timer runs: its ticks are not what these rows ask.
         function watchTick() {{}}
         const _listeners = {{ disposeAll() {{}} }};
@@ -80,28 +84,24 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
         let chart = null, chartReady = null;
         const els = {{}};
         const root = globalThis;
-        const state = {{
-            machine: {json.dumps(machine)},
-            fileState: {{ path: {json.dumps(path)}, results: {json.dumps(held)},
-                         run: {json.dumps(run)} }},
-            viewState: {{ selectedMode: 3 }},
-            uiPrefs: {json.dumps(_PREFS)},
-            lifecycle: {{ loadAbort: _ac("load"), watchAbort: _ac("watch"),
-                         watchInFlight: true,
-                         watchTimer: {json.dumps(7 if polling else None)},
-                         watchErrors: 2,
-                         thermalTimer: 9, thermalAbort: _ac("thermal") }},
-            derived: {{}},
-            vib: null,
-        }};
-        {lifted(MODULE, "    function transition(target, payload) {",
-                "\n    function ")}
-        {lifted(MODULE, "    function _abortViews() {", "\n    }")}
-        }}
-        {lifted(MODULE, "    function _releaseViewer() {", "\n    }")}
-        }}
+        {state_declared()}
+        state.machine = {json.dumps(machine)};
+        Object.assign(state.fileState, {{ path: {json.dumps(path)},
+                                         results: {json.dumps(held)},
+                                         run: {json.dumps(run)} }});
+        state.viewState.selectedMode = 3;
+        Object.assign(state.uiPrefs, {json.dumps(_PREFS)});
+        Object.assign(state.lifecycle, {{
+            loadAbort: _ac("load"), watchAbort: _ac("watch"),
+            watchInFlight: true,
+            watchTimer: {json.dumps(7 if polling else None)},
+            watchErrors: 2, thermalTimer: 9, thermalAbort: _ac("thermal") }});
+        const prefsBefore = JSON.stringify(state.uiPrefs);
+        {function_of("transition")}
+        {function_of("_abortViews")}
+        {function_of("_releaseViewer")}
         const handle = {{
-        {lifted(MODULE, "        dispose() {", "\n        },")}
+        {lifted(CORE, "        dispose() {", "\n        },")}
         }}
         }};
         let threw = null;
@@ -114,7 +114,7 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
             results: state.fileState.results && state.fileState.results.from,
             run: state.fileState.run,
             selectedMode: state.viewState.selectedMode,
-            prefs: state.uiPrefs,
+            prefsKept: JSON.stringify(state.uiPrefs) === prefsBefore,
             polling: _polling,
             aborted: _aborted.sort(),
             thermalPause: state.lifecycle.thermalTimer,
@@ -132,7 +132,7 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
         {"machine": "WATCHING", "run": _HELD_RUN},
         f'transition("LOADING", {{ path: "{_B}" }});',
         {"machine": "LOADING", "path": _B, "results": None, "run": None,
-         "selectedMode": None, "prefs": _PREFS, "polling": False,
+         "selectedMode": None, "prefsKept": True, "polling": False,
          "aborted": ["load", "watch"], "thermalPause": 9, "cleared": []},
         id="a file switch releases the last file and keeps the preferences"),
     pytest.param(
@@ -195,7 +195,7 @@ def test_what_the_spectra_viewer_holds_after(start, script, holds):
 
 
 # --------------------------------------------------------------------- #
-#  The legacy names and the buckets are one value                       #
+#  The flat names and the buckets are one value                         #
 # --------------------------------------------------------------------- #
 
 #: Each flat name the render code reads that is not a knob -> the bucket
@@ -210,24 +210,20 @@ _NOT_KNOBS = [
 
 @pytest.fixture(scope="module")
 def wired():
-    """Run the shipped `_wireFlatNamesToBuckets` on a state whose `uiPrefs`
-    is the shipped declaration, and report, for each knob it declares and
-    each other legacy name, what a write of the flat name did.
+    """Run the shipped `_wireFlatNamesToBuckets` on the state the shipped
+    module declares (`support.spectra_page`), and report, for each knob its
+    `uiPrefs` declares and each other flat name, what a write of the flat
+    name did.
 
     Everything it reaches outside itself is real or faked at the edge:
-    `inspectorLifecycle.alias` is the module the core actually calls, the
-    other buckets are bare, and `_prefsSchedule` is a counter -- the save
-    the uiPrefs setters kick is itself a behaviour (`spectra.md` § 7), so it
-    is observed rather than stubbed away.
+    `inspectorLifecycle.alias` is the module the core actually calls, and
+    `_prefsSchedule` is a counter -- the save the uiPrefs setters kick is
+    itself a behaviour (`spectra.md` § 7), so it is observed rather than
+    stubbed away.
     """
-    prefs = (lifted(MODULE, "        uiPrefs: {", "\n        },")
-             + "\n        },")
-    body = lifted(MODULE, "(function _wireFlatNamesToBuckets()",
+    body = lifted(CORE, "(function _wireFlatNamesToBuckets()",
                   "})();") + "})();"
-    probe = """
-const state = { fileState: {}, viewState: {}, lifecycle: {},
-""" + prefs + """
-};
+    probe = state_declared() + """
 let scheduled = 0;
 function _prefsSchedule() { scheduled += 1; }
 const root = globalThis;
@@ -237,7 +233,7 @@ const out = { knobs, roundTrip: {}, saves: {} };
 const names = knobs.map((k) => [k, "uiPrefs"]).concat(%s);
 for (const [flat, bucket] of names) {
     const before = scheduled;
-    state[flat] = "v:" + flat;                     // write the LEGACY name
+    state[flat] = "v:" + flat;                     // write the FLAT name
     out.roundTrip[flat] = (state[bucket][flat] === "v:" + flat)  // bucket sees it
                        && (state[flat] === "v:" + flat);         // and reads back
     out.saves[flat] = scheduled - before;
@@ -266,7 +262,7 @@ class TestFlatNamesAndBuckets:
     there without its alias is caught the day it appears.
     """
 
-    def test_the_legacy_name_and_the_bucket_are_one_value(self, wired):
+    def test_the_flat_name_and_the_bucket_are_one_value(self, wired):
         assert wired["knobs"], "the shipped uiPrefs declares no knob"
         apart = sorted(f for f, one in wired["roundTrip"].items() if not one)
         assert apart == [], (
@@ -307,24 +303,22 @@ function onAmplitudeModeChange() {}
 """
 
 
-def _prefs_harness(els_js: str, body: str) -> str:
-    """The viewer's remembered choices as the shipped module holds them --
-    its `uiPrefs` declaration, the knobs' table, the flat names wired to the
-    buckets, the defaults snapshotted as `mountInspector` snapshots them --
-    on the page's controls ``els_js``, then ``body``."""
-    prefs = (lifted(MODULE, "        uiPrefs: {", "\n        },")
-             + "\n        },")
-    return (
-        "const root = globalThis;\n" + _HANDLERS
-        + f"const els = {els_js};\n"
-        + "const state = { fileState: { path: " + json.dumps(_A)
-        + ", results: null }, viewState: {}, lifecycle: {},\n" + prefs
-        + "\n};\nfunction _prefsSchedule() {}\n"
-        + lifted(MODULE, "    const PREF_CONTROLS = [", "\n    ];")
-        + "\n    ];\n"
-        + lifted(MODULE, "    (function _wireFlatNamesToBuckets()", "})();")
-        + "})();\nconst PREFS_DEFAULTS = JSON.parse(JSON.stringify("
-          "state.uiPrefs));\nlet _barError = null;\n" + body)
+def _prefs_harness(body: str) -> str:
+    """The viewer's remembered choices as the shipped module holds them on
+    its page, run on the partial the app serves (`run_node(dom=...)`): its
+    state as its page starts (`support.spectra_page.state_started`) --
+    the controls, the starting values `init` reads, the knobs' table, the
+    flat names wired, the defaults snapshotted -- showing a file, then
+    ``body``."""
+    return (_HANDLERS + state_started()
+            + f"state.fileState.path = {json.dumps(_A)};\n"
+            + "let _barError = null;\n" + body)
+
+
+def _partial(web_client) -> str:
+    """The inspector's partial as the app serves it: the page the
+    harnesses run on."""
+    return web_client.get(PARTIAL).get_data(as_text=True)
 
 
 def _carried_methanol(isolated_projects_root, monkeypatch):
@@ -396,20 +390,18 @@ def test_a_refused_value_alone_goes_back_to_its_default(
             "path": str(result), **ask}).get_json()
         assert body["ok"] is False, body
         answers.append({"ok": False, "error": body["error"], "body": body})
-    out = run_node([LIFECYCLE], _prefs_harness("{}", (
+    out = run_node([LIFECYCLE], _prefs_harness((
         "const reloaded = [];\n"
         "function _prefsToControls() { _barError = null; }\n"
         "function loadByPath(p) { reloaded.push(p); }\n"
-        + lifted(MODULE, "    const ASK_CHOICES = new Map([",
-                 "\n    /* THE DOOR'S REFUSAL OF") + "\n"
-        + lifted(MODULE, "    function _refusedWords(a, path) {", "\n    }")
-        + "\n    }\n"
+        + lifted(CORE, "    const ASK_CHOICES = new Map([",
+                 "\n    function _askAgainIfChanged(") + "\n"
         + f"Object.assign(state.uiPrefs, {json.dumps(kept)});\n"
         + f"const did = {json.dumps(answers)}.map(_askedRefused);\n"
         + "const now = {}; for (const k of " + json.dumps(list(kept))
         + ") now[k] = state.uiPrefs[k];\n"
         + "console.log(JSON.stringify({ did, now, defaults: PREFS_DEFAULTS,"
-          " barError: _barError, reloaded }));")))
+          " barError: _barError, reloaded }));")), dom=_partial(web_client))
     want = {k: (out["defaults"][k] if k in refused else v)
             for k, v in kept.items()}
     assert (out["did"], out["now"], out["reloaded"]) == (
@@ -420,25 +412,56 @@ def test_a_refused_value_alone_goes_back_to_its_default(
 
 
 #: THE PAGE'S OWN PIECES A LOAD AND THE ANIMATION'S TEMPERATURE RUN, lifted
-#: from the shipped module: the ask a load sends, the one door to the load
-#: route, the load itself and what it does with a refusal -- the controls a
-#: refused remembered value is written back to -- the temperature's box,
-#: its pause and its ask.
+#: from the shipped module -- a name, the function lifted whole
+#: (`support.spectra_page.function_of`); a pair, the stretch from the one
+#: line to the other, a function with the pieces it is declared beside: the
+#: ask a load sends, the one door to the load route, the load itself and
+#: what it does with a refusal -- the controls a refused remembered value is
+#: written back to -- the temperature's box, its pause and its ask.
 _THE_LOAD = [
-    ("    function _numberOf(text) {", "\n    }"),
-    ("    function _vectorOf(text) {", "\n    }"),
-    ("    function _prefsToControls(", "\n    }"),
-    ("    function _applyPrefControls(", "\n    }"),
+    "_vectorOf", "_prefsToControls", "_applyPrefControls",
     ("    async function fetchResults(path, signal, ask, besides) {",
      "\n    /** Load the file"),
     ("    async function loadByPath(path) {", "\n    /** The status line"),
-    ("    function _ramanAsk(c) {", "\n    }"),
-    ("    function _shareAsk(c) {", "\n    }"),
-    ("    function _infraredAsk(c) {", "\n    }"),
-    ("    function _abortViews() {", "\n    }"),
-    ("    function _sayUnderBox(text, kind, why) {", "\n    }"),
+    "_ramanAsk", "_shareAsk", "_infraredAsk", "_abortViews", "_sayUnderBox",
     ("    function onTemperatureChange() {", "\n    /* Speed sets"),
 ]
+
+
+def _the_load_page(share: str) -> str:
+    """The page a load runs on, as the shipped module holds it, run on the
+    partial the app serves (`run_node(dom=...)`): its state as its page
+    starts (`support.spectra_page.state_started`) -- the controls, the
+    starting values `init` reads, the knobs' table, the flat names wired,
+    the defaults snapshotted -- ``share`` remembered in its box as a restore
+    leaves it, and the pieces a load and the temperature run
+    (:data:`_THE_LOAD`).  What the page says is kept in ``said``, by the
+    line it says it on; what a load draws is not what this asks -- the
+    results written as `renderResults` writes them, through the one door.
+    """
+    lifts = "\n".join(function_of(piece) if isinstance(piece, str)
+                      else lifted(CORE, *piece)
+                      for piece in _THE_LOAD)
+    return (
+        _HANDLERS.replace("function onTemperatureChange() {}\n", "")
+        + "const said = [];\n"
+        "function setStatus(el, text) {\n"
+        "    said.push([el === els.viewerStatus ? 'under the box'\n"
+        "               : el === els.watchStatus ? 'the status line'\n"
+        "               : 'else', text]); }\n"
+        "function renderResults(results, path) {\n"
+        "    transition('APPLY', { path, results }); }\n"
+        "function renderModeViewer() {}\nfunction updatePhaseIndicator() {}\n"
+        "function _settlePostLoad() {}\nfunction _showRunStatus() {}\n"
+        "function watchTick() {}\nfunction _renderBar() {}\n"
+        + state_started()
+        # THE SHARE REMEMBERED, in its box and its bucket, as the restore
+        # put it in.
+        + f"els.activityShare.value = {json.dumps(share)};\n"
+        f"state.uiPrefs.activityShare = {json.dumps(share)};\n"
+        "let _barError = null;\n"
+        + function_of("transition") + "\n"
+        + lifts + "\n")
 
 
 #: A TEMPERATURE TYPED WHILE A LOAD IS ON ITS WAY, a row each: the share
@@ -466,7 +489,7 @@ _TYPED_DURING_A_LOAD = {
 
 @pytest.mark.parametrize("row", list(_TYPED_DURING_A_LOAD))
 def test_a_temperature_typed_while_a_load_is_on_its_way_is_asked_when_it_lands(
-        row, app_at, isolated_projects_root, monkeypatch):
+        row, app_at, web_client, isolated_projects_root, monkeypatch):
     """`spectra.md` § 4.1, § 7; `results.md` § 4.2: the animation's
     temperature is the page's only once the server took it -- one typed
     while the file's load is on its way writes nothing then, and once the
@@ -486,47 +509,9 @@ def test_a_temperature_typed_while_a_load_is_on_its_way_is_asked_when_it_lands(
     share, typed, asks, answers, holds, said_under_the_box = \
         _TYPED_DURING_A_LOAD[row]
     result = _carried_methanol(isolated_projects_root, monkeypatch)
-    lifts = "\n".join(lifted(MODULE, start, end)
-                      + ("\n    }\n" if end == "\n    }" else "\n")
-                      for start, end in _THE_LOAD)
     script = (
-        "const root = globalThis;\n"
-        + _HANDLERS.replace("function onTemperatureChange() {}\n", "")
-        # WHAT THE PAGE SAYS, by the line it says it on; what a load draws
-        # is not what this asks -- the results written as `renderResults`
-        # writes them, through the one door.
-        + "const said = [];\n"
-        "const els = { watchStatus: {}, viewerStatus: {},\n"
-        "              animTemperature: { value: '298' },\n"
-        f"              activityShare: {{ value: {json.dumps(share)} }} }};\n"
-        "function setStatus(el, text) {\n"
-        "    said.push([el === els.viewerStatus ? 'under the box' : 'else',\n"
-        "               text]); }\n"
-        "function renderResults(results, path) {\n"
-        "    transition('APPLY', { path, results }); }\n"
-        "function renderModeViewer() {}\nfunction updatePhaseIndicator() {}\n"
-        "function _settlePostLoad() {}\nfunction _showRunStatus() {}\n"
-        "function watchTick() {}\nfunction _renderBar() {}\n"
-        "const state = { machine: 'IDLE',\n"
-        "    fileState: { path: null, results: null, run: null },\n"
-        "    viewState: {}, lifecycle: {}, derived: {},\n"
-        + lifted(MODULE, "        uiPrefs: {", "\n        },") + "\n        },\n"
-        "};\n"
-        # THE BAR'S DEFAULTS AS `init` READS THEM from the served partial.
-        "Object.assign(state.uiPrefs, { irDirection: 'z',"
-        " irPartition: 'hirshfeld' });\n"
-        "function _prefsSchedule() {}\n"
-        + lifted(MODULE, "    const PREF_CONTROLS = [", "\n    ];") + "\n    ];\n"
-        + lifted(MODULE, "    (function _wireFlatNamesToBuckets()", "})();")
-        + "})();\n"
-        "const PREFS_DEFAULTS = JSON.parse(JSON.stringify(state.uiPrefs));\n"
-        # THE SHARE REMEMBERED, as the restore put it in.
-        f"state.uiPrefs.activityShare = {json.dumps(share)};\n"
-        "let _barError = null;\n"
-        + lifted(MODULE, "    function transition(target, payload) {",
-                 "\n    function ") + "\n"
-        + lifts + "\n"
-        f"const PATH = {json.dumps(str(result))};\n"
+        _the_load_page(share)
+        + f"const PATH = {json.dumps(str(result))};\n"
         "const pause = () => new Promise((r) => setTimeout(r, 400));\n"
         "__hold((c) => c.url.startsWith('/api/spectra/load'));\n"
         "const loading = loadByPath(PATH);\n"
@@ -549,9 +534,9 @@ def test_a_temperature_typed_while_a_load_is_on_its_way_is_asked_when_it_lands(
         "                                     a.ask || null, a.error || null]),\n"
         "    underTheBox: said.filter(([where]) => where === 'under the box')\n"
         "                     .map(([, text]) => text) }));\n")
-    out = run_node([_LIB / "server.js", LIFECYCLE], script,
+    out = run_node([LIB / "server.js", LIFECYCLE], script,
                    globals_js="globalThis.window = globalThis;\n"
-                   + served(app_at))
+                   + served(app_at), dom=_partial(web_client))
     # NOTHING WRITTEN while the load is on its way...
     assert out["during"] == 298, out
     # ...EACH ANSWER DRAWN, the temperature typed asked as typed -- after
@@ -565,32 +550,51 @@ def test_a_temperature_typed_while_a_load_is_on_its_way_is_asked_when_it_lands(
         holds, [out["answered"][-1][3]] if said_under_the_box else []), out
 
 
-def test_a_vector_applied_reads_as_typed_after_a_reload():
+def test_a_file_the_server_cannot_find_is_said_in_its_words(
+        app_at, web_client, isolated_projects_root, monkeypatch):
+    """`ui-contract.md` § 12.1: a load the server refuses is said on the
+    status line in the server's own words -- a file gone from the folder
+    after the Results tab listed it among them: the route says where it
+    looked and why it found nothing.  The load is the page's own
+    (`loadByPath`), its answer the real route's for a result the carried
+    methanol's folder no longer holds.  THE SILENT FAILURE: the page saying
+    a sentence of its own over the server's -- a file *removed after the
+    folder was listed*, where the server said why it is not there."""
+    result = _carried_methanol(isolated_projects_root, monkeypatch)
+    gone = result.with_name("gone.spectra.json")
+    script = (
+        _the_load_page("")
+        + f"await loadByPath({json.dumps(str(gone))});\n"
+        "await __quiet();\n"
+        "console.log(JSON.stringify({\n"
+        "    answered: __answered.map((a) => [a.ok, a.kind || null,\n"
+        "                                     a.error || null]),\n"
+        "    statusLine: said.filter(([where]) => where === 'the status line')\n"
+        "                    .map(([, text]) => text) }));\n")
+    out = run_node([LIB / "server.js", LIFECYCLE], script,
+                   globals_js="globalThis.window = globalThis;\n"
+                   + served(app_at), dom=_partial(web_client))
+    [(ok, kind, error)] = out["answered"]
+    assert (ok, kind) == (False, "not_found"), out
+    assert out["statusLine"][-1] == error, out
+
+
+def test_a_vector_applied_reads_as_typed_after_a_reload(web_client):
     """`spectra.md` § 2.1, § 7: the light's vector applied by *Update* is
     put back in its three boxes as it was typed -- "1.0" as "1.0" -- so the
     bar after a reload holds the choices applied and does not call itself
     changed.  THE SILENT FAILURE: the bar saying *changed — Update to show
     it* on every reload of a vector typed with a decimal point, *Update*
     enabled for a change nobody made."""
-    boxes = {"irDirection": {"value": "z", "tagName": "SELECT"},
-             "irVecX": {"value": "0"}, "irVecY": {"value": "0"},
-             "irVecZ": {"value": "1"},
-             "irPartition": {"value": "hirshfeld", "tagName": "SELECT"},
-             "ramanLaser": {"value": ""}, "ramanBroaden": {"value": ""},
-             "activityShare": {"value": ""}}
-    out = run_node([LIFECYCLE], _prefs_harness(json.dumps(boxes), (
+    out = run_node([LIFECYCLE], _prefs_harness((
         "function _renderBar() {}\nfunction _applyPrefControls() {}\n"
-        + lifted(MODULE, "    function _vectorOf(text) {", "\n    }")
-        + "\n    }\n"
-        + lifted(MODULE, "    function _prefsToControls(", "\n    }")
-        + "\n    }\n"
-        + lifted(MODULE, "    function _barChoices() {", "\n    }")
-        + "\n    }\n"
-        + lifted(MODULE, "    function _barChanged() {", "\n    }")
-        + "\n    }\n"
+        + "\n".join(function_of(name) for name in (
+            "_vectorOf", "_prefsToControls", "_barChoices", "_barChanged"))
+        + "\n"
         + "Object.assign(state.uiPrefs, { irDirection: 'vector',"
           " irVector: '1.0 0 0' });\n"
         + "_prefsToControls();\n"
         + "console.log(JSON.stringify({ boxes: [els.irVecX.value,"
-          " els.irVecY.value, els.irVecZ.value], changed: _barChanged() }));")))
+          " els.irVecY.value, els.irVecZ.value], changed: _barChanged() }));")),
+        dom=_partial(web_client))
     assert out == {"boxes": ["1.0", "0", "0"], "changed": False}, out

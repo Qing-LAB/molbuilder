@@ -18,16 +18,14 @@ review finding (`process/code-audit.md` § 1c), not something a run can see.
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import lifted, run_node
+from support.node_esm import STATIC, lifted, run_node
 
 pytestmark = pytest.mark.module
 
-ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/modify/slab-panel.js"
+MODULE = STATIC / "modify" / "slab-panel.js"
 
 
 def _run(plane: str, meta: dict) -> dict:
@@ -60,8 +58,8 @@ def _run(plane: str, meta: dict) -> dict:
 def meta():
     """What `/api/modify/meta` answers -- the panel's one source for the
     planes and the shapes each allows."""
-    from molbuilder.web.app import create_app
-    r = create_app(config={}).test_client().get("/api/modify/meta")
+    from support.road import served
+    r = served().get("/api/modify/meta")
     assert r.status_code == 200, r.get_data(as_text=True)
     return r.get_json()
 

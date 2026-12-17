@@ -12,13 +12,15 @@ from __future__ import annotations
 
 def card_answered(page, needle: str = "") -> None:
     """Until the card is shown with an answer -- holding ``needle``, when
-    one is named."""
+    one is named -- within the bound a page answers by
+    (`support.sidebar.WAIT_MS`)."""
+    from support.sidebar import WAIT_MS
     page.wait_for_function(
         "(n) => { const p = document.getElementById('chemistry-panel');"
         "  const s = document.getElementById('chemistry-state');"
         "  return p && !p.hidden && s && s.textContent.length > 0"
         "    && s.textContent.includes(n); }",
-        arg=needle, timeout=15000)
+        arg=needle, timeout=WAIT_MS)
 
 
 def card_blocks(page) -> dict:

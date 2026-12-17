@@ -23,7 +23,8 @@ from __future__ import annotations
 import stat
 
 from molbuilder import diagnostics as D
-from molbuilder.diagnostics import Capabilities, set_capabilities
+from molbuilder.diagnostics import set_capabilities
+from support.machines import snapshot
 from molbuilder.envs import install as I
 
 #: What molbuilder-pySCF's verify step requires of its own output.  Every recipe
@@ -50,9 +51,9 @@ def test_env_prefix_uses_the_snapshot_and_runs_no_subprocess(monkeypatch):
     """`doctor` asks this once per recipe and the answer was already on the
     snapshot.  A registry read costs 1.2 s warm, so five recipes paid six
     seconds to re-learn what startup had just read."""
-    set_capabilities(Capabilities(
-        runtime_config={}, conda_binary="/fake/mgr",
-        conda_envs={"molbuilder-pySCF": "/opt/envs/molbuilder-pySCF"}))
+    set_capabilities(snapshot(
+        envs={"molbuilder-pySCF": "/opt/envs/molbuilder-pySCF"},
+        manager="/fake/mgr"))
 
     def _no(*a, **k):
         raise AssertionError("a subprocess was launched for a known env")
@@ -69,9 +70,9 @@ def test_the_install_probes_this_env_once_not_three_times(monkeypatch, tmp_path)
     JSON documents per install.  The reading is handed over instead."""
     from molbuilder.envs import _cli
 
-    set_capabilities(Capabilities(
-        runtime_config={}, conda_binary="/fake/mgr",
-        conda_envs={"molbuilder-pySCF": str(tmp_path / "prefix")}))
+    set_capabilities(snapshot(
+        envs={"molbuilder-pySCF": str(tmp_path / "prefix")},
+        manager="/fake/mgr"))
     probes: list = []
 
     def counting(name, binary):

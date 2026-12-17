@@ -24,7 +24,7 @@ import re
 
 import pytest
 
-from support.road import described, group_words, jobset, road_tree
+from support.road import described, jobset, prep_groups, road_tree
 
 
 @pytest.mark.parametrize("engine,calculation", [
@@ -52,9 +52,7 @@ def test_the_launch_line_a_deck_prints_is_one_launch_takes(
                        stage_strategy="")
     task = task_of(bundle)
     stage = task.stages[0].name
-    r = jobset("prep", "task", *group_words(bundle, stage), "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=(stage,))
     home = stage_home(bundle, task, stage)
     deck = home.dir / home.names.name(".fdf" if engine == "siesta" else ".py")
     typed = re.search(r"jobset launch task --stage (\S+)", deck.read_text()).group(1)

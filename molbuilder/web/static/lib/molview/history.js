@@ -34,11 +34,24 @@ export const SETTLED  = "settled";    // the structure is consistent
 export const CHANGING = "changing";   // a multi-step change is under way
 export const WRITING  = "writing";    // a write is on its way to storage
 
+/* THE VERSION A POINT AND THE DRAFT ARE WRITTEN AT, and the one they are read
+ * at: these files outlive the code that wrote them, so a reader meeting
+ * another version puts nothing back.  It is the version of what THIS module
+ * and the model write around a structure -- the wrapper's fields, and the
+ * state's own two, the structure as it crosses every door and the selection
+ * (model.js).  What a structure holds is not versioned here: the server's one
+ * reader reads it when a state is put back, as it reads every structure. */
+const VERSION = 2;
+
 
 /**
  * @param handed  what the model allows this helper to call (§ 7.3):
  *                `recordState()`  — make a state out of the current structure
- *                `restoreState(s)`— put a state back
+ *                `restoreState(s, stillWanted)` — put a state back, which may
+ *                                   wait on the server's answer; `stillWanted()`
+ *                                   says whether the history still wants it by
+ *                                   then.  Resolves `false` when nothing was
+ *                                   put back.
  *                `workspace`      — the workspace's front door (workspace.md § 5):
  *                                   `persist` · `readState` · `pruneStatesAbove` ·
  *                                   `persistDraft` · `readDraft`, each naming
@@ -139,8 +152,8 @@ export function createHistory(handed) {
              * to tell that apart from bytes it understands. */
             const ws = handed.workspace;
             const answer = isSave
-                ? ws.persist(handed.tag, { v: 1, state: bytes }, step)
-                : ws.persistDraft(handed.tag, { v: 1, state: bytes });
+                ? ws.persist(handed.tag, { v: VERSION, state: bytes }, step)
+                : ws.persistDraft(handed.tag, { v: VERSION, state: bytes });
             landed = answer !== false;
             if (landed && isSave) watchAnswer(step, answer);
 
@@ -190,7 +203,7 @@ export function createHistory(handed) {
                 try {
                     ws.persistDraft(
                         handed.tag,
-                        { v: 1, state: bytes, at: position,
+                        { v: VERSION, state: bytes, at: position,
                           highest: highest, dirty: uncommitted });
                 } catch (_) { /* the point stands; only the return path is lost */ }
             }
@@ -292,18 +305,21 @@ export function createHistory(handed) {
         } catch (_) {
             return null;              // unreachable storage reads as "nothing"
         }
-        if (saved == null || saved.v !== 1) return null;
-        // A structure opened while the draft was being read is the more
-        // authoritative statement (§ 11.2): nothing is put back over it.
+        if (saved == null || saved.v !== VERSION) return null;
+        // A structure opened while the draft was being read -- or while it is
+        // being put back -- is the more authoritative statement (§ 11.2):
+        // nothing is put back over it.
         if (anchored) return null;
-
-        handed.restoreState(saved.state);
+        if (await handed.restoreState(saved.state, () => !anchored) === false) {
+            return null;
+        }
 
         /* THE POSITION COMES BACK WITH THE WORK, or the sequence is taken up
-         * standing in the wrong place. A draft written before this field existed
-         * has neither, and 0 is the honest reading of that: it is where a
-         * sequence starts, so the worst case is a Retract that finds nothing
-         * rather than one that lands somewhere the user never was. */
+         * standing in the wrong place. A draft that states none -- an edit's
+         * draft written, the write that adds where it left you refused -- is
+         * read as 0: it is where a sequence starts, so the worst case is a
+         * Retract that finds nothing rather than one that lands somewhere the
+         * user never was. */
         position = Number.isInteger(saved.at) ? saved.at : 0;
         highest  = Number.isInteger(saved.highest)
             ? Math.max(saved.highest, position) : position;
@@ -459,14 +475,17 @@ export function createHistory(handed) {
              * way, and the only safe reading of null is "nothing to put back". */
             const saved = await handed.workspace.readState(handed.tag, target);
             if (saved == null) return null;
-            // A structure opened while the point was being read is the more
-            // authoritative statement (§ 11.2): the point is not put back
-            // over it.
+            // A structure opened while the point was being read -- or while
+            // it is being put back -- is the more authoritative statement
+            // (§ 11.2): the point is not put back over it.
             if (mine !== opened) return null;
             // Written by this module, so unwrapped by it. A file from a layout
             // this code does not know is not something to guess at.
-            if (saved.v !== 1) return null;
-            handed.restoreState(saved.state);
+            if (saved.v !== VERSION) return null;
+            if (await handed.restoreState(saved.state,
+                                          () => mine === opened) === false) {
+                return null;
+            }
             position = target;
             setBadge(false);
             /* AND THE DRAFT FOLLOWS THE MOVE. Retract changes both what is on

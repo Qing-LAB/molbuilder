@@ -30,7 +30,8 @@
 
 import { createModel } from "./model.js";
 import { createRenderEngine, isolateInEffect } from "./render-engine.js";
-import { create as createEmbed } from "./3dmol-embed.js";
+import { create as createEmbed, LIBRARY_MISSING } from "./3dmol-embed.js";
+import { subscribable } from "./stores.js";
 import { attachUiContext } from "./ui-context.js";
 import { mountControls, SPEED_MIN_MS, SPEED_MAX_MS, SPEED_DEFAULT_MS }
     from "./ui.js";
@@ -129,7 +130,7 @@ export async function mount(hostEl, workspace, opts) {
 
     let embed;
     try {
-        embed = createEmbed(card.canvas, {});
+        embed = createEmbed(card.canvas);
         parts.push(() => embed.dispose());
     } catch (e) {
         /* NAME THE CAUSE ON THE CARD.  The two failures are unrelated and
@@ -140,8 +141,9 @@ export async function mount(hostEl, workspace, opts) {
         let said;
         /* THE LIBRARY IS NOT NAMED HERE (§ 5.3).  Only the sealed layer may
          * name it, and it does: its own refusal carries the script's name,
-         * and that message is shown verbatim below. */
-        if (/must be loaded first/i.test(why)) {
+         * and that message is shown verbatim below.  Which failure it was
+         * is the refusal's `reason`, never its wording. */
+        if (e && e.reason === LIBRARY_MISSING) {
             said = "The 3D viewer could not start: its drawing library did "
                  + "not load. That is a SERVER problem \u2014 the viewer's "
                  + "vendor script is not being served (a wheel install may "
@@ -181,9 +183,9 @@ export async function mount(hostEl, workspace, opts) {
 
     /* The drawing settings reach the drawing (§ 10.1).
      *
-     * Seeded once with the store's current value so the drawing starts on the
-     * store's defaults rather than the seal's own — two sets of defaults that
-     * merely happen to agree is the second home § 7 forbids. */
+     * Seeded once with the store's current value, before anything is drawn:
+     * the seal keeps no default of its own — two sets of defaults that merely
+     * happen to agree is the second home § 7 forbids. */
     engine.drawingChanged(model.view.get());
     parts.push(model.view.subscribe((settings) => engine.drawingChanged(settings)));
 
@@ -235,13 +237,8 @@ export async function mount(hostEl, workspace, opts) {
      * the frame shown -- the view lane, a tab's per-frame question -- waits
      * for the frame playback stops on rather than asking at each one it
      * passes.  Told once per change, never on a restart at a new speed. */
-    const playbackHeard = new Set();
-    function announce() {
-        const on = timer !== null;
-        for (const fn of Array.from(playbackHeard)) {
-            try { fn(on); } catch (_) { /* a listener's error is its own */ }
-        }
-    }
+    const playbackHeard = subscribable();
+    function announce() { playbackHeard.fire(timer !== null); }
     function halt() {
         if (timer === null) return false;
         clearInterval(timer);
@@ -251,13 +248,10 @@ export async function mount(hostEl, workspace, opts) {
     function stop() {
         if (halt()) announce();
     }
-    parts.push(() => { halt(); playbackHeard.clear(); });
+    parts.push(() => { halt(); });
     const playback = {
         isPlaying: () => timer !== null,
-        onChange(fn) {
-            playbackHeard.add(fn);
-            return () => playbackHeard.delete(fn);
-        },
+        onChange(fn) { return playbackHeard.add(fn); },
     };
 
     /* PLAY TAKES NO ARGUMENTS: speed is SET (below) and then played at. § 9.2 —
@@ -322,31 +316,14 @@ export async function mount(hostEl, workspace, opts) {
      */
     const data = Object.create(model);
     Object.defineProperties(data, {
-        /* THE SELECTION, MINUS THE ONE DOOR THAT HAS A ROUTER.
-         *
-         * Everything here is an honest selection operation a consumer may ask
-         * for.  `toggle` is not, and it is the only one left out: a pick is
-         * routed by `pickAtom`, which decides whether a click means measuring
-         * or selecting.  A consumer calling `toggle` would write straight past
-         * that.  Anything wanting to toggle an atom calls `pickAtom`. */
+        /* THE SELECTION: its reads, and the one write a consumer was found
+         * to need -- a switch (`lib/trajectory/core.js` sets the arrow
+         * scale).  Picking, filtering and labelling are the panel's. */
         selection: { enumerable: true, value: {
             get:           () => model.selection.get(),
             getState:      () => model.selection.getState(),
             subscribe:     (fn) => model.selection.subscribe(fn),
-            add:           (a) => model.selection.add(a),
-            remove:        (a) => model.selection.remove(a),
-            clear:         () => model.selection.clear(),
-            all:           (n) => model.selection.all(n),
-            invert:        (n) => model.selection.invert(n),
-            adopt:         (a) => model.selection.adopt(a),
             setSwitch:     (n, v) => model.selection.setSwitch(n, v),
-            setIsolate:    (on) => model.selection.setIsolate(on),
-            writeLabel:    (n, a, v) => model.selection.writeLabel(n, a, v),
-            setEditor:     (m) => model.selection.setEditor(m),
-            addFilter:     (r) => model.selection.addFilter(r),
-            updateFilter:  (i, p) => model.selection.updateFilter(i, p),
-            removeFilter:  (i) => model.selection.removeFilter(i),
-            setCombinator: (c) => model.selection.setCombinator(c),
         } },
         view: { enumerable: true, value: {
             get:       () => model.view.get(),

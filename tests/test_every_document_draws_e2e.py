@@ -29,13 +29,6 @@ import pytest
 pytestmark = pytest.mark.e2e
 
 
-@pytest.fixture(scope="module")
-def documents_tab(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base:
-        yield base
-
-
 def _served(base: str) -> list:
     """Every document the tab lists, as the page asks the route for its
     tree (`GET /api/docs/toc`): each leaf's path, and the root README."""
@@ -101,7 +94,7 @@ _SHOWN = """() => {
 }"""
 
 
-def test_every_document_draws_its_diagrams_and_figures(page, documents_tab):
+def test_every_document_draws_its_diagrams_and_figures(page, app_at):
     """Each document the tab lists, opened by its address: it opens, every
     Mermaid diagram in it is drawn -- no *Diagram could not be rendered*,
     no Mermaid error picture -- every formula drawn in KaTeX's face, none
@@ -110,11 +103,11 @@ def test_every_document_draws_its_diagrams_and_figures(page, documents_tab):
     pass on a page that drew nothing."""
     errors: list = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    served = _served(documents_tab)
+    served = _served(app_at)
     broken, drawn, math, images = [], 0, 0, 0
     for path in served:
         errors.clear()
-        page.goto(f"{documents_tab}/documents?doc={quote(path)}")
+        page.goto(f"{app_at}/documents?doc={quote(path)}")
         page.wait_for_function(_DRAWN, timeout=60000)
         shown = page.evaluate(_SHOWN)
         drawn += shown["drawn"]

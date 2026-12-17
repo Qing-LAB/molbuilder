@@ -26,11 +26,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-REPO = Path(__file__).resolve().parents[1]
-MODULE_DIR = REPO / "molbuilder" / "web" / "static" / "lib" / "molview"
+MODULE_DIR = LIB / "molview"
 EMBED = MODULE_DIR / "3dmol-embed.js"
+ENGINE = MODULE_DIR / "render-engine.js"
+STORES = MODULE_DIR / "stores.js"
 STANDIN = Path(__file__).parent / "support" / "molview_3dmol_standin.js"
 
 # Distinctive coordinates: if one of these ever comes back out of a door, the
@@ -40,13 +41,25 @@ FRAME_1 = [[5.55, 0.0, 0.0], [6.66, 0.0, 0.0]]
 
 PRELUDE = f"""
 const MOD = await import({json.dumps(EMBED.resolve().as_uri())});
+const {{ createRenderEngine }} = await import({json.dumps(ENGINE.resolve().as_uri())});
+const {{ createViewStore }} = await import({json.dumps(STORES.resolve().as_uri())});
 const ELEMENTS = ["C", "O"];
 const F0 = {json.dumps(FRAME_0)};
 const F1 = {json.dumps(FRAME_1)};
 
+/* THE SEALED LAYER AS `mount.js` HANDS IT OVER: made on a drawing host, the
+ * render engine over it, and the drawing settings seeded at once from a view
+ * store's (`engine.drawingChanged(model.view.get())`) -- the seal keeps no
+ * drawing default of its own. */
+function made() {{
+    const e = MOD.create(globalThis.__makeDrawingHost());
+    createRenderEngine(e).drawingChanged(createViewStore().get());
+    return e;
+}}
+
 function fresh(frames) {{
-    globalThis.__resetCalls();
-    const e = MOD.create(globalThis.__makeHost(), {{}});
+    globalThis.__resetDrawn();
+    const e = made();
     if (frames !== null) e.loadFrames(ELEMENTS, frames || [F0, F1]);
     return e;
 }}
@@ -239,7 +252,7 @@ def test_one_frame_takes_the_same_path_as_many():
         function trace(frames) {
             const e = fresh(frames);
             return {
-                calls: globalThis.__callNames(),
+                calls: globalThis.__drawnNames(),
                 movie: e.hasMovie(),
                 frames: e.drawnFrameCount(),
             };
@@ -273,15 +286,15 @@ def test_a_selection_adds_shapes_and_never_restyles():
         function pickCost(atomCount) {
             const els = Array.from({length: atomCount}, () => "C");
             const frame = Array.from({length: atomCount}, (_, i) => [i, 0, 0]);
-            globalThis.__resetCalls();
-            const e = MOD.create(globalThis.__makeHost(), {});
+            globalThis.__resetDrawn();
+            const e = made();
             e.loadFrames(els, [frame]);
-            globalThis.__resetCalls();                 // measure only the pick
+            globalThis.__resetDrawn();                 // measure only the pick
             e.setOverlays({ highlight: [0, 1] });
             return {
-                setStyle: globalThis.__countCalls("setStyle"),
-                spheres:  globalThis.__countCalls("addSphere"),
-                total:    globalThis.__calls.length,
+                setStyle: globalThis.__countDrawn("setStyle"),
+                spheres:  globalThis.__countDrawn("addSphere"),
+                total:    globalThis.__drawn.length,
             };
         }
         console.log(JSON.stringify({ small: pickCost(4), large: pickCost(400) }));
@@ -311,15 +324,15 @@ def test_overlays_sit_on_the_new_positions_after_a_swap():
         const e = fresh();
         e.setOverlays({ highlight: [0], labels: [{ atom: 0, text: "42" }] });
         const at0 = {
-            halo:  globalThis.__lastCall("addSphere").args[0].center,
-            label: globalThis.__lastCall("addLabel").args[1].position,
-            text:  globalThis.__lastCall("addLabel").args[0],
+            halo:  globalThis.__lastDrawn("addSphere").args[0].center,
+            label: globalThis.__lastDrawn("addLabel").args[1].position,
+            text:  globalThis.__lastDrawn("addLabel").args[0],
         };
         e.showFrame(1);
         const at1 = {
-            halo:  globalThis.__lastCall("addSphere").args[0].center,
-            label: globalThis.__lastCall("addLabel").args[1].position,
-            text:  globalThis.__lastCall("addLabel").args[0],
+            halo:  globalThis.__lastDrawn("addSphere").args[0].center,
+            label: globalThis.__lastDrawn("addLabel").args[1].position,
+            text:  globalThis.__lastDrawn("addLabel").args[0],
         };
         console.log(JSON.stringify({ at0, at1 }));
         """
@@ -353,7 +366,7 @@ def test_arrows_arrive_as_geometry_and_are_given_their_appearance_here():
             { start: [0,0,0], end: [1,0,0] },      // small
             { start: [0,0,0], end: [4,0,0] },      // the largest of the set
         ]);
-        const drawn = globalThis.__calls
+        const drawn = globalThis.__drawn
             .filter(c => c.name === "addArrow" || c.name === "addArrow:batched")
             .map(c => c.args[0]);
         console.log(JSON.stringify({
@@ -386,7 +399,7 @@ def test_an_arrow_that_brings_its_own_colour_keeps_it():
     out = _run(
         """
         const e = fresh();
-        const colours = () => globalThis.__calls
+        const colours = () => globalThis.__drawn
             .filter(c => c.name === "addArrow" || c.name === "addArrow:batched")
             .map(c => c.args[0].color);
         e.setArrows([
@@ -396,10 +409,10 @@ def test_an_arrow_that_brings_its_own_colour_keeps_it():
         const own = colours();
         const forces = [{ start: [0,0,0], end: [1,0,0] },
                         { start: [0,0,0], end: [4,0,0] }];
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         e.setArrows(forces);
         const alone = colours();
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         e.setArrows(forces.concat([
             { start: [0,0,0], end: [9,0,0], color: "#ff0000" }]));
         const besideATriad = colours();
@@ -427,25 +440,25 @@ def test_a_batch_paints_once_however_many_doors_it_touches():
     out = _run(
         """
         const e = fresh();
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         e.beginBatch();
         e.setOverlays({ highlight: [0] });
         e.setArrows([{ start: [0,0,0], end: [1,0,0] }]);
         e.setCell({ lattice: [[4,0,0],[0,4,0],[0,0,4]], origin: [0,0,0] });
         e.showFrame(1);
-        const during = globalThis.__countCalls("render");
+        const during = globalThis.__countDrawn("render");
         e.endBatch();
-        const after = globalThis.__countCalls("render");
+        const after = globalThis.__countDrawn("render");
 
         // Nested opens must still paint once, at the outermost close.
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         e.beginBatch();
         e.beginBatch();
         e.setArrows([]);
         e.endBatch();
-        const nestedInner = globalThis.__countCalls("render");
+        const nestedInner = globalThis.__countDrawn("render");
         e.endBatch();
-        const nestedOuter = globalThis.__countCalls("render");
+        const nestedOuter = globalThis.__countDrawn("render");
 
         console.log(JSON.stringify({ during, after, nestedInner, nestedOuter }));
         """
@@ -478,18 +491,18 @@ def test_the_window_clears_to_the_cards_ground_and_a_redraw_keeps_it():
         globalThis.getComputedStyle = (el) => ({
             getPropertyValue: (name) => (el && el._props && el._props[name]) || "",
         });
-        const host = globalThis.__makeHost();
+        const host = globalThis.__makeDrawingHost();
         host._props = { "--molviewer-scene-background": "#123456" };
 
-        globalThis.__resetCalls();
-        const e = MOD.create(host, {});
-        const created = globalThis.__lastCall("createViewer").args[0].backgroundColor;
+        globalThis.__resetDrawn();
+        const e = MOD.create(host);
+        const created = globalThis.__lastDrawn("createViewer").args[0].backgroundColor;
 
         e.setStyle({ rep: "sphere" });          // a drawing change must not lose it
-        const afterRestyle = globalThis.__lastCall("setBackgroundColor").args[0];
+        const afterRestyle = globalThis.__lastDrawn("setBackgroundColor").args[0];
 
         e.setStyle({ background: "#ff0000" });  // a chosen colour wins
-        const chosen = globalThis.__lastCall("setBackgroundColor").args[0];
+        const chosen = globalThis.__lastDrawn("setBackgroundColor").args[0];
 
         console.log(JSON.stringify({ created, afterRestyle, chosen }));
         """
@@ -542,9 +555,9 @@ def test_every_shown_frame_is_clickable_not_just_the_wired_one():
     """
     out = _run("""
         const e = fresh();
-        const before = globalThis.__countCalls("setClickable");
+        const before = globalThis.__countDrawn("setClickable");
         e.showFrame(1);
-        const after = globalThis.__countCalls("setClickable");
+        const after = globalThis.__countDrawn("setClickable");
         console.log(JSON.stringify({ before: before, after: after }));
     """)
     assert out["before"] >= 1, "load never wired picking at all"
@@ -570,22 +583,22 @@ def test_the_measured_marks_are_arrows_in_pick_order():
         """
         /* THREE atoms at x = 0, 1, 2 -- the shared fixture has only two, and
            three picks is the case that shows a chain rather than a pair. */
-        const e = MOD.create(globalThis.__makeHost(), {});
+        const e = made();
         e.loadFrames(["C", "O", "N"], [[[0, 0, 0], [1, 0, 0], [2, 0, 0]]]);
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         e.setOverlays({ measured: [2] });
-        const one = { arrows: globalThis.__countCalls("addArrow"),
-                      marks:  globalThis.__countCalls("addSphere") };
+        const one = { arrows: globalThis.__countDrawn("addArrow"),
+                      marks:  globalThis.__countDrawn("addSphere") };
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         e.setOverlays({ measured: [2, 0] });
-        const two = { arrows: globalThis.__countCalls("addArrow"),
-                      first:  globalThis.__lastCall("addArrow").args[0] };
+        const two = { arrows: globalThis.__countDrawn("addArrow"),
+                      first:  globalThis.__lastDrawn("addArrow").args[0] };
 
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         e.setOverlays({ measured: [2, 0, 1] });
-        const three = { arrows: globalThis.__countCalls("addArrow") };
+        const three = { arrows: globalThis.__countDrawn("addArrow") };
 
         console.log(JSON.stringify({ one, two, three }));
         """
@@ -627,13 +640,13 @@ def test_loading_NO_atoms_clears_what_is_drawn():
         const e = fresh(null);
         e.loadFrames(ELEMENTS, [F0, F1]);
         const before = { movie: e.hasMovie(), frames: e.drawnFrameCount() };
-        globalThis.__resetCalls();
+        globalThis.__resetDrawn();
         const landed = e.loadFrames([], []);
         console.log(JSON.stringify({
             before,
             landed,
             after: { movie: e.hasMovie(), frames: e.drawnFrameCount() },
-            cleared: globalThis.__callNames().indexOf("removeAllModels") !== -1,
+            cleared: globalThis.__drawnNames().indexOf("removeAllModels") !== -1,
         }));
         """
     )

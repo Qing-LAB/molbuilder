@@ -429,22 +429,18 @@ def test_every_file_that_ships_beside_a_job_reads_the_run_without_molbuilder(
     answers how it ended as the package's own `run_status` does."""
     from molbuilder.parse.dirs import run_status
     from molbuilder.runfiles import MONITOR_BUNDLE
-    from molbuilder.runwrap import build
     there, _watched, _grow = replay(run, tmp_path, _whole(run))
     ran = _ran(run)
-    (there / MONITOR_BUNDLE).write_bytes(build(MONITOR_BUNDLE))
     # A JOB'S PYTHON, molbuilder's absence enforced (`support.job_python`):
     # the host env finds this checkout from any folder.
     from support import job_python
-    held = dict(packages=job_python.bundle_packages(MONITOR_BUNDLE),
-                members=job_python.bundle_members(MONITOR_BUNDLE), cwd=there)
+    held = dict(bundle=MONITOR_BUNDLE, cwd=there)
     control = job_python.run(["import molbuilder"], **held)
     assert control.returncode != 0, (
         "molbuilder is importable from the run folder, so this cannot "
         "reproduce a compute node")
     probe = (
-        f"import sys; sys.path.insert(0, {MONITOR_BUNDLE!r})\n"
-        "import json, os, mb_monitor as M\n"
+        "import json, os, sys, mb_monitor as M\n"
         "assert M.default_notify_path().name == 'notify'\n"
         # EACH LIVE READER AS THE MONITOR MAKES IT -- its output's row in
         # the catalogue (`runfiles.reader(role, 'live')`, 2.65.5).
@@ -477,7 +473,8 @@ def test_every_file_that_ships_beside_a_job_reads_the_run_without_molbuilder(
     here = run_status(run, ran.names.stem)
     assert (got["state"], got["detail"]) == (here.state, here.detail), got
     speaker = here.endings[here.active_source]
-    assert got["converged"] == dict(speaker.phases.items()), got
+    assert got["converged"] == {speaker.phase_words.get(ph, ph): ok
+                                for ph, ok in speaker.phases.items()}, got
     assert got["energy"] is not None, got["text"]
 
 

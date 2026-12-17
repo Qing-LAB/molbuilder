@@ -572,10 +572,16 @@ end. It seeds the config directory at `0700`; `molbuilder.json` at `0600`, as a
 template — every section that can be empty present and empty, each with a
 `_`-prefixed comment saying who fills it; `secrets/` and `environments/` at
 `0700`; and this machine's `environment.json` from the probe — then, last,
-molbuilder's example notebooks into the projects tree, by their own rule
-([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6):
-the version molbuilder ships put in place of the one there, and a tree that
-cannot be written said as `not written` and the seeding finished.
+the projects tree's own folders, which no page makes
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5): its
+pseudopotential library, `pseudopotential/`, made with a README saying what
+goes there — its README rewritten when its text is out of date, the `.psml`
+files in it the person's (`projects.make_library`) — and molbuilder's example
+notebooks, by their own rule
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6),
+the version molbuilder ships put in place of the one there; a tree that
+cannot be written said as `not written` in each one's line and the seeding
+finished.
 
 **Two values are asked, never detected**, because install time is the one
 moment the answer is known: the **activation** (no default), written as

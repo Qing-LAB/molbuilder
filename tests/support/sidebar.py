@@ -18,9 +18,10 @@ from pathlib import Path
 
 #: The bound a browser test waits by for the page to answer an act -- a
 #: page drawn, a file listed, a load landed -- named, never a number of the
-#: test's own: every door here, in `support.task_setup_page` and in
-#: `support.results_export` waits by it.  One bound, so a slow machine
-#: costs every test alike.
+#: test's own: every door of `support` that waits for the page to answer
+#: waits by it.  One bound, so a slow machine costs every test alike.  (A
+#: download and a library's first load are not the page answering an act:
+#: `support.pages` bounds each by its own measure.)
 WAIT_MS = 30_000
 
 

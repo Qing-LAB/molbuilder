@@ -360,6 +360,45 @@ def test_a_light_direction_and_a_partition_are_named_one_way(
                                                "Voronoi")
 
 
+#: THE RUN SUMMARY'S ROUTE WORDS AND THE RAMAN'S TWO FACTS, a row for each
+#: carried run (`web/spectra.md` § 9b.3, the run summary's rows; § 3.2's
+#: table, *from the run's charges*): the infrared's route words, the
+#: Raman's, whether the Raman is SIESTA's optical calls', and whether a
+#: Raman asked computed none.  The methanol is PySCF's, its strengths by
+#: finite differences of ±0.005 Å (`raman_fd_step_ang`); the CO2 SIESTA's,
+#: its infrared its charges' and its Raman its optical calls'.
+_ROUTE_WORDS = {
+    "methanol": ("computed — finite-difference dipoles",
+                 "computed — finite-difference polarizabilities (±0.005 Å)",
+                 False, False),
+    "CO2": ("from the run's charges",
+            "SIESTA's optical calculation at ±δQ along each picked mode",
+            True, False),
+}
+
+
+@pytest.mark.parametrize("name", list(_ROUTE_WORDS))
+def test_the_run_summarys_route_words_are_served(
+        name, web_client, isolated_projects_root, monkeypatch):
+    """`web/spectra.md` § 9b.3; `architecture.md` § 3, the browser holds no
+    copy (the person, 2026-12-16: the same wording): the load door
+    serves how each strength was obtained in the run summary's words, from
+    the route wording's one home (`spectra.methods`), and the two facts the
+    page's switches read -- the Raman SIESTA's optical calls', a Raman
+    asked and none computed -- so the page compares no route word.  THE
+    SILENT FAILURE: the summary's words for a route drifting from the
+    Methods paragraph's, or a route the page does not spell met as a word
+    it shows as typed."""
+    from support.pages import spectra_served
+    from support.real_runs import carried
+    result = carried(isolated_projects_root, name) / "01_freq" / "run-0" \
+        / f"{name}.spectra.json"
+    served = spectra_served(web_client, monkeypatch, result)
+    assert (served.get("ir_route_words"), served.get("raman_route_words"),
+            served.get("raman_optical"),
+            served.get("raman_none_computed")) == _ROUTE_WORDS[name]
+
+
 def test_the_bar_offers_the_infrared_views_own_choices(web_client):
     """`web/spectra.md` § 3.2 (the user, 2026-12-02: "Server decides"): the
     bar's *Light along* and *Charges* offer what the load reads -- the

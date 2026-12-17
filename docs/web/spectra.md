@@ -431,7 +431,8 @@ The **Modes table** is a table of every vibrational mode, one row each:
   number a mark stands beside is in the words the load route serves beside
   it (`<key>_words`, which [`web-api.md`](?doc=web/web-api.md)'s load row
   names — exactly three significant figures), in the cell and in the
-  filter, which matches the mark's word too; a true mark, or none, adds no
+  filter, which matches the mark's word too, and a picked mode's state
+  where its Raman cells show one (§ 3.3); a true mark, or none, adds no
   word. The mark is the one the load route serves for what the cell shows —
   a view's where one is shown (the infrared view's `ir_active`, § 3.2; the
   Raman view's `raman_active`, § 3.3), else the mode's own at the share
@@ -901,8 +902,9 @@ most-moving atom. The chart's rug is § 2.1's, so the verdict is the table's
 and the note's.
 
 **A picked mode whose two sides are not both done** reads its state in both
-cells, the laser's and the static one, the reason on hover (*the +δQ side
-not ended*) — the state of a run of points' call
+cells, the laser's and the static one — the word the table's filter finds
+it by (§ 3) — the reason on hover (*the +δQ side not ended*) — the state of
+a run of points' call
 ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3):
 
 | state | the mode's two optical calls |
@@ -938,8 +940,10 @@ never share a name.
 
 **Every Raman gate reads the result's own record**, on both engines: whether
 Raman was asked by `phase_raman` — *not requested* is a run that never asked
-— and which way it was computed by `raman_route`, `optical` SIESTA's: the
-phase dots, *all phases complete*, the table's columns, the running phrase.
+— and which way it was computed by `raman_route`, `optical` SIESTA's, which
+the load route answers as `raman_optical` (`spectra.raman.has_optical_route`;
+the page compares no route word, § 9b.3): the phase dots, *all phases
+complete*, the table's columns, the running phrase.
 A PySCF run still sweeping states `raman_route` `none` until its sweep ends
 and its phase `running`, so it reads as asked (`engines/vibration.md` § 5.11,
 part 8). While no view is shown, the chart's Raman lane and the bar's line say
@@ -1905,6 +1909,7 @@ compute a channel and for a run that did not ask for one:
 | the run summary: a channel the route lacks | *not computed on this route* — the per-mode orbital energies on SIESTA — by the same rule |
 | the run summary: the relaxation | its phase, then, where the result carries its `relax` call's record (SIESTA, `relaxation.record`), the record's own words — the run it ran in named, so a relaxation taken over from another run names that run: *complete — Relaxed on SIESTA in 01_freq/run-0/relax to 0.0100 eV/Å in 12 geometry step(s).* ([`model/parse.md`](?doc=model/parse.md) § 5b.1; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — else its steps; then the force judged at the measured geometry, and a warning only where due |
 | the run summary: a channel not asked | *not requested* — the load route's one reading for the infrared (`infrared_asked`), its phase for the rest, on either engine: a run with *Compute IR* or *Compute Raman* off among them |
+| the run summary: how each strength was obtained | its route in the words the load route serves (`ir_route_words`, `raman_route_words`), composed in the route wording's one home beside the Methods paragraph's route sentences (`spectra.methods`): PySCF's infrared *computed — analytic ∂μ/∂R (no extra SCFs)* or *computed — finite-difference dipoles*, its Raman *computed — finite-difference polarizabilities (±0.005 Å)* — the step the result states; SIESTA's, the two rows below; a sweep still running, its phase. The page compares no route word: whether the Raman is SIESTA's optical calls' and whether a Raman asked computed none are the load route's answers (`raman_optical`, `raman_none_computed`, `spectra.raman`), as the infrared's are (`infrared_asked`, `infrared_source`) |
 | the run summary: SIESTA's Raman | where its optical calls ran, the route and the step its calls were pushed by (`raman_step_words`), then the view at the laser and its cut, *not given:* and the server's reason, or the laser asked for (§ 3.3); where Raman was asked over a range that kept no mode, *none computed — the Methods paragraph says why* |
 | the run summary: SIESTA's infrared | where the result states its charges, *from the run's charges* and the view (*the free atoms (2), along z, Hirshfeld*), or *not given:* and the server's reason; where a result asked for one carries none, *none in this result*, the reason itself said once, in the bar's place (§ 3.2) |
 | the thermochemistry tab | labelled by its regime (§ 3): on SIESTA the vibrational contributions alone, with what they are good for and where they stop ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.7) |
@@ -1985,6 +1990,10 @@ named):
   asked once the load asked again lands (§ 4.1, § 7);
   `::test_a_vector_applied_reads_as_typed_after_a_reload` — § 2.1,
   § 7: the vector's boxes as typed, the bar not *changed* after a reload;
+  `::test_a_file_the_server_cannot_find_is_said_in_its_words` — § 7: a
+  file gone from the carried methanol's folder said on the status line in
+  the route's own words ([`ui-contract.md`](?doc=web/ui-contract.md)
+  § 12.1);
 - `::test_each_infrared_cell_carries_its_mark_at_the_share` — § 3: the
   probed PySCF water's IR cells in the server's words with their marks at a
   tenth, the CSV's numbers as served and its `ir_active_share_0.1`;
@@ -2012,6 +2021,12 @@ named):
 - `tests/spectra/test_blueprint.py::test_a_scripts_direction_is_read_by_the_number_rule`
   — § 3.2: a script's direction that is no three numbers refused in the
   view's words;
+- `tests/spectra/test_blueprint.py::test_the_run_summarys_route_words_are_served`
+  — § 9b.3: the carried methanol's and CO₂'s route words in the run
+  summary's wording, and the Raman's two answers the page's switches read;
+- `tests/test_spectra_run_summary_js.py` — § 3.2, § 3.3, § 9b.3: the run
+  summary's infrared and Raman lines as the page's own readers compose them
+  from the load route's answers for the carried methanol and CO₂;
 - `tests/spectra/test_blueprint.py::test_a_frame_sets_mode_or_count_that_is_no_whole_number_is_refused`
   — § 4.3, § 6: 1.7, a truth value and 3.0 refused by the doors;
   `::test_the_frame_set_dialogs_refused_state_names_its_box_by_its_label`
@@ -2100,4 +2115,11 @@ given — no run writes it; a file the server refuses (`kind` `field`)
 keeping every remembered choice (§ 7) — no run writes a result its reader
 refuses. **Not pinned**: what a restored value drives
 besides its readout (the chart's width, the table's filter and order), and
-a load's refit and its level diagram opened whole.
+a load's refit and its level diagram opened whole; the filter finding a
+picked mode by its state (§ 3.3) — a mode with a side not done is a SIESTA
+run's part-way through its optical calls; the server's sentences in the
+page's own places drawn as the server's (`ui-contract.md` § 12.1) — the
+renderer's rule is `tests/test_server_words_js.py`'s; the page's places can
+be asked on its DOM under node (`run_node`'s `dom`, `process/testing.md`
+§ 4), as `tests/test_frameset_card_js.py` asks the frame-set card's, and
+have not been yet.

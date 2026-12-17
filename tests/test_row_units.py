@@ -154,18 +154,42 @@ def test_rows_already_written_are_read_and_carried_as_written(tmp_path):
 def test_the_info_page_makes_a_row_by_the_one_rule(web_client, name, value,
                                                    unit, answered):
     """§ 2.2d: the Info page's Apply -- the one place a person makes a row
-    in the browser -- asks the server's one rule (`/api/structure/row`): the
-    row in its one form, or the rule's refusal in its words (400).  The
-    silent failure: a row made in the browser whose unit contradicts its
-    name, or a count stating none, carried into every file after it."""
+    in the browser -- asks the server's one rule (`/api/structure/row`), the
+    row written into the structure on screen: the row in its one form, or
+    the rule's refusal in its words (400).  The silent failure: a row made
+    in the browser whose unit contradicts its name, or a count stating none,
+    carried into every file after it."""
     r = web_client.post("/api/structure/row", json={
-        "name": name, "value": value, "unit": unit, "note": None})
+        **_body([], []), "name": name, "value": value, "unit": unit,
+        "note": None})
     if isinstance(answered, str):
         assert r.status_code == 400, r.get_json()
         assert answered in r.get_json()["error"], r.get_json()
         return
     assert r.status_code == 200 and r.get_json()["row"] == answered, \
         r.get_json()
+
+
+@pytest.mark.parametrize("frame, held", [
+    (None, "the frame's"), (0, "the structure's")],
+    ids=["the structure's, named as a frame's",
+         "a frame's, named as the structure's"])
+def test_a_name_the_structure_and_a_frame_would_both_hold_is_refused_at_apply(
+        web_client, frame, held):
+    """§ 2.2d: a name is the structure's or the frames', never both -- asked
+    where the person makes the row, at Apply, of the structure on screen
+    (`/api/structure/row` writes it through `Structure.set_customized`), in
+    the server's words.  THE SILENT FAILURE: the row accepted at Apply and
+    the structure refused later, at an edit or a save that has nothing to do
+    with it."""
+    row = {"name": "node_sigma", "value": 0.1, "unit": "eV"}
+    body = _body([row] if held == "the structure's" else [],
+                 [row] if held == "the frame's" else [])
+    r = web_client.post("/api/structure/row", json={
+        **body, "name": "node_sigma", "value": 0.2, "unit": "eV",
+        "frame": frame})
+    assert r.status_code == 400, r.get_json()
+    assert "never both" in r.get_json()["error"], r.get_json()
 
 
 def _body(rows, frame_rows):

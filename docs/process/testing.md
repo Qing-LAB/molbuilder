@@ -173,7 +173,6 @@ Tests are marked by **layer**, and the marker is orthogonal to the directory (a
 | `slow` | — | > 1 s (`make test` skips them) |
 | `engine` | — | starts a real SIESTA / TranSIESTA / PySCF process, itself or through a fixture; such tests run one at a time; set at collection through a fixture declared to make a real run, written by hand only where a test's own body starts the engine (§ 6.1a) |
 | `needs` | — | what a test's own body needs of the machine beyond the host env (an env, the env manager, a GPU), stated with `support.tooling.needs`; skipped where one is unmet (§ 3) |
-| `capture_on_fail` | — | dump browser state + console to `test-artifacts/` on failure |
 
 The rule of thumb: **cover a contract at the lowest layer that can see it.** A
 severity-map bug is an `interface` test, not an e2e click-through. e2e is for the
@@ -234,8 +233,10 @@ somewhere temporary and builds inside it:
   URL: what a page test's requests go to (§ 4, `served`). One fixture, never
   a copy per file. The projects root is read at each request, so a test that
   points the door at a tree of its own (`isolated_projects_root`) is
-  answered from that tree. A test that needs a different app — sign-in on,
-  a rate limit — starts its own with `serve(config)` and says why.
+  answered from that tree; a test whose server must begin with it asks
+  **`app_per_test`**, the same served for one test on its own tree. A test
+  that needs a different app — sign-in on, a rate limit — starts its own
+  with `serve(config)` and says why.
 - **The road's tree, `support.road.road_tree`** — the tree a test
   describes in (§ 6): the door pointed at `tmp_path`'s tree, the structure
   saved there, its pseudopotentials beside it, and the test working from the
@@ -281,7 +282,7 @@ there then fails until it is probed again —
 `conftest.py` sets it up while it is imported:
 
 - **Test code loads only under pytest.** `tests/support/` — and so
-  `conftest.py` and `_road.py`, which import it — refuses to import unless
+  `conftest.py`, which imports it — refuses to import unless
   `PYTEST_VERSION` is set; pytest sets it for a run, its workers included, and
   importing pytest does not. To see what a road makes, run its test
   (`tools/testrun.py run <file>`); never call a helper from a script.
@@ -300,7 +301,7 @@ there then fails until it is probed again —
   conda, pip, git, urllib — is refused at once.
 - **One write guard, for the whole run** (an audit hook): a write, delete,
   rename or mode change anywhere but the temp folder, the checkout's caches and
-  logs (`.pytest_cache`, `.test-progress`, `test-artifacts`) and `/dev` raises
+  logs (`.pytest_cache`, `.test-progress`) and `/dev` raises
   `ReachedOutOfTheSandbox` — a `BaseException`, which `except Exception` cannot
   swallow — and fails the phase at report time even if something swallowed it.
   The checkout's own files, `projects/` and its input library included, are
@@ -348,7 +349,7 @@ own body uses one states it on itself or its module
 (`support.tooling.needs(...)`, a mark). The collection hook reads both and
 skips for an unmet one in one place, before any of the test's fixtures is
 set up, after the browser's reason (§ 4). The machine is read once per
-test process (`_road`), not through the product's `get_capabilities()`,
+test process (`support.real_engine`), not through the product's `get_capabilities()`,
 which the suite resets before every test and tests replace with snapshots
 of their own. No file writes a skip of its own for an env, the manager or a
 GPU, and no test probes an installation *(the user, 2026-11-15)*. **An env
@@ -435,8 +436,9 @@ answered every route with success, where the route refuses).
    off the person's machine (§ 2b), a failure that cannot be caused for real
    (a full disk, a builder falling over), a timing (a slow server — the real
    answer held, `__hold`, never an answer invented), or what node cannot run
-   (the drawing library, which needs WebGL; a page's DOM) — a test that needs
-   the real one of those runs in a browser (§ 5).
+   (the drawing library, which needs WebGL; a page's layout — jsdom, the
+   page's DOM under node, § 4, lays nothing out) — a test that needs the real
+   one of those runs in a browser (§ 5).
 3. **Even then it is built through the entry the tested code uses**: a server
    answer from the route, or the module that composes it; a result as the
    module's own type (`subprocess.CompletedProcess`, the installer's
@@ -664,7 +666,7 @@ code actually makes:**
 |---|---|---|
 | a route | the response — status, body, headers | the Flask test client |
 | a deck, a run script, a `.sbatch` header | the file `prep` writes | a row down the road (§ 6): `describe → prep`, then the file read |
-| a JS module | what it *does* — call it and check the result or the DOM it changed | `tests/_node_esm.py` (§ 4) |
+| a JS module | what it *does* — call it and check the result or the DOM it changed | `tests/support/node_esm.py` (§ 4) |
 | a whole page's flow | what a person sees after acting | a Playwright `*_e2e.py` (§ 5) |
 
 A generated file is checked where `prep` wrote it, because that is the only
@@ -764,7 +766,7 @@ to react to is *"the real check is elsewhere"*, never *"proves nothing"*.
 > `$CONDA_PREFIX/share/ms-playwright` (an `activate.d` hook keeps the path set
 > for the pytest process), npm's cache inside the env too, and no step
 > requiring root (`ops/env-framework.md` § 3.2a). Every Node test runs on that
-> env's own Node (`_node_esm.node()`), whatever else is first on `PATH`.
+> env's own Node (`support.node_esm.node()`), whatever else is first on `PATH`.
 >
 > `bash scripts/install-env.sh doctor` shows what you have: the `opt-in:` row
 > for `molbuilder` lists the opt-in packages still absent -- not what the two
@@ -779,7 +781,9 @@ to react to is *"the real check is elsewhere"*, never *"proves nothing"*.
 > that installs it, and the rule lives in one module, `tests/support/
 > tooling.py` — what each tool is, how its presence is found, the one reason.
 > A Node test meets it in the harness's `node()`, the one way any test reaches
-> Node, when the env holds no Node; a browser test meets it in `conftest.py`'s
+> Node, when the env holds no Node, and in its page, `run_node(..., dom=)`, the
+> one way a test makes a page's DOM, when the JS test packages are not installed
+> (`tooling.jsdom`); a browser test meets it in `conftest.py`'s
 > collection hook when the browser plugin (pytest-playwright) is not loaded:
 > every test that asks for one of that plugin's fixtures (`page`, `browser`,
 > `launch_browser`, ... -- `tooling.BROWSER_FIXTURES`, checked against the
@@ -800,7 +804,7 @@ to react to is *"the real check is elsewhere"*, never *"proves nothing"*.
 
 
 Most front-end logic is tested **in Node, no browser** — the `*_js.py` tests,
-plus a handful of others. `tests/_node_esm.py` is **the harness to use**, and
+plus a handful of others. `tests/support/node_esm.py` is **the harness to use**, and
 its `run_node(files, snippet)` loads an ordered list of module files via
 dynamic `import()` and then runs a JS snippet against them.
 
@@ -836,16 +840,16 @@ request the page aborted fails when released, not at once as in a browser.
 The page's own arithmetic on analytic numbers (a unit conversion, a layout
 rule) needs no server and is tested as it is.
 
-> **It is the harness to use, not the harness in use.** Measured 2026-12-06
-> (2.100.2): of the **34** `*_js.py` files, **27** run on `_node_esm`,
-> directly or through MolView's page (`support.molview_page`) and the
-> workspace's (`support.workspace_page`) (52 test files across the whole
-> suite run node through it); **4** still start node with their own
-> `subprocess.run` (`one_stop_list`, `page_busy`, `projects_render_sidebar`,
-> `tab_strip`), each with a DOM of its own -- and **3** drive a browser
-> under a fast-tier name (`form_schema_diff`, `form_schema_help_refs`,
-> `form_schema_setvalues`). Converting them is the tests stretch's
-> ([`plans/plan.md`](?doc=plans/plan.md)). Reach for `run_node` in anything new.
+> **It is the harness to use, not yet the harness every file uses.** The
+> `*_js.py` files run on `support.node_esm`, directly or through MolView's
+> page (`support.molview_page`) and the workspace's (`support.workspace_page`).
+> **6** run on the page's own DOM, jsdom's (`run_node`'s `dom`, below; a page
+> as the app serves it, `served_page`); **13** still hand a module a `document`
+> of their own, MolView's DOM stand-in among them; **3** drive a browser under
+> a fast-tier name (`form_schema_help_refs`; `form_schema_diff` and
+> `form_schema_setvalues` on a page the app serves). Moving them is the tests
+> stretch's ([`plans/plan.md`](?doc=plans/plan.md)). Reach for `run_node` in
+> anything new.
 
 **A classic script loads as CommonJS** under `run_node`: a file with no
 `import` or `export` is read by node's CommonJS loader, so a second
@@ -864,8 +868,16 @@ conversion time. (This is why the ESM conversions
 [`web/overview.md`](?doc=web/overview.md) § 6 lists drag no test rewrite
 behind them.)
 
+**A page's DOM**: `run_node(..., dom=html)` makes `html` a DOM with jsdom
+-- the JS test packages the opt-in step installs (`$CONDA_PREFIX/share/
+molbuilder-js`, `support.tooling.jsdom`) -- its names put beside Node's
+own, so a module runs on the browser's own DOM and a test dispatches the
+browser's own events (`test_tab_strip_js.py`); without the packages the
+test skips by the one rule for missing tooling.
+
 Reach for a JS unit test for anything you can express as "load these modules, call
-this, assert the result." Save the browser for what needs the DOM + 3Dmol.
+this, assert the result." Save the browser for what needs a page's layout or
+3Dmol.
 
 ## 5. The browser tests (Playwright / e2e)
 
@@ -875,15 +887,18 @@ browser skips without the browser plugin by the one rule (§ 4, *one rule for
 missing tooling*: it asks for one of the plugin's fixtures), whatever its file
 is named; an engine-less road test is tier 1 and named plainly. Each
 starts the app on a **live server** through `support.live_server.serve`, which
-stands on the test's own projects tree: a module's server asks
-`isolated_projects_root_module` (a module starts its own, at the scope it
-chooses, or uses `app_at`, § 2a), a server started per test asks
-`isolated_projects_root`, a test serving a real run's tree points the door
-at it first (§ 2a), and with no tree pointed `serve` refuses. The test drives
-the `page` fixture (`page.goto(f"{base}/molbuilder")`, …).
-The default `web_client` fixture builds the app with **rate-limiting disabled**
-(`create_app(config={"rate_limit": {"enabled": False}})`) so the limiter never
-trips the test client; the rate-limit tests build their own enabled client.
+stands on the test's own projects tree: a module's server is `app_at`, on
+`isolated_projects_root_module`, a server started per test `app_per_test`, on
+`isolated_projects_root` (§ 2a), a test serving a real run's tree points the
+door at it first (§ 2a), and with no tree pointed `serve` refuses. The test
+drives the `page` fixture (`page.goto(f"{base}/molbuilder")`, …).
+The app a test serves is made in one place, `support.road.served` — the
+`web_client` fixture's client, the `app` fixture's app, the live server's
+default — its sections from no file (`create_app(config={})`): no sign-in,
+and the rate limit's defaults, which let this machine's own address through,
+the test client's among them. A test whose app needs a section of its own —
+sign-in, admin, the rate limit — builds it with `create_app(config=...)` and
+says which.
 
 These are the durable patterns — follow them and the e2e tests stay stable:
 
@@ -912,8 +927,7 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   is under test, pin the viewport.
 - **Every failure should point at the root cause.** Wire `page.on("pageerror", …)`
   and `page.on("console", …)` so a JS error or console message surfaces in the test
-  output; use `capture_on_fail` to dump browser state + console to
-  `test-artifacts/` for the intermittents.
+  output.
 
 ## 6. A few named test patterns
 
@@ -1208,15 +1222,6 @@ tests are collected:
    Two computations never overlap (the same one-at-a-time rule
    as job submission), and an engine's threads never compete with another
    engine's.
-3. **A targeted set is handed to pytest ordered by directory**, stably
-   (`tools/testrun.py`). pytest parses a
-   subdirectory's `conftest.py` once, into the first collector it builds for
-   that directory; a later bare file argument from the parent directory
-   re-collects the parent and builds a second collector, and the files named
-   after it then lack that conftest's fixtures (*fixture 'water_struct' not
-   found*, on `tests/validation/` files listed after a `tests/` file). Grouped
-   by directory, every file of a subdirectory follows the one that bound
-   them. A batch names directories and is never bitten. Options go in their `=` form (`--ignore=…`): the sort moves every path-shaped word, so an option's separate argument would be moved away from it.
 
 `run lf` stays in one process: it re-runs a handful of tests, picked by their
 ids as they are collected. It runs only when pytest's last-failed list names a
@@ -1307,7 +1312,6 @@ deliberately not installed there.
 - `test_pyscf_bundle_runs_alone.py` — every module the PySCF script imports loads
   from `mb_pyscf.pyz` with molbuilder absent, and writes a pair the package's
   codec reads back.
-- `_node_esm.py` — the Node ESM load-sim harness the `*_js.py` tests use (§4).
 - `test_security_headers.py::test_no_page_served_carries_inline_javascript`,
   `test_negative_body_assert_lint.py`, `test_every_document_draws_e2e.py` —
   the artifact lints (§ 6): no inline script on a page served, no unguarded
@@ -1323,24 +1327,46 @@ deliberately not installed there.
   describes in, `road_tree`; the one maker of a calculation, `described`,
   and the run card it states unless told another, `RUN_CARD`; the
   contract tables' one runner, `run_road_case`; structures saved under
-  names, the paths a tab opens them by, `saved_by_name`),
+  names, the paths a tab opens them by, `saved_by_name`; the app a test
+  serves, `served`; the one prep step, a calculation's groups or stages
+  prepared for this machine or a named one, one at a time or at once,
+  `prep_groups` — a test whose subject is the prep command itself types
+  it),
+  `real_engine.py` (the road with a real engine: the machine read once,
+  an engine env's `bin`, the conda hook, `live_siesta` and `live_pyscf`;
+  the checked-in pseudopotentials, `PSML_DIR`),
+  `node_esm.py` (the Node harness, § 4: `run_node`, `served`, `lifted`; a
+  page as the app serves it, `served_page`; where the pages' files are,
+  `STATIC` and its `LIB`), `spectra_page.py` (the spectrum viewer's page
+  script, read whole: the state it declares, a function of it, a constant of
+  it, the block of its result readers; the panel as the app serves it,
+  `PARTIAL`, and the state it starts with, `state_started`; the box showing
+  its mode, `mode_shown`), `form_schema_page.py` (a form-schema panel on the
+  page the app serves), `spectrumchart_standin.js` (the
+  plotting library the spectrum chart draws with, stood in for what node
+  cannot run),
   `real_runs.py` (the real runs a pass makes once, each made by one maker
   and asked for through its session fixture in `conftest.py`; the
   declaration every fixture that makes a run carries, with what its run
   needs of the machine, `makes_a_real_run`; a run's tree with the engine
   on the road, `road_at`; the one maker of the road's H2 optimization,
-  `h2_optimization`; the one maker of a displacement sweep, `swept`; a
+  `h2_optimization`; a step of a real run prepared and kept under its name,
+  `prepped`; the one maker of a displacement sweep, `swept`; a
   SIESTA vibration of a hydrogen wire repeating along z,
   `periodic_vibration`),
   `tooling.py` (what a test needs beyond the host env -- the opt-in
   tooling, an env, the env manager, a GPU -- and the one reason it skips
-  with when that is missing, § 3, § 4: `unmet`, `needs`), `job_python.py`
+  with when that is missing, § 3, § 4: `unmet`, `needs`; the one maker of
+  a scratch env, `scratch_env`), `job_python.py`
   (a job's python, the one way a test runs what travels beside a job: the
   standard library, the packages a bundle's row allows and its members --
   molbuilder's absence enforced by an import hook, never assumed, since the
-  host env finds the checkout from any folder -- `lines`, `run`; and, for a
+  host env finds the checkout from any folder -- `lines`, `run`, which given
+  a bundle builds it beside the job and allows its row; and, for a
   test that runs a job's whole work on an env carrying more than the
-  bundle's row, `lines_without_molbuilder`, molbuilder alone refused),
+  bundle's row, `lines_without_molbuilder` and `run_without_molbuilder`,
+  molbuilder alone refused), `pyscf_mol.py` (the one PySCF molecule a test
+  hands the progress log's writer, PySCF not being in the suite's env),
   `model_vibration.py` (the model vibrations the mechanics' and the
   frame sets' fast tests compute with, `model_vibration`, `model_hydroxyl`,
   `model_hydroxyl_across`, a molecule of springs carrying its force
@@ -1349,27 +1375,32 @@ deliberately not installed there.
   run by the suite's own rules, for a test of the harness itself,
   `linked`), `machines.py` (a machine record's scheduler of each kind,
   `SLURM` and `WORKSTATION`, the GPU tool the load monitor asks,
-  `a_gpu_tool`, and a machine with none, `no_gpu_tool`; the record itself
-  is written by
+  `a_gpu_tool`, and a machine with none, `no_gpu_tool`; a PATH without a
+  program's folders, `path_without`; the machine's capability snapshot as
+  `diagnostics.detect` builds one, `snapshot`, its envs in `ENVS`; the
+  record itself is written by
   `conftest.write_machine_record`), `junction.py` (the junctions the
-  real relaxations start from, and a chain sandwich's layers),
+  real relaxations start from, and an Au(111) junction built through the
+  slab API, `au111_junction`),
   `envelope.py` (a request body carrying a structure), `form_fields.py` (a
   value a person sets on a form, and where its effect is), `replay.py` (a
   real run's output, shown as it grew), `pages.py` (the pages the app
-  serves, signed out and in; what the load door serves of a result,
+  serves, signed out and in; a person signed in as the login stores
+  them, `signed_in`; what the load door serves of a result,
   `spectra_served`; the one save-where question answered,
   `where_and_name_answered`), `live_server.py` (the app on a live server, on the
   test's tree, `serve`; a port for `serve start` whose notebook port is
   free too, `free_serve_port`), `sidebar.py` (a folder or a file reached
   as a person reaches it, the Results tab bound, a field committed),
-  `task_setup_page.py` (the Task setup page's editor and its file),
+  `task_setup_page.py` (the Task setup page's editor and its file; the
+  page as the app serves it, run under node on a folder, `under_node`),
   `results_export.py` (the structure on screen saved out of the Results
   tab), `chemistry_card.py` (the chemistry card, read as a person reads
   it), `findings.py` (a page's findings, drawn row for row),
   `leftovers.py` (what opening again leaves on the page); and for
   MolView's tests under node, ONE page door, `molview_page.py`: the
   viewer's model and mount through the page's host (`molview_host.mjs`),
-  the app's own routes answering (`_node_esm.served`), the structures a
+  the app's own routes answering (`support.node_esm.served`), the structures a
   test opens (`road.saved_by_name`) opened by path as a tab opens a file
   (`opened`, `loaded`), the real workspace in one browser tab when a test
   asks for it, and the view lane's write awaited by the lane's own delay
@@ -1378,9 +1409,10 @@ deliberately not installed there.
   attached by hand), with values worked out in Python as constants
   (`given`); it stands on a page's workspace in one browser tab,
   `workspace_page.py` (what the page keeps, the header's scripts a test
-  names, then the workspace, on Node's own storage); and the stand-ins for what node cannot
-  run, 3Dmol (WebGL) and the DOM (`molview_3dmol_standin.js`,
-  `molview_dom_standin.js`), which a test adds to the page.  A MolView test
+  names, then the workspace, on Node's own storage); and the stand-ins MolView's
+  tests add to the page, 3Dmol (`molview_3dmol_standin.js`, WebGL, what
+  node cannot run) and a DOM of MolView's own (`molview_dom_standin.js`) —
+  open to move onto `run_node`'s page DOM (§ 4; [`plans/plan.md`](?doc=plans/plan.md)).  A MolView test
   that asks the server asks the app's own routes, and one that needs an
   edit still on its way while it asks another holds it with `__hold`
   (§ 4), never a `fetch` of its own.
@@ -1389,7 +1421,6 @@ deliberately not installed there.
   through `molbuilder describe → prep`, because the pair is one file: a
   reader that drops the sidecar anywhere on the road shows up as a deck that
   relaxes every atom.
-- `conftest.py` — the `web_client` fixture (rate-limit-off) + the shared fixtures
-  (`isolated_projects_root` and its module-scoped sibling, `app_at`,
-  `write_machine_record`); a module may start its own server
-  (`support.live_server.serve`) at the scope it chooses, or use `app_at`.
+- `conftest.py` — the `web_client` and `app` fixtures (`support.road.served`'s
+  app) + the shared fixtures (`isolated_projects_root` and its module-scoped
+  sibling, `app_at` and `app_per_test`, `write_machine_record`).

@@ -22,9 +22,8 @@ import pytest
 
 from molbuilder.jobset.engines import EngineSeam
 from molbuilder.script_emit import Block, DeckSpec
-from support.road import (described, group_words, jobset, read_request,
-                          road_tree, set_by_the_person, stage_file,
-                          write_request)
+from support.road import (described, prep_groups, read_request, road_tree,
+                          set_by_the_person, stage_file, write_request)
 
 
 def _calculation(tmp_path, monkeypatch, engine: str):
@@ -34,20 +33,14 @@ def _calculation(tmp_path, monkeypatch, engine: str):
                      engine=engine, stage_strategy="publishable")
 
 
-def _prep(bundle, stage="coarse"):
-    """The words of `prep task <stage>`, the launch shape stated as its flags:
-    SIESTA's ranks and cores per rank, PySCF's threads (it runs one process)."""
+def _prepared(bundle, stage="coarse", taken=True):
+    """`prep task <stage>`, the launch shape stated as its flags -- SIESTA's
+    ranks and cores per rank, PySCF's threads (it runs one process)."""
     from molbuilder.task import of as task_of
     siesta = task_of(bundle).engine == "siesta"
-    return ("prep", "task", *group_words(bundle, stage), "--bundle", bundle,
-            "--target", "this", *(("--np", 8) if siesta else ()),
-            "--cpus-per-task", 1)
-
-
-def _prepared(bundle, stage="coarse"):
-    """`prep task <stage>`, taken."""
-    r = jobset(*_prep(bundle, stage))
-    assert r.exit_code == 0, r.output
+    return prep_groups(bundle, stages=(stage,),
+                       more=(*(("--np", 8) if siesta else ()),
+                             "--cpus-per-task", 1), taken=taken)
 
 
 def _the_log(bundle):
@@ -147,9 +140,7 @@ def test_a_rungs_rows_list_what_it_decided_first(tmp_path, monkeypatch):
     set_by_the_person(bundle, {"mesh_cutoff": 300.0})
     # THE LAUNCH SHAPE FROM TWO PLACES: the cores per rank a flag, the rank
     # count the run card's -- a flag before the run card.
-    r = jobset("prep", "task", *group_words(bundle, "coarse"), "--bundle",
-               bundle, "--target", "this", "--cpus-per-task", 1)
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("coarse",), more=("--cpus-per-task", 1))
     order = ["this stage's override", "a prep flag", "the run card",
              "the stage's role", "the template", "the catalogue's default"]
     said = [ln.split("<- ", 1)[1] for ln in _the_log(bundle).splitlines()
@@ -354,7 +345,7 @@ def test_a_hook_that_raises_says_whose_it_was(tmp_path, monkeypatch, hook):
 
     bundle = _calculation(tmp_path, monkeypatch, "siesta")
     monkeypatch.setattr(P, "engine_seam", _with_one_hook_swapped)
-    r = jobset(*_prep(bundle))
+    r = _prepared(bundle, taken=False)
     caught = r.exception
     assert isinstance(caught, TypeError), r.output
 
@@ -520,7 +511,7 @@ def test_nothing_reaches_a_deck_until_the_last_refusal(tmp_path, monkeypatch):
     # library it names.
     for psml in (tmp_path / "projects").rglob("*.psml"):
         psml.unlink()
-    r = jobset(*_prep(bundle))
+    r = _prepared(bundle, taken=False)
     assert r.exit_code != 0, r.output
     # REFUSED BY THE ONE DOOR, in its words (`science/pseudopotentials.md`
     # § 1): the settings gate, which prep asks before anything is written.

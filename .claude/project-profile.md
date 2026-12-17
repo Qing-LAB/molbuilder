@@ -110,7 +110,7 @@ tool itself).
 
 ## Pages
 
-- Node-run page tests (`tests/test_*_js.py`, through `tests/_node_esm.py`)
+- Node-run page tests (`tests/test_*_js.py`, through `tests/support/node_esm.py`)
   run a page's module against the app's own routes; the browser tests are the
   `_e2e` files. A reviewer runs none of them in the repository (a run holds
   the batch lock and writes `.test-progress/`); a node page test only in an

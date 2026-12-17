@@ -55,22 +55,15 @@ def _hand_over(dest, label):
     (`support.road.handed_over`; `web/handover-procedure.md` § 2).  The
     hand-over file's path."""
     from molbuilder.runfiles import TASK_HANDOVER_FILE
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.envelope import envelope
     from support.road import handed_over
     dest.mkdir(parents=True)
-    handed_over(create_app(config={}).test_client(), dest, dict(
+    handed_over(served(), dest, dict(
         {"structure": envelope(["H", "H"], [[0, 0, 0], [0, 0, 0.74]])},
         engine="pyscf", calculation="optimization", name=label,
         params={"job_name": label}))
     return dest / TASK_HANDOVER_FILE
-
-
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
 
 
 @pytest.fixture
@@ -82,7 +75,7 @@ def two_calcs(isolated_projects_root):
 
 
 def test_opening_another_folder_leaves_nothing_of_the_first(
-        page, flask_server, two_calcs):
+        page, app_at, two_calcs):
     """The rule, executed: after moving A -> B, no trace of A is on screen.
 
     Asserted on the WHOLE page text rather than on named cards, deliberately.
@@ -91,7 +84,7 @@ def test_opening_another_folder_leaves_nothing_of_the_first(
     ones added later.
     """
     a, b = two_calcs
-    task_setup_on(page, flask_server, a)
+    task_setup_on(page, app_at, a)
     page.wait_for_function(
         "() => document.body.innerText.includes('alphalabel')", timeout=WAIT_MS)
 
@@ -143,7 +136,7 @@ def _no_calculation(umbrella):
     pytest.param(_no_calculation, id="a folder holding no calculation"),
 ])
 def test_moving_to_a_folder_with_LESS_to_show_clears_what_the_last_one_had(
-        page, flask_server, two_calcs, isolated_projects_root, less):
+        page, app_at, two_calcs, isolated_projects_root, less):
     """The discriminating case, and the one actually measured.
 
     Two DESCRIBED folders both have stages and filenames, so every card has
@@ -181,7 +174,7 @@ def test_moving_to_a_folder_with_LESS_to_show_clears_what_the_last_one_had(
     write_request(a, req)
     bare, shown = less(isolated_projects_root / "umbrella")
 
-    task_setup_on(page, flask_server, a)
+    task_setup_on(page, app_at, a)
     page.wait_for_function(
         "() => document.body.innerText.includes('alphalabel')", timeout=WAIT_MS)
     picked_by_the_page(page)
@@ -213,7 +206,7 @@ def test_moving_to_a_folder_with_LESS_to_show_clears_what_the_last_one_had(
 
 
 def test_a_folder_whose_answer_fails_shows_nothing_of_the_last(
-        page, flask_server, two_calcs):
+        page, app_at, two_calcs):
     """`task-setup.md` § 2.1: a folder refused draws every card from it --
     the folder answer lost on its way (the browser's own network refusing
     its one request: a connection cannot be lost on cue otherwise), the
@@ -223,7 +216,7 @@ def test_a_folder_whose_answer_fails_shows_nothing_of_the_last(
     "already here", its atoms -- under a folder that could not be read; or,
     cleared, claimed that folder holds none of them."""
     a, b = two_calcs
-    task_setup_on(page, flask_server, a)
+    task_setup_on(page, app_at, a)
     page.wait_for_function(
         "() => document.body.innerText.includes('alphalabel')",
         timeout=WAIT_MS)
@@ -240,7 +233,7 @@ def test_a_folder_whose_answer_fails_shows_nothing_of_the_last(
 
 
 def test_a_list_that_did_not_load_is_said_where_it_is_picked(
-        page, flask_server, two_calcs):
+        page, app_at, two_calcs):
     """`task-setup.md` § 6.1; `ui-contract.md` § 12: the column list lost
     on its way (the browser's own network refusing its one request) is said
     in the column picker, never drawn as a list with nothing left to add.
@@ -248,7 +241,7 @@ def test_a_list_that_did_not_load_is_said_where_it_is_picked(
     column*, and the empty list kept for the rest of the visit."""
     a, _b = two_calcs
     page.route("**/api/task-setup/columns?*", lambda route: route.abort())
-    task_setup_on(page, flask_server, a)
+    task_setup_on(page, app_at, a)
     page.wait_for_function(
         "() => document.body.innerText.includes('alphalabel')",
         timeout=WAIT_MS)
@@ -259,25 +252,25 @@ def test_a_list_that_did_not_load_is_said_where_it_is_picked(
 
 
 def test_a_hand_over_of_another_engine_is_offered_its_engines_list(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`task-setup.md` § 6.1, *The vocabularies are the engine's*: a SIESTA
     calculation open, then a PySCF hand-over -- its column picker offers
     what the server answers for PySCF, and nothing it does not.  The silent
     failure (F12's review, TS-D1): the hand-over asked for its lists while
     the page held SIESTA's, and was answered with them -- MPI ranks and the
     Diagonalizer on a PySCF run's cards."""
-    from molbuilder.web.app import create_app
+    from support.road import served
     umbrella = isolated_projects_root / "umbrella"
     with pytest.MonkeyPatch.context() as local:
         siesta = described(road_tree(isolated_projects_root.parent, local),
                            "umbrella/optimization/siesta-run",
                            name="siestalabel")
     bare, shown = _a_hand_over(umbrella)
-    pyscf = {it["name"] for it in create_app(config={}).test_client().get(
+    pyscf = {it["name"] for it in served().get(
         "/api/task-setup/columns?engine=pyscf&calculation=optimization"
     ).get_json()["items"]}
 
-    task_setup_on(page, flask_server, siesta)
+    task_setup_on(page, app_at, siesta)
     page.wait_for_function(
         "() => document.body.innerText.includes('siestalabel')",
         timeout=WAIT_MS)
@@ -293,7 +286,7 @@ def test_a_hand_over_of_another_engine_is_offered_its_engines_list(
 
 
 def test_a_hand_over_is_finished_on_the_page_and_saved_as_both_records(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`task-setup.md` § 4, § 7a, § 8, § 9a: a hand-over becomes a
     calculation on this page -- the proposal drawn into both records as it
     opens, a run card filled, Save -- and the folder then holds the
@@ -318,7 +311,7 @@ def test_a_hand_over_is_finished_on_the_page_and_saved_as_both_records(
     came_from = _describe(isolated_projects_root / "handover", "came-from",
                           "camefromlabel", "camefromstage")
 
-    task_setup_on(page, flask_server, came_from)
+    task_setup_on(page, app_at, came_from)
     page.wait_for_function(
         "() => document.body.innerText.includes('camefromlabel')",
         timeout=WAIT_MS)

@@ -23,16 +23,14 @@ from typing import Dict, List, NamedTuple, Optional, Tuple
 
 import pytest
 
-
-STATIC_ROOT = (Path(__file__).resolve().parent.parent
-               / "molbuilder" / "web" / "static")
+from support.node_esm import STATIC
 
 
 def _all_js_files() -> list[Path]:
     """Every first-party JS file the app serves: all of ``static/`` but
     ``vendor/``."""
-    return sorted(p for p in STATIC_ROOT.rglob("*.js")
-                  if "vendor" not in p.relative_to(STATIC_ROOT).parts)
+    return sorted(p for p in STATIC.rglob("*.js")
+                  if "vendor" not in p.relative_to(STATIC).parts)
 
 
 # --------------------------------------------------------------------- #
@@ -390,7 +388,7 @@ PRODUCERS: Dict[str, Tuple[int, str]] = {
 
 
 @pytest.mark.parametrize(
-    "rel", sorted({str(p.relative_to(STATIC_ROOT)) for p in _all_js_files()}
+    "rel", sorted({str(p.relative_to(STATIC)) for p in _all_js_files()}
                   | set(PRODUCERS)))
 def test_markup_is_written_only_from_literals(rel):
     """A page parses as HTML only markup written in its own source.
@@ -402,7 +400,7 @@ def test_markup_is_written_only_from_literals(rel):
 
     The rest of the pages' markup arrives through PRODUCERS, by count.
     """
-    path = STATIC_ROOT / rel
+    path = STATIC / rel
     assert path.is_file(), f"PRODUCERS names {rel}, which is not a file"
     src = path.read_text(encoding="utf-8")
     # A reader that loses its place hides the rest of the file from every lint

@@ -19,7 +19,7 @@ import re
 import pytest
 
 from molbuilder.deck_record import BLOCK_USER_CUSTOM, end_marker
-from support.road import (H2, described, jobset, prep_groups, road_structure,
+from support.road import (H2, described, prep_groups, road_structure,
                           road_tree, the_fence_holds)
 
 #: WHICH SETTINGS A STEP'S RECORD LISTS, by the calculation, the step and --
@@ -98,8 +98,7 @@ def test_a_keyword_written_twice_is_refused_because_libfdf_takes_the_first(
     deck = home.dir / home.names.name(".fdf")
     closes = end_marker(BLOCK_USER_CUSTOM)
     deck.write_text(deck.read_text().replace(closes, typed + "\n" + closes))
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
+    r = prep_groups(bundle, 1, taken=False)
     assert r.exit_code != 0, r.output
     assert "[deck.duplicate_keyword]" in r.output and "twice" in r.output, \
         r.output

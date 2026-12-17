@@ -198,24 +198,19 @@ class TestTheWarningReachesTheUser:
     second door onto the same fact.
     """
 
-    @pytest.fixture()
-    def client(self):
-        from molbuilder.web.app import create_app
-        return create_app(config={}).test_client()
-
-    def _slab(self, client, **kw):
+    def _slab(self, web_client, **kw):
         from support.envelope import from_xyz
         body = {"structure": from_xyz("1\nx\nAu 0 0 0\n"), "element": "Au",
                 "plane": "111", "m": 2, "n": 2, "layers": 6, "start_z": 0.0}
         body.update(kw)
-        return client.post("/api/modify/slab", json=body).get_json()
+        return web_client.post("/api/modify/slab", json=body).get_json()
 
     @pytest.mark.parametrize("gap, said", [
         (0.0, "slab.seam_collision"),
         (None, "slab.seam_continues"),          # one layer spacing
         (10.0, "slab.seam_vacuum")],
         ids=["c at the extent", "c one spacing more", "c with vacuum"])
-    def test_the_cell_page_answers_the_box_it_sets(self, client, gap, said):
+    def test_the_cell_page_answers_the_box_it_sets(self, web_client, gap, said):
         """`junction-cell.md` § 6.1: the junction walk -- build the slab, see
         `collision`, set `c` on the Cell page -- is answered where `c` is set,
         with the slab build's own verdict on the box that now exists: the
@@ -223,20 +218,20 @@ class TestTheWarningReachesTheUser:
         wide gap is an open face.  The silent failure (plan X3): the Cell page
         committed the box and said nothing about the boundary, at the one
         moment the geometry is complete."""
-        slab = self._slab(client, layers=6)["structure"]
+        slab = self._slab(web_client, layers=6)["structure"]
         z = [p[2] for p in slab["positions"]]
         layers = detect_layers(z)              # the one layer rule
         cell = [list(row) for row in slab["metadata"]["cell"]]
         cell[2] = [0.0, 0.0, (max(z) - min(z))
                    + ((layers[1] - layers[0]) if gap is None else gap)]
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": slab, "op": "cell", "payload": cell})
         assert r.status_code == 200, r.get_json()
         notices = r.get_json()["notices"]
         assert [n["where"] for n in notices
                 if n["where"].startswith("slab.seam_")] == [said], notices
 
-    def test_the_cell_page_says_what_it_did_then_what_is_now_true(self, client):
+    def test_the_cell_page_says_what_it_did_then_what_is_now_true(self, web_client):
         """The Cell page's answer comes in one order (`_shared.
         ok_structure_response`; molview.md § 6.8): what the edit did (the
         receipt, `cell.edit`), then what is now true of the box (its
@@ -251,9 +246,9 @@ class TestTheWarningReachesTheUser:
         closer than any bond to the seed atom.  THE SILENT FAILURE: the page
         lists a condition or a verdict before the receipt of the edit that
         caused it, or the seam verdict lands among the box's conditions."""
-        slab = self._slab(client)["structure"]
+        slab = self._slab(web_client)["structure"]
         meta = slab["metadata"]
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": slab, "op": "block",
             "payload": {"cell": meta["cell"], "box_corner": None,
                         "axis_kind": meta["axis_kind"],
@@ -263,26 +258,26 @@ class TestTheWarningReachesTheUser:
             "cell.edit", "cell.vacuum_ignored", "slab.seam_collision",
             "geometry.min_distance"], r.get_json()["notices"]
 
-    def test_the_cell_page_says_no_seam_with_no_fcc_metal(self, client):
+    def test_the_cell_page_says_no_seam_with_no_fcc_metal(self, web_client):
         """A box committed around no metal the slab builder makes has no
         crystal to continue: nothing is said about a seam."""
         from support.envelope import from_xyz
         mol = from_xyz("3\nm\nS 0 0 -1\nC 0 0 0\nS 0 0 1\n")
-        r = client.post("/api/structure/periodicity", json={
+        r = web_client.post("/api/structure/periodicity", json={
             "structure": mol, "op": "cell",
             "payload": [[10.0, 0, 0], [0, 10.0, 0], [0, 0, 10.0]]})
         assert r.status_code == 200, r.get_json()
         assert not [n for n in r.get_json()["notices"]
                     if n["where"].startswith("slab.seam_")], r.get_json()
 
-    def test_a_fresh_slab_reports_the_c_nobody_has_set_yet(self, client):
+    def test_a_fresh_slab_reports_the_c_nobody_has_set_yet(self, web_client):
         """`junction-cell.md` § 6: the builder leaves `c` as the extent, so a
         fresh slab collides with its own image -- and is TOLD SO, on the build,
         rather than the person discovering it at the engine.
 
         With no padding the boundary is a collision first, and the stacking question
         cannot be asked of a box whose faces are on top of each other."""
-        j = self._slab(client, layers=4)
+        j = self._slab(web_client, layers=4)
         assert j["ok"] is True, "a warning, never a refusal (§ 4.1)"
         warns = [n for n in j["notices"] if n["severity"] == "warn"]
         assert warns, "a slab with an unset c must say so"
@@ -290,7 +285,7 @@ class TestTheWarningReachesTheUser:
         assert "not padded" in warns[0]["message"]
 
     def test_a_slab_grown_onto_a_molecule_reports_the_box_not_just_the_metal(
-            self, client):
+            self, web_client):
         """THE JUNCTION CASE, which read green until 2026-09-21.
 
         The registry verdict is measured on the METAL alone and must be:
@@ -311,7 +306,7 @@ class TestTheWarningReachesTheUser:
                     "3\nm\nS 0 0 -1\nC 0 0 0\nS 0 0 1\n"),
                 "element": "Au", "plane": "111", "m": 3, "n": 3,
                 "layers": 3, "start_z": 2.4}
-        j = client.post("/api/modify/slab", json=body).get_json()
+        j = web_client.post("/api/modify/slab", json=body).get_json()
         assert j["ok"] is True, "a warning, never a refusal (§ 4.1)"
 
         wheres = [n["where"] for n in j["notices"]]
@@ -323,15 +318,15 @@ class TestTheWarningReachesTheUser:
         assert "0.00" in said["message"], said["message"]
 
     def test_the_box_fact_is_not_repeated_when_there_is_only_metal(
-            self, client):
+            self, web_client):
         """One structure, one boundary: when every atom IS the metal the two
         atom sets are the same set, and saying it twice would be two doors
         onto one fact."""
-        j = self._slab(client, layers=4)
+        j = self._slab(web_client, layers=4)
         wheres = [n["where"] for n in j["notices"]]
         assert "slab.seam_box_collision" not in wheres, wheres
 
-    def test_it_says_the_same_thing_whatever_the_layer_count(self, client):
+    def test_it_says_the_same_thing_whatever_the_layer_count(self, web_client):
         """The layer-count question belongs to the seam, and there is no seam
         until `c` is set.  A good layer count does not buy a quiet build --
         it cannot, because nothing has been decided about the box yet.
@@ -342,18 +337,18 @@ class TestTheWarningReachesTheUser:
         than any bond to the seed atom it grows over -- a finding about those
         atoms, not about the boundary."""
         for layers in (4, 6):
-            j = self._slab(client, layers=layers)
+            j = self._slab(web_client, layers=layers)
             assert [(n["severity"], n["where"]) for n in j["notices"]
                     if n["about"] == "slab"] == [
                 ("warn", "slab.seam_collision")], (layers, j["notices"])
 
-    def test_it_uses_the_one_channel_and_not_a_second_door(self, client):
-        j = self._slab(client, layers=4)
+    def test_it_uses_the_one_channel_and_not_a_second_door(self, web_client):
+        j = self._slab(web_client, layers=4)
         assert "notes" not in j, (
             "a private key beside `notices` is a second door onto the same "
             "fact, and nothing on the client reads it")
 
-    def test_the_receipt_carries_the_shape_every_notice_carries(self, client):
+    def test_the_receipt_carries_the_shape_every_notice_carries(self, web_client):
         """`level` + `message` + a stable `where` + the subject it is about.
 
         `where` is the id, so a finding is identifiable without parsing its
@@ -361,12 +356,12 @@ class TestTheWarningReachesTheUser:
         not "cell", which routes to the Cell page: a seam is fixed by changing
         the layer count or the placement, both of which are in the Slab panel.
         """
-        seen = self._slab(client, layers=4)["notices"]
+        seen = self._slab(web_client, layers=4)["notices"]
         assert {"severity", "message", "where", "about"} <= set(seen[0])
         assert seen[0]["where"] == "slab.seam_collision"
         assert seen[0]["about"] != "cell"
 
-    def test_the_periodicity_receipts_are_not_trampled(self, client):
+    def test_the_periodicity_receipts_are_not_trampled(self, web_client):
         """The merge, not an assignment.
 
         `ok_structure_response` computes the cell's own conditions and
@@ -377,6 +372,6 @@ class TestTheWarningReachesTheUser:
         from support.envelope import from_xyz
         body = {"structure": from_xyz("1\nx\nAu 0 0 0\n"), "element": "Au",
                 "plane": "111", "m": 2, "n": 2, "layers": 4, "start_z": 0.0}
-        got = client.post("/api/modify/slab", json=body).get_json()["notices"]
+        got = web_client.post("/api/modify/slab", json=body).get_json()["notices"]
         assert got[0]["about"] == "slab", "receipts come first (molview.md § 6.8)"
         assert all("where" in n for n in got)

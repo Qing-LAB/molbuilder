@@ -30,12 +30,10 @@ def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
     engine reads it, its coordinates block inlined from the file beside it
     (`read_deck`), the order record by the structure module's read of a
     record (`structure.order_record_in`)."""
-    from support.road import CO2, described, group_words, jobset, road_tree
+    from support.road import CO2, described, prep_groups, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     names = RunNames("CO2", "01_freq")
     text = read_deck(bundle / "01_freq" / FC_PART / names.name(".fdf"))
     scalars, blocks = read_fdf(text)
@@ -75,12 +73,10 @@ def test_a_deck_with_its_coordinates_beside_it_reads_as_one_deck(tmp_path,
     reader of the deck sees no atoms and no later setting.  The text alone
     cannot give the rows, so `read_fdf` refuses it naming the file and the
     reader; a file no longer beside the deck is refused by name."""
-    from support.road import CO2, described, group_words, jobset, road_tree
+    from support.road import CO2, described, prep_groups, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     path = bundle / "01_freq" / FC_PART / RunNames("CO2", "01_freq").name(".fdf")
     raw = path.read_text()
     include = next(ln for ln in raw.splitlines() if "< coordinates.fdf" in ln)
@@ -113,12 +109,10 @@ def test_each_phase_s_record_lists_what_its_role_reads(tmp_path,
     fence lists at launch is `test_effective_parameters_record.py`'s, by
     its role (the phase rows)."""
     from molbuilder.runs import folder_answer
-    from support.road import CO2, described, group_words, jobset, road_tree
+    from support.road import CO2, described, prep_groups, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     for phase, listed, never in (("relax", "relax_steps", "fc_displacement"),
                                  (FC_PART, "fc_displacement", "relax_steps")):
         folder = bundle / "01_freq" / "run-0" / phase
@@ -148,14 +142,12 @@ def test_compute_ir_and_compute_raman_reach_the_decks(
     written whatever Compute IR says (the run computes a population nobody
     asked for, and its result claims an infrared); the optical phase
     switched by anything but Compute Raman."""
-    from support.road import (CO2, described, group_words, jobset,
-                              road_tree, set_by_the_person)
+    from support.road import (CO2, described, prep_groups, road_tree,
+                              set_by_the_person)
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
     set_by_the_person(bundle, values)
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     names = RunNames("CO2", "01_freq")
     text = read_deck(bundle / "01_freq" / FC_PART / names.name(".fdf"))
     scalars, _ = read_fdf(text)
@@ -186,14 +178,12 @@ def test_the_optical_cutoff_and_resolution_reach_the_deck_in_ev(
     beside another unit's word, its energy 13.6 times off.  On 2.100.2 the
     cutoff's default was 3 Ry (40.8 eV)."""
     from molbuilder.units import energy_ev
-    from support.road import (CO2, described, group_words, jobset,
-                              road_tree, set_by_the_person)
+    from support.road import (CO2, described, prep_groups, road_tree,
+                              set_by_the_person)
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
     set_by_the_person(bundle, values)
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     names = RunNames("CO2", "01_freq")
     text = read_deck(bundle / "01_freq" / "optical" / names.name(".fdf"))
     scalars, _ = read_fdf(text)
@@ -240,14 +230,12 @@ def test_the_raman_step_set_reaches_the_force_constant_deck(
     CONTRACT: `engines/vibration.md` § 5.3 (the block, v7), § 5.11, part 9 (the
     two items, prep's count line)."""
     from molbuilder.deck_record import extract_vibration_record
-    from support.road import (CO2, described, group_words, jobset,
-                              road_tree, set_by_the_person)
+    from support.road import (CO2, described, prep_groups, road_tree,
+                              set_by_the_person)
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
     set_by_the_person(bundle, values)
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=("freq",))
     names = RunNames("CO2", "01_freq")
     raman = extract_vibration_record(read_deck(
         bundle / "01_freq" / FC_PART / names.name(".fdf")))["raman"]
@@ -278,7 +266,7 @@ def test_a_raman_step_with_raman_off_is_said_where_someone_stated_it(
     from molbuilder.calculation import open as open_calculation
     from molbuilder.engine_table import config_class
     from molbuilder.template import catalogue, one, with_values_set
-    from support.road import CO2, described, group_words, jobset, road_tree
+    from support.road import CO2, described, prep_groups, road_tree
     item = one(catalogue(), "raman_step", engine="siesta")
     value = (item.default if today
              else next(c for c in item.choices if c != item.default))
@@ -288,9 +276,7 @@ def test_a_raman_step_with_raman_off_is_said_where_someone_stated_it(
     calc.template.path.write_text(with_values_set(
         calc.template_text, config_class("siesta"), calculation="vibration",
         values={"raman_step": value}, source=source))
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=("freq",))
     line = [ln for ln in r.output.splitlines() if "raman_step =" in ln]
     assert [("has no effect here" in ln) for ln in line] == \
         ([True] if said else []), r.output
@@ -395,14 +381,12 @@ def test_a_run_keeps_its_own_copy_of_what_its_optical_calls_run_from(
     from pathlib import Path
     from molbuilder.runfiles import MONITOR_BUNDLE, VIBRATION_BUNDLE
     from molbuilder.runs import folder_answer
-    from support.road import (CO2, described, group_words, jobset,
-                              road_tree, set_by_the_person)
+    from support.road import (CO2, described, prep_groups, road_tree,
+                              set_by_the_person)
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
     set_by_the_person(bundle, {"compute_raman": True})
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     names = RunNames("CO2", "01_freq")
     stage, held = (bundle / "01_freq" / "optical",
                    bundle / "01_freq" / "run-0" / "optical")
@@ -433,12 +417,10 @@ def test_the_run_scripts_finish_check_starts_the_bundle_isolated(
     import os
     import subprocess
     import sys
-    from support.road import CO2, described, group_words, jobset, road_tree
+    from support.road import CO2, described, prep_groups, road_tree
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     script = (bundle / "01_freq" / FC_PART
               / RunNames("CO2", "01_freq").run_script)
     text = script.read_text()
@@ -473,8 +455,8 @@ def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
     taking that call over plans again from it."""
     import os
     import subprocess
-    from support.road import (CO2, described, group_words, jobset,
-                              road_tree, set_by_the_person)
+    from support.road import (CO2, described, prep_groups, road_tree,
+                              set_by_the_person)
     bundle = described(road_tree(tmp_path, monkeypatch, CO2), name="CO2",
                        calculation="vibration")
     set_by_the_person(bundle, {"compute_raman": True})
@@ -484,9 +466,7 @@ def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
     request["notify"] = {"on_scf_converged": False, "every_hours": None,
                          "channels": ["lab"], "report": ["elapsed_s"]}
     write_request(bundle, request)
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     names = RunNames("CO2", "01_freq")
     scripts = [p for p in (bundle / "01_freq").glob(f"*/{names.run_script}")
                if "run-" not in p.parent.name]

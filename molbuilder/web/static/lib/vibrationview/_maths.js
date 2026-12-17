@@ -35,8 +35,8 @@
  */
 const FPS_MIN = 5;
 const FPS_MAX = 120;
-export const FRAMES_PER_CYCLE_MIN = 15;
-export const FRAMES_PER_CYCLE_MAX = 1200;   // 120 fps × 10 s: bounds an export
+const FRAMES_PER_CYCLE_MIN = 15;
+const FRAMES_PER_CYCLE_MAX = 1200;   // 120 fps × 10 s: bounds an export
 
 
 function clamp(v, lo, hi) {

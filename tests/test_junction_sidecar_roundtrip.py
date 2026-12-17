@@ -165,8 +165,6 @@ def test_every_label_survives_the_round_trip_including_the_reserved_one(
     payload = molstruct.load(molstruct.sidecar_path_for(target))
     assert held_atoms_in(payload, for_spectrum=False) == sorted(
         junction.regions["frozen_atoms"])
-    assert "frozen_atoms" not in payload, (
-        "a second top-level store came back -- v7 keeps it in `regions`")
 
 
 def test_the_cell_and_its_axis_kinds_survive(tmp_path, junction):

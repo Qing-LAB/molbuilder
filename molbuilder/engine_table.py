@@ -26,7 +26,7 @@ functions that ask them, are the package's alone; beside a job, in a bundle
 from __future__ import annotations
 
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, Optional, Tuple
@@ -54,7 +54,7 @@ COMPUTES_IN = ("cell", "free space")
 _KEYS = ("words", "identity_field", "config", "validator",
          "same_calculation", "seam", "computes_in", "one_process",
          "benchmark", "presets", "environment", "scf_columns",
-         "form_prefix")
+         "form_prefix", "viewer_words")
 #: ... and those it states where it has one.
 _OPTIONAL = ("method", "gpu_environment", "programs", "longest_label",
              "keyword_reader")
@@ -63,6 +63,22 @@ _OPTIONAL = ("method", "gpu_environment", "programs", "longest_label",
 class EngineTableError(ValueError):
     """The engine table does not say what an engine must, or an engine named
     that it does not hold -- said with the engine and the key."""
+
+
+@dataclass(frozen=True)
+class ViewerWords:
+    """What the trajectory viewer says of a run of an engine
+    (`web/trajectory.md` § 4), as its table states it."""
+    #: The SCF line's heading -- *SIESTA DFT SCF progress*.
+    scf_title: str
+    #: The word its steps are counted by -- *CG/MD step*.
+    step: str
+    #: What the panel says while the run has written no energy yet.
+    initializing: str
+
+
+#: The words a ``viewer_words`` table states, each required: the record's.
+_VIEWER_WORDS = tuple(f.name for f in fields(ViewerWords))
 
 
 @dataclass(frozen=True)
@@ -129,6 +145,9 @@ class Engine:
     #: page's forms never collide (`web/form-schema.md` § 1.1, `id`); every engine
     #: the table holds has a form.
     form_prefix: str = ""
+    #: WHAT THE TRAJECTORY VIEWER SAYS OF A RUN OF IT -- served with the file
+    #: (`/api/watch/load`), so the page branches on no engine's name.
+    viewer_words: Optional[ViewerWords] = None
 
     @property
     def program(self) -> Optional[str]:
@@ -198,6 +217,13 @@ def _engine(name: str, body: object) -> Engine:
         raise EngineTableError(
             f"{where}: benchmark = true needs a keyword_reader -- a trial's "
             f"cold start is read from its deck's restart keywords")
+    said_words = body["viewer_words"]
+    if not (isinstance(said_words, dict)
+            and set(said_words) == set(_VIEWER_WORDS)
+            and all(isinstance(v, str) and v for v in said_words.values())):
+        raise EngineTableError(
+            f"{where}: viewer_words is a table of {', '.join(_VIEWER_WORDS)}, "
+            f"each in words")
     programs = body.get("programs", {})
     if not (isinstance(programs, dict) and all(
             isinstance(k, str) and isinstance(v, str) and v
@@ -228,7 +254,8 @@ def _engine(name: str, body: object) -> Engine:
                   longest_label=longest,
                   keyword_reader=body.get("keyword_reader"),
                   scf_columns=str(body["scf_columns"]),
-                  form_prefix=str(body["form_prefix"]))
+                  form_prefix=str(body["form_prefix"]),
+                  viewer_words=ViewerWords(**said_words))
 
 
 @lru_cache(maxsize=1)
@@ -350,7 +377,7 @@ def stage_presets(name: str) -> dict:
 
 
 __all__ = ["TABLE_FILE", "COMPUTES_IN", "EngineTableError", "Engine",
-           "engines", "engine", "engine_words", "config_class", "relabelled",
+           "ViewerWords", "engines", "engine", "engine_words", "config_class", "relabelled",
            "engine_of_config",
            "keywords", "read_deck", "scf_columns", "stage_presets"]
 

@@ -2,8 +2,11 @@
 
 What stays here is the picker's own logic on what a presenter answers: how
 entries are bucketed into headings and the headings ordered, and an entry's
-label.  The presenters are stand-ins that answer a heading; the entries are
-names and times no line here reads inside.
+label.  The presenters are the page's own -- the registry and the result
+presenters `results.html` loads, each claiming a file by the server's
+answer about it (`presenters.md` § 2: its ``parser``, its ``role``, the
+folder's engine words and noun); the entries are listed files as the picker
+builds them, names and times no line here reads inside.
 
 What the picker makes of a real run folder's listing -- the files it lists,
 newest first, the path whole; a run as one entry, its master absorbing its
@@ -12,118 +15,99 @@ in the pass: `test_the_viewers_follow_a_real_run_e2e.py`.
 """
 from __future__ import annotations
 
-from pathlib import Path
+import json
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
 
-ROOT   = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/lib/results/file-picker.js"
+MODULE = LIB / "results" / "file-picker.js"
 # Loaded before the picker, as `results.html` loads it: the one "ago".
-TIME_AGO = ROOT / "molbuilder/web/static/lib/time-ago.js"
+TIME_AGO = LIB / "time-ago.js"
+# THE PAGE'S PRESENTERS, in `results.html`'s order: the registry, the
+# factory two of them are built by, and the result presenters a plain
+# script carries (the bench sweep, the displacement sweep, the trajectory).
+PRESENTERS = [LIB / "inspectors" / "registry.js",
+              LIB / "inspectors" / "_partial_inspector_factory.js",
+              LIB / "inspectors" / "bench-summary.js",
+              LIB / "inspectors" / "fc-sweep.js",
+              LIB / "inspectors" / "trajectory.js"]
 
 
 def _run(snippet: str) -> object:
     """``snippet`` against the picker as `results.html` loads it -- the one
-    "ago" first (`_node_esm.run_node`)."""
+    "ago" first (`support.node_esm.run_node`)."""
     return run_node([TIME_AGO, MODULE], snippet)
 
 
+def _grouped(entries) -> list:
+    """``entries`` -- listed files, each its name, path, time and the
+    server's reading of it -- bucketed by the picker over the page's own
+    registry (`pickResult`): ``[{label, names}]`` in the menu's order."""
+    return run_node([TIME_AGO, *PRESENTERS, MODULE], f"""
+        const reg = window.molbuilder.inspectors;
+        const groups = window.molbuilder.resultsFilePicker.groupResultFiles(
+            {json.dumps(entries)}, reg.pickResult);
+        console.log(JSON.stringify(groups.map((g) => ({{
+            label: g.label, names: g.entries.map((e) => e.name) }}))));
+    """)
+
+
+def _siesta_out(name, mtime):
+    """A SIESTA relaxation's output, as the folder answer reads it."""
+    return {"path": f"/p/{name}", "name": name, "mtime": mtime,
+            "role": ".out", "parser": "siesta", "engine": "siesta",
+            "engine_words": "SIESTA", "noun": "optimization"}
+
+
+def _job_set(mtime):
+    """A sweep's ``job-set.json``, as the folder answer reads it."""
+    return {"path": "/p/bench/job-set.json", "name": "job-set.json",
+            "mtime": mtime, "role": None, "parser": "job-set-sweep"}
+
+
 class TestGroupResultFiles:
-    """Pre-filtered ``filterToResultFiles`` output, bucketed by
-    inspector ``resultCategory(path)`` into ``[{label, entries}]``.
-    Group order = newest entry's mtime descending (so the group
-    holding the user's most-recent run floats to top).  Entries
-    inside each group preserve input order (caller feeds newest-
+    """Listed files bucketed by their presenter's ``resultCategory`` into
+    ``[{label, entries}]``.  Group order = newest entry's mtime descending
+    (so the group holding the user's most-recent run floats to top).
+    Entries inside each group preserve input order (caller feeds newest-
     first, so no per-group resort needed)."""
 
     def test_buckets_by_category(self):
-        """Each entry's category comes from ``pickResult(path).resultCategory``."""
-        out = _run(
-            "const entries = [\n"
-            "  {path: '/p/a.out',         name: 'a.out',         mtime: 300},\n"
-            "  {path: '/p/b.spectra.json', name: 'b.spectra.json', mtime: 200},\n"
-            "  {path: '/p/c.out',         name: 'c.out',         mtime: 100},\n"
-            "];\n"
-            "function pickResult(p) {\n"
-            "  if (p.endsWith('.out'))         return { name: 'trajectory',"
-            "    displayName: 'Traj', resultCategory: (_) => 'SIESTA optimization' };\n"
-            "  if (p.endsWith('.spectra.json')) return { name: 'spectra',"
-            "    displayName: 'Spec', resultCategory: (_) => 'PySCF spectrum' };\n"
-            "  return null;\n"
-            "}\n"
-            "const groups = window.molbuilder.resultsFilePicker.groupResultFiles("
-            "  entries, pickResult);\n"
-            "console.log(JSON.stringify(groups.map(g => ({"
-            "  label: g.label,"
-            "  names: g.entries.map(e => e.name)"
-            "}))));"
-        )
-        assert out == [
+        """Each entry's heading is its presenter's (`pickResult`), from the
+        server's answer about it: a SIESTA run's output under the engine's
+        words and the calculation's noun, a sweep under the bench's."""
+        assert _grouped([_siesta_out("a.out", 300), _job_set(200),
+                         _siesta_out("c.out", 100)]) == [
             {"label": "SIESTA optimization", "names": ["a.out", "c.out"]},
-            {"label": "PySCF spectrum",      "names": ["b.spectra.json"]},
+            {"label": "Benchmark sweeps", "names": ["job-set.json"]},
         ]
 
     def test_groups_sorted_by_newest_entry(self):
         """Group with the newest file overall comes first regardless
         of insertion order in the input list."""
-        out = _run(
-            "const entries = [\n"
-            "  {path: '/p/old.spectra.json', name: 'old.json', mtime: 100},\n"
-            "  {path: '/p/new.out',          name: 'new.out',  mtime: 999},\n"
-            "];\n"
-            "function pickResult(p) {\n"
-            "  if (p.endsWith('.out'))         return { name: 't',"
-            "    displayName: 't', resultCategory: (_) => 'SIESTA optimization' };\n"
-            "  if (p.endsWith('.spectra.json')) return { name: 's',"
-            "    displayName: 's', resultCategory: (_) => 'PySCF spectrum' };\n"
-            "  return null;\n"
-            "}\n"
-            "const groups = window.molbuilder.resultsFilePicker.groupResultFiles("
-            "  entries, pickResult);\n"
-            "console.log(JSON.stringify(groups.map(g => g.label)));"
-        )
-        # SIESTA group's newest (999) > PySCF group's newest (100), so
-        # SIESTA group first.
-        assert out == ["SIESTA optimization", "PySCF spectrum"]
+        out = _grouped([_job_set(100), _siesta_out("new.out", 999)])
+        assert [g["label"] for g in out] == ["SIESTA optimization",
+                                             "Benchmark sweeps"]
 
     def test_falls_back_to_display_name(self):
-        """An inspector without ``resultCategory`` uses ``displayName``."""
-        out = _run(
-            "const entries = [{path: '/p/x.foo', name: 'x.foo', mtime: 100}];\n"
-            "function pickResult(_) { return {"
-            "  name: 'i', displayName: 'Fallback label' /* no resultCategory */"
-            "}; }\n"
-            "const groups = window.molbuilder.resultsFilePicker.groupResultFiles("
-            "  entries, pickResult);\n"
-            "console.log(JSON.stringify(groups.map(g => g.label)));"
-        )
+        """A presenter without ``resultCategory`` is headed by its
+        ``displayName`` (`presenters.md` § 2: it defaults so).  A STAND-IN,
+        registered through the registry's own `register`: every presenter
+        the page ships names its heading, so none of them reaches the
+        default."""
+        out = run_node([TIME_AGO, PRESENTERS[0], MODULE], """
+            const reg = window.molbuilder.inspectors;
+            reg.register({ name: "i", displayName: "Fallback label",
+                           isResult: true, match: () => true,
+                           mount: () => ({ dispose() {} }) });
+            const groups = window.molbuilder.resultsFilePicker.groupResultFiles(
+                [{path: "/p/x.foo", name: "x.foo", mtime: 100}], reg.pickResult);
+            console.log(JSON.stringify(groups.map((g) => g.label)));
+        """)
         assert out == ["Fallback label"]
 
-    def test_isolates_throwing_resultCategory(self):
-        """An inspector whose resultCategory throws still gets bucketed
-        (via its displayName) -- a buggy inspector must not lose its
-        files from the dropdown."""
-        out = _run(
-            "const entries = [{path: '/p/x.foo', name: 'x.foo', mtime: 100}];\n"
-            "function pickResult(_) { return {"
-            "  name: 'i', displayName: 'Fallback',"
-            "  resultCategory: () => { throw new Error('boom'); }"
-            "}; }\n"
-            "const groups = window.molbuilder.resultsFilePicker.groupResultFiles("
-            "  entries, pickResult);\n"
-            "console.log(JSON.stringify(groups.map(g => g.label)));"
-        )
-        assert out == ["Fallback"]
-
     def test_empty_input_returns_empty(self):
-        out = _run(
-            "function pickResult(_) { return { name: 'i', displayName: 'd' }; }\n"
-            "const r = window.molbuilder.resultsFilePicker.groupResultFiles("
-            "  [], pickResult);\n"
-            "console.log(JSON.stringify(r));"
-        )
-        assert out == []
+        assert _grouped([]) == []
 
 
 class TestLabelForResult:

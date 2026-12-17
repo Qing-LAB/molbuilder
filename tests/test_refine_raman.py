@@ -46,12 +46,10 @@ def test_a_refine_raman_stage_is_prepared_to_take_the_first_stages_force_constan
     displacement sweep's stage -- its force constants computed again, every
     hour of them."""
     from molbuilder.calculation import open as open_calculation
-    from support.road import group_words, jobset
+    from support.road import prep_groups
     bundle = _co2_with(tmp_path, monkeypatch,
                        ("refine", {"raman_refine": True}))
-    r = jobset("prep", "task", *group_words(bundle, "refine"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=("refine",))
     job = open_calculation(bundle).job("refine")
     assert (job.continues_from, job.carried) == ("freq", ["relax", "fc"])
     line = next(ln for ln in r.output.splitlines() if "the run:" in ln)
@@ -76,7 +74,7 @@ def test_a_refinement_launched_again_before_it_planned_plans_again(
     finish alone -- a result that says no optical calculation ran, the run
     read finished."""
     from conftest import write_machine_record
-    from support.road import SHELL_CARRIED, group_words, jobset
+    from support.road import SHELL_CARRIED, jobset, prep_groups
     from molbuilder import calculation as _calc
     from molbuilder.jobset import continuation
     from molbuilder.jobset.submit import plan_launch
@@ -86,9 +84,7 @@ def test_a_refinement_launched_again_before_it_planned_plans_again(
                                    "preamble": "true"})
     bundle = _co2_with(tmp_path, monkeypatch,
                        ("refine", {"raman_refine": True}))
-    r = jobset("prep", "task", *group_words(bundle, "freq", "refine"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=("freq", "refine"))
     launch = ("launch", "task", "--bundle", bundle, "--mode", "direct",
               "--foreground", "--yes")
     jobset(*launch, "--stage", "freq")
@@ -114,13 +110,11 @@ def test_a_later_stage_with_raman_off_takes_no_force_constants_over(
     off plans no optical call, so its switch takes nothing but the
     relaxation over, as a displacement sweep's stage."""
     from molbuilder.calculation import open as open_calculation
-    from support.road import group_words, jobset
+    from support.road import prep_groups
     bundle = _co2_with(tmp_path, monkeypatch,
                        ("refine", {"raman_refine": True,
                                    "compute_raman": False}))
-    r = jobset("prep", "task", *group_words(bundle, "refine"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("refine",))
     assert open_calculation(bundle).job("refine").carried == ["relax"]
 
 

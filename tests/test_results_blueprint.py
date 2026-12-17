@@ -20,6 +20,7 @@ import json
 from pathlib import Path
 
 import pytest
+from support.node_esm import LIB
 
 #: Whatever the inspector reaches for besides the elements it asks its root
 #: for -- the document, the window's listeners, the network -- answered by a
@@ -122,14 +123,13 @@ class TestThePartials:
         error.  The ids are the inspector's own, asked as it mounts; this
         test holds no list of them."""
         from support.pages import ids_of
-        from tests._node_esm import run_node
-        lib = Path(__file__).resolve().parents[1] / "molbuilder/web/static/lib"
+        from support.node_esm import run_node
         partial = set(ids_of(web_client.get("/partials/spectra-inspector")
                              .get_data(as_text=True)))
         page = set(ids_of(web_client.get("/spectrum-calculation")
                           .get_data(as_text=True)))
         asked = run_node(
-            [lib / "inspectors" / "lifecycle.js", lib / "spectra" / "core.js"],
+            [LIB / "inspectors" / "lifecycle.js", LIB / "spectra" / "core.js"],
             """
             const held = new Set(%s);
             const asked = [];

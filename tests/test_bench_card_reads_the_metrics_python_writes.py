@@ -1,46 +1,49 @@
-"""The Bench card and the instrument parser must agree on five key names.
+"""The Bench card draws every figure the instrument parser measures, each in
+its own piece of the usage line, a memory figure in the server's words.
 
-`util_csv_metrics` writes a metrics dict; it crosses to the browser as JSON
-and `bench-summary.js::_usageLine` reads it back.  A key renamed at one end
+`util_csv_metrics` writes a metrics dict; it crosses to the browser as JSON,
+the memory figures beside it in words (`summarize.metrics_words`), and
+`bench-summary.js::_usageLine` reads them back.  A key renamed at one end
 and not the other makes the card simply stop showing it — no error, no
-failing test, just a shorter line that still looks right.
+failing test, just a shorter line that still looks right; a memory figure
+worded by the page would say *GB* of a binary figure.
 
 That is the write-then-read shape this project keeps getting caught by, so
 it gets the same treatment as the rest: the REAL function runs, on the REAL
 keys the REAL parser produces, and the assertion is on what a person sees.
 
-Contract: `docs/web/bench-summary.md`.
+Contract: `docs/web/bench-summary.md` § 3 (*what it used*: each figure, a
+memory figure in `units.size_words`, the one spelling of a size).
 """
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import lifted, run_node
+from support.node_esm import LIB, lifted, run_node
 
 pytestmark = pytest.mark.module
 
-ROOT = Path(__file__).resolve().parents[1]
-CARD = ROOT / "molbuilder/web/static/lib/inspectors/bench-summary.js"
+CARD = LIB / "inspectors" / "bench-summary.js"
 
 
-def _usage_line(metrics: dict) -> str:
-    """The card's usage line for a trial carrying ``metrics``: its two
-    private functions lifted out of the shipped file (`_node_esm.lifted`)
-    and run under node -- a pure formatter, no page around it."""
+def _usage_line(trial: dict) -> str:
+    """The card's usage line for ``trial``: its two private functions
+    lifted out of the shipped file (`support.node_esm.lifted`) and run under node
+    -- a pure formatter, no page around it."""
     def fn(name):
         return lifted(CARD, f"    function {name}(", "\n    function ")
     return run_node([], f"{fn('_num')}\n{fn('_usageLine')}\n"
                     f"console.log(JSON.stringify("
-                    f"_usageLine({{metrics: {json.dumps(metrics)}}})));")
+                    f"_usageLine({json.dumps(trial)})));")
 
 
-def _real_metrics() -> dict:
-    """What the bench's metrics are, from what the MONITOR writes -- the
+def _real_trial() -> dict:
+    """A trial as the bench route sends it: what the MONITOR writes, the
     samples through `util_csv_metrics` and then `utilisation`, the resolver
-    `summarize.parse_point` hands them to.
+    `summarize.parse_point` hands them to -- and the memory figures in words
+    as the route composes them (`summarize.metrics_words`).
 
     Both halves come from the shipped code: `monitor._util_csv_header` and
     `monitor._util_csv_row` compose the file, `util_csv_metrics` reads it:
@@ -49,6 +52,7 @@ def _real_metrics() -> dict:
     Epochs ASCENDING, as the monitor stamps them: the means are
     time-weighted, so a row out of order contributes a negative interval.
     """
+    from molbuilder.jobset.summarize import metrics_words
     from molbuilder.monitor import UtilSample, _util_csv_header, _util_csv_row
     from molbuilder.parse.instruments import utilisation
     from molbuilder.parse.instruments.util_csv import util_csv_metrics
@@ -60,43 +64,31 @@ def _real_metrics() -> dict:
     ]
     csv = "\n".join([_util_csv_header(1)]
                     + [_util_csv_row(s, 1) for s in samples]) + "\n"
-    return utilisation({}, util_csv_metrics(csv))
+    metrics = utilisation({}, util_csv_metrics(csv))
+    return {"metrics": metrics, "metrics_words": metrics_words(metrics)}
 
 
-def test_the_card_renders_every_metric_the_parser_produces():
-    """Each key the parser emits reaches the card, or the card drops it silently."""
-    metrics = _real_metrics()
-    assert metrics, "the parser produced nothing — the fixture is wrong, not the card"
+def test_the_card_draws_each_measured_figure_in_its_own_piece():
+    """Each key the parser emits reaches the card as its own piece of the
+    line, in the contract's words -- the peak and the accelerator's peak in
+    the one spelling of a size (GiB, the figures binary), the shares in
+    whole per cent, the monitored time in seconds -- or the card drops it,
+    or words it a second way, silently."""
+    from molbuilder.units import size_words
+    trial = _real_trial()
+    m = trial["metrics"]
+    assert {"mem_peak_gb", "cpu_mean_pct", "gpu_sm_mean_pct",
+            "gpu_vram_peak_gb", "monitored_elapsed_s"} <= set(m), (
+        f"the parser produced {sorted(m)} -- the fixture is wrong, not the "
+        f"card")
 
-    line = _usage_line(metrics)
+    pieces = _usage_line(trial).split(" · ")
 
-    # The card's own vocabulary for each key it reads.
-    expected_labels = {
-        "mem_peak_gb":         "peak",
-        "cpu_mean_pct":        "cpu",
-        "gpu_sm_mean_pct":     "gpu",
-        "gpu_vram_peak_gb":    "vram",
-        "monitored_elapsed_s": "s",
-    }
-    missing = [k for k in metrics if k in expected_labels
-               and expected_labels[k] not in line]
-    assert not missing, (
-        f"the parser emitted {sorted(metrics)} and the card rendered {line!r}; "
-        f"it reads none of {missing} — the two ends disagree on a key name")
-
-
-def test_the_duration_reaches_the_card_under_its_current_name():
-    """The rename's other end.
-
-    `monitored_elapsed_s` is the duration's name (P-T1: a time field's
-    suffix is its contract, and a duration may not wear a date's name).  The
-    parser and the card are edited in different languages in different files;
-    this is the only thing that fails if one moves without the other.
-    """
-    line = _usage_line({"monitored_elapsed_s": 41.0})
-    assert line == "41 s", f"the duration did not render: {line!r}"
-
-    # The OLD name must now render nothing, or the card is reading both and
-    # the rename left a second door open.
-    assert _usage_line({"wall_s": 41.0}) == "", (
-        "the card still reads `wall_s` — the old spelling survives")
+    gib = 1024 ** 3
+    assert pieces == [
+        f"peak {size_words(m['mem_peak_gb'] * gib)}",
+        f"cpu {m['cpu_mean_pct']:.0f}%",
+        f"gpu {m['gpu_sm_mean_pct']:.0f}%",
+        f"vram {size_words(m['gpu_vram_peak_gb'] * gib)}",
+        f"{m['monitored_elapsed_s']:.0f} s",
+    ], pieces

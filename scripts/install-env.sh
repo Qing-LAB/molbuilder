@@ -817,14 +817,15 @@ EOF
 # ---- host-env package list (chicken-and-egg solver) ----------------------
 #
 # ONE LIST, molbuilder/envs/host-env.txt, which recipes.py reads too
-# (docs/ops/env-framework.md § 8): the host env's packages and the python
-# every env is built on.  Read here because this list creates the host env
-# BEFORE any python exists to read a recipe.  `--python` / MOLBUILDER_PYTHON,
-# parsed above, overrides the file's python line.  The file's own header
-# states its three kinds of line.
+# (docs/ops/env-framework.md § 3.4, § 8): the host env's channels and
+# packages and the python every env is built on.  Read here because this
+# list creates the host env BEFORE any python exists to read a recipe.
+# `--python` / MOLBUILDER_PYTHON, parsed above, overrides the file's python
+# line.  The file's own header states its four kinds of line.
 
 HOST_ENV_FILE="${REPO_ROOT}/molbuilder/envs/host-env.txt"
 HOST_PYTHON=""
+HOST_CHANNELS=()
 HOST_CONDA_PACKAGES=()
 HOST_PIP_PACKAGES=()
 if [[ ! -r "${HOST_ENV_FILE}" ]]; then
@@ -834,11 +835,12 @@ fi
 while read -r _kind _value _reason || [[ -n "${_kind:-}" ]]; do
     case "${_kind:-}" in
         ""|\#*) ;;
-        python) HOST_PYTHON="${_value}" ;;
-        conda)  HOST_CONDA_PACKAGES+=("${_value}") ;;
-        pip)    HOST_PIP_PACKAGES+=("${_value}") ;;
-        *)  echo "[molbuilder] ${HOST_ENV_FILE}: '${_kind}' is not python, conda" \
-                 "or pip" >&2
+        python)  HOST_PYTHON="${_value}" ;;
+        channel) HOST_CHANNELS+=("${_value}") ;;
+        conda)   HOST_CONDA_PACKAGES+=("${_value}") ;;
+        pip)     HOST_PIP_PACKAGES+=("${_value}") ;;
+        *)  echo "[molbuilder] ${HOST_ENV_FILE}: '${_kind}' is not python," \
+                 "channel, conda or pip" >&2
             exit 1 ;;
     esac
 done < "${HOST_ENV_FILE}"
@@ -848,6 +850,30 @@ if [[ -z "${HOST_PYTHON}" ]]; then
 fi
 HOST_CONDA_PACKAGES=("python=${MOLBUILDER_PYTHON:-${HOST_PYTHON}}"
                      ${HOST_CONDA_PACKAGES[@]+"${HOST_CONDA_PACKAGES[@]}"})
+
+# THE CHANNEL RULE'S VALUES -- one file, read here and by
+# `molbuilder/envs/install.py` (`channel_args`), which every engine env's
+# conda command asks (docs/ops/env-framework.md § 3.5).
+CHANNEL_RULE_FILE="${REPO_ROOT}/molbuilder/envs/channels.txt"
+CHANNEL_OVERRIDE=""
+CHANNEL_STOCK=()
+CHANNEL_ALONE=()
+if [[ ! -r "${CHANNEL_RULE_FILE}" ]]; then
+    echo "[molbuilder] cannot read ${CHANNEL_RULE_FILE}, the channel rule's" \
+         "values" >&2
+    exit 1
+fi
+while read -r _kind _rest || [[ -n "${_kind:-}" ]]; do
+    case "${_kind:-}" in
+        ""|\#*) ;;
+        override) CHANNEL_OVERRIDE="${_rest}" ;;
+        stock)    read -r -a CHANNEL_STOCK <<< "${_rest}" ;;
+        alone)    read -r -a CHANNEL_ALONE <<< "${_rest}" ;;
+        *)  echo "[molbuilder] ${CHANNEL_RULE_FILE}: '${_kind}' is not" \
+                 "override, stock or alone" >&2
+            exit 1 ;;
+    esac
+done < "${CHANNEL_RULE_FILE}"
 
 host_env_exists() {
     # Parse ``<mgr> env list`` robustly across conda / mamba (2 header
@@ -878,28 +904,28 @@ resolve_host_env_channels() {
     # create command, which overrode that order silently.
     #
     # THE ONE RULE FOR EVERY ENV (docs/ops/env-framework.md § 3.5): this is
-    # its host-env half, the one Python cannot run yet; `install.channels_for`
+    # its host-env half, the one Python cannot run yet; `install.channel_args`
     # is the rest.  Resolution order (first hit wins):
     #   1. MOLBUILDER_CHANNELS env var (explicit user
     #      override; comma-separated, e.g. "site-mirror,conda-forge").
     #   2. ~/.condarc-configured channels (probed via
-    #      ``<mgr> config --get channels``).  If the user has any
-    #      channel listed, we pass NO ``-c`` flag and let .condarc
-    #      drive the resolve.
-    #   3. Fallback: ``-c conda-forge`` (covers bare-conda installs
-    #      with no .condarc, where the default ``defaults`` channel
-    #      doesn't carry our scientific stack).
+    #      ``<mgr> config --get channels``).  If the user has a channel
+    #      listed other than conda's stock ``defaults``, we pass NO ``-c``
+    #      flag and let .condarc drive the resolve.
+    #   3. Otherwise conda-forge alone, at strict priority (covers a stock
+    #      conda, whose ``defaults`` carries none of our scientific stack --
+    #      channels.txt's `stock` line; the user, 2026-12-16).
     HOST_ENV_CHANNEL_ARGS=()
-    if [[ -n "${MOLBUILDER_CHANNELS:-}" ]]; then
+    if [[ -n "${!CHANNEL_OVERRIDE:-}" ]]; then
         local _chs
-        IFS=',' read -r -a _chs <<< "${MOLBUILDER_CHANNELS}"
+        IFS=',' read -r -a _chs <<< "${!CHANNEL_OVERRIDE}"
         for _ch in "${_chs[@]}"; do
-            # TRIMMED, as `install.channels_for` reads the same variable.
+            # TRIMMED, as `install.channel_args` reads the same variable.
             _ch="${_ch#"${_ch%%[![:space:]]*}"}"
             _ch="${_ch%"${_ch##*[![:space:]]}"}"
             [[ -n "${_ch}" ]] && HOST_ENV_CHANNEL_ARGS+=(-c "${_ch}")
         done
-        echo "[molbuilder] channels from MOLBUILDER_CHANNELS:" \
+        echo "[molbuilder] channels from ${CHANNEL_OVERRIDE}:" \
              "${_chs[*]}" >&2
         return 0
     fi
@@ -909,8 +935,8 @@ resolve_host_env_channels() {
         # Surface the raw probe output so HPC users can verify what
         # ``<mgr> config --get channels`` actually emitted -- mamba's
         # and conda's formats have varied across versions, and a
-        # silently-wrong probe would fall back to ``-c conda-forge``
-        # (the safe default) without telling the user their
+        # silently-wrong probe would read as no configuration -- the host
+        # env's own channels alone -- without telling the user their
         # ``.condarc`` was misread.
         echo "[molbuilder] DEBUG: raw '<${ENV_MGR}> config --get channels' output:" >&2
         if [[ -z "${_raw}" ]]; then
@@ -925,21 +951,34 @@ resolve_host_env_channels() {
     # so ``print $NF`` returned the word "priority" from the trailing
     # comment -- the banner below read "respecting user's .condarc
     # channels: priority priority", which is the one line an HPC user
-    # checks to confirm their site mirror was honoured.  The DECISION was
-    # always right (non-empty -> pass no -c); only the message was junk.
+    # checks to confirm their site mirror was honoured.
     _configured="$(echo "${_raw}" \
                   | awk -F"'" '/--add channels/ {print $2}' \
                   | tr '\n' ' ')"
-    if [[ -n "${_configured// /}" ]]; then
+    # CONDA'S STOCK LIST IS NO CONFIGURATION: listed alone, it carries none
+    # of the stack (channels.txt, `stock`).
+    local _own=() _c _s _is_stock
+    for _c in ${_configured}; do
+        _is_stock=""
+        for _s in ${CHANNEL_STOCK[@]+"${CHANNEL_STOCK[@]}"}; do
+            [[ "${_c}" == "${_s}" ]] && _is_stock=1
+        done
+        [[ -z "${_is_stock}" ]] && _own+=("${_c}")
+    done
+    if [[ ${#_own[@]} -gt 0 ]]; then
         echo "[molbuilder] respecting user's .condarc channels:" \
              "${_configured}" >&2
         # Leave HOST_ENV_CHANNEL_ARGS empty -- let .condarc + the env
         # manager's channel_priority setting handle ordering.
         return 0
     fi
-    echo "[molbuilder] no channels configured in .condarc;" \
-         "falling back to -c conda-forge" >&2
-    HOST_ENV_CHANNEL_ARGS=(-c conda-forge)
+    for _c in ${HOST_CHANNELS[@]+"${HOST_CHANNELS[@]}"}; do
+        HOST_ENV_CHANNEL_ARGS+=(-c "${_c}")
+    done
+    HOST_ENV_CHANNEL_ARGS+=(${CHANNEL_ALONE[@]+"${CHANNEL_ALONE[@]}"})
+    echo "[molbuilder] no channels configured in .condarc beyond conda's" \
+         "stock ones (${CHANNEL_STOCK[*]}); the host env's own alone, at" \
+         "strict priority: ${HOST_CHANNELS[*]}" >&2
 }
 
 _env_python_not_found() {

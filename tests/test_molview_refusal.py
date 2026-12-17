@@ -14,7 +14,7 @@ is the one where the middle case answered ``null`` like the last one, so a
 refused edit and an empty viewer were indistinguishable and the Update button
 went dead with nothing on screen.
 
-THE SERVER IS THE APP'S OWN (`_node_esm.served`, `molview.md` § 13.1): the
+THE SERVER IS THE APP'S OWN (`support.node_esm.served`, `molview.md` § 13.1): the
 structure is a pair on disk, written as the road writes one, opened by
 `/api/build/load`, edited by `/api/modify/*` and its cell changed by
 `/api/structure/periodicity`; each refusal is one the route

@@ -34,10 +34,28 @@ class TestTheRecordHoldsOneSpelling:
         assert r.time == "0-04:00:00"
         assert r.mem == "80G"
 
-    def test_it_survives_a_json_round_trip(self):
-        r = Resources.from_dict(json.loads(json.dumps(
-            Resources(time="4h", mem="80GB").to_dict())))
-        assert r.time == "0-04:00:00" and r.mem == "80G"
+
+@pytest.mark.parametrize("given, field, read", [
+    ({"time": "4h"}, "time", "0-04:00:00"),
+    ({"mem": "80GB"}, "mem", "80G"),
+    ({"notify_channels": ("slack", "lab")}, "notify_channels",
+     ("slack", "lab")),
+    ({"notify_channels": ()}, "notify_channels", ()),
+    ({"notify_channels": None}, "notify_channels", None),
+], ids=["time", "mem", "channels", "no-channels", "channels-unset"])
+def test_a_job_s_resources_come_back_from_its_file_as_written(given, field,
+                                                             read):
+    """A job-set file stores `Resources.to_dict()` as JSON and launch reads
+    it back with `from_dict`: each field comes back as written -- the time
+    and the memory in SLURM's one spelling, the notify channels a tuple
+    again.  THE QUIET FAILURE: `to_dict` is `asdict`, so the channels are a
+    JSON array, read back as a LIST that never equals the tuple it was
+    written from -- the names still reach the wrapper, and only equality
+    lies, far from the cause."""
+    r = Resources(mpi_np=4, **given)
+    back = Resources.from_dict(json.loads(json.dumps(r.to_dict())))
+    assert back == r
+    assert getattr(back, field) == read
 
 
 

@@ -18,7 +18,6 @@ produces the same bytes, whichever door it leaves by.**
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -217,10 +216,10 @@ def test_channels_survive_the_pipeline_through_the_real_translators(
     import json
 
     from molbuilder.structure import Structure
-    from molbuilder.web.app import create_app
+    from support.road import served
     from molbuilder.workingcopy_structure import StructureCodec
 
-    from tests._node_esm import run_node
+    from support.node_esm import LIB, run_node
 
     tree = isolated_projects_root
     struct = Structure.from_dict({
@@ -246,13 +245,12 @@ def test_channels_survive_the_pipeline_through_the_real_translators(
     assert set(side_in["annotations"]) == {"spin_up", "charge"}, (
         "precondition: the sidecar holds the channels")
 
-    client = create_app(config={}).test_client()
+    client = served()
     wire = client.post("/api/build/load",
                        json={"path": str(tree / "wet.xyz")}).get_json()
     assert wire.get("ok"), wire
 
-    jobs = (Path(__file__).resolve().parents[1]
-            / "molbuilder/web/static/lib/molview/model-jobs.js")
+    jobs = LIB / "molview" / "model-jobs.js"
     env = run_node([], (
         "const m = await import(" + json.dumps(jobs.as_uri()) + ");\n"
         "const adopted = m.structureFromServer("

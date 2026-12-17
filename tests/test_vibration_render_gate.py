@@ -16,14 +16,12 @@ import pytest
 def _deck_tree(tmp_path, monkeypatch, **template):
     """The deck `jobset prep` wrote for a PySCF vibration of the road's H2,
     with ``template``'s values set in its template, parsed."""
-    from support.road import (described, group_words, jobset, road_tree,
+    from support.road import (described, prep_groups, road_tree,
                               set_by_the_person, stage_file)
     bundle = described(road_tree(tmp_path, monkeypatch, engine="pyscf"),
                        calculation="vibration", engine="pyscf")
     set_by_the_person(bundle, template)
-    r = jobset("prep", "task", *group_words(bundle, "freq"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("freq",))
     return ast.parse(stage_file(bundle, "freq", ".py").read_text())
 
 

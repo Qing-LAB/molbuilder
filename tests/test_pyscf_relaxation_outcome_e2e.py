@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import numpy as np
 
+from molbuilder.runfiles import PYSCF_CHK, ROLE_SPECTRA
+
 from support.real_runs import makes_a_real_run, on_the_road
-from support.road import group_words, jobset
+from support.road import jobset
 from support.tooling import GPU
 
 #: H2 at 0.95 Å, far from its minimum -- the relaxation's subject.
@@ -49,8 +51,8 @@ def _run(tmp_path_factory, name: str, *, calculation, overrides,
     from molbuilder.structure import Structure
     from molbuilder.task import of as task_of
     from support.road import (described, description_with_overrides,
-                              read_request, save_both, set_by_the_person,
-                              structure_saved)
+                              prep_groups, read_request, save_both,
+                              set_by_the_person, structure_saved)
     struct = Structure(elements=list(molecule[0]),
                        positions=np.array(molecule[1], dtype=float))
     with on_the_road(tmp_path_factory, name, engine="pyscf") as tree:
@@ -69,10 +71,7 @@ def _run(tmp_path_factory, name: str, *, calculation, overrides,
         saved = save_both(bundle, description_with_overrides(
             bundle, {stage: overrides}), request)
         assert saved.status_code == 200, saved.get_json()
-        r = jobset("prep", "task", *group_words(bundle, stage),
-                   "--bundle", bundle,
-                   "--target", "this")
-        assert r.exit_code == 0, r.output
+        prep_groups(bundle, stages=(stage,))
         for flags in ((), *again):
             jobset("launch", "task", "--stage", stage, "--bundle", bundle,
                    "--mode", "direct", "--foreground", "--yes", *flags)
@@ -330,7 +329,7 @@ def test_proceed_keeps_the_geometry_and_the_result_says_so(proceeded):
 
     run, state, said = proceeded
     assert state == "finished", said[-3000:]
-    rx = parse(run.on_label(".spectra.json")).payload["relaxation"]
+    rx = parse(run.on_label(ROLE_SPECTRA)).payload["relaxation"]
     assert "did not meet geomeTRIC's criteria in 1 step;" in (
         rx.get("warning") or ""), rx
     assert rx["converged"] is False, rx
@@ -345,7 +344,7 @@ def test_proceed_keeps_the_geometry_and_the_result_says_so(proceeded):
     # its run are the road's own.
     import os
     from molbuilder.jobset.materialize import written_as_ended
-    chk = run.on_label(".chk")
+    chk = run.on_label(PYSCF_CHK)
     os.utime(chk)
     assert written_as_ended(run.folder, run.label, [chk.name]) == {}
 
@@ -427,7 +426,7 @@ def test_a_structure_stated_relaxed_is_measured_not_relaxed(stated_relaxed):
 
     run, state, said = stated_relaxed
     assert state == "finished", said[-3000:]
-    doc = parse(run.on_label(".spectra.json")).payload
+    doc = parse(run.on_label(ROLE_SPECTRA)).payload
     rx = doc["relaxation"]
     assert (rx["enabled"], rx["n_steps"]) == (False, 0), rx
     assert doc["phase_relaxation"] == PHASE_NOT_REQUESTED, \

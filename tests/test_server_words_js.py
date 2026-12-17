@@ -14,12 +14,10 @@ break the flag of a command a person copies (`prep --cpus-per-task N`).
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-_WORDS = (Path(__file__).resolve().parents[1]
-          / "molbuilder" / "web" / "static" / "lib" / "dom.js")
+_WORDS = LIB / "dom.js"
 
 #: A document with what the renderer builds: elements, text and fragments.
 _PAGE = """

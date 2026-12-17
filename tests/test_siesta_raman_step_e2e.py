@@ -36,8 +36,8 @@ import numpy as np
 import pytest
 
 from support.real_runs import (RealRun, co2_vibration, makes_a_real_run,
-                               on_the_road, stage_status, taken)
-from support.road import group_words, set_by_the_person
+                               on_the_road, prepped, stage_status, taken)
+from support.road import set_by_the_person
 
 #: The two runs' settings beside the road's CO2's: the mesh at which its
 #: stretches are the symmetric pair, Raman for every mode, the optical sum
@@ -55,8 +55,7 @@ def _co2_at_500(tmp_path_factory, name: str, step: dict) -> RealRun:
         run = RealRun(tree=tree, bundle=co2_vibration(
             tree, f"P/spectrum/{name}", ranks=RANKS))
         set_by_the_person(run.bundle, {**AT_500, **step})
-        taken(run, "prep freq", "prep", "task",
-              *group_words(run.bundle, "freq"), "--target", "this")
+        prepped(run, "prep freq", stages=("freq",))
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     status = stage_status(run.bundle, "freq")

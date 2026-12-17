@@ -157,15 +157,28 @@ def test_the_run_record_states_the_forces_the_relaxation_judged(
     from that step's per-atom forces (§ 5b.1); and the stress, SIESTA's six
     numbers.  The silent failure: the held atoms' force read and dropped,
     a run whose held atoms carry the larger force showing the moved one's
-    alone."""
+    alone.  And beside a figure the record words, its words (§ 5d.1a,
+    ``<field>_words``): the run's peak memory, in GiB, in the one spelling
+    of a size (`units.size_words`), the solver's parallel-over-k switch in
+    the catalogue's words (`template.choice_words`)."""
     from molbuilder.parse.contract import relaxation_of
     from molbuilder.runs import folder_answer
+    from molbuilder.template import catalogue, choice_words, one
+    from molbuilder.units import size_words
     _at_the_runs_tree(relaxed, monkeypatch)
     rec = relaxation_of(_out(relaxed), source=_out(relaxed).name)
     assert rec["max_force_ev_ang"] > rec["max_force_free_ev_ang"], (
         "the held carbon carries no larger force: the held part goes "
         "unasked", rec)
-    verdict = folder_answer(_run(relaxed))["record"]["verdict"]
+    record = folder_answer(_run(relaxed))["record"]
+    memory, solver = (record["computation"]["memory"],
+                      record["computation"]["solver"])
+    assert memory.get("mem_peak_gb_words") == size_words(
+        memory["mem_peak_gb"] * 1024 ** 3), memory
+    switch = one(catalogue(), "parallel_over_k", engine="siesta")
+    assert solver.get("parallel_over_k_words") == choice_words(
+        switch, solver["parallel_over_k"]), solver
+    verdict = record["verdict"]
     assert verdict["max_force_free_ev_ang"] == pytest.approx(
         rec["max_force_free_ev_ang"]), verdict
     assert verdict["max_force_held_ev_ang"] == pytest.approx(
@@ -628,11 +641,9 @@ def _at_the_runs_tree(calc, monkeypatch) -> None:
 def _ask(row, calc, client, tmp_path, monkeypatch) -> _Answer:
     """THE ONE RUNNER: the row's door asked of ``calc``, as a person asks it
     -- the run door, the CLI, a route, the citation."""
-    from click.testing import CliRunner
-
-    from molbuilder import cli
     from molbuilder.structure import Structure
     from molbuilder.workingcopy_structure import StructureCodec
+    from support.road import molbuilder
     run, door = _run(calc), row["door"]
     named = (run / row["file"] if "file" in row
              else _out(calc) if door == "watch_parse" else run)
@@ -654,7 +665,7 @@ def _ask(row, calc, client, tmp_path, monkeypatch) -> _Answer:
                  + (["--from-run"] if row.get("from_run") else []),
                  "watch_parse": ["watch", "parse", named,
                                  "--frames-only"]}[door]
-        said = CliRunner().invoke(cli.cli, [str(w) for w in words])
+        said = molbuilder(*words)
         assert said.exception is None or isinstance(
             said.exception, SystemExit), said.exception
         wrote = out.exists()
@@ -724,7 +735,7 @@ def labelled(tmp_path_factory):
     -- the checked-in H's, a comment of the person's added at its end, so
     its bytes are its own -- in the tree's library beside `H.psml`;
     `coarse` prepared and launched, waited on."""
-    from support.real_runs import QUICK, RealRun, on_the_road, taken
+    from support.real_runs import QUICK, RealRun, on_the_road, prepped, taken
     from support.road import (H2, described, library_of, set_by_the_person,
                               structure_saved)
     with on_the_road(tmp_path_factory, "labelled") as tree:
@@ -742,8 +753,7 @@ def labelled(tmp_path_factory):
             "mesh_cutoff", "basis_size", "pao_energy_shift", "max_scf_iter",
             "relax_steps")})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep coarse", 1)
         taken(run, "launch coarse", "launch", "task", "--stage", "coarse",
               "--mode", "direct", "--foreground", "--yes")
     return run
@@ -795,7 +805,7 @@ def charged_in_a_long_box(tmp_path_factory):
     import subprocess
     import sys
     from molbuilder.runfiles import MAKOV_PAYNE_SCRIPT
-    from support.real_runs import QUICK, RealRun, on_the_road, taken
+    from support.real_runs import QUICK, RealRun, on_the_road, prepped, taken
     from support.road import (WATER, described, set_by_the_person,
                               structure_saved)
     with on_the_road(tmp_path_factory, "charged") as tree:
@@ -810,8 +820,7 @@ def charged_in_a_long_box(tmp_path_factory):
             "mesh_cutoff", "basis_size", "pao_energy_shift", "max_scf_iter",
             "relax_steps")}})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep coarse", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep coarse", 1)
         taken(run, "launch coarse", "launch", "task", "--stage", "coarse",
               "--mode", "direct", "--foreground", "--yes")
     run.said["the correction"] = subprocess.run(

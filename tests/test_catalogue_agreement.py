@@ -1,12 +1,11 @@
-"""The one fact two homes still state agrees — a field's default.
+"""The catalogue and the config classes that carry its items agree.
 
 **The catalogue is the master** (`template.md` § 2.1, § 4.3). A parameter is
-defined there, and a config class carries a name, a type, a default and its
-validators -- nothing else since 2.15.4 (§ 2.1a, the debt paid 2026-10-18):
-every other fact is read through `template.items_of`.
-
-Beside the default: category ORDER, declared TYPE, orphan items, and panel presence.
-
+defined there, and a config class carries a name, a type and its validators
+(§ 2.1a): its default is asked of the catalogue, and every other fact is read
+through `template.items_of`.  What can still disagree: an item no class can
+carry, an item with no panel, and a declared TYPE against the annotation;
+and the tables the catalogue's choices name.
 """
 from __future__ import annotations
 
@@ -30,9 +29,9 @@ def _catalogue():
 
 def _same(a, b) -> bool:
     """Compare two spellings of one fact.  A list and a tuple of the same
-    values are the same fact: TOML gives the catalogue a list where the field
-    metadata is written as a tuple, and that difference is the file format's,
-    not the parameter's."""
+    values are the same fact: TOML gives the catalogue a list where the
+    module's table is a tuple, and that difference is the file format's, not
+    the parameter's."""
     if isinstance(a, (list, tuple)) and isinstance(b, (list, tuple)):
         return tuple(a) == tuple(b)
     return a == b
@@ -121,49 +120,17 @@ def test_the_declared_TYPE_agrees_with_the_annotation(engine, cls):
         "\nOne of them coerces where the other does not.")
 
 
-@pytest.mark.parametrize("engine,cls", ENGINES, ids=lambda x: getattr(x, "__name__", x))
-def test_the_DEFAULT_agrees(engine, cls):
-    """The default has two homes as well: the catalogue's, the one default
-    every road that describes a calculation writes, and the class's, what a
-    template is read with for an item it leaves unset or does not carry
-    (`config_from_template`).  Two homes that disagree give a person a
-    different value by the road that read the calculation.  Measured 2026-09-29, zero disagreements
-    across both engines -- the day M5 step 2 changed six defaults in both
-    places (plan W48 records the facts still unguarded).
-
-    A BLANK IS A DEFAULT TOO: `stated_config` writes every value nobody
-    stated at the catalogue's one default (`template.default_of`), so a
-    catalogue that states none where the class holds one blanks that value
-    on every road that describes a calculation -- `ecp_atoms`, the class's
-    ``[]`` against no catalogue default, until 2.69.43."""
-    cat = _catalogue()
-    bad = []
-    for f in dataclasses.fields(cls):
-        item = cat.get(f.name)
-        if item is None:
-            continue
-        if f.default is not dataclasses.MISSING:
-            mine = f.default
-        elif f.default_factory is not dataclasses.MISSING:
-            mine = f.default_factory()
-        else:
-            continue
-        if not _same(mine, item.default):
-            bad.append(f"{f.name}: class={mine!r} catalogue={item.default!r}")
-    assert not bad, "the default disagrees:\n  " + "\n  ".join(bad)
-
-
 def test_the_probes_node_counts_are_the_rules():
     """`engines/vibration.md` § 6.11, part 4: the probe's node counts have one
     home, `vibration.OFFERED_NODES`, which travels beside the job -- the
     catalogue's `probe_nodes` offers exactly those, its default the rule's
-    (`vibration.DEFAULT_NODES`), as the config class's is.  THE SILENT
+    (`vibration.DEFAULT_NODES`).  THE SILENT
     FAILURE: a form offering a count the frame-set doors do not, or a
     description written at another default than a set's."""
     from molbuilder.vibration import DEFAULT_NODES, OFFERED_NODES
     item = _catalogue()["probe_nodes"]
     assert _same(item.choices, OFFERED_NODES), item.choices
-    assert item.default == DEFAULT_NODES == PySCFConfig().probe_nodes
+    assert item.default == DEFAULT_NODES
 
 
 def test_the_raman_steps_offered_are_the_rules():
@@ -171,11 +138,10 @@ def test_the_raman_steps_offered_are_the_rules():
     one home, `vibration.RAMAN_STEPS`, which the record step plans each optical
     call by beside the job -- the catalogue's `raman_step` offers exactly
     those, its default half of each mode's zero-point amplitude (the user,
-    2026-12-07), as the config class's is.  THE SILENT FAILURE: a rule renamed on one side alone -- the
+    2026-12-07).  THE SILENT FAILURE: a rule renamed on one side alone -- the
     form offers a name the record step refuses, found after the force
     constants' hours of SCF."""
     from molbuilder.vibration import RAMAN_STEP_ZERO_POINT, RAMAN_STEPS
     item = _catalogue()["raman_step"]
     assert _same(item.choices, RAMAN_STEPS), item.choices
-    assert item.default == RAMAN_STEP_ZERO_POINT == \
-        SiestaConfig().raman_step
+    assert item.default == RAMAN_STEP_ZERO_POINT

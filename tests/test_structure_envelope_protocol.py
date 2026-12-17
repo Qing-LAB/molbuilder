@@ -19,27 +19,20 @@ from molbuilder.sidecars import molstruct
 from molbuilder.structure import FROZEN_LABEL, held_atoms_in
 from molbuilder.web.blueprints._shared import struct_from_body
 from molbuilder.workingcopy_structure import StructureCodec
+from support.envelope import envelope
+
+#: The three atoms every body here carries.
+_ELEMENTS = ["C", "O", "H"]
+_POSITIONS = [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0], [0.0, 1.0, 0.0]]
 
 
-def _envelope(**metadata):
-    """An envelope is the structure's own canonical dict -- `Structure.to_dict()`'s
-    shape -- so these tests build it the way the codec does, not a shape invented
-    beside it: the held label in `regions` with every other label.
-    """
-    columns = {k: metadata.pop(k) for k in
-               ("atom_names", "residue_ids", "residue_names", "chain_ids", "title")
-               if k in metadata}
-    return {"structure": dict({
-        "elements":  ["C", "O", "H"],
-        "positions": [[0.0, 0.0, 0.0], [1.4, 0.0, 0.0], [0.0, 1.0, 0.0]],
-        "metadata":  metadata,
-    }, **columns)}
-
-
-@pytest.fixture
-def client():
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client()
+def _envelope(**fields):
+    """A body carrying carbon, oxygen and hydrogen with ``fields`` -- its
+    labels, cell, offset, identity columns -- built by the one door a test
+    builds one by (`support.envelope`): the structure's own canonical dict,
+    `Structure.to_dict()`'s shape, the held label in `regions` with every
+    other label."""
+    return {"structure": envelope(_ELEMENTS, _POSITIONS, **fields)}
 
 
 # --------------------------------------------------------------------- #
@@ -127,8 +120,12 @@ def test_an_identity_column_is_honoured_only_at_full_length():
     three atoms and one residue name has a bug worth being told about. The server also does `max(residue_ids)`, where a hole poisons the
     comparison; this project has shipped that once.
     """
+    # A BODY NO STRUCTURE CAN HOLD, typed: one residue name on three atoms.
     with pytest.raises(ValueError):
-        struct_from_body(_envelope(residue_names=["ALA"]))              # 1 of 3
+        struct_from_body({"structure": {"elements": _ELEMENTS,
+                                        "positions": _POSITIONS,
+                                        "metadata": {},
+                                        "residue_names": ["ALA"]}})   # 1 of 3
 
 
 def test_a_subset_envelope_is_accepted_and_its_map_back_is_the_callers():
@@ -152,7 +149,7 @@ def test_a_subset_envelope_is_accepted_and_its_map_back_is_the_callers():
 # --------------------------------------------------------------------- #
 
 
-def test_the_stated_offset_and_the_resolved_corner_ride_apart(client):
+def test_the_stated_offset_and_the_resolved_corner_ride_apart(web_client):
     """The structure crosses once (`web-api.md` § 1): the envelope carries the
     STATED `engine_offset` and the cell as sent, and `resolved_box` beside it
     carries `box_corner`, the corner the server RESOLVED from them (plan
@@ -161,7 +158,7 @@ def test_the_stated_offset_and_the_resolved_corner_ride_apart(client):
     Automatic would come back pinned to the rule's corner
     (`structure-periodicity.md` § 6.0).
     """
-    answer = client.post("/api/build/load", json=_envelope(
+    answer = web_client.post("/api/build/load", json=_envelope(
         cell=[[8.0, 0, 0], [0, 8.0, 0], [0, 0, 8.0]],
         engine_offset=[1.0, 1.0, 1.0])).get_json()
     assert answer["ok"] is True, answer
@@ -175,7 +172,7 @@ def test_the_stated_offset_and_the_resolved_corner_ride_apart(client):
         "the resolved corner rode the envelope, where it reads as an assigned origin")
 
 
-def test_a_document_in_a_REQUEST_is_ignored(client):
+def test_a_document_in_a_REQUEST_is_ignored(web_client):
     """"A request that does contain a `document` is a request from something
     that wrote a file it should not have; the reader ignores it"
     (`web-api.md` § 1)."""
@@ -190,7 +187,7 @@ def test_a_document_in_a_REQUEST_is_ignored(client):
 #  The export door, born in the envelope                                #
 # --------------------------------------------------------------------- #
 
-def test_export_returns_what_a_save_would_write(client, tmp_path):
+def test_export_returns_what_a_save_would_write(web_client, tmp_path):
     """Save-to-project and download differ only in destination — a promise about
     BYTES, which holds because both come from `StructureCodec.pair`.
 
@@ -203,7 +200,7 @@ def test_export_returns_what_a_save_would_write(client, tmp_path):
     body = _envelope(regions={"L-electrode": [0], FROZEN_LABEL: [1]},
                      cell=[[8.0, 0, 0], [0, 8.0, 0], [0, 0, 8.0]])
     body["name"] = "same"
-    answer = client.post("/api/structure/export", json=body).get_json()
+    answer = web_client.post("/api/structure/export", json=body).get_json()
     assert answer["ok"] is True
 
     struct = struct_from_body(body)
@@ -235,16 +232,13 @@ def test_export_returns_what_a_save_would_write(client, tmp_path):
     saved = molstruct.load(molstruct.sidecar_path_for(target))
     assert held_atoms_in(handed_sidecar, for_spectrum=False) == [1]
     assert held_atoms_in(saved, for_spectrum=False) == [1]
-    assert "frozen_atoms" not in handed_sidecar, (
-        "a second key for a fact the label store already holds"
-    )
 
 
-def test_export_hands_over_the_pair_a_save_writes(client):
+def test_export_hands_over_the_pair_a_save_writes(web_client):
     """Every pair has its sidecar, a plain structure's too -- it carries the
     pin (`structure-molstruct.md` § 3) -- so the export hands over exactly
     the two files a save writes."""
-    answer = client.post("/api/structure/export", json=_envelope()).get_json()
+    answer = web_client.post("/api/structure/export", json=_envelope()).get_json()
     assert answer["ok"] is True
     assert [f["name"] for f in answer["files"]] == [
         "structure.xyz", "structure.molstruct.json"], (
@@ -252,7 +246,7 @@ def test_export_hands_over_the_pair_a_save_writes(client):
         f"for: {answer['files']}")
 
 
-def test_export_names_the_files_so_no_caller_has_to(client):
+def test_export_names_the_files_so_no_caller_has_to(web_client):
     """The caller supplies a STEM and the server supplies the rest, because the
     extension follows the format and the format follows the frame count
     (molview.md § 11.7). A path-shaped or missing stem is flattened rather than
@@ -260,8 +254,8 @@ def test_export_names_the_files_so_no_caller_has_to(client):
     frames = [[[0.0, 0, 0], [1.4, 0, 0], [0, 1.0, 0]],
               [[0.1, 0, 0], [1.5, 0, 0], [0, 1.1, 0]]]
 
-    one = client.post("/api/structure/export",
-                      json=dict(_envelope(), name="wire")).get_json()
+    one = web_client.post("/api/structure/export",
+                          json=dict(_envelope(), name="wire")).get_json()
     assert [f["name"] for f in one["files"]] == ["wire.xyz",
                                                  "wire.molstruct.json"]
 
@@ -271,8 +265,8 @@ def test_export_names_the_files_so_no_caller_has_to(client):
     env["structure"] = {k: v for k, v in env["structure"].items()
                         if k != "positions"}
     env["structure"]["frames"] = frames
-    many = client.post("/api/structure/export",
-                       json=dict(env, name="wire")).get_json()
+    many = web_client.post("/api/structure/export",
+                           json=dict(env, name="wire")).get_json()
     assert [f["name"] for f in many["files"]] == ["wire.xyz",
                                                   "wire.molstruct.json"], (
         "a range must be named under the extension that reads it back -- "
@@ -280,17 +274,17 @@ def test_export_names_the_files_so_no_caller_has_to(client):
     assert many["frames"] == 2
 
     for hostile in ("../../etc/passwd", "", "  ", ".."):
-        answer = client.post("/api/structure/export",
-                             json=dict(_envelope(), name=hostile)).get_json()
+        answer = web_client.post("/api/structure/export",
+                                 json=dict(_envelope(), name=hostile)).get_json()
         assert "/" not in answer["files"][0]["name"], answer["files"]
         assert answer["files"][0]["name"] in ("passwd.xyz", "structure.xyz"), (
             f"{hostile!r} produced {answer['files'][0]['name']!r}")
 
 
-def test_export_is_born_in_the_envelope_and_takes_nothing_else(client):
+def test_export_is_born_in_the_envelope_and_takes_nothing_else(web_client):
     """The door takes the envelope alone, never a `{xyz, sidecar}` blob."""
-    legacy = client.post("/api/structure/export",
-                         json={"blob": {"xyz": "1\n\nC 0 0 0\n", "sidecar": {}}})
+    legacy = web_client.post("/api/structure/export",
+                             json={"blob": {"xyz": "1\n\nC 0 0 0\n", "sidecar": {}}})
     assert legacy.status_code == 400
     assert legacy.get_json()["ok"] is False
 
@@ -299,7 +293,7 @@ def test_export_is_born_in_the_envelope_and_takes_nothing_else(client):
 #  A geometry edit keeps what it was given                              #
 # --------------------------------------------------------------------- #
 
-def test_an_edit_returns_the_structure_it_was_sent_labels_and_cell_included(client):
+def test_an_edit_returns_the_structure_it_was_sent_labels_and_cell_included(web_client):
     """The defect this closes, at the door where it bit.
 
     `applyOp` shipped `regions` and `periodicity` at the TOP level of the
@@ -323,7 +317,7 @@ def test_an_edit_returns_the_structure_it_was_sent_labels_and_cell_included(clie
         # nothing: translate answered 200 and moved the structure by (0, 0, 0).
         "dx": 1.0, "dy": 0.0, "dz": 0.0,
     }
-    answer = client.post("/api/modify/translate", json=body).get_json()
+    answer = web_client.post("/api/modify/translate", json=body).get_json()
 
     assert answer["ok"] is True, answer
     # Read through the ENVELOPE -- the canonical place these live (§ 1).
@@ -336,7 +330,7 @@ def test_an_edit_returns_the_structure_it_was_sent_labels_and_cell_included(clie
     assert answer["structure"]["positions"][0][0] == 1.0
 
 
-def test_a_structure_key_the_envelope_does_not_define_is_refused(client):
+def test_a_structure_key_the_envelope_does_not_define_is_refused(web_client):
     """Membership at the gate. A key outside the envelope is a fact the sender
     believes it transmitted; accepting the request and ignoring it is how the
     bug above stayed quiet. The error names the keys and where they belong."""
@@ -348,19 +342,19 @@ def test_a_structure_key_the_envelope_does_not_define_is_refused(client):
         },
         "dx": 1.0, "dy": 0.0, "dz": 0.0,
     }
-    answer = client.post("/api/modify/translate", json=body)
+    answer = web_client.post("/api/modify/translate", json=body)
 
     assert answer.status_code == 400
     assert "regions" in answer.get_json()["error"]
     assert "metadata" in answer.get_json()["error"]
 
 
-def test_the_envelope_defines_exactly_these_members(client):
+def test_the_envelope_defines_exactly_these_members(web_client):
     """Pinned by membership, both directions: what a response emits is what a
     request may carry (plus the caller's own `source_index`, and `document`
     which travels outbound only)."""
-    answer = client.post("/api/build/load",
-                         json={"text": "2\n\nC 0 0 0\nO 1 0 0\n",
+    answer = web_client.post("/api/build/load",
+                             json={"text": "2\n\nC 0 0 0\nO 1 0 0\n",
                                "filename": "x.xyz"}).get_json()
 
     assert set(answer["structure"]) == {
@@ -402,7 +396,7 @@ COUNT_PRESERVING = [
 
 
 @pytest.mark.parametrize("op,args", COUNT_PRESERVING, ids=[o for o, _ in COUNT_PRESERVING])
-def test_an_op_that_keeps_the_atom_count_returns_every_label_unchanged(client, op, args):
+def test_an_op_that_keeps_the_atom_count_returns_every_label_unchanged(web_client, op, args):
     """"applyOp should not lose labels, and the atom index order is invariable."
 
     An operation that does not add or remove atoms MOVES them. The atom at index
@@ -411,7 +405,7 @@ def test_an_op_that_keeps_the_atom_count_returns_every_label_unchanged(client, o
     about a rotation can change which atom is frozen.
     """
     before = _labelled_body(**args)["structure"]["metadata"]["regions"]
-    answer = client.post(f"/api/modify/{op}", json=_labelled_body(**args)).get_json()
+    answer = web_client.post(f"/api/modify/{op}", json=_labelled_body(**args)).get_json()
 
     assert answer["ok"] is True, answer
     after = answer["structure"]["metadata"]["regions"]
@@ -421,12 +415,12 @@ def test_an_op_that_keeps_the_atom_count_returns_every_label_unchanged(client, o
     )
 
 
-def test_moving_part_of_a_structure_is_an_argument_not_a_smaller_request(client):
+def test_moving_part_of_a_structure_is_an_argument_not_a_smaller_request(web_client):
     """§ 11.7: one path out — the whole structure goes, the whole structure comes
     back. A partial move names its atoms; it does not ship a smaller structure.
     """
     body = _labelled_body(dx=1.0, dy=0.0, dz=0.0, indices=[0, 1])
-    answer = client.post("/api/modify/translate", json=body).get_json()
+    answer = web_client.post("/api/modify/translate", json=body).get_json()
 
     assert answer["ok"] is True, answer
     xs = [p[0] for p in answer["structure"]["positions"]]
@@ -439,15 +433,15 @@ def test_moving_part_of_a_structure_is_an_argument_not_a_smaller_request(client)
     )
 
 
-def test_delete_remaps_every_label_to_the_atoms_that_survived(client):
+def test_delete_remaps_every_label_to_the_atoms_that_survived(web_client):
     """A shrink is the one case where the numbers must move, and they must move
     TOGETHER. Deleting atom 1 shifts 2 -> 1 and 3 -> 2: `bridge` and
     `frozen_atoms` follow their atoms, and the deleted atom's membership goes
     with it. A label left un-remapped points at whichever atom took the index —
     for `frozen_atoms` that means the wrong atoms are held still in the next
     calculation."""
-    answer = client.post("/api/modify/delete",
-                         json=_labelled_body(indices=[1])).get_json()
+    answer = web_client.post("/api/modify/delete",
+                             json=_labelled_body(indices=[1])).get_json()
 
     assert answer["ok"] is True, answer
     assert answer["structure"]["elements"] == ["C", "H", "N"]
@@ -458,11 +452,11 @@ def test_delete_remaps_every_label_to_the_atoms_that_survived(client):
     }
 
 
-def test_add_atom_keeps_every_existing_label_and_labels_nothing_new(client):
+def test_add_atom_keeps_every_existing_label_and_labels_nothing_new(web_client):
     """A grow appends: the existing indices are untouched, and the new atom
     carries no label — the server does not guess that an atom attached to a
     frozen anchor should itself be frozen."""
-    answer = client.post("/api/modify/add_atom", json=_labelled_body(
+    answer = web_client.post("/api/modify/add_atom", json=_labelled_body(
         element="H", anchor_index=3, offset=[1.0, 0.0, 0.0])).get_json()
 
     assert answer["ok"] is True, answer

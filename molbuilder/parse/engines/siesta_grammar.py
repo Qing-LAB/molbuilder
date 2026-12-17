@@ -174,6 +174,11 @@ SCF_COLUMNS = (
 
 PHASE_PERIODIC = "periodic"
 PHASE_NEGF = "negf"
+#: EACH PHASE IN WORDS, as every surface names a phase's SCF (`web/results.md`
+#: § 2.5, *One SCF plot*): the periodic start as written, TranSIESTA's loop by
+#: its method's name.  Served with the run beside :data:`SCF_RESIDUALS`
+#: (``scf_phase_words``), so a page names no phase of its own.
+SCF_PHASE_WORDS = {PHASE_PERIODIC: "periodic", PHASE_NEGF: "NEGF"}
 
 
 def rows_of_phase(history, phase: str) -> list:
@@ -1246,6 +1251,8 @@ MAX_FORCE = re.compile(r"^\s*Max\s+(\S+)(\s+constrained)?\s*$",
 STRESS_VOIGT = re.compile(
     r"^\s*Stress tensor Voigt\[x,y,z,yz,xz,xy\]\s*\(kbar\):\s*(.+?)\s*$",
     re.IGNORECASE)
+#: ...its components, named in that order.
+VOIGT = ("xx", "yy", "zz", "yz", "xz", "xy")
 
 
 # ---- TranSIESTA's lines --------------------------------------------------------

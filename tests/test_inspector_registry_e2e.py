@@ -18,18 +18,11 @@ from pathlib import Path
 
 import pytest
 
-from support.sidebar import WAIT_MS
+from support.sidebar import WAIT_MS, result_picked
 
 ROOT = Path(__file__).resolve().parents[1]
 PRESENTERS = tomllib.loads(
     (ROOT / "tests" / "data" / "presenters.toml").read_text())
-
-
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
 
 
 # --------------------------------------------------------------------- #
@@ -132,7 +125,7 @@ def _copied(page, file, where, tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def registry_answers(browser, flask_server, real_runs, tmp_path_factory):
+def registry_answers(browser, app_at, real_runs, tmp_path_factory):
     """Every row of `tests/data/presenters.toml`, asked of the registry on
     the live `/results` page in one visit, once every presenter the rows
     name has registered: ``{table: {row name: answer}}``.
@@ -150,7 +143,7 @@ def registry_answers(browser, flask_server, real_runs, tmp_path_factory):
     800 s)."""
     page = browser.new_page()
     try:
-        page.goto(f"{flask_server}/results")
+        page.goto(f"{app_at}/results")
         named = sorted({r[k] for tbl, k in (("pick", "opens"),
                                              ("result", "lists"))
                         for r in PRESENTERS[tbl] if k in r})
@@ -286,7 +279,7 @@ def _opened(page, path, viewer, drawn=None):
         page.get_by_role("button",
                          name="Reload from the sidebar's folder").click()
     else:
-        page.select_option(_MENU, path)
+        result_picked(page, path)
     page.wait_for_function(
         "(a) => window.__ended.slice(a.n).some(d =>"
         "  d.inspector === a.viewer || d.error || d.unchanged)",
@@ -359,7 +352,7 @@ def _again_and_again(page, base, tree, folder, files, viewer, drawn=None):
 
 
 def test_opening_the_structure_viewer_again_and_again_leaves_what_once_left(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """Opening the structure viewer again and again leaves on the page what
     once left (`presenters.md` § 3, step 2; :func:`_again_and_again`): two
     structures in a folder of the person's own -- a geometry format a
@@ -371,7 +364,7 @@ def test_opening_the_structure_viewer_again_and_again_leaves_what_once_left(
         "3\nwater\nO 0 0 0\nH 0.957 0 0\nH -0.239 0.927 0\n")
     (folder / "co2.xyz").write_text(
         "3\nco2\nC 0 0 0\nO 1.16 0 0\nO -1.16 0 0\n")
-    grew = _again_and_again(page, flask_server, tree, folder,
+    grew = _again_and_again(page, app_at, tree, folder,
                             [folder / "water.xyz", folder / "co2.xyz"],
                             "structure")
     assert not grew, ("opening the structure viewer five rounds left more "
@@ -379,7 +372,7 @@ def test_opening_the_structure_viewer_again_and_again_leaves_what_once_left(
 
 
 def test_opening_the_trajectory_viewer_again_and_again_leaves_what_once_left(
-        page, flask_server, real_h2_layered):
+        page, app_at, real_h2_layered):
     """Opening the trajectory viewer again and again leaves on the page
     what once left (`presenters.md` § 3, step 2; :func:`_again_and_again`):
     the layered H2 relaxation's first `coarse` run, made on the road
@@ -389,7 +382,7 @@ def test_opening_the_trajectory_viewer_again_and_again_leaves_what_once_left(
     from molbuilder.runs import run_of
     folder = real_h2_layered.attempt("coarse")
     run = run_of(folder)
-    grew = _again_and_again(page, flask_server, real_h2_layered.tree, folder,
+    grew = _again_and_again(page, app_at, real_h2_layered.tree, folder,
                             [run.file(ROLE_MOLWATCH), run.stdout],
                             "trajectory")
     assert not grew, ("opening the trajectory viewer five rounds left more "
@@ -397,32 +390,36 @@ def test_opening_the_trajectory_viewer_again_and_again_leaves_what_once_left(
 
 
 def test_opening_the_spectra_viewer_again_and_again_leaves_what_once_left(
-        page, flask_server, real_co2_vibration):
+        page, app_at, real_co2_vibration):
     """Opening the spectra viewer again and again leaves on the page what
     once left (`presenters.md` § 3, step 2; :func:`_again_and_again`): the
     CO2 vibration's run (`support.real_runs.vibration`) -- its one result,
     the spectrum -- opened again by Reload.  The spectrum's mode viewer is
     built once the spectrum is drawn (`spectra/core.js` `_showMode`), and is
-    done when it shows its mode, captioned."""
+    done when it shows its mode: the page's line under the box then says how
+    far the mode moves (`web/spectra.md` § 4.2)."""
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
+    from support.spectra_page import MODE_SHOWN
     folder = real_co2_vibration.attempt("freq")
-    grew = _again_and_again(page, flask_server, real_co2_vibration.tree,
+    grew = _again_and_again(page, app_at, real_co2_vibration.tree,
                             folder, [on_label_at(folder, ROLE_SPECTRA)],
-                            "spectra",
-                            "#mode-viewer .vibview-caption:not([hidden])")
+                            "spectra", MODE_SHOWN)
     assert not grew, ("opening the spectra viewer five rounds left more on "
                       "the page than one:\n  " + "\n  ".join(grew))
 
 
 #: The request the first mode box of a page waits on: its stylesheet,
 #: which the box links and awaits before it makes its drawing window
-#: (`vibrationview/_seal.js` `ensureStylesheet`) -- fetched once a page.
+#: (`vibrationview.md` § 13, *the mount waits for it*) -- fetched once a
+#: page.  The one path inside the sealed package a test names: the mount
+#: has no other await a test can hold, and holding the browser's request
+#: is how an order is held (`process/testing.md` § 5).
 _BOX_SHEET = "**/static/lib/vibrationview/_style.css"
 
 
 def test_a_spectrum_put_away_while_its_mode_box_is_built_leaves_nothing(
-        page, flask_server, real_water_vibration, monkeypatch):
+        page, app_at, real_water_vibration, monkeypatch):
     """A spectrum put away while its mode box is still being built leaves on
     the page what one put away after its box was built left: the box,
     arriving once its panel has gone, is released as it arrives, its drawing
@@ -459,7 +456,7 @@ def test_a_spectrum_put_away_while_its_mode_box_is_built_leaves_nothing(
                           monkeypatch.setenv)
     held = []
     page.route(_BOX_SHEET, lambda route: held.append(route))
-    _bound(page, flask_server, folder)
+    _bound(page, app_at, folder)
     assert page.locator(_MENU).input_value() == spectrum, _listed(page)
     _ended_kept(page)
 
@@ -484,7 +481,7 @@ def test_a_spectrum_put_away_while_its_mode_box_is_built_leaves_nothing(
 
 
 def test_a_viewer_whose_file_cannot_load_says_why_and_lets_go(
-        page, flask_server, real_water_vibration, monkeypatch):
+        page, app_at, real_water_vibration, monkeypatch):
     """A load that fails has ENDED, and says so twice: the viewer's own
     status line carries the reason, and the ready signal goes, carrying it
     -- so the tab's cover and the bar's busy *Parsing…* line lift at once
@@ -513,7 +510,7 @@ def test_a_viewer_whose_file_cannot_load_says_why_and_lets_go(
     files = {"trajectory": run_of(folder).file(ROLE_MOLWATCH),
              "spectra": on_label_at(folder, ROLE_SPECTRA)}
     point_the_one_door_at(gone.tree.parent, monkeypatch.setenv)
-    _bound(page, flask_server, folder)
+    _bound(page, app_at, folder)
     assert {str(f) for f in files.values()} <= set(_listed(page)), (
         files, _listed(page))
     for path in files.values():
@@ -524,7 +521,7 @@ def test_a_viewer_whose_file_cannot_load_says_why_and_lets_go(
     shown = page.locator(_MENU).input_value()
     for name, path in sorted(files.items(), key=lambda f: str(f[1]) == shown):
         n = page.evaluate("() => window.__ended.length")
-        page.select_option(_MENU, str(path))
+        result_picked(page, path)
         page.wait_for_function(
             "(a) => window.__ended.slice(a.n).some(d => d.inspector === a.name)",
             arg={"n": n, "name": name}, timeout=15000)
@@ -543,7 +540,7 @@ def test_a_viewer_whose_file_cannot_load_says_why_and_lets_go(
 
 
 def test_a_load_overtaken_by_a_later_pick_says_nothing_over_it(
-        page, flask_server, real_h2_layered, monkeypatch):
+        page, app_at, real_h2_layered, monkeypatch):
     """A viewer put away before its page part arrives ends silently
     (`web/presenters.md` § 3, step 2: a file opened puts the viewer showing
     the last one away first): its request is cancelled, and a cancelled
@@ -571,7 +568,7 @@ def test_a_load_overtaken_by_a_later_pick_says_nothing_over_it(
     folder = real_h2_layered.attempt("coarse")
     run = run_of(folder)
     point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
-    _bound(page, flask_server, folder)
+    _bound(page, app_at, folder)
     shown = page.locator(_MENU).input_value()
     first, then = sorted((str(run.file(ROLE_MOLWATCH)), str(run.stdout)),
                          key=lambda f: f == shown)
@@ -582,7 +579,7 @@ def test_a_load_overtaken_by_a_later_pick_says_nothing_over_it(
                else held.append(route))
     try:
         with page.expect_request("**/partials/trajectory-inspector"):
-            page.select_option(_MENU, first)
+            result_picked(page, first)
         _opened(page, then, "trajectory", ".molviewer-frames-counter")
         assert page.locator("#inspector-host .error-card").count() == 0
     finally:

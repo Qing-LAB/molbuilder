@@ -41,13 +41,6 @@ from support.sidebar import WAIT_MS, walk_to
 #  Fixtures                                                             #
 # --------------------------------------------------------------------- #
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 @pytest.fixture
 def labelled_xyz(isolated_projects_root):
     """A structure WITH its sidecar — the pair a project file really is.
@@ -204,7 +197,7 @@ def two_files(isolated_projects_root):
 # --------------------------------------------------------------------- #
 
 def test_a_second_load_adds_to_the_first_instead_of_replacing_it(
-        page, flask_server, two_files):
+        page, app_at, two_files):
     """*"the load from project or other generators should by default ADD their
     results into the molview structure instead of clear the existing one ...
     such that we can keep adding content into the same editing session"*
@@ -221,7 +214,7 @@ def test_a_second_load_adds_to_the_first_instead_of_replacing_it(
     into the canvas's (five rows of FRAG, the fragments no longer separable).
     """
     water, pair = two_files
-    errors = _open(page, flask_server)
+    errors = _open(page, app_at)
     _load(page, water)
     _load(page, pair, answer="add")
 
@@ -239,7 +232,7 @@ def test_a_second_load_adds_to_the_first_instead_of_replacing_it(
 
 
 def test_the_status_line_says_a_load_was_added(
-        page, flask_server, two_files):
+        page, app_at, two_files):
     """The line distinguishes the two things a Load can do, because they are
     different: the first put a structure on an empty canvas, the second added
     to one that was not.
@@ -250,7 +243,7 @@ def test_the_status_line_says_a_load_was_added(
     reads as the file having replaced what was open.
     """
     water, pair = two_files
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, water)
     assert "Loaded" in page.locator("#status").inner_text()
 
@@ -259,14 +252,14 @@ def test_the_status_line_says_a_load_was_added(
     assert "Added" in status and "— 2 atoms, 5 in total" in status, status
 
 
-def test_a_file_loaded_is_the_saves_target(page, flask_server, two_files):
+def test_a_file_loaded_is_the_saves_target(page, app_at, two_files):
     """`tabs.md` § 6: the save readout names the file the view was last
     written as -- before any save, the one loaded -- never *Not saved yet*
     over a structure read from a file.  The silent failure (F12's review,
     MB-D3): *Not saved yet* for water.xyz loaded unchanged, and never
     *Unsaved* after an edit."""
     water, _pair = two_files
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, water)
     page.wait_for_function(
         "(want) => (document.getElementById('save-readout') || {})"
@@ -275,7 +268,7 @@ def test_a_file_loaded_is_the_saves_target(page, flask_server, two_files):
 
 
 def test_one_frame_of_a_file_of_several_is_no_files(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`tabs.md` § 6: one frame taken from a file of several is a structure
     no file was ever written as -- the save readout says *Not saved yet*,
     and a save names no file to write it over.  The silent failure (F12's
@@ -294,7 +287,7 @@ def test_one_frame_of_a_file_of_several_is_no_files(
     relax = StructureCodec().write(
         water.with_frames([water.positions + k * step for k in range(3)]),
         isolated_projects_root.resolve() / "relax.xyz")
-    _open(page, flask_server)
+    _open(page, app_at)
     walk_to(page, relax)
     page.wait_for_function(
         "() => !document.getElementById('load-candidate-btn').disabled",
@@ -306,7 +299,7 @@ def test_one_frame_of_a_file_of_several_is_no_files(
         "  .textContent === 'Not saved yet'", timeout=WAIT_MS)
 
 
-def test_a_load_whose_add_fails_says_why(page, flask_server, two_files):
+def test_a_load_whose_add_fails_says_why(page, app_at, two_files):
     """`ui-contract.md` § 12: a failed answer is said, never nothing -- the
     second Load's add meets a lost connection (the browser's own network
     refusing the add's one request: a connection cannot be lost on cue
@@ -315,7 +308,7 @@ def test_a_load_whose_add_fails_says_why(page, flask_server, two_files):
     nothing on screen, the line keeping *Loaded water.xyz*, the error an
     unhandled rejection."""
     water, pair = two_files
-    errors = _open(page, flask_server)
+    errors = _open(page, app_at)
     _load(page, water)
     held = _atom_count_or_zero(page)
     page.route("**/api/modify/append", lambda route: route.abort())
@@ -336,7 +329,7 @@ def test_a_load_whose_add_fails_says_why(page, flask_server, two_files):
 
 
 def test_start_empty_then_load_is_how_you_replace(
-        page, flask_server, two_files):
+        page, app_at, two_files):
     """After *Clear structure*, a Load installs the file without asking, and
     the canvas holds the file alone.
 
@@ -349,7 +342,7 @@ def test_start_empty_then_load_is_how_you_replace(
     ``_load`` with no answer then waits on a count that never changes.
     """
     water, pair = two_files
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, water)
     assert _atom_count(page) == 3
 
@@ -367,11 +360,11 @@ def test_start_empty_then_load_is_how_you_replace(
 
 
 def test_a_second_load_answered_clear_replaces_the_view(
-        page, flask_server, two_files):
+        page, app_at, two_files):
     """The Load button's question answered *Clear current view*: the file
     replaces what was open (user, 2026-10-09; tabs.md § 2)."""
     water, pair = two_files
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, water)
     _load(page, pair, answer="clear")
     assert _atom_count(page) == 2, (
@@ -379,7 +372,7 @@ def test_a_second_load_answered_clear_replaces_the_view(
 
 
 def test_each_append_is_a_point_the_timeline_can_come_back_to(
-        page, flask_server, two_files):
+        page, app_at, two_files):
     """*"all operation should automatically call state save timeline api, such
     that the user always can retract back"* (user, 2026-09-07).
 
@@ -389,7 +382,7 @@ def test_each_append_is_a_point_the_timeline_can_come_back_to(
     load -- with Save state never pressed.
     """
     water, pair = two_files
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, water)
     _load(page, pair, answer="add")
     assert _atom_count(page) == 5
@@ -416,7 +409,7 @@ def _offered(page, select: str) -> list[str]:
 
 
 def test_loading_a_project_file_shows_its_atoms_and_its_labels(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """The atoms are drawn AND the sidecar's label reaches the panel -- and
     both label choosers offer the one list.
 
@@ -428,11 +421,12 @@ def test_loading_a_project_file_shows_its_atoms_and_its_labels(
 
     THE LABEL PALETTE (`web/molview.md` § 6.6, *Where a label can be chosen*;
     2.65.0): *"The offered names first — the kind's labels in its table's
-    order, then MolView's own (`offeredLabels`); then whatever the loaded
-    structure carries that is not already among them; and a name appears
-    once"* -- the kind's arriving with the structure (the answer's
-    ``labels``, `kind_table.labels`), MolView's own *"`interface`,
-    `frozen_atoms` and `frozen_for_spectrum` ... offered after the kind's"*.  The Assign chooser and a
+    order, then MolView's own, then the held labels (`offeredLabels`); then
+    whatever the loaded structure carries that is not already among them; and
+    a name appears once"* -- the kind's and the held ones arriving with the
+    structure (the answer's ``labels``: `kind_table.labels`, then the
+    structure model's held labels), MolView's own `interface` between them.
+    The Assign chooser and a
     `by label` row *"both read the one list"*, and *"until a person picks a
     name, the Assign chooser shows the first one offered"*.
 
@@ -440,15 +434,16 @@ def test_loading_a_project_file_shows_its_atoms_and_its_labels(
     in one neutral colour, the leads typed by hand), the two controls
     disagreeing about what exists, and a default picked for the person.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     assert _atom_count(page) == 3
     assert "SOLVENT" in page.locator(f"{_CARD}").inner_text()
 
     from molbuilder.kind_table import labels
+    from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
     want: list[str] = []
     for name in ([name for name, _about in labels()]
-                 + ["interface", "frozen_atoms", "frozen_for_spectrum",
+                 + ["interface", FROZEN_LABEL, FROZEN_FOR_SPECTRUM_LABEL,
                     "SOLVENT"]):
         if name not in want:
             want.append(name)
@@ -472,20 +467,20 @@ def test_loading_a_project_file_shows_its_atoms_and_its_labels(
     assert _offered(page, by_label) == want, _offered(page, by_label)
 
 
-def test_the_status_line_says_what_landed(page, flask_server, labelled_xyz):
+def test_the_status_line_says_what_landed(page, app_at, labelled_xyz):
     """After a load the page says which file, and how many atoms.
 
     It used to speak only on FAILURE, so a successful load left the template's
     opening words — "No structure loaded." — sitting beside a drawn molecule.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     status = page.locator("#status").inner_text()
     assert "water.xyz" in status and "3" in status, status
 
 
 def test_the_loader_readout_tells_picked_from_loaded(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """Selected (chosen in the sidebar) and Loaded (on the canvas) look
     different.
 
@@ -498,7 +493,7 @@ def test_the_loader_readout_tells_picked_from_loaded(
     edits away and go back to what is on disk (user: *"why do we have this
     guard of not allowing to pick the same file again?"*).
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     walk_to(page, labelled_xyz)
     page.wait_for_function(
         "() => /^Selected:/.test("
@@ -527,7 +522,7 @@ def _cell_row(page, label: str) -> str:
 
 
 def test_the_cell_reads_the_same_on_both_surfaces(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """MolView's Cell page and the tab's Cell editor agree, and "(default)"
     marks a value the structure did not state.
 
@@ -544,7 +539,7 @@ def test_the_cell_reads_the_same_on_both_surfaces(
     defaults for this water too, so the whole readout carrying "(default)"
     somewhere says nothing about the vacuum.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     page.wait_for_selector("#pv-vac-a", state="visible", timeout=WAIT_MS)
@@ -558,7 +553,7 @@ def test_the_cell_reads_the_same_on_both_surfaces(
 
 
 def test_committing_a_vacuum_changes_the_box_and_drops_the_default_mark(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """A cell edit goes through the ONE cell door and the answer is displayed.
 
     ``commitPeriodicityOp`` is the only way the cell changes (§ 6.2): the server
@@ -568,7 +563,7 @@ def test_committing_a_vacuum_changes_the_box_and_drops_the_default_mark(
     the whole derived-vs-explicit contract, visible — and MolView's Vacuum row
     reads the gap that was committed, per axis (molview § 9.3).
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     page.wait_for_selector("#pv-vac-a", state="visible", timeout=WAIT_MS)
@@ -617,7 +612,7 @@ def _clear_selection(page):
 
 
 def test_two_picked_atoms_become_a_lattice_vector_and_commit_nothing(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """§ 7: *Use picked atoms* beside the axis chooser writes `second − first` into
     that row — and STAGES it.
 
@@ -626,7 +621,7 @@ def test_two_picked_atoms_become_a_lattice_vector_and_commit_nothing(
     a gesture that committed would be a second door for the gate to stand in
     front of, and the user would never see what was about to be sent.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -653,7 +648,7 @@ def test_two_picked_atoms_become_a_lattice_vector_and_commit_nothing(
         == mirror_before, "the gesture committed; it must only stage"
 
 
-def test_the_click_order_is_the_axis_direction(page, flask_server, labelled_xyz):
+def test_the_click_order_is_the_axis_direction(page, app_at, labelled_xyz):
     """§ 7: the axis runs from the atom clicked FIRST to the one clicked SECOND,
     so the same pair the other way round negates it.
 
@@ -668,7 +663,7 @@ def test_the_click_order_is_the_axis_direction(page, flask_server, labelled_xyz)
     in it: `pickAtom` routes by whether measuring is on, so the same click that
     would select an atom measures one instead.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -716,7 +711,7 @@ def hexagonal_sheet_xyz(isolated_projects_root):
 
 
 def test_add_lengthens_the_axis_and_the_span_is_said_for_reference(
-        page, flask_server, hexagonal_sheet_xyz):
+        page, app_at, hexagonal_sheet_xyz):
     """`science/junction-cell.md` § 6.1 (the user, 2026-12-05: "the span is
     only displayed as a reference number ... the gap is only applied to the
     axis itself"): Add lengthens the chosen axis by the number typed, its
@@ -727,7 +722,7 @@ def test_add_lengthens_the_axis_and_the_span_is_said_for_reference(
     THE SILENT FAILURE (the person's, 2026-12-05): the reach taken as the
     atoms' shadow on b's direction, which atoms spread along a stretch (7.5 Å
     here), and the gap added to that rather than to b."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, hexagonal_sheet_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -753,13 +748,13 @@ def test_add_lengthens_the_axis_and_the_span_is_said_for_reference(
 
 
 def test_the_length_box_follows_the_matrix_as_it_is_typed(
-        page, flask_server, hexagonal_sheet_xyz):
+        page, app_at, hexagonal_sheet_xyz):
     """`structure-periodicity.md` § 7: the Length box states the chosen
     axis's length as staged -- typed into the nine boxes, taken off two
     picked atoms, or lengthened by Add -- and the axis chooser names every
     axis's.  THE SILENT FAILURE: the box kept an old length after the matrix
     changed, so Set read a number the matrix no longer held."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, hexagonal_sheet_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -776,10 +771,10 @@ def test_the_length_box_follows_the_matrix_as_it_is_typed(
     assert "6.614" in page.locator("#pv-cell-axis").inner_text()
 
 
-def test_setting_a_length_keeps_the_direction(page, flask_server, labelled_xyz):
+def test_setting_a_length_keeps_the_direction(page, app_at, labelled_xyz):
     """§ 7: *Set length* rescales the row to the stated magnitude — the spacing
     between periodic images, set without touching where the axis points."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -809,11 +804,11 @@ def test_setting_a_length_keeps_the_direction(page, flask_server, labelled_xyz):
         f"rescaling flipped a component: {before} -> {after}")
 
 
-def test_one_picked_atom_becomes_the_box_origin(page, flask_server,
+def test_one_picked_atom_becomes_the_box_origin(page, app_at,
                                                  labelled_xyz):
     """§ 7: *Use picked atom* beside the origin boxes puts the corner the box is
     drawn from on the selected atom.  Staged, like the other one."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -841,7 +836,7 @@ def _apply_and_wait(page):
 
 
 def test_an_origin_is_assigned_on_a_typed_cell_and_automatic_returns(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """`model/structure-periodicity.md` § 6.0, *A stated offset*: on a typed
     cell a person may assign the box's origin -- three numbers -- and blank is
     Automatic, the atoms centred by the rule.  Both surfaces
@@ -856,7 +851,7 @@ def test_an_origin_is_assigned_on_a_typed_cell_and_automatic_returns(
     back altered, which is how a re-sent corner once put an atom 1.6e-5 Å past
     a face (§ 6.0).
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -919,7 +914,7 @@ def _origin_on_picked_atom_3(page, kind="isolated"):
 
 @pytest.mark.parametrize("kind", ["periodic", "isolated"])
 def test_an_origin_on_a_picked_atom_says_what_it_leaves_outside_and_centres(
-        page, flask_server, labelled_xyz, kind):
+        page, app_at, labelled_xyz, kind):
     """`model/structure-periodicity.md` § 7 and § 6.0, *A stated offset*
     (the user, 2026-12-09: "i set a manual origin when i selected the corner
     atom ... i did not see the warning and i thought the run would correct
@@ -933,7 +928,7 @@ def test_an_origin_on_a_picked_atom_says_what_it_leaves_outside_and_centres(
     (2026-12-10: the correction "does not change the type of the cell, the
     size of the cell").  THE SILENT FAILURE: the run handed atoms past the
     face while the person believes molbuilder centres them."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     check = page.locator("#pv-org-check")
     _origin_on_picked_atom_3(page, kind)
@@ -958,14 +953,14 @@ def test_an_origin_on_a_picked_atom_says_what_it_leaves_outside_and_centres(
 
 
 def test_an_edit_that_happens_takes_the_cell_refusal_down(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """`model/structure-periodicity.md` § 7, the Cell op-tab; `web/
     notifications.md` § 3 (a warning never outlives what it warned about):
     a Cell refusal -- an origin half typed -- stays only until an Apply
     lands; then the cell is no longer the one it refused.  THE SILENT
     FAILURE: the refusal still in the message bar beside the cell the next
     Apply made."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-cell").click()
     _cell_explicit(page)
@@ -986,7 +981,7 @@ def test_an_edit_that_happens_takes_the_cell_refusal_down(
 # --------------------------------------------------------------------- #
 
 def test_selecting_an_atom_wakes_the_controls_that_need_one(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """Picking an atom enables Delete and names the anchor.
 
     THE REGRESSION THIS EXISTS FOR.  ``selectedIndices()`` read
@@ -996,7 +991,7 @@ def test_selecting_an_atom_wakes_the_controls_that_need_one(
     console.  Delete, Add, Orient, the anchor readouts, Save state, Retract and
     the timeline indicator never updated again after the page was built.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     assert page.locator("#delete-apply").is_disabled()
 
@@ -1008,7 +1003,7 @@ def test_selecting_an_atom_wakes_the_controls_that_need_one(
 
 
 def test_the_edit_survives_a_page_reload(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """molview § 11.2a, *Coming back to a session*: "the sequence outlives the
     page" — a fresh viewer ADOPTS the draft already in storage instead of
     re-reading the file, and takes its place on the sequence with it.
@@ -1019,7 +1014,7 @@ def test_the_edit_survives_a_page_reload(
     delete laid its own point, § 1.1, so on this walk no work sits above #1:
     the draft and point #1 hold the same atoms, and the unsaved flag is down.)
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     before = _atom_count(page)
 
@@ -1058,7 +1053,7 @@ def test_the_edit_survives_a_page_reload(
 
 
 def test_an_edit_changes_the_structure_and_records_itself(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """Delete removes the atom, the count follows, and the edit puts ITSELF on
     the timeline.
 
@@ -1070,7 +1065,7 @@ def test_an_edit_changes_the_structure_and_records_itself(
     The badge answers the same for a recorded edit and a refused one, so the
     position is what tells them apart.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.wait_for_function(
         "() => /saved #0/.test("
@@ -1148,11 +1143,11 @@ def _at_point(page, point: int) -> None:
 
 
 def test_add_atom_lands_where_its_sliders_say_from_the_picked_atom(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """The new atom is the element typed, at the offset the sliders show from
     the one atom selected (molview § 11.1), and the readouts say so before
     anything is sent."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     _pick_atom(page, 2)                       # H at (0.957, 0, 0)
     page.wait_for_function(
@@ -1177,13 +1172,13 @@ def test_add_atom_lands_where_its_sliders_say_from_the_picked_atom(
 
 
 def test_orient_lays_the_two_picked_atoms_at_the_tilt_its_controls_say(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """First → second at the tilt shown from the axis chosen, the first at the
     origin when Center says so (`modify.orient_along_axis`; molview § 11.1:
     the anchors are the ruler's, in click order).  O→H is 0.957 Å, tilted 30°
     from y in the yz-plane."""
     import math
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-transform").click()
     _pick_atom(page, 1)                       # O at the origin
@@ -1206,11 +1201,11 @@ def test_orient_lays_the_two_picked_atoms_at_the_tilt_its_controls_say(
 
 
 def test_rotate_turns_the_structure_by_the_angle_its_slider_says(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """About the axis chosen, around the centroid by default (molview § 11.1):
     +90° about z takes (x, y) to (-y, x), measured from the centroid."""
     import numpy as np
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.locator("#optab-btn-transform").click()
     _ready(page, "rotate-apply")
@@ -1234,7 +1229,7 @@ def test_rotate_turns_the_structure_by_the_angle_its_slider_says(
 # --------------------------------------------------------------------- #
 
 def test_retract_puts_the_atom_back_with_no_save_state_pressed(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """Retract steps back exactly one EDIT, and nobody had to press anything to
     make that true.
 
@@ -1243,7 +1238,7 @@ def test_retract_puts_the_atom_back_with_no_save_state_pressed(
     The delete lays down its own point, so one Retract -- § 11.2's `load(-1)`
     -- restores the atom.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.wait_for_function(
         "() => !document.getElementById('save-state').disabled",
@@ -1275,7 +1270,7 @@ def test_retract_puts_the_atom_back_with_no_save_state_pressed(
 
 
 def test_retract_says_so_when_the_point_it_wanted_is_gone(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """A retraction that could not happen must not be reported as one.
 
     A saved sequence is bounded at its last 30 saves (`workspace.md` § 9.1), so
@@ -1291,7 +1286,7 @@ def test_retract_says_so_when_the_point_it_wanted_is_gone(
     more, for the #0 that is gone (measured 2026-11-07: the test takes 11 s,
     8 s more than one that retracts once).
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.wait_for_function(
         "() => !document.getElementById('save-state').disabled",
@@ -1344,7 +1339,7 @@ def test_retract_says_so_when_the_point_it_wanted_is_gone(
 
 
 def test_the_timeline_indicator_says_where_you_are(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """The point Retract would restore is on screen.
 
     molview § 11.2: the position on the sequence, and the point `load(-1)` --
@@ -1353,7 +1348,7 @@ def test_the_timeline_indicator_says_where_you_are(
     indicator is a promise the user cannot check:
     "Save state" only means something if you can see that you have not.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     page.wait_for_function(
         "() => /saved #0/.test("
@@ -1380,7 +1375,7 @@ def test_the_timeline_indicator_says_where_you_are(
 # --------------------------------------------------------------------- #
 
 def test_saving_to_the_project_writes_the_pair_and_remembers_where(
-        page, flask_server, labelled_xyz, isolated_projects_root):
+        page, app_at, labelled_xyz, isolated_projects_root):
     """A save writes BOTH files, and the page records the target.
 
     The pair is the point: coordinates alone lose the labels, and a browser must
@@ -1403,7 +1398,7 @@ def test_saving_to_the_project_writes_the_pair_and_remembers_where(
     project = isolated_projects_root.resolve() / "P"
     populate_project_skeleton(project, project_name="P")
     where = project / "structure"
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
 
     def save_as(stem):
@@ -1443,7 +1438,7 @@ def test_saving_to_the_project_writes_the_pair_and_remembers_where(
 
 
 def test_a_save_reminds_before_it_writes_an_origin_that_is_not_automatic(
-        page, flask_server, labelled_xyz, isolated_projects_root):
+        page, app_at, labelled_xyz, isolated_projects_root):
     """`web/tabs.md` § 6, step 1 (the user, 2026-12-10: "it should remind user
     for both (a) cell origin is not set to automatic, and (b) there are atoms
     falling outside the boundary"): with the origin on a picked atom, Save to
@@ -1458,7 +1453,7 @@ def test_a_save_reminds_before_it_writes_an_origin_that_is_not_automatic(
     project = isolated_projects_root.resolve() / "P"
     populate_project_skeleton(project, project_name="P")
     where = project / "structure"
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     _origin_on_picked_atom_3(page)
     reminder = page.locator("#save-reminder")
@@ -1505,7 +1500,7 @@ def test_a_save_reminds_before_it_writes_an_origin_that_is_not_automatic(
 
 
 def test_a_runs_origin_in_a_box_sized_from_the_vacuum_is_checked_and_centred(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`model/structure-periodicity.md` § 7 and `web/tabs.md` § 6 (the
     user, 2026-12-10: "should remind the user so the user can get back to
     do the operation"): a PySCF result -- its box sized from the vacuum,
@@ -1534,7 +1529,7 @@ def test_a_runs_origin_in_a_box_sized_from_the_vacuum_is_checked_and_centred(
     StructureCodec().write_moved(pair, water.elements,
                                  to_engine(water).positions,
                                  sidecar_for(water), comment="optimized")
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, pair)
     reminder = page.locator("#save-reminder")
     check = page.locator("#pv-org-check")
@@ -1565,7 +1560,7 @@ def test_a_runs_origin_in_a_box_sized_from_the_vacuum_is_checked_and_centred(
 
 
 def test_the_page_remembers_which_file_it_is_showing_across_a_reload(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """The page's own note survives, so Load does not offer to discard your work.
 
     workspace.md § 4: a page may have several savers, kept apart by their tags,
@@ -1584,7 +1579,7 @@ def test_the_page_remembers_which_file_it_is_showing_across_a_reload(
     before it lands is a reload before the page had kept anything to come
     back to.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     with page.expect_response(
             lambda r: (r.url.endswith("/api/workspace-storage/write")
                        and ((r.request.post_data_json or {}).get("data")
@@ -1597,7 +1592,7 @@ def test_the_page_remembers_which_file_it_is_showing_across_a_reload(
         timeout=WAIT_MS)
 
     # Come back to the tab.
-    page.goto(f"{flask_server}/molbuilder")
+    page.goto(f"{app_at}/molbuilder")
     page.wait_for_selector(_CARD, timeout=WAIT_MS)
     page.wait_for_function(
         "() => /\\d+ of [1-9]\\d* selected/.test("
@@ -1610,7 +1605,7 @@ def test_the_page_remembers_which_file_it_is_showing_across_a_reload(
         timeout=WAIT_MS)
 
 
-def test_a_generated_structure_claims_no_file(page, flask_server, labelled_xyz):
+def test_a_generated_structure_claims_no_file(page, app_at, labelled_xyz):
     """A structure built from SMILES has no file behind it, and the page says so.
 
     The note is written at the ONE gate every generator comes through, which
@@ -1619,7 +1614,7 @@ def test_a_generated_structure_claims_no_file(page, flask_server, labelled_xyz):
     filename it had nothing to do with — and the loader readout claimed that file
     was on the canvas.
     """
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)          # a real file first, so the note is set
     page.wait_for_function(
         "() => /^Loaded:/.test("
@@ -1676,14 +1671,14 @@ _CHECKBOXES = [
 ]
 
 
-def _open_panel(page, flask_server, opener, panel):
-    _open(page, flask_server)
+def _open_panel(page, app_at, opener, panel):
+    _open(page, app_at)
     page.locator(opener).click()
     page.wait_for_selector(panel, state="visible", timeout=WAIT_MS)
 
 
 @pytest.mark.parametrize("opener, panel, box_id", _CHECKBOXES)
-def test_a_checkbox_sits_beside_its_own_text(page, flask_server, opener,
+def test_a_checkbox_sits_beside_its_own_text(page, app_at, opener,
                                              panel, box_id):
     """The box is before the words and on the same line, at box width; in a
     source panel it starts where the labels above it start, so the panel's
@@ -1695,7 +1690,7 @@ def test_a_checkbox_sits_beside_its_own_text(page, flask_server, opener,
     it), do the two share a row, is the box still a box (not stretched
     across the panel), and does it line up with the labels?
     """
-    _open_panel(page, flask_server, opener, panel)
+    _open_panel(page, app_at, opener, panel)
     box_at = page.locator(box_id)
     box = box_at.bounding_box()
     # The row's words, wherever they sit in it.
@@ -1728,11 +1723,11 @@ def test_a_checkbox_sits_beside_its_own_text(page, flask_server, opener,
 
 
 @pytest.mark.parametrize("kind", ["dna", "rna"])
-def test_a_nucleic_panels_fields_start_at_one_x(page, flask_server, kind):
+def test_a_nucleic_panels_fields_start_at_one_x(page, app_at, kind):
     """The Sequence field and the Form and Backend menus under it start at
     one x: the label column fits the widest label ("Sequence").  2.98.0's
     menus started about 14 px left of the field."""
-    _open_panel(page, flask_server, f'.modify-init-tab[data-tab="{kind}"]',
+    _open_panel(page, app_at, f'.modify-init-tab[data-tab="{kind}"]',
                 f"#init-panel-{kind}")
     xs = {name: page.locator(sel).bounding_box()["x"] for name, sel in (
         ("Sequence", f"#{kind}-input"), ("Form", f"#{kind}-form-select"),
@@ -1741,7 +1736,7 @@ def test_a_nucleic_panels_fields_start_at_one_x(page, flask_server, kind):
 
 
 def test_the_download_tooltip_names_the_folder_and_copies_no_list(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`web/projects.md` § 4: what an archive leaves out is the server's
     list, shown with its size before anything downloads -- the Download
     button's tooltip names the folder and points there.  THE FAILURE IT
@@ -1749,7 +1744,7 @@ def test_the_download_tooltip_names_the_folder_and_copies_no_list(
     the server's."""
     folder = isolated_projects_root / "P"
     folder.mkdir(parents=True, exist_ok=True)
-    _open(page, flask_server)
+    _open(page, app_at)
     walk_to(page, folder)
     page.wait_for_function(
         "() => (document.getElementById('ps-download-zip-btn') || {}).title"
@@ -1762,7 +1757,7 @@ def test_the_download_tooltip_names_the_folder_and_copies_no_list(
 
 
 def test_a_files_size_in_the_sidebar_is_the_servers_words(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`web-api.md`, `/api/files/list`; `units.size_words`: the sidebar
     draws a file's size in the words every line about a file's size uses
     -- *17.4 KiB* -- the server's.  THE FAILURE IT CATCHES: the sidebar
@@ -1771,7 +1766,7 @@ def test_a_files_size_in_the_sidebar_is_the_servers_words(
     folder = isolated_projects_root / "P" / "sizes"
     folder.mkdir(parents=True)
     (folder / "notes.txt").write_bytes(b"x" * 17_800)
-    _open(page, flask_server)
+    _open(page, app_at)
     walk_to(page, folder)
     row = page.locator("li", has=page.locator(".ps-entry-name",
                                               has_text="notes.txt"))
@@ -1788,7 +1783,7 @@ def test_a_files_size_in_the_sidebar_is_the_servers_words(
 # --------------------------------------------------------------------- #
 
 def test_the_slab_panel_offers_the_servers_lattice_references(
-        page, flask_server):
+        page, app_at):
     """`science/junction-cell.md` § 2.2; `modify.LATTICE_REFERENCES`: the
     Slab panel offers the server's lattice references, each by its word,
     then Custom; the first, the default, is checked and its value fills the
@@ -1798,7 +1793,7 @@ def test_the_slab_panel_offers_the_servers_lattice_references(
     page that agrees with the server passes; that is review's to find.)"""
     from molbuilder.modify import LATTICE_REFERENCES, load_fcc_lattice_full
     gold = load_fcc_lattice_full()["Au"]
-    _open(page, flask_server)
+    _open(page, app_at)
     page.locator("#optab-btn-slab").click()
     page.wait_for_selector("#optab-panel-slab", state="visible",
                            timeout=WAIT_MS)
@@ -1822,7 +1817,7 @@ def test_the_slab_panel_offers_the_servers_lattice_references(
         arg=f"{gold[second]:.4f}", timeout=WAIT_MS)
 
 
-def test_the_cell_and_slab_choices_are_the_servers_words(page, flask_server):
+def test_the_cell_and_slab_choices_are_the_servers_words(page, app_at):
     """`model/structure-periodicity.md` (an axis's kinds,
     `structure.AXIS_KINDS`, in its order); `add_slab`'s growth (`+z`, the
     default, or `-z`) and stacking walk (`ABC`, the default, or `ACB`): the
@@ -1831,7 +1826,7 @@ def test_the_cell_and_slab_choices_are_the_servers_words(page, flask_server):
     operation refuses, or leaves out one it takes."""
     from molbuilder.structure import AXIS_KINDS
     SLAB_GROWS, SLAB_SEQUENCES = ("+z", "-z"), ("ABC", "ACB")
-    _open(page, flask_server)
+    _open(page, app_at)
     page.locator("#optab-btn-cell").click()
     for ax in "abc":
         offered = page.eval_on_selector_all(
@@ -1856,12 +1851,12 @@ def test_the_cell_and_slab_choices_are_the_servers_words(page, flask_server):
 
 
 def test_add_slab_with_the_box_empty_says_so_and_sends_nothing(
-        page, flask_server):
+        page, app_at):
     """`web/tabs.md`, the Slab op-tab: "Add slab with the box empty sends
     nothing and says what to do".  THE SILENT FAILURE: a blank box read as
     `Number("")`, 0, and sent -- the server's refusal in place of the
     panel's sentence."""
-    _open(page, flask_server)
+    _open(page, app_at)
     page.locator("#optab-btn-slab").click()
     page.wait_for_selector("#optab-panel-slab", state="visible",
                            timeout=WAIT_MS)
@@ -1910,7 +1905,7 @@ def stretched_gold(isolated_projects_root):
 
 
 def test_a_measured_lattices_notes_are_rows_each_at_its_own_severity(
-        page, flask_server, stretched_gold):
+        page, app_at, stretched_gold):
     """Every note the route answers with is a row of its own, at its own
     severity and in the route's order; the status line says only what was
     measured; and a value typed into the box takes the notes away, since
@@ -1930,7 +1925,7 @@ def test_a_measured_lattices_notes_are_rows_each_at_its_own_severity(
     """
     held = []
     page.route("**/api/files/roots", lambda route: held.append(route))
-    _open(page, flask_server)
+    _open(page, app_at)
     page.locator("#optab-btn-slab").click()
     page.wait_for_selector("#optab-panel-slab", state="visible",
                            timeout=WAIT_MS)
@@ -1980,7 +1975,7 @@ def test_a_measured_lattices_notes_are_rows_each_at_its_own_severity(
 
 
 def test_taking_a_label_off_an_atom_leaves_the_selection_as_it_was(
-        page, flask_server, labelled_xyz):
+        page, app_at, labelled_xyz):
     """`web/molview.md` § 1.1, *Tagging atoms*: labels "show as chips you
     can remove"; § 9.5: a click on a row "toggles that atom".  Taking a
     chip off is not a click on its row: the label leaves that atom alone,
@@ -1990,7 +1985,7 @@ def test_taking_a_label_off_an_atom_leaves_the_selection_as_it_was(
 
     THE SILENT FAILURE: taking a label off also selecting the atom -- the
     next Assign or Isolate acting on an atom the person never picked."""
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
     chips = page.locator(f"{_CARD} .molviewer-atoms-table "
                          ".molviewer-selection-tag-remove")
@@ -2009,7 +2004,7 @@ def test_taking_a_label_off_an_atom_leaves_the_selection_as_it_was(
 
 
 def test_a_picture_saved_under_a_name_taken_leaves_the_first_alone(
-        page, flask_server, labelled_xyz, isolated_projects_root):
+        page, app_at, labelled_xyz, isolated_projects_root):
     """`web/projects.md` § 5, the picture's door (`molview-doors.js`
     `saveBinary`): a picture saved to the project under a name a file
     already holds is written under a name nothing holds -- the server's
@@ -2024,7 +2019,7 @@ def test_a_picture_saved_under_a_name_taken_leaves_the_first_alone(
     project = isolated_projects_root.resolve() / "P"
     populate_project_skeleton(project, project_name="P")
     where = project / "structure"
-    _open(page, flask_server)
+    _open(page, app_at)
     _load(page, labelled_xyz)
 
     def picture():
@@ -2066,7 +2061,7 @@ def carried_xyz(tmp_path, monkeypatch):
 
 
 def test_the_record_history_a_run_left_is_shown_and_cleared_when_asked(
-        page, flask_server, carried_xyz):
+        page, app_at, carried_xyz):
     """`web/molview.md` § 8.4a, `model/structure.md` § 2.2a (the user,
     2026-12-09: "only remove that when user confirms"): on the Molbuilder
     tab, a pair saved from a run that carried two records in is opened, and
@@ -2080,7 +2075,7 @@ def test_the_record_history_a_run_left_is_shown_and_cleared_when_asked(
     from playwright.sync_api import expect
     from molbuilder.projects import address
     path, second, third, source = carried_xyz
-    errors = _open(page, flask_server)
+    errors = _open(page, app_at)
     _load(page, path)
     page.locator(f"{_CARD} .molviewer-panel-tab-option",
                  has_text="Metadata").first.click()

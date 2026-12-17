@@ -169,20 +169,33 @@ def structure_answer(struct: Structure) -> Dict[str, Any]:
       here, and it crosses once;
     * what the server works out about it that the dict does not carry
       (``Structure.to_wire``): ``resolved_box``, the box as it will be used,
-      and ``atom_order_said``, the order its atoms are in, in words;
+      ``atom_order_said``, the order its atoms are in, in words, and
+      ``box_fields``, the keys of its metadata that make its box;
     * ``labels`` -- the labels a calculation kind reads on a structure's
-      atoms, each with what it is for (`kind_table.labels`), the label
-      palette's, so MolView spells none of them (`web/molview.md` § 6.2).
+      atoms, each with what it is for (`kind_table.labels`), then the held
+      labels, each with what it does and ``held`` (`structure._HELD_LABELS`)
+      -- the label palette's, so MolView spells none of them
+      (`web/molview.md` § 6.6);
+    * ``contact_distances`` -- the measured metal-to-anchor contact
+      distances, ``{metal, anchor, d}`` (`modify.contact_distances`), the
+      reference a two-atom measurement is read against (`web/molview.md`
+      § 11.6).
 
     A door adds what the call says beside it -- its notices, and a fact of
     the call no structure holds (the frames a file holds, the backend that
     built it)."""
     from molbuilder.kind_table import labels as _kind_labels
+    from molbuilder.modify import contact_distances
+    from molbuilder.structure import _HELD_LABELS
     return {
         "structure": struct.to_dict(),
         **struct.to_wire(),
-        "labels":    [{"name": name, "description": about}
-                      for name, about in _kind_labels()],
+        "labels":    ([{"name": name, "description": about}
+                       for name, about in _kind_labels()]
+                      + [{"name": name, "description": about, "held": True}
+                         for name, about in _HELD_LABELS.items()]),
+        "contact_distances": [{"metal": metal, "anchor": anchor, "d": d}
+                              for metal, anchor, d in contact_distances()],
     }
 
 

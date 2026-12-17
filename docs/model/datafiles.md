@@ -446,7 +446,9 @@ labels; `frame`, `energy_ev`, `spin`, `lead`, `eigenchannel`, `mode`,
 file adding only where its points come from and, for a raw one, its source;
 `ncdata.axis_values` gives a fixed axis's values. An axis one kind alone
 runs over (a vibration's `fc_step`; the steps file's `run`, `step`,
-`voigt`) has its coordinate declared once, in that kind's writer.
+`voigt` — its labels the order SIESTA prints the stress in,
+`siesta_grammar.VOIGT`) has its coordinate declared once, in that kind's
+writer.
 
 **The engine, said once.** `ncdata.state(…, engine=, engine_version=,
 computed_in=)` writes `source` in one sentence — *computed by SIESTA 5.4.2

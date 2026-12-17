@@ -55,18 +55,44 @@ def lines_without_molbuilder() -> List[str]:
     ]
 
 
-def run(script: Sequence[str], *, packages: Iterable[str],
-        members: Iterable[str], cwd, timeout: int = 120,
+def run(script: Sequence[str], *, cwd, bundle: Optional[str] = None,
+        on_path: str = "{}", packages: Optional[Iterable[str]] = None,
+        members: Optional[Iterable[str]] = None, timeout: int = 120,
         env: Optional[Mapping[str, str]] = None
         ) -> subprocess.CompletedProcess:
     """``script`` run on the job's python of :func:`lines`, in ``cwd``,
     ``PYTHONPATH`` dropped and ``env``'s variables set (a test's own
-    configuration folder)."""
+    configuration folder).  ``bundle`` -- a row of `runwrap.BUNDLES` -- is
+    built into ``cwd`` (`runwrap.build`) and put on the path as ``on_path``
+    spells it (bare, or ``./{}``), the job's python allowed its row's
+    packages and its members (:func:`bundle_packages`,
+    :func:`bundle_members`) unless the test states others: what a job
+    carries beside it, one way."""
+    if bundle is not None:
+        from molbuilder.runwrap import build
+        from pathlib import Path
+        (Path(cwd) / bundle).write_bytes(build(bundle))
+        packages = bundle_packages(bundle) if packages is None else packages
+        members = bundle_members(bundle) if members is None else members
+        script = [f"sys.path.insert(0, {on_path.format(bundle)!r})", *script]
     env = {**{k: v for k, v in os.environ.items() if k != "PYTHONPATH"},
            **(env or {})}
     return subprocess.run(
         [sys.executable, "-I", "-c",
          "\n".join([*lines(packages, members), *script])],
+        cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
+
+
+def run_without_molbuilder(script: Sequence[str], *, cwd, timeout: int = 120
+                           ) -> subprocess.CompletedProcess:
+    """``script`` run on a job's python carrying more than a bundle's row,
+    molbuilder alone refused (:func:`lines_without_molbuilder`), in ``cwd``,
+    ``PYTHONPATH`` dropped -- the python a test runs a job's whole work on,
+    as the run script starts it (no ``-I``)."""
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    return subprocess.run(
+        [sys.executable, "-c",
+         "\n".join([*lines_without_molbuilder(), *script])],
         cwd=cwd, env=env, capture_output=True, text=True, timeout=timeout)
 
 

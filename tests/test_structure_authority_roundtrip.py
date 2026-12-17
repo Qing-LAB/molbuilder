@@ -213,8 +213,8 @@ def test_save_endpoint_gates_a_corrupted_blob_without_inventing_an_origin(
     s = s.replace(cell=np.eye(3) * 7.0)  # corrupted: no origin, atoms outside
     # The save door takes the STRUCTURE, not a document the caller wrote
     # (molview.md § 11.7) -- `to_dict` is the shape every door speaks.
-    from molbuilder.web.app import create_app
-    client = create_app(config={}).test_client()
+    from support.road import served
+    client = served()
     r = client.post("/api/structure/save", json={
         "path": str(sdir / "m.xyz"), "structure": s.to_dict()})
     assert r.status_code == 200, r.get_json()
@@ -240,13 +240,13 @@ def test_a_title_with_a_line_break_saves_on_one_line(title,
     import numpy as np
     from molbuilder.structure import Structure
     from molbuilder.workingcopy_structure import StructureCodec
-    from molbuilder.web.app import create_app
+    from support.road import served
     sdir = isolated_projects_root / "P" / "structure"
     sdir.mkdir(parents=True)
     s = Structure(elements=["O", "H", "H"],
                   positions=np.array([[0.0, 0.0, 0.0], [0.96, 0.0, 0.0],
                                       [-0.24, 0.93, 0.0]]), title=title)
-    r = create_app(config={}).test_client().post(
+    r = served().post(
         "/api/structure/save",
         json={"path": str(sdir / "w.xyz"), "structure": s.to_dict()})
     assert r.status_code == 200, r.get_json()

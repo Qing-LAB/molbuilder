@@ -2,15 +2,94 @@
 
 The doors a browser test opens the Results tab's spectra viewer through, and
 reads its mode box by: a run's spectrum picked from the file menu
-(:func:`spectrum_opened`), the box's molecule paused and turned by a drag
+(:func:`spectrum_opened`), the box showing its mode (:data:`MODE_SHOWN`,
+:func:`mode_shown`), the box's molecule paused and turned by a drag
 (:func:`mode_box_turned`), and its picture (:func:`mode_box_picture`),
 compared within a rounding (:func:`pictures_alike`).
+
+And the viewer's own pieces a node test runs, lifted from the shipped module
+(:data:`CORE`; `process/testing.md` § 4): its state as it declares it, every
+bucket in it (:func:`state_declared`), and as its page starts, on the
+inspector's partial as the app serves it (:data:`PARTIAL`,
+:func:`state_started`), one of its functions or constants by name
+(:func:`function_of`, :func:`constant`), and its readers of a result whole
+(:func:`readers`) -- so a bucket, a constant or a reader added to the
+shipped module reaches every harness the day it appears.
 """
 from __future__ import annotations
 
 from contextlib import contextmanager
 
 from support.sidebar import WAIT_MS, result_picked, results_on
+from support.node_esm import LIB, lifted
+
+#: The spectra viewer's shipped module, the one both its halves mount.
+CORE = LIB / "spectra" / "core.js"
+
+
+def state_declared() -> str:
+    """``const state = { … };`` as the shipped viewer declares it: the
+    machine at IDLE, every bucket at its start (`web/results.md` § 4.2)."""
+    return lifted(CORE, "    const state = {", "\n    };") + "\n    };"
+
+
+#: The inspector's partial, the markup the viewer's controls are on, as the
+#: app serves it -- the page a node harness runs on (`run_node(dom=...)`).
+PARTIAL = "/partials/spectra-inspector"
+
+
+def state_started() -> str:
+    """THE VIEWER AS ITS PAGE STARTS, for a node harness run on the markup
+    the app serves at :data:`PARTIAL` (`run_node(dom=...)`): ``els`` holding
+    the page's controls as `init` finds them, the state as the shipped
+    module declares it (:func:`state_declared`), the starting values `init`
+    reads from those controls read in by `init`'s own lines -- the infrared's
+    direction, partition and vector the partial renders, the animation's
+    temperature its box's -- the knobs' table, the flat names wired to the
+    buckets, and the defaults snapshotted as the module snapshots them
+    (``PREFS_DEFAULTS``).  The width, size and speed are read in by their
+    controls' handlers, which a harness stands in for: they stay as
+    declared.  The harness defines the handlers the knobs' table names."""
+    return (
+        "const root = globalThis;\n"
+        "const rootEl = document;\n"
+        + constant("$") + "\n"
+        + lifted(CORE, "    const els = {", "\n    };") + "\n    };\n"
+        + lifted(CORE, "        els.formContainer  = $(",
+                 "\n        // THE INFRARED'S DEFAULTS") + "\n"
+        + state_declared() + "\n"
+        + function_of("_numberOf") + "\n"
+        + lifted(CORE, "        // THE INFRARED'S DEFAULTS",
+                 "\n        // --- Describe-side wiring") + "\n"
+        + "function _prefsSchedule() {}\n"
+        + constant("PREF_CONTROLS") + "\n"
+        + lifted(CORE, "    (function _wireFlatNamesToBuckets()", "})();")
+        + "})();\n"
+        "const PREFS_DEFAULTS = JSON.parse(JSON.stringify(state.uiPrefs));\n")
+
+
+def function_of(name: str) -> str:
+    """The viewer's function ``name``, lifted whole."""
+    src = CORE.read_text(encoding="utf-8")
+    start = (f"    async function {name}("
+             if f"    async function {name}(" in src
+             else f"    function {name}(")
+    return lifted(CORE, start, "\n    }\n") + "\n    }"
+
+
+def constant(name: str) -> str:
+    """The viewer's constant ``name``, as it declares it."""
+    return lifted(CORE, f"    const {name} =", ";") + ";"
+
+
+def readers() -> str:
+    """THE VIEWER'S READERS OF A RESULT, lifted whole: what its route can
+    compute, each mode's numbers, marks and state by its one accessor, the
+    sentence under the mode positions, the views' and the notes' words and
+    the run summary's two lines -- every function from `_routeHas` to
+    `_ramanRouteLabel`, each calling the others as the page does."""
+    return lifted(CORE, "    function _routeHas(",
+                  "\n    function _renderInfraredColumns(")
 
 
 @contextmanager
@@ -31,6 +110,18 @@ def spectrum_opened(page, run, setenv):
         yield base
 
 
+#: THE MODE BOX SHOWS ITS MODE: the line under it is written once it does,
+#: saying how far the mode moves (`web/spectra.md` § 4.2) -- a Pause
+#: pressed before that finds no box and is lost.
+MODE_SHOWN = '#viewer-status:has-text("further than")'
+
+
+def mode_shown(page) -> None:
+    """Wait until the spectra page's mode box shows its mode
+    (:data:`MODE_SHOWN`)."""
+    page.locator(MODE_SHOWN).wait_for(state="attached", timeout=WAIT_MS)
+
+
 def mode_box_picture(page) -> bytes:
     """What the spectra page's mode box draws: its canvas, as a screenshot --
     the molecule and its caption, not the box's frame around them."""
@@ -46,12 +137,9 @@ def mode_box_turned(page) -> bytes:
     and a test comparing pictures after it would compare the fitted camera
     with itself."""
     from playwright.sync_api import expect
-    # The line under the box is written once the box shows its mode: a
-    # Pause pressed before that finds no box and is lost.
-    expect(page.locator("#viewer-status")).to_contain_text(
-        "further than", timeout=WAIT_MS)
+    mode_shown(page)
     page.locator("#anim-toggle").click()
-    expect(page.locator("#anim-toggle")).to_have_text("Play")
+    expect(page.locator("#anim-toggle")).to_have_text("Play", timeout=WAIT_MS)
     fitted = mode_box_picture(page)
     box = page.locator("#mode-viewer canvas").first.bounding_box()
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)

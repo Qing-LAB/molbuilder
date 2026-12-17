@@ -20,29 +20,26 @@ import subprocess
 import pytest
 
 from molbuilder import diagnostics as D
-from molbuilder.diagnostics import Capabilities, set_capabilities
+from molbuilder.diagnostics import set_capabilities
+from support.machines import snapshot
+from support.tooling import MANAGER, needs, scratch_env
 from molbuilder.envs import install as I
 
-
-def _make_env(manager, prefix):
-    done = subprocess.run(
-        [manager, "create", "-y", "-q", "--offline", "-p", str(prefix)],
-        capture_output=True, text=True, timeout=180)
-    assert done.returncode == 0, done.stderr
+#: EVERY TEST HERE USES THIS MACHINE'S ENV MANAGER: the one rule skips the
+#: file where none is found (`process/testing.md` § 3).
+pytestmark = needs(MANAGER)
 
 
 @pytest.fixture
 def manager():
-    """The one the product would use."""
-    found, _source = D._find_conda_binary()
-    if not found:
-        pytest.skip("no env manager on this machine")
-    return found
+    """The one the product would use (`support.tooling.manager`)."""
+    from support.tooling import manager as this_machines
+    return this_machines()
 
 
 def test_an_env_the_manager_lists_has_one_answer(manager, tmp_path):
     made = tmp_path / "scratch" / "mb-gpu"
-    _make_env(manager, made)
+    scratch_env(made)
     listed = json.loads(subprocess.run(
         [manager, "env", "list", "--json"], check=True, capture_output=True,
         text=True, timeout=120).stdout)
@@ -60,8 +57,7 @@ def test_an_env_the_manager_lists_has_one_answer(manager, tmp_path):
     else:
         assert sorted(got.values()) == sorted(listed["envs"]), got
 
-    set_capabilities(Capabilities(runtime_config={}, conda_binary=manager,
-                                  conda_envs=got))
+    set_capabilities(snapshot(envs=got, manager=manager))
     caps = D.get_capabilities()
     state = I.probe_env_state("mb-gpu", manager)
     assert caps.env_available("mb-gpu") is True
@@ -69,7 +65,7 @@ def test_an_env_the_manager_lists_has_one_answer(manager, tmp_path):
     assert caps.env_prefix("mb-gpu") == state.prefix == str(made)
 
 
-def test_the_doctor_says_present_what_the_manager_lists(manager, tmp_path,
+def test_the_doctor_says_present_what_the_manager_lists(tmp_path,
                                                         machine_config):
     """`envs doctor`'s present column (`envs.doctor.report_all`), on what
     this machine's manager lists, under the name `molbuilder.json` gives a
@@ -81,7 +77,7 @@ def test_the_doctor_says_present_what_the_manager_lists(manager, tmp_path,
     yet: it needs a probed target's record, so it first runs in the field
     pass on Sol (the plan's *Only the user's Sol runs can show*)."""
     from molbuilder.envs import doctor
-    _make_env(manager, tmp_path / "scratch" / "mb-doctor")
+    scratch_env(tmp_path / "scratch" / "mb-doctor")
     machine_config({"envs": {"siesta": "mb-doctor",
                              "pyscf": "mb-doctor-never-made"}})
     by = {r.recipe.category: r
@@ -95,8 +91,7 @@ def test_the_doctor_says_present_what_the_manager_lists(manager, tmp_path,
 def test_an_env_the_snapshot_never_saw_is_still_looked_for(manager, tmp_path):
     """A snapshot that does not know an env is not evidence of absence: the env
     may have been created a second ago, by this very install."""
-    set_capabilities(Capabilities(runtime_config={}, conda_binary=manager,
-                                  conda_envs={}))
+    set_capabilities(snapshot(manager=manager))
     fresh = tmp_path / "just-made"
-    _make_env(manager, fresh)
+    scratch_env(fresh)
     assert I._env_prefix("just-made", manager) == str(fresh)

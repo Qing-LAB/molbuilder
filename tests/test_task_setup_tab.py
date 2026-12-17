@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 ROOT   = Path(__file__).resolve().parents[1]
-STATIC = ROOT / "molbuilder/web/static"
 
 
 # --------------------------------------------------------------------- #
@@ -23,202 +22,31 @@ STATIC = ROOT / "molbuilder/web/static"
 # --------------------------------------------------------------------- #
 
 
-#: A DOCUMENT THAT ANSWERS AS THE SERVED PAGE DOES, for the page's script
-#: run under node: an element asked for by its id is found when the page as
-#: served holds that id (``__held``) or the script made one with it, and is
-#: ``null`` otherwise, as a browser answers.  Each element holds what the
-#: script puts in it -- its children, attributes, text -- and below it, one
-#: element for any one selector, none for a list of them; a script or a
-#: stylesheet put in the head loads at once, running nothing, and the editor
-#: the page mounts (CodeMirror, vendored and loaded that way) holds each
-#: record's text.  Nothing else of a browser is here: what this asks is
-#: whether the script finds the elements it needs.
-_THE_SERVED_DOCUMENT = r"""
-globalThis.__made = new Map();
-const __found = new Map();
-class __El {
-  constructor(tag) {
-    this.tagName = String(tag || "").toUpperCase(); this.nodeType = 1;
-    this.children = []; this.parentNode = null; this.attrs = {};
-    this.style = { setProperty() {}, removeProperty() {} }; this.dataset = {};
-    this._text = ""; this.hidden = false; this.disabled = false;
-    this.value = ""; this.checked = false; this.open = false;
-    this.className = ""; this.title = ""; this.type = "";
-    const cls = new Set();
-    this.classList = { add: (...c) => c.forEach((x) => cls.add(x)),
-                       remove: (...c) => c.forEach((x) => cls.delete(x)),
-                       toggle: (c, on) => ((on ?? !cls.has(c))
-                                           ? (cls.add(c), true)
-                                           : (cls.delete(c), false)),
-                       contains: (c) => cls.has(c) };
-  }
-  get id() { return this.attrs.id || ""; }
-  set id(v) { this.setAttribute("id", v); }
-  setAttribute(k, v) { this.attrs[k] = String(v);
-                       if (k === "id") __made.set(String(v), this); }
-  getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
-  hasAttribute(k) { return k in this.attrs; }
-  removeAttribute(k) { delete this.attrs[k]; }
-  toggleAttribute(k, on) { const set = on ?? !(k in this.attrs);
-                           if (set) this.attrs[k] = ""; else delete this.attrs[k];
-                           return set; }
-  appendChild(c) {
-    if (c && c.__fragment) { for (const k of [...c.children]) this.appendChild(k);
-                             return c; }
-    if (c.parentNode) c.parentNode.removeChild(c);
-    this.children.push(c); c.parentNode = this;
-    if (c.tagName === "SCRIPT" || c.tagName === "LINK") {
-      setTimeout(() => c.onload && c.onload(), 0);
-    }
-    return c;
-  }
-  append(...cs) { for (const c of cs) this.appendChild(
-      typeof c === "string" ? document.createTextNode(c) : c); }
-  prepend(...cs) { const had = this.children; this.children = [];
-                   this.append(...cs); this.children.push(...had); }
-  insertBefore(c, ref) { this.appendChild(c); if (!ref) return c;
-    this.children.pop(); const i = this.children.indexOf(ref);
-    this.children.splice(i < 0 ? this.children.length : i, 0, c); return c; }
-  replaceChildren(...cs) { this.children = []; this._text = "";
-                           this.append(...cs); }
-  replaceWith(...cs) { const p = this.parentNode; if (!p) return;
-    const i = p.children.indexOf(this); p.children.splice(i, 1);
-    this.parentNode = null; for (const c of cs.reverse()) {
-      p.children.splice(i, 0, c); c.parentNode = p; } }
-  removeChild(c) { const i = this.children.indexOf(c);
-                   if (i >= 0) this.children.splice(i, 1);
-                   c.parentNode = null; return c; }
-  remove() { if (this.parentNode) this.parentNode.removeChild(this); }
-  cloneNode() { return new __El(this.tagName); }
-  get firstChild() { return this.children[0] || null; }
-  get lastChild() { return this.children[this.children.length - 1] || null; }
-  get firstElementChild() { return this.firstChild; }
-  get lastElementChild() { return this.lastChild; }
-  get childNodes() { return this.children; }
-  get childElementCount() { return this.children.length; }
-  get parentElement() { return this.parentNode; }
-  get nextSibling() { return null; }
-  get previousSibling() { return null; }
-  get nextElementSibling() { return null; }
-  get previousElementSibling() { return null; }
-  get isConnected() { return true; }
-  get textContent() { return this._text + this.children.map(
-      (c) => c.textContent || "").join(""); }
-  set textContent(t) { this.children = []; this._text = String(t ?? ""); }
-  get innerText() { return this.textContent; }
-  set innerText(t) { this.textContent = t; }
-  get innerHTML() { return ""; }
-  set innerHTML(_v) { this.children = []; this._text = ""; }
-  addEventListener() {} removeEventListener() {}
-  dispatchEvent() { return true; }
-  querySelector(sel) { this._q = this._q || new Map();
-    if (!this._q.has(sel)) this._q.set(sel, new __El("div"));
-    return this._q.get(sel); }
-  querySelectorAll() { return []; }
-  getElementsByTagName() { return []; }
-  closest() { return null; } matches() { return false; }
-  contains(o) { return o === this; }
-  focus() {} blur() {} click() {} select() {} scrollIntoView() {}
-  getBoundingClientRect() { return { top: 0, left: 0, right: 0, bottom: 0,
-                                     width: 0, height: 0 }; }
-}
-class __Text { constructor(t) { this.textContent = String(t ?? "");
-                                this.nodeType = 3; this.parentNode = null; } }
-globalThis.document = {
-  readyState: "complete",
-  head: new __El("head"), body: new __El("body"),
-  documentElement: new __El("html"), activeElement: null,
-  getElementById(id) {
-    if (__held.has(id)) {
-      if (!__found.has(id)) { const e = new __El("div");
-                              e.attrs.id = id; __found.set(id, e); }
-      return __found.get(id);
-    }
-    return __made.get(id) || null;
-  },
-  createElement: (tag) => new __El(tag),
-  createElementNS: (_ns, tag) => new __El(tag),
-  createTextNode: (t) => new __Text(t),
-  createDocumentFragment: () => Object.assign(new __El("#fragment"),
-                                              { __fragment: true }),
-  querySelector: () => null, querySelectorAll: () => [],
-  getElementsByTagName: () => [],
-  addEventListener() {}, removeEventListener() {},
-  dispatchEvent() { return true; },
-};
-for (const name of ["addEventListener", "removeEventListener"]) {
-  globalThis[name] = () => {};
-}
-globalThis.requestAnimationFrame = (f) => setTimeout(f, 0);
-globalThis.getComputedStyle = () => ({ getPropertyValue: () => "" });
-globalThis.location = new URL("http://127.0.0.1/task-setup");
-globalThis.history = { replaceState() {}, pushState() {} };
-for (const name of ["MutationObserver", "ResizeObserver",
-                    "IntersectionObserver"]) {
-  globalThis[name] = class { observe() {} disconnect() {} unobserve() {} };
-}
-const __doc = (text) => { let t = text; return {
-  getValue: () => t, setValue: (v) => { t = String(v); },
-  on() {}, off() {}, clearHistory() {}, getCursor: () => null,
-  setCursor() {}, markClean() {}, isClean: () => true }; };
-globalThis.CodeMirror = Object.assign(
-  (_host, opts) => ({ ...__doc(opts && opts.value || ""), refresh() {},
-                      swapDoc() {}, setOption() {}, focus() {},
-                      getWrapperElement: () => new __El("div") }),
-  { Doc: (text) => __doc(text), modes: {}, commands: {},
-    defineOption() {}, defineExtension() {} });
-"""
-
-
 def test_the_page_script_reads_a_calculation_on_the_page_as_served(
         tmp_path, monkeypatch, app_at):
     """THE PAGE'S SCRIPT FINDS THE ELEMENTS IT NEEDS ON THE PAGE AS SERVED.
-    `task-setup/viewer.js` is loaded under node as the page loads it --
-    after the classic scripts the served page names, the sidebar's
-    selection a calculation `molbuilder describe` wrote, each request
-    answered by the app serving the tree (`_node_esm.served`) -- each
-    element it asks for by id found when the served page holds it: the read
-    ends with the calculation loaded and its machine card drawn, and no
-    error.
+    `task-setup/viewer.js` is run under node on the page as the app serves
+    it (`support.task_setup_page.under_node`: its markup the page's DOM,
+    after the classic scripts it names), opened on a calculation
+    `molbuilder describe` wrote, each request answered by the app serving
+    the tree: the read ends with the calculation loaded and its machine
+    card drawn, and no error.
 
     THE SILENT FAILURE: an id renamed in the template alone -- a card's
     renderer meets ``null`` when a calculation loads (the machine card's
     rows, measured 2.67.11: it throws, while the page boots clean).  The
     ids are the script's own, asked as it runs; this test holds no list of
     them."""
-    import json
-    import urllib.request
-
-    from support.pages import ids_of
     from support.road import described, road_tree
-    from tests._node_esm import run_node, served
+    from support.task_setup_page import under_node
     calc = described(road_tree(tmp_path, monkeypatch))
-    with urllib.request.urlopen(f"{app_at}/task-setup") as r:
-        page = r.read().decode()
-    classic = re.findall(r'<script src="([^"]+)"(?![^>]*\bdefer\b)', page)
-    got = run_node(
-        [STATIC / src.split("/static/", 1)[1].split("?")[0]
-         for src in classic],
-        """
-        const folder = %s;
-        window.molbuilder.runtime.register("projects", {
-          getCurrentDir: () => folder,
-          onChange: () => {}, onCommit: () => {},
-          onFolderChanged: () => {},
-        });
-        await import(%s);
-        await __quiet();
+    got = under_node(app_at, calc, """
         const $ = (id) => document.getElementById(id);
         console.log(JSON.stringify({
           state: $("ts-state").getAttribute("data-state"),
           said: $("ts-state-title").textContent,
           machine_card_shown: !$("ts-machine-card").hidden }));
-        """ % (json.dumps(str(calc)),
-               json.dumps((STATIC / "task-setup" / "viewer.js").as_uri())),
-        globals_js=("globalThis.__held = new Set(%s);\n"
-                    % json.dumps(sorted(ids_of(page)))
-                    + _THE_SERVED_DOCUMENT + served(app_at)),
-        static_root=STATIC, storage=True)
+        """)
     assert got == {"state": "loaded", "said": "Loaded — H2",
                    "machine_card_shown": True}, got
 
@@ -1169,17 +997,12 @@ class TestTheMachineChoiceIsAskedNotGuessed:
         makes 'this machine' ambiguous.  This box's record is the one the
         suite probes for every test (`conftest.write_machine_record`, a
         workstation's); the named one is written by the record's writer."""
-        from molbuilder.config_dir import ensure_private_dir
-        from molbuilder.scheduler import (Environment, environments_dir,
-                                          named_environment_path,
-                                          write_environment)
+        from conftest import write_machine_record
         r = web_client.get("/api/task-setup/machines").get_json()
         assert r["ok"] and r["choice_required"] is False, r
         assert [m["name"] for m in r["machines"]] == ["(this machine)"]
 
-        ensure_private_dir(environments_dir())
-        write_environment(Environment(scheduler=SLURM),
-                          named_environment_path("sol"))
+        write_machine_record(name="sol", scheduler=SLURM)
         r = web_client.get("/api/task-setup/machines").get_json()
         assert r["choice_required"] is True, r
         assert {m["name"] for m in r["machines"]} == {"sol", "(this machine)"}
@@ -1207,35 +1030,27 @@ class TestTheTabShowsWhatAPrepWouldResolve:
     hand-written notice, which would be a second account of the same facts,
     free to drift from the one the terminal prints."""
 
-    def _folder(self, tree, tmp_path, monkeypatch):
-        import json as _json
+    def _folder(self, tree, tmp_path, monkeypatch, machine_config):
         b = tree / "P" / "optimization" / "w"
         b.mkdir(parents=True)
         monkeypatch.chdir(tmp_path)
-        # THE SANDBOX IS THE CONFIG ROOT: without naming the directory the
-        # write lands in a file nothing opens, and the test passes having
-        # configured nothing.
-        monkeypatch.setenv("MOLBUILDER_CONFIG_DIR", str(tmp_path))
-        # ...and the box is probed: this moves the machine scope, and
+        # The machine config is the test's own (`machine_config`), and the
+        # box is probed: the test's config root moves the machine scope, and
         # prep refuses without a record (`running-a-job.md` § 3.1).
         from conftest import write_machine_record
         write_machine_record()
         # ...and a NAMED record beside it, so which machine a fresh folder is
         # for is not decided yet: the card shows no queues, and is not hidden
         # (W54 C10).
-        from molbuilder.scheduler import (Environment,
-                                          named_environment_path,
-                                          write_environment)
-        named = named_environment_path("sol")
-        named.parent.mkdir(parents=True, exist_ok=True)
-        write_environment(Environment(scheduler=WORKSTATION), named)
-        (tmp_path / "molbuilder.json").write_text(_json.dumps(
-            {"launch": {"mode": "direct"}}))
+        write_machine_record(name="sol", scheduler=WORKSTATION)
+        machine_config({"launch": {"mode": "direct"}})
         return b
 
     def test_it_serves_the_same_facts_prep_prints(
-            self, web_client, isolated_projects_root, tmp_path, monkeypatch):
-        b = self._folder(isolated_projects_root, tmp_path, monkeypatch)
+            self, web_client, isolated_projects_root, tmp_path, monkeypatch,
+            machine_config):
+        b = self._folder(isolated_projects_root, tmp_path, monkeypatch,
+                         machine_config)
         r = _folder(web_client, b)["provenance"]
         assert r["ok"], r
         # the shape config_provenance produces, not a re-description of it --
@@ -1288,10 +1103,8 @@ class TestTheFolderDoor:
     def described(self, tmp_path, monkeypatch):
         """A described SIESTA calculation, as `molbuilder describe` leaves
         one (`support.road`), and the page's client."""
-        from molbuilder.web.app import create_app
-        from support.road import described, road_tree
-        return (described(road_tree(tmp_path, monkeypatch)),
-                create_app(config={}).test_client())
+        from support.road import described, road_tree, served
+        return (described(road_tree(tmp_path, monkeypatch)), served())
 
 
     def test_a_description_its_reader_refuses_is_said_on_the_page(self,
@@ -1402,11 +1215,10 @@ def test_the_folder_answer_states_its_kind_s_entry(tmp_path, monkeypatch,
         from molbuilder.web.blueprints.build import _folder_kind
         assert _folder_kind(calculation) == entry
         return
-    from molbuilder.web.app import create_app
-    from support.road import described, road_tree
+    from support.road import described, road_tree, served
     bundle = described(road_tree(tmp_path, monkeypatch),
                        calculation=calculation)
-    client = create_app(config={}).test_client()
+    client = served()
     assert _folder(client, bundle)["kind"] == entry
 
 

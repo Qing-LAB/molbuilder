@@ -21,7 +21,8 @@ from __future__ import annotations
 import pytest
 from click.testing import CliRunner
 
-from molbuilder.diagnostics import Capabilities, set_capabilities
+from molbuilder.diagnostics import set_capabilities
+from support.machines import snapshot
 from molbuilder.envs._cli import envs_group
 
 
@@ -100,9 +101,8 @@ def _patched_run(args, env_prefix, input=None):
     """Run ``clean`` on a machine whose snapshot -- the product's own type --
     holds the env at ``env_prefix``, so the CLI finds it there rather than
     by probing real conda."""
-    set_capabilities(Capabilities(
-        runtime_config={}, conda_binary="mamba",
-        conda_envs={"molbuilder-siesta-gpu": str(env_prefix)}))
+    set_capabilities(snapshot(
+        envs={"molbuilder-siesta-gpu": str(env_prefix)}, manager="mamba"))
     return CliRunner().invoke(envs_group, args, input=input,
                               catch_exceptions=False)
 
@@ -230,8 +230,7 @@ def test_missing_env_reports_and_exits_zero(tmp_path):
     (it's a no-op, not an error).  This lets a CI script call
     ``clean`` defensively before measurement steps without first
     having to check whether the env exists."""
-    set_capabilities(Capabilities(runtime_config={}, conda_binary="mamba",
-                                  conda_envs={}))
+    set_capabilities(snapshot(manager="mamba"))
     r = CliRunner().invoke(envs_group,
                            ["clean", "molbuilder-siesta-gpu", "--yes"],
                            catch_exceptions=False)

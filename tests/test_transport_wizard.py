@@ -185,61 +185,27 @@ def test_frozen_is_asked_before_moved():
 # what they are owed is the measurement.
 
 
-def _au111_junction(n_layers) -> dict:
-    """A junction whose leads are built the way the app builds one --
-    `modify.add_slab`, one grown down from a sulfur and one up: the leads held,
-    in the cell the slab API gave them, the transport axis closed to one layer spacing past the top
-    lead.
-
-    THROUGH THE REAL SLAB API, not `ase.build.fcc111` by hand (user,
-    2026-09-21: *"Do you even know that we actually have a slab creation
-    API for all of this?"*).  The verdicts are identical either way —
-    checked — but a fixture that hand-rolls the builder is testing a
-    geometry nobody's workflow produces, and the whole subject here is
-    what a real lead does at its periodic boundary.
-    """
-    from molbuilder.modify import add_slab
-    seed = Structure(elements=["S"], positions=np.array([[0.0, 0.0, 30.0]]))
-    left = add_slab(seed, element="Au", plane="111", size=(2, 2, n_layers),
-                    grow="-z")
-    st = add_slab(left, element="Au", plane="111", size=(2, 2, n_layers),
-                  start_z=5.0, grow="+z")
-    pos = np.asarray(st.positions, dtype=float).copy()
-    pos[0, 2] = 2.5                             # the sulfur, between the leads
-    pos[:, 2] -= pos[:, 2].min()
-    n = 4 * n_layers
-    # Listed lower lead, sulfur, upper lead, as the engine reads a junction.
-    order = list(range(1, n + 1)) + [0] + list(range(n + 1, 2 * n + 1))
-    layers = np.unique(np.round(pos[order[:n], 2], 4))
-    cell = np.asarray(st.cell, dtype=float).copy()
-    cell[2] = [0.0, 0.0, float(pos[:, 2].max()) + layers[1] - layers[0]]
-    return {"elements": [st.elements[i] for i in order],
-            "positions": pos[order].tolist(),
-            "cell": cell.tolist(),
-            "axis_kind": ["periodic", "periodic", "transport"],
-            "regions": {"L-electrode": list(range(n)), "bridge": [n],
-                        "R-electrode": list(range(n + 1, 2 * n + 1)),
-                        "frozen_atoms": [i for i in range(2 * n + 1) if i != n]}}
-
-
-def _lead_model(n_layers):
-    """What the extraction makes of that junction's L lead."""
+def _lead_model(n_layers, lead="L-electrode"):
+    """What the extraction makes of that junction's ``lead``."""
+    from support.junction import au111_junction
     from support.road import road_structure
-    return extract_electrode_model(road_structure(_au111_junction(n_layers)),
-                                   "L-electrode")
+    return extract_electrode_model(road_structure(au111_junction(n_layers)),
+                                   lead)
 
 
+@pytest.mark.parametrize("lead", ["L-electrode", "R-electrode"])
 @pytest.mark.parametrize("n_layers,verdict,severity", [
     (3, "continues", "info"), (4, "eclipsed", "warn"), (5, "twin", "warn"),
     (6, "continues", "info"),
 ])
-def test_the_seam_verdict_is_measured(n_layers, verdict, severity):
+def test_the_seam_verdict_is_measured(n_layers, verdict, severity, lead):
     """The whole table, because the interesting half is the failures and
     a test on 3 and 6 alone would pass with the check deleted: what the
-    Transport card says of the lead's boundary (the lead's notes).  That prep
-    says the same is `test_transport_decks_e2e.py`'s, a transport deck needing
-    a real relaxation."""
-    m = _lead_model(n_layers)
+    Transport card says of each lead's boundary (the lead's notes) -- both
+    leads, each measured on its own layers.  That prep says the same is
+    `test_transport_decks_e2e.py`'s, a transport deck needing a real
+    relaxation."""
+    m = _lead_model(n_layers, lead)
     seam = [n for n in m.notes if n.where == "lead.seam"]
     assert len(seam) == 1, f"exactly one seam note: {m.notes}"
     assert verdict in seam[0].message, f"{n_layers} layers -> {seam[0]}"

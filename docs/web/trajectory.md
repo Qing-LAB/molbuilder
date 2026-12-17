@@ -71,7 +71,9 @@ the reading pass's sentence, `runtime_info.forces_not_computed` *(the user,
 TranSIESTA device converges a periodic SCF for its starting density, then runs
 the NEGF loop with open boundaries; the two energies are not on one scale (a
 measured device: 7 cycles near −437,029 eV, then 1000 near −205,444 eV), so
-each phase is a trace on its own iteration axis. The last is shown by default
+each phase is a trace on its own iteration axis, named in the run's words for
+it — `runtime_info.scf_phase_words`, the engine's one declaration beside its
+residuals (*periodic*, *NEGF*; `model/parse.md`). The last is shown by default
 and the SCF line (§ 4) names it; a run with one phase — every relaxation, every
 PySCF run — draws one trace (`model/parse.md` § 5d.5).
 
@@ -173,7 +175,9 @@ such as *stopped before its end: no exit recorded*), *Queued*, *Not launched*,
 started), *Record unreadable* (the reader's own words beneath, naming the file and the
 way out), else *Running*. A file that belongs to no run — an upload — is read by its own
 ending (`run_state`, [`model/parse.md`](?doc=model/parse.md) § 2b): `ended` is
-*Finished*, `stopped` or `out_of_memory` *Stopped*, `unknown` -- a plain structure file, which states none -- no badge, anything else *Running*.
+*Finished*; an ending that did not reach its end *Stopped* — the server says
+which (`data.stopped`, from the one door's two, `_run_ending.FAILED_STATES`:
+`stopped`, `out_of_memory`); `unknown` -- a plain structure file, which states none -- no badge, anything else *Running*.
 *(Reading the run, not the file alone, keeps the badge and the Run panel
 from disagreeing while a job still derives its result after its output
 ended.)* It carries a detail line beneath it with two different facts:
@@ -204,13 +208,23 @@ result Dec 31, 5:06 PM"** — six minutes after epoch zero
 
 **The SCF line** says where the electronic loop is: the step, the SCF cycle and
 its iteration count, the residual and ΔE, and for a device its phase (§ 2).
+**Its words are the engine's record's**: the line's heading (*SIESTA DFT SCF
+progress*, *PySCF SCF progress*), the word its steps are counted by (*CG/MD
+step*, *Geom-opt step*) and what the panel says before the run's first energy
+— each engine's `viewer_words` in the engine table, served with the file
+(`/api/watch/load`'s `viewer_words`); a run no engine declares, the panel's
+neutral *SCF progress*. The page branches on no engine's name.
 **Its rate is not its own.** Seconds per iteration have one source, the
 SCF-timing instrument, one phase at a time
 ([`model/parse.md`](?doc=model/parse.md) § 5c): the server reads the run's
 timing log with the output it belongs to, through the reader the run record
 reads it by (`parse.dirs.record.scf_timing_of`), and the line shows the
-figure for the phase its current row is in — the number the Run panel shows
-([`results.md`](?doc=web/results.md) § 3a). A PySCF run's rows are stamped by
+figure for the phase its current row is in — the number the Run panel shows,
+spelled by the same helper (`lib/time-ago.js`'s `measuredSeconds`,
+[`ui-contract.md`](?doc=web/ui-contract.md) § 4;
+[`results.md`](?doc=web/results.md) § 3a). The memory cap a PySCF run's
+script set is said in the one spelling of a size, the server's
+(`memory_cap_words`, `units.size_words`). A PySCF run's rows are stamped by
 its deck, in its progress log, and timed by the same rule; an output read alone
 has no stamped rows and shows none. A rate is never computed from a
 timestamp: a PySCF log carries epochs, and a date divided by a count is not a
@@ -310,7 +324,10 @@ own Export besides: its picture, and the numbers it draws, as it draws them
 
 - Two endpoints: `POST /api/watch/load` (parse a run) and
   `GET /api/watch/data?mtime=…` (poll for growth) — see
-  [`web-api.md`](?doc=web/web-api.md). A folder handed to the load opens the
+  [`web-api.md`](?doc=web/web-api.md). Beside the parse, each answer carries
+  the engine's words (`viewer_words`), and its `data` whether the file's own
+  ending did not reach its end (`stopped`) and the run's memory cap in words
+  (`memory_cap_words`). A folder handed to the load opens the
   file the run door picks (`runs.openable`); a folder whose result is no
   trajectory — a transmission run's, its calculation's report — is refused
   naming that file and the Results tab, which shows it.

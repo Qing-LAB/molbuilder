@@ -20,7 +20,9 @@
 "use strict";
 
 const VERSION = 1;
-const WRITE_DELAY_MS = 400;
+/* HOW LONG THE LANE GATHERS CHANGES before it writes them once, in ms --
+ * exported for the page a test plays, which waits that long (§ 11.2b). */
+export const WRITE_DELAY_MS = 400;
 
 /**
  * Wire the lane onto a mounted viewer.  Returns a disposer.

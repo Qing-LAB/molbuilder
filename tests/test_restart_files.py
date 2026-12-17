@@ -46,13 +46,13 @@ def test_the_page_says_which_list_the_calculation_follows(own, tmp_path,
     calculation's folder (it would answer molbuilder's list for both)."""
     import json
     from molbuilder.warmfiles import FILENAME, warm_list
-    from molbuilder.web.app import create_app
+    from support.road import served
     bundle = described(road_tree(tmp_path, monkeypatch))
     if own:
         (bundle / FILENAME).write_text(
             Path(warm_list("siesta").path).read_text())
     task = json.loads((bundle / "task.json").read_text())
-    got = create_app(config={}).test_client().post(
+    got = served().post(
         "/api/task-setup/prep-plan",
         json={"text": json.dumps(task),
               "request_text": json.dumps(read_request(bundle)),

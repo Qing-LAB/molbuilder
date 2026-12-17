@@ -439,7 +439,9 @@ library (§ 2.5a) and `notebooks/`, holding molbuilder's example notebooks
 in `notebooks/examples/`
 ([`project-layout.md`](?doc=execution/project-layout.md) § 2.6) — one list
 of them (`projects._tree_own_folders`), which `projects.list_projects`
-lists none of, as it lists no hidden folder.
+lists none of, as it lists no hidden folder. No page makes a folder at the
+root, so every installation makes both
+([`configuration.md`](?doc=configuration.md) § 3.2).
 
 **The canonical topics** (`projects.CANONICAL_TOPICS`): the two storage
 topics, **one run topic per calculation kind** — the kind's `topic` in the
@@ -2105,7 +2107,9 @@ is read at its own schema and made again at any other (TBtrans's digest,
   shows in the page's notifications; the command line's, one a command,
   printed after its answer (`note: …`); anywhere else — a script, a
   notebook — each a Python warning, `persist.ReadNote`, which a notebook shows
-  under its cell.
+  under its cell. A copy molbuilder writes into a scratch folder of its own
+  and reads once — an extension's plan alone — says no note of itself
+  (`persist.unsaid`): the file it was copied from says its own.
 - **Acting's refusal**: `persist.ActingRefused`, a `RecordUnreadable` — so the
   edges say it as every file refusal — naming the file, the key and the way
   on: a later version; a needed key missing; a key the reader does not know;

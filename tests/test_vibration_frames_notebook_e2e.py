@@ -70,7 +70,7 @@ def test_every_shipped_notebook_runs_whole_twice_in_one_kernel(name,
     every cell that draws (tagged ``plot``) drawing its figure both times --
     and the tree it was given holds afterwards exactly the examples written,
     as written: nothing saved into it."""
-    from _road import env_bin
+    from support.real_engine import env_bin
     from molbuilder.jupyter import notebook_environment
     from molbuilder.projects import write_examples
     assert _SHIPPED, "molbuilder ships no example notebook"
@@ -197,7 +197,7 @@ def test_the_transport_examples_checks_hold_for_a_number_a_person_changes(
     a cycle that does not settle handing on no density, the next cell dying
     of a `TypeError`; the table saying a change breaks a benchmark it no
     longer breaks."""
-    from _road import env_bin
+    from support.real_engine import env_bin
     notebook = data_dir() / "examples" / "transport-junction-by-hand.ipynb"
     env = {k: v for k, v in os.environ.items()
            if not k.startswith("MOLBUILDER_")}

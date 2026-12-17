@@ -12,14 +12,13 @@ from __future__ import annotations
 
 import textwrap
 import threading
-from pathlib import Path
 
 import pytest
 
 from molbuilder import template as T
 from molbuilder.references import citation_for
+from support.node_esm import LIB
 
-STATIC = Path(__file__).resolve().parents[1] / "molbuilder" / "web" / "static"
 
 
 @pytest.fixture
@@ -31,7 +30,7 @@ def lib_server():
 
     @app.route("/lib/<path:p>")
     def lib(p):
-        return send_from_directory(STATIC / "lib", p)
+        return send_from_directory(LIB, p)
 
     @app.route("/")
     def root():

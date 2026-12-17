@@ -9,12 +9,10 @@ close left (`test_inspector_registry_e2e.py::TestInspectorListenerTeardown`).
 """
 from __future__ import annotations
 
-from pathlib import Path
 
-from tests._node_esm import run_node
+from support.node_esm import LIB, run_node
 
-STATIC = Path(__file__).resolve().parents[1] / "molbuilder" / "web" / "static"
-LIFECYCLE = STATIC / "lib" / "inspectors" / "lifecycle.js"
+LIFECYCLE = LIB / "inspectors" / "lifecycle.js"
 
 _TARGET_STUB = """
 globalThis.window = globalThis;

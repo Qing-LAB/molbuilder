@@ -561,6 +561,15 @@ def api_files_list():
     for e in entries:
         e["topic"] = rel is not None and _is_canonical_topic_dir(
             resolved / e["name"], rel + (e["name"],))
+    # ...AND WHICH ARE PROJECTS, by the one list of them
+    # (`projects.list_projects`): the tree's own folders -- its
+    # pseudopotential library, its notebooks -- are none (`job-contracts.md`
+    # § 2.5), so the sidebar offers a project its type-the-name delete and
+    # decides no project itself.
+    from molbuilder.projects import list_projects
+    projects = set(list_projects()) if rel == () else set()
+    for e in entries:
+        e["project"] = e["kind"] == "directory" and e["name"] in projects
 
     return jsonify({
         "ok":      True,
@@ -982,14 +991,19 @@ def api_files_read_range():
     polite cleanup for the typical "scrolling forward, next page"
     case where the END boundary is naturally arbitrary.
 
-    Returns ``{ok: True, path, offset, length, file_size, mtime,
-    text, eof}`` where:
+    Returns ``{ok: True, path, offset, length, file_size, size_words,
+    window_bytes, mtime, text, eof}`` where:
         offset       -- the absolute byte offset where ``text`` starts
                         (negative-offset requests get RESOLVED here).
         length       -- bytes in ``text`` (after UTF-8 trim).  May be
                         less than ``max_bytes``.
         file_size    -- total size of the file.  Lets the client show
                         a "loaded X of Y" indicator.
+        size_words   -- that size in the one spelling of a file's size
+                        (`units.size_words`), which a page draws.
+        window_bytes -- the window this read was made with: ``max_bytes``
+                        as asked, else the server's own -- so a page that
+                        pages a file names no byte count of its own.
         eof          -- True iff ``offset + length == file_size``;
                         client uses this to disable "Load more".
     """
@@ -1060,12 +1074,15 @@ def api_files_read_range():
     length = len(trimmed)
     eof    = (offset + length) >= file_size
 
+    from molbuilder.units import size_words
     return jsonify({
         "ok":        True,
         "path":      str(resolved),
         "offset":    offset,
         "length":    length,
         "file_size": file_size,
+        "size_words": size_words(file_size),
+        "window_bytes": max_bytes,
         "mtime":     st.st_mtime,
         "text":      text,
         "eof":       eof,

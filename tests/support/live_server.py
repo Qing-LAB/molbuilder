@@ -1,14 +1,15 @@
 """THE way a test starts a real HTTP server for the app.
 
-A test that needs the app serving asks for ``app_at`` (`tests/conftest.py`,
-`process/testing.md` § 2a), the one fixture over :func:`serve`: module-scoped,
-standing on the module's tree, the projects root read at each request so a
-test pointing the door at a tree of its own is answered from it.  This module
-keeps the server itself, once, as a context manager: for a test that needs a
-DIFFERENT app -- sign-in on, a rate limit (``serve(config)``) -- for a test
-serving a real run's tree, which it points the door at first, and for the
-e2e files that still start their own until F10 runs them; and the port a
-server started as a person starts it (:func:`free_serve_port`).
+A test that needs the app serving asks for one of the two fixtures over
+:func:`serve` (`tests/conftest.py`, `process/testing.md` § 2a): ``app_at``,
+module-scoped, standing on the module's tree, the projects root read at each
+request so a test pointing the door at a tree of its own is answered from
+it; or ``app_per_test``, a server started for one test, on its own tree.
+This module keeps the server itself, once, as a context manager: for those
+two, for a test that needs a DIFFERENT app -- sign-in on, a rate limit
+(``serve(config)``) -- and for a test serving a real run's tree, which it
+points the door at first; and the port a server started as a person starts
+it (:func:`free_serve_port`).
 """
 from __future__ import annotations
 
@@ -24,11 +25,11 @@ from pathlib import Path
 def serve(config=None):
     """Run the app on an ephemeral port; yield its base URL.
 
-    The app is ``create_app(config=config)``'s: the sections it reads at
-    start -- sign-in, admin, rate limit -- from no file; none given, no
-    sign-in stands in a page's way, and a test that is about signing in hands
-    its ``auth`` section in, or its rate limit (`process/testing.md` § 3b:
-    the real thing).  The port is chosen by the OS — 0 — so concurrent test
+    The app is the one a test serves (`support.road.served`) -- its
+    sections from no file, so no sign-in stands in a page's way -- unless
+    ``config`` is given: then ``create_app(config=config)``'s, for a test
+    that is about signing in, which hands its ``auth`` section in, or its
+    rate limit (`process/testing.md` § 3b: the real thing).  The port is chosen by the OS — 0 — so concurrent test
     modules never collide on a fixed number, and the thread is a daemon so a
     hung shutdown cannot keep the interpreter alive.
 
@@ -56,6 +57,7 @@ def serve(config=None):
     from molbuilder.projects import PROJECTS_ROOT_ENV
     from molbuilder.web.app import create_app
     from molbuilder.web.blueprints import docs as docs_blueprint
+    from support.road import served
 
     if not os.environ.get(PROJECTS_ROOT_ENV):
         raise RuntimeError(
@@ -69,8 +71,9 @@ def serve(config=None):
     served_docs = shutil.copytree(the_docs(), os.path.join(own_docs, "docs"))
     docs_blueprint._docs_root = lambda: Path(served_docs)
 
-    server = make_server("127.0.0.1", 0, create_app(config=config or {}),
-                         threaded=True)
+    app = (served().application if config is None
+           else create_app(config=config))
+    server = make_server("127.0.0.1", 0, app, threaded=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:

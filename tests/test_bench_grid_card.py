@@ -18,12 +18,9 @@ import json
 import pytest
 
 from conftest import write_machine_record
-from molbuilder.config_dir import ensure_private_dir
-from molbuilder.scheduler import (Domain, Environment, Topology,
-                                  environments_dir, named_environment_path,
-                                  write_environment)
+from molbuilder.scheduler import Domain, Topology
 from support.machines import SLURM
-from support.road import (described, jobset, read_request, road_tree,
+from support.road import (described, prep_groups, read_request, road_tree,
                           write_request)
 
 
@@ -89,14 +86,8 @@ def bundle(tmp_path, monkeypatch):
                                 "gpu_count": 1})
 
 
-@pytest.fixture()
-def client():
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client()
-
-
-def _post(client, dest, bench, target="(this machine)", domain=None):
-    return client.post("/api/task-setup/bench-grid",
+def _post(web_client, dest, bench, target="(this machine)", domain=None):
+    return web_client.post("/api/task-setup/bench-grid",
                        json={"dest": str(dest), "target": target,
                              "bench": bench,
                              **({"domain": domain} if domain is not None
@@ -106,7 +97,7 @@ def _post(client, dest, bench, target="(this machine)", domain=None):
 
 class TestTheDoorServesTheOneEnumerator:
 
-    def test_a_cell_is_fit_on_every_queue_while_none_is_named(self, client,
+    def test_a_cell_is_fit_on_every_queue_while_none_is_named(self, web_client,
                                                               bundle):
         """`task-setup.md` § 6.2a: before the description names the
         benchmark's queue, the card fits each cell on every queue of the
@@ -114,8 +105,8 @@ class TestTheDoorServesTheOneEnumerator:
         # A CPU-family grid states no device counts: declaring `gpu_count`
         # beside `use_gpu: [false]` is refused by name upstream, because
         # the counts would be silently ignored.
-        d = _post(client, bundle, {"mpi_np": [48], "omp_threads": [1],
-                                   "use_gpu": [False]})
+        d = _post(web_client, bundle, {"mpi_np": [48], "omp_threads": [1],
+                                       "use_gpu": [False]})
         assert d["ok"] is True, d
         assert d["cells"], "a resolvable grid must answer its cells"
         one = d["cells"][0]
@@ -124,7 +115,7 @@ class TestTheDoorServesTheOneEnumerator:
         assert _queues(one) == {"short": True, "public": True, "cpu": True}, (
             f"every queue holds a 48-rank CPU cell; got {one['fit']}")
 
-    def test_the_axes_SENT_win_over_the_axes_on_disk(self, client, bundle):
+    def test_the_axes_SENT_win_over_the_axes_on_disk(self, web_client, bundle):
         """The card's edits live in the browser's model until the person
         saves, so a list read from `job-request.json` would describe the previous
         state.  The point of the door is that it does not.
@@ -137,28 +128,28 @@ class TestTheDoorServesTheOneEnumerator:
         req["bench"] = saved
         write_request(bundle, req)
 
-        d = _post(client, bundle, {"mpi_np": [64], "omp_threads": [1],
-                                   "use_gpu": [False]})
+        d = _post(web_client, bundle, {"mpi_np": [64], "omp_threads": [1],
+                                       "use_gpu": [False]})
         labels = {c["label"] for c in d["cells"]}
         assert labels == {"G0N64C1"}, (
             f"the in-flight 64 must be the whole grid, and the saved 16 must "
             f"not appear; got {sorted(labels)}")
 
     def test_a_declared_cell_no_node_holds_is_kept_with_its_fit(
-            self, client, bundle):
+            self, web_client, bundle):
         """`scheduler.md` R6, `generator.md` § 4.3a: a declared cell is
         kept whatever the record says, and its fit names what each kind of
         machine lacks (R4, R10) -- the scheduler decides."""
         _with_queue(bundle, "short")
-        d = _post(client, bundle, {"mpi_np": [48, 128], "omp_threads": [1],
-                                   "use_gpu": [True], "gpu_count": [4]})
+        d = _post(web_client, bundle, {"mpi_np": [48, 128], "omp_threads": [1],
+                                       "use_gpu": [True], "gpu_count": [4]})
         cells = {c["label"]: c for c in d["cells"]}
         assert _queues(cells["G4N48C1"]) == {"short": True}, cells
         wide = cells["G4N128C1"]
         assert _queues(wide) == {"short": False}, wide
         assert "the 128-core machines have no GPU" in wide["fit"][0]["line"]
 
-    def test_the_card_fits_the_queue_the_description_names(self, client,
+    def test_the_card_fits_the_queue_the_description_names(self, web_client,
                                                            bundle):
         """A benchmark measures on one queue, the one its description names
         (`allocation.domain`, `generator.md` § 4.3a), and the card fits each
@@ -166,43 +157,43 @@ class TestTheDoorServesTheOneEnumerator:
         (`prep_inputs.fold_allocation`) -- so the card's fit is the one prep
         says.  `public`'s GPU nodes are 48 cores wide."""
         _with_queue(bundle, "public")
-        d = _post(client, bundle, {"mpi_np": [48, 96], "omp_threads": [1],
-                                   "use_gpu": [True], "gpu_count": [1]})
+        d = _post(web_client, bundle, {"mpi_np": [48, 96], "omp_threads": [1],
+                                       "use_gpu": [True], "gpu_count": [1]})
         assert d["ok"] is True, d
         assert {c["label"]: _queues(c) for c in d["cells"]} == {
             "G1N48C1": {"public": True}, "G1N96C1": {"public": False}}, d
 
-    def test_the_card_fits_the_queue_picked_on_the_page(self, client,
+    def test_the_card_fits_the_queue_picked_on_the_page(self, web_client,
                                                         bundle):
         """`task-setup.md` § 6.2a: the cells are fit on the queue picked on
         the page -- sent with the axes, before it is saved -- as a prep's
         `--domain` would place them (`prep_inputs.fold_allocation`), over
         the queue the saved description names."""
         _with_queue(bundle, "public")
-        d = _post(client, bundle, {"mpi_np": [48], "omp_threads": [1],
-                                   "use_gpu": [False]}, domain="short")
+        d = _post(web_client, bundle, {"mpi_np": [48], "omp_threads": [1],
+                                       "use_gpu": [False]}, domain="short")
         assert d["ok"] is True, d
         assert all(_queues(c) == {"short": True} for c in d["cells"]), d
 
     def test_with_none_picked_on_the_page_every_queue_is_asked(
-            self, client, bundle):
+            self, web_client, bundle):
         """`task-setup.md` § 6.2a: the page shows no queue picked -- its
         model's allocation names none -- so each cell is fit on every queue
         of the record, whatever the saved description still names."""
         _with_queue(bundle, "public")
-        d = _post(client, bundle, {"mpi_np": [48], "omp_threads": [1],
-                                   "use_gpu": [False]}, domain="")
+        d = _post(web_client, bundle, {"mpi_np": [48], "omp_threads": [1],
+                                       "use_gpu": [False]}, domain="")
         assert d["ok"] is True, d
         assert all(set(_queues(c)) == {"short", "public", "cpu"}
                    for c in d["cells"]), d
 
     def test_an_unresolvable_declaration_answers_the_readers_own_words(
-            self, client, bundle):
+            self, web_client, bundle):
         """A grid that cannot be resolved at all is a 400 carrying the
         refusal the terminal gives -- not a browser-side paraphrase, which
         would be a second account of the same rule, free to drift."""
-        d = _post(client, bundle, {"mpi_np": [48], "omp_threads": [1],
-                                   "use_gpu": [False], "gpu_count": [2]})
+        d = _post(web_client, bundle, {"mpi_np": [48], "omp_threads": [1],
+                                       "use_gpu": [False], "gpu_count": [2]})
         assert d["ok"] is False
         assert "gpu_count" in d["error"] and "use_gpu" in d["error"]
 
@@ -239,12 +230,10 @@ class TestPickingThisMachineIsAnAnswer:
         menu = [Domain.from_row(dict(r, name="sol-" + r["name"]))
                 for r in _DOMAINS]
         write_machine_record(scheduler=SLURM, topology=_NODE, domains=menu)
-        ensure_private_dir(environments_dir())
-        write_environment(
-            Environment(scheduler=SLURM, topology=_NODE, domains=menu),
-            named_environment_path("sol"))
+        write_machine_record(name="sol", scheduler=SLURM, topology=_NODE,
+                             domains=menu)
 
-    def test_the_grid_resolves_when_this_machine_was_picked(self, client,
+    def test_the_grid_resolves_when_this_machine_was_picked(self, web_client,
                                                             bundle):
         """...and the card, a preview, writes nothing: it reads the record a
         prep would snapshot (`configuration.md` M-3; W52 -- every edit pause
@@ -252,7 +241,7 @@ class TestPickingThisMachineIsAnAnswer:
         for another was refused as a contradiction of a prep never made)."""
         self._a_cluster_on_file()
         for target in ("(this machine)", "sol"):
-            d = _post(client, bundle,
+            d = _post(web_client, bundle,
                       {"mpi_np": [48], "omp_threads": [1],
                        "use_gpu": [False]}, target=target)
             assert d["ok"] is True, (target, d)
@@ -266,26 +255,24 @@ class TestPickingThisMachineIsAnAnswer:
             assert not (bundle / "environment.json").exists(), (
                 "the card snapshotted the machine into the calculation")
 
-    def test_naming_nothing_is_still_refused(self, client, bundle):
+    def test_naming_nothing_is_still_refused(self, web_client, bundle):
         """The other half.  The refusal is right when nobody answered -- what
         was wrong was applying it to somebody who did."""
         self._a_cluster_on_file()
-        d = _post(client, bundle,
+        d = _post(web_client, bundle,
                   {"mpi_np": [48], "omp_threads": [1], "use_gpu": [False]},
                   target=None)
         assert d["ok"] is False and d["error"]
 
-    def test_a_prepped_folders_own_snapshot_still_wins(self, client, bundle):
+    def test_a_prepped_folders_own_snapshot_still_wins(self, web_client, bundle):
         """What the `None` is FOR, and the reason this is not fixed by
         mapping the label to `LOCAL_TARGET`: the calculation was prepared on
         a record whose queues are `short` and `public`, and those are the
         queues the grid is measured against even though a named record and
         a local one, listing others, both exist now."""
-        r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-                   "--target", "this", "--no-sbatch")
-        assert r.exit_code == 0, r.output
+        prep_groups(bundle, 1, more=("--no-sbatch",))
         self._a_cluster_on_file()
-        d = _post(client, bundle,
+        d = _post(web_client, bundle,
                   {"mpi_np": [4], "omp_threads": [1], "use_gpu": [True],
                    "gpu_count": [1]},
                   target="(this machine)")
@@ -311,9 +298,9 @@ def _documents(bundle, **request):
     return json.loads((bundle / "task.json").read_text()), req
 
 
-def _plan(client, task, request):
-    return client.post("/api/task-setup/prep-plan",
-                       json={"text": json.dumps(task),
+def _plan(web_client, task, request):
+    return web_client.post("/api/task-setup/prep-plan",
+                           json={"text": json.dumps(task),
                              "request_text": json.dumps(request)}).get_json()
 
 
@@ -329,7 +316,7 @@ def _runnable(bundle):
     write_request(bundle, req)
 
 
-def test_the_prep_door_reads_the_FILE_and_not_a_posted_document(client, bundle):
+def test_the_prep_door_reads_the_FILE_and_not_a_posted_document(web_client, bundle):
     """The prep door takes a FOLDER: the one entry reads its `task.json`
     and its `job-request.json`.
 
@@ -346,7 +333,7 @@ def test_the_prep_door_reads_the_FILE_and_not_a_posted_document(client, bundle):
     req["stages"]["coarse"]["execution"] = {"mpi_np": 7}
     write_request(bundle, req)
 
-    r = client.post("/api/task-setup/prep", json={
+    r = web_client.post("/api/task-setup/prep", json={
         "dest": str(bundle), "kind": "task", "groups": [1], "plan": True,
         # a document saying something ELSE -- it must be ignored
         "request": {"stages": {"coarse": {"group": 1,
@@ -368,12 +355,12 @@ class TestTheBenchPreviewSaysNothingAboutTheRun:
     the run condition's numbers, which no trial uses.  The preview is the
     entry's now, and a bench's answer carries neither."""
 
-    def test_a_bench_preview_carries_no_launch(self, client, bundle):
+    def test_a_bench_preview_carries_no_launch(self, web_client, bundle):
         _runnable(bundle)
         req = read_request(bundle)
         req["bench"] = {"mpi_np": [4], "omp_threads": [1], "gpu_count": [1]}
         write_request(bundle, req)
-        r = client.post("/api/task-setup/prep", json={
+        r = web_client.post("/api/task-setup/prep", json={
             "dest": str(bundle), "kind": "bench", "stages": ["coarse"],
             "plan": True})
         assert r.status_code == 200, r.get_data(as_text=True)
@@ -382,13 +369,13 @@ class TestTheBenchPreviewSaysNothingAboutTheRun:
             "the bench preview named the run's launch: "
             + repr(body.get("launch")))
 
-    def test_a_run_preview_carries_its_header_line_for_line(self, client,
+    def test_a_run_preview_carries_its_header_line_for_line(self, web_client,
                                                              bundle):
         """The other half -- and A13's end point: the header the plan holds,
         as it will be written: every line the preview shows is the line the
         Prep of that plan writes, and no other."""
         _runnable(bundle)
-        r = client.post("/api/task-setup/prep", json={
+        r = web_client.post("/api/task-setup/prep", json={
             "dest": str(bundle), "kind": "task", "groups": [1],
             "plan": True})
         assert r.status_code == 200, r.get_data(as_text=True)
@@ -396,7 +383,7 @@ class TestTheBenchPreviewSaysNothingAboutTheRun:
         header = (pv["answers"][0].get("launch") or {}).get("header") or []
         assert "#SBATCH -n 4" in header and "#SBATCH -p short" in header, (
             "the run lost its A13 block: " + repr(header))
-        r = client.post("/api/task-setup/prep", json={
+        r = web_client.post("/api/task-setup/prep", json={
             "dest": str(bundle), "kind": "task", "groups": [1],
             "plan_id": pv["plan_id"]})
         assert r.status_code == 200, r.get_data(as_text=True)
@@ -411,17 +398,17 @@ class TestThePlanComesFromTheProducer:
     the page composed would be free to disagree with the thing it
     describes."""
 
-    def test_each_stage_names_its_directory_from_the_one_namer(self, client,
+    def test_each_stage_names_its_directory_from_the_one_namer(self, web_client,
                                                                bundle):
-        d = _plan(client, *_documents(bundle))
+        d = _plan(web_client, *_documents(bundle))
         assert d["ok"] is True, d
         assert [r["dir"] for r in d["stages"]] == ["01_coarse", "02_medium"]
 
-    def test_every_stage_shows_the_ONE_allocation(self, client, bundle):
+    def test_every_stage_shows_the_ONE_allocation(self, web_client, bundle):
         """§ 6.8a: the calculation asks the scheduler for one queue, one
         wall, one memory.  `prep task <stage>` is already per stage, so a
         rung that wants a different wall says so on its own command."""
-        d = _plan(client, *_documents(bundle))
+        d = _plan(web_client, *_documents(bundle))
         # THE EFFECTIVE ASK per stage (`ask`: the run card's over the
         # calculation's, the fold prep uses) -- here every stage's is the
         # calculation's one allocation.
@@ -429,43 +416,43 @@ class TestThePlanComesFromTheProducer:
             assert row["ask"] == {"domain": "short",
                                   "time": "1-00:00:00", "mem": None}
 
-    def test_the_chosen_shape_is_EXECUTION_never_the_bench(self, client,
+    def test_the_chosen_shape_is_EXECUTION_never_the_bench(self, web_client,
                                                            bundle):
         """`stages.md` § 6.8d: the run's condition is `execution`, its own
         block.  A `bench` row is a thing to measure at any length -- including
         length one, which is one trial.  The two blocks are independent, and
         this is the test that says so from the surface's side."""
-        d = _plan(client, *_documents(bundle))
+        d = _plan(web_client, *_documents(bundle))
         for row in d["stages"]:
             assert row["chosen"] == {}, (
                 "a bench row reached the run's shape: " + repr(row["chosen"]))
         withcond = _documents(bundle, execution={"mpi_np": 8})
-        for row in _plan(client, *withcond)["stages"]:
+        for row in _plan(web_client, *withcond)["stages"]:
             assert row["chosen"] == {"mpi_np": 8}
 
-    def test_the_bench_row_carries_every_axis(self, client, bundle):
-        d = _plan(client, *_documents(bundle))
+    def test_the_bench_row_carries_every_axis(self, web_client, bundle):
+        d = _plan(web_client, *_documents(bundle))
         assert d["bench"]["axes"] == {"mpi_np": [4, 8, 16], "omp_threads": [4]}
         assert d["bench"]["allocation"]["domain"] == "short"
 
-    def test_the_bench_rungs_name_the_container_the_sweep_LANDS_in(self, client,
+    def test_the_bench_rungs_name_the_container_the_sweep_LANDS_in(self, web_client,
                                                                    bundle):
         """The container is `<NN>_<stage>/bench`; the dash form
         (`bench-<point>`) is a TRIAL's name, which lives INSIDE one.  ONE ENTRY PER RUNG,
         because `prep bench` takes a stage and the container lives inside
         the stage it measures.
         """
-        d = _plan(client, *_documents(bundle))
+        d = _plan(web_client, *_documents(bundle))
         assert d["bench"]["rungs"] == [
             {"stage": "coarse", "dir": "01_coarse/bench"},
             {"stage": "medium", "dir": "02_medium/bench"}]
 
-    def test_a_description_mid_edit_is_refused_in_its_own_words(self, client,
+    def test_a_description_mid_edit_is_refused_in_its_own_words(self, web_client,
                                                                 bundle):
         """Unreadable is ordinary while someone types, and the card hides the
         list rather than showing a plan for a document that no longer says
         what it did."""
-        d = _plan(client, {"schema": "molbuilder/task@2"},
+        d = _plan(web_client, {"schema": "molbuilder/task@2"},
                   _documents(bundle)[1])
         assert d["ok"] is False and d["error"]
 
@@ -474,13 +461,13 @@ class TestThePlanComesFromTheProducer:
 #  How many runs of each stage were launched — asked, not worked out     #
 # --------------------------------------------------------------------- #
 
-def _attempts(client, dest):
+def _attempts(web_client, dest):
     """The folder answer's run counts -- the one door (`/api/task-setup/folder`)."""
-    return client.get("/api/task-setup/folder?dir=" + str(dest)).get_json()[
+    return web_client.get("/api/task-setup/folder?dir=" + str(dest)).get_json()[
         "attempts"]
 
 
-def test_the_folder_answer_counts_each_stage_s_launched_runs(client, bundle):
+def test_the_folder_answer_counts_each_stage_s_launched_runs(web_client, bundle):
     """A run is one launch (`project-layout.md` § 1.6.1), and prep opens a
     stage's first run for the launch to come (§ 1.6.2): after a Prep,
     nothing has run, and the count beside the stage says so -- worked out
@@ -493,16 +480,16 @@ def test_the_folder_answer_counts_each_stage_s_launched_runs(client, bundle):
     from molbuilder.jobset.naming import stage_home
     from molbuilder.task import of as task_of
     first = task_of(bundle).stages[0].name
-    assert _attempts(client, bundle)["stages"][first] == {"attempts": 0}
+    assert _attempts(web_client, bundle)["stages"][first] == {"attempts": 0}
     _runnable(bundle)
     ask = {"dest": str(bundle), "kind": "task", "groups": [1]}
-    preview = client.post("/api/task-setup/prep", json={**ask, "plan": True})
+    preview = web_client.post("/api/task-setup/prep", json={**ask, "plan": True})
     assert preview.status_code == 200, preview.get_data(as_text=True)
-    done = client.post("/api/task-setup/prep", json={
+    done = web_client.post("/api/task-setup/prep", json={
         **ask, "plan_id": preview.get_json()["plan_id"]})
     assert done.status_code == 200, done.get_data(as_text=True)
     assert latest_attempt(stage_home(bundle, task_of(bundle), first).dir), (
         "the Prep opened no run: the case this test is for did not arise")
-    assert _attempts(client, bundle)["stages"][first] == {"attempts": 0}, (
+    assert _attempts(web_client, bundle)["stages"][first] == {"attempts": 0}, (
         "a stage nothing has run counts a run")
 

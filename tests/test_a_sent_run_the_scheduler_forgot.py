@@ -257,7 +257,7 @@ def test_a_stage_its_groups_walk_never_started(tmp_path, monkeypatch):
     from molbuilder.joblist import this_host
     from molbuilder.runs import concluded
     from molbuilder.task import of as task_of
-    from support.road import read_request, save_both
+    from support.road import prep_groups, read_request, save_both
     bundle, run, names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
     task = json.loads((bundle / "task.json").read_text())
     task["varies"] = sorted({*task.get("varies", []), "restart"})
@@ -269,9 +269,7 @@ def test_a_stage_its_groups_walk_never_started(tmp_path, monkeypatch):
         "group"]
     saved = save_both(bundle, task, request)
     assert saved.status_code == 200, saved.get_json()
-    r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-               "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, 1)
     with left_in_the_background("task", "--bundle", bundle) as job:
         run = latest_attempt(stage_home(bundle, task_of(bundle),
                                         "coarse").dir)

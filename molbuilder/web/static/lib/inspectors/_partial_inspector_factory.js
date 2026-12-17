@@ -24,8 +24,6 @@
  *        match         function(file) -> bool
  *        resultCategory function(file) -> string  (optional; used by
  *                              the /results picker's optgroup labels)
- *        isResult      bool   (default true; matches both current
- *                              call-sites)
  *        provide       object (optional)  extra values merged into the
  *                              opts the core's mount() receives.
  *
@@ -53,7 +51,7 @@
      * (broken deployment, CDN issue, script-order regression).
      * XSS-safe: createElement + textContent only.
      */
-    function _renderError(host, displayName, file, reason) {
+    function _renderError(host, name, displayName, file, reason) {
         host.innerHTML = "";
         const card = document.createElement("section");
         card.className = "card inspector-card error-card";
@@ -76,20 +74,12 @@
         reasonLine.appendChild(code);
         card.appendChild(reasonLine);
         host.appendChild(card);
-        _announceEnded(reason);
-    }
-
-    /* A mount that ends in an error card has ENDED: say so, the way a
-     * rendered viewer does, so the tab's loading cover and the picker's
-     * "Parsing…" line do not sit over the card for their safety timers
-     * (the Results-tab review, 2026-09-28). */
-    function _announceEnded(reason) {
-        try {
-            document.dispatchEvent(new CustomEvent(
-                ((root.molbuilder || {}).constants || {})
-                    .EVENT_INSPECTOR_READY || "molbuilder:inspector:ready",
-                { detail: { error: String(reason || "") } }));
-        } catch (_) { /* older headless runners */ }
+        /* A mount that ends in an error card has ENDED: said through the
+         * inspectors' one door, the way a rendered viewer says it, so the
+         * tab's loading cover and the picker's "Parsing…" line do not sit
+         * over the card for their safety timers. */
+        root.molbuilder.inspectorLifecycle.announceReady(
+            name, { error: String(reason || "") });
     }
 
     function makePartialInspector(opts) {
@@ -98,13 +88,18 @@
         const coreApiKey    = opts.coreApiKey;
         const provide       = opts.provide || {};
         const partialUrl    = opts.partialUrl;
-        const errorDisplay  = opts.errorDisplayName || displayName;
 
+        /* A RESULT: what it shows is a run's, listed in the Result file
+         * menu (`presenters.md` § 1).  ITS FIRST PAINT COMES LATE -- a
+         * partial fetched, then a core that loads the file and mounts a 3D
+         * viewer -- so the controller covers the panel until the core
+         * announces its load ended (`results.md` § 3). */
         const inspector = {
-            name:        name,
-            displayName: displayName,
-            isResult:    (opts.isResult !== false),
-            match:       opts.match,
+            name:              name,
+            displayName:       displayName,
+            isResult:          true,
+            coverWhileLoading: true,
+            match:             opts.match,
         };
         if (typeof opts.resultCategory === "function") {
             inspector.resultCategory = opts.resultCategory;
@@ -122,7 +117,7 @@
             // visible error card, not a half-mounted UI.
             const api = (root.molbuilder || {})[coreApiKey];
             if (!api || typeof api.mount !== "function") {
-                _renderError(host, errorDisplay, file,
+                _renderError(host, name, displayName, file,
                     "A part of this page did not load, so this file "
                     + "cannot be shown \u2014 reload the page.");
                 return { dispose() { host.innerHTML = ""; } };
@@ -145,7 +140,7 @@
                 .then((answer) => {
                     if (aborted || answer.aborted) return;
                     if (!answer.ok) {
-                        _renderError(host, errorDisplay, file,
+                        _renderError(host, name, displayName, file,
                             partialUrl + ": " + answer.error);
                         return;
                     }
@@ -168,7 +163,7 @@
                     });
                 })
                 .catch((err) => {
-                    _renderError(host, errorDisplay, file,
+                    _renderError(host, name, displayName, file,
                         (err && err.message) || String(err));
                 });
 

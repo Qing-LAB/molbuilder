@@ -755,22 +755,16 @@ def test_the_shipped_monitor_resolves_it_with_no_molbuilder_installed(
     This writes that file into an otherwise empty directory, runs the monitor
     from it with no molbuilder reachable, and asks it where it would look.
     """
-    from molbuilder import runfiles, runwrap
+    from molbuilder import runfiles
 
     ship = tmp_path / "jobdir"
     ship.mkdir()
-    (ship / runfiles.MONITOR_BUNDLE).write_bytes(
-        runwrap.build(runfiles.MONITOR_BUNDLE))
-
     # NOTHING OF MOLBUILDER REACHABLE, enforced (`support.job_python`): the
     # host env finds this checkout from any folder.
     proc = job_python.run(
-        [f"import sys; sys.path.insert(0, {runfiles.MONITOR_BUNDLE!r}); "
-         "import mb_monitor; print(mb_monitor.default_notify_path())"],
-        packages=job_python.bundle_packages(runfiles.MONITOR_BUNDLE),
-        members=job_python.bundle_members(runfiles.MONITOR_BUNDLE),
-        cwd=ship, env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")},
-        timeout=60)
+        ["import mb_monitor; print(mb_monitor.default_notify_path())"],
+        bundle=runfiles.MONITOR_BUNDLE, cwd=ship,
+        env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")}, timeout=60)
     assert proc.returncode == 0, (
         f"the shipped monitor could not resolve its own path:\n{proc.stderr}")
     assert proc.stdout.strip() == str(
@@ -812,14 +806,11 @@ def test_each_bundle_loads_on_the_packages_its_row_allows_alone(tmp_path,
         bundle, runwrap.bundle(bundle).packages)
     ship = tmp_path / "jobdir"
     ship.mkdir()
-    (ship / bundle).write_bytes(runwrap.build(bundle))
-    members = job_python.bundle_members(bundle)
     proc = job_python.run(
-        [f"sys.path.insert(0, {bundle!r})",
-         f"for member in {members!r}:",
+        [f"for member in {job_python.bundle_members(bundle)!r}:",
          "    __import__(member)",
          "print('loaded')"],
-        packages=packages, members=members, cwd=ship,
+        bundle=bundle, packages=packages, cwd=ship,
         env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")})
     assert proc.returncode == 0 and "loaded" in proc.stdout, (
         f"{bundle} needs beside the job what its row does not allow:\n"
@@ -835,19 +826,14 @@ def test_what_a_run_or_point_continued_from_is_read_beside_the_job(
     relaxation call on every launch (`spectra.siesta_vibration.plan_call`),
     on the job's python with molbuilder absent.  A first launch's run and
     its relaxation point hold no record of it: each answers none."""
-    from molbuilder import runwrap
-
     ship = tmp_path / "jobdir"
     run = ship / "01_freq" / "run-0"
     (run / "relax").mkdir(parents=True)
-    (ship / bundle).write_bytes(runwrap.build(bundle))
     proc = job_python.run(
-        [f"sys.path.insert(0, {bundle!r})",
-         "import runrecord",
+        ["import runrecord",
          f"print(runrecord.read_continued_from({str(run)!r}),"
          f" runrecord.read_continued_from({str(run / 'relax')!r}))"],
-        packages=CHAPTER_PACKAGES[bundle],
-        members=job_python.bundle_members(bundle), cwd=ship,
+        bundle=bundle, packages=CHAPTER_PACKAGES[bundle], cwd=ship,
         env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")}, timeout=60)
     assert proc.returncode == 0 and proc.stdout.strip() == "None None", (
         f"{bundle}: what a run continued from does not read beside the "
@@ -866,23 +852,19 @@ def test_the_shipped_monitor_reads_its_card_layout_from_its_own_bundle(
     page and the status line spell it (§ 4.1a's table: a force in eV/Å).
     THE SILENT FAILURE (to 2.94.1): the card's force typed *eV/Ang* beside
     the status line's *eV/Å*."""
-    from molbuilder import runfiles, runwrap
+    from molbuilder import runfiles
 
     ship = tmp_path / "jobdir"
     ship.mkdir()
-    (ship / runfiles.MONITOR_BUNDLE).write_bytes(
-        runwrap.build(runfiles.MONITOR_BUNDLE))
     proc = job_python.run(
-        [f"sys.path.insert(0, {runfiles.MONITOR_BUNDLE!r})",
-         "import mb_monitor, report_cards",
+        ["import mb_monitor, report_cards",
          "lay = report_cards.load()",
          "print('loaded', lay.source, mb_monitor.card("
          "{'event': 'finish', 'energy': 1.5, 'max_force': 0.0123}, "
          "receiver='discord', layout=lay)['fields'])"],
-        packages=CHAPTER_PACKAGES[runfiles.MONITOR_BUNDLE],
-        members=job_python.bundle_members(runfiles.MONITOR_BUNDLE),
-        cwd=ship, env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")},
-        timeout=60)
+        bundle=runfiles.MONITOR_BUNDLE,
+        packages=CHAPTER_PACKAGES[runfiles.MONITOR_BUNDLE], cwd=ship,
+        env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")}, timeout=60)
     assert proc.returncode == 0 and "loaded" in proc.stdout, (
         f"the shipped monitor cannot read its card layout:\n"
         f"{proc.stderr[-2000:]}")
@@ -906,23 +888,18 @@ def test_a_data_file_written_beside_a_job_names_its_engine_in_the_tables_words(
     MUTATIONS THIS MUST FAIL AGAINST: the table left out of the bundle (no
     engine's words beside a job); the zip read under a path normalised away
     from the one the loader keeps (`./`: no such member)."""
-    from molbuilder import runwrap
     from molbuilder.engine_table import engine as engine_row
 
     ship = tmp_path / "jobdir"
     ship.mkdir()
-    (ship / bundle).write_bytes(runwrap.build(bundle))
     proc = job_python.run(
-        [f"import sys; sys.path.insert(0, {on_path.format(bundle)!r})",
-         "import netCDF4, ncdata",
+        ["import netCDF4, ncdata",
          "ds = netCDF4.Dataset('said.nc', 'w')",
          f"ncdata.state(ds, title='t', schema='s@1', "
          f"molbuilder_version='0', engine={engine!r}, engine_version='1.0')",
          "print(ds.getncattr('source')); ds.close()"],
-        packages=job_python.bundle_packages(bundle),
-        members=job_python.bundle_members(bundle),
-        cwd=ship, env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")},
-        timeout=60)
+        bundle=bundle, on_path=on_path, cwd=ship,
+        env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")}, timeout=60)
     assert proc.returncode == 0, proc.stderr[-2000:]
     assert f"computed by {engine_row(engine).words} 1.0" in proc.stdout, (
         proc.stdout)
@@ -947,16 +924,13 @@ def test_the_shipped_vibration_finish_loads_its_readers_from_the_bundle_alone(
     check is called here, not only imported; and the `relax` call's record
     is of the parser's own trajectory (`siesta_frames`, `model/parse.md`
     § 4a), built there too."""
-    from molbuilder import runwrap
     from molbuilder.runfiles import VIBRATION_BUNDLE
 
     ship = tmp_path / "jobdir"
     ship.mkdir()
-    (ship / VIBRATION_BUNDLE).write_bytes(runwrap.build(VIBRATION_BUNDLE))
     # NO MOLBUILDER ON ITS PATH, enforced (`support.job_python`).
     proc = job_python.run(
-        [f"import sys; sys.path.insert(0, {VIBRATION_BUNDLE!r}); "
-         "import siesta_reader, siesta_fc, siesta_grammar, fdf, results, "
+        ["import siesta_reader, siesta_fc, siesta_grammar, fdf, results, "
          "siesta_frames, parse_types; "
          "siesta_frames.trajectory_of(siesta_reader.SiestaReader().finish(), "
          "envelope=parse_types.ParseResult.envelope('siesta', 'x.out'), "
@@ -968,10 +942,8 @@ def test_the_shipped_vibration_finish_loads_its_readers_from_the_bundle_alone(
          "'steps': steps, "
          "'charges_e': {'hirshfeld': [[0.1, -0.1]] * len(steps)}}, "
          "2, [1]); print('loaded')"],
-        packages=job_python.bundle_packages(VIBRATION_BUNDLE),
-        members=job_python.bundle_members(VIBRATION_BUNDLE),
-        cwd=ship, env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")},
-        timeout=60)
+        bundle=VIBRATION_BUNDLE, cwd=ship,
+        env={"XDG_CONFIG_HOME": str(tmp_path / "scratch")}, timeout=60)
     assert proc.returncode == 0 and "loaded" in proc.stdout, (
         f"the shipped finish cannot import its readers, or run its charges "
         f"check, from the bundle alone:\n{proc.stderr[-2000:]}")

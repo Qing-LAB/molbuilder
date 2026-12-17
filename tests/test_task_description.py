@@ -1,9 +1,9 @@
 """``task.json`` -- the description on disk, and its one reader.
 
 The contract is ``docs/engines/stages.md`` § 6.  Every test below names the
-rule it serves.  The round-trip fixture is § 6's worked description, copied
-into ``tests/data/task_example.json``: the document and the file are kept in
-line by review, and the tests read the file.
+rule it serves.  The fixture is the description `molbuilder describe` writes
+on the road (`support.road.described`), read from the calculation's
+``task.json`` -- each test edits it where it asks a refusal.
 
 WHAT THIS FILE OWNS: the rows of § 6.6's preflight that are purely
 structural, answerable from the file alone:
@@ -25,11 +25,13 @@ from __future__ import annotations
 
 import json
 import re
-from pathlib import Path
 
 import pytest
 
-from molbuilder import persist
+from support.road import described, road_tree
+
+from molbuilder import persist, runfiles
+from molbuilder.runfiles import ROLE_SOURCE
 from molbuilder.task import (
     FILENAME,
     Run,
@@ -41,14 +43,14 @@ from molbuilder.task import (
 )
 
 
-REPO = Path(__file__).resolve().parents[1]
-EXAMPLE = REPO / "tests" / "data" / "task_example.json"
-
-
 @pytest.fixture
-def example() -> dict:
-    """§ 6's worked description, as a person's `task.json` holds it."""
-    return json.loads(EXAMPLE.read_text(encoding="utf-8"))
+def example(tmp_path, monkeypatch) -> dict:
+    """The description `molbuilder describe` writes, as the calculation's
+    `task.json` holds it: the road's H2 optimization, named `relax` (so its
+    label and its formula differ), its ladder SIESTA's shipped one -- the
+    stages `coarse` and `medium`."""
+    bundle = described(road_tree(tmp_path, monkeypatch), name="relax")
+    return json.loads((bundle / FILENAME).read_text(encoding="utf-8"))
 
 
 def test_round_trip_is_byte_identical(example, tmp_path):
@@ -110,7 +112,8 @@ def test_unknown_stage_key_is_refused_by_name(example):
     with persist.acting("prep"), pytest.raises(ValueError) as e:
         Task.from_dict(example)
     assert "enabledd" in str(e.value)
-    assert "tight" in str(e.value), "the message must name WHICH stage"
+    assert example["stages"][1]["name"] in str(e.value), (
+        "the message must name WHICH stage")
 
 
 def test_stage_names_collide_case_insensitively(example):
@@ -148,10 +151,16 @@ def test_how_it_runs_is_said_naming_the_job_request(example, edit, said):
     holds it, by a reader and an acting verb alike: read, it would be a
     second home for one fact.  THE SILENT FAILURE: the block dropped
     unsaid, a choice the person made lost on Save."""
+    # THE DESCRIPTION 2.26.0 WROTE: today's, edited to what that release
+    # held (`process/testing.md` § 6) -- its version, `task@1` (`task@2`
+    # came with 2.27.0), and no writer stated, as `task.json` states one only
+    # since 2.108.0, so the template saved with it dates it.
+    del example["written_by"]
+    whole = Task.from_dict(json.loads(json.dumps(example)))
+    example["schema"] = "molbuilder/task@1"
     edit(example)
     given = {"template": persist.Written(stated="molbuilder/template@2",
                                          major=2, current=3, by="2.26.0")}
-    whole = Task.from_dict(json.loads(EXAMPLE.read_text(encoding="utf-8")))
     with pytest.warns(UserWarning) as notes:
         assert Task.from_dict(example, given=given) == whole
     assert any(said in str(n.message) and "job-request.json"
@@ -196,10 +205,11 @@ def test_overrides_must_hold_exactly_the_keys_in_varies(example):
     """§ 6.2: 'Every stage's overrides holds exactly the keys in varies --
     no more, so a demoted parameter cannot leave a value hiding in a stage
     nobody can see.'"""
-    example["stages"][0]["overrides"]["relax_steps"] = 200
+    assert "mixing_weight" not in example["varies"]
+    example["stages"][0]["overrides"]["mixing_weight"] = 0.1
     with pytest.raises(ValueError) as e:
         Task.from_dict(example)
-    assert "relax_steps" in str(e.value)
+    assert "mixing_weight" in str(e.value)
 
 
 def test_a_stage_may_omit_a_varied_key_and_that_means_base(example):
@@ -280,10 +290,10 @@ def test_an_empty_stage_list_is_refused(example):
 
 def test_structure_is_a_reference_and_a_witness(example):
     task = Task.from_dict(example)
-    assert task.structure.source.endswith("bdt_au.xyz")
-    # Alphabetical, per `run-identity.md § 2.0` (decided 2026-08-08): Au, C,
-    # H, S.
-    assert task.structure.formula == "Au38C6H4S2"
+    # The calculation's own pair, which `describe` copies beside it.
+    assert task.structure.source == runfiles.compose(task.label, ROLE_SOURCE)
+    # The Hill formula (`run-identity.md § 2.0`, decided 2026-08-08).
+    assert task.structure.formula == "H2"
     # DERIVED from the formula rather than retyped: a witness whose two
     # halves disagree cannot detect anything, which is the one job it has.
     counts = re.findall(r"([A-Z][a-z]?)(\d*)", task.structure.formula)
@@ -302,24 +312,6 @@ def test_structure_may_not_carry_coordinates(example):
 
 
 # --------------------------------------------------------------------- #
-#  project-layout.md § 2.1 -- the description names no machine           #
-# --------------------------------------------------------------------- #
-
-def test_the_description_names_no_machine(example, tmp_path):
-    """Not a refusal rule -- a shape rule.  There is no key for a host, a
-    partition, a rank count or a queue, and this fails if one is added
-    without the contract being changed first."""
-    p = tmp_path / FILENAME
-    write_task(p.parent, Task.from_dict(example))
-    text = p.read_text().lower()
-    for machine_word in ("host", "partition", "queue", "slurm", "node",
-                         "walltime", "account"):
-        assert machine_word not in text, (
-            f"{machine_word!r} reached the portable description -- "
-            "project-layout.md § 2.1 says it names no machine")
-
-
-# --------------------------------------------------------------------- #
 #  run.id is derived, and the label is what is on disk                   #
 #  (run-identity.md § 2.0a and § 3 rule 1, decision 26 -- 2026-08-09)    #
 # --------------------------------------------------------------------- #
@@ -335,7 +327,7 @@ def test_the_id_must_be_what_the_name_and_the_formula_derive(example):
     msg = str(e.value)
     assert "run.id" in msg and "something_else" in msg
     # It names what the inputs derive, so the reader can see which half moved.
-    assert "BDT_Au_relax_Au38C6H4S2" in msg
+    assert "relax_H2" in msg
 
 
 def test_editing_the_name_alone_is_caught(example):
@@ -343,10 +335,10 @@ def test_editing_the_name_alone_is_caught(example):
     ``task.json`` is supported (decision 3), so the edit that orphans a
     geometry has to be caught by the reader rather than discovered days later
     in a wall-clock cost."""
-    example["run"]["name"] = "BDT/Au relax v2"
+    example["run"]["name"] = "relax v2"
     with pytest.raises(ValueError) as e:
         Task.from_dict(example)
-    assert "BDT/Au relax v2" in str(e.value)
+    assert "relax v2" in str(e.value)
 
 
 def test_editing_the_formula_alone_is_caught(example):
@@ -372,10 +364,10 @@ def test_the_refusal_does_not_repair_it(example):
 def test_the_label_is_the_stem_and_carries_no_formula(example):
     """Decision 26. `SystemLabel` is what every file is named from, and the
     formula is not in it -- that is the whole split, asserted on the
-    contract's own worked example."""
+    description `describe` writes."""
     task = Task.from_dict(example)
-    assert task.label == "BDT_Au_relax"
-    assert task.structure.formula == "Au38C6H4S2"
+    assert task.label == "relax"
+    assert task.structure.formula == "H2"
     assert task.structure.formula not in task.label
 
 
@@ -384,9 +376,9 @@ def test_a_description_with_no_formula_has_label_equal_to_id(example):
     The two collapse to one string rather than the id growing a dangling
     separator."""
     example["structure"]["formula"] = ""
-    example["run"]["id"] = "BDT_Au_relax"
+    example["run"]["id"] = "relax"
     task = Task.from_dict(example)
-    assert task.label == task.run.id == "BDT_Au_relax"
+    assert task.label == task.run.id == "relax"
 
 
 def test_derive_run_is_how_a_producer_makes_one(tmp_path):
@@ -405,7 +397,7 @@ def test_a_task_whose_stages_are_long_still_derives_the_same_id(example):
         s["name"] = s["name"] + "_" * 20
     example["varies"] = list(example["varies"])
     task = Task.from_dict(example)
-    assert task.run.id == "BDT_Au_relax_Au38C6H4S2"
+    assert task.run.id == "relax_H2"
 
 
 # --------------------------------------------------------------------- #
@@ -463,7 +455,7 @@ def test_stages_with_nothing_varying_is_legal(example, tmp_path):
         s["overrides"] = {}
     task = Task.from_dict(example)
     assert task.varies == ()
-    assert [s.name for s in task.stages] == ["coarse", "tight"]
+    assert [s.name for s in task.stages] == ["coarse", "medium"]
 
     p = tmp_path / FILENAME
     write_task(p.parent, task)

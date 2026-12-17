@@ -40,6 +40,14 @@ def out_fields(f) -> Dict[str, Any]:
                           "build": {k: v for k, v in build.items()
                                     if k not in ("executable", "version")}}
     if solver:
+        if "parallel_over_k" in solver:
+            # A SWITCH IN THE CATALOGUE'S WORDS, *on* / *off*
+            # (`template.choice_words`), beside the value SIESTA printed --
+            # said in its row as every form and Task setup says it.
+            from ...template import catalogue, choice_words, one
+            item = one(catalogue(), "parallel_over_k", engine="siesta")
+            solver["parallel_over_k_words"] = choice_words(
+                item, solver["parallel_over_k"])
         comp["solver"] = solver
     if "n_mpi_processes" in launch:
         comp["launch"] = {"ranks": launch["n_mpi_processes"]}

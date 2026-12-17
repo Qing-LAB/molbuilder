@@ -88,9 +88,10 @@ import { effectiveCell } from "./model-jobs.js";
  * IS ISOLATE ACTUALLY IN EFFECT? -- the one definition (§ 6.3).
  *
  * The switch being on is not the same as isolate DOING anything: with nothing
- * selected there is nothing to hide, so the whole structure is drawn.  Three
- * readers need this answer -- the drawn-index map below, `processFrame`, and
- * the 3-D window's click gate in `mount.js`.
+ * selected there is nothing to hide, so the whole structure is drawn.  Four
+ * readers need this answer -- the drawn-index map below, `processFrame`, the
+ * engine's record of which atoms it drew (`currentDrawnKey`), and the 3-D
+ * window's click gate in `mount.js`.
  *
  * Exported because `mount.js` is handed the same two facts and must reach the
  * same answer.
@@ -409,17 +410,23 @@ export function createRenderEngine(embed) {
      * scene-level data and are NOT RECOMPUTED PER FRAME. Recomputing them per
      * frame would be work that produces an identical answer four hundred times."
      *
-     * Held until the cell changes, and the only two things that can change it
-     * say so: a new structure, and a cell edit. */
+     * Held FOR the cell it was worked out from -- the structure's periodicity
+     * block, which a new structure and a cell edit each replace, never change
+     * in place -- and worked out again when the structure holds another:
+     * whatever asks for it next, an overlay drawn while a new structure is
+     * still being announced included, gets the scene of the cell the
+     * structure holds now, never the last structure's. */
     let scene = null;
+    let sceneFrom = null;       // the periodicity block the scene is of
     const sceneNow = () => {
-        if (!scene) {
-            const s = structure();
-            scene = sceneFor(s ? s.periodicity : null);
+        const s = structure();
+        const block = s ? s.periodicity : null;
+        if (!scene || block !== sceneFrom) {
+            scene = sceneFor(block);
+            sceneFrom = block;
         }
         return scene;
     };
-    const forgetScene = () => { scene = null; };
 
     const structure = () => (source && source.structure()) || null;
     const frames    = () => (source && source.frames()) || null;
@@ -440,14 +447,16 @@ export function createRenderEngine(embed) {
         return (source && source.measurement) ? source.measurement() : {};
     }
 
-    /* Which atoms are drawn, as a value that changes exactly when the SET does.
+    /* Which atoms are drawn, as a value that changes exactly when the SET does
+     * -- isolate in effect asked of the one answer (`isolateInEffect`), the
+     * same that draws.
      *
      * Note what is not in it: how many atoms there are. § 10.5's four questions
      * do not include "how many atoms are there?", so neither does this. */
     function currentDrawnKey() {
-        const sw = switches();
-        return (sw.isolate && selection().length)
-            ? "isolate:" + selection().slice().sort((a, b) => a - b).join(",")
+        const picked = selection();
+        return isolateInEffect(switches(), picked)
+            ? "isolate:" + picked.slice().sort((a, b) => a - b).join(",")
             : "all";
     }
 
@@ -488,12 +497,15 @@ export function createRenderEngine(embed) {
      * decisions here — which door to use was decided above.
      */
     function applyOverlaysFor(processed) {
+        // NO FRAME, NOTHING BESIDE AN ATOM: the empty viewer's overlays are
+        // empty, its arrows the triads alone -- the one composition below.
+        const p = processed || {};
         embed.setOverlays({
-            labels:    (processed.labels || []).map((l, drawn) => ({
+            labels:    (p.labels || []).map((l, drawn) => ({
                 atom: drawn, text: l.text,
             })),
-            highlight: processed.selection || [],
-            measured:  processed.measured || [],
+            highlight: p.selection || [],
+            measured:  p.measured || [],
         });
         /* ONE ARROW SET, COMPOSED HERE. The axis triad rides the ordinary arrow
          * door carrying its own colours (§ 10.3), and the drawing has one such
@@ -506,7 +518,7 @@ export function createRenderEngine(embed) {
         // and go with the box they describe. Both can be up at once.
         const world = sw.showAxis ? scene.axes : [];
         const cell = (sw.showCell && scene.cellAxes) ? scene.cellAxes : [];
-        embed.setArrows((processed.arrows || []).concat(world, cell));
+        embed.setArrows((p.arrows || []).concat(world, cell));
     }
 
     function applyScene() {
@@ -554,8 +566,7 @@ export function createRenderEngine(embed) {
              * `loadFrames` redraws them and sets the empty view's distance.
              * The overlays go out empty for the same reason the models do:
              * labels and highlights belong to atoms that are gone. */
-            embed.setOverlays({ labels: [], highlight: [], measured: [] });
-            embed.setArrows(switches().showAxis ? sceneNow().axes : []);
+            applyOverlaysFor(null);
             embed.loadFrames([], []);      // clears models, redraws the triad
             applyScene();
             embed.endBatch();
@@ -622,7 +633,9 @@ export function createRenderEngine(embed) {
         const at = frameNow();
         const processed = processOne(at);
         embed.beginBatch();
-        if (processed) applyOverlaysFor(processed);
+        // No frame -- the empty viewer -- still has its arrows: the triads
+        // the switches ask for (`applyOverlaysFor`).
+        applyOverlaysFor(processed);
         applyScene();
         embed.endBatch();
         costLog.push(OVERLAY);
@@ -811,10 +824,9 @@ export function createRenderEngine(embed) {
         // statement about what the structure is (§ 10.9).
         dataChanged(how) {
             held = [];
-            // A new structure: the scene is worked out again (§ 10.3).  A load
-            // is one of § 9.6's two moments, so the camera is fitted; an edit
-            // (`{edit: true}`) keeps it where the user put it.
-            forgetScene();
+            // A load is one of § 9.6's two moments, so the camera is fitted;
+            // an edit (`{edit: true}`) keeps it where the user put it.  The
+            // scene follows the cell the new structure holds (`sceneNow`).
             return rebuildGuarded(!(how && how.edit));
         },
 
@@ -851,9 +863,7 @@ export function createRenderEngine(embed) {
         // "Here is the cell." An overlay refresh, NOT a rebuild — the atoms did
         // not move; only the box and the axes changed (§ 10.5).
         cellChanged() {
-            // The one thing besides a new structure that changes the scene, so
-            // it is the one other place the scene is worked out again (§ 10.3).
-            forgetScene();
+            // The scene follows the new cell (`sceneNow`, § 10.3).
             if (phase === REBUILDING) { hold("cell", () => doOverlay()); return; }
             doOverlay();
         },

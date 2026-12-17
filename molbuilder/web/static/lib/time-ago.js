@@ -10,7 +10,13 @@
  * than a count of days; "" when there is no moment to age.  A moment ahead
  * of this clock (another machine's) is "just now".
  *
- * Exports (on window.molbuilder): `timeSpan`, `timeAgo`.
+ * `measuredSeconds(seconds)`: a measured figure in seconds -- the seconds an
+ * SCF iteration took -- as the number a person reads: whole seconds from
+ * 100 up, else three significant figures; "" when there is no number.  The
+ * caller says its unit (" s", " s/iter"), so the Run panel and the
+ * trajectory's SCF line say one number for one figure.
+ *
+ * Exports (on window.molbuilder): `timeSpan`, `timeAgo`, `measuredSeconds`.
  */
 (function (root) {
     "use strict";
@@ -34,7 +40,15 @@
         return new Date(epochSeconds * 1000).toLocaleDateString();
     }
 
+    function measuredSeconds(seconds) {
+        const n = Number(seconds);
+        if (seconds === null || seconds === undefined || seconds === ""
+                || !isFinite(n)) return "";
+        return String(n >= 100 ? Math.round(n) : +n.toPrecision(3));
+    }
+
     root.molbuilder = root.molbuilder || {};
     root.molbuilder.timeSpan = timeSpan;
     root.molbuilder.timeAgo = timeAgo;
+    root.molbuilder.measuredSeconds = measuredSeconds;
 })(typeof window !== "undefined" ? window : this);

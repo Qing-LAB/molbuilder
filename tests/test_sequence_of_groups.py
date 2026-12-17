@@ -19,15 +19,8 @@ sequence and its address); a sequence sent under no header prep wrote.
 import pytest
 
 from support.road import (a_machine_with_queues, calls_made, described, jobset,
-                          read_request, road_tree, write_request)
-
-
-def _queues():
-    from molbuilder.scheduler import Domain
-    return [Domain(name="debug", partition="htc", qos="debug",
-                   max_time="0-00:15:00"),
-            Domain(name="htc", partition="htc", qos="public",
-                   max_time="0-04:00:00")]
+                          prep_groups, read_request, road_tree, two_queues,
+                          write_request)
 
 
 def _cards(bundle, **by_stage):
@@ -45,7 +38,7 @@ def _cards(bundle, **by_stage):
 def cluster(tmp_path, monkeypatch):
     """The H2 ladder -- `coarse`, group 1; `medium`, group 2, building on
     it -- on the two-queue machine: ``(bundle, calls)``."""
-    calls = a_machine_with_queues(tmp_path, monkeypatch, _queues())
+    calls = a_machine_with_queues(tmp_path, monkeypatch, two_queues())
     return described(road_tree(tmp_path, monkeypatch)), calls
 
 
@@ -70,9 +63,8 @@ def test_one_job_asks_the_largest_request_and_every_wall(cluster, case):
     SUMMED -- a group asking less runs with its own card inside it, said."""
     bundle, _calls = cluster
     _cards(bundle, **case["cards"])
-    r = jobset("prep", "task", "--group", "1", "--group", "2", "--one-job",
-               "--domain", "htc", "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    r = prep_groups(bundle, stages=("coarse", "medium"),
+                    more=("--one-job", "--domain", "htc"))
     header = bundle / "launch" / "H2_sequence-01_coarse-02_medium.sbatch"
     assert header.is_file(), r.output
     assert _header_value(header, "ranks") == case["ntasks"], \
@@ -97,9 +89,8 @@ def test_a_sequence_s_walk_parses_from_a_checkout_path_the_shell_quotes(
     monkeypatch.setattr(hints, "LAUNCHER", QUOTED_LAUNCHER)
     bundle, _calls = cluster
     _cards(bundle)
-    r = jobset("prep", "task", "--group", "1", "--group", "2", "--one-job",
-               "--domain", "htc", "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("coarse", "medium"),
+                more=("--one-job", "--domain", "htc"))
     jobset("launch", "task", "--group", "1", "--group", "2",
            "--bundle", bundle, "--mode", "submit", "--yes")
     walk = bundle / "launch" / "H2_sequence-01_coarse-02_medium.run.sh"
@@ -123,9 +114,8 @@ def test_the_job_sent_is_prep_s_header_and_its_record(cluster):
     from molbuilder.runfiles import GroupNames
     bundle, calls = cluster
     _cards(bundle)
-    r = jobset("prep", "task", "--group", "1", "--group", "2", "--one-job",
-               "--domain", "htc", "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("coarse", "medium"),
+                more=("--one-job", "--domain", "htc"))
     r = jobset("launch", "task", "--group", "1", "--group", "2",
                "--bundle", bundle, "--mode", "submit", "--yes")
     # THE SUITE'S `sbatch` REFUSES -- after the send's writes are carried out
@@ -159,8 +149,8 @@ def test_what_one_job_refuses(cluster, case):
     way on (`job-system.md` R-L45, R-P22)."""
     bundle, calls = cluster
     _cards(bundle, **case.get("cards", {}))
-    r = jobset("prep", "task", "--group", "1", "--group", "2",
-               *case["prep"], "--bundle", bundle, "--target", "this")
+    r = prep_groups(bundle, stages=("coarse", "medium"), more=case["prep"],
+                    taken=False)
     if case.get("refused_at") == "prep":
         assert r.exit_code != 0, r.output
         out = r.output
@@ -189,9 +179,8 @@ def test_a_launch_inside_the_job_names_it_in_the_state_it_saves(cluster):
     from molbuilder.jobset.submit import Inside, plan_launch
     bundle, _calls = cluster
     _cards(bundle)
-    r = jobset("prep", "task", "--group", "1", "--group", "2", "--one-job",
-               "--domain", "htc", "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("coarse", "medium"),
+                more=("--one-job", "--domain", "htc"))
     r = jobset("launch", "task", "--group", "1", "--group", "2",
                "--bundle", bundle, "--mode", "submit", "--yes")
     assert r.exit_code != 0, r.output        # the suite's sbatch refuses

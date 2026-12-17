@@ -57,10 +57,8 @@ def test_the_bundle_loads_alone_and_writes_a_pair_the_codec_reads(tmp_path):
     # env carries beyond the bundle's row (`ase`, `scipy`): molbuilder alone
     # is refused (`job_python.lines_without_molbuilder`).
     refuse = job_python.lines_without_molbuilder()
-    control = subprocess.run([sys.executable, "-c",
-                              "\n".join([*refuse, "import molbuilder"])],
-                             cwd=tmp_path, env=env, capture_output=True,
-                             text=True, timeout=120)
+    control = job_python.run_without_molbuilder(["import molbuilder"],
+                                                cwd=tmp_path)
     assert control.returncode != 0, (
         "molbuilder is importable on the job's python, so this test cannot "
         "reproduce a compute node")

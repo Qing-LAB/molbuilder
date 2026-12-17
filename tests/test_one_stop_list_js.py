@@ -16,171 +16,140 @@ behaviour, named for its failure:
   commits, Enter on the chosen item commits;
 * a key pressed on a control inside an item is that control's -- a row's own
   menu button keeps its Enter.
+
+The module runs on a page's DOM (`support.node_esm.run_node`, ``dom``): the
+list as markup, the keys, clicks and focus the browser's own.
 """
 from __future__ import annotations
 
 import json
-import subprocess
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import node as the_envs_node
+from support.node_esm import LIB, run_node
 
-MODULE = (Path(__file__).resolve().parents[1]
-          / "molbuilder/web/static/lib/one-stop-list.js")
+MODULE = LIB / "one-stop-list.js"
 
-#: A list of three items, the middle one chosen, one holding a control --
-#: the elements answer the selectors the module asks (`.item`, `.item.on`),
-#: each drawn unless ``undrawn`` (a filter's ``display: none``).
-_PAGE = r"""
-const fs = require("fs"), vm = require("vm");
-let focused = null;
+#: A LIST AS A PAGE WRITES IT: three items, the middle one chosen and
+#: holding a control (a row's menu button), each carrying its id.
+_ITEMS = ('<li class="item" id="a">a</li>',
+          '<li class="item on" id="b">b <button class="menu">b\'s menu</button></li>',
+          '<li class="item" id="c">c</li>')
+
+#: The page's script: the list mounted, the page's own click handler on it,
+#: and what a test reads back -- each item's stop, the item focus is on.
+_PAGE = f"""
+const list = document.getElementById("list");
+const items = () => [...list.querySelectorAll(".item")];
+const item = (id) => document.getElementById(id);
+const menu = list.querySelector(".menu");
 const clicks = [], commits = [];
-const document = { activeElement: null,
-                   getElementById: (id) => items.find((i) => i.id === id) || null,
-                   // an element's own display: none when ``undrawn``
-                   defaultView: { getComputedStyle: (el) =>
-                       ({ display: el.undrawn ? "none" : "block" }) } };
-function node(name, classes, parent) {
-    return {
-        name, id: name, classes: new Set(classes), parent, hidden: false,
-        undrawn: false, tabIndex: -1, kids: [],
-        matches(sel) {
-            return sel.split(",").some((one) => one.trim().split(".")
-                .filter(Boolean).every((c) => this.classes.has(c)));
-        },
-        closest(sel) { return this.matches(sel) ? this
-                       : (this.parent && this.parent.closest(sel)); },
-        querySelectorAll() { return this.kids; },
-        focus() { focused = this.name; document.activeElement = this; },
-        click() { clicks.push(this.name); },
-    };
-}
-const handlers = {};
-const list = {
-    ownerDocument: document, matches: () => false, closest: () => null,
-    addEventListener(ev, fn) { handlers[ev] = fn; },
-    querySelectorAll: () => items,
-    querySelector: (sel) => items.find((i) => i.matches(sel)) || null,
-    contains: (el) => items.includes(el) || items.includes(el.parent),
-};
-let items = [node("a", ["item"], list), node("b", ["item", "on"], list),
-             node("c", ["item"], list)];
-const menu = node("b's menu", ["menu"], items[1]);
-items[1].kids = [menu];
-global.window = global;
-vm.runInThisContext(fs.readFileSync(process.argv[2], "utf8"));
-const key = (target, k) => handlers.keydown({ key: k, target,
-                                              preventDefault() {} });
-const stops = () => items.map((i) => i.tabIndex);
+list.addEventListener("click", (e) => clicks.push(e.target.closest(".item").id));
+const mount = (o) => window.molbuilder.oneStopList.mount(list, o);
+// THE LIST DRAWN AGAIN, its first ``n`` items new elements.
+const drawn = (n) => {{ list.innerHTML = {json.dumps(_ITEMS)}.slice(0, n).join(""); }};
+const key = (target, k) => target.dispatchEvent(new KeyboardEvent("keydown",
+    {{ key: k, bubbles: true, cancelable: true }}));
+const stops = () => items().map((i) => i.tabIndex);
+const focused = () => items().includes(document.activeElement)
+    ? document.activeElement.id : null;
+const out = {{}};
 """
 
 #: (what, the steps after the page above, what they leave)
 _ROWS = [
     ("mounted, the stop is on the chosen item",
-     "list.mount({ items: '.item', current: '.item.on' });",
+     "mount({ items: '.item', current: '.item.on' });",
      {"stops": [-1, 0, -1]}),
     ("nothing chosen, the stop is on the first",
-     "items[1].classes.delete('on');"
-     " list.mount({ items: '.item', current: '.item.on' });",
+     "item('b').classList.remove('on');"
+     " mount({ items: '.item', current: '.item.on' });",
      {"stops": [0, -1, -1]}),
     ("ArrowDown moves the stop and the focus",
-     "list.mount({ items: '.item', current: '.item.on' });"
-     " key(items[1], 'ArrowDown');",
+     "mount({ items: '.item', current: '.item.on' });"
+     " key(item('b'), 'ArrowDown');",
      {"stops": [-1, -1, 0], "focused": "c"}),
     ("Home and End reach the ends",
-     "list.mount({ items: '.item', current: '.item.on' });"
-     " key(items[1], 'Home'); key(items[0], 'End');",
+     "mount({ items: '.item', current: '.item.on' });"
+     " key(item('b'), 'Home'); key(item('a'), 'End');",
      {"stops": [-1, -1, 0], "focused": "c"}),
     ("a row a filter puts out of view is passed over, and holds no stop",
-     "items[1].undrawn = true;"
-     " list.mount({ items: '.item', current: '.item.on' });"
-     " key(items[0], 'ArrowDown');",
+     "item('b').style.display = 'none';"
+     " mount({ items: '.item', current: '.item.on' });"
+     " key(item('a'), 'ArrowDown');",
      {"focused": "c", "stops": [-1, -1, 0]}),
     ("focus on a control inside an item moves the stop to that item",
-     "list.mount({ items: '.item', current: '.item.on' });"
-     " key(items[1], 'ArrowDown'); handlers.focusin({ target: menu });",
+     "mount({ items: '.item', current: '.item.on' });"
+     " key(item('b'), 'ArrowDown'); menu.focus();",
      {"stops": [-1, 0, -1]}),
     ("a control inside an item is a stop only while the item holds it",
-     "list.mount({ items: '.item', current: '.item.on' });"
-     " const held = menu.tabIndex; key(items[1], 'ArrowDown');"
+     "mount({ items: '.item', current: '.item.on' });"
+     " const held = menu.tabIndex; key(item('b'), 'ArrowDown');"
      " out.menu = [held, menu.tabIndex];",
      {"menu": [0, -1]}),
     ("redrawn under the keys, they stay on the item carrying its id",
-     "const api = list.mount({ items: '.item', current: '.item.on' });"
-     " items[2].focus();"
-     " api.redraw(() => { items = [node('a', ['item'], list),"
-     "   node('b', ['item', 'on'], list), node('c', ['item'], list)]; });"
-     " out.again = document.activeElement === items[2];",
+     "const api = mount({ items: '.item', current: '.item.on' });"
+     " item('c').focus();"
+     " api.redraw(() => drawn(3));"
+     " out.again = document.activeElement === item('c');",
      {"again": True, "stops": [-1, -1, 0]}),
     ("redrawn under the keys, their item gone, they go to the stop",
-     "const api = list.mount({ items: '.item', current: '.item.on' });"
-     " items[2].focus();"
-     " api.redraw(() => { items = [node('a', ['item'], list),"
-     "   node('b', ['item', 'on'], list)]; });"
-     " out.again = document.activeElement === items[1];",
+     "const api = mount({ items: '.item', current: '.item.on' });"
+     " item('c').focus();"
+     " api.redraw(() => drawn(2));"
+     " out.again = document.activeElement === item('b');",
      {"again": True}),
     ("redrawn with the keys elsewhere, focus is left where it is",
-     "const api = list.mount({ items: '.item', current: '.item.on' });"
-     " api.redraw(() => { items = items.slice(); });",
+     "const api = mount({ items: '.item', current: '.item.on' });"
+     " api.redraw(() => drawn(3));",
      {"focused": None}),
     ("a list in a disposed module listens through its owner's scope",
      "const said = [];"
-     " list.mount({ items: '.item', current: '.item.on',"
+     " mount({ items: '.item', current: '.item.on',"
      "  listeners: { on(target, ev, fn) { said.push(ev);"
      "                target.addEventListener(ev, fn); } } });"
      " out.said = said.sort();",
      {"said": ["focusin", "keydown"]}),
     ("Enter does what a click on the item does",
-     "list.mount({ items: '.item', current: '.item.on' });"
-     " key(items[0], 'Enter'); key(items[2], ' ');",
+     "mount({ items: '.item', current: '.item.on' });"
+     " key(item('a'), 'Enter'); key(item('c'), ' ');",
      {"clicks": ["a", "c"], "commits": []}),
     ("Enter on the chosen item commits, where choosing twice commits",
-     "list.mount({ items: '.item', current: '.item.on',"
-     "  commit: (i) => commits.push(i.name) });"
-     " key(items[1], 'Enter'); key(items[0], 'Enter');",
+     "mount({ items: '.item', current: '.item.on',"
+     "  commit: (i) => commits.push(i.id) });"
+     " key(item('b'), 'Enter'); key(item('a'), 'Enter');",
      {"clicks": ["a"], "commits": ["b"]}),
     ("a key on a control inside an item is that control's",
-     "list.mount({ items: '.item', current: '.item.on' });"
+     "mount({ items: '.item', current: '.item.on' });"
      " key(menu, 'Enter'); key(menu, 'ArrowDown');",
      {"clicks": [], "focused": None, "stops": [-1, 0, -1]}),
     ("redrawn with the keys elsewhere, settle puts the stop on the chosen item",
-     "const api = list.mount({ items: '.item', current: '.item.on' });"
-     " key(items[1], 'ArrowDown'); document.activeElement = null;"
-     " items.forEach((i) => { i.tabIndex = -1; }); api.settle();",
+     "const api = mount({ items: '.item', current: '.item.on' });"
+     " key(item('b'), 'ArrowDown'); document.activeElement.blur();"
+     " items().forEach((i) => { i.tabIndex = -1; }); api.settle();",
      {"stops": [-1, 0, -1]}),
     ("settled with the keys on an item, the stop stays with them",
-     "const api = list.mount({ items: '.item', current: '.item.on' });"
-     " key(items[1], 'ArrowDown'); api.settle();",
+     "const api = mount({ items: '.item', current: '.item.on' });"
+     " key(item('b'), 'ArrowDown'); api.settle();",
      {"stops": [-1, -1, 0], "focused": "c"}),
     ("focus reaching an item moves the stop to it",
-     "list.mount({ items: '.item', current: '.item.on' });"
-     " handlers.focusin({ target: items[2] });",
+     "mount({ items: '.item', current: '.item.on' });"
+     " item('c').focus();",
      {"stops": [-1, -1, 0]}),
 ]
 
 
 @pytest.mark.parametrize("what,steps,leaves", _ROWS,
                          ids=[r[0] for r in _ROWS])
-def test_one_tab_stop_the_arrows_and_enter_as_a_click(tmp_path, what, steps,
-                                                      leaves):
+def test_one_tab_stop_the_arrows_and_enter_as_a_click(what, steps, leaves):
     """MUTATIONS THIS MUST FAIL AGAINST: the stop on every item; the arrows
     landing on an item not drawn; a control inside an item a stop whatever
     its item; a redraw leaving the keys where they fell; Enter running
     anything but the item's click; Enter on the chosen item clicking where a
     commit is given; a key on a control inside an item taken as the
     item's."""
-    node = the_envs_node()
-    driver = tmp_path / "drive.js"
-    driver.write_text(
-        _PAGE
-        + "const real = window.molbuilder.oneStopList;"
-        + " list.mount = (o) => real.mount(list, o); const out = {};\n"
-        + steps
-        + "\nprocess.stdout.write(JSON.stringify(Object.assign(out,"
-          " { stops: stops(), focused, clicks, commits })));")
-    out = json.loads(subprocess.run(
-        [node, str(driver), str(MODULE)], capture_output=True, text=True,
-        timeout=20, check=True).stdout)
+    out = run_node([MODULE], _PAGE + steps + """
+        console.log(JSON.stringify(Object.assign(out,
+            { stops: stops(), focused: focused(), clicks, commits })));
+    """, dom=f'<ul id="list">{"".join(_ITEMS)}</ul>')
     assert {k: out[k] for k in leaves} == leaves, what

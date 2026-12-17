@@ -14,9 +14,16 @@ the machines' list it waits on -- has ended.
 
 The two records are read where a person reads them: the page's one editor,
 a tab each (§ 9a).
+
+And the page under node, for a node test (`process/testing.md` § 4): the
+page as the app serves it, opened on a folder, a test's script run on it
+(:func:`under_node`).
 """
 from __future__ import annotations
 
+import json
+
+from support.node_esm import LIB, STATIC
 from support.sidebar import WAIT_MS
 
 #: The page's one editor (`task-setup.md` § 9a): a document per record, the
@@ -138,3 +145,71 @@ def wait_for_file(page, which: str, pattern: str) -> None:
         "([sel, re]) => { const n = document.querySelector(sel);"
         " return !!n && new RegExp(re).test(n.CodeMirror.getValue()); }",
         arg=[EDITOR, pattern], timeout=WAIT_MS)
+
+
+#: WHAT A BROWSER DOES THAT THE PAGE UNDER NODE DOES NOT, each for a named need
+#: (`process/testing.md` § 3b(2)) -- beside what ``run_node``'s page does
+#: (a script the page adds to its head loaded, as the editor, CodeMirror,
+#: comes, `lib/codemirror-load.js`; the window's own listeners):
+#:
+#: * a text range measures nothing: jsdom lays nothing out, and CodeMirror
+#:   measures its text with one -- what node cannot run, a page's layout;
+#: * THE PAGE'S CLOCK is node's mock clock (`node:test`): every pause the
+#:   page makes is its own, run out whole, never a number of the test's.
+#:   ``settled()``: every timer the page set has run and every request it
+#:   made is answered (``served``'s ``__inflight``).
+_UNDER_NODE = r"""
+{
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  Range.prototype.getClientRects = () => [];
+}
+const { mock } = await import("node:test");
+mock.timers.enable({ apis: ["setTimeout"] });
+const __waiting = new Set();
+{
+  const set = globalThis.setTimeout, cleared = globalThis.clearTimeout;
+  globalThis.setTimeout = (fn, ms, ...args) => {
+    const id = set((...a) => { __waiting.delete(id); fn(...a); }, ms, ...args);
+    __waiting.add(id);
+    return id;
+  };
+  globalThis.clearTimeout = (id) => { __waiting.delete(id); cleared(id); };
+}
+const turn = () => new Promise((r) => setImmediate(r));
+async function settled() {
+  for (;;) {
+    while (__inflight) await turn();
+    await turn();
+    if (!__waiting.size && !__inflight) return;
+    mock.timers.runAll();
+    await turn();
+  }
+}
+"""
+
+#: The page opened on ``FOLDER``, picked in this tab's sidebar before (the
+#: sidebar's own writer, `projects/state.js` ``setShared``), and read.
+_OPENED = f"""
+(await import({json.dumps((LIB / "projects" / "state.js").as_uri())}))
+    .setShared(FOLDER, "");
+await import({json.dumps((LIB / "projects" / "projects-sidebar.js").as_uri())});
+await import({json.dumps((STATIC / "task-setup" / "viewer.js").as_uri())});
+await settled();
+"""
+
+
+def under_node(base: str, folder, script: str):
+    """``script`` run on Task setup under node: the page as the app at
+    ``base`` serves it -- its markup made the page's DOM (`run_node`'s
+    ``dom``), the classic scripts its header loads run first -- every
+    request answered by that app (`support.node_esm.served`), on Node's own
+    storage, the page opened on ``folder`` (:data:`_OPENED`); what
+    ``script`` prints is the answer.  ``settled()`` and ``turn()`` are the
+    script's to call (:data:`_UNDER_NODE`)."""
+    from support.node_esm import run_node, served, served_page
+    page, classic = served_page(base, "/task-setup")
+    return run_node(
+        classic,
+        f"const FOLDER = {json.dumps(str(folder))};\n" + _OPENED + script,
+        globals_js=served(base) + _UNDER_NODE, static_root=STATIC,
+        storage=True, dom=page)

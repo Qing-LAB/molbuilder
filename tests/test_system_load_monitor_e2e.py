@@ -32,22 +32,12 @@ the front-end path is stubbed.
 from __future__ import annotations
 
 
-import pytest
-
-
 #: The reason the sampler composes for the driver/library mismatch measured
 #: on the development host (2026-09-18: `nvidia-smi` exits 18 and says why on
 #: stdout, `support.machines.DRIVER_MISMATCH`;
 #: `web/blueprints/system_load._gpu_snapshot`).
 _REASON = ("nvidia-smi exited 18: "
            "Failed to initialize NVML: Driver/library version mismatch")
-
-
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
 
 
 def _open_results(page, base_url):
@@ -76,13 +66,13 @@ def _a_broken_driver(tmp_path, monkeypatch):
 class TestABrokenDriverIsVisible:
 
     def test_the_pill_is_marked_while_the_card_is_still_collapsed(
-            self, page, flask_server, tmp_path, monkeypatch):
+            self, page, app_at, tmp_path, monkeypatch):
         """The first visit shows a collapsed card, so the pill is the
         only thing on screen -- and it has to carry the news: marked, its
         hover giving the reason (`web/results.md` § 6.3, *You do not have to
         open the card to find out*)."""
         _a_broken_driver(tmp_path, monkeypatch)
-        _open_results(page, flask_server)
+        _open_results(page, app_at)
 
         # Precondition: this really is the collapsed, non-polling state.
         # If the card ever stops defaulting to collapsed, this test is
@@ -100,7 +90,7 @@ class TestABrokenDriverIsVisible:
         assert page.locator(".system-load-notice").is_visible() is False
 
     def test_opening_the_card_gives_the_reason_in_full(
-            self, page, flask_server, tmp_path, monkeypatch):
+            self, page, app_at, tmp_path, monkeypatch):
         """Open the card and the notice states the failure, and that it
         clears by itself once the host is fixed: the server asks the driver
         again every few seconds, nothing needs restarting
@@ -109,7 +99,7 @@ class TestABrokenDriverIsVisible:
         THE SILENT FAILURE: the notice telling the person to restart a
         server that asks again within seconds (corrected 2026-11-02)."""
         _a_broken_driver(tmp_path, monkeypatch)
-        _open_results(page, flask_server)
+        _open_results(page, app_at)
         page.wait_for_selector(".system-load-toggle.has-gpu-fault",
                                timeout=5000)
 
@@ -131,7 +121,7 @@ class TestABrokenDriverIsVisible:
 class TestAHealthyHostSaysNothing:
 
     def test_no_marker_and_no_notice_when_there_is_no_fault(
-            self, page, flask_server, monkeypatch):
+            self, page, app_at, monkeypatch):
         """A CPU-only box is not a fault.  Nothing is marked, nothing is
         printed -- otherwise the warning becomes background noise and
         stops meaning anything (`web/results.md` § 6.3: *Only the second
@@ -143,7 +133,7 @@ class TestAHealthyHostSaysNothing:
         every CPU-only box marked."""
         from support.machines import no_gpu_tool
         no_gpu_tool(monkeypatch)
-        sent = _open_results(page, flask_server)
+        sent = _open_results(page, app_at)
         # Precondition: the server sent the CPU-only answer -- a host GPU
         # tool still found would leave this test reading another case.
         assert (sent["gpus"], sent["gpu_error"]) == ([], None), sent
@@ -192,7 +182,7 @@ _SPARK = """() => {
 
 
 def test_the_sparkline_draws_in_the_palettes_band_colours(
-        page, flask_server, monkeypatch):
+        page, app_at, monkeypatch):
     """`web/results.md` § 6: open, the card keeps its readings as a
     sparkline behind each number, its line coloured by the current value --
     green, amber, red -- the palette's band colours (`ui-contract.md` § 2,
@@ -205,7 +195,7 @@ def test_the_sparkline_draws_in_the_palettes_band_colours(
     no_gpu_tool(monkeypatch)
     errors: list = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    _open_results(page, flask_server)
+    _open_results(page, app_at)
     page.locator(".system-load-toggle").click()
     # Two readings at least: a line needs two points.  A line never drawn is
     # the failure itself: the wait ends, and the checks below say it.

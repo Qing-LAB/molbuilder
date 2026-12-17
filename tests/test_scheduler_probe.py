@@ -7,6 +7,7 @@ probe makes of a real scheduler's answers is the field test's
 from molbuilder.scheduler.probe import (derive_domains, parse_allowed_qos,
                                         parse_qos, parse_sinfo)
 from support.machines import WORKSTATION
+from support.road import jobset
 
 
 def test_empty_probe_is_safe():
@@ -61,20 +62,14 @@ def test_one_domain_per_allowed_pair_and_no_qos_when_unread():
 # --------------------------------------------------------------------- #
 
 
-def _cli(args, **kw):
-    from click.testing import CliRunner
-    from molbuilder.jobset._cli import jobset_group
-    return CliRunner().invoke(jobset_group, ["probe", *args], **kw)
-
-
 def test_set_refuses_unknown_keys_and_mistyped_values_by_name(tmp_path):
-    r = _cli(["--set", "max_gpus=4"])
+    r = jobset("probe", "--set", "max_gpus=4")
     assert r.exit_code != 0
     assert "no topology field 'max_gpus'" in r.output
     assert "gpus_per_node" in r.output          # the vocabulary, offered
-    r = _cli(["--set", "gpus_per_node=four"])
+    r = jobset("probe", "--set", "gpus_per_node=four")
     assert r.exit_code != 0 and "'four' is not int" in r.output
-    r = _cli(["--set", "gpus_per_node"])
+    r = jobset("probe", "--set", "gpus_per_node")
     assert r.exit_code != 0 and "KEY=VALUE" in r.output
 
 

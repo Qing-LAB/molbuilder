@@ -28,7 +28,7 @@ and the rules of § 6.7a (`clear`, the door that means start empty) and
 § 8.4a (the person's metadata edits; the two flags a recorded structure
 carries), which § 13.3 states no row for.
 
-THE SERVER IS THE APP'S OWN (`_node_esm.served`, `molview.md` § 13.1): each
+THE SERVER IS THE APP'S OWN (`support.node_esm.served`, `molview.md` § 13.1): each
 structure a pair on disk, written as the road writes one (`support.road`),
 opened by path through `/api/build/load`; an edit goes to `/api/modify/*`, a
 cell to `/api/structure/periodicity`, and a refused edit is one the route
@@ -49,9 +49,9 @@ import pytest
 
 from support import molview_page
 from support.road import CO2, CO2_HELD_FIRST, H2, WATER, saved_by_name
+from support.node_esm import LIB
 
-REPO = Path(__file__).resolve().parents[1]
-MODULE_DIR = REPO / "molbuilder" / "web" / "static" / "lib" / "molview"
+MODULE_DIR = LIB / "molview"
 # The pipeline's scene derivation, so a test can ask the DRAWING what cell it
 # would draw and compare it with what the Cell page reports (§ 5.2).
 ENGINE = MODULE_DIR / "render-engine.js"
@@ -169,12 +169,56 @@ async function pointsOf(tag) {{
 """
 
 
-def _run(app_at, pairs, snippet: str, **given):
+def _run(app_at, pairs, snippet: str, tab=None, **given):
     """The test's script on MolView's page with the real workspace
     (`support.molview_page`); ``given`` -- values a test worked out from the
-    road's structures -- as constants of the same names."""
+    road's structures -- as constants of the same names; ``tab`` -- what the
+    browser tab kept in an earlier opening of the page."""
     return molview_page.run(app_at, pairs, MODEL + snippet, workspace=True,
-                            given=given)
+                            given=given, tab=tab)
+
+
+def test_a_saved_state_comes_back_as_the_server_reads_it_today(
+        app_at, pairs, monkeypatch):
+    """§ 11.2 and `web-api.md` § 1, *The rule*: a saved state is a crossing
+    like any other -- kept as the envelope every edit sends, and put back as a
+    structure opened is, the load door answering it -- so a reopened page gets
+    back the structure it was working on, its labels and its box, with what the
+    server owns about a structure as the server answers it now.  Between the
+    two openings the server's words for the kind's labels change, as an
+    upgrade changes them.  THE SILENT FAILURE: a state keeping the viewer's
+    own copy, the server's facts frozen in it from the day it was written --
+    after an upgrade, a box a later edit drops, a label offered in words the
+    server no longer says."""
+    first = _run(app_at, pairs, """
+        const m = createModel({ owner: "reopened", workspace: ws });
+        await opened(m, "CO2 labelled");
+        await m.save(1);
+        await __quiet();
+        console.log(JSON.stringify({ tab: tabStorage(), cell: m.getUnitCell(),
+                                     regions: m.getRegions() }));
+        """)
+    from molbuilder import kind_table
+    said_today = tuple((name, "as the server says it today: " + about)
+                       for name, about in kind_table.labels())
+    monkeypatch.setattr(kind_table, "labels", lambda: said_today)
+    out = _run(app_at, pairs, """
+        const m = createModel({ owner: "reopened", workspace: ws });
+        const at = await m.load(0);
+        console.log(JSON.stringify({ at, cell: m.getUnitCell(),
+                                     regions: m.getRegions(),
+                                     offered: m.getLabelsOffered() }));
+        """, tab=first["tab"])
+    assert out["at"] is not None, f"the reopened page took up nothing: {out}"
+    assert out["cell"] == first["cell"] and out["cell"], (
+        f"the box did not come back with the state: {out['cell']!r}")
+    assert out["regions"] == first["regions"], (
+        f"the labels did not come back with the state: {out['regions']!r}")
+    kinds = {e["name"]: e["description"] for e in out["offered"]
+             if not e.get("held")}
+    assert kinds == dict(said_today), (
+        "the state put back offers the kind's labels in the words of the day "
+        f"it was written, not the server's of today: {kinds!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -841,7 +885,7 @@ def test_a_second_edit_while_one_is_running_is_not_started(app_at, pairs):
         await __quiet();
         const before = m.getAtoms().map((a) => a.labels);
         __calls.length = 0;
-        // The next edit kept on its way (`_node_esm.served`'s hold): an
+        // The next edit kept on its way (`support.node_esm.served`'s hold): an
         // order held, never timed.
         __hold((call) => call.url.startsWith("/api/modify/"));
 
@@ -1049,7 +1093,9 @@ def test_a_point_the_server_refuses_is_warned_and_retract_steps_past_it(
     workspace and the app's own write route, which refuses every point once
     the storage folder cannot be written -- the badge goes up for the state
     the server did not store, and a Retract goes back to the last point it
-    did store, or nowhere when it stored none.
+    did store, or nowhere when it stored none.  § 13.3: "a write that failed
+    ends the wait too, rather than leaving the read hanging" -- the
+    Retract's read, behind the refused writes, ends.
 
     THE SILENT FAILURE (F10's reading, 2026-11-16): the badge went down for
     points the server refused, and a Retract stepped onto a refused point --
@@ -1677,7 +1723,8 @@ def test_one_read_of_the_structure_holds_everything_a_request_needs(app_at,
     # EXACT rather than a superset, deliberately: a field silently DROPPED is
     # what this catches, and a superset check cannot see one go.  A field
     # legitimately added updates this line, on purpose.
-    assert out["keys"] == ["annotations", "channelDefs", "customized",
+    assert out["keys"] == ["annotations", "boxKeys", "channelDefs",
+                           "contactDistances", "customized",
                            "elements", "forcesPerFrame", "frames", "info",
                            "labelsOffered", "orderSaid", "otherMetadata",
                            "periodicity", "rowsPerFrame", "title"], (
@@ -2458,6 +2505,29 @@ def test_a_persons_metadata_edit_is_an_edit_and_a_hosts_write_is_not(
         f"{out['ro']['info']}")
 
 
+def test_a_state_put_back_says_what_the_server_says_of_it(app_at, pairs):
+    """§ 11.2, § 6.8: a state put back is installed as the load door answers
+    it, what the read said about the structure with it -- as an open installs
+    one.  The road's water opened, moved, and the move retracted: the panel's
+    notices are the server's for the water again.  THE SILENT FAILURE: a
+    Retract onto a state whose advice the server still gives, the panel
+    saying nothing of it."""
+    out = _run(app_at, pairs, """
+        const m = createModel({ owner: "notes", workspace: ws });
+        await opened(m, "water");
+        const said = () => (m.getNotices() || []).map((n) => n.message);
+        const atOpen = said();
+        await m.applyOp("translate", { dx: 0.1, dy: 0, dz: 0 });
+        await __quiet();
+        const at = await m.load(-1);
+        console.log(JSON.stringify({ atOpen, at, back: said() }));
+        """)
+    assert out["atOpen"], f"the water opened with no advice to compare: {out}"
+    assert out["at"] == 0, f"the Retract did not land on the open: {out}"
+    assert out["back"] == out["atOpen"], (
+        f"the state put back says nothing of what the server says of it: {out}")
+
+
 def test_the_edit_that_first_outdates_a_run_record_says_so(
         app_at, pairs, recorded):
     """`web/molview.md` § 8.4a *(the user, 2026-12-09: "the user should be
@@ -2774,12 +2844,13 @@ def test_a_structure_with_no_recorded_contract_is_flagged_at_all(app_at, pairs):
 
 def test_a_named_value_is_made_by_the_servers_one_rule(app_at, pairs):
     """§ 9.3, `model/structure.md` § 2.2d: the Info page's Apply asks
-    `customized.made` -- the server's one rule for a row a person makes
-    (`/api/structure/row`) -- which answers the row in its one form, its
-    unit said in one place, or throws the rule's refusal in its words; it
-    changes nothing.  THE SILENT FAILURE: a row whose unit contradicts its
-    name, or a count stating none, made in the browser and carried into
-    every file after it."""
+    `customized.made` -- the server writing the row into the structure on
+    screen (`/api/structure/row`), every rule of a named value asked there
+    -- which answers the row in its one form, its unit said in one place,
+    or throws the rule's refusal in its words; it changes nothing.  THE
+    SILENT FAILURE: a row whose unit contradicts its name, a count stating
+    none, or a name the structure and its frame would both hold, made in the
+    browser and refused only later, at an edit or a save."""
     out = _run(app_at, pairs, """
         const m = createModel({ owner: "s", workspace: ws });
         await opened(m, "H2");
@@ -2788,10 +2859,18 @@ def test_a_named_value_is_made_by_the_servers_one_rule(app_at, pairs):
         catch (e) { refused = String((e && e.message) || e); }
         const kept = await m.customized.made("temperature_k", 300,
                                              { unit: "K" });
-        console.log(JSON.stringify({ refused, kept,
-                                     rows: m.customized.list() }));
+        const rows = m.customized.list();
+        // A NAME THE FRAME HOLDS, asked as the structure's.
+        m.customized.set("node_sigma", 0.1, { unit: "eV", frame: 0 });
+        let both = null;
+        try { await m.customized.made("node_sigma", 0.2, { unit: "eV" }); }
+        catch (e) { both = String((e && e.message) || e); }
+        console.log(JSON.stringify({ refused, kept, rows, both }));
         """)
     assert "('weight'): a number whose name carries no unit" in (
         out["refused"] or ""), out
     assert out["kept"] == {"name": "temperature_k", "value": 300}, out
     assert out["rows"] == [], "asking how a row is made changed the structure"
+    assert "never both" in (out["both"] or ""), (
+        "a name the frame holds was accepted as the structure's at Apply: "
+        + str(out))

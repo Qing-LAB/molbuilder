@@ -45,7 +45,7 @@ from molbuilder.calculation import open as open_calculation
 from molbuilder.parse.fdf import read_fdf
 from molbuilder.web.blueprints._shared import catalogue_to_form_schema
 from support.form_fields import NOT_IN_THE_DECK, another_value
-from support.road import (WATER, described, group_words, jobset, road_tree,
+from support.road import (WATER, described, prep_groups, road_tree,
                           set_by_the_person, stage_file)
 
 #: Contexts that switch a conditional field on, by the calculation; tried in
@@ -224,8 +224,7 @@ def test_every_field_the_form_offers_changes_what_the_engine_reads(
         template.write_text(as_described)
         if values:
             set_by_the_person(bundle, values)
-        r = jobset("prep", "task", *group_words(bundle, stage),
-                   "--bundle", bundle, "--target", "this")
+        r = prep_groups(bundle, stages=(stage,), taken=False)
         if r.exit_code:
             return r.output, None, None
         deck = decks()

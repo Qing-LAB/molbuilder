@@ -2133,7 +2133,7 @@ its script (§ 4.2).
 ### 5.3 The deck
 
 The force-constant call's deck,
-`siesta/input.py::spec_for(struct, cfg, calculation="vibration", part="fc")`
+`siesta/input.py::spec_for(struct, config, calculation="vibration", part="fc")`
 (§ 5.11, part 4), is the optimisation deck's sections
 ([`engines/siesta.md`](?doc=engines/siesta.md) § 3) **without the
 geometry-optimisation section** (row 14 there: nothing relaxes), plus two
@@ -4790,8 +4790,8 @@ carried CO₂'s 500 Ry calculation, made again by
     displacement; and a Methods paragraph or view saying every picked mode
     was pushed by half its zero-point amplitude.
 16. **The catalogue's `raman_step` choices and default** against
-    `vibration.RAMAN_STEPS` and the configuration class's
-    (`tests/test_catalogue_agreement.py`; API). Catches a rule renamed on
+    `vibration.RAMAN_STEPS` (`tests/test_catalogue_agreement.py`; API).
+    Catches a rule renamed on
     one side — the form offering a name the record step refuses after the
     force constants.
 17. **`activity.channel_cut` on each of its outcomes** — a gap; none two

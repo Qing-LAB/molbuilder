@@ -40,13 +40,6 @@ _NOT_SAVED = "Edited — not saved: Prep reads the files on disk. Save first."
 _NOTHING_SAVED = "Nothing is saved yet — Save, then Prep."
 
 
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
-
-
 def _vibration(root, card=(("mpi_np", 2), ("omp_threads", 1))):
     """A described SIESTA vibration of CO2 in ``root``: its one stage,
     `freq`, stating ``card`` on its own run card -- its ranks unless told
@@ -108,7 +101,7 @@ def _renamed(page, row: int, name: str) -> None:
 
 
 def test_every_card_says_the_records_as_edited_or_the_files_saved(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """§ 2.3, § 5, § 7a: along the road the module names, each card says
     the records as edited or that it shows the files saved -- the name
     judged as entered, *Before Prep*'s lines each gone with its cause, the
@@ -118,7 +111,7 @@ def test_every_card_says_the_records_as_edited_or_the_files_saved(
     reached only at Save; one fact said three ways."""
     calc = _vibration(isolated_projects_root)
     on_disk = (calc / "task.json").read_text()
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
 
     # 1 · THE STAGE RENAMED WITH A HYPHEN: the name judged as entered, under
@@ -211,7 +204,7 @@ def test_every_card_says_the_records_as_edited_or_the_files_saved(
     assert "stage 'freq_medium' states no" in said["todo"], said
 
 
-def test_before_prep_is_the_folder_shown(page, flask_server,
+def test_before_prep_is_the_folder_shown(page, app_at,
                                          isolated_projects_root):
     """`task-setup.md` § 2.1, § 2.3: *Before Prep* is drawn from the state
     of the folder shown -- a calculation whose one stage states no ranks
@@ -220,7 +213,7 @@ def test_before_prep_is_the_folder_shown(page, flask_server,
     second's *No description here yet*."""
     from playwright.sync_api import expect
     calc = _vibration(isolated_projects_root, card=())
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     expect(page.locator("#ts-todo")).to_contain_text(
         "stage 'freq' states no", timeout=WAIT_MS)
@@ -231,7 +224,7 @@ def test_before_prep_is_the_folder_shown(page, flask_server,
     assert _said(page)["todo"] == "", _said(page)
 
 
-def test_a_hand_over_is_judged_as_edited(page, flask_server,
+def test_a_hand_over_is_judged_as_edited(page, app_at,
                                          isolated_projects_root):
     """`task-setup.md` § 2.3, § 5: a hand-over's records, once its proposal
     is drawn, are judged as a description's -- a stage renamed with a
@@ -241,16 +234,16 @@ def test_a_hand_over_is_judged_as_edited(page, flask_server,
     optimization tab's, written by the hand-over door
     (`support.road.handed_over`)."""
     from playwright.sync_api import expect
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.envelope import envelope
     from support.road import handed_over
     dest = isolated_projects_root / "umbrella" / "optimization" / "handed"
     dest.mkdir(parents=True)
-    handed_over(create_app(config={}).test_client(), dest, dict(
+    handed_over(served(), dest, dict(
         {"structure": envelope(["H", "H"], [[0, 0, 0], [0, 0, 0.74]])},
         engine="pyscf", calculation="optimization", name="handed",
         params={"job_name": "handed"}))
-    task_setup_on(page, flask_server, dest)
+    task_setup_on(page, app_at, dest)
     wait_for_file(page, "task", "handed")
     page_free(page)
     _renamed(page, 0, "coarse-1")
@@ -263,7 +256,7 @@ def test_a_hand_over_is_judged_as_edited(page, flask_server,
 
 
 def test_a_check_that_could_not_be_made_is_never_said_as_a_refusal(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`task-setup.md` § 2.3: *Before Prep* says what Save would refuse;
     when the check itself could not be made -- the server's answer lost --
     it says so, *Could not check the records*, never *Save refuses the
@@ -271,7 +264,7 @@ def test_a_check_that_could_not_be_made_is_never_said_as_a_refusal(
     answer's request answered by an error page."""
     from playwright.sync_api import expect
     calc = _vibration(isolated_projects_root)
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     page.route("**/api/task-setup/prep-plan",
                lambda route: route.fulfill(status=502, body="Bad Gateway"))
@@ -282,7 +275,7 @@ def test_a_check_that_could_not_be_made_is_never_said_as_a_refusal(
 
 
 def test_a_hand_edit_that_does_not_parse_is_said_before_the_click(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`task-setup.md` § 2.3: the editor's texts are judged as Save reads
     them -- a comma typed away in the description, by hand, is said in
     *Before Prep* as Save's refusal, in its reader's words, before the
@@ -292,7 +285,7 @@ def test_a_hand_edit_that_does_not_parse_is_said_before_the_click(
     from playwright.sync_api import expect
     from support.task_setup_page import edited_by_hand, file_text
     calc = _vibration(isolated_projects_root)
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     text = file_text(page, "task")
     broken = text.replace('",\n', '"\n', 1)
@@ -304,7 +297,7 @@ def test_a_hand_edit_that_does_not_parse_is_said_before_the_click(
 
 
 def test_a_calculation_its_readers_refuse_is_never_said_as_one_save_updates(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`task-setup.md` § 8: a calculation whose template its reader refuses
     -- one of another schema, no template of any version (`execution/
     job-contracts.md` § 6.1b) -- opens refused, Save held, and the files
@@ -315,7 +308,7 @@ def test_a_calculation_its_readers_refuse_is_never_said_as_one_save_updates(
     template.write_text(re.sub(r'(?m)^schema\s*=\s*"[^"]*"',
                                'schema = "molbuilder/job-set@2"',
                                template.read_text(), count=1))
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     page.wait_for_selector('#ts-state[data-state="refuse"]',
                            state="attached", timeout=WAIT_MS)
     page_free(page)
@@ -326,7 +319,7 @@ def test_a_calculation_its_readers_refuse_is_never_said_as_one_save_updates(
 
 
 def test_a_group_that_has_run_is_said_beside_the_row_below_through_a_failed_check(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`task-setup.md` § 5, *A group that has run is said, never closed*,
     and § 2.3 (a row that has run kept through an answer that refuses the
     records): the row below a group that has run says, beside its group,
@@ -345,7 +338,7 @@ def test_a_group_that_has_run_is_said_beside_the_row_below_through_a_failed_chec
         with left_in_the_background("task", "--stage", "coarse", "--bundle",
                                     calc):
             pass
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     below = """() => {
         const s = document.getElementById('ts-stage-1-group');
@@ -367,7 +360,7 @@ def test_a_group_that_has_run_is_said_beside_the_row_below_through_a_failed_chec
 
 
 def test_a_save_that_changes_a_stage_that_has_run_is_confirmed_and_said(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`task-setup.md` § 8: Save writes a change to what a stage that has
     run computes, and *Before Prep* says what it means for it; the save
     bar confirms the write, pointing there, in the warning tone -- and,
@@ -384,7 +377,7 @@ def test_a_save_that_changes_a_stage_that_has_run_is_confirmed_and_said(
         with left_in_the_background("task", "--stage", "coarse", "--bundle",
                                     calc):
             pass
-    task_setup_on(page, flask_server, calc)
+    task_setup_on(page, app_at, calc)
     picked_by_the_page(page)
     task = json.loads(file_text(page, "task"))
     # THE COLUMN ADDED and coarse's cell set, as the column picker and the

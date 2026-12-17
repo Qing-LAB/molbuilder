@@ -1,8 +1,8 @@
 """`window.molbuilder.projects` -- the sidebar's one door (`web/projects.md`
 § 1): the selection and its channels, and the file calls a tab reaches
-through it, run under node (`_node_esm.run_node`), each request answered
+through it, run under node (`support.node_esm.run_node`), each request answered
 by the app's own files routes on a tree of the test's own
-(`_node_esm.served`).
+(`support.node_esm.served`).
 
 What is pinned here is what `state.js` decides on top of `api.js`, whose
 requests and envelopes are `test_projects_api_envelope_js.py`'s:
@@ -22,25 +22,23 @@ requests and envelopes are `test_projects_api_envelope_js.py`'s:
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
-from tests._node_esm import TO_THE_BRIM, run_node, served
+from support.node_esm import LIB, TO_THE_BRIM, run_node, served
 
 
-ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "molbuilder/web/static/lib/projects/state.js"
-PAGE_BUSY = ROOT / "molbuilder/web/static/lib/page-busy.js"
+MODULE = LIB / "projects" / "state.js"
+PAGE_BUSY = LIB / "page-busy.js"
 #: What a page keeps in this browser -- loaded by the page header before
 #: any page's own script (`runtime.md` § 3).
-KEPT = ROOT / "molbuilder/web/static/lib/page-prefs.js"
+KEPT = LIB / "page-prefs.js"
 
 
 def _run(snippet: str, app_at: "str | None" = None) -> object:
     """``snippet`` with state.js imported as ``state`` and the page's fence
     as ``pageBusy``.  With ``app_at``, each request goes to the app serving
-    there (`_node_esm.served`: each request kept as it left in ``__calls``,
+    there (`support.node_esm.served`: each request kept as it left in ``__calls``,
     its options as ``init``, and each answer, read, in ``__answered``)."""
     return run_node(
         [KEPT], f"const state = await import({json.dumps(MODULE.as_uri())});\n"
@@ -54,12 +52,10 @@ def _run(snippet: str, app_at: "str | None" = None) -> object:
 
 @pytest.fixture
 def tree(isolated_projects_root):
-    """This test's projects tree (`isolated_projects_root`): a project
-    folder holding a note and a megabyte log."""
-    (isolated_projects_root / "P").mkdir()
-    (isolated_projects_root / "P" / "notes.txt").write_text("hello\n")
-    (isolated_projects_root / "P" / "big.log").write_text("x" * 1_000_000)
-    return isolated_projects_root
+    """This test's projects tree (`isolated_projects_root`), its project
+    holding a note and a megabyte log (`support.road.a_note_and_a_log`)."""
+    from support.road import a_note_and_a_log
+    return a_note_and_a_log(isolated_projects_root)
 
 
 # ----- onCommit + publishCommit (B.5.2) --------------------------- #

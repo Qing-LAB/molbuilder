@@ -27,8 +27,8 @@ from __future__ import annotations
 
 import pytest
 
-
 from molbuilder.reload_protocol import SUPERVISED_ENV
+from support.pages import signed_in
 
 
 def _app(monkeypatch, *, supervised: bool, admins: list[str] | None):
@@ -42,19 +42,13 @@ def _app(monkeypatch, *, supervised: bool, admins: list[str] | None):
     # means ANYONE WHO SIGNED IN -- which is not an open door, because reaching a
     # session at all required being named in a provider's REQUIRED allowed_users.
     # Naming addresses here NARROWS that.
-    cfg = {"rate_limit": {"enabled": False}, "admin": {"emails": admins or []}}
+    cfg = {"admin": {"emails": admins or []}}
     app = create_app(config=cfg)
     # A session needs a signing key.  These tests do not exercise auth -- they
     # exercise the ADMIN GATE, which reads an already-established session -- so
     # the key is supplied directly rather than by standing up an OAuth provider.
     app.secret_key = "test-only-not-a-real-key"
     return app
-
-
-def _as_logged_in(client, email="someone@example.org"):
-    with client.session_transaction() as sess:
-        sess["user"] = {"email": email}
-    return client
 
 
 # --------------------------------------------------------------------- #
@@ -68,7 +62,8 @@ def test_no_supervisor_means_no_route(monkeypatch):
     back from the browser -- so it must not be reachable at all.
     """
     app = _app(monkeypatch, supervised=False, admins=["someone@example.org"])
-    r = _as_logged_in(app.test_client()).post("/api/admin/reload")
+    r = signed_in(app.test_client(), "someone@example.org").post(
+        "/api/admin/reload")
     assert r.status_code == 404, (
         "the reload route answered on a server with no supervisor; pressing it "
         "would stop the server for good"
@@ -91,7 +86,7 @@ def test_naming_nobody_means_anyone_who_signed_in(monkeypatch):
     the test runner with it.
     """
     app = _app(monkeypatch, supervised=True, admins=[])
-    r = _as_logged_in(app.test_client()).get("/api/admin/reload/available")
+    r = signed_in(app.test_client()).get("/api/admin/reload/available")
     assert r.status_code == 200
     assert r.get_json()["available"] is True, (
         "an operator who has already been named in allowed_users is being asked "
@@ -117,7 +112,7 @@ def test_naming_nobody_still_refuses_a_stranger(monkeypatch):
 def test_a_logged_in_non_admin_is_refused(monkeypatch):
     """Named admins exist, and this session is not one of them."""
     app = _app(monkeypatch, supervised=True, admins=["boss@example.org"])
-    r = _as_logged_in(app.test_client(), "someone@example.org").post(
+    r = signed_in(app.test_client(), "someone@example.org").post(
         "/api/admin/reload")
     assert r.status_code == 403
     assert not (r.get_json() or {}).get("ok")
@@ -157,7 +152,7 @@ def test_availability_answers_honestly(monkeypatch, supervised, admins,
     tell "you may not" from "the server is broken".
     """
     app = _app(monkeypatch, supervised=supervised, admins=admins)
-    r = _as_logged_in(app.test_client(), email).get("/api/admin/reload/available")
+    r = signed_in(app.test_client(), email).get("/api/admin/reload/available")
     assert r.status_code == 200
     assert r.get_json()["available"] is expected
 
@@ -211,7 +206,7 @@ def test_the_code_the_route_exits_with_is_the_one_the_supervisor_respawns_on(
         Thread=_Inline))
 
     app = _app(monkeypatch, supervised=True, admins=["boss@example.org"])
-    r = _as_logged_in(app.test_client(), "boss@example.org").post(
+    r = signed_in(app.test_client(), "boss@example.org").post(
         "/api/admin/reload")
     assert r.status_code == 202, r.get_data(as_text=True)
     assert r.get_json()["ok"] is True
@@ -260,6 +255,7 @@ def test_every_door_that_starts_a_process_reads_its_file_first(
     import types
 
     from molbuilder import cli
+    from molbuilder.runtime_config import machine_config_path
     from molbuilder.web import app as web_app
 
     exits = []
@@ -277,9 +273,10 @@ def test_every_door_that_starts_a_process_reads_its_file_first(
     monkeypatch.setattr(web_app, "threading", types.SimpleNamespace(
         Thread=_Inline))
     app = _app(monkeypatch, supervised=True, admins=["boss@example.org"])
-    (config_root / "molbuilder.json").write_text("{ this is not json")
+    # A file no writer of ours makes -- its text typed, the test's subject.
+    machine_config_path().write_text("{ this is not json")
 
-    r = _as_logged_in(app.test_client(), "boss@example.org").post(
+    r = signed_in(app.test_client(), "boss@example.org").post(
         "/api/admin/reload")
     assert r.status_code == 409, r.get_data(as_text=True)
     assert "invalid JSON" in r.get_json()["error"]

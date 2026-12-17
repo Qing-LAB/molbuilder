@@ -65,7 +65,9 @@
  *                         scan's and a run picked off the ladder's.
  *   ``askFolder(dir, opts)`` -- the one question about a folder
  *                         (`/api/results/dir`), the reader's answer as it is.
- *   ``metaOf(rec)``    -- pure: a listed file's ``meta`` for presenters.
+ *   ``metaOf(row, folder)`` -- pure: the server's reading of a file,
+ *                         its ``meta`` for presenters; a listed file
+ *                         is built of it.
  *
  * Idempotency note: the picker reacts to onChange events; calling
  * mount() twice on the same root would double-subscribe.  Tests
@@ -107,20 +109,14 @@
             // ...AND WHERE IT IS: its path, whole -- the page joins none
             // (`results.md` § 0.3).
             const fullPath = entry.path;
+            // THE FILE AND THE SERVER'S READING OF IT, the one builder's
+            // seven fields (`metaOf`).
             const rec = {
                 name:   entry.name,
                 path:   fullPath,
                 mtime:  entry.mtime,
                 size:   entry.size,
-                role:   entry.role || null,
-                // WHICH RUN, and which rung -- the server's reading of the
-                // name (`runfiles.parse`).  What `absorbs` compares.
-                label:  entry.label || null,
-                stage:  entry.stage || null,
-                parser: entry.parser,
-                engine: said.engine || null,
-                engine_words: said.engine_words || null,
-                noun:   said.noun || null,
+                ...metaOf(entry, said),
             };
             // AND A PRESENTER MUST CLAIM IT, which is the SECOND half of
             // "a file this menu lists".
@@ -342,15 +338,23 @@
         };
     }
 
-    /** The server's reading of a listed file, as presenters take it --
+    /** The server's reading of a file, as presenters take it --
      *  `{role, label, stage, parser, engine, engine_words, noun}`
-     *  (`presenters.md` § 2) -- or ``null`` for none. */
-    function metaOf(rec) {
-        if (!rec) return null;
-        return { role:   rec.role,   label:  rec.label,
-                 stage:  rec.stage,  parser: rec.parser,
-                 engine: rec.engine, engine_words: rec.engine_words,
-                 noun:   rec.noun };
+     *  (`presenters.md` § 2): the file row's catalogue role, the run and
+     *  rung its name reads back to (`runfiles.parse`, what `absorbs`
+     *  compares) and the registry's verdict; and the engine that ran in the
+     *  folder, with its words and the calculation's noun -- ``folder``'s,
+     *  the folder answer, else the row's own (a listed file carries them).
+     *  ``null`` for no row.  The one list of these fields: a listed file is
+     *  built of it, and the mount is handed it. */
+    function metaOf(row, folder) {
+        if (!row) return null;
+        const at = folder || row;
+        return { role:   row.role || null,   label:  row.label || null,
+                 stage:  row.stage || null,  parser: row.parser || null,
+                 engine: at.engine || null,
+                 engine_words: at.engine_words || null,
+                 noun:   at.noun || null };
     }
 
     /**
@@ -375,25 +379,26 @@
         while (selectEl.firstChild) {
             selectEl.removeChild(selectEl.firstChild);
         }
-        const opt = document.createElement("option");
-        opt.value = "";
-        opt.textContent = placeholderText;
-        opt.disabled = true;
-        opt.selected = true;
-        selectEl.appendChild(opt);
+        selectEl.appendChild(_unchosenRow(placeholderText));
     }
 
     /* A selected, disabled first row for "the door picked nothing".
      * Without it the browser displays the first option anyway, so the menu
      * would name a file that is not mounted. */
     function _prependUnchosen(selectEl, text) {
+        selectEl.insertBefore(_unchosenRow(text), selectEl.firstChild);
+        selectEl.selectedIndex = 0;
+    }
+
+    /* THE MENU'S ROW THAT CHOOSES NOTHING -- disabled, selected, saying why
+     * -- the one both of the above are made of. */
+    function _unchosenRow(text) {
         const opt = document.createElement("option");
         opt.value = "";
         opt.textContent = text;
         opt.disabled = true;
         opt.selected = true;
-        selectEl.insertBefore(opt, selectEl.firstChild);
-        selectEl.selectedIndex = 0;
+        return opt;
     }
 
     function _populate(selectEl, groups, currentPath) {
@@ -605,10 +610,10 @@
             }, PARSE_TIMEOUT_MS);
         }
 
-        // The trajectory + spectra inspectors dispatch
-        // ``molbuilder:inspector:ready`` on ``document`` once their
-        // first render is on screen (frame counter populated, plots
-        // drawn, viewer non-blank).  When that lands, drop the
+        // Every presenter says ``molbuilder:inspector:ready`` on
+        // ``document`` once its first render is on screen, or it could
+        // not draw (`inspectors/lifecycle.js` `announceReady`; the
+        // registry's error card too).  When that lands, drop the
         // "Parsing…" label early -- the user no longer needs the
         // acknowledgement.
         //

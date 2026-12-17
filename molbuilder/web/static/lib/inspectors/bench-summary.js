@@ -19,11 +19,6 @@
 (function (root) {
     "use strict";
 
-    /* B4: the trajectory viewer's cadence.  A sweep is watched precisely
-     * while it runs, so a page showing a silently stale verdict would be
-     * worse than one showing nothing. */
-    const POLL_MS = 15000;
-
     /* The one element builder, `lib/dom.js`, which the shared header loads
      * for every page; looked up when called. */
     const el = (tag, cls, text) => root.molbuilder.dom.el(tag, cls, text);
@@ -42,26 +37,23 @@
             ? v.toFixed(digits === undefined ? 1 : digits) + unit : null;
     }
 
-    /** "peak 101.2 GB · cpu 31% · gpu 23% · vram 14.0 GB · 275 s · host-bound"
+    /** "peak 101.2 GiB · cpu 31% · gpu 23% · vram 14.0 GiB · 275 s"
      *
      *  Order is the order a person reads it in: what it needed, what it
-     *  used, how long, and what held it back. */
+     *  used, how long.  A size in the server's words (`metrics_words`, the
+     *  one spelling of a size, `units.size_words`). */
     function _usageLine(t) {
         const m = t.metrics || {};
+        const said = t.metrics_words || {};
         const bits = [];
-        const mem = _num(m.mem_peak_gb, " GB");
-        if (mem) bits.push("peak " + mem);
+        if (said.mem_peak_gb) bits.push("peak " + said.mem_peak_gb);
         const cpu = _num(m.cpu_mean_pct, "%", 0);
         if (cpu) bits.push("cpu " + cpu);
         const sm = _num(m.gpu_sm_mean_pct, "%", 0);
         if (sm) bits.push("gpu " + sm);
-        const vram = _num(m.gpu_vram_peak_gb, " GB");
-        if (vram) bits.push("vram " + vram);
+        if (said.gpu_vram_peak_gb) bits.push("vram " + said.gpu_vram_peak_gb);
         const wall = _num(m.monitored_elapsed_s, " s", 0);
         if (wall) bits.push(wall);
-        // WHAT HELD IT BACK -- the server's own word (BenchPoint.bound),
-        // already shown in the knob line when present, repeated here only
-        // when it is the answer to "why is this one slow".
         return bits.join(" \u00b7 ");
     }
 
@@ -82,7 +74,7 @@
      * never has to work out what the sweep was about.
      *
      * THREE PANELS, ONE X AXIS, because the quantities do not share a
-     * scale: s/iter runs 60-135, memory 7-101 GB, utilisation 0-100 %.
+     * scale: s/iter runs 60-135, memory 7-101 GiB, utilisation 0-100 %.
      * Drawn on one axis the percentages would be a flat line along the
      * bottom.  Stacked and aligned, a person reads DOWN a coordinate --
      * "at G=4 it got faster, used less memory, and the GPU still sat at
@@ -186,15 +178,14 @@
         const traces = [];
         // ONE key entry per group across the WHOLE figure.
         const legended = new Set();
-        // THE ONE CHART THEME (`lib/plot-theme.js`).
+        // THE ONE CHART THEME (`lib/plot-theme.js`): its colours and font
+        // laid under this layout as it is drawn (`themedLayout`).
         const theme = root.molbuilder.plotTheme();
         const layout = {
             margin: { l: 64, r: 20, t: 34, b: 52 },
-            paper_bgcolor: "rgba(0,0,0,0)",
-            plot_bgcolor: "rgba(0,0,0,0)",
             /* The card's own type, not Plotly's 12px default -- the panel
                labels were smaller than every other word on the page. */
-            font: { color: theme.text, family: theme.font, size: 15 },
+            font: { color: theme.text, size: 15 },
             showlegend: groups.length > 1
                         || live.some((p) => p.series.length > 1),
             legend: { orientation: "h", y: 1.18, x: 0,
@@ -238,13 +229,7 @@
                 // Headroom so the value above the TALLEST bar is not
                 // clipped by the panel above it.
                 automargin: true,
-                domain: [Math.max(0, top - h), top], automargin: true,
-                /* A GRID IS A READING AID, NOT A DECORATION.  Plotly's
-                   default draws solid mid-grey lines that on this dark card
-                   read as strongly as the data.  A hairline at ~6% alpha is
-                   enough to carry the eye across to the axis and disappears
-                   the moment you stop looking for it. */
-                gridcolor: theme.grid,
+                domain: [Math.max(0, top - h), top],
                 zeroline: false,
                 ticks: "outside", ticklen: 4,
                 tickfont: { size: 13 },
@@ -303,10 +288,12 @@
                         color: theme.palette[gi % theme.palette.length],
                         /* The WINNER is outlined rather than recoloured:
                            colour already means "which run", and a second
-                           meaning on the same channel is unreadable. */
+                           meaning on the same channel is unreadable.  The
+                           outline is the theme's success colour, the
+                           winning card's edge. */
                         line: {
                             color: pts.map(
-                                (t) => (t.label === won ? "#f5d76e"
+                                (t) => (t.label === won ? theme.success
                                                         : "rgba(0,0,0,0)")),
                             width: pts.map((t) => (t.label === won ? 2 : 0)),
                         },
@@ -342,7 +329,8 @@
             ticks: "outside", ticklen: 4,
             tickfont: { size: 14 },
         };
-        root.molbuilder.plotBox.draw(hostEl, traces, layout, {}, {
+        root.molbuilder.plotBox.draw(
+            hostEl, traces, root.molbuilder.themedLayout(layout, theme), {}, {
             chart: "bench", path: () => file,
             chosen: () => ({ setting: axis, grouped_by: groupKeys }) });
         return true;
@@ -406,31 +394,12 @@
          * wrapper log.  `mismatch` below shows only the DISAGREEMENTS;
          * this shows the settled truth -- the block size SIESTA chose,
          * the ELPA build that answered.  A sweep over solvers is largely
-         * a question about these values. */
-        /* Only what the knob line ABOVE did not already say.  `effective`
-         * repeats the ranks and threads it was asked for, and printing
-         * "np 48 · thr 1" and then "mpi_np 48 · omp_threads 1" one line
-         * down is the same fact twice in two spellings -- which is how a
-         * reader stops trusting either.  What is left is what only the RUN
-         * can tell you: the block size SIESTA settled on, the ELPA build
-         * that answered.  A key in `mismatch` is skipped too: that row
-         * shows asked-vs-ran itself, in more detail. */
-        const ALREADY_IN_KNOBS = ["mpi_np", "omp_threads", "cpus_per_task"];
-        /* The wrapper's own node facts predate the [MACHINE] line and
-         * answer the same question.  When this card carries a machine
-         * line, that line owns the node -- printing node_phys_cores again
-         * two rows down is the same fact twice in two spellings.  On a
-         * record with no machine line they still show: they are the only
-         * node facts a legacy sweep has. */
-        const NODE_FACTS = ["node_phys_cores", "node_sockets",
-                            "node_cores_per_socket"];
-        const skip = t.machine_brief
-            ? ALREADY_IN_KNOBS.concat(NODE_FACTS) : ALREADY_IN_KNOBS;
+         * a question about these values.  The server sends only what the
+         * card's other lines do not already say -- the knob line, the
+         * machine line, the mismatch line (`summarize.sweep_view`). */
         const eff = t.effective || {};
         const effBits = Object.keys(eff)
-            .filter((k) => eff[k] !== null && eff[k] !== undefined
-                        && !(k in (t.mismatch || {}))
-                        && skip.indexOf(k) === -1)
+            .filter((k) => eff[k] !== null && eff[k] !== undefined)
             .map((k) => `${k} ${eff[k]}`);
         if (effBits.length) card.appendChild(
             el("div", "bench-effective", "ran with: " + effBits.join(" \u00b7 ")));
@@ -490,21 +459,9 @@
          * (`machines`: one entry per KIND, scheduler.md R11), which the
          * monitor recorded on the node at run time.  One kind: it joins
          * the context line.  Several: it gets its own line below, because
-         * one core figure here would be picking a winner silently (B5).
-         *
-         * The `effective.node_phys_cores` path is the FALLBACK for sweeps
-         * recorded before the [MACHINE] line existed -- it measured cores
-         * only. */
+         * one core figure here would be picking a winner silently (B5). */
         const machines = data.machines || [];
-        if (machines.length === 1) {
-            ctx.push(machines[0].brief);
-        } else if (!machines.length) {
-            const nodeCores = [...new Set((data.trials || [])
-                .map((t) => (t.effective || {}).node_phys_cores)
-                .filter((n) => typeof n === "number"))].sort((a, b) => a - b);
-            if (nodeCores.length === 1) ctx.push(`${nodeCores[0]}-core node`);
-            else if (nodeCores.length > 1) ctx.push(nodeCores.join("/") + "-core nodes");
-        }
+        if (machines.length === 1) ctx.push(machines[0].brief);
         /* THE SCHEDULER'S KIND, as the machine's record names it
          * (`configuration.md` M-2: `scheduler.kind`). */
         const env = data.environment || {};
@@ -560,11 +517,12 @@
         caption.appendChild(el(
             "div", null,
             "Solid bars are the host's (RAM, CPU); hatched are the "
-            + "accelerator's (VRAM, GPU). The gold outline is the winner."));
+            + "accelerator's (VRAM, GPU). The green outline is the winner, "
+            + "as its card's edge is."));
         caption.appendChild(el(
             "div", null,
             "s/iter — lower is better; it is what the verdict ranks on. "
-            + "GB — the PEAK reached, not what was requested. "
+            + "GiB — the PEAK reached, not what was requested. "
             + "% busy — the share of wall time the device had work to do, "
             + "so a low GPU beside a high CPU means the host could not feed "
             + "it, and adding cards will not help."));
@@ -644,15 +602,12 @@
                     if (!state.drawn) {
                         state.drawn = true;
                         /* FIRST RENDER ON SCREEN: the picker drops its
-                         * "Parsing..." line on this event
+                         * "Parsing..." line on this word
                          * (`lib/results/file-picker.js`) rather than waiting
-                         * out its fallback timer -- as the sweep presenter
-                         * does. */
-                        root.document.dispatchEvent(new root.CustomEvent(
-                            ((root.molbuilder || {}).constants || {})
-                                .EVENT_INSPECTOR_READY
-                                || "molbuilder:inspector:ready",
-                            { detail: { inspector: "bench-summary" } }));
+                         * out its fallback timer -- said through the
+                         * inspectors' one door, once the sweep has painted. */
+                        root.molbuilder.inspectorLifecycle
+                            .announceReady("bench-summary");
                     }
                 } else if (state.drawn) {
                     sayFailed(answer.error);
@@ -665,7 +620,12 @@
                 /* THE NEXT LOOK COMES ON TIME, whatever this one answered --
                  * as the trajectory viewer's poll does: a server restarting
                  * is a look that failed, not a page that stops. */
-                state.timer = root.setTimeout(refresh, POLL_MS);
+                /* B4: the trajectory viewer's cadence, the one constant
+                 * (`lib/constants.js`).  A sweep is watched precisely while
+                 * it runs, so a page showing a silently stale verdict would
+                 * be worse than one showing nothing. */
+                state.timer = root.setTimeout(
+                    refresh, root.molbuilder.constants.POLL_MS);
             }
             refresh();
 

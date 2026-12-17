@@ -148,8 +148,8 @@ def test_the_form_and_the_stage_table_offer_the_kinds_set():
     # count -- a stated one is written as stated, TranSIESTA's stop said
     # beforehand, never refused (`engines/transport.md` § 3.1's spin note;
     # `science/chemistry-correctness.md` ES6, the user, 2026-11-02).
-    from molbuilder.web.app import create_app
-    body = create_app(config={}).test_client().get(
+    from support.road import served
+    body = served().get(
         "/api/transport/schema?engine=siesta&surface=shared").get_json()
     shared = {f["name"]: f.get("choices") for s in body["schema"]["sections"]
               for f in s["fields"]}

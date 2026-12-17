@@ -19,6 +19,8 @@ from typing import Any, Dict, List, Tuple
 
 import numpy as np
 
+# The stress's components, in the order the engine prints them.
+from .parse.engines.siesta_grammar import VOIGT
 from .ncdata import (Var, axis_values, coordinate, scf_history_values,
                      scf_history_vars)
 from .persist import KEPT, RESULT_WRITTEN_BY, Family, FileRefused, KeyChange
@@ -64,9 +66,6 @@ FAMILY = Family.of(
         held="a point's row may name where the point started",
         read_words="read as where it continued or started from"),))
 
-
-#: The stress's components, in SIESTA's order: its ``Voigt[x,y,z,yz,xz,xy]``.
-VOIGT = ("xx", "yy", "zz", "yz", "xz", "xy")
 
 _OUTPUT = ("the run's own output, named by its output_file, and for "
            "SIESTA's coordinates and energies the .MD.nc history beside it, "
@@ -414,4 +413,4 @@ def read_data_file(path) -> Dict[str, Any]:
 
 __all__ = ["DATA_SCHEMA", "FAMILY", "FORMER_SCHEMA_NAMES", "DataFileError",
            "RUN_VARS", "STEP_VARS",
-           "VOIGT", "data_file_bytes", "read_data_file"]
+           "data_file_bytes", "read_data_file"]

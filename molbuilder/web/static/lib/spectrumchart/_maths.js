@@ -49,9 +49,7 @@ export function bandHalfWidth(broadening) {
  * what lets one envelope serve Raman, IR and whatever is added next
  * (the plan's spectral density) without this file learning their names
  * or their units. */
-const defaultHeight = (m) => m.activity;
-
-function summedPeaks(modes, heightOf = defaultHeight) {
+function summedPeaks(modes, heightOf) {
     const real = modes.filter((m) => !m.imaginary);
     return real.filter((m) => isFiniteNumber(heightOf(m)))
                .map((m) => ({ freq: m.freq, height: heightOf(m) }));
@@ -79,8 +77,10 @@ const lorentzianAt = (x, peaks, gamma) => {
  * the arithmetic: at least SAMPLES_ACROSS_PEAK samples across a peak's full
  * width, and the grid runs out until the curve is under TAIL_FRACTION of the
  * tallest peak. A width of zero means bare sticks — no curve at all.
+ * `heightOf(mode)` is the height a mode stands at in the one lane the curve
+ * is drawn for.
  */
-export function envelope(modes, broadening, heightOf = defaultHeight) {
+export function envelope(modes, broadening, heightOf) {
     if (!Array.isArray(modes) || modes.length === 0) return null;
     if (!isFiniteNumber(broadening) || broadening <= 0) return null;
 

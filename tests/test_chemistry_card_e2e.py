@@ -16,16 +16,7 @@ only a real relaxation makes: it is asked on the real junction's road
 """
 from __future__ import annotations
 
-import pytest
-
 from support.chemistry_card import card_answered, card_blocks
-
-
-@pytest.fixture(scope="module")
-def flask_server(isolated_projects_root_module):
-    from support.live_server import serve
-    with serve() as base_url:
-        yield base_url
 
 
 def _load(page, base, tab, target):
@@ -55,7 +46,7 @@ def _options(page, *ids) -> dict:
 # --------------------------------------------------------------------- #
 
 def test_the_card_answers_for_each_form_and_fills_nothing(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """Fe with every field blank: both forms' answers are unrestricted, 2S =
     2, detected from an open-d metal and saying to verify it (§ 2.5); the
     PySCF form's Method, left blank, is the catalogue's DFT said *not
@@ -70,7 +61,7 @@ def test_the_card_answers_for_each_form_and_fills_nothing(
     (isolated_projects_root / "p").mkdir()
     target = isolated_projects_root / "p" / "fe.xyz"
     target.write_text("1\nFe atom\nFe 0 0 0\n")
-    _load(page, flask_server, "structure-optimization", target)
+    _load(page, app_at, "structure-optimization", target)
     card_answered(page, "PySCF")
     card = _card(page)
     assert "SIESTA" in card and "PySCF" in card, card
@@ -110,7 +101,7 @@ def test_the_card_answers_for_each_form_and_fills_nothing(
     assert "free" not in offered["py-unpaired-electrons"]
 
 
-def test_a_typed_charge_changes_the_answer(page, flask_server,
+def test_a_typed_charge_changes_the_answer(page, app_at,
                                            isolated_projects_root):
     """Formate, blank: 23 electrons at the detected charge 0, so unrestricted.
     Typed -1 on the PySCF form: that form's answer turns closed-shell at 24
@@ -119,7 +110,7 @@ def test_a_typed_charge_changes_the_answer(page, flask_server,
     target = isolated_projects_root / "p" / "formate.xyz"
     target.write_text("4\nformate\nC 0 0 0\nO 1.26 0 0\nO -0.63 1.09 0\n"
                       "H -0.55 -0.95 0\n")
-    _load(page, flask_server, "structure-optimization", target)
+    _load(page, app_at, "structure-optimization", target)
     card_answered(page, "PySCF")
     assert _card(page).count("unrestricted, 2S = 1") == 2, _card(page)
 
@@ -139,13 +130,13 @@ def test_a_typed_charge_changes_the_answer(page, flask_server,
 # --------------------------------------------------------------------- #
 
 def test_the_spectrum_tab_answers_for_its_vibration_forms(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """The same card on the Spectrum tab, for the vibration kind: both
     engines' forms, answered as they stand."""
     (isolated_projects_root / "p").mkdir()
     target = isolated_projects_root / "p" / "fe.xyz"
     target.write_text("1\nFe atom\nFe 0 0 0\n")
-    _load(page, flask_server, "spectrum-calculation", target)
+    _load(page, app_at, "spectrum-calculation", target)
     card_answered(page, "SIESTA")
     card = _card(page)
     assert "PySCF" in card and "SIESTA" in card, card
@@ -159,7 +150,7 @@ def test_the_spectrum_tab_answers_for_its_vibration_forms(
 
 
 def test_a_periodic_structure_moves_the_spectrum_strip_to_siesta(
-        page, flask_server, isolated_projects_root):
+        page, app_at, isolated_projects_root):
     """`web/spectra.md` § 5 step 4: a structure that repeats along an axis
     switches the Spectrum tab's engine strip to SIESTA and says why, because
     PySCF computes a repeating structure as an isolated cluster -- a note,
@@ -181,7 +172,7 @@ def test_a_periodic_structure_moves_the_spectrum_strip_to_siesta(
                   axis_kind=("isolated", "isolated", "periodic")),
         target)
 
-    picked(page, flask_server, "spectrum-calculation", target)
+    picked(page, app_at, "spectrum-calculation", target)
     page.wait_for_selector(
         "#spectra-form-container input, #spectra-form-container select",
         timeout=15000)

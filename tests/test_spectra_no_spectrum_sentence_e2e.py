@@ -41,12 +41,11 @@ why).
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 from support.pages import spectra_served
 from support.real_runs import (CO2_SETTINGS, RealRun, makes_a_real_run,
-                               on_the_road, taken)
-from tests._node_esm import lifted, run_node
+                               on_the_road, prepped, taken)
+from support.node_esm import run_node
 
 from molbuilder.runfiles import ROLE_SPECTRA
 from molbuilder.runs import on_label_at
@@ -66,8 +65,7 @@ def _h2_with_compute_ir_off(tmp_path_factory, name: str, **settings):
         set_by_the_person(bundle, {**CO2_SETTINGS, "already_relaxed": True,
                                    "compute_ir": False, **settings})
         run = RealRun(tree=tree, bundle=bundle)
-        taken(run, "prep freq", "prep", "task", "--group", "1",
-              "--target", "this")
+        prepped(run, "prep freq", 1)
         taken(run, "launch freq", "launch", "task", "--stage", "freq",
               "--mode", "direct", "--foreground", "--yes")
     return on_label_at(run.attempt("freq"), ROLE_SPECTRA)
@@ -88,22 +86,13 @@ def siesta_range_kept_no_mode(tmp_path_factory):
                                    optical_mesh=[1, 1, 1])
 
 
-#: The spectra viewer the sentence and the done-rule are lifted from.
-_CORE = (Path(__file__).resolve().parents[1]
-         / "molbuilder/web/static/lib/spectra/core.js")
-
-
 def _judge(files):
     """What the viewer's own sentence, summary and done-rule, lifted from
-    the shipped core (`_node_esm.lifted`), say of each of ``files`` -- run
-    in Node (`_node_esm.run_node`)."""
-    src = "\n".join(lifted(_CORE, f"    function {n}(", "\n    function ")
-                    for n in
-                    ("_ramanOptical", "_asked", "_ramanAsked", "_irAsked",
-                     "_running",
-                     "_ramanNoneComputed", "_irFromCharges",
-                     "_noSpectrumSentence", "_irRouteLabel",
-                     "allPhasesComplete"))
+    the shipped core -- its readers of a result whole and its done-rule
+    (`support.spectra_page`) -- say of each of ``files``, run in Node
+    (`support.node_esm.run_node`)."""
+    from support.spectra_page import function_of, readers
+    src = readers() + "\n" + function_of("allPhasesComplete")
     return run_node([], f"{src}\nconst files = {json.dumps(files)};\n"
                         "console.log(JSON.stringify(files.map(f => ({"
                         "sentence: _noSpectrumSentence(f), "
@@ -113,26 +102,22 @@ def _judge(files):
 
 def _headings(files):
     """The heading the viewer's own `_renderHeading`, lifted from the
-    shipped core, writes over each of ``files``, asking the chart's own
-    rule of the picture its modes make, the module imported by the path the
-    page imports it by -- run in Node."""
-    static = _CORE.parents[2]
+    shipped core with its readers of a result (`support.spectra_page`),
+    writes over each of ``files``, asking the chart's own rule of the
+    picture its modes make, the module imported by the path the page
+    imports it by -- run in Node.  The sentence under the heading is
+    `_judge`'s; its element is not on this page."""
+    from support.spectra_page import CORE, constant, function_of, readers
+    static = CORE.parents[2]
     src = "\n".join(
-        [lifted(_CORE, "    let _chartModule = null;", "\n    /*")]
-        + [lifted(_CORE, f"    function {n}(", "\n    function ")
-           for n in ("_irModeOf", "_irOf", "_ramanColumn", "_ramanModeOf",
-                     "_ramanOf",
-                     "_ramanOptical", "_asked", "_ramanAsked", "_irAsked",
-                     "_running", "_ramanNoneComputed", "_irFromCharges",
-                     "_noSpectrumSentence", "_renderHeading", "_headingFor")]
-        + [lifted(_CORE, "    const CHART_CHANNELS = [", "\n    ];")
-           + "\n    ];",
-           lifted(_CORE, "    function _chartModes(", "\n    }") + "\n    }"])
+        [readers()]
+        + [function_of(n) for n in ("_renderHeading", "_headingFor",
+                                    "_chartModes")]
+        + [constant("CHART_CHANNELS")])
     return run_node([], (
         "const state = { results: null };\n"
         "const els = { spectrumHeading: { textContent: 'Spectrum' },\n"
-        "              spectrumControls: { hidden: false },\n"
-        "              spectrumAbsent: { hidden: true, textContent: '' } };\n"
+        "              spectrumControls: { hidden: false } };\n"
         + src + f"\nconst files = {json.dumps(files)};\nconst said = [];\n"
         "for (const f of files) {\n"
         "    state.results = f;\n"

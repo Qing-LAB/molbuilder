@@ -18,6 +18,22 @@ import pytest
 from molbuilder import engine_table, kind_table
 
 
+@pytest.fixture
+def table_holding(tmp_path, monkeypatch):
+    """The kind table -- or the engine table, handed ``engine_table`` --
+    holding ``text``: the file written in the test's folder and read in
+    place of the shipped one, each table's cache cleared before and after,
+    so no other test reads it."""
+    def holding(text, table=kind_table):
+        path = tmp_path / table.TABLE_FILE.name
+        path.write_text(text)
+        monkeypatch.setattr(table, "TABLE_FILE", path)
+        table._table.cache_clear()
+    yield holding
+    kind_table._table.cache_clear()
+    engine_table._table.cache_clear()
+
+
 def _pairs():
     return [(k, e) for k in kind_table.kinds()
             for e in kind_table.kind(k).engines]
@@ -172,24 +188,19 @@ _EXPORT_ROWS = [
 @pytest.mark.parametrize("what, lines, module, error, words", _EXPORT_ROWS,
                          ids=[r[0] for r in _EXPORT_ROWS])
 def test_a_kind_s_export_is_refused_as_it_resolves(
-        tmp_path, monkeypatch, what, lines, module, error, words):
+        tmp_path, monkeypatch, table_holding, what, lines, module, error,
+        words):
     if module is not None:
         name, source = module
         (tmp_path / f"{name}.py").write_text(source)
         monkeypatch.syspath_prepend(str(tmp_path))
-    table = tmp_path / "kind_table.toml"
-    table.write_text('[j]\nnoun = "j"\ntopic = "j"\n'
-                     'export = "molbuilder.optimization.export"\n'
-                     'export_doc = "d.md"\n[j.on.siesta]\n'
-                     f'[k]\nnoun = "k"\ntopic = "k"\n{lines}[k.on.siesta]\n')
-    monkeypatch.setattr(kind_table, "TABLE_FILE", table)
-    kind_table._table.cache_clear()
-    try:
-        with pytest.raises(error) as got:
-            kind_table.export_of("k")
-        assert words in str(got.value)
-    finally:
-        kind_table._table.cache_clear()
+    table_holding('[j]\nnoun = "j"\ntopic = "j"\n'
+                  'export = "molbuilder.optimization.export"\n'
+                  'export_doc = "d.md"\n[j.on.siesta]\n'
+                  f'[k]\nnoun = "k"\ntopic = "k"\n{lines}[k.on.siesta]\n')
+    with pytest.raises(error) as got:
+        kind_table.export_of("k")
+    assert words in str(got.value)
 
 
 #: (calculation, engine, stage, the order its deck lists atoms in) -- the
@@ -416,17 +427,11 @@ _KIND_ROWS = [
 @pytest.mark.parametrize("what, text, words", _KIND_ROWS,
                          ids=[r[0] for r in _KIND_ROWS])
 def test_a_record_that_does_not_say_what_it_must_is_refused(
-        tmp_path, monkeypatch, what, text, words):
-    table = tmp_path / "kind_table.toml"
-    table.write_text(text)
-    monkeypatch.setattr(kind_table, "TABLE_FILE", table)
-    kind_table._table.cache_clear()
-    try:
-        with pytest.raises(kind_table.KindTableError) as got:
-            kind_table.kinds()
-        assert "kind_table.toml" in str(got.value) and words in str(got.value)
-    finally:
-        kind_table._table.cache_clear()
+        table_holding, what, text, words):
+    table_holding(text)
+    with pytest.raises(kind_table.KindTableError) as got:
+        kind_table.kinds()
+    assert "kind_table.toml" in str(got.value) and words in str(got.value)
 
 
 def test_a_kind_on_an_engine_it_has_no_part_for_is_refused_naming_its_engines():
@@ -464,24 +469,18 @@ _PART_ROWS = [
 @pytest.mark.parametrize("what, key, parts, gone, words", _PART_ROWS,
                          ids=[r[0] for r in _PART_ROWS])
 def test_a_part_that_does_not_resolve_is_refused_naming_record_and_key(
-        tmp_path, monkeypatch, what, key, parts, gone, words):
+        monkeypatch, table_holding, what, key, parts, gone, words):
     if gone:
         import importlib
         module, door = gone
         monkeypatch.delattr(importlib.import_module(module), door)
-    table = tmp_path / "kind_table.toml"
-    table.write_text('[k]\nnoun = "k"\ntopic = "k"\n'
-                     f'description = {{carries = ["reuses"], {parts}, '
-                     f'describe = "molbuilder.transport.describe"}}\n'
-                     '[k.on.siesta]\n')
-    monkeypatch.setattr(kind_table, "TABLE_FILE", table)
-    kind_table._table.cache_clear()
-    try:
-        with pytest.raises(kind_table.KindTableError) as got:
-            kind_table.description_part("k", key)
-        assert words in str(got.value)
-    finally:
-        kind_table._table.cache_clear()
+    table_holding('[k]\nnoun = "k"\ntopic = "k"\n'
+                  f'description = {{carries = ["reuses"], {parts}, '
+                  f'describe = "molbuilder.transport.describe"}}\n'
+                  '[k.on.siesta]\n')
+    with pytest.raises(kind_table.KindTableError) as got:
+        kind_table.description_part("k", key)
+    assert words in str(got.value)
 
 
 #: An engine record added to the shipped table, broken one way each -- the
@@ -510,8 +509,8 @@ _ENGINE_ROWS = [
 @pytest.mark.parametrize("what, lines, words", _ENGINE_ROWS,
                          ids=[r[0] for r in _ENGINE_ROWS])
 def test_an_engine_record_that_does_not_hold_together_is_refused(
-        tmp_path, monkeypatch, what, lines, words):
-    text = engine_table.TABLE_FILE.read_text() + (
+        table_holding, what, lines, words):
+    table_holding(engine_table.TABLE_FILE.read_text() + (
         '\n[orca]\nwords = "ORCA"\nidentity_field = "x"\n'
         'config = "m:C"\nsame_calculation = "m:d"\nseam = "m:s"\n'
         'computes_in = "cell"\n'
@@ -519,17 +518,12 @@ def test_an_engine_record_that_does_not_hold_together_is_refused(
            else lines + '\nvalidator = "m:v"')
         + ("" if "benchmark" in lines else "\nbenchmark = false")
         + '\npresets = "m:P"\nenvironment = "pyscf"\n'
-        'scf_columns = "m:S"\nform_prefix = "o"\n')
-    table = tmp_path / "engine_table.toml"
-    table.write_text(text)
-    monkeypatch.setattr(engine_table, "TABLE_FILE", table)
-    engine_table._table.cache_clear()
-    try:
-        with pytest.raises(engine_table.EngineTableError) as got:
-            engine_table.engines()
-        assert words in str(got.value)
-    finally:
-        engine_table._table.cache_clear()
+        'scf_columns = "m:S"\nform_prefix = "o"\n'
+        '[orca.viewer_words]\nscf_title = "ORCA SCF progress"\n'
+        'step = "Opt step"\ninitializing = "ORCA initializing"\n'), engine_table)
+    with pytest.raises(engine_table.EngineTableError) as got:
+        engine_table.engines()
+    assert words in str(got.value)
 
 
 def test_every_kind_the_file_catalogue_names_is_a_kind_of_the_table():

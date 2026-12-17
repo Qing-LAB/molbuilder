@@ -26,10 +26,8 @@ def test_to_dict_v4_dual_writes_annotations_and_builtins():
          "annotations": s.metadata_to_dict()["annotations"]},
         n_atoms_total=5, geometry_hash=_hash())
     assert d["schema_version"] == molstruct.SCHEMA_VERSION
-    # ONE label store: the reserved label is in `regions` with the others, and
-    # there is no second key beside it.
+    # ONE label store: the reserved label is in `regions` with the others.
     assert d["regions"] == {"L-electrode": [0, 1], "frozen_atoms": [4]}
-    assert "frozen_atoms" not in d
     assert d["annotations"]["charge"] == {
         "kind": "value", "data": {"0": -1.0, "1": 0.5}}  # int keys -> str in JSON
 

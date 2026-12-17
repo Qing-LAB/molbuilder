@@ -17,7 +17,7 @@ import pytest
 from molbuilder.identity import StageRef, resolve_stage_ref
 from molbuilder.jobset.model import Job, JobSet, WarmFile
 from support.machines import SLURM, WORKSTATION
-from support.road import (described, group_words, jobset, read_request,
+from support.road import (described, jobset, prep_groups, read_request,
                           road_tree, stage_file, write_request)
 
 
@@ -60,9 +60,7 @@ def test_what_a_job_declares_survives_its_plan(tmp_path, monkeypatch):
     from molbuilder.persist import read_json
     bundle = described(road_tree(tmp_path, monkeypatch),
                        stage_strategy="vib-quality")
-    r = jobset("prep", "task", *group_words(bundle, "coarse", "medium", "tight"),
-               "--bundle", bundle, "--target", "this")
-    assert r.exit_code == 0, r.output
+    prep_groups(bundle, stages=("coarse", "medium", "tight"))
     plan = JobSet.of(bundle)
     # lowercase: the trait normalizes at its ONE producer so
     # "Broyden" vs "broyden" (one optimizer, two hands) compare equal
@@ -164,22 +162,18 @@ def test_the_inner_wrapper_is_byte_identical_on_both(tmp_path, monkeypatch):
     """
     import shutil
     from conftest import write_machine_record
-    from molbuilder.config_dir import ensure_private_dir
-    from molbuilder.scheduler import (Domain, Environment, Topology,
-                                      environments_dir,
-                                      named_environment_path,
-                                      write_environment)
+    from molbuilder.scheduler import Domain, Topology
     enters = {"activation": "conda activate",
               "preamble": "source /x/conda.sh"}
     write_machine_record(scheduler=WORKSTATION, env_init=enters)
-    ensure_private_dir(environments_dir())
-    write_environment(Environment(
-        scheduler=SLURM, topology=Topology(sockets=2, cores_per_socket=64),
+    write_machine_record(
+        name="sol", scheduler=SLURM,
+        topology=Topology(sockets=2, cores_per_socket=64),
         domains=[Domain.from_row({
             "name": "cpu", "partition": "cpu", "qos": "public",
             "max_time": "1-00:00:00", "max_cores": 128,
             "node_types": [{"cores": 128, "nodes": 4}]})],
-        env_init=enters), named_environment_path("sol"))
+        env_init=enters)
     ws = described(road_tree(tmp_path, monkeypatch))
     hpc = ws.parent / "H2-on-sol"
     shutil.copytree(ws, hpc)
@@ -189,27 +183,15 @@ def test_the_inner_wrapper_is_byte_identical_on_both(tmp_path, monkeypatch):
     request["allocation"] = {"domain": "cpu", "time": "04:00:00", "mem": "8G"}
     write_request(hpc, request)
     for bundle, target in ((ws, "this"), (hpc, "sol")):
-        r = jobset("prep", "task", "--group", "1", "--bundle", bundle,
-                   "--target", target)
-        assert r.exit_code == 0, r.output
+        prep_groups(bundle, 1, target=target)
     assert stage_file(hpc, "coarse", ".sbatch"), "the cluster has no header"
 
-    def _logic(text: str) -> str:
-        """The script without its PROVENANCE timestamp.
-
-        ``generated-at`` is wall clock at seconds precision, and the two preps
-        above run in sequence -- so a byte-for-byte comparison fails whenever
-        they straddle a second boundary, which has nothing to do with
-        workstation versus cluster and everything to do with how busy the
-        process was. The claim being tested is about the script's LOGIC; a
-        generation timestamp is provenance by definition, so it is excluded
-        rather than the claim being weakened.
-        """
-        return "\n".join(l for l in text.splitlines()
-                          if not l.lstrip("# ").startswith("generated-at"))
-
-    a = _logic(stage_file(ws, "coarse", ".run.sh").read_text())
-    b = _logic(stage_file(hpc, "coarse", ".run.sh").read_text())
+    # WHAT THE TWO SCRIPTS COMPUTE, their stamps masked as the product
+    # compares two files on that question (`deck_record.without_stamps`):
+    # the two preps run in sequence, so their wall-clock stamps may differ.
+    from molbuilder.deck_record import without_stamps
+    a = without_stamps(stage_file(ws, "coarse", ".run.sh").read_bytes())
+    b = without_stamps(stage_file(hpc, "coarse", ".run.sh").read_bytes())
     assert a == b, (
         "the run script differs between a workstation and a cluster -- the "
         "inner wrapper is supposed to be the same file, so a laptop run is a "

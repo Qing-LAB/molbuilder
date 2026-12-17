@@ -18,14 +18,6 @@ import re
 import pytest
 
 
-@pytest.fixture
-def web():
-    """Flask test client with default config (no auth, no projects
-    root); enough to render templates and follow redirects."""
-    from molbuilder.web.app import create_app
-    return create_app(config={}).test_client()
-
-
 # --------------------------------------------------------------------- #
 #  Canonical routes — each renders its expected template                #
 # --------------------------------------------------------------------- #
@@ -38,10 +30,10 @@ def web():
     ("/transport-calculation",   "Transport calculation"),
     ("/results",                 "results-current-file"),
 ])
-def test_canonical_path_renders(web, path, expected_in_body):
+def test_canonical_path_renders(web_client, path, expected_in_body):
     """Each canonical path must return 200 and render the expected
     template body."""
-    r = web.get(path)
+    r = web_client.get(path)
     assert r.status_code == 200, (
         f"{path!r} returned {r.status_code}; expected 200"
     )
@@ -51,13 +43,13 @@ def test_canonical_path_renders(web, path, expected_in_body):
     )
 
 
-def test_root_redirects_to_first_tab(web):
+def test_root_redirects_to_first_tab(web_client):
     """The bare ``/`` 302-redirects to whichever path is FIRST in
     ``molbuilder.web.tabs.TABS`` — no hard-coded path here so a
     tab reorder picks up the new first tab automatically."""
     from molbuilder.web.tabs import TABS
     expected = TABS[0]["path"]
-    r = web.get("/")
+    r = web_client.get("/")
     assert r.status_code == 302, (
         f"/ returned {r.status_code}; expected 302 to {expected}"
     )
@@ -84,7 +76,7 @@ _EXPECTED_NAV_LINKS = _expected_nav_links()
 
 
 @pytest.mark.parametrize("page_path", [p for p, _ in _EXPECTED_NAV_LINKS])
-def test_nav_bar_lists_every_tab_in_order(web, page_path):
+def test_nav_bar_lists_every_tab_in_order(web_client, page_path):
     """Every tab page renders the same bar, in the same order, with the
     same labels.  A regression that drops a tab or reorders them surfaces
     here.
@@ -93,7 +85,7 @@ def test_nav_bar_lists_every_tab_in_order(web, page_path):
     only plain-text label content (no nested ``<svg>`` icons etc.).
     If a future change adds nested HTML inside the tab anchors, switch
     to ``lxml.html`` parsing rather than relaxing this assertion."""
-    body = web.get(page_path).get_data(as_text=True)
+    body = web_client.get(page_path).get_data(as_text=True)
     # Find every <a class="app-tab ..."> link in body order.
     found = re.findall(
         r'<a[^>]*href="([^"]+)"[^>]*class="app-tab[^"]*"[^>]*>([^<]+)</a>',
@@ -114,10 +106,10 @@ def test_nav_bar_lists_every_tab_in_order(web, page_path):
     ("/results",                 "/results"),
 ])
 def test_canonical_page_marks_its_own_tab_active(
-        web, page_path, expected_active_href):
+        web_client, page_path, expected_active_href):
     """Each canonical page must mark exactly one tab as is-active,
     and it must be its own tab."""
-    body = web.get(page_path).get_data(as_text=True)
+    body = web_client.get(page_path).get_data(as_text=True)
     # Every link with is-active class.
     active = re.findall(
         r'<a[^>]*href="([^"]+)"[^>]*class="[^"]*is-active[^"]*"',
@@ -129,7 +121,7 @@ def test_canonical_page_marks_its_own_tab_active(
     )
 
 
-def test_every_page_hands_its_scripts_the_typed_command(web):
+def test_every_page_hands_its_scripts_the_typed_command(web_client):
     """`execution/job-system.md` § 5.3: every page's head carries
     molbuilder's command as a person types it -- the server's one spelling,
     `identity.PROG` -- which its scripts read (`molbuilder.typed`) rather
@@ -138,7 +130,7 @@ def test_every_page_hands_its_scripts_the_typed_command(web):
     from support.road import TYPED
     from molbuilder.web.tabs import TABS
     for path in [t["path"] for t in TABS] + ["/jupyternb", "/this-machine"]:
-        r = web.get(path)
+        r = web_client.get(path)
         assert r.status_code == 200, (path, r.status_code)
         found = re.search(r'<meta name="molbuilder-typed" content="([^"]*)">',
                           r.get_data(as_text=True))
@@ -147,14 +139,14 @@ def test_every_page_hands_its_scripts_the_typed_command(web):
 
 
 @pytest.mark.parametrize("kind", ["dna", "rna"])
-def test_a_nucleic_panel_offers_minimize_by_the_backends_that_do(web, kind):
+def test_a_nucleic_panel_offers_minimize_by_the_backends_that_do(web_client, kind):
     """`web/tabs.md` § 2, `engines/builders.md` § 4: the DNA and RNA panels
     offer the Minimize box (``<kind>-minimize``, the id the panel's wiring
     reads), its hover naming the backends that offer it in the menu's
     words, from their declarations (`backends.minimizing_backends`).  THE
     SILENT FAILURE: the box missing, or under an id the click never reads."""
     from molbuilder.builders.backends import BACKENDS, minimizing_backends
-    html = web.get("/molbuilder").get_data(as_text=True)
+    html = web_client.get("/molbuilder").get_data(as_text=True)
     box = re.search(r'<label[^>]*title="([^"]*)"[^>]*>\s*<input id="' + kind
                     + r'-minimize" type="checkbox">\s*<span>Minimize</span>',
                     html)
@@ -168,7 +160,7 @@ def test_a_nucleic_panel_offers_minimize_by_the_backends_that_do(web, kind):
     ("/structure-optimization", "optimization"),
     ("/spectrum-calculation", "vibration"),
 ])
-def test_an_engine_strip_is_drawn_from_the_tables(web, path, kind):
+def test_an_engine_strip_is_drawn_from_the_tables(web_client, path, kind):
     """`execution/architecture.md` § 3.3, `web/spectra.md` § 5: a kind's
     engine strip is the tables' -- one tab per engine that runs the kind, in
     its word for the kind (`kind_table.engine_tabs`) -- and the Spectrum
@@ -177,7 +169,7 @@ def test_an_engine_strip_is_drawn_from_the_tables(web, path, kind):
     from the engine and kind tables."""
     from molbuilder.engine_table import engine, engines
     from molbuilder.kind_table import kind as kind_of
-    body = web.get(path).data.decode()
+    body = web_client.get(path).data.decode()
     tabs = re.findall(r'<button class="tab-btn"[^>]*aria-selected="(\w+)"'
                       r'[^>]*data-tab="(\w+)"[^>]*>([^<]*)</button>', body)
     rec = kind_of(kind)

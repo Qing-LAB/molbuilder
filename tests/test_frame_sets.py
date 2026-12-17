@@ -84,10 +84,10 @@ _EDITS = {
 
 
 def _route_load(tree, built, body):
-    from molbuilder.web.app import create_app
+    from support.road import served
     from support.road import saved_by_name
     path = saved_by_name(tree, {"set": built})["set"]
-    client = create_app(config={}).test_client()
+    client = served()
     answer = client.post("/api/build/load", json={"path": path, **body})
     return answer.status_code, answer.get_json()
 
@@ -167,7 +167,7 @@ def test_frame_set(case, tmp_path, isolated_projects_root, app_at):
     expect = case.get("expect", {})
 
     if door == "viewer":
-        from molbuilder.web.app import create_app
+        from support.road import served
         from support import molview_page
         from support.road import saved_by_name
         pairs = saved_by_name(isolated_projects_root, {"set": built})
@@ -177,7 +177,7 @@ def test_frame_set(case, tmp_path, isolated_projects_root, app_at):
             assert refused in out.get("refused", ""), out
             return
         assert "export" in out, out
-        files = create_app(config={}).test_client().post(
+        files = served().post(
             "/api/structure/export", json={
                 "structure": out["export"]["structure"], "name": "back"}
         ).get_json()
@@ -218,7 +218,7 @@ def test_frame_set(case, tmp_path, isolated_projects_root, app_at):
         written = None
         act = lambda: Structure.from_xyz(case["document"])  # noqa: E731
     elif door == "lone_file":
-        from molbuilder.web.app import create_app
+        from support.road import served
         from molbuilder.projects import populate_project_skeleton
         # A PROJECT, MADE AS A PERSON MAKES ONE, the lone file dropped in.
         project = isolated_projects_root / "P"
@@ -232,7 +232,7 @@ def test_frame_set(case, tmp_path, isolated_projects_root, app_at):
             (LONE_FILE, "info")], read_said
         said = [s.message for s in read_said]
         _check(expect, got, built, said=said)
-        client = create_app(config={}).test_client()
+        client = served()
         for body in ({"path": str(lone)},
                      {"text": case["document"], "filename": lone.name}):
             answer = client.post("/api/build/load", json=body).get_json()
