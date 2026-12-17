@@ -11,13 +11,14 @@ listed in [`archive/README.md`](?doc=archive/README.md); the plan as it stood at
 
 ---
 
-## ▶ Where we are *(2026-12-15)*
+## ▶ Where we are *(2026-12-16)*
 
-**2.110.0.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
+**2.110.1.** F0–F12 are closed (2.56.2–2.77.2; F12, *Proven*, walked the three
 roads in the browser on real runs). Of the finish plan's five releases
 *(the user, 2026-11-19: "a consolidated plan to get things finished, not to
-drag things along")*, R1–R3 are done (2.77.13–2.98.4) and R4 is under way (the
-side rail, R3f's leftovers and the describe pages, 2.99.1–2.100.2). Between
+drag things along")*, R1–R4 are done (2.77.13–2.98.4; R4 the side rail, R3f's
+leftovers and the describe pages, 2.99.1–2.100.2, and the result pages, the
+viewers, MolView and the test harness, 2.110.1), R5 next. Between
 them, the person's requests: the optical cutoff explained (2.99.4), the Raman
 points' order (2.100.0), a kind's own setup (2.101.0), the examples made again
 (2.101.1), how a stage continues said one way (2.102.0), the cell's origin kept
@@ -44,7 +45,10 @@ that a value does nothing asking who stated it (2.109.2); and Raman in steps —
 a *Refine Raman* stage taking the first stage's force constants over and
 computing its own optical calls at its own cutoff, the Raman read across the
 stages, each optical call's HOMO–LUMO gap recorded and the spectra cut lower
-(2.110.0). What each release
+(2.110.0); and one home per fact on the pages and in the tests — every page
+saying the server's words, a saved 3D view put back through the server's door,
+an SCF phase named once, the pseudopotential library made at installation and a
+stock conda's channels read as none (2.110.1). What each release
 built is its row in [`process/changelog.md`](?doc=process/changelog.md); how it
 was reviewed, its record in `archive/audits/`.
 
@@ -83,93 +87,13 @@ review?")* — R4's one review then reads its code; the Raman step's default shi
 
 ### 2. R4 — one home per fact, the pages and the tests
 
-In five releases by area, the user's order (2026-12-05): the describe pages
-(shipped, 2.99.3, 2.100.1–2.100.2), the Results and Transport result pages,
-MolView, the vibration and spectrum viewers, the test harness — the four
-left built as one release, reviewed once at its end *(the person, 2026-12-14)*.
-Sources: the
-findings files in
-[`archive/audits/2026-11-18-f12-review/`](?doc=archive/audits/2026-11-18-f12-review/TRIAGE-round1.md)
-(`r2-<n>-*.md`), named per item as `<file> <row>`; where each sat in the code at
-2.90.0 is the sweep in
-[`archive/2026-11-28-plan-consolidation.md`](?doc=archive/2026-11-28-plan-consolidation.md),
-read again in the code before the item is worked.
+Built in 2.110.1 (the changelog's row; [`archive/audits/2026-12-16-one-home-pages-tests-review.md`](?doc=archive/audits/2026-12-16-one-home-pages-tests-review.md)): the Results and Transport result pages, the spectrum and vibration viewers, MolView and the test harness, as one release reviewed once at its end *(the person, 2026-12-14)*. Open beside it:
 
-- **The element builders left** (`fix58-review.md` P-3/N-4, R2-2): the Transport tab's two attribute builders
-  (`lib/transport/core.js` `_el`, `lib/transport/fit.js` `el`, r2-11 F11; each `setAttribute` alone, so `hidden: ""`
-  must become `hidden: true` when they take `dom.node`), the frame-set card's `_el` (`lib/frameset/card.js`, taking its
-  document) and the Spectrum page's `node` (`lib/spectra/core.js`), copies of `dom.el` — with the Transport and Results
-  pages' release.
-- **The stylesheets' token fallbacks** (`fix58-review.md` R2-5, R3-2; F26's rule, `lib/plot-theme.js`: "a token that is
-  not there is said, never covered by a second copy of its value"): 86 `var(--token, <value>)` in six sheets, every token
-  defined in `lib/tokens.css` — `projects/projects-sidebar.css`, `inspectors/markdown.css` (29), `system-load-monitor.css`,
-  `form-schema.css`, `page-shell.css`, `form-components.css`; ten more are a component's own per-instance names with
-  their defaults, kept (`--rail-room`, `--workflow-group-accent`, `--card-weight`/`--card-basis`/`--card-min`,
-  `--spinner-size`; `ui-contract.md` § 2: "a name a component sets on its own element is not a token"); MolView's sealed
-  sheet (`molview/molview.css`, 47) its own. **To settle with the person first**: `ui-contract.md` § 2's embed-safety
-  paragraph asks for `var(--token, #fallback)` in "a component that can be dropped into a foreign host (the 3D embed,
-  an inspector)" — the markdown inspector's 29 follow it; F26's rule and that paragraph are to be made one.
-- **For the Results pages' release** (`fix56-review.md` P-4, P-5): the Run panel's switches say *yes* / *no*
-  (`lib/results/run-panel.js`), not the server's *on* / *off*; the source viewer words sizes its own way
-  (`lib/inspectors/source.js`, *256 KB of 18620 KB*), not `units.size_words`.
+- **The page tests on the page's own DOM**: 13 `*_js.py` tests still hand a module a `document` of their own, MolView's
+  DOM stand-in among them (`process/testing.md` § 4's count) — each onto `run_node(dom=)` or a page the app serves
+  (`served_page`), with the tests stretch.
 - **The DNA clash-relief test near its limit**: `test_structure_smiles_js.py::test_what_a_panel_asks_the_server[DNA with its clash relief recorded]`
   timed out at 20 s under the full suite's load at 2.98.4 and passed alone.
-- **Carried from R3c** (`fix16-review.md`): the path tool's
-  (`tools/classify_path_finders.py`) stale `launch` row — `runfiles.LAUNCH_DIR`
-  exists — and its `--check` failure on `jobset/submit.py`'s `rglob`.
-- **Carried from R3d1b** (`fix18-review.md` round 2 #5, #6, the full-text
-  readers' D7/B2): the spectra page compares the route words as literals in
-  its run summary; a point's words typed by the
-  pages (`lib/state-chip.js`, `lib/trajectory/core.js`, the transport
-  inspector's report head) and by the walk script's log lines
-  (`jobset/submit._walk_script`); the transport inspector's *not ended*
-  (`inspectors/transport.js` ≈204) beside `runpoints.NOT_ENDED`.
-- **Round 2's items for the pages, MolView, the viewers and the test harness**,
-  open at 2.90.0: `r2-10` 29 of 33 (F1, F23, T2, T4 done in 2.77.4); `r2-11`
-  all 30 (F10's crash fixed in 2.77.9, its three mount copies left); `r2-12`
-  all 27 (A8 is the user's question below); `r2-13` 28 of 29 (F10 done in
-  2.77.14; F6, F9, F14 in part); `r2-14` 22 of 24 (#2 done in 2.77.7, #15 in
-  2.77.24; #3 now retiring `tests/_deck.py` and `tests/test_deck_helpers.py`).
-  The Results tab's file-menu pick copied in seven test files, its door
-  `support.sidebar.result_picked`.
-- **Every T row the verdicts send here**: `r2-1` T2–T7; `r2-2` T1–T3, T7;
-  `r2-3` F12, F13 (isolation one door since 2.77.24, the bundling still per
-  test); `r2-4` T1's helper half, T2–T7 and P19's `_emit` tests; `r2-5` T1 (in
-  part), T2, T3, T5–T7; `r2-6` T1–T11 with the `gf_files.estimate_from` test;
-  `r2-7` T1, T2; `r2-8` T-2…T-9 and `TestJsonSafe`; `r2-9` T1–T4 (T1 now 104
-  `create_app(` calls in 62 files).
-- **The status door's unreadable copy note** *(the user, 2026-11-28: "Move it
-  to R4, with the pages")*: a `.copied-from` that does not read is said as
-  where the run was copied from (`jobset/runstatus.py::_copied`, the points'
-  `continuation.point_rows`) — on `jobset status`, the Results ladder and
-  Task setup; *copied from* left blank and the words in a field of their own
-  beside the row's state, as the transport record says `unreadable`
-  (`engines/transport.md` § 2a.12), the three pages showing it.
-- The warning that renaming a file to a name starting with a dot leaves the
-  sidebar; the scratch-env maker written twice in the tests
-  (`test_envs_install.py`'s `scratch_host_env`, the M6 file's
-  `real_manager`/`_made_env`) made one suite door (`fix15-review.md`).
-- **A default's two homes** (2.109.2's review of settings and whose each value is, the person's choice, 2026-12-15:
-  with R4): the catalogue's (`default`, `recommended`; `template.default_of`, the one default) and the configuration
-  classes' field defaults (`config/siesta.py`, `config/pyscf.py`), held equal by
-  `tests/test_catalogue_agreement.py::test_the_DEFAULT_agrees`. The class default still answers where nothing else
-  does: an item a template does not hold (`template.config_from_template`, said only where a dated row reads it), and
-  a deck writer called without a configuration (`siesta/input.py`, `pyscf/input.py`: `config or SiestaConfig()`),
-  which takes the item's general default, not the kind's recommended one. One home: the classes' defaults from the
-  catalogue's one default.
-- **The user's question**: the selection route onto the structure envelope,
-  with MolView's atom filter — one question (`r2-9` #4, `r2-12` A8).
-- **The readers' proposed deletions**, each shown to the user before it goes:
-  `test_blueprint_label_adoption.py`, `capture_on_fail`, MolView's
-  `KIND`/`atomChannels`/`channelKinds`, the spectra page's five lifecycle
-  aliases.
-- **The trajectory page's `_wireBackcompatAliases`**: the name says *back-compat* where the aliases are on purpose, as the
-  spectra page's was renamed `_wireFlatNamesToBuckets` in 2.94.2 (`fix40-review.md`).
-- **F9's last items**: three page stand-ins without a named need — the
-  checkpoint Cancel's signal, the Task setup save bar's refusal, the export
-  door's answers (the first two in `test_checkpoint_sensor_js.py`,
-  `test_task_setup_save_bar_js.py`; the third found at the release; the save
-  door's page went with T1 in 2.100.2) — and the installer's repair audit.
 
 ### 3. R5 — the documents and the proof
 
@@ -188,6 +112,38 @@ read again in the code before the item is worked.
   `.gitignore` exception `!molbuilder/data/examples/**` re-including notebook checkpoints.
 - **The finish line's proof**: the full batch, and the three roads walked
   again in the browser on real runs.
+- **One memory figure, one unit** *(the browser walk of 2.110.1, 2026-12-16,
+  W-3; the user's "memory reads GiB")*: the same binary figure is spelled
+  three ways -- the Run panel and the bench card GiB (`units.size_words`),
+  the monitor log's peak line GB (`monitor_log.BASIS_PEAK`), the machine card
+  and the scheduler's fit lines GB (`scheduler.quantities`, `scheduler.fit`,
+  `system-load-monitor.js`) though Slurm's `G` is binary too. Every figure a
+  page or a log shows goes through the one size spelling, GiB; what a person
+  types keeps Slurm's dialect (`80GB`, `80G`).
+- **The SIESTA GPU env tells a card it cannot build for from one it would not
+  help** *(the user, 2026-12-16, a GTX 1080 under WSL: `install
+  molbuilder-siesta-gpu` failed deep in ELPA's build, `nvcc fatal :
+  Unsupported gpu architecture 'sm_61'`; "the gpu version of siesta can
+  detect and warn. we should not try to support old cards when it has no
+  benefit"; "we should differentiate support vs useless/unhelpful")*. Two
+  facts, two answers, both before ELPA's build:
+  1. **Not supported** -- the env's own compiler lists no architecture of the
+     card's (`nvcc --list-gpu-arch`, asked once the env is made; no table of
+     generations typed into molbuilder): the install stops, naming the card,
+     its architecture and that this CUDA builds for neither, and points to the
+     CPU build, `molbuilder-siesta`. No older CUDA is offered (CUDA 13 drops
+     Maxwell, Pascal and Volta -- a V100's double precision is strong, so the
+     sentence states what the compiler says, never that the card is no use).
+  2. **Supported but unhelpful** -- a declared table, one data file, of each
+     compute capability's double-precision rate against its single precision
+     (the data-centre parts 1/2; the GTX 10xx, T4 and RTX 20xx 1/32; the RTX
+     30xx/A40, RTX 40xx/L40 and RTX 50xx 1/64): the install goes on, and says
+     that SIESTA's GPU solver works in double precision, so a run on this
+     card is unlikely to beat the CPU build, and a bench of both tells.
+     Advisory: the card is the person's to use.
+  A test of each on the road's input: a card the env's real compiler does not
+  list, and one it does whose table row is 1/32. `ops/installation.md` and
+  `ops/env-framework.md` § 3 say both.
 
 ---
 
@@ -295,10 +251,6 @@ one program: developers keep the checkout and `bootstrap`; a person `pip install
 
 **From the installer** (2.105.0, `archive/audits/2026-12-10-installer-review.md`, *later*):
 
-- **The host env's fallback channel in two homes** (round 2, #13): the install script's `-c conda-forge`
-  (`scripts/install-env.sh`, `resolve_host_env_channels`) copies `_HOST.channels` (`envs/recipes.py`); one home — a
-  `channel` line in `envs/host-env.txt`, read by both, as its packages are (`env-framework.md` § 3.4). Waits: a
-  change of that file's format.
 - **The compatibility notes for supervisors older molbuilders started** (round 1, #27): `cli._PREDATES_NOTE` and
   `serve status`'s *this supervisor kept no host* — a development version keeps no compatibility; each read again in
   the code, then removed.
@@ -334,7 +286,7 @@ one program: developers keep the checkout and `bootstrap`; a person `pip install
 
 ## Waiting on the user
 
-- At their releases: R4's selection-route question; every deletion, listed before its commit.
+- At their releases: every deletion, listed before its commit.
 - **Run reports from the cluster** (2026-12-05): the listener here holds 256
   reports, the cluster's newest from October 29, while the runs reach Slack
   and Discord — the machine that runs the jobs needs this server's listener
@@ -458,11 +410,12 @@ one program: developers keep the checkout and `bootstrap`; a person `pip install
 - The axis kinds' literals (`"periodic"`, `"isolated"`) in `structure.py`,
   `cell.py`, `chemistry.bonds_of` and some forty more beside their names, and
   "which axes repeat" derived in seven places beside `Structure.pbc()`
-  (`fix44-review.md` round 1, one-home #8) — they agree; R4's one home per fact.
+  (`fix44-review.md` round 1, one-home #8) — they agree; one home per fact,
+  with the next code release.
 - "The vibration's bond rule" in some fifteen notes, chapters and one printed
   line (`vibration.py`, `spectra/results.py`, `web/blueprints/spectra.py`,
   `engines/vibration.md`, …) since the charge rules ask it too: "the bond rule"
-  (`fix44-review.md`, the final readers) — R4.
+  (`fix44-review.md`, the final readers) — with the next code release.
 
 ---
 
