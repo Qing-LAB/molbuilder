@@ -1145,7 +1145,7 @@ def render_status(status: JobSetStatus) -> str:
     lines += table_lines(hdr, rows)
     lines.append("")
     if status.bench_of is not None:
-        lines.append(_sweep_next(status))
+        lines.append(sweep_next(status))
         return "\n".join(lines)
     # THE NEXT STEP, every group's (`_steps`): a described calculation has
     # one for each group, a finished one the summary that gathers it.
@@ -1153,11 +1153,12 @@ def render_status(status: JobSetStatus) -> str:
     return "\n".join(lines)
 
 
-def _sweep_next(status: JobSetStatus) -> str:
+def sweep_next(status: JobSetStatus) -> str:
     """A benchmark's next step: its own verbs, for the stage it measures, on
     the calculation (`job-system.md` § 7) -- the trials launch together, the
     ones already launched passed over, and what they measured is read back
-    once they have run."""
+    once they have run.  Said by `status` on the sweep, and by `summarize
+    bench` while a trial has not ended, winner or not."""
     stage, base = status.bench_of, status.base
     read = block([command("summarize", BENCH, stage, base=base)])
     states = {s.state for s in status.stages}

@@ -18,8 +18,9 @@ from molbuilder.jobset.model import JobSet
 from molbuilder.jobset.summarize import sweep_view
 from molbuilder.scheduler import Domain, Topology
 from support.machines import SLURM
-from support.road import (RUN_CARD, declare_bench, described, jobset,
-                          prep_groups, read_request, road_tree, shelf_headers,
+from support.road import (RUN_CARD, a_machine_with_queues, declare_bench,
+                          described, jobset, prep_groups, printed_commands,
+                          read_request, road_tree, shelf_headers,
                           write_request)
 
 import pytest
@@ -736,13 +737,65 @@ def test_a_one_point_declaration_is_a_pin_and_decides_the_grid(cpu_calc):
 def test_a_verdictless_summarize_prints_no_report(calc):
     """No verdict, no report — a report would recommend a shape with nothing
     measured behind it, and a person reading one cannot tell that from a
-    measurement."""
+    measurement.  And it ends with the sweep's own next step while a trial
+    has not ended (`job-system.md` § 7; the person, 2026-12-18, a trial its
+    queue's submit limit refused: "cli should provide some assistence ...
+    some cli command that would contineu submission"): here every trial
+    prepared and never sent, so the launch that sends them; the verdict
+    itself says how many trials stand in each state, and no more.  THE
+    SILENT FAILURE: a next step with no command, said alike of trials
+    already queued."""
     _prep_bench(calc)
     r = jobset("summarize", "bench", "coarse", "--bundle", calc)
     assert r.exit_code == 0, r.output
-    # `generator.md` § 4.3a, *The summary*: no winner is said, with why
-    assert "no winner: no finished, timed trial to rank (" in r.output
+    # `generator.md` § 4.3a, *The summary*: no winner is said, with why --
+    # how many trials stand in each state (§ 7)
+    assert re.search(r"^  no winner: no finished, timed trial to rank "
+                     r"\(\d+ pending\)\.$", r.output, re.M), r.output
     assert "bench recommendation" not in r.output
+    tail = r.output[r.output.index("no winner:"):]
+    sends = [ln for ln in tail.splitlines()
+             if "jobset launch bench coarse" in ln]
+    assert sends and all("--bundle" in ln for ln in sends), r.output
+
+
+def test_a_refused_shelfs_trials_are_sent_by_the_line_summarize_names(
+        calc, tmp_path, monkeypatch):
+    """The person's road on Sol (2026-12-18): a queue that refuses the
+    benchmark's shelves -- its submit limit -- keeps their trials pending
+    (`generator.md` § 4.3a), and `summarize bench` names the launch that
+    sends them (`job-system.md` § 7): that line, typed back, sends exactly
+    the trials never sent.  The scheduler is the road's refusing one
+    (`a_machine_with_queues`).  THE SILENT FAILURE: a summary that says the
+    trials are pending and leaves the person to find the command."""
+    a_machine_with_queues(tmp_path, monkeypatch, [Domain.from_row(
+        {"name": "gpu", "partition": "gpu", "qos": "debug",
+         "max_time": "1-00:00:00", "max_cores": 4, "gpu": {"a100": 1},
+         "node_types": [{"cores": 4, "nodes": 1, "gpu": {"a100": 1}}]})],
+        topology=_NODE)
+    req = read_request(calc)
+    req["allocation"]["domain"] = "gpu"
+    write_request(calc, req)
+    prepped = jobset(*_PREP_BENCH, "--bundle", calc)
+    assert prepped.exit_code == 0, prepped.output
+    trials = [j["point"] for j in _plan_of(calc / "01_coarse" / "bench")["jobs"]]
+    sent = jobset("launch", "bench", "coarse", "--bundle", calc,
+                  "--mode", "submit", "--yes")
+    # EVERY SHELF REFUSED by the queue, its trials pending (the road's
+    # scheduler refuses each call)
+    assert sent.exit_code != 0 and "refused bench-group" in sent.output, \
+        sent.output
+    r = jobset("summarize", "bench", "coarse", "--bundle", calc)
+    assert r.exit_code == 0, r.output
+    tail = r.output[r.output.index("(the record)"):]
+    submits = [c for c in printed_commands(tail)
+               if c[:3] == ["launch", "bench", "coarse"] and "submit" in c]
+    assert len(submits) == 1, r.output
+    again = jobset(*submits[0], "--dry-run", "--yes")
+    assert again.exit_code == 0, again.output
+    would = re.findall(r"^\s+rides\s+(G\d+N\d+C\d+)\b", again.output, re.M)
+    assert sorted(would) == sorted(
+        f"G{t['G']}N{t['N']}C{t['C']}" for t in trials), again.output
 
 
 def test_a_bench_row_never_reaches_the_run_deck(cpu_calc):

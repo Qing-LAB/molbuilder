@@ -373,8 +373,10 @@ def choose_winner(points: List[BenchPoint]) -> Dict:
         for p in points:
             by_state[p.state] = by_state.get(p.state, 0) + 1
         census = ", ".join(f"{n} {s}" for s, n in sorted(by_state.items()))
-        return {"none": f"no finished, timed trial to rank ({census}) -- "
-                        f"launch the trials and summarize again"}
+        # THE CENSUS ONLY: what to do next is the sweep's own next step,
+        # composed once (`runstatus.sweep_next`), which `status` and the
+        # verb print -- a record kept after the trials end names no launch.
+        return {"none": f"no finished, timed trial to rank ({census})"}
     if not ranked:
         return {"none": "every timed trial ran something other than it was "
                         "asked to -- "

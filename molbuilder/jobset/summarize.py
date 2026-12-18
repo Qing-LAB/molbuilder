@@ -461,11 +461,14 @@ def _point_table(points: List[BenchPoint]):
 
 def summary_text(res: BenchResult, out_path: Path, *,
                  report: Optional[str] = None,
-                 stage: Optional[str] = None, base=None) -> str:
+                 stage: Optional[str] = None, base=None,
+                 sweep_next: Optional[str] = None) -> str:
     """The verb's stdout: the measurement table, the verdict, THE REPORT,
     and what to do next.  ``report`` is ``run_summarize_jobset``'s third
     return; ``stage`` names the stage the block is written for, ``base``
-    the calculation the next step acts on (`commands`).
+    the calculation the next step acts on (`commands`); ``sweep_next`` the
+    sweep's own next step, given while a trial has not ended
+    (`runstatus.sweep_next`), said last, winner or not.
     """
     lines = ["bench-summarize: measured points (fastest first)"]
     ranked = sorted(
@@ -537,6 +540,13 @@ def summary_text(res: BenchResult, out_path: Path, *,
         lines.append("    2. the stage is then changed since prepared; its "
                      "group's next step says how it is prepared again:")
         lines.append("         " + command("status", base=base))
+    # A TRIAL STILL TO END, winner or not: the sweep's own next step, as
+    # `status` says it -- the launch that sends the trials never sent (a
+    # shelf the queue refused among them), or let them finish
+    # (`job-system.md` § 7).
+    if sweep_next:
+        lines.append("")
+        lines.append(sweep_next)
     return "\n".join(lines)
 
 

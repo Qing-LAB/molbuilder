@@ -2694,10 +2694,17 @@ flowchart LR
   `run.json`. A trial is launched once; measuring it again is the state saved
   before the benchmark's prep, restored, and a prep anew (R-L39).
 - **`jobset status` on the sweep** lists its trials and its own next step: the
-  sweep's launch while a trial is not launched; *let them finish* while one is
-  queued or running; `summarize bench` once every trial's run has ended — and
-  only then: a trial whose launch record does not read is said by name first,
-  with its way on (R-L21).
+  sweep's launch while a trial is not launched — a shelf its queue refused
+  among them, whose trials stay pending for the launch to send
+  ([`generator.md`](?doc=execution/generator.md) § 4.3a); *let them finish*
+  while one is queued or running; `summarize bench` once every trial's run has
+  ended — and only then: a trial whose launch record does not read is said by
+  name first, with its way on (R-L21). **`summarize bench` ends with the same
+  step while a trial has not ended, winner or not** — one composer,
+  `runstatus.sweep_next` *(the person, 2026-12-18: "cli should provide some
+  assistence … some cli command that would contineu submission")*. Its
+  verdict with no finished, timed trial, kept in `bench-result.json`, says
+  only how many trials stand in each state.
 - **The winner** is the fastest, by steady-state seconds per SCF iteration,
   of the trials whose state is `finished` and that ran what they were asked
   to run (`bench.result.choose_winner`; the rule is
@@ -2705,7 +2712,8 @@ flowchart LR
   no memory and no time limit: those are the person's to state. **The recorded choice
   is a report, applied by nobody**: its `execution` block is yours to copy into
   `job-request.json`, and the next `prep task` reads what you wrote and nothing
-  else. `summarize bench` ends with that step.
+  else. `summarize bench` names that step — and after it, while a trial has
+  not ended, the sweep's own (above).
 
 **A trial that ran something else cannot win**: what each trial really ran is
 read back from its own output and compared with what it asked for, and a
@@ -2738,7 +2746,9 @@ you came through. **They differ after it, only in what they do with the
 record**: `sweep_view` adds live per-trial status and returns, opening no saved
 file, so the panel recomputes on every request and can show a sweep
 mid-flight; `run_summarize_jobset` writes `bench-result.json` and hands back a
-report the command line prints.
+report the command line prints — the terminal reading the sweep's status too,
+for its next step while a trial has not ended (`jobset_status`,
+`runstatus.sweep_next`; § 7).
 
 | reader | how it gets the summary | writes a file? |
 |---|---|---|

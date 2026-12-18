@@ -977,6 +977,19 @@ def _load_bench_set(calc, stage, verb: str = "launch"):
     return js, container
 
 
+#: THE WORDS AFTER THE KIND, one text for the three verbs that take one
+#: (`job-system.md` § 5.3): each prints it under its options.
+KIND_WORDS_EPILOG = (
+    "\b\nWORDS, after the kind:\n"
+    "  task                     the calculation -- prep and launch name its\n"
+    "                           groups by --group N, launch one stage by\n"
+    "                           --stage NAME; summarize names none\n"
+    "  bench <stage> [<trial>]  one stage measured -- the stage by its NAME\n"
+    "                           (`tight`) or its number with a '#' ('#3',\n"
+    "                           the NN of `03_tight`); launch only: one trial\n"
+    "                           by its point's name (`G1N4C6`), omitted every\n"
+    "                           trial not yet launched")
+
 #: WHAT YOU MAY TYPE FOR THE TWO ASKS -- said ONCE, prep's; launch's
 #: `--time` takes the same spelling (`TIME_METAVAR`).
 #:
@@ -987,8 +1000,9 @@ def _load_bench_set(calc, stage, verb: str = "launch"):
 TIME_METAVAR = "DURATION"
 TIME_HELP = ("time limit -- `4h`, `90m`, `2-00:00:00`, or a bare "
              "number of minutes.  A run on a scheduler states one -- here, "
-             "or `allocation.time` / the run card's `time` (a benchmark: "
-             f"`bench_allocation.time`) in {JOB_REQUEST_FILE} -- "
+             "its run card's `time`, or `allocation.time` in "
+             f"{JOB_REQUEST_FILE} (a benchmark: here, its "
+             "`bench_allocation.time`, or `allocation.time`) -- "
              "or prep refuses.  Never derived, never estimated"
              ".")
 MEM_METAVAR = "SIZE"
@@ -1020,7 +1034,8 @@ def _resolve_stage_name(js, stage: str) -> str:
 
 
 @jobset_group.command("prep", short_help="prepare the task's groups, "
-                                          "or a benchmark")
+                                          "or a benchmark",
+                      epilog=KIND_WORDS_EPILOG)
 @click.argument("kind", type=click.Choice(WORK_KINDS))
 @click.argument("words", nargs=-1)
 @click.option("--group", "groups", multiple=True, type=int, metavar="N",
@@ -1371,7 +1386,8 @@ def _echo_next_step(ans, base, *, ladder_next: bool) -> None:
 @jobset_group.command("summarize",
                       short_help="summarize results that exist: a sweep's "
                                  "trials, a transport's bias points, a "
-                                 "vibration's displacement sweep")
+                                 "vibration's displacement sweep",
+                      epilog=KIND_WORDS_EPILOG)
 @click.argument("kind", type=click.Choice(WORK_KINDS))
 @click.argument("words", nargs=-1)
 @_bundle_option()
@@ -1494,8 +1510,15 @@ def summarize_cmd(kind: str, words, bundle: str,
             now_iso=stamp(), stage=stage)
     except UnknownTarget as exc:
         raise click.ClickException(str(exc)) from None
+    # THE SWEEP'S OWN NEXT STEP while a trial has not ended, winner or not
+    # -- the one composer `status` says it through (`job-system.md` § 7).
+    from .runstatus import jobset_status, sweep_next
+    from ..parse.dirs.job import FINAL_STATES
+    status = jobset_status(calc, sweep=js)
+    ending = any(s.state not in FINAL_STATES for s in status.stages)
     click.echo(summary_text(res, out_path, report=report, stage=stage,
-                            base=base))
+                            base=base,
+                            sweep_next=sweep_next(status) if ending else None))
     _ledger(base, "summarize", "verdict-written", stage=stage,
             out=str(out_path), points=len(res.points),
             choice=res.choice,
@@ -1623,13 +1646,14 @@ def _show_and_ask(plan, *, dry_run: bool, auto_yes: bool,
                           else ("b", "background")))
 
 
-@jobset_group.command("launch", short_help="launch what is prepared")
+@jobset_group.command("launch", short_help="launch what is prepared",
+                      epilog=KIND_WORDS_EPILOG)
 @click.argument("kind", type=click.Choice(WORK_KINDS))
 @click.argument("words", nargs=-1)
 @click.option("--group", "groups", multiple=True, type=int, metavar="N",
-              help="task: the group to launch, by its number in "
-                   f"{JOB_REQUEST_FILE} "
-                   "-- its stages as one job.  A "
+              help="task: the group to launch, by the number it was "
+                   "prepared in -- the one `status` shows, never the job "
+                   "request's again -- its stages as one job.  A "
                    "group goes whole the first time.  Repeated: the groups "
                    "as ONE job that launches each in turn, when the one "
                    "before has finished -- its header the one `prep task "
@@ -1727,9 +1751,10 @@ def submit_cmd(kind: str, words, groups, stages, bundle: str, mode: str,
                dry_run: bool, time_text, auto_yes, cold, from_attempt,
                gather, foreground, trial_timeout_min, in_sequence, in_job,
                only_side) -> None:
-    """Launch a prepared group, or a stage again: run it here (direct) --
-    in the background, unless ``--foreground`` or your answer waits for it
-    -- hand it to the machine's scheduler (submit), or ask the scheduler
+    """Launch a prepared group, a stage again, or a benchmark's trials: run
+    it here (direct) -- in the background, unless ``--foreground`` or your
+    answer waits for it -- hand it to the machine's scheduler (submit), or
+    ask the scheduler
     when it would start (ask).  Run ``prep`` first.  Before anything is sent
     the exact line is shown and you are asked; ``--dry-run`` shows it and
     sends nothing.
@@ -2644,7 +2669,9 @@ def cmd_probe(do_write: bool, name, yes: bool,
     probe serves every calculation here.
 
     **Facts only** -- M-1: a probe never chooses on your behalf.  Which queue
-    a job uses is that job's own statement (`allocation.domain`, --domain).
+    a job uses is that job's own statement: --domain, its run card's
+    `domain`, or `allocation.domain` (a benchmark: --domain, its
+    `bench_allocation.domain`, or `allocation.domain`).
     What the probe cannot see is declared to it: --set, --scheduler.  How a
     shell enters an environment here is copied from this machine's
     molbuilder.json (`env_init`), into whichever record it writes.
