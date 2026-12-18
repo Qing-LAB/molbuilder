@@ -17,8 +17,10 @@
  *        today's meaning -- which every answer carries in ``X-Molbuilder-Said``
  *        as a JSON list: put on the answer (``said``) and shown once each in
  *        the page's notifications -- or, where the asker shows them itself
- *        (``ownSaid``, the Export bar), handed to it, those the notifications
- *        have not shown, which the notifications then never show.
+ *        (``ownSaid``, the Export bar), handed to it, those no answer before
+ *        it on the page gave, which the notifications then never show.  A
+ *        note the person clears from the notifications they show in this
+ *        browser never again (docs/web/notifications.md § 3).
  *
  * Public API (ES module; mirrored on window.molbuilder.server, and
  * registered with the page runtime as "server"):
@@ -77,27 +79,54 @@ function _saidOf(headers) {
     return Array.isArray(got) ? got.map(String) : [];
 }
 
-/* EACH NOTE SHOWN ONCE for the page, in its notifications: an answer asked
+/* EACH NOTE SAID ONCE for the page, in its notifications: an answer asked
  * again -- a poll -- says nothing it has said, nor a note an asker that shows
- * its own was handed (``_notesHanded``). */
+ * its own was handed (``_notesHanded``).  A note the person cleared in this
+ * browser (``_clearedNotes``) is said and not shown: the notifications show
+ * it never again, and an asker that shows its own is not handed it either,
+ * as it is not handed one the notifications showed. */
 const _notesShown = new Set();
 const _notesHanded = new Set();
 function _showNotes(said) {
     const notify = typeof window === "object" && window && window.molbuilder
         && window.molbuilder.notify;
     if (!notify || typeof notify.show !== "function") return;
+    const cleared = _clearedNotes();
     for (const words of said) {
         if (_notesShown.has(words) || _notesHanded.has(words)) continue;
         _notesShown.add(words);
+        if (cleared.has(words)) continue;
         notify.show({ id: "read-note-" + _notesShown.size, level: "info",
-                      message: words });
+                      message: words, onClear: () => _clearNote(words) });
     }
 }
 
+/* THE NOTES THE PERSON CLEARED (docs/web/notifications.md § 3), kept in this
+ * browser after it closes (`pagePrefs`, lasting): each note's words, a JSON
+ * list.  Storage the browser refuses keeps none, and a cleared note comes
+ * back on the next page as one not cleared does. */
+const CLEARED_NOTES = "notes_cleared";
+function _prefs() {
+    return typeof window === "object" && window && window.molbuilder
+        && window.molbuilder.pagePrefs;
+}
+function _clearedNotes() {
+    const prefs = _prefs();
+    const kept = prefs && prefs.read(CLEARED_NOTES, { lasting: true });
+    return new Set(kept ? JSON.parse(kept) : []);
+}
+function _clearNote(words) {
+    const prefs = _prefs();
+    if (!prefs) return;
+    const cleared = _clearedNotes();
+    cleared.add(words);
+    prefs.write(CLEARED_NOTES, JSON.stringify([...cleared]), { lasting: true });
+}
+
 /* THE NOTES HANDED TO AN ASKER THAT SHOWS THEM ITSELF (``ownSaid``, the
- * Export bar, whose line each answer replaces): those the notifications have
- * not shown -- its own sentences every time it asks -- which the
- * notifications then never show. */
+ * Export bar, whose line each answer replaces): those no answer before it on
+ * the page gave, shown or cleared -- its own sentences every time it asks --
+ * which the notifications then never show. */
 function _handed(said) {
     const fresh = said.filter((words) => !_notesShown.has(words));
     for (const words of fresh) _notesHanded.add(words);

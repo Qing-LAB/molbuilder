@@ -1,11 +1,9 @@
 /* lib/page-prefs.js -- WHAT A PAGE KEEPS IN THIS BROWSER: THE ONE DOOR
  * (`web/runtime.md` § 3).
  *
- * Every value a page keeps in the browser goes through here, nowhere else:
- * its layout (a width, a panel open or collapsed, a filter, a reading
- * theme), the sidebar's place, the Structure-optimization and Spectrum
- * tabs' forms (`formSchema.keepInTab`), and the browser tab's id the workspace names its files with (`workspace.md`
- * § 4).  Every key `molbuilder.` and its name.
+ * Every value a page keeps in the browser goes through here, nowhere else
+ * -- which values they are, `runtime.md` § 3 lists.  Every key `molbuilder.`
+ * and its name.
  *
  * A value lasts this browser tab's session -- its own, beside no other
  * browser tab's (a tab the browser duplicates starts with a copy);

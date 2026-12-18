@@ -2299,8 +2299,8 @@ def test_a_pages_notes_are_on_its_answer_and_shown_once(
     (`lib/server.js`) puts the notes the server said -- its
     ``X-Molbuilder-Said``, a JSON list -- on every answer as ``said``, and
     shows each once in the page's notifications; an asker that shows them
-    itself (``ownSaid``, the Export bar) is handed those the page has not
-    shown, unshown, each counted shown from then on.  The answer
+    itself (``ownSaid``, the Export bar) is handed those no answer before
+    it on the page gave, unshown, each counted shown from then on.  The answer
     is the app's own: Task setup's folder of the road's H2 whose template a
     later molbuilder wrote.  THE SILENT FAILURE: a page that read a file of
     another version showing nothing of it, or the same note at every poll."""
@@ -2351,6 +2351,77 @@ def test_a_pages_notes_are_on_its_answer_and_shown_once(
     assert got["shown"] == [], got
     assert got["own_again"] == got["own"], got
     assert shown_first["first"] and shown_first["own"] == [], shown_first
+
+
+def test_a_note_the_person_cleared_is_not_shown_again_in_this_browser(
+        app_at, tmp_path, monkeypatch):
+    """`notifications.md` § 3, `ui-contract.md` § 12 (the user, 2026-12-18,
+    on Sol: *"i already cleared them and they keeps coming back"*): a note of
+    what the server read that the person cleared -- *Clear all* among the
+    ways -- the notification bar shows in this browser never again, after the
+    browser closes too; one not cleared comes back on each page; the answers
+    still carry every note, and the Export bar's line is handed none an
+    earlier answer on its page gave, cleared or not.  The answers are the
+    app's own: Task setup's folders of two calculations whose templates a
+    later molbuilder wrote, asked on Task setup as the app serves it, page
+    after page of one browser -- the reader and the bar loaded afresh, the
+    browser closed and opened between (its tabs' session gone, what lasts
+    kept).  THE SILENT FAILURE: the same notes back on every page the person
+    opens, however often cleared -- or, cleared, back on the Export line."""
+    from support.node_esm import run_node, served, served_page
+    from support.road import described
+    case = _h2(tmp_path, monkeypatch)
+    other = described(case.tree, name="H2b")
+    for calc, name in ((case.calc, "H2"), (other, "H2b")):
+        _toml_set(calc / f"{name}.template.toml", None, "schema",
+                  '"molbuilder/template@4"')
+    urls = [f"/api/task-setup/folder?dir={c}" for c in (case.calc, other)]
+    page, classic = served_page(app_at, "/task-setup")
+    bar = LIB / "app-notifications.js"
+    snippet = f"""
+        const rows = () => Array.from(document.querySelectorAll(
+            '.app-notification .app-notification__msg'), (e) => e.textContent);
+        const urls = {json.dumps(urls)};
+        const bar = (await import("node:fs")).readFileSync({json.dumps(str(bar))}, "utf8");
+        let ask = null;
+        const open = async (n) => {{
+            sessionStorage.clear();
+            document.getElementById("app-notifications").textContent = "";
+            // A PAGE'S OWN BAR: the classic script run again, as each page
+            // runs it -- Node loads a classic file once, however it is named.
+            (0, eval)(bar);
+            ({{ ask }} = await import({json.dumps((LIB / "server.js").as_uri())} + "?page=" + n));
+            const said = [];
+            for (const u of urls) said.push(...(await ask(u)).said);
+            return said;
+        }};
+        const said1 = await open(1);
+        const shown1 = rows();
+        const said2 = await open(2);
+        const shown2 = rows();
+        // ...ITS CLEAR ALL, where the page shows the rows to clear.
+        document.querySelector('.app-notification__clear-all')?.click();
+        const cleared = rows();
+        const said3 = await open(3);
+        const shown3 = rows();
+        const handed = (await ask(urls[0], {{ ownSaid: true }})).said;
+        console.log(JSON.stringify({{ said1, shown1, said2, shown2, cleared,
+                                      said3, shown3, handed }}));
+    """
+    got = run_node([*classic], snippet, globals_js=served(app_at),
+                   dom=page, storage=True)
+    noted = [n for n in got["said1"] if "molbuilder/template@4" in n]
+    assert len(noted) == 2, got
+    # EACH NOTE ONE ROW, once a page.
+    assert sorted(got["shown1"]) == sorted(noted), got
+    # NOT CLEARED: back on the next page, the browser closed between.
+    assert sorted(got["shown2"]) == sorted(noted), got
+    assert got["cleared"] == [], got
+    # CLEARED: the answers still say it; the bar shows it no more, after the
+    # browser closes too, and the Export line is not handed it.
+    assert got["said3"] == got["said1"], got
+    assert got["shown3"] == [], got
+    assert got["handed"] == [], got
 
 
 def test_a_scratch_copy_says_no_note_of_itself(tmp_path, monkeypatch):

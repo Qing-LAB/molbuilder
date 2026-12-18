@@ -47,8 +47,8 @@ function _sentName(headers) {
  * named -- asked with GET, or POSTed ``body`` where one is given (a chart's
  * drawn data, `POST /api/export/chart`).  The answer's notes
  * (`lib/server.js`) are the page's notifications', unless ``ownSaid`` --
- * the Export bar, which says them on its own line -- when those the page's
- * notifications have not shown come back as ``said``, joined: the export's
+ * the Export bar, which says them on its own line -- when those no answer
+ * before it on the page gave come back as ``said``, joined: the export's
  * own sentences every time, and a note no answer before it gave.  Resolves ``{ok: true, said}`` once the download is
  * handed to the browser; ``{ok: false, error, said}`` in the words of the
  * one reader of an answer (ui-contract.md § 12) -- the route's own refusal,

@@ -26,7 +26,7 @@ h.dismiss();
 
 | Call | What it does |
 |---|---|
-| `show({ level, message, id?, detail?, action? })` → `{ dismiss }` | Push (or update) a message; returns a handle to dismiss it. `action: {label, href, newTab?}` puts one link in the row — *Sign in*, from the one reader of an answer ([`ui-contract.md`](?doc=web/ui-contract.md) § 12), opening a new tab. |
+| `show({ level, message, id?, detail?, action?, onClear? })` → `{ dismiss }` | Push (or update) a message; returns a handle to dismiss it. `action: {label, href, newTab?}` puts one link in the row — *Sign in*, from the one reader of an answer ([`ui-contract.md`](?doc=web/ui-contract.md) § 12), opening a new tab. `onClear()` is called once the row is cleared — its ×, Esc, *Clear all*, or a caller's `clear` — so a caller can remember it (§ 3, the notes of what the server read). |
 | `clear(id)` | Remove one message. |
 | `clearAll()` | Remove all. |
 
@@ -88,6 +88,16 @@ version, a key not read, a value read in today's meaning — as an `info` row,
 each note once a page, so a poll that reads the same older file says it once
 ([`ui-contract.md`](?doc=web/ui-contract.md) § 12;
 [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+**A note you clear stays cleared** *(the user, 2026-12-18)*: one you clear —
+its ×, Esc or *Clear all* — the bar shows in this browser never again, on any
+page, though the server still says it on every answer that reads the file;
+one you have not cleared comes back on each page you open, until you do. A
+cleared note still counts as said on its page, so the Export bar's line,
+which says only what no answer before it on the page gave
+([`ui-contract.md`](?doc=web/ui-contract.md) § 12), is as it would be had the
+bar shown it. The notes cleared are kept in this browser after it closes, by
+their words (`pagePrefs`, lasting — [`runtime.md`](?doc=web/runtime.md) § 3):
+a note about another file, or another key, is a note of its own.
 
 ## 4. Where the module stands
 
@@ -98,3 +108,7 @@ every message persists until it is cleared.
 
 - `test_app_notifications_e2e.py` — the notification bar end to end (show, dedup,
   dismiss, clear-all, the persist-error source).
+- `test_reading_by_key.py::test_a_note_the_person_cleared_is_not_shown_again_in_this_browser`
+  — § 3's notes of what the server read: cleared with *Clear all*, not shown
+  again after the browser closes; not cleared, back on each page; the Export
+  bar's line handed none an earlier answer gave.

@@ -788,10 +788,13 @@ value read in today's meaning — in `X-Molbuilder-Said`, a JSON list
 [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): the
 reader puts them on the answer as `said`, and shows each in the page's
 notifications ([`notifications.md`](?doc=web/notifications.md)), once a
-page — an answer asked again, a poll, says nothing it has said — unless the
+page — an answer asked again, a poll, says nothing it has said — and one the
+person has cleared there never again in this browser
+([`notifications.md`](?doc=web/notifications.md) § 3), said on its page all
+the same, not shown — unless the
 caller passes `ownSaid` (the Export bar, whose line each answer
-replaces), when it is handed, unshown, the notes the notifications have not
-shown — its own sentences every time it asks — which the notifications then
+replaces), when it is handed, unshown, the notes no answer before it on the page
+gave — its own sentences every time it asks — which the notifications then
 never show; an answer that does not read carries them too.
 
 | the server's answer | `ask` returns | `error`, said as it is |

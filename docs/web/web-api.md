@@ -56,8 +56,9 @@ another version, a key not read, a value read in today's meaning
 *For developers*). A note names its file by its path from the projects tree
 down (`P/optimization/H2/job-set.json: …`, § 6.1b there, *Whose file a note
 is*). The one reader of an answer, `lib/server.js`,
-puts the list on the answer as `said` and shows each note in the page's
-notifications, once a page ([`ui-contract.md`](?doc=web/ui-contract.md) § 12).
+puts the list on the answer as `said` and shows the notes in the page's
+notifications — when, and which, is [`ui-contract.md`](?doc=web/ui-contract.md)
+§ 12's.
 
 **The structure answer — one shape, the structure sent once** *(2.69.21; the
 user, 2026-11-10: "one shape, sent once")*. Every answer that carries a

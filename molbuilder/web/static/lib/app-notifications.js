@@ -13,7 +13,7 @@
     "use strict";
 
     var LEVELS = { error: 1, warn: 1, info: 1 };
-    var _items = [];          // [{ id, level, message, count, el }]
+    var _items = [];          // [{ id, level, message, count, action, onClear, el }]
     var _seq = 0;
 
     function _host() { return root.document && root.document.getElementById("app-notifications"); }
@@ -89,8 +89,10 @@
         });
     }
 
-    // show({level, message, id?, detail?, action?}) -> {dismiss}.  Dedup by id: a
-    // repeated id UPDATES its row (message + a ×N counter) instead of stacking.
+    // show({level, message, id?, detail?, action?, onClear?}) -> {dismiss}.
+    // Dedup by id: a repeated id UPDATES its row (message + a ×N counter)
+    // instead of stacking.  ``onClear`` is called once the row is cleared --
+    // its ×, Esc, Clear all, or a caller's clear (notifications.md § 1).
     function show(opts) {
         opts = opts || {};
         var level = LEVELS[opts.level] ? opts.level : "info";
@@ -100,6 +102,7 @@
             ? { label: String(opts.action.label), href: String(opts.action.href),
                 newTab: !!opts.action.newTab }
             : null;
+        var onClear = typeof opts.onClear === "function" ? opts.onClear : null;
 
         var existing = null;
         for (var i = 0; i < _items.length; i++) {
@@ -109,26 +112,33 @@
             existing.level = level;
             existing.message = message;
             existing.action = action;
+            existing.onClear = onClear;
             existing.count += 1;
         } else {
             _items.push({ id: id, level: level, message: message, count: 1,
-                          action: action });
+                          action: action, onClear: onClear });
         }
         _render();
         return { dismiss: function () { clear(id); } };
     }
 
+    // THE ROWS GONE, each caller told of its own (``onClear``).
+    function _cleared(gone) {
+        gone.forEach(function (item) { if (item.onClear) item.onClear(); });
+    }
+
     function clear(id) {
         id = String(id);
-        var next = [];
+        var next = [], gone = [];
         for (var i = 0; i < _items.length; i++) {
-            if (_items[i].id !== id) next.push(_items[i]);
+            (_items[i].id !== id ? next : gone).push(_items[i]);
         }
-        if (next.length !== _items.length) { _items = next; _render(); }
+        if (gone.length) { _items = next; _render(); _cleared(gone); }
     }
 
     function clearAll() {
-        if (_items.length) { _items = []; _render(); }
+        var gone = _items;
+        if (gone.length) { _items = []; _render(); _cleared(gone); }
     }
 
     // ---- Source: workspace store failures (`notifications.md` § 3) ---- //
