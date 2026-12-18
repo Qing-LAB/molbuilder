@@ -39,8 +39,8 @@ const isFiniteNumber = (v) => typeof v === "number" && Number.isFinite(v);
  * so activity is an attribute of a mode IN A CHANNEL, and a chart that
  * knew only "the activity" could draw only one of them.  Channels are
  * declared at mount and each mode carries `values[key]`; this file never
- * learns what Raman or IR are, which is what leaves room for the next
- * one (the plan's spectral density) without editing it.
+ * learns what Raman or IR are, which is what leaves room for another
+ * channel without editing it.
  *
  * `direction` picks the lane's colour; its panel is its place in the list
  * (§ 8.2). */

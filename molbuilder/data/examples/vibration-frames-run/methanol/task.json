@@ -1,6 +1,6 @@
 {
   "schema": "molbuilder/task@2",
-  "written_by": "2.110.0",
+  "written_by": "2.111.4",
   "engine": {
     "name": "pyscf"
   },

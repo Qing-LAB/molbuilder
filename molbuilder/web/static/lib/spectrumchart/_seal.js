@@ -84,8 +84,8 @@ function paletteOf(win, frame) {
         attention: read("--spectrumchart-attention"),
         imaginary: read("--spectrumchart-imaginary"),
         hovered: read("--spectrumchart-hovered"),
-        /* One colour per lane and one per activity class.  A mirror plot
-         * is only readable if each axis is tied to its own curve by
+        /* One colour per lane and one per activity class.  Stacked lanes
+         * are only readable if each axis is tied to its own curve by
          * colour, and the rug is only readable if its classes differ. */
         laneUp: read("--spectrumchart-lane-up"),
         laneDown: read("--spectrumchart-lane-down"),

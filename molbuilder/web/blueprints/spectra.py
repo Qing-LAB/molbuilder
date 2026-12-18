@@ -506,11 +506,11 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     raman_column = None
     if raman is not None:
         from molbuilder.spectra.methods import with_raman_view
-        from molbuilder.spectra.raman import (raman_view_of,
-                                              require_optical_route)
+        from molbuilder.spectra.raman import raman_view_of
         from molbuilder.spectra.raman_stages import raman_stages_of
         try:
-            require_optical_route(results)
+            # REFUSED BY THE VIEW'S OWN DOOR where the result's Raman is not
+            # the optical route (`raman.optical_data_of`), naming the file.
             payload["raman"] = raman_view_of(
                 path, result=results, activity_share=activity_share,
                 **raman).to_wire()

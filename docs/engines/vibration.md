@@ -2209,8 +2209,6 @@ holds it (the version that prepared it left out):
 #   "force_criterion_ev_ang":0.01,
 #   "force_criterion_from":"the stage's relax_force_tol",
 #   "already_relaxed":false,
-#   "relaxation":null,
-#   "relaxation_stage":null,
 #   "temperature_K":298.15,
 #   "masses_amu":[12.011,15.999,15.999],
 #   "molbuilder_version":"…",
@@ -2227,13 +2225,17 @@ holds it (the version that prepared it left out):
 | `stage` | the stage's name → the result's `config.stage` |
 | `force_criterion_ev_ang`, `force_criterion_from` | the force tolerance the reference geometry is judged against, and the setting it was taken from: `prep` resolves it and writes it here, so the finish reads it rather than working it out again (§ 5.5) |
 | `already_relaxed` | the person's statement, as made (§ 2.2) |
-| `relaxation` | always `null` here. The `relax` call's record is not in the deck: the record step after that call writes it into the run's index, and the job's last step copies it into the result (§ 5.11, part 3) |
-| `relaxation_stage` | always `null` here too. The job's last step fills it from the run's index — this stage, or, in a displacement sweep, the first stage, whose `relax` call this one took over (§ 5.9) — and names it in its remedy (§ 5.5) |
 | `temperature_K` | the thermochemistry's temperature (§ 4.7) |
 | `masses_amu` | every atom's mass, in the deck's order — here C first (§ 7's I3) |
 | `molbuilder_version` | the molbuilder that prepared the deck → the result |
 | `raman` | the two facts of the optical calls no SIESTA keyword states: *Raman for* as asked (`modes`, and the range's two ends, `null` for an open end), and the *Raman step* (`step_rule`, and `zero_point_fraction` under the second rule, § 5.11, part 9). The whole key is `null` when *Compute Raman* is off, the run then making no optical call |
 | `title`, `identity`, `info` | the structure's title, identity columns (in the deck's order) and notes — what no other block carries — for the structure the result states (§ 6.10, part 1) |
+
+**The relaxation is not in the block.** The `relax` call's record, and the
+stage whose `relax` call it is — this one, or in a displacement sweep the
+first stage, whose call this one took over (§ 5.9) — are written by the
+record step after that call into the run's index; the finish copies them
+into the result (§ 5.11, part 3) and names the stage in its remedy (§ 5.5).
 
 The step after the force-constant call applies `raman`: it picks the modes
 (`select_modes`) and pushes each by the step, and the run's index records
@@ -3462,11 +3464,12 @@ and writes:
 | `fc` | the relaxed geometry, read from the `relax` call's output; the structure itself when it is stated relaxed | `relax`'s `.DM`; its `.continued-from` written by launch | the modes, the result and the optical calls (below) |
 | `optical` | frame 0: $R_0$; each other frame: $R_0 \pm \delta Q\,L$, written by the `fc` call's record step as it planned the call (`vibration.displaced`, the rule a frame set is written by too) | `fc`'s `.DM` — $R_0$'s density, from which every displacement of the force-constant run started (§ 5.3; frame 0 then converges in one SCF iteration, part 12); its `.continued-from` written by the `fc` call's record step, or by launch when it opens the call again | its ε₂(ω) and its SCF facts, into `<label>.optical.nc`; then the call to run next, into `optical/next-point` (§ 5.12) |
 
-**The `fc` call's record step**, in order:
+**The `fc` call's record step**, in order — the result written last, so a
+planning that fails leaves no result on disk for an analysis it never
+finished:
 
-1. **The modes.** The analysis (§ 5.5) writes the modes and the charges
-   into the result at the run's root, with `phase_raman` *running* where
-   optical calls are planned (part 8).
+1. **The modes.** The analysis (§ 5.5) derives the modes and the charges,
+   read once from the force-constant call.
 2. **The optical calls planned** — one per frame, for the modes *Raman
    for* picks (§ 3.1; `select_modes`), each mode pushed $\pm\delta Q$ by the
    Raman step (part 9). For each call: its folder, opened and filled from
@@ -3476,10 +3479,14 @@ and writes:
 3. **The step**, its rule, $f$ and $\delta$, into the index's `selection`;
    a picked mode the zero-point rule could not take is named in the call's
    session log.
-4. **Where no call is planned**, `phase_raman` reads *not requested*
-   (*Compute Raman* off) or *complete* (Raman asked, and its range kept no
-   mode — the Methods paragraph names the range).
-5. **The first call to run**, by the stage's `raman-order` (§ 5.12), into
+4. **The optical data file**, `<label>.optical.nc` at the run's root, every
+   frame pending — where calls are planned.
+5. **The result**, at the run's root: the modes and the charges, with
+   `phase_raman` *running* where optical calls are planned (part 8), and
+   where none is, *not requested* (*Compute Raman* off) or *complete* (Raman
+   asked, and its range kept no mode — the Methods paragraph names the
+   range).
+6. **The first call to run**, by the stage's `raman-order` (§ 5.12), into
    `optical/next-point`.
 
 **What the steps rest on.** The phases table,
@@ -3542,10 +3549,10 @@ light's direction the optical deck's `Optical.Vector`. The carried CO₂'s
 `fc` deck holds it as § 5.3 shows, with each key's meaning.
 `raman` holds *Raman for* and its range, the Raman step and its fraction
 (part 9) — `null` with *Compute Raman* off. The block's reader
-(`deck_record.extract_vibration_record`) refuses no key; the record step
-after the force constants refuses a block with no `raman`, as the finish
-refuses one with no `masses_amu` (§ 5.5), each naming *prepare the stage
-again*.
+(`deck_record.extract_vibration_record`) refuses no key; the force
+constants' reader (`read_force_constant_run`), which the record step and the
+finish both read through, refuses a block with no `raman` or no
+`masses_amu` (`VIBRATION_RECORD_ASKED`), naming *prepare the stage again*.
 
 **Every reader of a deck follows its include.** `parse/fdf.py`'s
 `read_deck` inlines `%block Label < Filename` from beside the deck, as
@@ -4862,7 +4869,7 @@ carried CO₂'s calculation under both rules (that chapter's § 3.2b).
 
 > **Built: the order of the points (item 4), 2.100.0; the rest, 2.110.0** — the person's yes given (2026-12-06; 2026-12-09: "yes
 > confirmed"), and the eight decisions below theirs (2026-12-09: "accept all
-> eight"); what is still open, [`plans/plan.md`](?doc=plans/plan.md), *Raman in steps*.
+> eight"); what is still open of the Raman, with its context, [`engines/raman.md`](?doc=engines/raman.md), each item in [`plans/plan.md`](?doc=plans/plan.md).
 > **The reading side — the gap, the lower cuts, the table across stages,
 > what a script reads — every piece on the door that already answers its
 > question; the gap read as each optical call is recorded (the person,

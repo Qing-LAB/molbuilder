@@ -69,8 +69,9 @@ Each read again in the code on 2026-12-17; the source row in brackets.
 
 ---
 
-## The person's word — a choice only the person can make (20)
+## The person's word — a choice only the person can make (21)
 
+- **Raman across stages, outside the page** (2026-12-18) — The merged table of a calculation with *Refine Raman* stages leaves only through a chart's Export, the table's CSV and a script's `postprocess.raman_stages(...).to_wire()`; the Export bar writes one stage's run. Choice: whether the Export bar writes the merged table as a file of its own. And no shipped example reads a calculation with a refinement stage (the vibration-frames notebook calls `raman_stages` on the one-stage CO₂). *Owner:* `engines/raman.md` § 3d; `engines/vibration.md` § 5.12; `web/spectra.md` § 3.3
 - **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1) — One jobset run of the carried CO₂ at 10 Ry, its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. Choice: whether to spend the run. *Owner:* `science/vibrational-optical-response.md` § 3.1a
 - **tests that lift a page's functions out of its source** (V1) — The choice, test by test: rewrite it to drive the page as a person does, or keep it as a named low-level check. 38 lifts remain in 7 test files plus `support/spectra_page.py` (used by 8 tests). `test_task_setup_save_bar_js.py` and `support/molview_page.py` no longer lift. *Owner:* `process/testing.md`
 - **tests importing `modify`'s own names** (V1) — `_build_ase_slab` and `_get_fcc_lattice` are still imported by 5 test files. The same choice as *tests that lift a page's functions* above: keep each as a named low-level check, or rewrite it through `modify`'s public functions. *Owner:* `process/testing.md`
@@ -115,8 +116,9 @@ One pass on Sol: the field tier (`tests/field/`, last run 2026-10-17, here — o
 
 Each new piece of science comes to the person as a design with its science first. An item's design, where it has one, is in [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) (§ 1ag, § 1ah, § 5e, § 9.2), [`archive/2026-10-31-plan-consolidation.md`](?doc=archive/2026-10-31-plan-consolidation.md) (LEAD1, K22, § 1ac, S13) or [`archive/2026-12-01-vibration-designs-moved-out.md`](?doc=archive/2026-12-01-vibration-designs-moved-out.md) (the response screen, the `electronic` kind's keys and decisions D1–D8).
 
-### New science, and the runs that would validate it (25)
+### New science, and the runs that would validate it (26)
 
+- **Raman's claims to investigate** (2026-12-18) — Sixteen claims the chapters make about the Raman numbers (R1–R16), each with what it rests on — the code, an argument, a paper, an estimate, an assumption — some reasonable, some possibly wrong or overstated; none settled (the person: "make sure that the notes says that these need further investigation"). *Owner:* `engines/raman.md` § 4
 - **SIESTA's ε₂ summed over spin channels** (V1) — Not yet checked on a spin-polarised SIESTA vibration run; none of the three roads makes one. *Owner:* `engines/vibration.md` (the optical calls)
 - **I1-028 the `electronic` kind (§ 5.10 ④), energies along a mode (§ 1ac's B)** (V3) — A calculation kind with one periodic SCF per frame of a frame set: E_F, the free atoms' PDOS, resonances, levels (with sisl) and charges at each frame. Decided D4 and D5 (the person, 2026-09-28: "make it clear the difference between pySCF and siesta…"). Only sisl, D5, is built. *Owner:* `engines/vibration.md` § 5.10; VA § 5.7.7
 - **I1-029 M4-d, the measured intensity's factors** (V3) — Apply the laser's (ν̃_L−ν̃)⁴ and the temperature factor to the Raman strength on request, on both engines, with the plain strength kept beside it. The person, 2026-10-26: "add the Stokes shift factor as an option later". *Owner:* VOR § 3.2a; `engines/vibration.md` § 5.11

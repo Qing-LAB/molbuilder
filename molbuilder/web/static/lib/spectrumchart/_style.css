@@ -29,12 +29,12 @@
     --spectrumchart-imaginary: #d98c7a;   /* not at rest (§ 6.4) */
     --spectrumchart-hovered:   #b9c8dc;   /* the mode a click would pick right now */
 
-    /* --- the mirror, and the rug ---
-       Two lanes, each tied to its own y-axis by COLOUR: with two axes and
-       two curves on one frame, colour is the only thing that says which
-       belongs to which, so the axis title, its ticks and its curve all
-       take the same value.  Chosen to read apart at low saturation rather
-       than to compete -- the selection colour still has to win over both. */
+    /* --- the lanes, and the rug ---
+       Each lane in its own panel, with its own y-axis, tied to it by
+       COLOUR: the axis title, its ticks and its curve all take the same
+       value, so the two lanes read apart at a glance.  Chosen to read apart
+       at low saturation rather than to compete -- the selection colour
+       still has to win over both. */
     --spectrumchart-lane-up:   #7aa6d2;   /* a channel declared "up" (Raman today) */
     --spectrumchart-lane-down: #d2a06a;   /* one declared "down" (IR today)        */
 

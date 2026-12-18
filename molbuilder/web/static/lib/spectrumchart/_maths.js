@@ -46,9 +46,8 @@ export function bandHalfWidth(broadening) {
  * One Hessian yields several property derivatives on one set of
  * eigenvectors, so "the activity" is not a property of a mode -- it is a
  * property of a mode IN A CHANNEL.  Taking the height as a parameter is
- * what lets one envelope serve Raman, IR and whatever is added next
- * (the plan's spectral density) without this file learning their names
- * or their units. */
+ * what lets one envelope serve Raman, IR and whatever channel is added
+ * next without this file learning their names or their units. */
 function summedPeaks(modes, heightOf) {
     const real = modes.filter((m) => !m.imaginary);
     return real.filter((m) => isFiniteNumber(heightOf(m)))

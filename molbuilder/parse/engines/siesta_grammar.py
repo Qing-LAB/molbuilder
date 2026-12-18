@@ -1471,7 +1471,7 @@ TBT_CHANNELS: Tuple[Tuple[str, str], ...] = tuple(
 #: ``ispin`` 1..2) and the blocks of an SCF's ``.EIG``.  Asked by both
 #: files' readers and by the optical calls' record, of the deck's spin.
 CHANNELS_BY_SPIN_COMPONENTS: Dict[int, Tuple[str, ...]] = {
-    1: (_rf.CHANNEL_UNPOLARIZED,), 2: (_rf.CHANNEL_UP, _rf.CHANNEL_DOWN)}
+    len(cs): cs for cs in _rf.TBT_SPIN_CHANNELS.values()}
 
 
 def tbt_channels(line: str) -> Optional[Tuple[str, ...]]:
@@ -1482,11 +1482,11 @@ def tbt_channels(line: str) -> Optional[Tuple[str, ...]]:
     if m is None:
         return None
     if m.group(1):
-        return (_rf.CHANNEL_UP, _rf.CHANNEL_DOWN)
+        return _rf.TBT_SPIN_CHANNELS[_rf.SPIN_POLARIZED]
     if m.group(2):
         return ((_rf.CHANNEL_UP,) if m.group(2).upper() == "UP"
                 else (_rf.CHANNEL_DOWN,))
-    return (_rf.CHANNEL_UNPOLARIZED,)
+    return _rf.TBT_SPIN_CHANNELS[_rf.SPIN_NON_POLARIZED]
 
 
 def tbt_channel_of(name: str) -> Optional[str]:

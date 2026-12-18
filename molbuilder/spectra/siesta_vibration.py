@@ -202,6 +202,12 @@ GEOMETRY_NOTE = ("the force-constant run relaxes nothing: its reference "
                  "geometry is taken as the stationary point")
 
 
+#: THE BLOCK'S KEYS EVERY READER OF IT ASKS: the planning of the optical
+#: calls its ``raman``, the analysis its ``masses_amu`` -- a deck whose block
+#: lacks one is refused by name (`engines/vibration.md` § 5.11, part 4).
+VIBRATION_RECORD_ASKED = ("raman", "masses_amu")
+
+
 def vibration_record(*, stage: str, force_criterion_ev_ang: Optional[float],
                      already_relaxed: bool,
                      force_criterion_from: str = "",
@@ -233,16 +239,14 @@ def vibration_record(*, stage: str, force_criterion_ev_ang: Optional[float],
     (`engines/vibration.md` § 6.10, part 1) -- and placed in the
     deck as given (`script_emit.emit_vibration_record`).  Its keys are read
     by :func:`result_of`.  The relaxation record is the `relax` call's, read
-    from the run's index at the finish (§ 5.11, part 3), so the block states it
-    ``null``, and its stage with it."""
+    from the run's index at the finish (§ 5.11, part 3), and its stage with
+    it -- never the block's."""
     return {"stage": str(stage),
             "force_criterion_ev_ang": (None if force_criterion_ev_ang is None
                                        else float(force_criterion_ev_ang)),
             # where the tolerance came from -- said, never read
             "force_criterion_from": str(force_criterion_from),
             "already_relaxed": bool(already_relaxed),
-            "relaxation": None,
-            "relaxation_stage": None,
             "temperature_K": float(temperature_K),
             "masses_amu": [float(m) for m in masses_amu],
             "molbuilder_version": str(molbuilder_version),
@@ -370,12 +374,17 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
     if box is None or len(box.axis_kind or ()) != 3:
         raise FinishError(
             f"{deck.name} carries no engine-offset block, so nothing says "
-            f"which axes repeat: re-prep the stage")
+            f"which axes repeat: prepare the stage again")
     if record is None:
         raise FinishError(
             f"{deck.name} carries no vibration block -- the stationarity "
             f"criterion and the run's Raman for are not recorded: "
-            f"re-prep the stage")
+            f"prepare the stage again")
+    lacking = [k for k in VIBRATION_RECORD_ASKED if k not in record]
+    if lacking:
+        raise FinishError(
+            f"{deck.name}'s vibration block states no {' and no '.join(lacking)}"
+            f": prepare the stage again")
     # THE BOX THE RUN HAD -- the record's one read the structure the result
     # states is built with (`deck_record.engine_box_in`, the ENGINE-OFFSET
     # block), never a second read of the deck's lattice.
@@ -637,9 +646,9 @@ def _finished(deck, output):
     analysed without either, a run that relaxed was written "not
     requested", its remedy "untick already_relaxed" on a box already
     unticked, and a run that asked Raman written as one that did not."""
-    run = read_force_constant_run(deck, output)
     here = _here(deck)
     index = _rp.read_index(here.index)
+    run = _run_read(deck, output, index)
     res, out = _write_result(here, index, run,
                              result_of(run, **_relaxation_of(index)),
                              Path(deck).parent)
@@ -1289,17 +1298,23 @@ def _force_constants(here: _CallHere, index: dict
     fc_out = run_output(fc_dir, here.names, "siesta")
     if fc_out is None:
         return None
-    run = read_force_constant_run(fc_dir / here.deck.name, fc_out)
-    # A STAGE THAT TOOK THE FORCE CONSTANTS OVER (§ 5.12): its own
-    # `vibration` block, which launch handed the run in its facts
-    # (`vibration_points._run_facts`) -- what it plans its optical calls by
-    # and writes its result by -- in place of the block of the deck the
-    # call was computed with; the force constants, the geometry and the
-    # atoms that call's.
-    own = (index.get("facts") or {}).get("vibration")
-    if own is not None:
-        run = replace(run, record=own)
+    run = _run_read(fc_dir / here.deck.name, fc_out, index)
     return run, result_of(run, **_relaxation_of(index))
+
+
+def _run_read(deck, output, index: dict) -> ForceConstantRun:
+    """THE FORCE-CONSTANT CALL AS THIS RUN READS IT, for its own finish and
+    for the finish by hand alike (`engines/vibration.md` § 5.5, § 5.12):
+    the call's files read (:func:`read_force_constant_run`), and, for a
+    stage that took the force constants over, its own `vibration` block --
+    which launch handed the run in its facts
+    (`vibration_points._run_facts`), what it plans its optical calls by and
+    writes its result by -- in place of the block of the deck the call was
+    computed with; the force constants, the geometry and the atoms that
+    call's."""
+    run = read_force_constant_run(deck, output)
+    own = (index.get("facts") or {}).get("vibration")
+    return run if own is None else replace(run, record=own)
 
 
 def _relaxation_of(index: dict) -> dict:

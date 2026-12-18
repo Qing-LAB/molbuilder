@@ -17,10 +17,11 @@ from support.real_runs import (RealRun, copy_of, makes_a_real_run, prepped,
 
 #: THE REFINEMENT'S OWN SETTINGS: the switch, *Raman for* above 1280 cm-1 --
 #: of the shared run's two stretches (1250 and 1312 cm-1 at its 150 Ry), the
-#: higher alone, mode 4 -- and a finer optical cutoff than the first stage's
-#: 20 eV.
+#: higher alone, mode 4 -- a finer optical cutoff than the first stage's
+#: 20 eV, and its own Optical resolution, 0.054 eV beside the first stage's
+#: default 0.027 (`engines/vibration.md` § 5.12, item 3).
 REFINE = {"raman_refine": True, "raman_freq_min_cm1": 1280.0,
-          "optical_energy_max": 25.0}
+          "optical_energy_max": 25.0, "optical_broaden": 0.054}
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
@@ -83,6 +84,47 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
     said = refined.said["launch refine"].output
     assert "taken over, planning this stage's calls again" in said, said
 
+
+
+def test_a_refinement_finished_by_hand_states_what_its_own_finish_states(
+        refined):
+    """`engines/vibration.md` § 5.5 (the finish by hand, step 3) and § 5.12
+    (a stage that took the force constants over reads its own `vibration`
+    block wherever it reads the force constants -- the finish too): the
+    analysis run by hand in the refinement's force-constant call's folder,
+    as a person runs it -- ``mb_vibration.pyz finish <deck> <output>``, the
+    job environment's own Python -- states the refinement's stage and its
+    *Raman for*, as the refinement's own finish wrote them.  THE SILENT
+    FAILURE (the Raman audit, 2026-12-18): read with the block of the deck
+    the force constants were computed with -- the first stage's -- the
+    result named stage `freq` and the first stage's Raman picks beside the
+    refinement's own optical calls."""
+    import subprocess
+    from support.real_engine import env_bin
+    from molbuilder.runfiles import ROLE_SPECTRA, VIBRATION_BUNDLE, compose
+    from molbuilder.runs import on_label_at, run_of
+    from molbuilder.sidecars.spectra import parse_spectra_json
+    from molbuilder.siesta.vibration_phases import FC
+
+    def finished_by_hand(copy):
+        fc = run_of(copy.call("refine", FC))
+        bundle = next(copy.attempt("refine").rglob(VIBRATION_BUNDLE))
+        copy.said["finish"] = subprocess.run(
+            [str(env_bin("molbuilder-siesta") / "python"), str(bundle),
+             "finish", fc.deck.name, fc.stdout.name],
+            cwd=fc.folder, capture_output=True, text=True, timeout=300)
+    copy = copy_of(refined, "refined-finished-by-hand", finished_by_hand)
+    said = copy.said["finish"]
+    assert said.returncode == 0, said.stdout + said.stderr
+    fc = run_of(copy.call("refine", FC))
+    by_hand = parse_spectra_json(str(fc.folder / compose(fc.label,
+                                                         ROLE_SPECTRA)))
+    own = parse_spectra_json(on_label_at(copy.attempt("refine"),
+                                         ROLE_SPECTRA))
+    assert by_hand.config["stage"] == own.config["stage"] == "refine", (
+        by_hand.config["stage"], own.config["stage"])
+    assert by_hand.methods_text == own.methods_text, (by_hand.methods_text,
+                                                      own.methods_text)
 
 def test_the_calculation_is_read_across_its_stages_from_the_finest_cutoff(
         refined, tmp_path):
@@ -158,3 +200,42 @@ def test_the_spectra_page_serves_the_table_beside_the_result(
     body = web_client.post("/api/spectra/load", json={
         "path": str(own), "raman": {"laser_nm": 633.0}}).get_json()
     assert body["ok"] and body["results"].get("raman_stages"), body
+
+
+def test_the_page_names_each_stages_width_where_the_stages_differ(
+        refined, web_client, monkeypatch):
+    """`web/spectra.md` § 3.3, *The step and the width, once or stage by
+    stage*: the refinement smoothed by 0.054 eV, the first stage by its
+    0.027 eV -- the load door serves each stage's width by name and no one
+    width for both; the run summary's Raman line says each stage broadened
+    to its own width, and the CSV's strength column names no width, each
+    row's then its own.  Read by the shipped page's own readers in node
+    (`support.spectra_page.readers`) on what the load route serves for the
+    first stage's result at 633 nm, as a page first asks it.  THE SILENT
+    FAILURE (the Raman audit, 2026-12-18): the opened run's 0.027 eV named
+    over the refined mode computed at 0.054 eV -- in the summary, and in the
+    CSV a script reads."""
+    import json
+    from conftest import point_the_one_door_at
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from support.node_esm import run_node
+    from support.spectra_page import readers
+    point_the_one_door_at(refined.tree.parent, monkeypatch.setenv)
+    path = on_label_at(refined.attempt("freq"), ROLE_SPECTRA)
+    body = web_client.post("/api/spectra/load", json={
+        "path": str(path), "raman": {"laser_nm": 633.0}}).get_json()
+    assert body["ok"], body
+    results = body["results"]
+    table = results["raman_stages"]
+    assert table["each"]["broaden_ev"] == pytest.approx(
+        {"freq": 0.027, "refine": 0.054}), table["each"]
+    assert table["alike"]["broaden_ev"] is None, table["alike"]
+    label, csv = run_node([], readers() + f"""
+        const r = {json.dumps(results)};
+        console.log(JSON.stringify([_ramanRouteLabel(r),
+                                    _ramanCsvWords(r.raman, true, r)]));
+    """)
+    assert "; at 633 nm, each stage broadened to its own width" in label, \
+        label
+    assert csv.endswith("_633nm"), csv

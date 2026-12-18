@@ -1034,7 +1034,30 @@ came from, a stage listed apart and why (its force constants not the first
 stage's shown run's), a molecule's gap, each stage's cuts, and a stage not
 shown yet, in the sweep's words (its state said once). The page draws the server's words and numbers — its sentences as
 the server's (`dom.codeWords`) — and computes nothing. The CSV carries
-`raman_from_stage`, `raman_from_cutoff_ev` and `raman_cut_move`.
+`raman_from_stage`, `raman_from_cutoff_ev`, `raman_from_broaden_ev` and
+`raman_cut_move`.
+
+**The step and the width, once or stage by stage.** A *Refine Raman* stage may
+set its own Raman step and Optical resolution, so the table is served with
+each said once where every merged stage shares it and nothing where they
+differ (`alike`), and each merged stage's by name (`each`) — one comparison,
+the Methods paragraph's (`raman_stages.said_alike`). Where they are shared,
+every place on the page names the one value, as for a single run. Where they
+differ, none names one stage's for all:
+
+| where | shared | different |
+|---|---|---|
+| the run summary's Raman line | *pushed by* the step; *broadened to* the width (*the run's* own beside it) | *each stage pushed by its own step*; *each stage broadened to its own width* |
+| the § note under the table | *smoothed by* the width | *by each stage's own width, below* |
+| the bar's line | *the run's own broadening:* the width | *each stage's own broadening, below* |
+| the CSV's Raman column names | the width in the name (`…_633nm_0.027eV`) | no width in the name; each row's in `raman_from_broaden_ev` |
+| the spectrum chart's Export (`chosen`) | `broaden_ev` the one width | `broaden_ev` each stage's, by name |
+
+On the test suite's CO₂ with a refinement smoothed by 0.054 eV beside the first
+stage's 0.027 eV (`tests/test_refine_raman_e2e.py`), the strength column's name
+ends at the laser, `…_633nm`, and its rows read `freq`, 20.0, 0.027 or
+`refine`, 25.0, 0.054 in `raman_from_stage`, `raman_from_cutoff_ev` and
+`raman_from_broaden_ev`.
 
 ## 4. Clicking a mode — the 3D animation
 

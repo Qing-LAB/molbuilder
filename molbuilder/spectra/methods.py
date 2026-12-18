@@ -284,8 +284,9 @@ def _each_stage(judged: Optional[Mapping[str, Any]], words) -> Optional[str]:
     *Refine Raman* stage may set its own Raman step and Optical resolution
     (`engines/vibration.md` § 5.12, item 3).  ``None`` where one wording
     holds for every stage, or no table is shown."""
-    said = [(s["stage"], words(s)) for s in (judged or {}).get("stages") or ()
-            if s.get("merged") and s.get("broaden_ev") is not None]
+    from .raman_stages import merged_with_view
+    said = [(s["stage"], words(s))
+            for s in merged_with_view((judged or {}).get("stages") or ())]
     if len({w for _n, w in said}) < 2:
         return None
     return "; ".join(f"{n}: {w}" for n, w in said)

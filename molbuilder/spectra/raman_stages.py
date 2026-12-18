@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 from .raman import CutEstimate, RamanView
 
@@ -122,6 +122,32 @@ class ModeAcrossStages:
                 "others": [dict(o) for o in self.others]}
 
 
+#: WHAT EACH MERGED STAGE MAY SET OF ITS OWN THAT A PAGE NAMES -- the step its
+#: modes were pushed by and the width its spectra were broadened to (a
+#: *Refine Raman* stage may set its own Raman step and Optical resolution,
+#: `engines/vibration.md` § 5.12, item 3): each said once where every merged
+#: stage shares it, stage by stage where they differ (:func:`said_alike`).
+STAGE_OWN_KEYS = ("step_words", "broaden_ev", "broaden_words",
+                  "run_broaden_words")
+
+
+def merged_with_view(stages: Iterable[Mapping[str, Any]]
+                     ) -> List[Mapping[str, Any]]:
+    """THE STAGES THE COLUMN IS READ FROM, as the table's wire states them:
+    each merged stage a view was read for -- the one list the write-up's
+    sentence (`methods.raman_view_sentence`) and :func:`said_alike` ask."""
+    return [s for s in stages
+            if s.get("merged") and s.get("broaden_ev") is not None]
+
+
+def said_alike(stages: Iterable[Mapping[str, Any]], key: str) -> Any:
+    """``key`` -- one of :data:`STAGE_OWN_KEYS` -- as every merged stage
+    with a view says it, where they all say it alike; ``None`` where they
+    differ, or none has a view: then each stage's is said apart."""
+    said = {s[key] for s in merged_with_view(stages)}
+    return said.pop() if len(said) == 1 else None
+
+
 @dataclass(frozen=True)
 class RamanStages:
     """What :func:`raman_stages` answers."""
@@ -148,8 +174,17 @@ class RamanStages:
 
     def to_wire(self) -> Dict[str, Any]:
         from .displacement_sweep import row_words
+        stages = [s.to_wire() for s in self.stages]
         return {"laser_nm": self.laser_nm, "first": self.first,
-                "stages": [s.to_wire() for s in self.stages],
+                "stages": stages,
+                # THE STEP AND THE WIDTH ONCE, where the merged stages share
+                # them (``None`` where they differ); and each merged stage's,
+                # by its name -- what a page names in one place, or stage by
+                # stage (`web/spectra.md` § 3.3).
+                "alike": {k: said_alike(stages, k) for k in STAGE_OWN_KEYS},
+                "each": {k: {s["stage"]: s[k]
+                             for s in merged_with_view(stages)}
+                         for k in STAGE_OWN_KEYS},
                 "modes": [m.to_wire() for m in self.modes],
                 "cut": dict(self.cut),
                 "band": None if self.band is None else dict(self.band),

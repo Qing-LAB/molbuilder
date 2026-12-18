@@ -412,3 +412,25 @@ def test_a_stage_in_the_table_across_the_stages_is_cut_lower_by_its_columns_verd
     got = cut_estimate(result, optical, view, active=column)
     assert {k for k, v in got.moves.items() if v is not None} == {3}, \
         got.moves
+
+
+def test_a_deck_whose_vibration_block_lacks_its_raman_is_refused_by_name(
+        isolated_projects_root):
+    """`engines/vibration.md` § 5.11, part 4: the force constants' reader,
+    which the record step and the finish both read through, refuses a
+    `vibration` block with no `raman` -- what the optical calls are planned
+    by -- naming the deck and the key, and *prepare the stage again*; never
+    a bare ``KeyError`` from deep inside the planning.  The carried CO2's
+    force-constant deck, its block's ``raman`` key renamed; the refusal
+    comes before any output is read."""
+    from molbuilder.spectra.siesta_vibration import (FinishError,
+                                                     read_force_constant_run)
+    from support.real_runs import carried
+    fc = carried(isolated_projects_root, "CO2") / "01_freq" / "run-0" / "fc"
+    deck = fc / "CO2_01_freq.fdf"
+    deck.write_text(deck.read_text().replace('#   "raman":',
+                                              '#   "raman_was":', 1))
+    with pytest.raises(FinishError) as refused:
+        read_force_constant_run(deck, fc / "CO2_01_freq.out")
+    assert str(refused.value) == ("CO2_01_freq.fdf's vibration block states "
+                                  "no raman: prepare the stage again")

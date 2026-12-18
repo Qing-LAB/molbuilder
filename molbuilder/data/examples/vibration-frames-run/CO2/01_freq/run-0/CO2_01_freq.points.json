@@ -1,6 +1,6 @@
 {
   "schema": "molbuilder/run-points@1",
-  "written_by": "2.110.0",
+  "written_by": "2.111.4",
   "stage": "freq",
   "unit": "call",
   "finished": "done",
@@ -43,8 +43,8 @@
       "verdict_counts": false,
       "planned_by": null,
       "taken_from": null,
-      "started": "2026-12-16T04:41:11Z",
-      "ended": "2026-12-16T04:41:32Z",
+      "started": "2026-12-18T17:22:26Z",
+      "ended": "2026-12-18T17:22:53Z",
       "exit": 0,
       "verdict": {
         "of": "geometry",
@@ -59,7 +59,7 @@
         "side": null,
         "frequency_cm1": null,
         "dq_amu12_ang": null,
-        "deck_sha256": "bca085138fcc4fb47befc4c44b41bdd7af051454d3d72370d9de6a64db27d183",
+        "deck_sha256": "57add3dfeb03fc86884cc5b72cb4b58466f9e8fe5dc354e6767a7d4c5589f3f7",
         "coordinates_sha256": "ca6c1a715676a5c63a0b8b83fa898110d4b1895a7bf9570d3ee674a32876d2a5",
         "coordinates_from": "the structure, as prep wrote it",
         "seed": null,
@@ -98,8 +98,8 @@
       "verdict_counts": true,
       "planned_by": null,
       "taken_from": null,
-      "started": "2026-12-16T04:41:38Z",
-      "ended": "2026-12-16T04:42:20Z",
+      "started": "2026-12-18T17:23:00Z",
+      "ended": "2026-12-18T17:23:57Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -114,7 +114,7 @@
         "side": null,
         "frequency_cm1": null,
         "dq_amu12_ang": null,
-        "deck_sha256": "f60b180e55aa145bd1fbb3a85464050ffc2b368c39c82d48c6bbc5d08d73e697",
+        "deck_sha256": "73a9e32ee4b68103e419b70ce6f3ceb3226f5bd83e40d6f8775b5f7bf37303bb",
         "coordinates_sha256": "8b130eaa8cb944243e8469da79abf40b3a1b3540ff4ae813c24e1d78bb8800fd",
         "coordinates_from": "relax/CO2_01_freq.out, its last geometry step",
         "seed": "CO2.DM",
@@ -139,8 +139,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:42:26Z",
-      "ended": "2026-12-16T04:42:33Z",
+      "started": "2026-12-18T17:24:05Z",
+      "ended": "2026-12-18T17:24:14Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -157,8 +157,8 @@
         "dq_amu12_ang": null,
         "coordinates_sha256": "8b130eaa8cb944243e8469da79abf40b3a1b3540ff4ae813c24e1d78bb8800fd",
         "coordinates_from": "the force-constant run's reference geometry",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -180,8 +180,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:42:39Z",
-      "ended": "2026-12-16T04:42:48Z",
+      "started": "2026-12-18T17:24:22Z",
+      "ended": "2026-12-18T17:24:32Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -198,8 +198,8 @@
         "dq_amu12_ang": 0.11392666300979454,
         "coordinates_sha256": "28a21a8979581d0bb52c099307aa2c608992fe4ef399eca1c7ef181e059d6da4",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 1",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -221,8 +221,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:42:54Z",
-      "ended": "2026-12-16T04:43:03Z",
+      "started": "2026-12-18T17:24:39Z",
+      "ended": "2026-12-18T17:24:50Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -239,8 +239,8 @@
         "dq_amu12_ang": 0.11392666300979454,
         "coordinates_sha256": "fa1d36c7bd3ac9c341faf360d92c0e53d75d422ecae341cc4dcaab8bb7e3a06c",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 1",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -262,8 +262,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:43:09Z",
-      "ended": "2026-12-16T04:43:17Z",
+      "started": "2026-12-18T17:24:57Z",
+      "ended": "2026-12-18T17:25:08Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -280,8 +280,8 @@
         "dq_amu12_ang": 0.11392666226088335,
         "coordinates_sha256": "14f49cfc3865aed5b44dd0ddd4e8228e42057293ea702655488409e23ffd7aae",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 2",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -303,8 +303,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:43:23Z",
-      "ended": "2026-12-16T04:43:31Z",
+      "started": "2026-12-18T17:25:15Z",
+      "ended": "2026-12-18T17:25:26Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -321,8 +321,8 @@
         "dq_amu12_ang": 0.11392666226088335,
         "coordinates_sha256": "94d4b9633cf24cb9941cf653180c804b5b67e3f679bfcfd36ea53260c05fc4a9",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 2",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -344,8 +344,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:43:37Z",
-      "ended": "2026-12-16T04:43:46Z",
+      "started": "2026-12-18T17:25:33Z",
+      "ended": "2026-12-18T17:25:43Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -362,8 +362,8 @@
         "dq_amu12_ang": 0.05819030887388796,
         "coordinates_sha256": "113be7bf25952ed58f545538543c0cab6a2b7c9d6642ca70f092bfb8350f12d8",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 3",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -385,8 +385,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:43:53Z",
-      "ended": "2026-12-16T04:44:01Z",
+      "started": "2026-12-18T17:25:51Z",
+      "ended": "2026-12-18T17:26:02Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -403,8 +403,8 @@
         "dq_amu12_ang": 0.05819030887388796,
         "coordinates_sha256": "2d69d9d4fbebd7f139449006059b2548f886852932dba82feeda5f264ea0f8cf",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 3",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -426,8 +426,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:44:07Z",
-      "ended": "2026-12-16T04:44:16Z",
+      "started": "2026-12-18T17:26:09Z",
+      "ended": "2026-12-18T17:26:20Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -444,8 +444,8 @@
         "dq_amu12_ang": 0.056821395268948166,
         "coordinates_sha256": "adb9fb37c0ab174e73437e9aba94557db218431efeea1b913ac5d29672c3c0db",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 4",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -467,8 +467,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-16T04:44:22Z",
-      "ended": "2026-12-16T04:44:31Z",
+      "started": "2026-12-18T17:26:28Z",
+      "ended": "2026-12-18T17:26:39Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -485,16 +485,16 @@
         "dq_amu12_ang": 0.056821395268948166,
         "coordinates_sha256": "057611967b3955e0403c5d157d9c2fcbc62ca78727c0a4e97d6e0d99daa325ea",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 4",
-        "planned": "2026-12-16T04:42:21Z",
-        "deck_sha256": "e1b57526609297870043234a76ba47680e5984948172983ef626ad44c6325d3b",
+        "planned": "2026-12-18T17:23:59Z",
+        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
     }
   ],
   "finish": {
-    "started": "2026-12-16T04:44:33Z",
-    "ended": "2026-12-16T04:44:35Z",
+    "started": "2026-12-18T17:26:42Z",
+    "ended": "2026-12-18T17:26:44Z",
     "exit": 0
   }
 }

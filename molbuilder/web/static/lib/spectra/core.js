@@ -1493,9 +1493,12 @@
         if (f !== "complete") return "Computing vibrational frequencies (Hessian)";
         // A PHASE STILL TO FINISH, by its own record (`_running`): `not
         // requested` is terminal (vibration.md § 4.9).
+        // SIESTA's route in the load door's words (`raman_route_words`),
+        // recorded once its calls were planned; PySCF records its route
+        // only at its end.
         if (_running(r))
             return _ramanOptical(results)
-                ? "Computing Raman (SIESTA's optical calls at \u00b1\u03b4Q)"
+                ? "Computing Raman (" + results.raman_route_words + ")"
                 : "Computing Raman activities (polarizability derivatives)";
         if (_running(results.phase_ir))
             return "Computing infrared intensities (dipole derivatives)";
@@ -1636,14 +1639,14 @@
         if (!view || !Array.isArray(view.modes)) return null;
         return view.modes.find(x => x.index_1based === m.index_1based) || null;
     }
-    function _irOf(m, r) {
-        r = r || state.results;
+    function _irOf(m) {
+        const r = state.results;
         const v = _irModeOf(m, r);
         if (v) return v.intensity_km_mol;
         return (r && r.infrared) ? null : m.ir_intensity_km_mol;
     }
-    function _chargeMovedOf(m, r) {
-        const v = _irModeOf(m, r || state.results);
+    function _chargeMovedOf(m) {
+        const v = _irModeOf(m, state.results);
         return v ? v.charge_moved_e_per_amu12_ang : null;
     }
     /* A MODE'S INFRARED MARK, as the load door serves it with the mode
@@ -1706,6 +1709,15 @@
     function _ramanColumn(r) {
         return (r && (r.raman_stages || r.raman)) || null;
     }
+    /* THE COLUMN'S STEP OR WIDTH, ONE READ (web/spectra.md § 3.3): ``key``
+     * -- `step_words`, `broaden_ev`, `broaden_words`, `run_broaden_words` --
+     * as the table across the stages serves it where it is shown (`alike`):
+     * one value where its stages share it, null where they differ, each
+     * stage's then said by name; else the opened run's view's. */
+    function _ramanAlike(r, key) {
+        if (r && r.raman_stages) return r.raman_stages.alike[key];
+        return r && r.raman ? r.raman[key] : null;
+    }
     /* A MODE'S RAMAN, ONE ACCESSOR (web/spectra.md § 3.3): the strength at
      * the laser the load door derived from a SIESTA result's optical calls,
      * where it answered one; otherwise the activity the file states
@@ -1745,14 +1757,14 @@
                  }),
                  why: cuts && cuts.why ? cuts.why : "" };
     }
-    function _ramanOf(m, r) {
-        r = r || state.results;
+    function _ramanOf(m) {
+        const r = state.results;
         const v = _ramanModeOf(m, r);
         if (v) return v.strength_laser_a4_amu;
         return (r && r.raman) ? null : m.raman_activity_a4_amu;
     }
-    function _ramanStaticOf(m, r) {
-        const v = _ramanModeOf(m, r || state.results);
+    function _ramanStaticOf(m) {
+        const v = _ramanModeOf(m, state.results);
         return v ? v.strength_static_a4_amu : null;
     }
     /* A MODE'S RAMAN MARK, as the load door serves it with the mode
@@ -1790,23 +1802,24 @@
      * still pending or failed -- with its reason, or null where the view
      * gave a number or holds no such mode (engines/vibration.md § 5.11,
      * part 10). */
-    function _ramanStateOf(m, r) {
-        const v = _ramanModeOf(m, r || state.results);
+    function _ramanStateOf(m) {
+        const v = _ramanModeOf(m, state.results);
         return v && v.state !== "finished" ? v : null;
     }
     /* WHAT A RAMAN VIEW IS, in words (web/spectra.md § 3.3): the light's
-     * direction, the laser, the width; the static number names no laser,
-     * it does not depend on one. */
-    function _ramanViewWords(view, laser = true) {
+     * direction, the laser, the width. */
+    function _ramanViewWords(view) {
         return "light along " + view.direction_words
-             + (laser ? ", " + view.laser_nm + " nm" : "")
-             + ", " + view.broaden_words + " eV";
+             + ", " + view.laser_nm + " nm, " + view.broaden_words + " eV";
     }
-    /* The same, in a CSV column's name. */
-    function _ramanCsvWords(view, laser = true) {
+    /* The same, in a CSV column's name -- the width where every stage the
+     * column is read from shares it, none where they differ: each row's is
+     * then its own, `raman_from_broaden_ev` (web/spectra.md § 3.3). */
+    function _ramanCsvWords(view, laser = true, r = state.results) {
+        const width = _ramanAlike(r, "broaden_words");
         return ["along", _directionCsv(view)]
             .concat(laser ? [view.laser_nm + "nm"] : [])
-            .concat([view.broaden_words + "eV"]).join("_");
+            .concat(width != null ? [width + "eV"] : []).join("_");
     }
     /* AN INFRARED VIEW IN A CSV COLUMN'S NAME (web/spectra.md § 3.2): how
      * the light meets it, and the partition where it is the charges'. */
@@ -2067,13 +2080,15 @@
         if (waiting.length) parts.push(".");
         return parts;
     }
-    function _ramanStaticNote(view) {
+    function _ramanStaticNote(r) {
         const link = dom.node("a", {
             href: "/documents?doc=science/vibrational-optical-response.md",
             target: "_blank", rel: "noopener" }, "the method");
+        const width = _ramanAlike(r, "broaden_words");
         return [" — the same, in the limit of zero light frequency, so it "
                 + "does not depend on the laser (absorption spectrum smoothed "
-                + "by " + view.broaden_words + " eV). When this "
+                + (width != null ? "by " + width + " eV"
+                   : "by each stage's own width, below") + "). When this "
                 + "limit is meaningful: ", link, "."];
     }
     /* The notes' block shows while one of its notes does. */
@@ -2134,15 +2149,20 @@
             const v = r.raman;
             const judged = _ramanColumn(r);
             // THE STEP, in its one wording as the load door serves it, a
-            // view shown or not (`raman_step_words`).
+            // view shown or not (`raman_step_words`) -- the table's where
+            // its stages share one, each stage's own where they differ.
+            const step = r.raman_stages ? _ramanAlike(r, "step_words")
+                                        : r.raman_step_words;
             const head = r.raman_route_words
-                + (r.raman_step_words ? ", pushed by " + r.raman_step_words
-                   : "");
-            if (v) return head + "; at " + v.laser_nm + " nm, broadened to "
-                + v.broaden_words + " eV (the run's "
-                + v.run_broaden_words + " eV)"
-                + (judged.cut && judged.cut.words
-                   ? "; " + judged.cut.words : "");
+                + (step != null ? ", pushed by " + step
+                   : ", each stage pushed by its own step");
+            const width = _ramanAlike(r, "broaden_words");
+            if (v) return head + "; at " + v.laser_nm + " nm, "
+                + (width != null
+                   ? "broadened to " + width + " eV (the run's "
+                     + _ramanAlike(r, "run_broaden_words") + " eV)"
+                   : "each stage broadened to its own width")
+                + (judged.cut.words ? "; " + judged.cut.words : "");
             if (r.phase_raman !== "complete" && !r.raman_said)
                 return head + " \u2014 " + r.phase_raman;
             return head + " \u2014 " + _ramanWait(r).words;
@@ -2209,7 +2229,7 @@
         _setNote(els.noteRaman, "‡", "Raman strength",
                  view ? _ramanNote(results) : null);
         _setNote(els.noteRamanStatic, "§", "Raman strength, static",
-                 view ? _ramanStaticNote(view) : null);
+                 view ? _ramanStaticNote(results) : null);
         _setNote(els.noteRamanStages, "", "Raman from",
                  stages ? _ramanStagesNote(stages) : null);
         _renderNotes();
@@ -2258,9 +2278,10 @@
         }
         if (optical) {
             const wait = _ramanWait(results);
+            const own = _ramanAlike(results, "run_broaden_words");
             parts.push("Raman: " + (wait ? wait.words
-                : "the run's own broadening: "
-                  + results.raman.run_broaden_words + " eV"));
+                : own != null ? "the run's own broadening: " + own + " eV"
+                : "each stage's own broadening, below"));
             if (wait && wait.kind === "warn") kind = "warn";
         }
         if (results && results.raman_stages_said) {
@@ -2400,9 +2421,6 @@
         if (md && els.methodsText) els.methodsText.textContent = md;
     }
 
-    /* What a change of infrared redraws: the heading and its sentence, the
-     * chart and the table -- the same lines `renderResults` draws them
-     * with. */
     /* THE SPECTRUM'S HEADING, ITS CONTROLS AND THE SENTENCE IN THEIR PLACE
      * (web/spectra.md § 2): a spectrum where a strength was computed, the
      * mode positions where none was, and one sentence saying which case --
@@ -2434,6 +2452,9 @@
         }
     }
 
+    /* WHAT A CHANGE OF THE INFRARED OR THE RAMAN VIEW REDRAWS: the heading
+     * and its sentence, the chart, the table and the summary's two lines --
+     * the same lines `renderResults` draws them with. */
     function _renderStrengths(results) {
         _renderHeading(results);
         if ((results.modes || []).length) renderSpectrumChart(results.modes);
@@ -3180,7 +3201,8 @@
         // ACROSS THE STAGES, where the load door served the table: the
         // stage and cutoff each strength is from, and its move cut lower.
         const stagesHeads = state.results.raman_stages
-            ? ["raman_from_stage", "raman_from_cutoff_ev", "raman_cut_move"]
+            ? ["raman_from_stage", "raman_from_cutoff_ev",
+               "raman_from_broaden_ev", "raman_cut_move"]
             : [];
         const headers = ["index_1based", "frequency_cm1"]
             .concat(ramanHeads).concat(stagesHeads)
@@ -3214,6 +3236,8 @@
                 row.push(s && s.row.stage ? s.row.stage : "",
                          s && s.row.cutoff_ev != null
                              ? String(s.row.cutoff_ev) : "",
+                         s && s.stage && s.stage.broaden_ev != null
+                             ? String(s.stage.broaden_ev) : "",
                          s && s.move != null ? String(s.move) : "");
             }
             if (hasIr) {
@@ -4634,7 +4658,11 @@
         }, r.infrared ? { infrared: { direction: r.infrared.direction_words,
                                       partition: r.infrared.partition } } : {},
            r.raman ? { raman: { laser_nm: r.raman.laser_nm,
-                                broaden_ev: r.raman.broaden_ev,
+                                // ONE WIDTH WHERE THE STAGES SHARE IT, EACH
+                                // STAGE'S BY NAME WHERE THEY DIFFER, as the
+                                // table serves them (web/spectra.md § 3.3).
+                                broaden_ev: _ramanAlike(r, "broaden_ev")
+                                    ?? r.raman_stages.each.broaden_ev,
                                 direction: r.raman.direction_words } } : {});
     }
 
