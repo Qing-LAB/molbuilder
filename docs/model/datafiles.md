@@ -2078,6 +2078,7 @@ entry.
 | `thermo` | the thermochemistry over temperature | `thermo_g`, `thermo_h`, `thermo_ts` |
 | `thermo-parts` | the thermochemistry's parts at one temperature | `thermo_part` |
 | `bench` | a benchmark sweep's trials: the time per SCF iteration, the memory peaks, how busy the CPU and the GPU were | `s_per_iter`, `mem_peak_gb`, `gpu_vram_peak_gb`, `cpu_mean_pct`, `gpu_sm_mean_pct` |
+| `run-load` | a run's load over its time: how busy its CPU and each GPU were, its memory and each GPU's, and the time each SCF iteration took | `load_cpu`, `load_gpu_compute`, `load_gpu_bandwidth`, `load_memory`, `load_gpu_memory`, `load_scf_iteration` · `load_memory_limit`, `load_node_memory` |
 
 | tag | `y` — the group's name | whose | `x` |
 |---|---|---|---|
@@ -2098,11 +2099,14 @@ entry.
 | `thermo_g` · `thermo_h` · `thermo_ts` | `free_energy_above_electronic_kcal_per_mol` · `enthalpy_above_electronic_kcal_per_mol` · `temperature_times_entropy_kcal_per_mol` | the chart's: derived, kcal/mol — G − E_elec (F_vib), H − E_elec (ZPE + U_vib) and T·S (T·S_vib) from the vibration file's grid | `temperature_k`, the vibration file's (9.2) |
 | `thermo_part` | `part_kcal_per_mol` | the chart's: derived, kcal/mol — each part at the grid temperature nearest the headline one: ZPE, U_vib, trans + rot + pV (what is left of H − E_elec), −T·S, G − E_elec (F_vib) | `thermo_part` (labels): the parts' names |
 | `s_per_iter` · `cpu_mean_pct` · `gpu_sm_mean_pct` | `scf_iteration_time_s` · `cpu_busy_percent` · `gpu_busy_percent` | the chart's: derived — each trial's mean seconds per SCF iteration, and its mean CPU and GPU use in %, molbuilder's from the run's SCF timing and its utilisation log | `bench_setting` (labels): the trial's value of the setting the sweep varies |
+| `load_cpu` · `load_gpu_compute` · `load_gpu_bandwidth` · `load_memory` · `load_gpu_memory` | `cpu_percent` · `gpu_compute_percent` · `gpu_memory_bandwidth_percent` · `memory_gb` · `gpu_memory_gb` | the chart's: raw — the run's utilisation samples (`util.csv`), each held until the next; a GPU's curve one per GPU | `monitored_elapsed_s` (s): seconds since the run's monitor wrote its first sample, drawn in hours |
+| `load_scf_iteration` | `scf_iteration_s` | the chart's: derived — each SCF iteration's seconds at the moment it ended, by the rule its mean is taken by | `monitored_elapsed_s` |
 | `mem_peak_gb` · `gpu_vram_peak_gb` | `memory_peak_gb` · `gpu_memory_peak_gb` | the chart's: raw, GB — each trial's memory and GPU memory peaks, *from its utilisation log* | `bench_setting` |
 
 | mark | name | whose |
 |---|---|---|
 | `force_tolerance` | `force_tolerance_ev_per_ang` | the steps file's (9.5, `/runs`) |
+| `load_memory_limit` · `load_node_memory` | `memory_limit_gb` · `node_memory_gb` | the chart's: raw — the job's memory limit, as the monitor states it; the node's memory, for a run here, whose monitor states no limit |
 | `dDmax` · `dHmax` · `dq` · `delta_E` · `gnorm` | `scf_ddmax_tolerance` (1) · `scf_dhmax_tolerance_ev` · `scf_dq_tolerance_e` · `scf_delta_e_tolerance_ev` · `scf_gnorm_tolerance_ev` | the chart's: raw — the tolerance the SCF on screen had to reach, *from the run's stated SCF criteria* |
 
 A curve's legend name says which point, spin, region, lead or channel it

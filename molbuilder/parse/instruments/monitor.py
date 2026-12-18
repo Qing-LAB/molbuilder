@@ -33,7 +33,9 @@ from ._helpers import build_instrument_result
 
 def monitor_metrics(text: str) -> Dict[str, Any]:
     """``{machine, bound, stated_cpu_mean_pct, stated_gpu_sm_mean_pct,
-    mem_basis, mem_peak_kernel_gb, mem_limit_gb, ended_at, ended_why}``.
+    basis_said, mem_basis, mem_peak_kernel_gb, mem_limit_gb, ended_at,
+    ended_why}`` -- the basis from the last ``[UTIL-BASIS]`` line: the
+    monitor states it as its samples start and again as it closes.
     ``ended_at`` is the closing record's time as the log wrote it (ISO 8601
     with its offset), ``ended_why`` its words; both absent for a run whose
     monitor never closed.
@@ -73,6 +75,17 @@ def monitor_metrics(text: str) -> Dict[str, Any]:
     for ln in text.splitlines():
         if _ML.UTIL_BASIS_TAG in ln:
             basis = ln                               # last one wins
+    # THE LINE'S OWN WORDS -- what every percentage is a fraction of, as the
+    # monitor states it (`run-reports.md` § 2.1a): the Run panel's Load
+    # chart says them under its lanes.  The kernel's peak and the limit are
+    # read below as numbers and said in the one spelling of a size, so they
+    # leave the words.
+    if basis:
+        said = basis.split(_ML.UTIL_BASIS_TAG, 1)[1]
+        for pat in (_ML.BASIS_PEAK_READ, _ML.BASIS_LIMIT_READ):
+            said = pat.sub("", said)
+        out["basis_said"] = "; ".join(
+            part.strip() for part in said.split(";") if part.strip())
     for key, pat, cast in (("mem_basis", _ML.BASIS_MEM_READ, str),
                            ("mem_peak_kernel_gb", _ML.BASIS_PEAK_READ, float),
                            ("mem_limit_gb", _ML.BASIS_LIMIT_READ, float)):

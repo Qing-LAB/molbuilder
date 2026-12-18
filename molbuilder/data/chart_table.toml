@@ -83,6 +83,11 @@ words = "a benchmark sweep's trials: the time per SCF iteration, the memory peak
 tags = ["s_per_iter", "mem_peak_gb", "gpu_vram_peak_gb", "cpu_mean_pct", "gpu_sm_mean_pct"]
 marks = []
 
+[charts.run-load]
+words = "a run's load over its time: how busy its CPU and each GPU were, its memory and each GPU's, and the time each SCF iteration took"
+tags = ["load_cpu", "load_gpu_compute", "load_gpu_bandwidth", "load_memory", "load_gpu_memory", "load_scf_iteration"]
+marks = ["load_memory_limit", "load_node_memory"]
+
 # ---- what the curves run along -------------------------------------------------------------
 
 [xs.step_index]
@@ -127,6 +132,11 @@ definition = "ZPE, U_vib, trans + rot + pV (full RRHO), -T*S, and their sum: G -
 units = ""
 long_name = "the trial's setting"
 definition = "the trial's value of the setting the sweep varies, as the chart lists it"
+
+[xs.monitored_elapsed_s]
+units = "s"
+long_name = "the time since the run's monitor started"
+definition = "seconds since the run's monitor wrote its first sample; the chart draws it in hours"
 
 # ---- a step's energy and force, the steps file's ---------------------------------------------
 
@@ -295,3 +305,35 @@ y = { name = "cpu_busy_percent", kind = "derived", units = "%", long_name = "how
 [tags.gpu_sm_mean_pct]
 x = "bench_setting"
 y = { name = "gpu_busy_percent", kind = "derived", units = "%", long_name = "how busy the GPU was", definition = "the trial's mean GPU streaming-multiprocessor use over its run, molbuilder's from its utilisation log (its record's gpu_sm_mean_pct)" }
+
+# ---- a run's load over its time, its utilisation samples and its SCF timing ------------------------
+
+[tags.load_cpu]
+x = "monitored_elapsed_s"
+y = { name = "cpu_percent", kind = "raw", units = "%", long_name = "the CPU use at each sample", definition = "the job's CPU use as a share of the cores it holds, each sample held until the next (the run's util.csv cpu_pct)", source = "the run's utilisation samples" }
+
+[tags.load_gpu_compute]
+x = "monitored_elapsed_s"
+y = { name = "gpu_compute_percent", kind = "raw", units = "%", long_name = "how busy a GPU's compute was", definition = "a GPU's streaming-multiprocessor use, each sample held until the next (the run's util.csv gpu<i>_sm)", source = "the run's utilisation samples" }
+
+[tags.load_gpu_bandwidth]
+x = "monitored_elapsed_s"
+y = { name = "gpu_memory_bandwidth_percent", kind = "raw", units = "%", long_name = "how busy a GPU's memory bandwidth was", definition = "a GPU's memory-controller use, each sample held until the next (the run's util.csv gpu<i>_memutil)", source = "the run's utilisation samples" }
+
+[tags.load_memory]
+x = "monitored_elapsed_s"
+y = { name = "memory_gb", kind = "raw", units = "GB", long_name = "the job's memory", definition = "the memory the job used, each sample held until the next (the run's util.csv mem_gb)", source = "the run's utilisation samples" }
+
+[tags.load_gpu_memory]
+x = "monitored_elapsed_s"
+y = { name = "gpu_memory_gb", kind = "raw", units = "GB", long_name = "a GPU's memory", definition = "the memory used on a GPU, each sample held until the next (the run's util.csv gpu<i>_vram_gb)", source = "the run's utilisation samples" }
+
+[tags.load_scf_iteration]
+x = "monitored_elapsed_s"
+y = { name = "scf_iteration_s", kind = "derived", units = "s", long_name = "the time an SCF iteration took", definition = "each SCF iteration's seconds, at the moment it ended, molbuilder's from the run's SCF timing by the rule its mean is taken by (scf_timing_rows.iteration_seconds)" }
+
+[tags.load_memory_limit]
+mark = { name = "memory_limit_gb", kind = "raw", units = "GB", long_name = "the job's memory limit", definition = "the limit the kernel enforces on the job's memory, as the monitor states it", source = "the run's monitor log" }
+
+[tags.load_node_memory]
+mark = { name = "node_memory_gb", kind = "raw", units = "GB", long_name = "the node's memory", definition = "the node's memory, as the monitor's [MACHINE] line states it, drawn for a run here, which no queue placed and whose monitor states no limit", source = "the run's monitor log" }

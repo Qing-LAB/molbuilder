@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from molbuilder import monitor_log as _ML
 from molbuilder.parse.base import FileParser
@@ -77,6 +77,50 @@ def _time_weighted(series: List[Tuple[float, float]]) -> Optional[float]:
     return total / span
 
 
+def _rows(csv_text: str) -> Tuple[List[str], List[Dict[str, float]]]:
+    """The file's header and its rows, ROW BY ROW, so a value never loses
+    its timestamp: each row ``{header: float}`` holding only the cells that
+    parse -- a blank or non-numeric cell (the ``iso`` column, a GPU's
+    ``[N/A]``) simply ABSENT from that row rather than dropped into a
+    shorter list where it would silently take a later row's place.
+    ``([], [])`` for a file with no row under its header."""
+    lines = [ln for ln in csv_text.splitlines() if ln.strip()]
+    if len(lines) < 2:
+        return [], []
+    header = [h.strip() for h in lines[0].split(",")]
+    rows: List[Dict[str, float]] = []
+    for row in lines[1:]:
+        cells = row.split(",")
+        rec: Dict[str, float] = {}
+        for i, h in enumerate(header):
+            if i < len(cells) and cells[i].strip():
+                try:
+                    v = float(cells[i])
+                except ValueError:
+                    continue
+                if math.isfinite(v):
+                    rec[h] = v
+        if rec:
+            rows.append(rec)
+    return header, rows
+
+
+def util_csv_series(csv_text: str) -> Dict[str, Any]:
+    """THE RUN'S SAMPLES AS ONE SERIES, for the Run panel's Load chart
+    (`web/results.md` § 3a; `model/parse.md` § 5c): ``{wall_clock_s,
+    columns}`` -- each sample's epoch, and each of the file's own columns
+    as the monitor declares them (`monitor_log`'s ``CSV_*``), its epoch and
+    its ISO time aside, as the list of its samples' values in that order, a
+    blank cell ``None``.  A row with no epoch has no place on the time axis
+    and is left out.  The samples are CHANGE-GATED (the module's note): each
+    holds until the next, which is how they are drawn."""
+    header, rows = _rows(csv_text)
+    timed = [r for r in rows if _ML.CSV_EPOCH in r]
+    names = [h for h in header if h not in (_ML.CSV_EPOCH, _ML.CSV_ISO)]
+    return {"wall_clock_s": [r[_ML.CSV_EPOCH] for r in timed],
+            "columns": {h: [r.get(h) for r in timed] for h in names}}
+
+
 def util_csv_metrics(csv_text: str) -> Dict[str, float]:
     """One reader for the monitor's raw samples (``util.csv``): the
     largest sample of the job's memory, the sampled window
@@ -126,28 +170,9 @@ def util_csv_metrics(csv_text: str) -> Dict[str, float]:
     monitor's terminal branch, which is what
     :func:`molbuilder.parse.instruments.monitor.monitor_metrics` reads.
     """
-    lines = [ln for ln in csv_text.splitlines() if ln.strip()]
-    if len(lines) < 2:
+    header, rows = _rows(csv_text)
+    if not rows:
         return {}
-    header = [h.strip() for h in lines[0].split(",")]
-    # ROW BY ROW, so a value never loses its timestamp.  Each row becomes
-    # {header: float} holding only the cells that parse; a blank or
-    # non-numeric cell is simply ABSENT from that row rather than dropped
-    # into a shorter list where it would silently take a later row's place.
-    rows: List[Dict[str, float]] = []
-    for row in lines[1:]:
-        cells = row.split(",")
-        rec: Dict[str, float] = {}
-        for i, h in enumerate(header):
-            if i < len(cells) and cells[i].strip():
-                try:
-                    v = float(cells[i])
-                except ValueError:
-                    continue
-                if math.isfinite(v):
-                    rec[h] = v
-        if rec:
-            rows.append(rec)
 
     def _values(h: str) -> List[float]:
         return [r[h] for r in rows if h in r]

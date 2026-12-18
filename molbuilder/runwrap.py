@@ -58,7 +58,8 @@ from .runtime_info import (JOB_STARTED_VAR, NODE_CORES_VAR, THREAD_SOURCES,
 # job: the wrapper renders them, every reader reads with them.
 from .wrapper_log import (BINARY_LABEL, CONDA_ENV_LABEL, CWD_LABEL,
                           HOSTNAME_LABEL, LOG_CLOCK, LOG_LINE, NODE_LINE,
-                          PYTHON_LABEL, RANKS_OMP_LINE,
+                          JOB_LINE, JOB_NO_LIMIT_LINE, PYTHON_LABEL,
+                          RANKS_OMP_LINE,
                           USER_LABEL, VERSION_LABEL, WALL_LINE,
                           WRAPPER_LOG_START)
 
@@ -2986,6 +2987,14 @@ def render_run_wrapper(script_path: Path, *,
            f'_log INFO "scf timing  : per-iteration stamps -> '
            f'$_scf_timing_log"\n' if stamp is not None else "")
         + ("_mb_wall_args=()\n" if prog is not None else "")
+        # THE JOB'S START AND ITS TIME LIMIT, once, for every engine
+        # (`run-reports.md` § 2.1b): the run record reads them, so the
+        # Results tab says when the job started and the time it has left.
+        + (f'if [ -n "${{{WALL_VAR}:-}}" ]; then\n'
+           f'    _log INFO "{JOB_LINE.format(epoch="${" + JOB_STARTED_VAR + "}", seconds="${" + WALL_VAR + "}")}"\n'
+           f"else\n"
+           f'    _log INFO "{JOB_NO_LIMIT_LINE.format(epoch="${" + JOB_STARTED_VAR + "}")}"\n'
+           f"fi\n")
         + (f'if [ -n "${{{WALL_VAR}:-}}" ] && [ -n "${{{JOB_STARTED_VAR}:-}}" ]; then\n'
            f"    _mb_wall_left=$(( {WALL_VAR} - ( $(date +%s) - {JOB_STARTED_VAR} ) ))\n"
            f'    [ "$_mb_wall_left" -lt 1 ] && _mb_wall_left=1\n'

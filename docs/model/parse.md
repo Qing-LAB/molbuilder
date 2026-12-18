@@ -247,6 +247,7 @@ home:
 | derivation | the one place it happens |
 |---|---|
 | `elapsed_s` from a frame's epoch series | `parse/engines/_helpers.py::trajectory_payload` |
+| `monitored_elapsed_s` of each sample and each SCF iteration, on the monitor's clock | `runs.load_of` (the Load chart's, `web/results.md` § 3a); the window's length, `util_csv_metrics` |
 
 No other layer computes either field.
 
@@ -1495,13 +1496,13 @@ sidecar what molbuilder serialised — not the shape of the payload.
 |---|---|---|
 | `*.scf-timing.log` | `scf-timing` · `scf_timing_rows.scf_timing_metrics` | `s_per_iter`, `iters_measured`, `rows` — the last phase's; with both phases, also `s_per_iter_<phase>`, `iters_measured_<phase>`, `rows_<phase>` |
 | `*.molwatch.log` — a PySCF run's stamped `scf_history` rows | `scf_timing_rows.progress_log_timing_metrics` | the same figures, in the run's one phase, `scf` |
-| `*.monitor.log` | `monitor-log` · `monitor_metrics` | `machine` {`node`, `cores`, `mem_gb`, `gpu`} from `[MACHINE]` (`scheduler.md` R12); `bound` (`gpu` / `host` / `mixed`), `stated_cpu_mean_pct` and `stated_gpu_sm_mean_pct` from `[UTIL-SUMMARY]`; `mem_basis`, `mem_peak_kernel_gb`, `mem_limit_gb` from `[UTIL-BASIS]`; `ended_at`, `ended_why` from the monitor's closing record — absent for a monitor that never closed |
+| `*.monitor.log` | `monitor-log` · `monitor_metrics` | `machine` {`node`, `cores`, `mem_gb`, `gpu`} from `[MACHINE]` (`scheduler.md` R12); `bound` (`gpu` / `host` / `mixed`), `stated_cpu_mean_pct` and `stated_gpu_sm_mean_pct` from `[UTIL-SUMMARY]`; `basis_said` (the line's own words: what every percentage is a fraction of), `mem_basis`, `mem_peak_kernel_gb`, `mem_limit_gb` from the last `[UTIL-BASIS]` — the monitor states it as its samples start, and again as it closes with the kernel's peak; `ended_at`, `ended_why` from the monitor's closing record — absent for a monitor that never closed |
 | `*.util.csv` | `util-csv` · `util_csv_metrics` | the samples' `mem_peak_sampled_gb` (the largest sample of the job's memory), `monitored_elapsed_s`, `cpu_mean_pct`, `gpu_sm_mean_pct`, `gpu_vram_peak_gb` |
 | `reports/<user>.jsonl` | `reports-log` · `read_reports` | reports (newest first), total, skipped — the reports a run's monitor sent, as the listener received them; a line that is no object, or whose `sent_at` is no number of seconds, is skipped and counted |
 
 **Seconds per iteration: one rule, each engine's stamped rows**
-(`scf_timing_rows.timing_figures`; `timing_of(path)` picks the row reader by
-the file's role, and the run record, the trajectory viewer, the benchmark and
+(`scf_timing_rows.timing_figures`; `timing_of(path)` asks the reader the
+file's role names for `timing`, and the run record, the trajectory viewer, the benchmark and
 the monitor all ask it). A row is `(epoch, phase, begins an SCF)`: from the tee
 for the SIESTA family, from a PySCF progress log's `scf_history` blocks — one
 block per SCF, its first row the one that begins it. **They are timed within one
@@ -1519,6 +1520,23 @@ SIESTA-family `.out`) is timed by that tee alone, none before its first row,
 since its progress log is prep's seed; any other run by the progress log its
 deck stamps (a PySCF run's) — asked by the run record, the monitor, the
 Results load and the benchmark summary alike.
+**Each iteration, by the same rule** (`scf_timing_rows.iteration_seconds`):
+the seconds each iteration took, at the epoch it ended, in its phase — the
+deltas the mean is taken over, before the warm-up drop, which is the mean's.
+Each row reader answers its rows to the file catalogue's `timing_rows`
+question as well as its figures to `timing`, so the rows are read once, by
+the reader that reads them for the mean; `iterations_of(path)` asks them by
+the file's role. The Run panel's Load chart draws them (`web/results.md`
+§ 3a).
+
+**A run's samples, as one series** (`util_csv.util_csv_series`): each
+sample's epoch (`wall_clock_s`), and each of the `util.csv`'s columns as the
+monitor declares them (`monitor_log`'s `CSV_*`) as the list of its samples'
+values, a blank cell `null` — the run's samples whole, for the Load chart; its
+means stay `util_csv_metrics`'. The run door's `load_of` puts them on the
+monitor's clock once, `monitored_elapsed_s` (P-T1: the monitor's window, from
+its first sample), the iterations with them, and names each curve by its row of
+the chart table.
 
 **The monitor sharpens the CSV — § 5a, not a second reader.** Utilisation is
 *"the monitor's own means where it stated them, the samples where it did
@@ -1570,9 +1588,11 @@ window from its own input:
 | `wall_clock_s` | an absolute instant | the molwatch emitter's epoch | `MolwatchLogFileParser` | the Finished badge's timestamp |
 | `elapsed_s` | since the **run** began | the frame epoch series, `t[i] − t[0]` | `parse/engines/_helpers.py::trajectory_payload` — the one home P-T3 allows | the badge's *total* while a run is going, and a file of no run's (`web/trajectory.md` § 4); `molbuilder watch parse` / `watch tail` |
 | `engine_elapsed_s` | the **engine**, launch to exit | the wrapper's `benchmark: <program> wall <s>s` line | `wrapper_log.read_wrapper_log` | the run record (§ 5d.2): the Run panel's wall, and the badge's *total* once a run has ended (`runstatus.run_answer`) |
-| `monitored_elapsed_s` | since the **monitor** started | `util.csv` rows, `epochs[-1] − epochs[0]` | `util_csv_metrics` | the bench table's `monitored` column |
+| `monitored_elapsed_s` | since the **monitor** started | `util.csv` rows, `epochs[-1] − epochs[0]` — the window's length; each sample's and each SCF iteration's, `t − epochs[0]` | `util_csv_metrics`; each sample's and iteration's, `runs.load_of` | the bench table's `monitored` column; the Results tab's Load chart (`web/results.md` § 3a) |
 | `JobStatus.elapsed_s` | since the run began, **so far** | the live process clock, `now − start` — for a point of a run of points, since the run's first computed call (`monitor._run_clock`) | `monitor.py::run_monitor` | the notification card, `[MONITOR]` log lines |
 | `call_elapsed_s` | since this call or point began | the live process clock | `monitor.py` | the report card's *this call* / *this point* |
+| `job_started_wall_clock_s` | the instant the run's **job** started | the session log's `job: started at <epoch>` line — `MB_JOB_STARTED`, the job header's, or a run here's own, its run script's | `wrapper_log.read_wrapper_log` | the run record (§ 5d.2): the Run panel's *started 2h ago*, and the time left counted from it |
+| `job_limit_elapsed_s` | the job's time limit, counted from the **job's** start | the same line's `time limit <s>s` — the wall the launch told the job (`MB_WALL_S`, `running-a-job.md` § 3.6): a queued job's, the one its launch record holds; a run here's, its card's; a run told no wall states *no time limit* and has none | `wrapper_log.read_wrapper_log` | the run record: the Run panel's *of its 4h time limit* |
 | `run_start_local` · `run_end_local` | the run's two ends, as the node's local time of day | the `.out`'s `>> Start of run` / `>> End of run` | `siesta_grammar.read_launch_line` | the run record (§ 5d.2) |
 | `loop_elapsed_s` | one spin pass of TBtrans's k-point × energy **loop** — not the engine's wall: its set-up before the loop is outside it | the `.out`'s `tbt: Completed in S s`, one per pass | the reading pass, `now()["loop"]["passes"][i]["loop_elapsed_s"]` (§ 5d.5) | the progress words (`tbtrans.loop_words`); summed over a point's passes, the transport record's point `loop_elapsed_s` and the rung's `measured.loop_elapsed_s` — the rung row's time a finished point's loop took (`engines/transport.md` § 2a.12) |
 
@@ -1647,9 +1667,12 @@ folder's decks state. *(input molbuilder does not take — the user, 2026-10-03)
 | **setup** | every parameter the engine read: the default, what the run asked for, what the engine used | the Run panel; the electronic-state read-back once it is built (`science/chemistry-correctness.md` ES10 — after the finish line, `plans/plan.md` *Decided* 2) |
 | **deck** | which file ran, its hash, whether it is still the stage's deck, what it was gathered from | the Run panel; the transport record |
 | **verdict** | how it ended, whether each phase converged, what was asked and not used | the Run panel; the transport record |
+| **load** | the run's samples file and how many samples it holds | the Run panel's Load section, which asks its curves of their own route by that file (`runs.load_of`, `web/results.md` § 3a) |
 
-The SCF iterations are not in the record: their one reader, the SCF plots,
-reads the trajectory the viewer loads (`web/trajectory.md`).
+The SCF iterations are not in the record: the SCF plots read them from the
+trajectory the viewer loads (`web/trajectory.md`), and the Load chart each
+iteration's seconds from the run's timing file (§ 5c, *Each iteration, by the
+same rule*).
 
 ### 5d.1a The shape
 
@@ -1681,10 +1704,11 @@ record
 │   │                    continued_from · continued_from_none · taken_over_from ·
 │   │                    started_from · sequence · ranks_asked ·
 │   │                    threads · ranks · threads_engine
-│   ├── time             run_start_local · run_end_local · engine_elapsed_s · s_per_iter ·
+│   ├── time             job_started_wall_clock_s · job_limit_elapsed_s ·
+│   │                    run_start_local · run_end_local · engine_elapsed_s · s_per_iter ·
 │   │                    iters_measured · s_per_iter_<phase> · iters_measured_<phase> · rows_<phase> ·
 │   │                    progress · estimated_at
-│   ├── memory           mem_peak_gb · mem_peak_gb_words · mem_peak_from · util_basis ·
+│   ├── memory           mem_peak_gb · mem_peak_gb_words · mem_peak_from · util_basis · basis_said ·
 │   │                    cpu_mean_pct · gpu_sm_mean_pct · mem_basis · mem_limit_gb ·
 │   │                    mem_limit_gb_words
 │   └── exit             code · at · note (what the wrapper added: a failed finish, a finish that cannot load) — or, for a marker line that does not read, said (the line as it lies)
@@ -1693,6 +1717,7 @@ record
 │   ├── engine_only      [{key, value | readings, in_deck}]
 │   └── pseudopotentials [{species, file, uuid, sha256, xc_family, xc_authors, relativistic, generator}]
 ├── deck                 path · sha256 · current · gathered_from
+├── load                 samples_file · samples
 └── verdict              state · detail · ended · converged{phase} · phase_words{phase} · max_force_free_ev_ang ·
                          max_force_held_ev_ang · stress_voigt_kbar ·
                          stress_in_plane_kbar[[xx, …], [yy, …], [xy, …]] · forces_not_computed ·
@@ -1734,8 +1759,8 @@ nothing here (`record.contributors`).
 |---|---|---|---|---|
 | `.out` | `<base>.out`, head and tail; a TBtrans output whole | its row's `record` reader, `parse/engines/siesta_record.out_fields` — its family's grammar's line readers (§ 5d.5); a TBtrans output through the reading pass and its loop's own account (`tbtrans.loop_record`, `tbtrans.loop_words`) | the `.out`'s: SIESTA family | `computation.engine` (program, version, build) · `solver` · `launch.ranks` · `time.run_start_local` · `time.run_end_local` · `time.progress` · `time.estimated_at` — a TBtrans output's account of its loop in words (`tbtrans.loop_words`, § 5d.5), the output read whole through the pass — it is the loop's own account, a line every `TBT.Progress` per cent — and said with the run's state, the `ending` row's door (`RunFiles.status`): over, the loop completed or where it stopped; and, while a pass's estimate stands, when the output last spoke (its modification time: TBtrans writes a progress line and then nothing until the next); `setup.pseudopotentials` |
 | `ending` | every run output | the endings `run_status` scanned (§ 2b) | any | `verdict.state` · `detail` · `ended` · `converged` · `phase_words` · `max_force_free_ev_ang` · `max_force_held_ev_ang` · `stress_voigt_kbar` · `stress_in_plane_kbar` · `forces_not_computed` (§ 5d.6) |
-| `wrapper-log` | `<base>.runwrap.log`, the run's session log | `wrapper_log.read_wrapper_log` | any | `computation.host` · `launch.ranks_asked` · `launch.threads` · `engine.binary` · `time.engine_elapsed_s` |
-| `instruments` | the run's timing file (`scf_timing_rows.timing_file`: `.scf-timing.log`, a PySCF run its `.molwatch.log`'s stamped rows) · `.monitor.log` · `.util.csv` | the instruments, through `instruments.metrics_of` — a file that does not read tells less, a defect in a reader is not caught — and `utilisation` (§ 5c) | any | `computation.time.s_per_iter` · `iters_measured`, and per phase `s_per_iter_<phase>` · `iters_measured_<phase>` · `rows_<phase>` (`periodic`, `negf`) · `memory` · `host.machine` |
+| `wrapper-log` | `<base>.runwrap.log`, the run's session log | `wrapper_log.read_wrapper_log` | any | `computation.host` · `launch.ranks_asked` · `launch.threads` · `engine.binary` · `time.engine_elapsed_s` · `time.job_started_wall_clock_s` · `time.job_limit_elapsed_s` |
+| `instruments` | the run's timing file (`scf_timing_rows.timing_file`: `.scf-timing.log`, a PySCF run its `.molwatch.log`'s stamped rows) · `.monitor.log` · `.util.csv` | the instruments, through `instruments.metrics_of` — a file that does not read tells less, a defect in a reader is not caught — and `utilisation` (§ 5c) | any | `computation.time.s_per_iter` · `iters_measured`, and per phase `s_per_iter_<phase>` · `iters_measured_<phase>` · `rows_<phase>` (`periodic`, `negf`) · `memory` · `host.machine` · `load` (the `util.csv`'s whole path and its count of samples) |
 | `.log` | `<base>.log`, PySCF's own logger | its row's `record` reader, `parse/engines/pyscf.record_fields` — its family's reader, `read_pyscf_sys_info` | the `.log`'s: PySCF | `computation.engine` (program, version, python) · `launch.threads_engine` |
 | `run-json` | `run.json` | `runrecord.launch_record` | any | `computation.launch` (mode, command, job_id, launched_at, placed_on, continued_from — the run it continued from, `execution/job-system.md` § 5.4 — and, for a run that continued from no run, continued_from_none, the one composer's sentence (`runrecord.no_run_said`); for a point, where it came from by the one composer (`runrecord.point_source`), stated only where a record says it — taken_over_from (its run index's `taken_from`), continued_from or started_from (its own `.continued-from`); and sequence, the sequence of groups whose job sent it, `execution/job-system.md` § 6.0) |
 | `concluded` | `<base>.concluded` | the marker `run_status` found through `runrecord.ending`, read by `runrecord.read_concluded` | any | `computation.exit` |
@@ -1774,6 +1799,7 @@ reason:
 | ranks asked · ranks run | the wrapper's `ranks / omp` line is written BEFORE the launch, so it is what was asked; the `.out`'s `* Running on N nodes` is what the engine ran on (serial mode is one) |
 | start · end | the `.out`'s `>> Start of run` / `>> End of run`: the node's local time, with no zone (§ 2a) |
 | engine elapsed | the wrapper's `benchmark:` line — the engine's own wall, launch to exit (§ 5c.1) |
+| job started · time limit | the wrapper's `job:` line — the job's start, its header's or, for a run here, its run script's own (`MB_JOB_STARTED`), and the wall the run script tells its engine (`MB_WALL_S`): a queued job's, the same value its launch record holds (`placed_on.time`, both from what the launch sent), and a run here's from its card — the time limit that bounds the engine's run, which the launch record does not hold for a run here |
 
 A PySCF run writes no SCF-timing log — the tee reads the SIESTA family's rows —
 but its deck stamps each SCF row of its progress log, so its record states

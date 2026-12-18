@@ -196,21 +196,9 @@
                so the tip's remaining job is to name the ONE run under the
                cursor. */
             hovermode: "closest",
-            /* THE TIP IS PART OF THE APP, NOT PLOTLY'S DEFAULT.  Unstyled
-               it renders a pale box with the trace colour behind small
-               type: light blue under white, on a dark card.  Read from the
-               tokens at draw time so it follows the theme instead of
-               freezing one palette (`ui-contract.md` § 2). */
-            hoverlabel: {
-                bgcolor: theme.page,
-                bordercolor: theme.edge,
-                font: {
-                    color: theme.text,
-                    family: theme.font,
-                    size: 14,
-                },
-                align: "left",
-            },
+            /* THE TIP IS PART OF THE APP, NOT PLOTLY'S DEFAULT: the theme's
+               (`plot-theme.js` `hoverLabel`), at this chart's type size. */
+            hoverlabel: root.molbuilder.hoverLabel(theme, 14),
             barmode: "group",
             bargap: 0.35,
             bargroupgap: 0.08,

@@ -297,6 +297,11 @@ def _forces_of(end) -> Dict[str, Any]:
 #: list each, read by its row's reader and declared by its row (§ 5d.1b).
 _HOST_KEYS = ("hostname", "user", "cwd", "conda_env", "python") + NODE_KEYS
 _SESSION_LAUNCH_KEYS = ("ranks_asked", "threads")
+#: The engine's wall, and the job's start and the time limit it was told, as
+#: the session log states them (`wrapper_log.WALL_LINE`, `JOB_LINE`;
+#: `run-reports.md` § 2.1b).
+_SESSION_TIME_KEYS = (ENGINE_WALL.rsplit(".", 1)[1],
+                      "job_started_wall_clock_s", "job_limit_elapsed_s")
 _LAUNCH_KEYS = ("mode", "command", "job_id", "launched_at", "placed_on",
                 "sequence")
 
@@ -316,14 +321,19 @@ def _wrapper(f: RunFiles) -> Dict[str, Any]:
         comp["launch"] = launch
     if "binary" in sec:
         comp["engine"] = {"binary": sec["binary"]}
-    if "engine_elapsed_s" in sec:
-        comp["time"] = {"engine_elapsed_s": sec["engine_elapsed_s"]}
+    time = {k: sec[k] for k in _SESSION_TIME_KEYS if k in sec}
+    if time:
+        comp["time"] = time
     return {"computation": comp} if comp else {}
 
 
 def _instruments(f: RunFiles) -> Dict[str, Any]:
     """What the wrapper measured (§ 5c): seconds per iteration by phase, the
-    utilisation and memory through the one door, the node."""
+    utilisation and memory through the one door, what every percentage is a
+    fraction of in the monitor's words (``basis_said``), the node -- and
+    ``load``, the run's samples file and how many samples it holds, which
+    the Run panel's Load section draws through its own route
+    (`runs.load_of`)."""
     from ..instruments import metrics_of, utilisation
     from ..instruments.utilisation import memory_words
     mon = metrics_of(f.monitor_log)
@@ -338,7 +348,8 @@ def _instruments(f: RunFiles) -> Dict[str, Any]:
                                    "util_basis", "cpu_mean_pct",
                                    "gpu_sm_mean_pct")
               if util.get(k) is not None}
-    memory.update({k: mon[k] for k in ("mem_basis", "mem_limit_gb")
+    memory.update({k: mon[k] for k in ("basis_said", "mem_basis",
+                                       "mem_limit_gb")
                    if k in mon})
     # EACH MEMORY FIGURE IN WORDS beside it, ``<field>_words``
     # (`instruments.utilisation.memory_words`).
@@ -354,7 +365,13 @@ def _instruments(f: RunFiles) -> Dict[str, Any]:
         if node_gb is not None:
             machine["mem_gb_words"] = memory_words(node_gb)
         comp["host"] = {"machine": machine}
-    return {"computation": comp} if comp else {}
+    out: Dict[str, Any] = {"computation": comp} if comp else {}
+    if f.util_csv is not None:
+        from ..instruments.util_csv import util_csv_series
+        series = util_csv_series(read_part(f.util_csv))
+        out["load"] = {"samples_file": str(f.util_csv),
+                       "samples": len(series["wall_clock_s"])}
+    return out
 
 
 def _timing_figures(path: Optional[Path]) -> Dict[str, Any]:
@@ -370,12 +387,20 @@ def _timing_figures(path: Optional[Path]) -> Dict[str, Any]:
             and v is not None}
 
 
+def timing_file_of(run) -> Optional[Path]:
+    """The timing file of ``run``, the run door's `Run`, by the one choice
+    (`scf_timing_rows.timing_file`) -- or ``None``: what its figures
+    (:func:`scf_timing_of`) and its iterations (`runs.load_of`) are read
+    from."""
+    from ..instruments.scf_timing_rows import timing_file, timing_roles
+    return timing_file({r: run.file(r) for r in timing_roles()})
+
+
 def scf_timing_of(run) -> Dict[str, Any]:
     """The SCF-timing figures of ``run``, the run door's `Run`: its timing
-    file, by the one choice (`scf_timing_rows.timing_file`), read as the
-    record reads it.  ``{}`` when the run has none."""
-    from ..instruments.scf_timing_rows import timing_file, timing_roles
-    path = timing_file({r: run.file(r) for r in timing_roles()})
+    file (:func:`timing_file_of`), read as the record reads it.  ``{}``
+    when the run has none."""
+    path = timing_file_of(run)
     return _timing_figures(path) if path is not None else {}
 
 
@@ -524,10 +549,12 @@ _EVERY_RUN: Tuple[Contributor, ...] = (
                 tuple(f"computation.host.{k}" for k in _HOST_KEYS)
                 + tuple(f"computation.launch.{k}"
                         for k in _SESSION_LAUNCH_KEYS)
-                + ("computation.engine.binary", ENGINE_WALL),
+                + ("computation.engine.binary",)
+                + tuple(f"computation.time.{k}" for k in _SESSION_TIME_KEYS),
                 None, _wrapper),
     Contributor("instruments",
-                _TIMING + ("computation.memory", "computation.host.machine"),
+                _TIMING + ("computation.memory", "computation.host.machine",
+                           "load"),
                 None, _instruments),
     Contributor("run-json",
                 tuple(f"computation.launch.{k}" for k in _LAUNCH_KEYS)

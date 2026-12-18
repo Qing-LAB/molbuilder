@@ -83,7 +83,7 @@ section named in the last column.
 | 14a | your own lines before the engine | runs the lines of the run script's zone before the engine, in this shell, so what they set reaches it | [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5 |
 | 15 | point started | *(a point of a run of points)* stamps its start and runs its kind's step before the engine | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 9 |
 | 16 | what the engine will read | where the deck states keywords the engine reads, writes into the log a row for each catalogue item this rung reads that writes a keyword into its deck — carried by the calculation's kind and read by its stage — or, for a point of a run of points that plays one role, by that role: a SIESTA vibration's force-constant call lists the force constants' settings, never the relaxation's (`template.reads`, the one rule: a TBtrans step lists TBtrans's settings, never a relaxation's) — with its default, then the deck as the engine will read it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) | [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 |
-| 17 | the wall | counts what is left of the job's wall and tells the engine on its own channel | § 3.6 |
+| 17 | the wall | logs the job's start and the wall it was told (`job: started at …, time limit …`, read by the run record); counts what is left of it and tells the engine on its own channel | § 3.6 |
 | 18 | the engine | logs the command as it starts it, as you would type it, the time limit's words of step 17 included (`the command:`); runs it as a child, its stdout written to the output — where the file catalogue cuts a file from the output (the timing log's row's `cut_from`: a SIESTA output), its SCF rows stamped and teed into `<stem>.scf-timing.log` too — its exit code captured; logs the engine's wall time (`benchmark:`) | § 2.0a, § 4.1 |
 | 19 | after a failure | says how it ended, the advice for its cause where the output's family keeps some (SIESTA's `propor` hint), and what a launch again will do | § 3.5 |
 | 20 | point ended | *(a point of a run of points)* stamps its end, runs its kind's step after the engine, and — no point left — the run's finish | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10 |
@@ -127,6 +127,7 @@ molbuilder: detected phys_cores=20, n_sockets=2, cores_per_socket=10
   Command        :  <env>/bin/mpirun -np 1  <env>/bin/siesta H2_01_coarse.fdf > H2_01_coarse.out
   Time limit     : 1800s from the job's start; SIESTA stops 600s before it
 [09:58:43-0700] [INFO ] monitor: mb_monitor.pyz started
+[09:58:43-0700] [INFO ] job: started at 1793638721, time limit 1800s
 [09:58:43-0700] [INFO ] time limit: 1798s left of 1800s; SIESTA stops 600s before it
 [09:58:43-0700] [INFO ] the command:  <env>/bin/mpirun -np 1  <env>/bin/siesta -fdf MaxWalltime=1798:s -fdf MaxWalltime.Slack=600:s H2_01_coarse.fdf > H2_01_coarse.out
 [09:59:08-0700] [INFO ] benchmark: SIESTA wall 24.9s, 54 SCF rows in H2_01_coarse.scf-timing.log
@@ -665,6 +666,7 @@ slack.
 | where | the line | when |
 |---|---|---|
 | the run script's banner, in the session log | `Time limit : 14400s from the job's start; SIESTA stops 600s before it` — the label padded, as every banner label is, to the longest the banner prints | every run |
+| the session log | `job: started at 1797515921, time limit 14400s` — the job's start and the wall it was told, which the run record reads (the Results tab's *started 2h ago*, *2h left of its 4h time limit*, [`results.md`](?doc=web/results.md) § 3a) | every run, as the engine starts; *no time limit* for a run told none |
 | the session log | `time limit: 14382s left of 14400s; SIESTA stops 600s before it` | a time limit told, to an engine that stops before it, as the engine starts |
 | SIESTA's output | `OUT_OF_TIME: Time is up.` | SIESTA stopped itself at its wall |
 | the session log | `stopped at its time limit: …` and what a launch again will do (§ 3.5) | that stop |

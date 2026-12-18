@@ -348,6 +348,8 @@
     --traj-force-min-w: 4.5rem;   /* the smallest-force box: a number */
     /* --- Bench summary (lib/inspectors/bench-summary.css) --- */
     --bench-chart-h:    600px;    /* up to three stacked panels, each readable */
+    /* --- Run panel (lib/results/run-panel.css) --- */
+    --run-load-h:       600px;    /* the Load chart: three stacked lanes, each readable */
     /* --- Spectra results (lib/inspectors/spectra.css) --- */
     /* A tab's figure: the spectrum frame's height (spectrumchart/_style.css
      * keeps its own, the same), so the figures stand alike. */

@@ -94,19 +94,31 @@
      * note}``, for the layout's ``shapes`` and ``annotations``.  ``log``:
      * the y-axis is logarithmic, where Plotly places a shape by the value
      * and an annotation by its log10 -- so the label is put on its line,
-     * not at 10^value (`web/trajectory.md` § 3). */
-    function thresholdMark(value, text, colour, log, tag) {
+     * not at 10^value (`web/trajectory.md` § 3).  ``axis``: the y-axis the
+     * line lies on -- a stacked chart's lower panel's (``"y2"``, the Run
+     * panel's Load chart); the first by default. */
+    function thresholdMark(value, text, colour, log, tag, axis) {
         return {
             // ``tag``: what the line is, in the chart table -- the chart's
             // Export reads it (lib/chart-export.js).
             shape: { type: "line", xref: "paper", x0: 0, x1: 1,
-                     yref: "y", y0: value, y1: value, tag: tag,
+                     yref: axis || "y", y0: value, y1: value, tag: tag,
                      line: { color: colour, width: 1.5, dash: "dash" } },
-            note: { xref: "paper", x: 1, xanchor: "right", yref: "y",
+            note: { xref: "paper", x: 1, xanchor: "right", yref: axis || "y",
                     y: log ? Math.log10(value) : value, yanchor: "bottom",
                     text: text, font: { size: 9, color: colour },
                     showarrow: false },
         };
+    }
+
+    /* A HOVER LABEL, PART OF THE APP, NOT PLOTLY'S DEFAULT: unstyled it
+     * renders a pale box -- white under a unified hover -- with small light
+     * type on the dark card.  Its ground, edge and words from the theme
+     * (`ui-contract.md` § 2), ``size`` its type's. */
+    function hoverLabel(theme, size) {
+        const t = theme || plotTheme();
+        return { bgcolor: t.page, bordercolor: t.edge, align: "left",
+                 font: { color: t.text, family: t.font, size: size || 11 } };
     }
 
     root.molbuilder = root.molbuilder || {};
@@ -115,4 +127,5 @@
     root.molbuilder.energyAxis = ENERGY_AXIS;
     root.molbuilder.legendBelow = legendBelow;
     root.molbuilder.thresholdMark = thresholdMark;
+    root.molbuilder.hoverLabel = hoverLabel;
 })(typeof window !== "undefined" ? window : this);

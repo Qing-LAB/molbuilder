@@ -22,8 +22,9 @@
  *       chosen, each read as a button is pressed.  Two for a chart whose
  *       curves Plotly does not hold as data: ``data()`` -- ``{curves,
  *       marks}`` in the route's shape, where the chart draws its data as
- *       shapes (the orbital levels' dashes) or holds it sealed (read through
- *       SpectrumChart's one read-only door), a curve naming the legend entry
+ *       shapes (the orbital levels' dashes), holds it sealed (read through
+ *       SpectrumChart's one read-only door), or draws it in another unit
+ *       than its chart-table x (the Load chart's hours), a curve naming the legend entry
  *       it is drawn under (``legend``) hidden as that entry is -- and
  *       ``picture(fmt)``, the image's data URL, where the drawing is sealed.
  *       Neither given, both are read from ``el``, the chart.

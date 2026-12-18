@@ -203,8 +203,9 @@ def test_the_run_panel_says_what_ran_and_why_it_stopped(stopped, page,
     """The Results tab's Run panel (`web/results.md` § 3a) reads this run's
     record: closed, one line -- the engine, the ranks, how it ended (its one
     ending: a run is one start, `project-layout.md` § 1.6.1); open, the
-    verdict, the setup's three columns, the computation and the deck, which
-    opens in the sidebar's viewer.  It is hidden for a
+    verdict, the setup's three columns, the computation, the load its
+    monitor sampled, and the deck, which opens in the sidebar's viewer.  It
+    is hidden for a
     container, and from the moment the panel is bound to another folder --
     a scan that fails announces nothing, so the old record must not stay.
 
@@ -243,7 +244,8 @@ def test_the_run_panel_says_what_ran_and_why_it_stopped(stopped, page,
         panel.locator(".rp-toggle").click()
         sections = {s.locator(".rp-section-title").inner_text():
                     s.inner_text() for s in panel.locator(".rp-section").all()}
-        assert list(sections) == ["Verdict", "Setup", "Computation", "Deck"]
+        assert list(sections) == ["Verdict", "Setup", "Computation", "Load",
+                                  "Deck"]
         assert "stopped before its end: SCF_NOT_CONV" in sections["Verdict"]
         assert (record["computation"]["host"]["hostname"]
                 in sections["Computation"])

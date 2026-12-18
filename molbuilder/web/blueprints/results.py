@@ -24,12 +24,14 @@ For trajectory / spectra / preview LOADING the page reuses the other
 tabs' endpoints -- ``/api/watch/*`` and ``/api/spectra/*`` for trajectory
 and spectra, ``/api/files/*`` for the source / structure previews -- so
 those are not re-exposed here.  ``/api/results/*`` is reserved for
-results-only operations (``dir``), which stay
+results-only operations (``dir``, a run's ``load``), which stay
 in this blueprint without touching the other tabs' blueprints.
 
 Spec: ``docs/web/results.md``.
 """
 from __future__ import annotations
+
+from pathlib import Path
 
 from flask import Blueprint, jsonify, make_response, render_template, request
 from ._shared import err
@@ -260,6 +262,15 @@ def api_export_offer():
         "doc": kind.export_doc}})
 
 
+def _folder_of(raw: str) -> Path:
+    """The folder a results request names, as the server resolves it within
+    the roots (`web-api.md`, the path fence): the folder itself, or a file's
+    folder."""
+    from .files import _existing, _resolve_within_roots
+    p = _existing(_resolve_within_roots(raw))
+    return p if p.is_dir() else p.parent
+
+
 @bp.route("/api/results/dir", methods=["GET"])
 def api_results_dir():
     """**What is in this run directory, and which file should open?**
@@ -278,14 +289,39 @@ def api_results_dir():
     """
     from molbuilder.jobset.runstatus import views_of
     from molbuilder.runs import folder_answer
-    from .files import _existing, _resolve_within_roots
 
     raw = str(request.args.get("path") or "")
     if not raw:
         return err("no path given", 400)
-    p = _existing(_resolve_within_roots(raw))
-    directory = p if p.is_dir() else p.parent
+    directory = _folder_of(raw)
     # `run_dir`: the folder answered, as the server resolves it -- the
     # picker's spelling of the folder bound (`web-api.md`).
     return jsonify({"ok": True, "run_dir": str(directory),
                     **folder_answer(directory), **views_of(directory)})
+
+
+@bp.route("/api/results/load", methods=["GET"])
+def api_results_load():
+    """**How a run's load went over its time** -- the Run panel's Load
+    chart (`web/results.md` § 3a), asked as the section opens by the run
+    record's samples file ``path`` (a run's folder answers alike): the run
+    door's `load_of`, served whole (`web-api.md`).  A
+    folder that is no run of ours, or a run that wrote no ``util.csv``, is
+    refused in words."""
+    from molbuilder.runfiles import ROLE_UTIL_CSV
+    from molbuilder.runs import load_of, run_of
+
+    raw = str(request.args.get("path") or "")
+    if not raw:
+        return err("no path given", 400)
+    directory = _folder_of(raw)
+    run = run_of(directory)
+    if run is None:
+        return err(f"{directory} is no run of a calculation -- its load is "
+                   f"a run's", 404)
+    load = load_of(run)
+    if load is None:
+        return err(f"the run in {directory} holds no utilisation samples "
+                   f"({ROLE_UTIL_CSV}) yet -- its monitor writes the first "
+                   f"as the run starts", 404)
+    return jsonify({"ok": True, **load})

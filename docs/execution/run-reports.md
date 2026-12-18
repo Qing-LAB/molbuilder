@@ -182,6 +182,13 @@ the job's start, never its own.
 - **No scheduler is asked**: the count is the same in a job that cannot reach its scheduler's commands. The
   launch record is read on each wake until it is there — the sender writes it as the scheduler answers, and a job
   can start first.
+- **The session log states the job's start and the wall it was told**, for every engine, as the engine is
+  launched — *job: started at 1797512345, time limit 14400s*, or *job: started at 1797512345, no time limit* for a
+  run told no wall (`wrapper_log.JOB_LINE`). The wall is the one the run script tells its engine
+  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6): a queued job's, which its launch record holds,
+  and a run here's from its card. The run record carries both (`model/parse.md` § 5d), so the Results tab's Run
+  panel says when the job started and, counting from it, the time it has left
+  ([`web/results.md`](?doc=web/results.md) § 3a) — a run here's too, which the monitor does not count.
 - **Each `[STATUS]` line says the count** — *time limit 4h: 21m left*. A run here says none: its launch record names no
   queue and so no wall, though its engine is told the wall its own job states
   ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6).
@@ -325,7 +332,7 @@ sequenceDiagram
     participant E as engine
     participant C as channels
     W->>M: start in the background at nice 19, watching the run script's own PID
-    M->>M: log MACHINE and MONITOR start
+    M->>M: log MACHINE and MONITOR start, then UTIL-BASIS as the samples start
     M-->>C: start
     W->>E: launch
     loop every MB_MONITOR_INTERVAL seconds
@@ -419,7 +426,7 @@ first report step, the index never seeing it end.
 | file | written by | when | read by | absent means |
 |---|---|---|---|---|
 | `<stem>.monitor.log` | the monitor; at a run of points' root, the `notify` verb too | from its start to its closing lines | a person; `parse/instruments/monitor.py` ([`model/parse.md`](?doc=model/parse.md) § 5c.1); `run_status`, its closing record ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) | the monitor never started, or died loading (below) |
-| `<stem>.util.csv` | the monitor | a header and a first row at start, then change-gated rows (§ 2.1) | the bench summary; `utilisation` ([`model/parse.md`](?doc=model/parse.md) § 5c.1) | nothing was sampled |
+| `<stem>.util.csv` | the monitor | a header and a first row at start, then change-gated rows (§ 2.1) | the bench summary; `utilisation` ([`model/parse.md`](?doc=model/parse.md) § 5c.1); the run record (its `load`) and the Results tab's Load chart, through `runs.load_of` ([`web/results.md`](?doc=web/results.md) § 3a) | nothing was sampled |
 | `notified.json`, beside the run's launch record | every monitor; for a run of points, the `notify` verb | each event said for the run, with its time, and a failed part's reason | the member monitors; the `notify` verb (below); the Results tab, which lists it with the run through the registry's parser (`parse/sidecars/notified.py`) | no event said for the run |
 | `<state dir>/reports/<user>.jsonl` | the listener, on the server; old lines removed by an admin's clean-up ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.2) | one line per accepted report | `jq`, pandas (§ 4.1a) | no report reached the listener |
 
@@ -448,7 +455,7 @@ card does not expose that field (`nvidia-smi` prints `[N/A]`), the GPU's others 
 | `[NOTIFY]` | on each event, and on any channel problem | `(stub) <event>: <summary>`, the record of every event; or a channel's problem (below) |
 | `[MONITOR] job ended` | the first closing line | why it stopped: `stopped by SIGTERM` or `watched pid N gone` (below) |
 | `[UTIL-SUMMARY]` | at the end | the CPU mean (min–max) and the SM mean of each GPU whose card gives it; for a GPU run whose cards give one, a verdict from the busiest GPU's mean: ≥ 85 % *GPU-bound*, ≤ 60 % *host/CPU-bound*, otherwise *mixed* |
-| `[UTIL-BASIS]` | at the end | what every percentage is a fraction of (§ 2.1a) |
+| `[UTIL-BASIS]` | as the samples start, and again at the end | what every percentage is a fraction of (§ 2.1a), and the memory limit — stated as the basis is fixed, so a run still going says it; the closing line adds the kernel's peak, which only the end knows, and a reader takes the last |
 
 - **A channel's problem** on a `[NOTIFY]` line: why a channel is skipped or not set up, or a send that failed, by the
   channel's name and what failed — `channel 'slack': finish not delivered -- the connection was refused` — never
@@ -462,6 +469,7 @@ A relaxation's log, shortened:
 ```text
 [2026-09-26T10:00:01-0700] [MACHINE] node=sg013 cores=128 mem_gb=503.2 gpu=none
 [2026-09-26T10:00:01-0700] [MONITOR] start (interval=10s watch_pid=41822) running | the run 0s
+[2026-09-26T10:00:01-0700] [UTIL-BASIS] cpu% of 48 core(s) [affinity]; cpu time [cgroup-v2]; mem [cgroup-v2]; limit 180 GB
 [2026-09-26T10:00:01-0700] [NOTIFY] (stub) start: running | the run 0s
 [2026-09-26T10:25:41-0700] [STATUS] running | periodic SCF iteration 14 | 14 SCF rows | E -1740.201113 eV | dDmax 0.00231 (tol 0.0001) | dHmax 0.0412 eV (tol 0.001) | CG opt. move 0 | 12.80 s/iter | the run 26m
 [2026-09-26T16:02:17-0700] [MONITOR] job ended (stopped by SIGTERM); final notify + exit

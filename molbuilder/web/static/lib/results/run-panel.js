@@ -28,6 +28,7 @@
  */
 
 import { runPointWords } from "/static/lib/results/point-words.js";
+import { mountLoad } from "/static/lib/results/run-load.js";
 
 const NS = window.molbuilder || {};
 const C = NS.constants || {};
@@ -59,6 +60,13 @@ function utc(v) {
     const s = String(v);
     const z = /(Z|[+-]00:?00)$/.test(s);
     return s.replace("T", " ").replace(/(Z|[+-]00:?00)$/, "") + (z ? " UTC" : "");
+}
+
+/** An instant in epoch seconds, stated in UTC as `utc` states one. */
+function epochUtc(v) {
+    const n = num(v);
+    return isFinite(n) ? utc(new Date(n * 1000).toISOString().replace(/\.\d+Z$/, "Z"))
+                       : String(v);
 }
 
 /** The node's own clock, which the output writes with no zone. */
@@ -186,7 +194,10 @@ const FIELDS = {
     continued_from:  { label: "Continued from", style: MONO },
     taken_over_from: { label: "Taken over from", style: MONO },
     started_from:    { label: "Started from", style: MONO },
-    // time
+    // time -- the job's start and its limit, as its session log states
+    // them (`run-reports.md` § 2.1b)
+    job_started_wall_clock_s: { label: "Job started", fmt: epochUtc },
+    job_limit_elapsed_s:      { label: "Time limit", fmt: duration },
     run_start_local:  { label: "Started (the node's clock)", fmt: local },
     run_end_local:    { label: "Ended (the node's clock)", fmt: local },
     engine_elapsed_s: { label: "Engine wall time", fmt: duration },
@@ -205,6 +216,7 @@ const FIELDS = {
     cpu_mean_pct:    { label: "Mean CPU use", fmt: pct },
     gpu_sm_mean_pct: { label: "Mean GPU use", fmt: pct },
     util_basis:      { label: "Use measured from" },
+    basis_said:      { label: "Each % a fraction of" },
     // exit
     code: { label: "Exit code" },
     at:   { label: "Exited at" },
@@ -217,6 +229,9 @@ const FIELDS = {
                                   ? "no — the stage's deck has changed since this ran"
                                   : yesno(v)) },
     gathered_from: { label: "Gathered from", fmt: gathered },
+    // load -- the run's samples file, and how many samples it holds
+    samples_file:  { label: "Samples file", style: MONO },
+    samples:       { label: "Samples" },
 };
 
 /** Fields stated per phase as `<name>_<phase>` (`time.s_per_iter_negf`). */
@@ -331,6 +346,36 @@ function phaseConverged(phase, ok, words) {
          : `${said} SCF: no verdict yet`;
 }
 
+/** WHEN THE JOB STARTED AND ITS TIME LIMIT (§ 3a): *started 2h ago*, then,
+ *  while the run runs, what its job has *left of its 4h time limit* -- the
+ *  limit counted from the job's start (`run-reports.md` § 2.1b), at each
+ *  drawing -- *its 4h time limit reached* past it; once it ended, what the
+ *  engine *took of* it, or, a run stopped before the engine's wall was
+ *  written, *its 4h time limit*; a run told no wall, *no time limit*.  A
+ *  session log that states no start says the engine's wall time alone. */
+function timeParts(time, state) {
+    const started = time.job_started_wall_clock_s, limit = time.job_limit_elapsed_s;
+    const took = time.engine_elapsed_s;
+    if (started === undefined) return took !== undefined ? [duration(took)] : [];
+    const parts = [`started ${NS.timeAgo(started)}`];
+    const ofLimit = limit !== undefined ? ` of its ${duration(limit)} time limit` : "";
+    if (state === "running") {
+        if (limit === undefined) parts.push("no time limit");
+        else {
+            const left = Number(started) + Number(limit) - Date.now() / 1000;
+            parts.push(left > 0 ? `${duration(left)} left${ofLimit}`
+                                : `its ${duration(limit)} time limit reached`);
+        }
+    } else if (took !== undefined) {
+        parts.push(`took ${duration(took)}${ofLimit}`
+                   + (limit === undefined ? ", no time limit" : ""));
+    } else {
+        parts.push(limit !== undefined ? `its ${duration(limit)} time limit`
+                                       : "no time limit");
+    }
+    return parts;
+}
+
 function summary(rec) {
     const comp = rec.computation || {};
     const eng = comp.engine || {}, launch = comp.launch || {}, time = comp.time || {};
@@ -346,7 +391,7 @@ function summary(rec) {
     } else if (threads !== undefined) {
         parts.push(`${threads} thread${Number(threads) === 1 ? "" : "s"}`);
     }
-    if (time.engine_elapsed_s !== undefined) parts.push(duration(time.engine_elapsed_s));
+    parts.push(...timeParts(time, verdict.state));
     if (verdict.ended) parts.push(verdict.ended);
     Object.keys(verdict.converged || {}).forEach((p) => {
         parts.push(phaseConverged(p, verdict.converged[p],
@@ -361,7 +406,7 @@ function summary(rec) {
     return parts;
 }
 
-/* ---- the four sections -------------------------------------------------- */
+/* ---- the five sections -------------------------------------------------- */
 
 function verdictSection(rec) {
     const v = rec.verdict || {};
@@ -490,6 +535,21 @@ function computationSection(rec) {
     return s;
 }
 
+/** THE LOAD SECTION (§ 3a): the record's `load` rows, the chart's box under
+ *  them, and the monitor's words for what each percentage is a fraction of;
+ *  `mount()` draws the chart once the section is on the page -- the plot box
+ *  sizes from its box -- asking by the record's own samples file, and the
+ *  panel releases it before it draws again. */
+function loadSection(rec) {
+    const s = section("Load");
+    s.appendChild(rows(rec.load));
+    const box = el("div", "rp-load-chart plot-box");
+    const basis = el("p", "rp-load-basis");
+    s.appendChild(box);
+    s.appendChild(basis);
+    return { section: s, mount: () => mountLoad(box, basis, rec) };
+}
+
 function deckSection(rec) {
     const s = section("Deck");
     s.appendChild(rows(rec.deck));
@@ -510,7 +570,7 @@ function deckSection(rec) {
 /* `dir` is the folder the page is bound to (the scope); `record` the run
  * the folder's files came from, or -- at a run of points' root -- its point
  * at work's, `points` that run's view. */
-const shown = { record: null, dir: "", points: null };
+const shown = { record: null, dir: "", points: null, load: null };
 let open = false;
 
 /** A run of points' line: its count, and the point whose record the panel
@@ -531,6 +591,8 @@ function leadOf(points) {
 function render() {
     const host = document.getElementById("results-run-panel");
     if (!host) return;
+    // THE LOAD CHART IS LET GO before its box is: the plot box watches it.
+    if (shown.load) { shown.load.release(); shown.load = null; }
     host.textContent = "";
     const rec = shown.record;
     if (!rec) { host.hidden = true; return; }
@@ -563,8 +625,11 @@ function render() {
         if (rec.verdict) body.appendChild(verdictSection(rec));
         if (rec.setup) body.appendChild(setupSection(rec));
         if (rec.computation) body.appendChild(computationSection(rec));
+        const load = rec.load ? loadSection(rec) : null;
+        if (load) body.appendChild(load.section);
         if (rec.deck) body.appendChild(deckSection(rec));
         host.appendChild(body);
+        if (load) shown.load = load.mount();
     }
     host.hidden = false;
 }
@@ -574,9 +639,15 @@ if (C.EVENT_FILE_SELECTED) {
         const d = (evt && evt.detail) || {};
         // A RUN OF POINTS' ROOT -- its view announced there alone -- its
         // point at work's record (§ 3a); any other run's folder, its own.
-        shown.points = d.points || null;
-        shown.record = d.record || (shown.points && shown.points.at_work
-                                    && shown.points.at_work.record) || null;
+        const points = d.points || null;
+        const record = d.record || (points && points.at_work
+                                    && points.at_work.record) || null;
+        // A FILE PICKED FROM THE SAME SCAN carries the record already shown:
+        // nothing to draw again -- the Load chart keeps its zoom.
+        if (record === shown.record && points === shown.points
+            && (d.dir || "") === shown.dir) return;
+        shown.points = points;
+        shown.record = record;
         shown.dir = d.dir || "";
         render();
     });

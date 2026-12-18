@@ -123,6 +123,9 @@ def test_what_the_monitor_writes_its_reader_reads(sm, bound, monkeypatch):
                          gpus=[(0, sm, 1.0, 2.0)]))
     metrics = monitor_metrics("\n".join([
         f"[t] {ML.MACHINE_TAG} {M.machine_line()}",
+        # THE BASIS TWICE, as the monitor writes it: as its samples start
+        # (no peak) and as it closes -- the closing line is the one read.
+        f"[t] {ML.UTIL_BASIS_TAG} {M.measurement_provenance(M._Basis(4, 'affinity'), peak=False)}",
         f"[t] {ML.UTIL_SUMMARY_TAG} {accum.summary()}",
         f"[t] {ML.UTIL_BASIS_TAG} {M.measurement_provenance(M._Basis(4, 'affinity'))}",
         "[t] " + ML.ended_record("watched pid 1 gone")]))
@@ -132,6 +135,11 @@ def test_what_the_monitor_writes_its_reader_reads(sm, bound, monkeypatch):
         "bound": bound,
         "stated_cpu_mean_pct": 40.0,
         "stated_gpu_sm_mean_pct": sm,
+        # ITS WORDS, the sizes aside: the limit and the peak are said as
+        # sizes, in the one spelling.
+        "basis_said": "; ".join([
+            "cpu% of 4 core(s) [affinity]", "cpu time [cgroup-v2]",
+            ML.BASIS_MEM.format("cgroup-v2")]),
         "mem_basis": "cgroup-v2",
         "mem_peak_kernel_gb": 2.5,
         "mem_limit_gb": 8.0,

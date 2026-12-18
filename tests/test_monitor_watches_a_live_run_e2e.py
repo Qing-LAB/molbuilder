@@ -226,6 +226,32 @@ def test_util_rows_are_change_gated(run, tmp_path):
     assert [float(r["cpu_pct"]) for r in rows] == [50.0, 58.0], rows
 
 
+
+def test_a_run_still_going_states_what_its_percentages_are_a_fraction_of(
+        run, tmp_path, monkeypatch):
+    """`run-reports.md` § 2.1a, § 2.5: the monitor states its basis -- what
+    every percentage is a fraction of, and the memory limit -- as its
+    samples start, so a run still going says it (the Run panel's Load
+    chart, `web/results.md` § 3a); the kernel's peak, which only the end
+    knows, is not on that line.
+
+    THE SILENT FAILURE: a running job's Load chart with no word of what
+    100 % is, its memory drawn against nothing of its own, until the job
+    has ended."""
+    from molbuilder import monitor_log as ML
+    monkeypatch.setattr(monitor, "_read_mem_peak_gb", lambda: 2.5)
+    _there, watched, _grow = replay(run, tmp_path, _whole(run))
+    sample = monitor.UtilSample(0.0, 50.0, 2.0)
+    monitor.run_monitor(watched, interval=1, watch_pid=0,
+                        sleep=lambda s: None, max_ticks=2, util=True,
+                        util_keepalive_s=1e9, sampler=lambda: sample,
+                        clock=_fake_clock([0.0, 0.0, 1.0, 2.0]))
+    lines = watched.path(".monitor.log").read_text().splitlines()
+    ended = next((i for i, ln in enumerate(lines) if ML.MONITOR_ENDED in ln), len(lines))
+    basis = [ln for ln in lines[:ended] if ML.UTIL_BASIS_TAG in ln]
+    assert basis and "cpu% of" in basis[0], lines
+    assert ML.PEAK_KERNEL not in basis[0], basis
+
 def test_a_failing_notifier_does_not_break_the_loop(run, tmp_path):
     """`run-reports.md` § 3: each channel is guarded on its own -- *"A
     failure costs the run nothing"*.  A notifier that raises leaves the

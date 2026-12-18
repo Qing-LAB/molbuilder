@@ -142,6 +142,176 @@ def test_the_run_folder_answers_for_its_run(opt):
             files[name])
 
 
+
+def test_the_runs_load_is_its_samples_and_the_iterations_its_mean_is_taken_over(
+        opt, real_h2_layered, monkeypatch):
+    """`web/results.md` § 3a, `web-api.md` (`GET /api/results/load`): the
+    Load chart's answer is the run's samples as its `util.csv` holds them --
+    one a data line, on the clock of the monitor's first sample, as many as
+    the record counts, each curve its column -- and each SCF iteration of
+    the run's timing file at one of its stamps: the iterations the record's
+    seconds per iteration is the mean of, its first dropped as warm-up
+    (`model/parse.md` § 5c) -- one rule, so the chart and the panel's figure
+    cannot disagree.
+
+    THE SILENT FAILURE: a chart of iterations timed by a second rule beside
+    the mean's -- the step boundaries a relaxation's mean leaves out drawn
+    as iterations."""
+    from conftest import point_the_one_door_at
+    from support.road import served
+    point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
+    client = served()
+    rec = client.get("/api/results/dir?path=" + str(opt)).get_json()["record"]
+    answer = client.get("/api/results/load?path=" + str(opt))
+    got = answer.get_json(silent=True)
+    assert answer.status_code == 200 and got and got["ok"] is True, (
+        answer.status_code, got)
+    # THE SAMPLES, AS THE FILE HOLDS THEM: one a data line, on the clock of
+    # its first, each curve its column.
+    from molbuilder import monitor_log as ML
+    from molbuilder.runs import run_of
+    run = run_of(opt)
+    lines = [ln.split(",") for ln in run.file(".util.csv").read_text().splitlines()[1:]
+             if ln.strip()]
+    header = run.file(".util.csv").read_text().splitlines()[0].split(",")
+    epochs = [float(cells[header.index(ML.CSV_EPOCH)]) for cells in lines]
+    assert got["monitored_elapsed_s"] == [round(t - epochs[0], 3) for t in epochs], got
+    assert rec["load"]["samples"] == len(lines) > 0, rec["load"]
+    cpu = next(c for c in got["curves"] if c["tag"] == "load_cpu")
+    assert cpu["values"] == [float(c) if c.strip() else None
+                             for c in (cells[header.index(ML.CSV_CPU)] for cells in lines)], cpu
+    # EACH ITERATION ON THE SAME CLOCK, at a stamp of the run's timing file,
+    # and the record's mean taken over them: one rule.
+    stamps = [float(ln.split()[0])
+              for ln in run.file(".scf-timing.log").read_text().splitlines() if ln.strip()]
+    its = got["iterations"]
+    assert len(its) >= 2, its
+    assert all(any(abs(it["monitored_elapsed_s"] + epochs[0] - s) < 2e-3 for s in stamps)
+               for it in its), its
+    secs = [it["seconds"] for it in its]
+    mean = sum(secs[1:]) / len(secs[1:])
+    assert abs(mean - rec["computation"]["time"]["s_per_iter"]) < 1e-3, (
+        mean, rec["computation"]["time"])
+
+
+def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
+        opt, real_h2_layered, page, monkeypatch, tmp_path):
+    """`web/results.md` § 3a: closed, the Run panel's line says when the job
+    started and what the engine took -- a run told no wall, *no time
+    limit*; open, its Load section draws the run's samples in three lanes on
+    one time axis -- use, memory, seconds per SCF iteration -- the memory
+    read against the node's (a run here, whose monitor states no limit),
+    under it what each percentage is a fraction of in the monitor's own
+    words, through the page's one chart door, with the chart's own Export,
+    its curves the chart table's `run-load`.
+
+    THE SILENT FAILURE (the person, 2026-12-17): when the job started and
+    the wall it had, read hard in the detail list; the run's load over its
+    time in no picture, to see whether its parameters were set well."""
+    import re
+
+    from conftest import point_the_one_door_at
+    from support.live_server import serve
+    from support.sidebar import results_on
+    point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
+    loads = []
+    page.on("request", lambda r: loads.append(r.url)
+            if "/api/results/load" in r.url else None)
+    with serve() as base:
+        results_on(page, base, opt)
+        panel = page.locator("#results-run-panel")
+        panel.locator(".rp-summary").wait_for(timeout=20000)
+        line = panel.locator(".rp-summary").inner_text()
+        assert re.search(r"started (just now|\S+ ago)", line), line
+        assert re.search(r"took \S+, no time limit", line), line
+        panel.locator(".rp-toggle").click()
+        box = panel.locator(".rp-load-chart")
+        box.locator(".main-svg").first.wait_for(timeout=30000)
+        drawn = page.evaluate(
+            "() => { const el = document.querySelector('#results-run-panel .rp-load-chart');"
+            " const L = el.layout;"
+            " return {lanes: Object.keys(L).filter(k => /^yaxis[0-9]*$/.test(k)).sort()"
+            "          .map(k => L[k].title.text),"
+            "         x: el.data[0].x.slice(0, 4),"
+            "         tags: [...new Set(el.data.map(t => t.tag))],"
+            "         marks: (L.shapes || []).map(s => [s.tag, s.yref])}; }")
+        basis = panel.locator(".rp-load-basis").inner_text()
+        from support.pages import chart_exported
+        saved = chart_exported(page, box, "NetCDF", tmp_path)
+        # A FILE PICKED FROM THE SAME SCAN keeps the chart: no samples asked
+        # again, the drawing still there.
+        asked = len(loads)
+        picker = page.locator("#results-file-picker-select")
+        other = page.evaluate(
+            "() => { const s = document.getElementById('results-file-picker-select');"
+            " return [...s.options].map(o => o.value).find(v => v && v !== s.value); }")
+        picker.select_option(other)
+        page.wait_for_load_state("networkidle")
+        kept = box.locator(".main-svg").count()
+    assert asked == 1 and len(loads) == asked and kept, (asked, loads, kept)
+    from molbuilder.monitor_log import UTIL_BASIS_TAG
+    from molbuilder.runs import run_of
+    said = [ln.split(UTIL_BASIS_TAG, 1)[1].strip()
+            for ln in run_of(opt).file(".monitor.log").read_text().splitlines()
+            if UTIL_BASIS_TAG in ln]
+    assert said and basis == said[-1], (basis, said)
+    # THE EXPORT HANDS OVER WHAT THE RUN'S FILE HOLDS: the time in seconds
+    # since the monitor's first sample, the CPU as sampled (`results.md`
+    # § 1.2; the chart table's `run-load`).
+    import numpy as np
+
+    from molbuilder import monitor_log as ML
+    from molbuilder.postprocess import read_chart_data
+    text = run_of(opt).file(".util.csv").read_text().splitlines()
+    header, rows = text[0].split(","), [ln.split(",") for ln in text[1:] if ln.strip()]
+    epochs = [float(r[header.index(ML.CSV_EPOCH)]) for r in rows]
+    cpu = read_chart_data(saved)["groups"]["cpu_percent"]["variables"]
+    np.testing.assert_allclose(cpu["monitored_elapsed_s"]["data"][0],
+                               [t - epochs[0] for t in epochs], atol=2e-3)
+    # A BLANK CELL IS A GAP, the file's NaN.
+    np.testing.assert_allclose(
+        cpu["cpu_percent"]["data"][0],
+        [float(c) if c.strip() else float("nan")
+         for c in (r[header.index(ML.CSV_CPU)] for r in rows)], equal_nan=True)
+    assert drawn["lanes"] == ["use, %", "memory, GB", "seconds per SCF iteration"], drawn
+    assert {"load_cpu", "load_memory", "load_scf_iteration"} <= set(drawn["tags"]), drawn
+    assert drawn["marks"] == [["load_node_memory", "y2"]], drawn
+    # THE TIME DRAWN IN HOURS, the route's seconds over 3600.
+    from molbuilder.runs import load_of
+    secs = load_of(run_of(opt))["monitored_elapsed_s"][:4]
+    np.testing.assert_allclose(drawn["x"], [s / 3600 for s in secs])
+
+
+def test_a_run_picked_off_its_ladder_draws_its_own_load(
+        real_h2_layered, page, monkeypatch):
+    """`web/results.md` § 3a, § 2.4: a run opened from its calculation's
+    ladder shows its Run panel, and the Load section draws that run's
+    samples -- asked by the record's own samples file, though the page
+    stays bound to the calculation root.
+
+    THE SILENT FAILURE (round 1 of 2.111.0's review): the chart asked by the
+    folder the page is bound to, the calculation root, and drew a refusal."""
+    from conftest import point_the_one_door_at
+    from support.live_server import serve
+    from support.sidebar import results_on
+    point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
+    with serve() as base:
+        results_on(page, base, real_h2_layered.bundle)
+        page.locator(".results-ladder-open[aria-pressed]").first.click()
+        panel = page.locator("#results-run-panel")
+        panel.locator(".rp-summary").wait_for(timeout=30000)
+        panel.locator(".rp-toggle").click()
+        titles = panel.locator(".rp-section-title").all_inner_texts()
+        assert "Load" in titles, titles
+        # THE CHART'S BOX SETTLES: drawn, or a sentence in its place.
+        page.wait_for_function(
+            "() => { const b = document.querySelector('#results-run-panel .rp-load-chart');"
+            " return b && (b.querySelector('.main-svg')"
+            "              || !b.textContent.startsWith('Reading')); }", timeout=30000)
+        drawn = panel.locator(".rp-load-chart .main-svg").count()
+        said = panel.locator(".rp-load-basis").inner_text()
+    assert drawn and "cpu% of" in said, (drawn, said)
+
 def test_the_run_reads_its_own_deck(opt, real_h2_layered, monkeypatch):
     """The Results load of the run shows atom 0 held in the isolated 10 Å box
     this module wrote; the run reads its own deck (user, 2026-10-04: *"make

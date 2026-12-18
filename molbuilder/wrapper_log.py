@@ -74,6 +74,14 @@ NODE_LINE = ("molbuilder: detected phys_cores={phys}, n_sockets={sockets}, "
 RANKS_OMP_LINE = "ranks / omp     : {ranks} ranks x {threads} OMP threads"
 #: The engine's own wall, launch to exit.
 WALL_LINE = "benchmark: {program} wall {seconds}s"
+#: THE JOB'S START AND ITS TIME LIMIT, once, as the engine is launched
+#: (`run-reports.md` § 2.1b): the job's start (``MB_JOB_STARTED``, an epoch
+#: second -- the header's, or a run here's own, its run script's) and the wall
+#: (``MB_WALL_S``, the wall the run script tells its engine: a queued job's,
+#: a run here's from its card) -- or, for a run told no wall, no limit.
+#: The session log's clock is a time of day; the epoch is the instant.
+JOB_LINE = "job: started at {epoch}, time limit {seconds}s"
+JOB_NO_LIMIT_LINE = "job: started at {epoch}, no time limit"
 
 
 def say(level: str, message: str) -> None:
@@ -119,12 +127,16 @@ _WRAP_NODE = _pattern(NODE_LINE, phys=r"(\d+)", sockets=r"(\d+)",
 _WRAP_RANKS_OMP = _pattern(RANKS_OMP_LINE, ranks=r"(\d+)",
                            threads=r"(\d+)")
 _WRAP_WALL = _pattern(WALL_LINE, program=r"\S+", seconds=r"([0-9.]+)")
+_WRAP_JOB = _pattern(JOB_LINE, epoch=r"(\d+)", seconds=r"(\d+)")
+_WRAP_JOB_NO_LIMIT = _pattern(JOB_NO_LIMIT_LINE, epoch=r"(\d+)")
 
 
 def read_wrapper_log(text: str) -> Dict[str, Any]:
     """The run's start, as its session log states it -- the host lines,
     ``binary``, ``node_phys_cores`` (and its sockets), ``ranks_asked`` /
-    ``threads``, ``engine_elapsed_s``.  A key is absent when the log does
+    ``threads``, ``engine_elapsed_s``, the job's start and its time limit
+    (``job_started_wall_clock_s``, ``job_limit_elapsed_s``; a run told no
+    wall states the start alone).  A key is absent when the log does
     not state it; ``{}`` for a log that states none of them.  The log holds
     one start (the module's note), so its lines are read as one."""
     start: Dict[str, Any] = {}
@@ -142,6 +154,15 @@ def read_wrapper_log(text: str) -> Dict[str, Any]:
         m = _WRAP_WALL.search(line)
         if m:
             start.setdefault("engine_elapsed_s", float(m.group(1)))
+            continue
+        m = _WRAP_JOB.search(line)
+        if m:
+            start.setdefault("job_started_wall_clock_s", int(m.group(1)))
+            start.setdefault("job_limit_elapsed_s", int(m.group(2)))
+            continue
+        m = _WRAP_JOB_NO_LIMIT.search(line)
+        if m:
+            start.setdefault("job_started_wall_clock_s", int(m.group(1)))
             continue
         for key, pat in _WRAPPER_LOG_LINES:
             m = pat.search(line)

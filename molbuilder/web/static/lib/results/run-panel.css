@@ -52,7 +52,7 @@
     color: var(--text-muted);
 }
 
-/* ---- open: the four sections ------------------------------------------ */
+/* ---- open: the five sections ------------------------------------------ */
 .rp-body {
     padding: 0 var(--space-md) var(--space-md);
     border-top: 1px solid var(--border-soft);
@@ -134,6 +134,12 @@
 }
 .rp-fold { margin: var(--space-sm) 0; }
 .rp-fold > summary { cursor: pointer; color: var(--text-secondary); }
+
+/* ---- the Load section's chart (§ 3a): the plot box, at its token's
+ * height, and under it the monitor's words for what each percentage is a
+ * fraction of ---- */
+.rp-load-chart { --plot-box-h: var(--run-load-h); margin-top: var(--space-sm); }
+.rp-load-basis { margin: var(--space-xs) 0 0; color: var(--text-muted); }
 
 .rp-view {
     margin-top: var(--space-sm);

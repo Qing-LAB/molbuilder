@@ -160,7 +160,7 @@ each *(user, 2026-10-04)*. A row says:
 | `output` | whether it is evidence of how a run went ([`model/parse.md`](?doc=model/parse.md) § 5.5) |
 | `cut_from` | the output the run script cuts this file from, by its role (the SCF-timing log's: a SIESTA-family `.out`); the row's engine is that output's |
 | `fields` · `listed_by` · `counted_by` · `travels` | a templated name's fields; which atom index a file lists by; an engine input's numbering; whether it travels beside a deck into every folder the deck runs in |
-| `reads` · `stderr_apart` | for a file a reader of ours reads by its role, the reader that answers each question about it, `module:NAME` — how a run ended, its stops, its live reading pass, its loop's words, its SCF rows, its timing, the engine's log of what it read, the run record's fields, a deck's recorded settings (the questions, `runfiles.READ_QUESTIONS`); for a run output, whether its engine's stderr stays apart ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
+| `reads` · `stderr_apart` | for a file a reader of ours reads by its role, the reader that answers each question about it, `module:NAME` — how a run ended, its stops, its live reading pass, its loop's words, its SCF rows, its timing, the stamped rows its timing is taken over, the engine's log of what it read, the run record's fields, a deck's recorded settings (the questions, `runfiles.READ_QUESTIONS`); for a run output, whether its engine's stderr stays apart ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 
 A fixed name's owner takes its name from the catalogue — `task.json`'s from
 the row `task.py` reads — so a name is spelled once; **a role is spelled once
@@ -656,7 +656,7 @@ arranges files belongs to Python on the host.
 | **Your own lines, before the engine** | USER-CUSTOM-BEFORE-ENGINE, the run script's zone run before the engine (§ 3.5) |
 | **The run's report step: point started** | *(a point of a run of points)* [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 9 |
 | **What the engine will read** | *(a deck that states keywords)* the `effective-parameters` record: a row for each catalogue item the rung reads (its kind's, its stage's roles') that writes a keyword into its deck, with its default, then the deck as the engine parses it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) |
-| **Launch the engine + capture exit** | the wall left, told to the engine; the engine, run as a child, never `exec`'d; after a failure, `_mb_ending` — see below |
+| **Launch the engine + capture exit** | the job's start and the wall it was told, logged (`wrapper_log.JOB_LINE`); the wall left, told to the engine; the engine, run as a child, never `exec`'d; after a failure, `_mb_ending` — see below |
 | **The run's report step: point ended** | *(a point of a run of points)* [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 10 |
 | **Your own lines, after the engine** | USER-CUSTOM, the run script's zone run after the engine and the run's own steps after it (§ 3.5) — then the conclusion marker |
 

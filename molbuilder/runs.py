@@ -1341,6 +1341,64 @@ def record_of(run: "Run", *, status=None, fields=None):
                       fields=fields, launched_in=run.launched_in)
 
 
+
+def load_of(run: "Run") -> Optional[Dict[str, Any]]:
+    """HOW THE RUN'S LOAD WENT OVER ITS TIME -- the Run panel's Load chart
+    (`web/results.md` § 3a; `GET /api/results/load`): ``monitored_elapsed_s``,
+    each sample's seconds since the monitor's first (`model/parse.md` § 2a,
+    P-T1: the monitor's window, not the run's); ``curves``, each column of
+    the run's ``util.csv`` (`util_csv.util_csv_series`) as ``{tag, label,
+    gpu, values}`` -- ``tag`` its row of the chart table's `run-load`,
+    ``gpu`` the device's index or ``None`` for the job's own; and
+    ``iterations``, each SCF iteration of its timing file by the one rule
+    (`scf_timing_rows.iterations_of`) on the same clock, as
+    ``{monitored_elapsed_s, phase, seconds}``.  What the curves are read
+    against -- the memory limit, the node's memory, what each percentage is
+    a fraction of -- is the record's (`computation.memory`,
+    `computation.host.machine`), which the panel already holds.  ``None``
+    for a run with no ``util.csv``."""
+    from molbuilder import monitor_log as ML
+    from molbuilder.parse.dirs.record import timing_file_of
+    from molbuilder.parse.instruments.scf_timing_rows import iterations_of
+    from molbuilder.parse.instruments.util_csv import util_csv_series
+    from molbuilder.runfiles import ROLE_UTIL_CSV
+    csv = run.file(ROLE_UTIL_CSV)
+    if csv is None:
+        return None
+    try:
+        series = util_csv_series(csv.read_text(encoding="utf-8",
+                                               errors="replace"))
+    except OSError:
+        return None
+    epochs, columns = series["wall_clock_s"], series["columns"]
+    t0 = epochs[0] if epochs else None
+
+    def since(t: float) -> float:
+        return round(t - t0, 3)
+
+    # EACH COLUMN BY ITS CHART-TABLE TAG, in the monitor's own names.
+    named = [(ML.CSV_CPU, "load_cpu", "CPU", None),
+             (ML.CSV_MEM, "load_memory", "the job's memory", None)]
+    gpu = 0
+    while ML.CSV_GPU_SM.format(gpu) in columns:
+        named += [(ML.CSV_GPU_SM.format(gpu), "load_gpu_compute",
+                   f"GPU {gpu} compute", gpu),
+                  (ML.CSV_GPU_MEMUTIL.format(gpu), "load_gpu_bandwidth",
+                   f"GPU {gpu} memory bandwidth", gpu),
+                  (ML.CSV_GPU_VRAM.format(gpu), "load_gpu_memory",
+                   f"GPU {gpu} memory", gpu)]
+        gpu += 1
+    curves = [{"tag": tag, "label": label, "gpu": device,
+               "values": columns[column]}
+              for column, tag, label, device in named if column in columns]
+    iterations = ([{"monitored_elapsed_s": since(t), "phase": phase,
+                    "seconds": round(s, 4)}
+                   for t, phase, s in iterations_of(timing_file_of(run))]
+                  if t0 is not None else [])
+    return {"monitored_elapsed_s": [since(t) for t in epochs],
+            "curves": curves, "iterations": iterations}
+
+
 def standing_of(launch, base) -> Optional[Dict[str, Any]]:
     """A QUEUED RUN'S STANDING, as its scheduler states it here
     (`running-a-job.md` § 4.2; `scheduler.queue.standing`): ``{asked_on,

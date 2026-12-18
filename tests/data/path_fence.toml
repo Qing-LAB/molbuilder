@@ -455,6 +455,14 @@ name = "path"
 request = { query = { path = "{outside_dir}" } }
 
 [[route]]
+rule = "/api/results/load"
+method = "GET"
+[[route.path]]
+where = "query"
+name = "path"
+request = { query = { path = "{outside_dir}" } }
+
+[[route]]
 rule = "/api/selection/eval"
 method = "POST"
 takes_no_path = "The atoms the browser holds and a selection rule; nothing reads a file (selection._load_structure no longer exists)."

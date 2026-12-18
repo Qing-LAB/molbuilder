@@ -2322,8 +2322,9 @@ def run_monitor(watched: "WatchedRun", *,
     st0 = watched.read(start, clock())
     # FIRST line, before [MONITOR] start: the machine is known now, and a
     # run killed with its allocation still says where it died -- writing it
-    # in the terminal block (as [UTIL-BASIS] is) would lose exactly the
-    # runs whose machine most needs explaining (`scheduler.md` R12).  One
+    # in the terminal block (as [UTIL-BASIS]'s kernel peak is) would lose
+    # exactly the runs whose machine most needs explaining (`scheduler.md`
+    # R12).  One
     # clock() for both lines: they describe the same moment, and the fake
     # clocks tests inject are counted.
     t0 = _iso(clock())
@@ -2422,6 +2423,12 @@ def run_monitor(watched: "WatchedRun", *,
             _append(util_path, _util_csv_row(first, util_ngpu))
             util_accum.add(first)
             util_prev = first
+            # WHAT EVERY PERCENTAGE IS A FRACTION OF, stated as it is fixed
+            # (§ 2.1a) -- so a run still going says it, and the job's memory
+            # limit with it; the closing line restates it with the kernel's
+            # peak, which only the end knows, and the last one is read.
+            _append(log, f"[{_iso(clock())}] {_ML.UTIL_BASIS_TAG} "
+                         f"{measurement_provenance(basis, peak=False)}")
 
     def _util_tick(now: float, *, force: bool = False,
                    count: bool = True) -> None:
@@ -2570,8 +2577,13 @@ def run_monitor(watched: "WatchedRun", *,
             return st
 
 
-def measurement_provenance(basis: Optional[_Basis] = None) -> str:
-    """One line naming what every percentage in this run is a fraction OF.
+def measurement_provenance(basis: Optional[_Basis] = None, *,
+                           peak: bool = True) -> str:
+    """One line naming what every percentage in this run is a fraction OF --
+    written as the samples start and again as the monitor closes
+    (`run-reports.md` § 2.5); ``peak``: the kernel's peak, which only the
+    closing line states (read at the start it is the start's, and would
+    outrank the samples' while the run goes on).
 
     **A percentage whose denominator is invisible is how the Au-BDT-Au sweep
     went wrong**: 48 ranks on a 128-core node capped the node-wide reading at
@@ -2595,9 +2607,9 @@ def measurement_provenance(basis: Optional[_Basis] = None) -> str:
             f"cpu time [{cpu_from}]",
             _ML.BASIS_MEM.format(mem[1] if mem else "unavailable")]
     # The kernel's peak and limit are a CGROUP's: a process tree has neither.
-    peak = _read_mem_peak_gb() if b.tree is None else None
-    if peak is not None:
-        bits.append(_ML.BASIS_PEAK.format(f"{peak:g}"))
+    kernel_peak = _read_mem_peak_gb() if peak and b.tree is None else None
+    if kernel_peak is not None:
+        bits.append(_ML.BASIS_PEAK.format(f"{kernel_peak:g}"))
     lim = _read_mem_limit_gb() if b.tree is None else None
     bits.append(_ML.BASIS_LIMIT.format(f"{lim:g}") if lim is not None
                 else "limit not stated")

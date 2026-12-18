@@ -62,10 +62,66 @@ def walled(tmp_path_factory):
         plan = jobset("launch", "task", "--stage", "coarse", "--bundle",
                       bundle, "--mode", "direct", "--foreground", "--yes",
                       "--dry-run")
-        yield {"ran_in": ran_in, "out": run.stdout, "wrap": run.session_log,
+        yield {"tree": tree, "ran_in": ran_in, "out": run.stdout,
+               "wrap": run.session_log,
                "launched": launched, "ended_at": ended_at,
                "next": plan.output}
 
+
+
+def test_the_record_says_when_the_job_started_and_its_time_limit(walled):
+    """`web/results.md` § 3a, `run-reports.md` § 2.1b: the run's record
+    states its job's start and the time limit the job was sent with, as the
+    session log states them once as the engine is launched -- the Run
+    panel's *started 2h ago* and *of its 20s time limit*, and the time left
+    counted from them.
+
+    THE SILENT FAILURE (the person, 2026-12-17: "currently i have to look
+    hard for it in the detailed list"): the start and the wall stated in the
+    record nowhere the panel's line could say them."""
+    from datetime import datetime
+
+    from molbuilder.runs import record_of, run_of
+    time = record_of(run_of(walled["ran_in"]))["computation"]["time"]
+    assert time.get("job_limit_elapsed_s") == 20, time
+    ended = datetime.fromisoformat(walled["ended_at"]).timestamp()
+    assert 0 <= ended - time["job_started_wall_clock_s"] < 600, (time, ended)
+
+
+def test_the_run_panel_says_the_wall_a_run_here_was_told(walled, page,
+                                                         monkeypatch):
+    """`web/results.md` § 3a: a run here told its card's wall says it in the
+    Run panel's closed line -- what the engine took *of its 20s time
+    limit* -- and in Computation, *Job started* and *Time limit*: the wall
+    the run script told its engine (`running-a-job.md` § 3.6), though the
+    monitor counts none for a run here.
+
+    THE SILENT FAILURE (the person, 2026-12-17: "how long it can run (wall
+    time etc)"): a run that stops at the wall its card set, its line saying
+    *no time limit*."""
+    import re
+
+    from conftest import point_the_one_door_at
+    from support.live_server import serve
+    from support.sidebar import results_on
+    from datetime import datetime, timezone
+
+    from molbuilder.runs import record_of, run_of
+    started = record_of(run_of(walled["ran_in"]))["computation"]["time"][
+        "job_started_wall_clock_s"]
+    point_the_one_door_at(walled["tree"].parent, monkeypatch.setenv)
+    with serve() as base:
+        results_on(page, base, walled["ran_in"])
+        panel = page.locator("#results-run-panel")
+        panel.locator(".rp-summary").wait_for(timeout=20000)
+        line = panel.locator(".rp-summary").inner_text()
+        panel.locator(".rp-toggle").click()
+        computation = next(s.inner_text() for s in panel.locator(".rp-section").all()
+                           if s.locator(".rp-section-title").inner_text() == "Computation")
+    assert re.search(r"took \S+ of its 20s time limit", line), line
+    on = datetime.fromtimestamp(started, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    assert re.search(r"Job started\s+" + re.escape(on) + " UTC", computation), computation
+    assert re.search(r"Time limit\s+20s", computation), computation
 
 def test_a_run_here_is_told_its_cards_wall_and_its_engine_stops_before_it(
         walled):

@@ -1406,7 +1406,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
                     ("live", "molbuilder.parse.engines.molwatch_reader:"
                              "live_pass"),
                     ("timing", "molbuilder.parse.instruments.scf_timing_rows:"
-                               "progress_log_timing_metrics"))),
+                               "progress_log_timing_metrics"),
+                    ("timing_rows", "molbuilder.parse.instruments."
+                                    "scf_timing_rows:progress_log_timing_rows"))),
     # ---- history: stdout and the logs ---------------------------------
     # THE RUN'S ACCOUNT OF ITSELF -- what a person goes back to read, each
     # file its run's alone, since a run folder is one start.  SIESTA's own
@@ -1491,7 +1493,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer="the run script's tee of the output's SCF lines",
              door="parse.instruments.scf_timing_rows.timing_of",
              reads=(("timing", "molbuilder.parse.instruments.scf_timing_rows:"
-                               "scf_timing_metrics"),),
+                               "scf_timing_metrics"),
+                    ("timing_rows", "molbuilder.parse.instruments."
+                                    "scf_timing_rows:scf_timing_log_rows")),
              # THE TEE OPENS IT AT THE FIRST SCF ROW (`runwrap._mb_scf_tee`):
              # a run that stops before one has none.
              only="the engine printed an SCF iteration"),
@@ -1914,12 +1918,14 @@ ON_THE_LABEL: "tuple[Artifact, ...]" = tuple(a for a in WRITTEN if a.role)
 #: ``(stage) -> pass``; ``loop_words`` its program's loop in words;
 #: ``scf_rows`` how it prints its SCF rows, ``(row ERE, prefix ERE)``;
 #: ``timing`` the timing figures in its text, ``(text) -> dict``;
+#: ``timing_rows`` the stamped SCF rows those figures are taken over,
+#: ``(text) -> [(epoch, phase, begins an SCF)]``;
 #: ``used_log`` the engine's log of what it read, ``(folder, head) -> path``;
 #: ``record`` the run record's fields it answers, ``(RunFiles) -> dict``;
 #: ``contract`` a deck's recorded settings, ``(deck path) -> dict``.
 READ_QUESTIONS: "tuple[str, ...]" = (
     "ending", "stops", "live", "loop_words", "scf_rows", "timing",
-    "used_log", "record", "contract")
+    "timing_rows", "used_log", "record", "contract")
 #: THE QUESTIONS A JOB ASKS, beside it: their readers' modules travel in its
 #: bundle by their rows (`runwrap.members`).
 READ_BESIDE_A_JOB: "tuple[str, ...]" = (

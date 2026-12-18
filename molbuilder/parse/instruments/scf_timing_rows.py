@@ -50,8 +50,9 @@ def scf_row_patterns(role: str) -> Optional[Tuple[str, str]]:
 
 def scf_timing_metrics(text: str) -> Dict[str, Any]:
     """``{"s_per_iter": float|None, "iters_measured": int, "rows": int}`` --
-    one level,
-    as `model/parse.md` § 5c has every instrument's metrics.
+    one level, as `model/parse.md` § 5c has every instrument's metrics --
+    by the one rule (:func:`timing_figures`) over the tee's rows
+    (:func:`scf_timing_log_rows`).
 
     Each line is ``<epoch> <iscf> <the row as SIESTA printed it>``, and the
     row says its own phase (`siesta_grammar.scf_row`).  A phase is timed only
@@ -78,6 +79,14 @@ def scf_timing_metrics(text: str) -> Dict[str, Any]:
     converges, 27.5 s an iteration beside the initialization's 97 s on
     2026-09-25.  A line with no row text reads as periodic.
     """
+    return timing_figures(scf_timing_log_rows(text))
+
+
+def scf_timing_log_rows(text: str) -> List[Row]:
+    """The tee's stamped rows, ``(epoch, phase, begins an SCF)`` each: a line
+    ``<epoch> <iscf> <the row as SIESTA printed it>``, its phase the row's
+    own (`siesta_grammar.scf_row`), periodic for a line with no row text;
+    iteration 1 begins an SCF."""
     rows: List[Row] = []
     for line in text.splitlines():
         parts = line.split(None, 2)
@@ -97,11 +106,17 @@ def scf_timing_metrics(text: str) -> Dict[str, Any]:
         except ValueError:
             first = bool(row and row.iscf == 1)
         rows.append((t, row.phase if row else _G.PHASE_PERIODIC, first))
-    return timing_figures(rows)
+    return rows
 
 
 def progress_log_timing_metrics(text: str) -> Dict[str, Any]:
-    """The same figures from a PySCF progress log: each ``scf_history``
+    """The same figures from a PySCF progress log, by the one rule over its
+    rows (:func:`progress_log_timing_rows`)."""
+    return timing_figures(progress_log_timing_rows(text))
+
+
+def progress_log_timing_rows(text: str) -> List[Row]:
+    """The stamped rows of a PySCF progress log: each ``scf_history``
     row's stamp -- the deck's epoch when that cycle finished, read by the
     grammar's one row reader (`molwatch_grammar.scf_history_row`) -- one
     ``scf_history`` block per SCF, its first row the one that begins it, in
@@ -130,7 +145,7 @@ def progress_log_timing_metrics(text: str) -> Dict[str, Any]:
         if t is not None and math.isfinite(t):
             rows.append((t, _MG.SCF_PHASE, first))
         first = False
-    return timing_figures(rows)
+    return rows
 
 
 def timing_roles() -> Tuple[str, ...]:
@@ -162,20 +177,49 @@ def timing_file(files) -> Optional[Path]:
                                for o in _rf.stdout_roles()}), None)
 
 
-def timing_of(path) -> Dict[str, Any]:
-    """The figures from the timing file ``path``, by its role's row reader;
-    ``{}`` when it is no timing file or cannot be read."""
+def _read_by_role(path, question: str) -> Any:
+    """What the reader the file catalogue names for ``question`` on the
+    role of ``path`` answers of its text -- or ``None`` when it is no timing
+    file, its role names no such reader, or it cannot be read."""
     if path is None:
-        return {}
+        return None
     p = Path(path)
     role = _rf.role_of(p.name)
-    read = _rf.reader(role, "timing") if role else None
+    read = _rf.reader(role, question) if role else None
     if read is None:
-        return {}
+        return None
     try:
         return read(p.read_text(encoding="utf-8", errors="replace"))
     except OSError:
-        return {}
+        return None
+
+
+def timing_of(path) -> Dict[str, Any]:
+    """The figures from the timing file ``path``, by the reader its role
+    names for ``timing``; ``{}`` when it is no timing file or cannot be
+    read."""
+    return _read_by_role(path, "timing") or {}
+
+
+def iterations_of(path) -> List[Tuple[float, str, float]]:
+    """Each SCF iteration of the timing file ``path``
+    (:func:`iteration_seconds`), its rows read by the reader its role names
+    for ``timing_rows`` -- the rows its figures are taken over -- or ``[]``
+    when it is no timing file or cannot be read.  The Run panel's Load chart
+    draws them (`web/results.md` § 3a)."""
+    rows = _read_by_role(path, "timing_rows")
+    return iteration_seconds(rows) if rows else []
+
+
+def iteration_seconds(rows: List[Row]) -> List[Tuple[float, str, float]]:
+    """THE ITERATIONS, by the one rule (`model/parse.md` § 5c): each
+    ``(epoch it ended, phase, seconds it took)`` from two consecutive rows of
+    one phase within one SCF -- the step into a row that begins an SCF spans
+    a step boundary, and a periodic row to a NEGF row TranSIESTA's switch,
+    neither an iteration; only a forward delta is one.  The mean of a phase
+    is taken over these, its first dropped as warm-up (:func:`_phase_figures`)."""
+    return [(b[0], b[1], b[0] - a[0]) for a, b in zip(rows, rows[1:])
+            if a[1] == b[1] and not b[2] and b[0] - a[0] > 0]
 
 
 def timing_figures(rows: List[Row]) -> Dict[str, Any]:
@@ -201,8 +245,7 @@ def _phase_figures(rows: List[Row], phase: str) -> Dict[str, Any]:
     """One phase's seconds per iteration, from its own consecutive rows
     within one SCF; only forward (positive) deltas are real iteration
     durations."""
-    deltas = [b[0] - a[0] for a, b in zip(rows, rows[1:])
-              if a[1] == b[1] == phase and not b[2] and b[0] - a[0] > 0]
+    deltas = [s for _t, ph, s in iteration_seconds(rows) if ph == phase]
     measured = deltas[1:] if len(deltas) >= 2 else deltas
     # KEPT TO 0.1 ms, rounded only where it is shown: a fast run's rate is
     # under a tenth of a second, which one decimal would print as 0.0.

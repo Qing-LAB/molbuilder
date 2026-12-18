@@ -361,9 +361,10 @@ writers**, because they are known at different moments:
 | **landed on** — node name, cores, memory, device model | the job starts running | the **monitor**, on the compute node | the monitor log's **`[MACHINE]` line**, its first |
 
 - **Its own line, at the start.** The machine is known the moment the monitor
-  starts, so a run that dies still says where it died; the closing
-  `[UTIL-BASIS]` line answers a different question — what the job was given —
-  and a monitor killed with its allocation never writes it.
+  starts, so a run that dies still says where it died; the `[UTIL-BASIS]` line
+  answers a different question — what the job was given — written as the
+  samples start and again at the close with the kernel's peak, which a monitor
+  killed with its allocation never writes.
 - **No device count.** Inside a scheduled job `nvidia-smi` shows only the
   devices the job was granted, so the count is the allocation's; the **model**
   survives that filter, and the model is what comparability needs.
