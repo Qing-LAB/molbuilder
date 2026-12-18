@@ -25,9 +25,9 @@ How molbuilder got here, release by release, is
 
 ---
 
-## ▶ Where we are *(2026-12-17)*
+## ▶ Where we are *(2026-12-18)*
 
-**2.111.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.111.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -36,7 +36,10 @@ spelling of a size (GB, TB, 1024-based), and the GPU SIESTA install checking
 the card before it builds, and the Results ladder breaking a long stage name inside its own
 cell again; 2.111.0 the Run panel's Load chart — a run's samples over its time, use, memory and
 each SCF iteration on one time axis — and, up front, when the job started and its time limit; 2.111.1 that chart in its own card under the Run
-panel, and seven of the items before the proof. What remains before the finish line is below, in
+panel, and seven of the items before the proof; 2.111.2 seven more — the reading guide's one import,
+the layer's table said once, the Breit–Wigner reference, the access-control diagram, the transport
+notebook's two untested layouts, a blank name's caption, untrue chapter sentences — and the dropped
+markdown editor and the unreachable text pane removed. What remains before the finish line is below, in
 order; everything after it, in its own section.
 
 ---
@@ -57,27 +60,12 @@ closes*).
 
 ---
 
-## Before the finish line's proof — wrong or misleading today on molbuilder's own road (9)
+## Before the finish line's proof — wrong or misleading today on molbuilder's own road (2)
 
 Each read again in the code on 2026-12-17; the source row in brackets.
 
-- **two layouts the transport notebook's Part III is never tested on** (V1) — The notebook test runs only on `sweep`, `frames` and `one voltage`. The "waits for a road" is already met: the same e2e's `reused` fixture holds a frame set at one voltage (`framed`, since 2.40.0) and a point's `shared/` (`fitted`, since 2.30.0). What remains is to add both to the notebook test's cases. The reader's "the e2e holds neither" was wrong. *Owner:* `engines/transport.md` § 1.3 *The notebook*, § 2a.11, § 2a.16
-- **B2o 2.101.0 · R-14, the vibration-frames notebook imports `is_imaginary`, `largest_move`, `projected_on_mode` from `molbuilder.vibration`** (V2) — The reading guide promises one import, `molbuilder.postprocess`, but molbuilder's own example notebook needs a second. Either the layer exports the three helpers or the guide says otherwise. *Owner:* engines/reading-results.md (l. 15)
-- **B2p 2.101.0 · R-15, `parse.md` § 3 lists the results layer's calls too** (V2) — Two homes for one list: `parse.md` § 3 repeats the `postprocess` table that `reading-results.md` owns. It should name the layer and point to the guide. *Owner:* model/parse.md § 3
-- **VA1 the Breit–Wigner reference owed** (V3) — VA § 5.7 names the Breit–Wigner line shape with no citation. An entry in `references.bib` and a References row are to add (a citation, no code). *Owner:* `science/vibrational-averaging.md` § 5.7
-- **F0a-R2e-4** (V5) — Mostly fixed. What remains: access-control § 2.1's diagram still sends the notebook to 403 where a server without sign-in serves loopback (§ 2's exception 3), and it draws none of the public endpoints (§ 3.2). *Owner:* ops/access-control.md § 2.1
-- **K2698-8** (V5) — When the name field is left blank on Send, the calculation takes the folder's name, but the caption still says "SIESTA's own default: siesta". The caption should follow the name rule. *Owner:* web/form-schema.md § 1.1; execution/run-identity.md
-- **K2695-11** (V5) — The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
-- **K2693-3** (V5) — The chapters' own prose still says *rung* and *wall* where the pages say *stage* and *time limit* (about 1059 *rung* and 456 *wall* outside the archive; some are code names or measured wall time, which stay). *Owner:* every chapter (R5 docs pass)
-- **Chapter sentences the consolidation found untrue** (V3, V4): `science/vibrational-averaging.md`
-  § 5.7.7 says each mode's whole-body share is read from the result (it is not computed);
-  `engines/transport.md` § 2a.12 says the device "watches" SCF symptoms that are not built;
-  `science/normal-modes.md` § 4b.9 says the PySCF-against-SIESTA mode match is not computed
-  (`Vibration.aligned_to` does it); four chapters point to plan sections that live only in the archive
-  (`model/parse.md`'s *Decided 2*, `engines/transport.md` § 1ag, `engines/template.md` § 5e,
-  `science/pseudopotentials.md` § 9.2); several chapters still say *not built yet* or *until the user decides*
-  of features the person dropped on 2026-10-31, and the dropped markdown editor leaves two presenters
-  registered that mount nowhere (`web/bench-summary.md` l. 149, `web/notifications.md` § 4, `web/presenters.md` l. 189–195 with `web/results.md` l. 911–917, `web/molview.md` l. 3309–3311 and l. 5080). *Owner:* each chapter named.
+- **K2695-11** (V5) — at the proof's browser walk. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
+- **K2693-3** (V5) — its own release, next. The chapters' own prose still says *rung* and *wall* where the pages say *stage* and *time limit* (about 1059 *rung* and 456 *wall* outside the archive; some are code names or measured wall time, which stay). *Owner:* every chapter (R5 docs pass)
 
 ---
 
