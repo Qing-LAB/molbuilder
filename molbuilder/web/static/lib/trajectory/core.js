@@ -1364,16 +1364,16 @@ import { outcome } from "../validation-findings.js";
         const signal = state.lifecycle.pollAbort.signal;
         state.lifecycle.pollInFlight = true;
         // THE FILE THIS POLL IS FOR, read once and carried.
-        // `/api/watch/data` takes no path -- it answers for whatever the
-        // server currently holds -- so the question "is this answer still
-        // ours?" can only be asked of the file we were showing when the
-        // poll went out.
+        // `/api/watch/data` answers for whatever the server currently holds
+        // -- so the question "is this answer still ours?" can only be asked
+        // of the file we were showing when the poll went out -- and it names
+        // that file, so a server that holds none, restarted under this
+        // viewer, takes it up (`web/trajectory.md` § 5).
         const myPath = state.fileState.path;
         try {
             const mtime = state.fileState.mtime;
-            const url = mtime !== null
-                ? "/api/watch/data?mtime=" + encodeURIComponent(mtime)
-                : "/api/watch/data";
+            const url = "/api/watch/data?path=" + encodeURIComponent(myPath || "")
+                + (mtime !== null ? "&mtime=" + encodeURIComponent(mtime) : "");
             // THE ONE READER (ui-contract.md § 12).
             const a = await ask(url, { signal: signal });
             // A cancelled ask: dispose() or a file-change supersede ran.

@@ -2796,19 +2796,6 @@ def jupyter_group():
     """
 
 
-#: What a supervisor that PREDATES the notebook feature cannot do, and the
-#: only thing that gives it the ability.  A supervisor survives a code reload
-#: by design (`jupyter.md` § 3.4), so this is an ordinary state on a machine
-#: that has been running molbuilder since before the feature landed.
-_PREDATES_NOTE = (
-    "  If the notebook does not come up, this supervisor may PREDATE the\n"
-    "  notebook feature -- it survives a code reload, so\n"
-    f"  `{as_typed('serve', 'stop')}` then\n"
-    f"  `{as_typed('serve', 'start')}` is what gives it\n"
-    f"  one.  `{as_typed('serve', 'status')}` names the server log, which\n"
-    "  says `notebook: not configured for this server` in that case.")
-
-
 def _port_in_use(host: str, port: int):
     """``None`` when the bind would succeed, else the ``OSError`` saying why.
 
@@ -2887,8 +2874,8 @@ def _jupyter_signal(port: int, verb: str) -> None:
     **A DELIVERED SIGNAL IS NOT A DONE DEED.**  `signal_supervisor` answers
     for the delivery; the handler runs in another process and, if that
     supervisor holds no notebook argv, writes *"notebook: not configured for
-    this server"* into the SERVE log and returns.  So a start is followed by
-    :data:`_PREDATES_NOTE`, which says where that is written.
+    this server"* into the SERVE log and returns -- which `jupyter status`
+    names, with the notebook's own log, when the notebook is not running.
 
     A START reads molbuilder.json first, as the notebook's shepherd will
     (`jupyter.ask_start`): a broken file is refused here, `Error: ...`
@@ -2902,8 +2889,6 @@ def _jupyter_signal(port: int, verb: str) -> None:
             f"  The notebook server is held by the server's supervisor; "
             f"start one with `{as_typed('serve', 'start', '--port', port)}`.")
     click.echo(f"asked the supervisor to {verb} the notebook: {msg}")
-    if verb == "start":
-        click.echo(_PREDATES_NOTE, err=True)
 
 
 @jupyter_group.command("start", short_help="start the notebook server")
@@ -3010,7 +2995,6 @@ def cmd_jupyter_status(port):
             click.echo(f"  last log:  {nb_log}")
         click.echo(f"  and:       {serve_log(port)}  (why a start did not "
                    f"take)")
-        click.echo(_PREDATES_NOTE)
         _say_which_notebooks_else(port)
         raise SystemExit(1)
     click.echo(f"running    pid {st['pid']}, port {st['port']}")
@@ -3184,8 +3168,7 @@ def cmd_serve_status(port):
     that has to be told which port can only ever confirm a guess.
     """
     from .config_dir import serve_log, serve_pidfile
-    from .serve_daemon import (nothing_named, pid_state, read_bound_host,
-                               read_pid)
+    from .serve_daemon import nothing_named, pid_state, read_pid
 
     if port is None:
         raise SystemExit(_survey())
@@ -3211,15 +3194,6 @@ def cmd_serve_status(port):
     click.echo(f"checkout:  {read_checkout(port) or 'not recorded'}")
     ok, said = _probe_health(port)
     click.echo(f"answering: {said}")
-    if not ok and read_bound_host(port) is None:
-        # A SUPERVISOR AN OLDER MOLBUILDER STARTED kept no host, so it is
-        # asked at the default bind -- the wrong place for a server started
-        # on another (`deployment.md` § 1.0b).
-        click.echo("  NOTE: this supervisor kept no host, so it was asked at "
-                   f"{_DEFAULT_SERVE_HOST}; "
-                   f"`{as_typed('serve', 'stop', '--port', port)}` then "
-                   f"`{as_typed('serve', 'start', '--port', port)}` records "
-                   f"it.")
     # A SUPERSET OF THE SURVEY ROW THAT SENT YOU HERE.  The survey prints
     # `notebook: yes|no` and the port-clash note and then says "detail on
     # one: ... --port <port>" (`ops/deployment.md` § 1.0c).

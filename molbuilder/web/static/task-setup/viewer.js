@@ -375,13 +375,20 @@ function renderStages(task) {
                             && _meta[col].stages.length)
                 ? _meta[col].stages : null;
             if (owners && !readsHere(col, name)) {
+                // THE STAGES THAT READ IT, by this calculation's own names
+                // -- the rows the table shows; the catalogue's roles only
+                // where no row of this calculation reads it.
+                const readers = stages.map((s) => s && s.name)
+                    .filter((n) => n && readsHere(col, n));
+                const who = readers.length ? readers.join(" / ") : owners.join(" / ");
                 const foreign = el("input", {
                     class: "ts-cell", value: "", disabled: "yes",
                     placeholder: "\u2014",
-                    title: labelOf(col) + " is read by the "
-                           + owners.join(" / ") + " stage \u2014 not this one",
+                    title: labelOf(col) + " is read by "
+                           + (readers.length === 1 ? "the stage " : "the stages ")
+                           + who + " \u2014 not this one",
                     "aria-label": labelOf(col) + " on " + name
-                        + " \u2014 read by " + owners.join(" / ") + " only",
+                        + " \u2014 read by " + who + " only",
                     "data-foreign": "yes",
                 });
                 tr.appendChild(el("td", { "data-foreign": "yes" }, foreign));
@@ -4097,12 +4104,16 @@ function prepButton(kind, picks) {
         say.textContent = String(prepared);
         tone(say, "warn");
     }
-    /* ONLY THE PREVIEW IS REGISTERED.  `_syncPrepButtons` sets
-     * `disabled = !machine` on everything it holds -- so registering the
-     * write button would hand its enabled-ness a SECOND owner, and picking a
-     * machine would enable a write nobody had previewed.  The machine gate
-     * still applies to it, through `blocked()`, which both buttons ask. */
-    if (!prepared && !unread) _PREP_WIDGETS.push({ btn: btnPreview, say, kind });
+    /* THE PREVIEW IS SYNCED WHOLE; THE WRITE, ONLY DISABLED.  `_syncPrepButtons`
+     * enables a Preview once nothing stands in its way -- a write it may
+     * only ever disable, saying why: only a Preview enables a write, so
+     * picking a machine never enables one nobody previewed, and an edit
+     * made after a Preview -- one that does not parse, which repaints no
+     * panel, included -- disables it at once (§ 2.3). */
+    if (!prepared && !unread) {
+        _PREP_WIDGETS.push({ btn: btnPreview, say, kind });
+        _PREP_WIDGETS.push({ btn: btnWrite, say, kind, write: true });
+    }
     _syncPrepButtons();
     return wrap;
 }
@@ -4124,6 +4135,13 @@ function _syncPrepButtons() {
     const why = _edited ? SAVE_FIRST
               : !_machine ? MACHINE_FIRST : null;
     for (const w of _PREP_WIDGETS) {
+        // A WRITE IS ONLY EVER DISABLED HERE, saying why; its Preview says
+        // the rest in the box they share.
+        if (w.write) {
+            if (why) w.btn.disabled = true;
+            w.btn.title = why || "";
+            continue;
+        }
         w.btn.disabled = !!why;
         w.btn.title = why || ("Shows what prep would write for " + _machine
                               + " \u2014 writes nothing");

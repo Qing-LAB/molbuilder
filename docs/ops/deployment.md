@@ -139,10 +139,8 @@ stale, never signalled.
 * **`status`** answers two different questions separately: *is the
   process up* (the pidfile checks above) and *is it answering*
   (`/api/health`, asked at the address the server was started on — `0.0.0.0`
-  or `::` on loopback — straight to it, never through a proxy your shell names;
-  a server whose supervisor an older molbuilder started kept no host, and is
-  asked at `127.0.0.1`, which a NO names, with `serve stop` then `serve start`
-  to record it) — the 2026-08-28 wedge was precisely a
+  or `::` on loopback — straight to it, never through a proxy your shell names)
+  — the 2026-08-28 wedge was precisely a
   server that was up and not answering, and a status that conflated the two
   would have called it healthy.
 * **`restart`** signals the supervisor (`SIGHUP`), which recycles the

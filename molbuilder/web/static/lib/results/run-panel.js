@@ -406,7 +406,7 @@ function summary(rec) {
     return parts;
 }
 
-/* ---- the five sections -------------------------------------------------- */
+/* ---- the four sections -------------------------------------------------- */
 
 function verdictSection(rec) {
     const v = rec.verdict || {};
@@ -535,20 +535,6 @@ function computationSection(rec) {
     return s;
 }
 
-/** THE LOAD SECTION (§ 3a): the record's `load` rows, the chart's box under
- *  them, and the monitor's words for what each percentage is a fraction of;
- *  `mount()` draws the chart once the section is on the page -- the plot box
- *  sizes from its box -- asking by the record's own samples file, and the
- *  panel releases it before it draws again. */
-function loadSection(rec) {
-    const s = section("Load");
-    s.appendChild(rows(rec.load));
-    const box = el("div", "rp-load-chart plot-box");
-    const basis = el("p", "rp-load-basis");
-    s.appendChild(box);
-    s.appendChild(basis);
-    return { section: s, mount: () => mountLoad(box, basis, rec) };
-}
 
 function deckSection(rec) {
     const s = section("Deck");
@@ -572,6 +558,8 @@ function deckSection(rec) {
  * at work's, `points` that run's view. */
 const shown = { record: null, dir: "", points: null, load: null };
 let open = false;
+/* THE LOAD CARD'S FOLD, its own: opening it opens no detail of the run. */
+let loadOpen = false;
 
 /** A run of points' line: its count, and the point whose record the panel
  *  shows, named in the page's one wording (results.md § 2.5) -- *at work*
@@ -588,30 +576,80 @@ function leadOf(points) {
         .filter(Boolean).join(" \u00b7 ");
 }
 
+/** THE CARD'S CLOSED LINE, the Run panel's and the Load card's alike: its
+ *  toggle, then its parts. */
+function headOf(name, title, isOpen, parts, onToggle) {
+    const head = el("div", "rp-head");
+    const toggle = el("button", "rp-toggle", name);
+    toggle.type = "button";
+    toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+    toggle.title = title;
+    head.appendChild(toggle);
+    const line = el("span", "rp-summary");
+    parts.forEach((p) => line.appendChild(typeof p === "string" ? el("span", "rp-part", p) : p));
+    head.appendChild(line);
+    head.addEventListener("click", onToggle);
+    return head;
+}
+
+/** THE LOAD CARD (§ 3a): under the Run panel, its own fold -- its closed
+ *  line the samples it holds; open, the record's `load` rows, the chart
+ *  (mounted once the card is on the page, the plot box sizing from its box,
+ *  asked by the record's own samples file) and the monitor's words for what
+ *  each percentage is a fraction of.  The chart is let go before every
+ *  drawing of the card. */
+function renderLoad() {
+    const host = document.getElementById("results-load-panel");
+    if (!host) return;
+    if (shown.load) { shown.load.release(); shown.load = null; }
+    host.textContent = "";
+    const rec = shown.record;
+    if (!rec || !rec.load) { host.hidden = true; return; }
+    host.appendChild(headOf("Load",
+        loadOpen ? "Hide the run's load" : "Show the run's load over its time",
+        loadOpen, [`${rec.load.samples} sample${Number(rec.load.samples) === 1 ? "" : "s"}`,
+                   "use, memory and SCF iterations over the run's time"],
+        () => {
+            loadOpen = !loadOpen;
+            renderLoad();
+            const again = host.querySelector(".rp-toggle");
+            if (again) again.focus();
+        }));
+    host.hidden = false;
+    if (!loadOpen) return;
+    const body = el("div", "rp-body");
+    body.appendChild(rows(rec.load));
+    const box = el("div", "rp-load-chart plot-box");
+    const basis = el("p", "rp-load-basis");
+    body.appendChild(box);
+    body.appendChild(basis);
+    host.appendChild(body);
+    shown.load = mountLoad(box, basis, rec);
+}
+
+/** Both cards, for the record the page now holds. */
 function render() {
+    renderLoad();
+    renderRun();
+}
+
+/** THE RUN PANEL alone -- its own toggle redraws it and leaves the Load
+ *  card, and its chart, as they are. */
+function renderRun() {
     const host = document.getElementById("results-run-panel");
     if (!host) return;
-    // THE LOAD CHART IS LET GO before its box is: the plot box watches it.
-    if (shown.load) { shown.load.release(); shown.load = null; }
     host.textContent = "";
     const rec = shown.record;
     if (!rec) { host.hidden = true; return; }
 
     if (shown.points) host.appendChild(el("p", "rp-lead",
                                           leadOf(shown.points)));
-    const head = el("div", "rp-head");
-    const toggle = el("button", "rp-toggle", "Run");
-    toggle.type = "button";
-    toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    toggle.title = open ? "Hide what ran" : "Show what ran, with what, and how it went";
-    head.appendChild(toggle);
-    const line = el("span", "rp-summary");
-    if ((rec.verdict || {}).state) line.appendChild(chip(rec.verdict.state));
-    summary(rec).forEach((p) => line.appendChild(el("span", "rp-part", p)));
-    head.appendChild(line);
-    head.addEventListener("click", () => {
+    const head = headOf("Run",
+        open ? "Hide what ran" : "Show what ran, with what, and how it went",
+        open, [...((rec.verdict || {}).state ? [chip(rec.verdict.state)] : []),
+               ...summary(rec)], () => {
         open = !open;
-        render();
+        renderRun();
         // THE PANEL IS DRAWN AGAIN, its toggle with it: focus goes back to
         // the toggle, so a keyboard user stays where they pressed
         // (ui-contract.md § 4.1).
@@ -625,11 +663,8 @@ function render() {
         if (rec.verdict) body.appendChild(verdictSection(rec));
         if (rec.setup) body.appendChild(setupSection(rec));
         if (rec.computation) body.appendChild(computationSection(rec));
-        const load = rec.load ? loadSection(rec) : null;
-        if (load) body.appendChild(load.section);
         if (rec.deck) body.appendChild(deckSection(rec));
         host.appendChild(body);
-        if (load) shown.load = load.mount();
     }
     host.hidden = false;
 }

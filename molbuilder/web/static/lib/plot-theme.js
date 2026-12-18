@@ -95,8 +95,8 @@
      * the y-axis is logarithmic, where Plotly places a shape by the value
      * and an annotation by its log10 -- so the label is put on its line,
      * not at 10^value (`web/trajectory.md` § 3).  ``axis``: the y-axis the
-     * line lies on -- a stacked chart's lower panel's (``"y2"``, the Run
-     * panel's Load chart); the first by default. */
+     * line lies on -- a stacked chart's lower panel's (``"y2"``, the Load
+     * card's chart); the first by default. */
     function thresholdMark(value, text, colour, log, tag, axis) {
         return {
             // ``tag``: what the line is, in the chart table -- the chart's

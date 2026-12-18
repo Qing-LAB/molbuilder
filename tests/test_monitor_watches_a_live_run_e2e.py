@@ -231,8 +231,8 @@ def test_a_run_still_going_states_what_its_percentages_are_a_fraction_of(
         run, tmp_path, monkeypatch):
     """`run-reports.md` § 2.1a, § 2.5: the monitor states its basis -- what
     every percentage is a fraction of, and the memory limit -- as its
-    samples start, so a run still going says it (the Run panel's Load
-    chart, `web/results.md` § 3a); the kernel's peak, which only the end
+    samples start, so a run still going says it (the Load card's chart,
+    `web/results.md` § 3a); the kernel's peak, which only the end
     knows, is not on that line.
 
     THE SILENT FAILURE: a running job's Load chart with no word of what

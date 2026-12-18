@@ -1343,7 +1343,7 @@ def record_of(run: "Run", *, status=None, fields=None):
 
 
 def load_of(run: "Run") -> Optional[Dict[str, Any]]:
-    """HOW THE RUN'S LOAD WENT OVER ITS TIME -- the Run panel's Load chart
+    """HOW THE RUN'S LOAD WENT OVER ITS TIME -- the Load card's chart
     (`web/results.md` § 3a; `GET /api/results/load`): ``monitored_elapsed_s``,
     each sample's seconds since the monitor's first (`model/parse.md` § 2a,
     P-T1: the monitor's window, not the run's); ``curves``, each column of

@@ -73,9 +73,7 @@ let framedKey = null;
 /** Set when the person clicks Start, cleared the moment something is running.
  *  THE START ENDPOINT CANNOT REPORT AN ASYNCHRONOUS FAILURE: it answers 202
  *  when the signal is DELIVERED, and the supervisor's handler is a no-op if
- *  it holds no notebook argv -- the ordinary state of a supervisor that
- *  predates this feature, because a supervisor SURVIVES a code reload by
- *  design (`jupyter.md` § 3.4).  A shepherd that starts and exits at once (a
+ *  it holds no notebook argv.  A shepherd that starts and exits at once (a
  *  broken env) reads the same.  Without this the tab just redrew the Start
  *  button: click, nothing, click, nothing. */
 let startAsked = false;
@@ -341,16 +339,12 @@ const STATES = [
         return;
       }
       // TWO LOGS, AND THEY HOLD DIFFERENT FAILURES.  Everything
-      // `_start_jupyter` cannot do -- no argv (a supervisor predating this
-      // feature), the log could not be opened, the spawn raised -- is in the
+      // `_start_jupyter` cannot do -- no argv, the log could not be opened,
+      // the spawn raised -- is in the
       // SERVE log, because the notebook log is the thing that could not be
       // started.  Everything jupyter-server itself refuses is in the
       // NOTEBOOK log.
-      sayError("Asked for a notebook and none started. The molbuilder "
-               + "server may have been started before this feature, and a "
-               + "code reload keeps it -- `" + window.molbuilder.typed("serve", "stop")
-               + "` then `" + window.molbuilder.typed("serve", "start")
-               + "` gives it one. `"
+      sayError("Asked for a notebook and none started. `"
                + window.molbuilder.typed("serve", "status")
                + "` names the server log; `"
                + window.molbuilder.typed("jupyter", "status")

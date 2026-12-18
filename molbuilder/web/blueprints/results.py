@@ -302,8 +302,8 @@ def api_results_dir():
 
 @bp.route("/api/results/load", methods=["GET"])
 def api_results_load():
-    """**How a run's load went over its time** -- the Run panel's Load
-    chart (`web/results.md` § 3a), asked as the section opens by the run
+    """**How a run's load went over its time** -- the Load card's chart
+    (`web/results.md` § 3a), asked as the card opens by the run
     record's samples file ``path`` (a run's folder answers alike): the run
     door's `load_of`, served whole (`web-api.md`).  A
     folder that is no run of ours, or a run that wrote no ``util.csv``, is

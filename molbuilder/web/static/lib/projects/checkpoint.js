@@ -396,6 +396,9 @@ function _renderActiveView(states) {
     // truth -- no race between toggles).
     if (elList)  elList.hidden  = true;
     if (elGraph) elGraph.hidden = true;
+    // A LIST NOT READ shows no view: its failure is said, never drawn as an
+    // empty list (ui-contract.md § 12).
+    if (!states) return;
     if (_viewMode === "graph") {
         if (elGraph) elGraph.hidden = false;
         _renderGraph(states);
@@ -620,6 +623,15 @@ async function _readInto(dir, sig, opts) {
             if (dir !== _state.currentDir) return;
             if (lsRes.ok && lsRes.body.states) {
                 _renderStates(lsRes.body.states);
+            } else if (!lsRes.ok && !lsRes.aborted) {
+                // THE LIST NOT READ is said, and the rows of an earlier read
+                // go with it -- never left up as if they were the answer
+                // (ui-contract.md § 12).
+                elList.hidden = true;
+                if (elGraph) elGraph.hidden = true;
+                _state.states = null;
+                _showAdvisory("The folder's saved states could not be listed: "
+                              + lsRes.error);
             }
         } else {
             elList.hidden = true;

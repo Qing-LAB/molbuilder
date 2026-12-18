@@ -332,7 +332,7 @@ def _instruments(f: RunFiles) -> Dict[str, Any]:
     utilisation and memory through the one door, what every percentage is a
     fraction of in the monitor's words (``basis_said``), the node -- and
     ``load``, the run's samples file and how many samples it holds, which
-    the Run panel's Load section draws through its own route
+    the Results tab's Load card draws through its own route
     (`runs.load_of`)."""
     from ..instruments import metrics_of, utilisation
     from ..instruments.utilisation import memory_words

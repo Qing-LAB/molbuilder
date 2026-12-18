@@ -1526,7 +1526,7 @@ deltas the mean is taken over, before the warm-up drop, which is the mean's.
 Each row reader answers its rows to the file catalogue's `timing_rows`
 question as well as its figures to `timing`, so the rows are read once, by
 the reader that reads them for the mean; `iterations_of(path)` asks them by
-the file's role. The Run panel's Load chart draws them (`web/results.md`
+the file's role. The Load card's chart draws them (`web/results.md`
 § 3a).
 
 **A run's samples, as one series** (`util_csv.util_csv_series`): each
@@ -1667,7 +1667,7 @@ folder's decks state. *(input molbuilder does not take — the user, 2026-10-03)
 | **setup** | every parameter the engine read: the default, what the run asked for, what the engine used | the Run panel; the electronic-state read-back once it is built (`science/chemistry-correctness.md` ES10 — after the finish line, `plans/plan.md` *Decided* 2) |
 | **deck** | which file ran, its hash, whether it is still the stage's deck, what it was gathered from | the Run panel; the transport record |
 | **verdict** | how it ended, whether each phase converged, what was asked and not used | the Run panel; the transport record |
-| **load** | the run's samples file and how many samples it holds | the Run panel's Load section, which asks its curves of their own route by that file (`runs.load_of`, `web/results.md` § 3a) |
+| **load** | the run's samples file and how many samples it holds | the Results tab's Load card, under the Run panel, which asks its curves of their own route by that file (`runs.load_of`, `web/results.md` § 3a) |
 
 The SCF iterations are not in the record: the SCF plots read them from the
 trajectory the viewer loads (`web/trajectory.md`), and the Load chart each

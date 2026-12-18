@@ -242,7 +242,10 @@ beside the badge, never inside it (`model/parse.md` § 2b, P-S2).
 
 The viewer **loads once** (`POST /api/watch/load`), renders, and then — while
 the run is live, queued or running — **polls every 15 seconds**
-(`GET /api/watch/data`). Each poll sends the last timestamp it saw; the server
+(`GET /api/watch/data`). Each poll sends the last timestamp it saw and the file
+it shows, whole — so a server restarted under an open viewer, which holds no
+file, takes that one up as a load would, and the viewer goes on without a
+reload *(the person, 2026-12-07: "option 1")*; the server
 replies "nothing changed" with how the run is doing (and the viewer waits, or
 stops once the run is no longer live), or "here's the new data" (and the viewer
 appends the new frames and redraws only what moved). How the run is doing is
@@ -255,7 +258,7 @@ flowchart TD
   LOAD --> R["render: the 3D movie + the four plots + the badge + the SCF line"]
   R --> Q{"is the run live? — queued or running"}
   Q -->|"no"| DONE["no polling — Finished, Stopped or Not launched"]
-  Q -->|"yes"| POLL["every 15s — GET /api/watch/data with the last timestamp<br/>unchanged → how the run is doing · changed → append frames + replot"]
+  Q -->|"yes"| POLL["every 15s — GET /api/watch/data with the last timestamp and its file<br/>unchanged → how the run is doing · changed → append frames + replot"]
   POLL -->|"the run is no longer live"| DONE
   POLL -.->|"still live"| POLL
 ```
@@ -324,7 +327,7 @@ own Export besides: its picture, and the numbers it draws, as it draws them
 ## 7. Under the hood, briefly
 
 - Two endpoints: `POST /api/watch/load` (parse a run) and
-  `GET /api/watch/data?mtime=…` (poll for growth) — see
+  `GET /api/watch/data?path=…&mtime=…` (poll for growth, naming its file) — see
   [`web-api.md`](?doc=web/web-api.md). Beside the parse, each answer carries
   the engine's words (`viewer_words`), and its `data` whether the file's own
   ending did not reach its end (`stopped`) and the run's memory cap in words

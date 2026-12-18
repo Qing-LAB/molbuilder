@@ -10,7 +10,7 @@ Routes (registered with no url_prefix; each carries its own full path):
                                 a run's folder, which the run door
                                 resolves to one file (``runs.openable``;
                                 ``docs/model/parse.md`` § 5.1).
-    GET  /api/watch/data       poll for changes (mtime-based)
+    GET  /api/watch/data       poll for changes (mtime-based; names its file)
 
 Flow on /results: the user picks a trajectory file in the Projects
 sidebar; the registry mounts the trajectory inspector; the inspector
@@ -420,6 +420,45 @@ def _targets_of(data) -> Optional[Dict[str, Any]]:
             "said": _K.targets_said(ct)}
 
 
+def _watch_file(path: str, raw_path: Optional[str] = None,
+                resolved_from_dir: Optional[str] = None
+                ) -> Optional[Tuple[str, int]]:
+    """THE FILE ``path`` TAKEN UP AS THE ONE WATCHED (`web-api.md`, the
+    `/api/watch/*` row):
+    its parser detected before it is committed, so an unsupported file
+    does not blank out a working one, and a file no trajectory refused --
+    ``(words, status)`` -- else ``None``, the state set for a parse at the
+    next read.  The load's, and a poll's whose server holds no file (a
+    restart).  ``raw_path`` and ``resolved_from_dir``: the folder a load
+    was given, which its refusal names."""
+    try:
+        parser_cls = detect_parser(path)
+    except ParseError as exc:
+        # ParseError, NOT just UnknownFormatError.  `detect()` also
+        # raises AmbiguousFormatError when two parsers claim one
+        # file, and that is its SIBLING, not its subclass
+        # (`parse/errors.py`).  The message names the clashing
+        # parsers, so a 400 carrying it is useful.
+        return str(exc), 400
+    refusal = _refuse_if_not_a_trajectory(parser_cls)
+    if refusal is not None and resolved_from_dir is not None:
+        # A FOLDER WHOSE RESULT IS NO TRAJECTORY -- a transmission run's, its
+        # calculation's report at its point (`runs.openable`) -- is said so,
+        # with where it opens, never sent to a log the run does not write.
+        refusal = (f"{raw_path} opens {path} -- {parser_cls.label}, which "
+                   f"the Results tab shows; this viewer shows a run's frames "
+                   f"over time.")
+    if refusal is not None:
+        return refusal, 400
+    with _lock:
+        _state["path"]     = path
+        _state["mtime"]    = None      # force a re-parse next time
+        _state["data"]     = None
+        _state["parser"]   = parser_cls
+        _state["uploaded"] = False
+    return None
+
+
 @bp.route("/api/watch/load", methods=["POST"])
 def api_load():
     """Two body shapes:
@@ -473,35 +512,9 @@ def api_load():
     else:
         path = raw_path
 
-    # Auto-detect parser before committing to the new path so an
-    # unsupported file doesn't blank out a working one.
-    try:
-        parser_cls = detect_parser(path)
-    except ParseError as exc:
-        # ParseError, NOT just UnknownFormatError.  `detect()` also
-        # raises AmbiguousFormatError when two parsers claim one
-        # file, and that is its SIBLING, not its subclass
-        # (`parse/errors.py`).  The message names the clashing
-        # parsers, so a 400 carrying it is useful.
-        return err(str(exc), 400)
-
-    refusal = _refuse_if_not_a_trajectory(parser_cls)
-    if refusal is not None and resolved_from_dir is not None:
-        # A FOLDER WHOSE RESULT IS NO TRAJECTORY -- a transmission run's, its
-        # calculation's report at its point (`runs.openable`) -- is said so,
-        # with where it opens, never sent to a log the run does not write.
-        refusal = (f"{raw_path} opens {path} -- {parser_cls.label}, which "
-                   f"the Results tab shows; this viewer shows a run's frames "
-                   f"over time.")
-    if refusal is not None:
-        return err(refusal, 400)
-
-    with _lock:
-        _state["path"]     = path
-        _state["mtime"]    = None      # force a re-parse next time
-        _state["data"]     = None
-        _state["parser"]   = parser_cls
-        _state["uploaded"] = False
+    refused = _watch_file(path, raw_path, resolved_from_dir)
+    if refused is not None:
+        return err(*refused)
 
     state, fault = _refresh_if_changed()
     if fault:
@@ -581,8 +594,8 @@ def _api_load_multipart(uploaded_file):
         parser_cls = detect_parser(tmp_path)
     except ParseError as exc:
         # Don't keep an undetectable upload around.  ParseError covers
-        # AmbiguousFormatError as well -- see the note at the JSON-path
-        # branch above.
+        # AmbiguousFormatError as well -- see the note in
+        # :func:`_watch_file`.
         _remove_temp_quietly(tmp_path)
         return err(str(exc), 400)
 
@@ -626,8 +639,25 @@ def _api_load_multipart(uploaded_file):
 
 @bp.route("/api/watch/data")
 def api_data():
-    """Return the parsed payload, or just an mtime if nothing changed."""
+    """Return the parsed payload, or just an mtime if nothing changed.
+
+    ``path``: the file the asking viewer shows.  A server holding no file
+    -- restarted under an open viewer -- takes it up as a load would
+    (:func:`_watch_file`, through the fence), so the viewer goes on without
+    a reload (`web/trajectory.md`, the person's choice of 2026-12-07)."""
     client_mtime = request.args.get("mtime", type=float)
+    raw = (request.args.get("path") or "").strip()
+    if raw:
+        # THROUGH THE FENCE whenever it is given (`web-api.md` § 2.1), taken
+        # up only by a server that holds no file.
+        from .files import _existing, _resolve_within_roots
+        named = str(_existing(_resolve_within_roots(raw)))
+        with _lock:
+            holding = _state["path"]
+        if not holding:
+            refused = _watch_file(named)
+            if refused is not None:
+                return err(*refused)
     state, fault = _refresh_if_changed()
     if fault:
         # web-api.md § 1, *Status codes* -- server fault: parse / IO error on a

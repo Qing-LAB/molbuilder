@@ -205,7 +205,7 @@ def iterations_of(path) -> List[Tuple[float, str, float]]:
     """Each SCF iteration of the timing file ``path``
     (:func:`iteration_seconds`), its rows read by the reader its role names
     for ``timing_rows`` -- the rows its figures are taken over -- or ``[]``
-    when it is no timing file or cannot be read.  The Run panel's Load chart
+    when it is no timing file or cannot be read.  The Load card's chart
     draws them (`web/results.md` § 3a)."""
     rows = _read_by_role(path, "timing_rows")
     return iteration_seconds(rows) if rows else []

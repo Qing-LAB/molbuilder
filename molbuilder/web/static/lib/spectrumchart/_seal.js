@@ -136,6 +136,22 @@ const TOOLBAR_PX = 28;
 const LINE_PX = 16;
 const GAP_PX = 2;
 
+/* A LANE'S REASON, BROKEN AT ITS WORDS to the width it is drawn across: the
+ * library draws a note on one line however long, and a narrow chart would
+ * cut the end of the sentence off.  A character of WORDS_PX type is taken
+ * as 0.6 of its size wide, the widest the library's fonts set. */
+const wrappedTo = (text, px) => {
+    const most = Math.max(24, Math.floor((px * 0.9) / (WORDS_PX * 0.6)));
+    const lines = [];
+    let line = "";
+    String(text).split(/\s+/).forEach((word) => {
+        if (line && (line + " " + word).length > most) { lines.push(line); line = word; }
+        else line = line ? line + " " + word : word;
+    });
+    if (line) lines.push(line);
+    return lines.join("<br>");
+};
+
 /**
  * Build the drawing surface inside `host` and return its doors (§ 8.4).
  *
@@ -169,7 +185,7 @@ export async function openSurface(host) {
      *
      * The ORDER is fixed -- the note when there is one, then the readout, then
      * the lanes' words and notes -- because `recolour` reaches the readout by
-     * index. */
+     * index, and `resize` each lane's words. */
     const annotationsFor = (picture) => {
         // `line` rows up from the plot's top edge -- see `t` in layoutFor.
         const at = (text, x, anchor, colour, line) => ({
@@ -184,7 +200,7 @@ export async function openSurface(host) {
         (picture.lanes || []).forEach((lane, i) => {
             if (lane.words) {
                 out.push({
-                    text: lane.words, showarrow: false,
+                    text: wrappedTo(lane.words, surface.clientWidth || 640), showarrow: false,
                     xref: "paper", x: 0.5, xanchor: "center",
                     yref: `${axisRefFor(i)} domain`, y: 0.5, yanchor: "middle",
                     font: { color: lane.wordsTone === "attention"
@@ -694,6 +710,18 @@ export async function openSurface(host) {
              * tab, ranged again when shown) change nothing. */
             const lanes = (lastPicture && lastPicture.lanes) || [];
             const patch = {};
+            /* A LANE'S REASON BROKEN AGAIN at the new width (§ 6.2), reached
+             * by the order `annotationsFor` keeps: the note, the readout,
+             * then each lane's words and note. */
+            let at = (lastPicture && lastPicture.note ? 1 : 0) + 1;
+            lanes.forEach((lane) => {
+                if (lane.words) {
+                    patch[`annotations[${at}].text`] =
+                        wrappedTo(lane.words, surface.clientWidth || 640);
+                    at += 1;
+                }
+                if (lane.note) at += 1;
+            });
             lanes.forEach((lane, i) => {
                 if (!lane.note || !(panelPxFor(lastPicture, i) > LINE_PX)) return;
                 const range = rangeFor(lastPicture, i);

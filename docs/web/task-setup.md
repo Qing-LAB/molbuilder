@@ -413,7 +413,7 @@ every rung is not a column (`shared`)** — it is edited in the template, on the
 tab that owns it, and a column here would be a per-rung override `prep`
 refuses by name. **A column
 a rung does not read (`stages`, by the rung's ROLE) shows on that rung's row as
-a disabled cell naming the rungs that read it**, never as an editor — a
+a disabled cell naming the stages that read it, by the calculation's own stage names**, never as an editor — a
 transmission window on the seed's row — and the picker names those rungs beside the item (*read by
 transmission*, 2026-10-11). **A cell whose setting takes no effect under its row's values is
 greyed the same way**, by the setting's `active_when` — the form's rule

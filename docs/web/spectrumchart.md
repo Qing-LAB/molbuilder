@@ -787,7 +787,8 @@ recolour(marks, words)          change the colours already drawn, and the line
                                 left out when it did not move; no rebuild
 resize()                        the box changed; fill it -- and a lane with a
                                 note, its range again where its height moved
-                                it (§ 6.2), a zoom the person set kept (§ 5.3)
+                                it (§ 6.2), a zoom the person set kept (§ 5.3);
+                                a lane's reason broken again at its width (§ 6.2)
 onClick(cb)                     the user clicked: hand up where it landed on
                                 the frequency axis, and what a pixel is worth there
 onHover(cb)                     the pointer moved: the same, continuously, or
@@ -1125,7 +1126,7 @@ the difference, because § 8.4 is the whole of what it asks of that library.
 | § 6.1 — the indices must differ | a list containing the same index twice is refused whole, rather than resolved by a rule the caller cannot see |
 | § 6.2 — the picture is derived | a result with no activities anywhere draws one lane of equal lines at the modes' frequencies, an imaginary one among them marked apart, no curve and no height scale — and the same chart draws its lanes with heights and a curve once activities land; one with some activities draws the rest as pending — and neither picture is reachable by a setting |
 | § 6.2 — the markings are in the plot | the pending marks and the "not computed" wording are drawn on the surface: the module's markup carries no label, banner or text node beside the chart |
-| § 6.2 — a lane's reason is across its panel | a lane with no value, given the caller's words, says them inside its own panel, its axis titled with its label and unit alone; given `null`, it says *not computed* there |
+| § 6.2 — a lane's reason is across its panel | a lane with no value, given the caller's words, says them inside its own panel, broken at its words to the width it is drawn across, so a narrow chart cuts none off; its axis titled with its label and unit alone; given `null`, it says *not computed* there |
 | § 6.2 — a band is the caller's to say | a lane with values, given the caller's words, draws no stick and no curve and says them inside its panel; given `null`, it draws its values again (`test_a_lane_whose_values_hold_no_band_draws_none_and_says_why`) |
 | § 6.2 — words that ask are drawn to be seen | a lane's words given the tone `attention` are drawn in the attention colour, the same words with none in the colour of what is not computed; a tone other than `attention` changes nothing |
 | § 6.2 — a lane names what it is drawn at | a lane's note stands in its own panel's top-right corner, in the ink, on the ground, with values and without; `null` removes it; while it stands, the lane's tallest band ends below the note's row, and again after a resize; a resize ranges no lane without a note |

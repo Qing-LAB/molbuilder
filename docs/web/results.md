@@ -172,8 +172,8 @@ sends the chart's numbers to Plotly's cloud): the plot box's rule
 **The thirteen charts** (2.75.0, 2.76.0, 2.111.0): the trajectory viewer's
 energy, largest force, SCF energy and residuals; the transport report's T(E),
 DOS, I–V and convergence card; the vibration's spectrum, orbital levels and
-thermochemistry over temperature and in parts; the bench sweep; the Run
-panel's Load chart (§ 3a).
+thermochemistry over temperature and in parts; the bench sweep; the Load
+card's chart, under the Run panel (§ 3a).
 
 **One exporter, one table, one writer — a chart only says what it draws:**
 
@@ -185,7 +185,7 @@ panel's Load chart (§ 3a).
 | a chart | its own drawing code | its name, the selection it was drawn from and the person's choices, handed to the one draw it makes (`plotBox.draw(el, traces, layout, config, {chart, path, chosen})`); each curve's tag, on the curve it builds (`tag`); a threshold's tag, through the one threshold door (`thresholdMark(…, tag)`); where Plotly does not hold its data, or holds it in another unit than its chart-table x, `data()`, and a sealed drawing's `picture(fmt)` (below) |
 
 **A chart whose curves Plotly does not hold as its data** — or holds in
-another unit than its chart-table x, the Run panel's Load chart drawing in
+another unit than its chart-table x, the Load card's chart drawing in
 hours what its data states in seconds (§ 3a) — hands them itself, in the same
 shape, through two optional members of what it gives the draw: `data()` —
 `{curves, marks}` — and, for a sealed drawing, `picture(fmt)`. A spectrum drawn as mode positions alone draws no value:
@@ -764,19 +764,19 @@ which the record route answers beside the record.
   grid, axis, ink, the muted ink, the success colour of a target line, a hover
   label's ground, edge and words, the series palette, `--font-sans` — and
   `themedLayout()`; a hover label from them, `hoverLabel()`): the transport report's, the SCF plot, the bench chart, the
-  trajectory's energy and force, the Run panel's Load chart (§ 3a), and the spectra viewer's level diagram and
+  trajectory's energy and force, the Load card's chart (§ 3a), and the spectra viewer's level diagram and
   thermochemistry (`_esTheme`). A token that is
   not there is said, never covered by a second copy of its value. **One series palette**: a chart's
   curves are told apart by `--series-1` … `--series-5` (blue, orange, green,
   pink, purple — distinct on the dark card and to the common colour-vision
   deficiencies), the n-th curve or bar the n-th colour, a chart of one curve
-  the first — the Run panel's Load chart the n-th device's (§ 3a); a severity keeps its meaning, the target line's success colour,
+  the first — the Load card's chart the n-th device's (§ 3a); a severity keeps its meaning, the target line's success colour,
   never one curve among others *(the user, 2026-10-10)*. SpectrumChart keeps
   its own sealed palette ([`spectrumchart.md`](?doc=web/spectrumchart.md)
   § 11).
 * **One Plotly box**: every chart on this page — the transport report's, the
   SCF plot, the spectra tab's level diagram and thermochemistry, the bench
-  chart, the trajectory's energy and force, the Run panel's Load chart — is drawn through one door,
+  chart, the trajectory's energy and force, the Load card's chart — is drawn through one door,
   `lib/plot-box.js` (`molbuilder.plotBox.draw`, `say`, `release` — `draw`
   taking, for a chart that exports, its name, path and choices (§ 1.2); `say` the
   sentence a box shows in place of its chart, why there is none), into a box that
@@ -987,7 +987,7 @@ or, for a run stopped before the engine's wall was written — a scheduler's
 kill at the limit, a stop — *its 4h time limit*. A run told no wall says *no
 time limit* (*took 25s, no time limit*). Each length is said by the one helper
 (`timeSpan`). A run whose session log states no start — written before the line
-was — says the engine's wall time alone, as before. **Open, it has five sections**, in the order a person asks
+was — says the engine's wall time alone, as before. **Open, it has four sections**, in the order a person asks
 them when a number looks wrong:
 
 | section | what it shows | from |
@@ -995,17 +995,23 @@ them when a number looks wrong:
 | **Verdict** | how the run ended — its one ending, since a run is one start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) — each phase's convergence, each finding as a sentence with its number; the last step's largest force on its free atoms and, when it is the larger, on the held atoms; the stress in the (x, y) plane, a transport run's electrode plane — its xx, yy and xy components, in kbar, as the engine printed them, named by the record from the tensor's one order (`stress_in_plane_kbar`, `siesta_grammar.VOIGT`) beside the tensor it keeps raw — or, for a TranSIESTA device, the sentence that it computes no forces or stress (`model/parse.md` § 5d.6) | `verdict` |
 | **Setup** | one table — parameter · default · asked · used — the rows where asked ≠ used first and marked; an item the deck does not set reads *engine default*; a key read to several values shows them all, and the engine's own echo beside them; then, folded with its count, the keys the engine read that no catalogue item names; then the pseudopotentials | `setup` |
 | **Computation** | engine, build and solver; host and environment; the launch asked beside the ranks the engine ran on — and, for a run a sequence's group sent, the sequence that sent it, by its name, its job the sequence's (`computation.launch.sequence`); where the run came from, in the one composer's words ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — *Continued from* the run its launch record names, or the sentence of a run that continued from none (`continued_from_none`); a point, *Taken over from* the point its run's index names (`taken_over_from`), else *Continued from* or *Started from* its own start — stated only where a record says it ([`model/parse.md`](?doc=model/parse.md) § 5d.1a); the job's start and the time limit it was told (*Job started*, *Time limit*); start, end, engine wall time, seconds per iteration by phase; TBtrans's account of its loop and, while its estimate stands, when it was made (a transmission); peak memory against its limit, each a size in the server's words, and what each percentage is a fraction of, in the monitor's words (`basis_said`); the exit | `computation` |
-| **Load** | the run's load over its time, one chart (below), and under it what each percentage is a fraction of, in the monitor's words | `load` — the run's samples file and how many samples it holds; the curves asked of their own route by that file as the section opens; what they are read against, the record's (`computation.memory`: `mem_limit_gb`, `basis_said`; `computation.host.machine`) |
 | **Deck** | its path and sha256; whether it is still the stage's current deck — the deck prep wrote for it, read with the files beside the run's own, so a vibration call's coordinates, which its job writes, never read as a change (`runs.Run.current`); for a gathered rung, what was taken from which run — a point of a run of points, its run's gather and its own (`.gathered-from` at `run-<n>/` and in the point's folder); **View**, which opens it in the sidebar's text viewer (`projects.showPreview`) | `deck` |
 
-**The Load section draws the run's samples** *(the person, 2026-12-17: "a
-summary of the utils.csv when present to show the overall history of loads of
-the system such that it helps to visually diagnose if parameters are set in
-optimial way")*. It is offered where the record's `load` names the run's
-`util.csv`, and its curves are asked of `GET /api/results/load`
+**The Load card, under the Run panel, draws the run's samples** *(the
+person, 2026-12-17: "a summary of the utils.csv when present to show the
+overall history of loads of the system such that it helps to visually diagnose
+if parameters are set in optimial way"; "move those plot into their own
+foldable card/panel below run so it does not have to come all the way down
+below a long text details and user can open it easily")*. **Its own fold**:
+closed, one line — its toggle, *336 samples · use, memory and SCF iterations
+over the run's time*; open, the record's `load` rows (`samples_file`,
+`samples`), the chart, and under it the monitor's words for what each
+percentage is a fraction of. It opens and closes on its own, and the Run
+panel's fold leaves it as it is. It is offered where the record's `load` names
+the run's `util.csv`, the same record the Run panel shows, and its curves are asked of `GET /api/results/load`
 ([`web-api.md`](?doc=web/web-api.md)) by that file's whole path — the run the
 record is, a run picked off a ladder or a run of points' point at work alike
-(§ 0.3) — only as it is opened, so a closed panel reads no samples. **One
+(§ 0.3) — only as it is opened, so a closed card reads no samples. **One
 chart, three lanes on one time axis** — the seconds since the run's monitor
 wrote its first sample, drawn in hours, and handed to the chart's Export in
 the seconds the server sends (`monitored_elapsed_s`, through the Export's
@@ -1029,7 +1035,7 @@ are taken by (`util_csv`). The iterations are timed by the one rule the panel's
 mean is (`scf_timing_rows`, [`model/parse.md`](?doc=model/parse.md) § 5c), each
 iteration within one SCF of one phase. **Facts, no verdict**: what a lane says
 — the CPU well under what the job holds, memory near its limit, iterations
-slowing as memory climbs — is the person's to read. The section's words stay
+slowing as memory climbs — is the person's to read. The card's words stay
 the monitor's summary, in Computation (`instruments.utilisation`, the person's
 ruling of 2026-09-03). The chart is drawn again with each scan, as the whole
 panel is (*Re-read with the directory*, below), its zoom and the curves hidden
@@ -1066,9 +1072,9 @@ record as of the last scan; Reload refreshes it with the menu.
 listens to the picker's selection event — and to its scope event, because a
 scan that fails announces nothing: from the moment the panel is bound to
 another folder it is hidden until that folder's scan lands — and owns
-`lib/results/run-panel.css`; the Load section's chart is
-`lib/results/run-load.js`, which the panel mounts as the section opens and
-releases with it. `results/viewer.js` does not know it: § 1 keeps it to pick,
+`lib/results/run-panel.css`; it draws the Load card too, into
+`#results-load-panel` in the panel's own classes, whose chart is
+`lib/results/run-load.js`, mounted as the card opens and released with it. `results/viewer.js` does not know it: § 1 keeps it to pick,
 dispose and mount.
 
 ## 3b. The file card — what a file is, and who wrote it *(user, 2026-10-04)*
@@ -1470,11 +1476,11 @@ presenters pass (the same section; see [`presenters.md`](?doc=web/presenters.md)
   (F9).
 - `test_siesta_stopped_run_e2e.py::test_the_run_panel_says_what_ran_and_why_it_stopped`
   — the Run panel (§ 3a) on a SIESTA run the road makes and stops: the closed
-  line, the five sections, the deck's View, and hidden for a container and
+  line, the four sections and the Load card, the deck's View, and hidden for a container and
   under a rebind whose scan fails.
 - `test_siesta_optimization_run_e2e.py::test_the_run_panel_says_when_the_job_started_and_draws_its_load`
   — the closed line's start and *no time limit* for a run told no wall; the
-  Load section's three lanes, its reference line, its basis words and its
+  Load card's three lanes, its reference line, its basis words and its
   Export, its time drawn in hours, a file picked from the same scan keeping it,
   on the road's H2 relaxation;
   `::test_the_runs_load_is_its_samples_and_the_iterations_its_mean_is_taken_over`

@@ -109,11 +109,12 @@ export async function pickPath(opts) {
     try {
       const text = await opts.describe(path, entry);
       if (seq !== describeSeq) return;      // a newer selection landed
-      meta.textContent = text || "";
+      meta.replaceChildren(window.molbuilder.dom.codeWords(text || ""));
     } catch (e) {
       if (seq !== describeSeq) return;
-      meta.textContent = "Could not read: "
-        + (e && e.message ? e.message : String(e));
+      // THE SERVER'S SENTENCE, drawn as one (ui-contract.md § 12.1).
+      meta.replaceChildren(window.molbuilder.dom.codeWords("Could not read: "
+        + (e && e.message ? e.message : String(e))));
     }
   }
 
@@ -237,7 +238,7 @@ export async function pickPath(opts) {
     const sub = node.querySelector("ul");
     const r = await apiList(path);
     if (!r || !r.ok) {
-      sub.appendChild(_el("li", "tp-error tone error",
+      sub.appendChild(window.molbuilder.dom.wordsEl("li", "tp-error tone error",
         r && r.error ? `Listing failed: ${r.error}` : "Listing failed."));
       return;
     }
@@ -269,7 +270,8 @@ export async function pickPath(opts) {
     rootUl.appendChild(rootNode);
     await _expand(rootNode);
   } else {
-    rootUl.appendChild(_el("li", "tp-error tone error", known.error));
+    rootUl.appendChild(window.molbuilder.dom.wordsEl("li", "tp-error tone error",
+                                                     known.error));
   }
 
   const actions = dialogActions([

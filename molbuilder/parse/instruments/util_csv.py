@@ -106,7 +106,7 @@ def _rows(csv_text: str) -> Tuple[List[str], List[Dict[str, float]]]:
 
 
 def util_csv_series(csv_text: str) -> Dict[str, Any]:
-    """THE RUN'S SAMPLES AS ONE SERIES, for the Run panel's Load chart
+    """THE RUN'S SAMPLES AS ONE SERIES, for the Load card's chart
     (`web/results.md` § 3a; `model/parse.md` § 5c): ``{wall_clock_s,
     columns}`` -- each sample's epoch, and each of the file's own columns
     as the monitor declares them (`monitor_log`'s ``CSV_*``), its epoch and

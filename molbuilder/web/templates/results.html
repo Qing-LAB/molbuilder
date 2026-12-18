@@ -110,6 +110,12 @@
   <section id="results-run-panel" class="results-run-panel" hidden
            aria-label="The run these files came from"></section>
 
+  {# THE LOAD CARD (results.md § 3a): the same run's samples over its time,
+     its own fold under the Run panel -- filled by lib/results/run-panel.js
+     from the same record, hidden where the run has no samples. #}
+  <section id="results-load-panel" class="results-run-panel" hidden
+           aria-label="How the run's load went over its time"></section>
+
   {# The inspector host is the single mount point.  The active
      inspector (picked by registry.pick() against the file the
      picker announced) injects its own DOM here.  Switching files

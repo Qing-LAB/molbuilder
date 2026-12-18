@@ -1,4 +1,4 @@
-/* The Run panel's Load chart -- a run's samples over its time
+/* The Load card's chart -- a run's samples over its time
  * (`web/results.md` § 3a).
  *
  * Owns:     asking `GET /api/results/load` for the run whose record the panel
@@ -22,8 +22,8 @@
  *           zoom and hover then read as the axis says -- and handed to the
  *           Export in the seconds the server sent (`data()`, § 1.2), the
  *           chart table's `monitored_elapsed_s`.
- * Called by: `lib/results/run-panel.js`, as its Load section is drawn; the
- *           panel releases the chart before it draws again.
+ * Called by: `lib/results/run-panel.js`, as its Load card is opened; it
+ *           releases the chart before it draws the card again.
  * NEVER:    judge a lane -- the chart states facts; name a column of the
  *           monitor's samples (the server names each curve, its tag and its
  *           words); size a figure itself (the server's words).

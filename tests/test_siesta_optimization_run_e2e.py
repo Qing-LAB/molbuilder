@@ -196,10 +196,11 @@ def test_the_runs_load_is_its_samples_and_the_iterations_its_mean_is_taken_over(
 
 def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
         opt, real_h2_layered, page, monkeypatch, tmp_path):
-    """`web/results.md` § 3a: closed, the Run panel's line says when the job
+    """`web/results.md` § 3a: the Run panel's closed line says when the job
     started and what the engine took -- a run told no wall, *no time
-    limit*; open, its Load section draws the run's samples in three lanes on
-    one time axis -- use, memory, seconds per SCF iteration -- the memory
+    limit*; under the panel, the Load card -- its own fold, its bar the
+    samples it holds -- opened on its own draws the run's samples in three
+    lanes on one time axis -- use, memory, seconds per SCF iteration -- the memory
     read against the node's (a run here, whose monitor states no limit),
     under it what each percentage is a fraction of in the monitor's own
     words, through the page's one chart door, with the chart's own Export,
@@ -224,18 +225,31 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
         line = panel.locator(".rp-summary").inner_text()
         assert re.search(r"started (just now|\S+ ago)", line), line
         assert re.search(r"took \S+, no time limit", line), line
-        panel.locator(".rp-toggle").click()
-        box = panel.locator(".rp-load-chart")
+        # THE LOAD CARD, under the Run panel, opened on its own; its bar the
+        # samples the run's file holds.
+        card = page.locator("#results-load-panel")
+        assert card.is_visible(), "no Load card under the Run panel"
+        bar = card.locator(".rp-summary").inner_text()
+        card.locator(".rp-toggle").click()
+        box = card.locator(".rp-load-chart")
         box.locator(".main-svg").first.wait_for(timeout=30000)
+        # THE RUN PANEL'S FOLD LEAVES THE CARD AS IT IS: no samples asked
+        # again, the chart still drawn.
+        before = len(loads)
+        panel.locator(".rp-toggle").click()
+        panel.locator(".rp-toggle").click()
+        page.wait_for_load_state("networkidle")
+        assert len(loads) == before and box.locator(".main-svg").count(), (
+            before, loads)
         drawn = page.evaluate(
-            "() => { const el = document.querySelector('#results-run-panel .rp-load-chart');"
+            "() => { const el = document.querySelector('#results-load-panel .rp-load-chart');"
             " const L = el.layout;"
             " return {lanes: Object.keys(L).filter(k => /^yaxis[0-9]*$/.test(k)).sort()"
             "          .map(k => L[k].title.text),"
             "         x: el.data[0].x.slice(0, 4),"
             "         tags: [...new Set(el.data.map(t => t.tag))],"
             "         marks: (L.shapes || []).map(s => [s.tag, s.yref])}; }")
-        basis = panel.locator(".rp-load-basis").inner_text()
+        basis = card.locator(".rp-load-basis").inner_text()
         from support.pages import chart_exported
         saved = chart_exported(page, box, "NetCDF", tmp_path)
         # A FILE PICKED FROM THE SAME SCAN keeps the chart: no samples asked
@@ -276,6 +290,10 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
     assert drawn["lanes"] == ["use, %", "memory, GB", "seconds per SCF iteration"], drawn
     assert {"load_cpu", "load_memory", "load_scf_iteration"} <= set(drawn["tags"]), drawn
     assert drawn["marks"] == [["load_node_memory", "y2"]], drawn
+    # THE CARD'S BAR: the samples the run's file holds.
+    n = len([ln for ln in run_of(opt).file(".util.csv").read_text().splitlines()[1:]
+             if ln.strip()])
+    assert f"{n} sample{'' if n == 1 else 's'}" in bar, bar
     # THE TIME DRAWN IN HOURS, the route's seconds over 3600.
     from molbuilder.runs import load_of
     secs = load_of(run_of(opt))["monitored_elapsed_s"][:4]
@@ -285,7 +303,7 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
 def test_a_run_picked_off_its_ladder_draws_its_own_load(
         real_h2_layered, page, monkeypatch):
     """`web/results.md` § 3a, § 2.4: a run opened from its calculation's
-    ladder shows its Run panel, and the Load section draws that run's
+    ladder shows its Run panel, and the Load card draws that run's
     samples -- asked by the record's own samples file, though the page
     stays bound to the calculation root.
 
@@ -298,19 +316,41 @@ def test_a_run_picked_off_its_ladder_draws_its_own_load(
     with serve() as base:
         results_on(page, base, real_h2_layered.bundle)
         page.locator(".results-ladder-open[aria-pressed]").first.click()
-        panel = page.locator("#results-run-panel")
-        panel.locator(".rp-summary").wait_for(timeout=30000)
-        panel.locator(".rp-toggle").click()
-        titles = panel.locator(".rp-section-title").all_inner_texts()
-        assert "Load" in titles, titles
+        page.locator("#results-run-panel .rp-summary").wait_for(timeout=30000)
+        card = page.locator("#results-load-panel")
+        assert card.is_visible(), "no Load card for the run picked off the ladder"
+        card.locator(".rp-toggle").click()
         # THE CHART'S BOX SETTLES: drawn, or a sentence in its place.
         page.wait_for_function(
-            "() => { const b = document.querySelector('#results-run-panel .rp-load-chart');"
+            "() => { const b = document.querySelector('#results-load-panel .rp-load-chart');"
             " return b && (b.querySelector('.main-svg')"
             "              || !b.textContent.startsWith('Reading')); }", timeout=30000)
-        drawn = panel.locator(".rp-load-chart .main-svg").count()
-        said = panel.locator(".rp-load-basis").inner_text()
+        drawn = card.locator(".rp-load-chart .main-svg").count()
+        said = card.locator(".rp-load-basis").inner_text()
     assert drawn and "cpu% of" in said, (drawn, said)
+
+
+def test_a_viewer_polling_a_restarted_server_goes_on_with_its_file(
+        opt, real_h2_layered, monkeypatch):
+    """`web/trajectory.md` § 5, `web-api.md` (`GET /api/watch/data`): the
+    viewer's poll names its file, so a server restarted under an open
+    viewer -- holding no file, as a new process does -- takes it up and
+    answers with its frames, as a load would.
+
+    THE SILENT FAILURE (B3, the person's choice of 2026-12-07, "option 1"):
+    after `serve restart`, every open viewer saying *No file loaded yet.* in
+    red until its page was reloaded."""
+    from conftest import point_the_one_door_at
+    from molbuilder.runs import run_of
+    from molbuilder.web.blueprints import watch
+    from support.road import served
+    point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
+    out = run_of(opt).stdout
+    # A SERVER PROCESS JUST STARTED holds no file.
+    monkeypatch.setitem(watch._state, "path", None)
+    got = served().get("/api/watch/data?path=" + str(out)).get_json()
+    assert got and got.get("ok") is True and got.get("changed") is True, got
+    assert got["path"] == str(out) and got["data"], sorted(got)
 
 def test_the_run_reads_its_own_deck(opt, real_h2_layered, monkeypatch):
     """The Results load of the run shows atom 0 held in the isolated 10 Å box

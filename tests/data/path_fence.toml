@@ -747,7 +747,10 @@ refusal = ["may not contain '..'"]
 [[route]]
 rule = "/api/watch/data"
 method = "GET"
-takes_no_path = "An optional mtime number; it re-reads the file the last /api/watch/load chose (server-held state), never a path from this request."
+[[route.path]]
+where = "query"
+name = "path"
+request = { query = { path = "{outside_file}" } }
 
 [[route]]
 rule = "/api/watch/load"

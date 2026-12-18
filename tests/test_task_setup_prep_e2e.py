@@ -240,6 +240,34 @@ def test_the_buttons_produce_a_folder_that_carries_what_the_card_asked_for(
     stage_file(calc_dir, "coarse", ".run.sh")
 
 
+
+def test_an_edit_after_a_preview_holds_the_prep_it_previewed(
+        page, app_at, isolated_projects_root_module):
+    """`task-setup.md` § 2.3: while the page holds edits, Prep waits,
+    saying why -- an edit by hand made after a Preview, one that does not
+    parse among them, disables the write the Preview enabled, its reason the
+    save-first sentence, rather than leaving it on to be refused when
+    pressed.
+
+    THE SILENT FAILURE (the review of 2.101.0, B2m): Prep's write button
+    left on after a hand edit that did not parse, a click answered with
+    *Save first*."""
+    calc = _a_described_probe(isolated_projects_root_module / "prep_e2e_edit",
+                              execution={"omp_threads": 1, "mpi_np": 2})
+    task_setup_on(page, app_at, calc)
+    picked_by_the_page(page)
+    box = ".ts-task-prep"
+    page.locator(f"{box} .ts-prep button:has-text('Preview task')").first.click()
+    write = page.locator(f"{box} .ts-prep button:has-text('Prep task here')").first
+    page.wait_for_function("(b) => !b.disabled", arg=write.element_handle(),
+                           timeout=60000)
+    edited_by_hand(page, "task", "{ not a description")
+    # THE PAGE SAYS IT HOLDS EDITS -- its own flag -- and then:
+    page.locator("#ts-dirty").wait_for(state="visible", timeout=20000)
+    assert write.is_disabled(), "Prep's write left on after an edit"
+    assert "Save first" in (write.get_attribute("title") or ""), (
+        write.get_attribute("title"))
+
 def test_the_wait_is_counted_and_a_lost_connection_is_not_a_lost_prep(
         page, app_at, isolated_projects_root_module):
     """`task-setup.md` § 11.1, § 11.2: Preview and Prep take a few seconds

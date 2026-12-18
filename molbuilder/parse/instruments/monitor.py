@@ -76,8 +76,8 @@ def monitor_metrics(text: str) -> Dict[str, Any]:
         if _ML.UTIL_BASIS_TAG in ln:
             basis = ln                               # last one wins
     # THE LINE'S OWN WORDS -- what every percentage is a fraction of, as the
-    # monitor states it (`run-reports.md` § 2.1a): the Run panel's Load
-    # chart says them under its lanes.  The kernel's peak and the limit are
+    # monitor states it (`run-reports.md` § 2.1a): the Load card's chart
+    # says them under its lanes.  The kernel's peak and the limit are
     # read below as numbers and said in the one spelling of a size, so they
     # leave the words.
     if basis:
