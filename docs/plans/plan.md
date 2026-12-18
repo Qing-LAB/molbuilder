@@ -27,7 +27,7 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-18)*
 
-**2.112.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.113.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -44,7 +44,8 @@ markdown editor and the unreachable text pane removed; 2.111.3 the chapters in t
 leftovers; 2.112.0 the benchmark's own queue and time limit on *What to measure* (`bench_allocation`), the
 queue card the production run's; 2.112.1 a note of what the server read that you clear from the
 notification bar stays cleared in this browser; 2.112.2 `summarize bench` ending with the benchmark's own next step
-while a trial has not ended — the launch that sends a trial its queue refused — and three helps made true. The Sol
+while a trial has not ended — the launch that sends a trial its queue refused — and three helps made true; 2.113.0
+`molbuilder jobs log`, `jobs forget` and `jobs clean`, and `jobs status` naming a queue job's files. The Sol
 validation runs are prepared in
 `molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
@@ -72,20 +73,15 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 Each read again in the code on 2026-12-17; the source row in brackets. The first two in this order
 *(the person, 2026-12-18)*.
 
-- **2.113.0 — `molbuilder jobs forget JOB_ID` and `molbuilder jobs clean BEFORE`** *(the person, 2026-12-18:
-  "jobs clean time_stamp, with time_stamp meaning all finished/error record before that is cleaned up"; "your
-  forget is fine for individual id too")*: a job record `jobs status` cannot ask about (a queue job whose cluster an
-  older molbuilder did not record — the person's twelve on Sol) is never removed today, and every command and page
-  says its note. `forget` one, `clean` every record launched before a date; a job molbuilder sees still going is
-  kept and said; shown and asked first, `--yes`; only molbuilder's own records. With them in the `jobs` group:
-  **`jobs log JOB_ID`** *("some times it is hard to explore and find the correct slurm err/log files for each job")* —
-  each member's scheduler `.out`/`.err`, by its launch record, their paths and last lines (`--lines`, `--err`/`--out`),
-  and the two paths beside each job in `jobs status`; **`jobs notify JOB_ID off|on`** *("turn on/off the monitor sending
-  messages to channels … in real time")* — a marker file in each run's folder the monitor checks before each message it
-  sends (`touch` works alike), events still recorded; the Results tab's Run panel a toggle through the same door; a
-  monitor started before the release does not look for it. The `jobs` help. *Owner:* execution/job-system.md § 6.0a;
-  execution/run-reports.md § 2.6, § 3.0; web/results.md
-- **2.113.1 — the CLI's help true to every verb** *(the person, 2026-12-18: "make sure help of all verbs used in cli
+- **2.113.1 — `molbuilder jobs notify JOB_ID off|on`, and the Run panel's switch** *(the person, 2026-12-18: "is it
+  possible to turn on/off the monitor sending messages to channels feature? … in real time under either cli or under result
+  tab"; "a touch or something could flip it easily so the monitor script would sense it?"; "Is that for a selected job?
+  That's what I need, not a global switch. And result tab can expose the switch too for the current selected run")* — a
+  marker file in a run's folder the monitor checks before each message it sends (a `touch` alike); `jobs notify` sets it
+  in each of one job's runs, the Results tab's Run panel for the run selected; events still recorded; a monitor started
+  before the release does not look for it. *Owner:* execution/run-reports.md § 2.6, § 3.0; execution/job-system.md
+  § 6.0a; web/results.md
+- **2.113.2 — the CLI's help true to every verb** *(the person, 2026-12-18: "make sure help of all verbs used in cli
   now is also kept up-to-date")* — of the audit's 14 (62 commands), 2.112.2 fixed three; left:
   `describe --stage-strategy` said one stage `coarse` for every kind; `watch` naming the Watch tab; the notebook tab named three ways; `validate --pretty`, `modify`'s "3-step",
   `auth-setup`'s re-run, `envs validate`'s exit, `serve start`'s pidfile, `serve foreground`'s supervisor said both
