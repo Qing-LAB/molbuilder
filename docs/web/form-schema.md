@@ -71,6 +71,7 @@ list is an edit of the one file both engines share.
 | `labels` (a triple's x/y/z) | derived from `type` — the k-point mesh's axis names (`kmesh.AXES`) |
 | `fixed` (a triple's locked components) | derived from the kind: the components it fixes, `{z: {value: 1, why: "…"}}` (`kmesh.fixed`, [`engines/siesta.md`](?doc=engines/siesta.md) § 6.1) — a transport calculation's third k component, which no rung reads. The triple draws each locked at its value with the reason beside it, and the value still travels, so the template states it *(2026-09-30)* |
 | `null_label` | on an optional item, the item's own words for its blank (`engines/template.md` § 5) — the blank option of a select and a tri-select, a blank box's hint and its caption |
+| `blank_words` | what a blank runs where it runs no default: the calculation's name (the engine's identity field, `run-identity.md` § 4), *named after the folder it is sent to* — that field states no `default`, since a Send names the calculation after its folder and a description always states its label |
 | `required` | derived from the kind — the item's `required` kinds ([`engines/template.md`](?doc=engines/template.md) § 5; no item declares one today) — or from what a transport citation asks of the person (a pair's pseudopotential directory, `citation_defaults.asked_of_the_person`): the control is drawn required, and red while it is empty. Only for a value the Send or the describe refuses blank whatever else the calculation holds; the refusal is theirs, beside the field *(2026-09-30; the SIESTA pseudopotential directory is not one, [`science/pseudopotentials.md`](?doc=science/pseudopotentials.md) § 1)* |
 | `tier` · `pattern` · `optional` | **item keys added for this** — § 1.2 |
 
@@ -101,7 +102,8 @@ value is, and follows each edit: the source, *you set this*, or —
 
 * **blank is not chosen**, for every field, and the caption and the box's own
   hint say what then applies: on a surface of overrides the template's value
-  and whose it is; an optional item's own blank (its `null_label`); else the
+  and whose it is; an optional item's own blank (its `null_label`); the
+  calculation's name, the rule that names it (its `blank_words`); else the
   kind's `default` — the one default, `template.default_of` —
   **said by where it comes from** *(2.68.1; the user,
   2026-11-08: a default the engine applies is not molbuilder's advice)* —

@@ -910,13 +910,8 @@ one, with its run badge, notes and plots around it:
 - the **transport report** for a transport calculation's `task.json`,
 - a SIESTA vibration's **displacement sweep** for a `<label>.fc-sweep.json`.
 
-The **markdown editor** and the **plain paginated text pane** are registered
-too, `isResult: false`, and the menu never lists them — so on this tab they
-never mount: nothing reaches a viewer except through the dropdown (§ 2.1),
-and a double-click opens the sidebar's own file viewer instead. No other page
-loads the registry, so they mount nowhere; they are kept registered by
-decision (2026-09-28) until you decide whether the markdown editor returns to
-this tab.
+A file no viewer claims is not listed; a double-click opens the sidebar's own
+file viewer instead (§ 2.1).
 
 `presenters.md` § 1 carries the list checked against the registrations; this
 prose is a tour, and that table is the count.

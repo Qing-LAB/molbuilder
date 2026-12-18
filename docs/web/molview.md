@@ -3284,32 +3284,6 @@ offered**. The drawing's own count is not reachable from outside the pipeline an
 exists only to catch a redraw that silently failed. A mismatch is never shown to
 anybody; it triggers a rebuild.
 
-### 10.11 Planned: doing even less work on an overlay refresh
-
-Today an overlay refresh re-derives the overlays. It could re-derive only the
-ones that actually changed.
-
-The scene is a fixed stack of independent layers — atom-number labels, force
-arrows, the highlight, the cell box, the axes — drawn in that order, each a function of a
-**declared** set of inputs and of nothing else. (Draw style is not one of them:
-it is a drawing setting, applied by the sealed layer without the frame
-calculation ever seeing it — § 9.6.) Two rules would
-follow: a change dirties only the layers that declare it as an input (a click
-dirties the highlight and nothing else; the atom-number switch dirties those
-labels and nothing else; a frame swap dirties no layer's content at all, only positions),
-and a dirty layer applies **only its difference** rather than clearing and
-rebuilding.
-
-The independence is the point beyond speed: because no layer's output depends on
-another layer's state, any combination of switches produces the correct scene and
-no switch can corrupt another. Cross-layer coupling — one layer's repaint
-depending on a different mechanism having fired — is exactly the shape of the
-drift bug described in § 10.6.
-
-No layer works this way yet: an overlay refresh re-sends every overlay, and the
-drawing clears and redraws each. All of it is planned, not built, and it changes
-none of § 10.5's four costs — it makes the overlay-refresh one do less.
-
 ---
 
 ## 11. The other connections
@@ -5076,9 +5050,6 @@ below lives under `lib/molview/`.
 neither does this document (§ 4).
 
 ---
-
-> **Planned, not built.** Finer control over exactly which parts of a drawing
-> need refreshing — § 10.11.
 
 > **What is described here is what ships.** Being owned (§ 5.6) and its
 > consequences — one model per viewer, the handle as the way in rather than a

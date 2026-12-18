@@ -375,9 +375,6 @@ PRODUCERS: Dict[str, Tuple[int, str]] = {
     "lib/markdown-render.js": (
         1, "a mermaid diagram's SVG, rendered with securityLevel 'strict' "
            "from the app's own docs"),
-    "lib/inspectors/markdown.js": (
-        1, "the editor's live preview -- lib/markdown-render.js, which runs "
-           "marked through DOMPurify on every call"),
     "documents/page.js": (
         1, "the Documents tab -- the same DOMPurify path, on the app's docs "
            "from /api/docs/read"),

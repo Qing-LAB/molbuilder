@@ -4,9 +4,9 @@
  *
  * It claims ``job-set.json``, which a sweep already writes into its own
  * bench/ directory -- so there is nothing new to detect and no new kind of
- * thing for the picker to list (§ 1).  Registration order matters: the
- * source inspector matches every ``.json``, so this one is listed FIRST in
- * results.html (the live page is asked, tests/data/presenters.toml).
+ * thing for the picker to list (§ 1).  It is listed FIRST in results.html,
+ * an exact basename being the most specific match (the live page is asked,
+ * tests/data/presenters.toml).
  *
  * THIS FILE DRAWS; IT DOES NOT DECIDE (§ 2, B1).  Every number shown here
  * arrives composed from /api/bench/summary -- the trials, their measured
@@ -552,8 +552,7 @@
         isResult:    true,
         resultCategory: () => "Benchmark sweeps",
         /* THE SERVER'S PARSE ANSWER names the job set's record
-         * (`runs.file_row`: `parser`); registered ahead of the .json
-         * catch-all. */
+         * (`runs.file_row`: `parser`). */
         match:       (file, meta) => !!(meta && meta.parser === "job-set-sweep"),
 
         mount(host, file, ctx) {

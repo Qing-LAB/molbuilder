@@ -3402,7 +3402,7 @@ records and adds the science:
 |---|---|---|
 | seed | the converged energy and E_F of the periodic junction | as any SCF |
 | electrode_L · electrode_R | each lead's E_F, shown as its run computed it — T(E)'s energies are measured from the device's | as any SCF |
-| device | the **NEGF** phase's energy, E_F and iterations — never the periodic initialization's, and the energy never compared across biases or calculations (the manual: TranSIESTA's energies *"are not to be trusted"*, § 1.1); the charge distribution region by region (D · E1 · C1 · E2 · C2, below) and, at each voltage, the bridge's change against 0 V, $D(V) - D(0\ \mathrm{V})$; the contour and pole count TranSIESTA used | the device symptoms (`model/parse.md` § 5d.6) |
+| device | the **NEGF** phase's energy, E_F and iterations — never the periodic initialization's, and the energy never compared across biases or calculations (the manual: TranSIESTA's energies *"are not to be trusted"*, § 1.1); the charge distribution region by region (D · E1 · C1 · E2 · C2, below) and, at each voltage, the bridge's change against 0 V, $D(V) - D(0\ \mathrm{V})$; the contour and pole count TranSIESTA used | as any SCF; the device's own symptoms (`model/parse.md` § 5d.6) are not judged yet (`plans/plan.md`, *After the finish line*: a transport point's SCF trouble signs) |
 | transmission | T(E_F) and the conductance — $G = G_0 \cdot T(E_F)$, or $(e^2/h) \cdot (T_\uparrow + T_\downarrow)$ per spin channel when polarized — with energies relative to E_F by TBtrans's own convention (asserted by the record, `energies_relative_to_ef`; not measured against the output — § 1.1); T(E) per spin channel; the window, points and TBT k-grid; the eigenchannels and the DOS; the I–V with its treatment named (§ 2a.10), its current **the junction's total** — see below | the run's end, and the channels it wrote |
 
 **The device's charges, region by region** *(user, 2026-10-24: "explain what
@@ -3548,14 +3548,14 @@ device runs (§ 2a.13).
 
 **Three settings move an energy, and they answer different questions.** The
 one that could be mistaken for this is the planned correction to a junction's
-levels ([`plans/plan.md`](?doc=plans/plan.md) § 1ag, `TBT.dH`):
+levels ([`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: corrections to a junction's electronic structure, its design in [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 1ag; `TBT.dH`):
 
-| | `TS.dQ fermi` | δH — `TBT.dH` (planned, § 1ag) | `TS.Elec.<>.delta-Ef` (not offered) |
+| | `TS.dQ fermi` | δH — `TBT.dH` (planned) | `TS.Elec.<>.delta-Ef` (not offered) |
 |---|---|---|---|
 | program, rung | TranSIESTA, the device | TBtrans, the transmission only | TranSIESTA, the device |
 | what it moves | the device's reference energy, E_F | a term added to the converged device Hamiltonian, $\mathbf H \leftarrow \mathbf H + \delta\mathbf H$ (`tbtrans.tex`), e.g. the molecule's levels alone | one lead's E_F, by a stated amount: $\mu' = \mu + \delta E_F$ |
 | self-consistent | yes — inside the NEGF cycle | no — the device is not run again | yes — a lead's chemical potential |
-| where its source places it | the manual (`TS.dQ`): a non-neutral charge from *"an incorrect reference energy level"* | plan § 1ag: semi-local DFT places frontier levels too close to E_F (DFT+Σ, a rigid shift, a gate scan) | the manual: *"only makes sense for semi-conducting electrodes"* |
+| where its source places it | the manual (`TS.dQ`): a non-neutral charge from *"an incorrect reference energy level"* | its design (the archived plan's § 1ag): semi-local DFT places frontier levels too close to E_F (DFT+Σ, a rigid shift, a gate scan) | the manual: *"only makes sense for semi-conducting electrodes"* |
 
 They meet at one place: T(E)'s energies are measured from the device's E_F,
 which TBtrans subtracts (above, *the Fermi levels*), so a δH's targets are

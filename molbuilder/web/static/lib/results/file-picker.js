@@ -121,8 +121,8 @@
             // AND A PRESENTER MUST CLAIM IT, which is the SECOND half of
             // "a file this menu lists".
             // `parser != null` is the REGISTRY's verdict (can anything read
-            // it); `pickResult` is the PICKER's (is it a result, or a
-            // catch-all the dropdown must not flood with).  Both are
+            // it); `pickResult` is the PICKER's (is it a result a viewer
+            // lists).  Both are
             // answered here, so the meta line counts what the menu shows.
             // One list, one count.
             if (typeof pickResult === "function") {
@@ -501,7 +501,7 @@
         //: Set by the Reload click, consumed by the next announcement.
         //: `results.md` 4 states the contract in four words -- *"Reload =
         //: open the same file again"* -- and for a viewer that neither polls
-        //: nor listens for a refresh (structure, source, markdown) the
+        //: nor listens for a refresh (structure) the
         //: remount IS the re-read, which the same-file no-op would skip.
         let forceNextAnnounce = false;
         //: What the SERVER said this directory is -- `{role, calculation}`

@@ -78,8 +78,8 @@ export async function apiRead(path, opts) {
  *  Server contract (`web-api.md`, `/api/files/read_range`): ``{ok, path,
  *  offset, length, file_size, size_words, window_bytes, mtime, text,
  *  eof}`` on success; ``{ok:false, error}`` on bounds / picker-root /
- *  non-UTF8 failure.  Powers the paginated source inspector.  ``opts.signal``
- *  honoured for abort.
+ *  non-UTF8 failure.  Powers the sidebar's preview of a large file.
+ *  ``opts.signal`` honoured for abort.
  */
 export async function apiReadRange(path, offset, maxBytes, opts) {
   opts = opts || {};

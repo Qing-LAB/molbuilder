@@ -32,17 +32,19 @@ ORIGIN = "https://localhost"
 @pytest.fixture(scope="module")
 def wheel(tmp_path_factory):
     """The wheel built from every file git tracks under `molbuilder/`, as
-    they stand on disk, with the environment's own setuptools (`pip wheel
-    --no-build-isolation`): nothing is installed, and the checkout is left
-    as it was -- ``(the tracked files, the wheel's names, the wheel)``."""
+    they stand on disk -- a tracked file removed from disk is not the
+    package's, staged or not -- with the environment's own setuptools (`pip
+    wheel --no-build-isolation`): nothing is installed, and the checkout is
+    left as it was -- ``(the tracked files, the wheel's names, the wheel)``."""
     import shutil
     import subprocess
     import sys
     import zipfile
     tmp = tmp_path_factory.mktemp("wheel")
-    files = subprocess.run(["git", "ls-files", "molbuilder"], cwd=REPO,
-                           capture_output=True, text=True,
-                           check=True).stdout.split()
+    files = [rel for rel in subprocess.run(
+                 ["git", "ls-files", "molbuilder"], cwd=REPO,
+                 capture_output=True, text=True, check=True).stdout.split()
+             if (REPO / rel).is_file()]
     src = tmp / "src"
     for rel in files + ["pyproject.toml", "README.md", "LICENSE"]:
         (src / rel).parent.mkdir(parents=True, exist_ok=True)

@@ -25,7 +25,6 @@ import {
   apiMkdir,
   apiMove,
   apiRead,
-  apiReadRange,
   apiRename,
   apiUpload,
   apiWrite,
@@ -562,26 +561,6 @@ export async function listDir(path, opts) {
   return await apiList(path, opts);
 }
 
-export async function readFile(path, opts) {
-  return await apiRead(path, opts);
-}
-
-/** Read a byte window from ``path``.  ``offset`` defaults to 0;
- *  negative values read from EOF (``offset = -N`` -> last N bytes,
- *  clamped to file size).  ``maxBytes`` left out, the server's own
- *  window, which its answer names (``window_bytes``); given, up to the
- *  server's ceiling.  Returns ``{ok, path, offset, length, file_size,
- *  size_words, window_bytes, mtime, text, eof}`` on success or
- *  ``{ok:false, error}`` on failure -- same envelope shape as every
- *  other projects.* read (`web-api.md`, `/api/files/read_range`).
- *
- *  Used by the paginated source inspector so large logs page in
- *  chunks instead of crashing the 16 MB single-shot read.
- *  ``opts.signal`` honoured. */
-async function readRange(path, offset, maxBytes, opts) {
-  return await apiReadRange(path, offset, maxBytes, opts);
-}
-
 /** Create a new project directory at the projects root, announced.
  *  ``opts.signal`` honoured. */
 async function createProject(name, opts) {
@@ -788,8 +767,6 @@ export const projects = {
   // ``lib/results/file-picker.js``) use these WITHOUT reaching into
   // ./api.js directly.  Each mutator announces the folders it changed on
   // success (`_changed`); whoever shows one follows it.
-  readFile,
-  readRange,
   listDir,
   createProject,
   mkdir,

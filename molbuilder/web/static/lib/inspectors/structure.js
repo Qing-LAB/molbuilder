@@ -131,8 +131,7 @@ import { basename, dirname } from "../path-utils.js";
 
             // The ONE door (projects.parser.openMolecule) reads the .xyz + its
             // .molstruct.json sidecar and installs the model (labels + cell ride along
-            // -- MolView never parses).  No upfront ctx.readFile: that would be a
-            // second read of the same file.  The cell is DEDUCED
+            // -- MolView never parses), one read of the file.  The cell is DEDUCED
             // from the actual data (the .xyz's own lattice + the sidecar); there is no
             // load-time cell override (edit it on the Cell page if a change is needed).
             (async () => {
@@ -181,9 +180,9 @@ import { basename, dirname } from "../path-utils.js";
                 //
                 // The registry only dispatches .xyz / .pdb
                 // to this inspector (see `match`), so the picked file IS the structure
-                // path -- no sidecar-path rewrite.  (Clicking the paired
-                // .molstruct.json shows its JSON via the `source` inspector: it is a
-                // metadata file; open the .xyz to view the structure.)
+                // path -- no sidecar-path rewrite.  (The paired .molstruct.json
+                // is a metadata file and opens in no viewer here; open the .xyz to
+                // view the structure.)
                 const structPath = file;
                 {
                     // The format-aware sidebar door reads the .xyz +

@@ -13,8 +13,8 @@
  *
  * Mount context: we build it ONCE here and pass it explicitly to
  * registry.mount().  A future /results-style page (e.g. a "compare
- * runs" tab) can build its own context with cached readFile or a
- * custom showError without patching registry.js.
+ * runs" tab) can build its own context with a custom showError without
+ * patching registry.js.
  */
 (function () {
     "use strict";
@@ -49,8 +49,7 @@
     const LOADING_TIMEOUT_MS = 15000;
 
     // The mount context built once at init.  Captures the host
-    // element + the standard /api/files/read wrapper.  Inspectors
-    // read showError + readFile off this object.
+    // element.  Inspectors read showError and exportAsks off it.
     let mountContext = null;
     /* WHAT THE MOUNTED VIEWER SHOWS THAT ITS CALCULATION'S EXPORT TAKES
      * (`ctx.exportAsks`, presenters.md § 2), forgotten as it is put away;
@@ -803,8 +802,8 @@
         }
 
         // Build the mount context ONCE (the host is the only
-        // closure variable it captures; future inspectors that
-        // need it just call ctx.showError / ctx.readFile).
+        // closure variable it captures; an inspector calls
+        // ctx.showError / ctx.exportAsks).
         mountContext = reg && reg.createDefaultContext
             ? reg.createDefaultContext(els.host,
                                        (fn) => { shownAsks = fn; })

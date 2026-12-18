@@ -272,8 +272,7 @@ function _onCmScroll() {
         return;
     }
     const info = _cm.getScrollInfo();
-    // Trigger 200 px before the bottom — same threshold as the
-    // source viewer (lib/inspectors/source.js).
+    // Trigger 200 px before the bottom.
     const near = info.top + info.clientHeight >= info.height - 200;
     if (near && _state.path) {
         _fetchNextRangeChunk(_state.path);

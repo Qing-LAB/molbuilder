@@ -373,8 +373,6 @@
     --results-list-min: 280px;    /* the empty card's supported-files list, a column's floor */
     /* --- The notification bar (lib/app-notifications.css) --- */
     --notifications-max-h: 30vh;  /* the bar's rows before it scrolls them: the page body never scrolls (ui-contract § 3.1) */
-    /* --- The inspector card (lib/inspectors/inspector-card.css) --- */
-    --inspector-source-max-h: 60vh; /* the source viewer before it scrolls */
     /* --- Transport report (lib/inspectors/transport.css) --- */
     --tr-plot-h:        21.25rem; /* T(E), DOS and I-V: one chart's height */
     --tr-plot-half-h:   16rem;    /* the convergence pair, side by side */

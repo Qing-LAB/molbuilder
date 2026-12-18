@@ -333,23 +333,6 @@ class TestEachPagesOwnPick:
             f"a page that cleared its file picked up another page's: {out}")
 
 
-# ----- readRange: a network drop -------------------------------- #
-
-
-def test_readRange_network_drop_returns_uniform_envelope():
-    """Same shape as every other projects.* wrapper -- network
-    drop must NOT throw."""
-    out = _run('''
-        global.fetch = async () => {
-            throw new TypeError("Failed to fetch");
-        };
-        const r = await state.projects.readRange("/p/x.log");
-        console.log(JSON.stringify(r));
-    ''')
-    assert out["ok"] is False
-    assert "could not reach the server" in out["error"]
-
-
 # ----- createProject / mkdir / upload: refresh on success --------- #
 
 

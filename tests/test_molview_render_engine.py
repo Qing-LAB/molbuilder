@@ -253,9 +253,8 @@ def test_each_change_costs_what_the_table_says(app_at, pairs):
 
 
 def test_the_axes_and_the_force_arrows_are_drawn_together(app_at, pairs):
-    """§ 10.3 lists the overlays as independent things a switch adds, and § 10.11
-    says the scene is "a fixed stack of independent layers … no switch can
-    corrupt another".
+    """§ 10.3 lists the overlays as independent things a switch adds: no
+    switch can corrupt another.
 
     The axis triad rides the ordinary arrow door carrying its own colours, and
     the drawing has ONE such door — so the two must be composed into a single

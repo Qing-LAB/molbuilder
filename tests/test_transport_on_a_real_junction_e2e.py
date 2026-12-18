@@ -6846,16 +6846,15 @@ def _the_notebook_on(calculation: Path, tree: Path, tmp_path: Path) -> list:
 
 
 def _device_points(base: Path) -> list:
-    """The device's points as its folders hold them (§ 2a.11): each
-    attempt's voltages, a frame set's each frame's voltages, or an attempt
-    itself where it has no point level."""
-    from molbuilder.task import bias_token
+    """The device's points as its runs list them (§ 2a.11; the run door's
+    `points_listed`, each run's own index): each attempt's points -- its
+    voltages, a frame set's frames and their voltages -- or an attempt itself
+    where it has no point level."""
+    from molbuilder.runs import points_listed
     points = []
     for attempt in sorted((base / "04_device").glob("run-*")):
-        inner = sorted(p for p in attempt.rglob("v*")
-                       if p.is_dir() and p.name in {bias_token(v)
-                                                    for v in _BIAS})
-        points += inner or [attempt]
+        listed = points_listed(attempt)
+        points += [attempt / rel for rel in listed] if listed else [attempt]
     return sorted(p.relative_to(base).as_posix() for p in points)
 
 
@@ -6867,13 +6866,15 @@ def _comparisons(lines) -> set:
 
 
 @needs("molbuilder-jupyternb")
-@pytest.mark.parametrize("which", ["sweep", "frames", "one voltage"])
+@pytest.mark.parametrize("which", ["sweep", "frames", "one voltage",
+                                   "a frame set at one voltage",
+                                   "a point's shared energies"])
 def test_the_example_notebook_reads_the_calculation_a_person_names(
-        junction, which, tmp_path):
+        junction, reused, which, tmp_path):
     """`engines/transport.md` § 1.3, *The notebook*: its Part III, ``B`` set
     to a transport calculation, reads every point the calculation holds --
-    each attempt's voltages, each frame's voltages, or the run itself where
-    it has no point -- its lead's blocks, its runs' provenance notes, each
+    each attempt's voltages, its frames, each frame's voltages, or the run
+    itself where it has no point -- its lead's blocks, its runs' provenance notes, each
     device point's Mulliken populations, the bias in the Hamiltonian between
     two voltages of one frame of one attempt alone, and the results through
     the data file's door: each point's transmission, G and current, the I-V
@@ -6887,7 +6888,11 @@ def test_the_example_notebook_reads_the_calculation_a_person_names(
     provenance note not shown; a calculation with no data file yet stopping
     the cell rather than saying how to make one."""
     run = {"sweep": junction, "frames": junction.from_pair,
-           "one voltage": junction.single}[which]
+           "one voltage": junction.single,
+           # THE TWO LAYOUTS A REUSE MAKES (§ 2a.16): a frame set cited at
+           # one voltage, and a point whose energies lie in its `shared/`.
+           "a frame set at one voltage": reused["framed"],
+           "a point's shared energies": reused["fitted"]}[which]
     base = run.bundle
     before = all_written(base)
     (lead, notes, device, results) = _the_notebook_on(base, junction.tree,
@@ -6933,21 +6938,29 @@ def test_the_example_notebook_reads_the_calculation_a_person_names(
             expected.add((ordered[0], ordered[-1]))
     assert _comparisons(device[0]) == expected, device
 
-    # STEP 4 -- the results, from the data file.
+    # STEP 4 -- the results, from the data file: the treatment the
+    # description states, one line a point of the calculation.
     if which == "one voltage":
         assert results[0] == [f"No {label}.transport.nc yet: `molbuilder "
                               "jobset summarize task` writes it once the "
                               "transmission has run."], results
         return
-    assert results[0][0] == "bias treatment: self-consistent", results
-    frames = _N_FRAMES if which == "frames" else 1
+    from molbuilder.runs import points_listed
+    from molbuilder.task import of as task_of
+    task = task_of(base)
+    assert results[0][0] == f"bias treatment: {task.treatment}", results
+    # ONE LINE A POINT OF THE CALCULATION -- each frame and voltage once,
+    # whichever attempt computed it.
+    n_points = len({rel for attempt in (base / "04_device").glob("run-*")
+                    for rel in (points_listed(attempt) or ["."])})
     lines = [line for line in results[0] if " G0, I = " in line]
-    assert len(lines) == frames * len(_BIAS), results
+    assert len(lines) == n_points, results
     assert results[1], "the transmission was not drawn"
     if which == "sweep":
         g = [float(line.split("G = ")[1].split(" G0")[0]) for line in lines]
         assert all(abs(x - 1) < 1e-3 for x in g), g
-    assert results[0][-1 - frames * len(_BIAS)] == "I–V, computed by tbtrans:"
+    if len(task.bias) > 1:
+        assert results[0][-1 - n_points] == "I–V, computed by tbtrans:"
 
 
 def test_extending_what_an_older_molbuilder_finished_names_no_scratch_folder(

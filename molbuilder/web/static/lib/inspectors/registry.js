@@ -23,13 +23,6 @@
  *                                         //   /results tab-level file
  *                                         //   picker dropdown (see
  *                                         //   ``lib/results/file-picker.js``).
- *                                         //   Set to false for catch-all
- *                                         //   viewers (e.g. ``source``)
- *                                         //   that match generic file
- *                                         //   types -- they'd flood the
- *                                         //   dropdown with non-result
- *                                         //   files (configs, READMEs,
- *                                         //   ...).
  *     resultCategory: (file) => string,   // optional, used iff isResult.
  *                                         //   User-facing engine-flavoured
  *                                         //   label the picker groups
@@ -81,18 +74,14 @@
  *
  *   ctx = {
  *     showError(message): void,                        // render error inside host
- *     readFile(file, opts?):  Promise<{ok, text, error?}>,          // -> projects.readFile
- *     readRange(file, offset, maxBytes, opts?): Promise<{ok, text, eof, …}>, // -> projects.readRange
- *     writeFile(file, text, opts?): Promise<{ok, mtime} | {ok:false, error, actual_mtime}>, // -> projects.writeFile
  *     exportAsks(fn): void,                            // what it shows its calculation's Export takes
  *   };
  *
- * The framework is high-level DISPATCH; it does NOT implement file reading.  The default
- * context INJECTS the sidebar's file layer (``projects.readFile`` / ``readRange`` -- the
- * ONE byte-access implementation), so handlers read through ``ctx.*`` and never hand-roll
- * an /api/files/* fetch.  We pass ctx EXPLICITLY into mount() so a non-default dispatcher
- * (e.g. a cached reader or a custom error renderer) can swap implementations without
- * patching the registry.
+ * The framework is high-level DISPATCH; it does NOT implement file reading: a
+ * presenter reads its file through its own door (its route, or the structure
+ * door) and never hand-rolls an /api/files/* fetch.  We pass ctx EXPLICITLY
+ * into mount() so a non-default dispatcher (e.g. a custom error renderer) can
+ * swap it without patching the registry.
  *
  * Inspectors share the host element exclusively while mounted.  The
  * registry's mount() calls the inspector's mount() and returns its
@@ -161,10 +150,7 @@
     /**
      * Like ``pick()``, but returns ONLY when the matched inspector has
      * ``isResult: true``.  Used by the /results tab-level file picker
-     * to enumerate the directory's known result files without
-     * including catch-all viewers (the ``source`` inspector matches
-     * ``.log`` / ``.json`` / ``.txt`` / ``.md`` / ``.fdf`` / ``.py``,
-     * which would flood the picker with configs + READMEs + scripts).
+     * to enumerate the directory's known result files.
      *
      * Same ordering semantics as ``pick()`` (first-match-wins in
      * registration order); ``isResult`` is checked AFTER ``match`` so
@@ -225,13 +211,8 @@
      * captures ``host`` so callers don't have to pass it twice.
      */
     function createDefaultContext(host, onExportAsks) {
-        // The framework is high-level DISPATCH; it does NOT own a file reader.  It
-        // INJECTS the sidebar's file layer (``projects.readFile`` / ``readRange`` -- the
-        // ONE byte-access implementation) so handlers never hand-roll an /api/files/*
-        // fetch.  Handlers read through ``ctx.readFile`` / ``ctx.readRange``.
-        function _projects() {
-            return (root.molbuilder && root.molbuilder.projects) || null;
-        }
+        // The framework is high-level DISPATCH; it owns no file reader: a
+        // presenter is handed its file's path and asks its own route.
         return {
             /* WHAT THE PRESENTER SHOWS THAT ITS CALCULATION'S EXPORT TAKES
              * (presenters.md § 2): ``fn()`` its kind's number asks' values
@@ -253,40 +234,6 @@
                 // presenter the panel holds, so it names none.
                 root.molbuilder.inspectorLifecycle.announceReady(
                     null, { error: String(message || "") });
-            },
-            // Read a file's bytes as text.  ``opts.maxBytes`` raises the read budget
-            // (source inspector does this for multi-MB .out/.log); the server caps at 16
-            // MB.  Delegates to ``projects.readFile`` -- same envelope ({ok, text, error}).
-            readFile(file, opts) {
-                const p = _projects();
-                if (!p || typeof p.readFile !== "function") {
-                    return Promise.resolve({ ok: false,
-                        error: "projects file package unavailable" });
-                }
-                return p.readFile(file, opts);
-            },
-            // Read a byte WINDOW at ``offset`` (negative = from EOF) capped at
-            // ``maxBytes`` -- the paginated source viewer.  Delegates to
-            // ``projects.readRange`` (envelope {ok, text, eof, file_size, …}).
-            readRange(file, offset, maxBytes, opts) {
-                const p = _projects();
-                if (!p || typeof p.readRange !== "function") {
-                    return Promise.resolve({ ok: false,
-                        error: "projects file package unavailable" });
-                }
-                return p.readRange(file, offset, maxBytes, opts);
-            },
-            // Write a file's text through the sidebar file layer -- mtime-safe via
-            // ``opts.expected_mtime`` (envelope {ok, mtime} | {ok:false, error,
-            // actual_mtime} on a concurrent-edit conflict).  Delegates to
-            // ``projects.writeFile``; handlers never POST /api/files/write raw.
-            writeFile(file, text, opts) {
-                const p = _projects();
-                if (!p || typeof p.writeFile !== "function") {
-                    return Promise.resolve({ ok: false,
-                        error: "projects file package unavailable" });
-                }
-                return p.writeFile(file, text, opts);
             },
         };
     }

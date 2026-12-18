@@ -1078,7 +1078,7 @@ forms do not model — a SIESTA `%block` with no form field, a PySCF call, a Lua
 script driving SIESTA. Text written into a stage's deck lives in that one
 folder: a first prep on another machine has no deck to read it from. A
 person's own engine text as an input of its own is
-[`plans/plan.md`](?doc=plans/plan.md) § 5e.
+[`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e.
 
 ### 3.6 Versioning and what a tool may assume
 

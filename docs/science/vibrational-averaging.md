@@ -4145,7 +4145,7 @@ they sit as resonances and, from the open system, how broad each is.
 
 #### 5.7.3 Two ways a vibration changes the transmission
 
-Near one resonance the transmission has the Breit–Wigner shape,
+Near one resonance the transmission has the Breit–Wigner shape [BreitWigner1936],
 
 $$
 T(E) \approx \frac{\Gamma_L\Gamma_R}{(E - \varepsilon_r)^2 + (\Gamma/2)^2} ,
@@ -4311,7 +4311,7 @@ ranking depends on the level alignment: a sentence the ranking should carry.
 
 | what | from | cost |
 |---|---|---|
-| **the mode's character** — each element's share of the mode's motion among the free atoms, $\sum_{k\in X} m_k\lvert L_k\rvert^2$; how much of the free atoms' motion is whole-body, the free part sliding or rocking as a unit against the held anchor; how far each bond from a free atom to a held one, and each bond between elements inside the free part (Au–S), stretches at $\sigma$ | the result file alone: it carries the free and held atoms, the elements and the geometry | nothing: read when the result is read (`m.motion_shares(by=...)`, the bond check of § 2b.6) |
+| **the mode's character** — each element's share of the mode's motion among the free atoms, $\sum_{k\in X} m_k\lvert L_k\rvert^2$; how much of the free atoms' motion is whole-body, the free part sliding or rocking as a unit against the held anchor; how far each bond from a free atom to a held one, and each bond between elements inside the free part (Au–S), stretches at $\sigma$ | the result file alone: it carries the free and held atoms, the elements and the geometry | the element shares and the bond stretches: read when the result is read (`m.motion_shares(by=...)`, the bond check of § 2b.6); the whole-body share is not computed yet (`plans/plan.md`, *After the finish line*: the response screen) |
 | **the charge each mode moves between the anchor and the free part**, $\partial q_{\mathrm{free}}/\partial Q_\nu$, and per element, for every mode | the force-constant run's own displaced SCFs, their charges recorded at every step: per free coordinate $\bigl(q(R_k + \delta) - q(R_k - \delta)\bigr)/2\delta$, projected onto every mode. A molecular dipole is undefined in a periodic metal; the charge on a set of atoms, by a stated partition, is not | nothing more: the charges the infrared view reads ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 2) |
 | **$E_F$, $\mathrm{PDOS}_{\mathrm{free}}(E)$ and per element, the free atoms' own levels and the charges at each frame** | one periodic SCF per frame, in the force-constant run's own cell and settings, so the modes and the screen share one model | two SCFs per mode at three nodes, four at five, plus one base: screening **every** mode at three nodes costs $2\,(3\,n_{\mathrm{free}} - n_{\mathrm{rigid}}) + 1$ SCFs, the order of the force-constant run's own $1 + 6\,n_{\mathrm{free}}$ |
 | **$T(E)$ and the open system's DOS on the free atoms** — the true widths, and whether a mode moved the level or the coupling (a Breit–Wigner fit per frame, where one resonance fits) | the transport calculation on the frame set: the device and the transmission per frame, the leads and the seed once ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9) | one TranSIESTA device SCF per frame, for the modes the screen chose |
@@ -4636,6 +4636,10 @@ book against its author's page, 2026-11-23); each is in `references.bib`.
 - [DLMF] *NIST Digital Library of Mathematical Functions*,
   https://dlmf.nist.gov/, eq. 18.18.28 — Mehler's formula, the thermal
   state's sum of its number states (§ 2d.3).
+- [BreitWigner1936] G. Breit, E. Wigner, *Phys. Rev.* **49**, 519–531 (1936),
+  doi:10.1103/PhysRev.49.519 — the line shape of one resonance, the
+  transmission's near a level (§ 5.7.3); checked against the APS record
+  2026-12-17.
 - [Glauber1963] R. J. Glauber, *Phys. Rev.* **131**, 2766–2788 (1963),
   doi:10.1103/PhysRev.131.2766 — coherent states, the name and the states,
   in the radiation field (§ 2a.2).

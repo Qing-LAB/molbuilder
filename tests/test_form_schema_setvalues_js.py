@@ -419,3 +419,26 @@ def test_a_value_that_will_not_read_is_refused_beside_its_field(
     page.fill("#f-kgrid-z", "1.5")
     got = refusal()
     assert got and got["field"] == "kgrid" and "1.5" in got["message"], got
+
+
+def test_a_blank_name_says_the_folder_names_the_calculation(page, app_at):
+    """`form-schema.md` § 1.1, `run-identity.md` § 4: on the form the server
+    builds for a SIESTA optimization, the calculation's name left blank says
+    what a Send then does -- *named after the folder it is sent to* -- in its
+    caption and in its box, never the engine's own *siesta*, which a blank
+    never runs.
+
+    THE SILENT FAILURE (K2698-8): *not chosen · SIESTA's own default:
+    siesta* under a blank name, while the calculation took the folder's."""
+    from molbuilder.web.blueprints._shared import catalogue_to_form_schema
+    schema = catalogue_to_form_schema("siesta", "t", "optimization")
+    mounted(page, app_at, dict(schema, source_words=dict(SOURCE_WORDS)))
+    field = next(f for s in schema["sections"] for f in s["fields"]
+                 if f["name"] == "system_label")
+    got = page.evaluate(
+        "(id) => { const box = document.getElementById(id);"
+        " return {said: box.closest('.schema-field')"
+        "                  .querySelector('.schema-source').textContent,"
+        "         hint: box.placeholder}; }", field["id"])
+    assert got["said"].endswith("named after the folder it is sent to"), got
+    assert got["hint"] == "named after the folder it is sent to", got

@@ -1,5 +1,5 @@
 /* The inspector card -- the vocabulary `lib/inspectors/` builds its cards
- * from (registry.js's error card, source.js, structure.js, the partial
+ * from (registry.js's error card, structure.js, the partial
  * inspectors), owned here beside the code that writes the classes
  * (`ui-contract.md` § 1.1).  A page that mounts an inspector links this
  * sheet; a page whose own markup reuses a part (the Results fallback's
@@ -26,7 +26,7 @@
            .inspector-section-body
 
    This hierarchy is OPT-IN for inspectors that want the
-   shared chrome.  source + structure use it directly.
+   shared chrome.  structure uses it directly.
    trajectory + spectra keep their existing internal layout
    (their partials are dense + had bespoke designs); the
    shared tokens keep them visually compatible.
@@ -150,8 +150,7 @@
                               content.  Built by registry.js's
                               createDefaultContext.showError.
 
-   An inspector part that failed inline (source's status, structure's
-   status line) takes the shell's error tone on its own element
+   An inspector part that failed inline (structure's status line) takes the shell's error tone on its own element
    (`status.tone`), its card chrome kept.  The box's colour is its tone's.
    =========================================================== */
 
@@ -168,85 +167,8 @@
     overflow-wrap: anywhere;
 }
 
-.source-body-error,
 .structure-error {
     color: var(--error);
-}
-
-/* ===========================================================
-   Source inspector: read-only file viewer with paginated /
-   range-read scroll.
-   ===========================================================
-
-   DOM layout:
-       .source-card
-           .inspector-card-header
-               .inspector-card-title
-               .source-controls
-                   .source-status      -- "Showing N of M KB"
-                   .source-jump-end    -- button
-           .source-scroller            -- the scroll viewport (owns
-                                          ``overflow: auto``)
-               pre.source-body         -- the text node (grows as
-                                          the user pages forward)
-*/
-
-.source-controls {
-    display:        flex;
-    align-items:    center;
-    gap:            var(--space-md);
-    margin-top:     var(--space-xs);
-    font-size:      var(--text-xs);
-    color:          var(--text-muted);
-}
-
-.source-status {
-    flex:           1 1 auto;
-    /* Allows long file-size strings to wrap rather than push the
-     * Jump-to-end button off-screen on narrow widths. */
-    min-width:      0;
-}
-
-.source-jump-end {
-    flex:           0 0 auto;
-    padding:        var(--space-xs) var(--space-sm);
-    font-size:      var(--text-xs);
-    background:     var(--bg-input);
-    border:         1px solid var(--border-strong);
-    color:          var(--text-primary);
-    border-radius:  var(--radius-sm);
-    cursor:         pointer;
-}
-.source-jump-end:hover:not(:disabled) {
-    background:     var(--bg-input-focus);
-    border-color:   var(--accent);
-}
-.source-jump-end:disabled {
-    opacity:        0.5;
-    cursor:         default;
-}
-
-.source-scroller {
-    /* Scroll viewport.  The inspector's auto-pagination hook reads
-     * ``scrollTop`` / ``scrollHeight`` / ``clientHeight`` off this
-     * element, so the overflow + max-height MUST live here, not
-     * on the inner <pre>. */
-    max-height:     var(--inspector-source-max-h);
-    overflow:       auto;
-    background:     var(--bg-code);
-    border:         1px solid var(--border-soft);
-    border-radius:  var(--radius-sm);
-}
-
-.source-card .source-body {
-    margin: 0;
-    padding: var(--space-md) var(--space-lg);
-    color: var(--text-mono);
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
-    line-height: var(--line-snug);
-    white-space: pre;
-    tab-size: 4;
 }
 
 /* ===========================================================

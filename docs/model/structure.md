@@ -1334,7 +1334,7 @@ flowchart TB
     end
     subgraph PR["molbuilder.projects — concealed sidebar package"]
         DOORS["parser.openMolecule (format-aware OPEN door)<br/>molviewFiles.save (the save flow)"]
-        BYTES["readFile / writeFile (format-blind BYTES)"]
+        BYTES["writeFile (format-blind BYTES)"]
         DOORS -->|"move bytes via"| BYTES
     end
     subgraph MV["molview.data — MODEL primitives (DOM-free)"]
@@ -1372,9 +1372,9 @@ every frame, and no frame chosen (the load route's put-back branch).
 § 3.4), `dumps(payload)`, `sidecar_path_for(xyz)`, and its bytes' reader in `parse/`,
 `parse.sidecars.molstruct.load_record`. The
 byte layer knows the pair only as "which bytes travel together"; interpreting
-it (parse + apply the schema) happens only inside the server seam. Clicking a
-`.molstruct.json` in the sidebar shows its JSON via the `source` inspector —
-open the paired `.xyz` to view the structure.
+it (parse + apply the schema) happens only inside the server seam. A
+`.molstruct.json` opens in no viewer on the Results tab (the sidebar's own
+viewer shows its JSON) — open the paired `.xyz` to view the structure.
 
 ---
 

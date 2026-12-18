@@ -200,12 +200,12 @@ def test_a_file_opens_in_the_viewer_its_kind_names(registry_answers, row):
     the order the PAGE registered them, opens it.
 
     THE SILENT FAILURE (2026-08-05): one presenter script in another queue
-    -- a module among plain scripts -- ran after the text pane, and
-    `.spectra.json` files opened as text; every presenter still matched and
-    mounted correctly on its own.
+    -- a module among plain scripts -- ran after a more general presenter,
+    and `.spectra.json` files opened in it; every presenter still matched
+    and mounted correctly on its own.
 
-    MUTATION THIS MUST FAIL AGAINST: the text pane's script left out of
-    the deferred queue, so it registers first."""
+    MUTATION THIS MUST FAIL AGAINST: a presenter's file claimed by another,
+    a file nothing claims opened by something."""
     assert registry_answers["pick"][row["name"]] == row.get("opens")
 
 
@@ -213,7 +213,7 @@ def test_a_file_opens_in_the_viewer_its_kind_names(registry_answers, row):
 def test_the_dropdown_lists_a_file_by_the_viewer_its_kind_names(
         registry_answers, row):
     """`presenters.md` § 1: the dropdown lists what a RESULT presenter
-    claims -- never the inputs and logs the text pane takes."""
+    claims -- never an input or a log."""
     assert registry_answers["result"][row["name"]] == row.get("lists")
 
 

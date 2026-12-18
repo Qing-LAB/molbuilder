@@ -205,6 +205,20 @@ _DEFAULT_SAID = [
 ]
 
 
+
+def test_the_calculations_name_says_what_a_blank_runs():
+    """`form-schema.md` § 1.1, `run-identity.md` § 4: the calculation's name
+    -- the engine's identity field -- left blank on Send, is the folder it is
+    sent to; its field says so, and states no default a blank would never run.
+
+    THE SILENT FAILURE (K2698-8): the blank name's caption saying *SIESTA's
+    own default: siesta*, while the calculation took the folder's name."""
+    schema = catalogue_to_form_schema("siesta", "t", "optimization")
+    field = next(f for s in schema["sections"] for f in s["fields"]
+                 if f["name"] == "system_label")
+    assert field.get("blank_words") == "named after the folder it is sent to", field
+    assert field["default"] is None and field["default_words"] is None, field
+
 @pytest.mark.parametrize("engine, kind, surface, rung, name, said",
                          _DEFAULT_SAID,
                          ids=[r[4] for r in _DEFAULT_SAID])

@@ -495,8 +495,7 @@ does not decide for the user.
 
 | Call | What it does |
 |---|---|
-| `readFile(path, opts)` / `readCurrentFile(opts)` | read a file / the selected file |
-| `readRange(path, offset, maxBytes)` | read a byte window (for large files) |
+| `readCurrentFile(opts)` | read the selected file |
 | `listDir(path)` | list a folder for a consumer (e.g. the Results file picker) |
 | `zipPrepare(dir)` | what the folder's archive would hold, its size and what it leaves out — `POST /api/files/zip_prepare`, nothing built (§ 4) |
 | `writeFile(path, text\|Blob)` | write a file; the folder announced. A string → `POST /api/files/write` with `expected_mtime`, its one conflict rule (an existing file written with none answers the one 409); a Blob → the upload, `autoRename` picking `<stem>-2<ext>` for a name already there |

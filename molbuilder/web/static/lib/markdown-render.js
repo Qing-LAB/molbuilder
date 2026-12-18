@@ -1,9 +1,8 @@
 /* Shared Markdown → sanitised-HTML render (the ONE render + sanitise policy).
  *
  * The security-relevant sanitise allow-list lives in exactly ONE place --
- * both the Results-tab
- * markdown inspector (edit + preview) and the Documents tab (read-only) render
- * through here, so they can never drift on what HTML is allowed.
+ * markdown is rendered only through here (the Documents tab), so no second
+ * renderer can drift on what HTML is allowed.
  *
  * Surface (on window.molbuilder.markdownRender):
  *   loadRenderLibs() -> Promise   lazy-load marked + DOMPurify once (cached).
@@ -12,8 +11,7 @@
  *   renderMathIn(el) -> Promise   draw those placeholders with KaTeX.
  *   renderMermaidIn(el) -> Promise  draw ```mermaid blocks.
  *
- * Renderers that ALSO need the CodeMirror editor (the inspector) load that
- * separately; this module owns only the render path (marked + DOMPurify).
+ * This module owns only the render path (marked + DOMPurify).
  */
 (function (root) {
     "use strict";

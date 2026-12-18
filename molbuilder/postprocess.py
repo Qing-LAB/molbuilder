@@ -41,7 +41,11 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         marks and class from the rows a result states, at a share
         (`spectra.derived`, the load door's); ``degenerate_set_totals`` --
         each degenerate set's total of a per-mode number, the same in
-        every turn of the set (`vibration`); ``pdos`` -- a transport point's PDOS
+        every turn of the set (`vibration`); ``is_imaginary``,
+        ``largest_move``, ``projected_on_mode`` -- whether a mode is
+        imaginary, how far its most-moving atom moves per unit ``Q``, and a
+        quantity's change along it from its change with each atom's
+        coordinates, the one rule of each (`vibration`); ``pdos`` -- a transport point's PDOS
         of a mixed selection from its data file and digests, summed as the
         report sums (`tbtnc.pdos_from_files`); ``frame_rows`` -- a
         transport calculation's frame set's rows, from its data file
@@ -104,7 +108,8 @@ from .projects import (list_projects, list_structures, list_topics,
                        project_dir, projects_root, structure_dir, topic_dir)
 from .runs import RunStepsError
 from .spectra.derived import activity_classes
-from .vibration import (RAMAN_STEPS, degenerate_set_totals, raman_step_q,
+from .vibration import (RAMAN_STEPS, degenerate_set_totals, is_imaginary,
+                        largest_move, projected_on_mode, raman_step_q,
                         raman_step_words)
 
 
@@ -651,6 +656,7 @@ def read_frame_set(path, *, vibration=None):
 __all__ = ["AtomIndexMap", "AtomIndexUnknown", "RunStepsError", "atom_index_map",
            "activity_classes", "export", "RAMAN_STEPS", "raman_step_q",
            "raman_step_words", "degenerate_set_totals",
+           "is_imaginary", "largest_move", "projected_on_mode",
            "infrared_view", "list_runs", "openable", "parse", "raman_view",
            "next_optical_call", "raman_stages", "read_optical_data",
            "read_raman_order",

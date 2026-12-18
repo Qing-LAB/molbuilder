@@ -2146,7 +2146,7 @@ flowchart LR
 | **PROVENANCE** | molbuilder's version, the moment of rendering, and who set each value (`parameters:`, `resolve`'s rows — § 6.6) | nothing — generated at `prep`, which is the honest answer for a *generation* snapshot | the deck writer |
 | **BENCH-MARKS** | the deck's own values, beside each field's type and unit | nothing — the values derived from the deck's config; the fields built from their catalogue items (`siesta.input.bench_fields`, § 5; [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) | the deck writer — **SIESTA only.** A PySCF deck declares no override surface, so a benchmark has nothing to read from one ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.1) |
 | **ATOM-METADATA** | the structure's regions, frozen atoms and annotations | **the structure and its `.molstruct.json` sidecar** — data files in the folder (§ 9.1) | the deck writer |
-| **USER-CUSTOM** | text a person wrote | **the deck it replaces** — every writer merges the zone forward (`script_emit.write_script`, [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5); a first prep writes it empty, and the text travels in no other file. A person's own engine text as an input of its own is [`plans/plan.md`](?doc=plans/plan.md) § 5e, not built | the deck writer, verbatim |
+| **USER-CUSTOM** | text a person wrote | **the deck it replaces** — every writer merges the zone forward (`script_emit.write_script`, [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5); a first prep writes it empty, and the text travels in no other file. A person's own engine text as an input of its own is [`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e, not built | the deck writer, verbatim |
 | **ENGINE-OFFSET** | where the atoms were placed — the cell, the offset applied, the axis kinds, whether the offset was the structure's own | **the structure and its sidecar** (cell, axis kinds, a stated offset), placed by the rule (`cell.to_engine`) | the deck writer, on every deck |
 | **VIBRATION** | what a SIESTA vibration's record step and finish read that no keyword states — the force criterion, the temperature, the relaxation statement, every atom's mass, *Raman for* | **the template and `task.json`** ([`vibration.md`](?doc=engines/vibration.md) § 5.3) — the relaxation's record is the run's own `relax` call's, read by its finish (§ 5.11, part 3 there) | the deck writer, SIESTA force-constant decks only |
 | **SHARED** | the energies a transmission point computes and the finished point it shares them with | the transport description | the deck writer, TranSIESTA transmission decks only |
@@ -2195,7 +2195,7 @@ edit-save skips the merge, because there you are committing your own text.
 
 A person's own engine text as an input to the writer — engine-specific, placed
 by the writer, never a catalogue item and never a stage's override — is
-[`plans/plan.md`](?doc=plans/plan.md) § 5e, not built.
+[`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e, not built.
 
 ---
 
@@ -2737,7 +2737,7 @@ closing one is a visible act.
 
 | # | owed | stated at | why it matters, in one line |
 |---|---|---|---|
-| 1 | a person's own engine text has no input of its own ([`plans/plan.md`](?doc=plans/plan.md) § 5e) | § 9, § 9.2 | it lives only in a prepared deck's USER-CUSTOM zone: kept when that deck is prepared again, absent from a first prep on another machine |
+| 1 | a person's own engine text has no input of its own ([`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e) | § 9, § 9.2 | it lives only in a prepared deck's USER-CUSTOM zone: kept when that deck is prepared again, absent from a first prep on another machine |
 | **4** | **`read_by` is declared and unconsumed** (the wrapper reads no deck keyword; the value is handed to it) | § 6.1, § 11.3 | a new engine cannot yet be served by declaring a wrapper dependency |
 | **8** | **`required` is not an item, by design** | [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1 | what a rung needs from the runs before it is the kind's DAG (`transport.stages.inputs_of`), checked and copied by the gather at its first launch, or at a launch with `--gather` — never a field a description sets; a relaxation's warm files are the restart list's ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
 

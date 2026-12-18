@@ -134,8 +134,9 @@
      *
      * A BLANK FIELD IS NOT CHOSEN, and its hint is what then applies: on a
      * surface of overrides the template's value, with whose it is; an
-     * optional item's own blank (its `null_label`, "(auto)"); else the
-     * kind's default.  Never the first choice of a list, never a zero in a
+     * optional item's own blank (its `null_label`, "(auto)"); the
+     * calculation's name, the name rule (`blank_words`, *named after the
+     * folder it is sent to*); else the kind's default.  Never the first choice of a list, never a zero in a
      * triple, never an unticked box -- a value the person did not choose is
      * never presented as if they had. */
     function fieldState(f, ctx) {
@@ -173,6 +174,9 @@
         const then = st.hintKind === "template"
                 ? show(st.hint, f) + " " + said(ctx, f.source)
             : st.hintKind === "optional" ? f.null_label
+            // A BLANK SAID BY ITS RULE, where it runs no default (the
+            // calculation's name, `form-schema.md` § 1.1).
+            : f.blank_words ? f.blank_words
             : st.hintKind === "default" && show(st.hint, f)
                 // ...said by where it comes from, the server's words
                 // (`default_words`, `form-schema.md` § 1.1).
@@ -185,7 +189,7 @@
     function placeholderOf(f, st) {
         if (Array.isArray(st.hint)) return st.hint.join(", ");
         if (st.hint !== null) return String(st.hint);
-        return f.optional ? f.null_label : "";
+        return f.optional ? f.null_label : (f.blank_words || "");
     }
 
     function makeNumber(f, isInt, st) {

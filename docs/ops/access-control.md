@@ -156,6 +156,7 @@ flowchart TB
     B["empty 429 · Connection: close<br/>cooled off for 1 hour"]
     ADM{"an admin-only route?"}
     SUP{"the restart or the notebook:<br/>a supervisor to ask?"}
+    NB{"the notebook, on a server<br/>with no sign-in, asked on<br/>loopback by a loopback name?"}
     LIST{"on the admin list?"}
     A403["403 — not an admin"]
     A404["404 — no supervisor: the restart route<br/><b>does not exist</b>;<br/>the notebook's answers 404"]
@@ -163,14 +164,16 @@ flowchart TB
 
     R --> A
     A -->|"no session, and auth is on"| LOGIN --> SKIP
-    A -->|"known, or auth is off"| L
+    A -->|"known, or auth is off,<br/>or a public endpoint (§ 3.2)"| L
     L -->|"hostile"| B
     L -->|"fine, or allowlisted,<br/>or authenticated"| ADM
     ADM -->|"no"| OK
     ADM -->|"the block list or<br/>the reports' clean-up"| LIST
     ADM -->|"the restart or the notebook"| SUP
     SUP -->|"no"| A404
-    SUP -->|"yes"| LIST
+    SUP -->|"yes"| NB
+    NB -->|"yes — the one exception (§ 2.0)"| OK
+    NB -->|"no"| LIST
     LIST -->|"yes"| OK
     LIST -->|"no"| A403
 ```

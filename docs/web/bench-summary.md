@@ -44,13 +44,12 @@ it.** The view runs no measurement and no arithmetic of its own:
 | what each trial asked for, ran, and measured | `summarize.parse_point` → `BenchPoint` |
 | whether a trial is queued / running / finished / failed | `runstatus.jobset_status` → `StageStatus` |
 | the sweep's verdict — the winning trial and why, or why none wins | the bench record's `choice`, `bench.result.choose_winner`'s, read by `summarize.sweep_view` |
-| the per-trial plot (not built, § 3) | would come through `parse.registry.parse` → `trajectory_payload` — the same reader a single file already goes through |
 
 **B2 — a second path that computes the same figure is the defect, not the
 feature.** A summary that computes its own total a second way can show
 "170 minutes" for five 38-minute jobs. A page that
 compares six trials has six chances to do that, so it gets none: if a figure is
-not already produced by one of the five doors above, it does not appear here
+not already produced by one of the four doors above, it does not appear here
 until that door is the one that produces it.
 
 **B3 — a trial with nothing to show says so.** A failed or not-yet-started
@@ -76,13 +75,6 @@ stays drawn with its two clocks, the foot adds *the look at HH:MM:SS failed:*
 and the reader's words for why (`ui-contract.md` § 12), and the next look comes
 on time — as the trajectory viewer's poll does, so a server restart never
 freezes it on an error.
-
-> **The plot's door is the PARSER, not `/api/watch/*`.** The watch blueprint
-> keeps one current file (`watch.py`, `_state`), so loading six trials would
-> evict five of them and clobber what the trajectory viewer has open.
-> `parse.registry.parse` and `trajectory_payload` are ordinary
-> functions a route can call per trial, server-side — B1 names the *reader*,
-> never an endpoint that holds one answer at a time.
 
 **B5 — when trials ran on different machines, the page says so and stops
 there.** *(2026-08-27, with `generator.md` § 4.4b.)* A partition is a queue
@@ -145,15 +137,6 @@ and why none wins (B1) — then the charts and each trial's card:
 └─────────────────────────────────────────────────────────┘     not measured,
                         last looked 21:14:02 · measured 21:13:58   not zero
 ```
-
-> **Not built yet: the per-trial SCF plot.** The sketch above shows one on
-> each card, and the cards ship without it. Every figure that IS shown comes
-> through a door that already owns it (§ 2); a convergence *series* does not —
-> the SCF-timing instrument (`scf_timing_rows.timing_of`) yields `s_per_iter`
-> and `iters_measured`, both scalars.
-> Drawing the curve means reading each trial's `.out` through
-> `parse.registry.parse`, which is the door named above, and that
-> work is not done. The cards say what they have rather than implying more.
 
 **The comparison charts** plot every measured quantity against the coordinate
 the sweep actually varied, read from each trial's `point` (`generator.md`

@@ -479,7 +479,7 @@ verify:
 > logarithmic derivatives are the standard ghost-state diagnostic. It is
 > **not adopted**: ATOM writes PSML but cannot read one, so pointing it at a
 > downloaded PseudoDojo file needs a path that does not exist yet. See
-> [`plan.md`](?doc=plans/plan.md) § 9.2 for the open question. Until then the
+> [`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: ATOM as an optional extra check — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 9.2 — for the open question. Until then the
 > claim above stands as written.
 
 - **Basis ↔ pseudo consistency** — that the **PAO** (pseudo-atomic-orbital, SIESTA's

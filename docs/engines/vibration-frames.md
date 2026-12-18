@@ -1750,8 +1750,8 @@ as the user asked (2026-11-23):
   computed there; a release that changes any of them changes the notebook
   with it. Its words are plain, each term defined where it is first used;
   it imports from
-  `molbuilder.postprocess`, of `molbuilder.vibration` only the names the
-  chapters show (`projected_on_mode`, `is_imaginary`, `largest_move`),
+  `molbuilder.postprocess` — the names the chapters show
+  (`projected_on_mode`, `is_imaginary`, `largest_move`) among them —
   `molbuilder.data_dir` for the carried runs, and `xarray` for a data file
   read as labelled arrays;
 - **the calls it does not show, and why** — it shows every public name of

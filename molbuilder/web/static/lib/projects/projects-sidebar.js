@@ -43,7 +43,7 @@ import { initCheckpointPanel,
 
 window.molbuilder = window.molbuilder || {};
 // The format-aware sub-namespace: projects.parser.openMolecule (the
-// structure-file DOOR).  Attached alongside the format-blind readFile/writeFile so the
+// structure-file DOOR).  Attached alongside the format-blind writeFile so the
 // whole file-handling surface lives under ONE `projects` namespace
 // (docs/model/structure.md).
 projects.parser = parser;

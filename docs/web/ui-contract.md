@@ -484,7 +484,7 @@ The security policy (owned by the server — see
 - **Inline `<script>` is banned** — `script-src 'self'` has no `unsafe-inline`.
   All behavior lives in linked `.js` files; no `<script>` blocks, no `onclick=`
   attributes. If an XSS payload ever landed, the CSP would block it.
-- **Markup comes only from the source, or from four counted writes**
+- **Markup comes only from the source, or from three counted writes**
   *(2026-09-25)*. In first-party JS (`vendor/` bundles excepted), the three
   properties that parse HTML — `innerHTML`, `outerHTML`, `srcdoc` — are set,
   with `=`, to an empty string or **one literal** written in the source; the
@@ -493,12 +493,11 @@ The security policy (owned by the server — see
   used at all. Text that varies at run time — a file name, a server's `error`,
   an exception's message — is set with `textContent` on an element built with
   `createElement`, however harmless it looks today. HTML made at run time
-  enters at four writes, one per file, that `tests/test_xss_audit.py` counts:
-  the markdown editor's preview (`lib/inspectors/markdown.js`) and the
-  Documents tab (`documents/page.js`), both through `lib/markdown-render.js`'s
+  enters at three writes, one per file, that `tests/test_xss_audit.py` counts:
+  the Documents tab (`documents/page.js`), through `lib/markdown-render.js`'s
   DOMPurify; mermaid's SVG (`lib/markdown-render.js`); and the server's
   `/partials/*` inspectors (`lib/inspectors/_partial_inspector_factory.js`). A
-  fifth is a design decision, not a line in that table. A formula is none of
+  fourth is a design decision, not a line in that table. A formula is none of
   them: `renderMathIn` hands KaTeX the TeX a document holds in its
   placeholder's attribute, and KaTeX builds the elements itself, `trust: false`
   so no command reaches a URL or raw HTML. The CSP stops an
@@ -595,7 +594,7 @@ before concluding anything.
   comment beside it goes on describing a layout that never shipped.
 - Behavior → a linked `.js` file; never an inline `<script>` or `onclick=`.
 - Text into the page → `textContent` on a `createElement`ed node; outside
-  § 7's four producers, `innerHTML` only ever gets `""` or one fixed literal.
+  § 7's three producers, `innerHTML` only ever gets `""` or one fixed literal.
 - A message in a `.status` element keeps its newlines (`white-space:
   pre-line`): a line break in the source text is a line break on screen.
 - A page sheet that repeats a shared selector → **read its properties** (§ 5).

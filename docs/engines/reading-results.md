@@ -3,8 +3,9 @@
 **Role:** guide
 **Domain:** engines
 **Companions:** [`model/parse.md`](?doc=model/parse.md) § 3, *One layer a
-notebook imports* — every call below, and the part of molbuilder that answers
-it; the worked examples, kind by kind —
+notebook imports* — where the layer sits; `help(molbuilder.postprocess)` — every
+call below, and the part of molbuilder that answers it; the worked examples,
+kind by kind —
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md),
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md),
 [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md);
@@ -80,6 +81,7 @@ Its result is in the folder of the run that made it, `01_freq/run-<n>/`.
 | a SIESTA run's `relax` or `fc` folder, a PySCF run | `read_steps(path)` | its steps, in your order | [vibration](?doc=engines/vibration-postprocessing.md) § 7 |
 | a result's rows of modes | `activity_classes(modes, …)` · `degenerate_set_totals(values, sets)` | each mode's marks at another share; each degenerate set's total | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
 | a rule and a mode | `RAMAN_STEPS` · `raman_step_q(…)` · `raman_step_words(…)` | SIESTA's Raman step: its rules, a mode's push, the step in words | [vibration](?doc=engines/vibration-postprocessing.md) § 3 |
+| a mode's rows | `is_imaginary(frequency_cm1)` · `largest_move(mode_rows)` · `projected_on_mode(derivative, mode_rows)` | whether a mode is imaginary; how far its most-moving atom moves per unit Q; a quantity's change along the mode from its change with each atom's coordinates | [vibration](?doc=engines/vibration.md) § 6.11, part 2 |
 | an exported `<label>.raman.nc`, `<label>.steps.nc` | `read_raman_data(path)` · `read_steps_data(path)` | the exported Raman view; the runs' steps | [vibration](?doc=engines/vibration-postprocessing.md) § 9; [`model/datafiles.md`](?doc=model/datafiles.md) § 9.4, § 9.5 |
 | a mode and a state | `write_frame_set` · `read_frame_set` · `weights_for_set` · `outermost_move` | a frame set for another calculation, read back, its weights for another state, how far it moves its most-moving atom | [vibration](?doc=engines/vibration-postprocessing.md) § 2b; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) |
 | — | `Oscillator` · `states` · `dist` · `oscillator` · `sampling` | one oscillator, a mode's state built in steps, one coordinate's distribution, random streams and their statistics | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1 |

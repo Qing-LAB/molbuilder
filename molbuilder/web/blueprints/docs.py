@@ -3,8 +3,8 @@
 Powers the **Documents** tab (``/documents``): a convenient in-app reader for
 every design doc + guide under the repo's ``docs/`` directory, plus the
 project root README and LICENSE through explicitly whitelisted paths,
-rendered through the same ``marked`` + ``DOMPurify`` pipeline the Results-tab
-markdown inspector uses (``lib/markdown-render.js``).
+rendered through the one ``marked`` + ``DOMPurify`` pipeline
+(``lib/markdown-render.js``).
 
 This is **app-shipped reference content**, a DIFFERENT domain from the
 projects file-access framework (``/api/files/*``, which is scoped to the user's

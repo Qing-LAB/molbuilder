@@ -89,22 +89,10 @@ each note once a page, so a poll that reads the same older file says it once
 ([`ui-contract.md`](?doc=web/ui-contract.md) § 12;
 [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
-## 4. Where the module stands (current → target ESM)
+## 4. Where the module stands
 
-Today `notify` is a **classic `window.molbuilder.*` script**, and
-`plans/plan.md` holds no item converting it or building it out. What
-converting it would take:
-
-- `export` the API; keep a transitional global door + the `persist-error` wiring
-  for classic callers until they `import`.
-- **Add an optional auto-dismiss (`ttl`)** so transient `info`/`warn`/success
-  messages can expire on their own — today *nothing* auto-dismisses, every message
-  persists until you clear it, which is right for errors but heavy-handed for a
-  passing "saved" note.
-- Decide the `detail` field (surface it, or drop it — it's accepted but unused
-  today) and whether to add a `success` level.
-
-When that lands, this section is removed.
+`notify` is a **classic `window.molbuilder.*` script**. Nothing auto-dismisses:
+every message persists until it is cleared.
 
 ## 5. Test map
 

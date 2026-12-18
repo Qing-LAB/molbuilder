@@ -7,7 +7,7 @@ Routes:
     GET  /api/files/stat?path=...       file metadata
     GET  /api/files/read?path=...       text contents (size-capped)
     GET  /api/files/read_range?path=&offset=&max_bytes=
-                                        byte-window read (paginated source viewer)
+                                        byte-window read (the sidebar's preview, paged)
     POST /api/files/mkdir               create a new subdirectory (validated name)
     POST /api/projects/create           bootstrap a new project with every
                                         canonical subdir (atomic, strict conflict)
@@ -965,8 +965,8 @@ _DEFAULT_RANGE_BYTES = 256 * 1024
 
 @bp.route("/api/files/read_range", methods=["GET"])
 def api_files_read_range():
-    """Range-read endpoint for the source inspector's paginated view
-    of arbitrarily-large text files.
+    """Range-read endpoint for the sidebar's paged preview of
+    arbitrarily-large text files.
 
     Reads a byte-range of ``path`` and returns it as UTF-8 text plus
     enough metadata for the client to know where it landed + how
@@ -1381,7 +1381,7 @@ def api_files_upload():
 @bp.route("/api/files/write", methods=["POST"])
 def api_files_write():
     """Write text content to a file inside the projects tree -- the editor's
-    Save (the file preview's, a Markdown inspector's).
+    Save (the file preview's).
 
     JSON body: ``{path, text, expected_mtime?}``.  ``expected_mtime`` is the
     file's mtime as the editor read it (`/api/files/read`), THE WRITE'S ONE

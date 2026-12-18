@@ -3,8 +3,8 @@
 **Role:** contract
 **Domain:** web
 **Companions:** [`molview.md`](?doc=web/molview.md) — the structure viewer one
-presenter mounts; [`projects.md`](?doc=web/projects.md) — the file layer every
-presenter reads through. `results.md` — the Results tab that *uses* this
+presenter mounts; [`projects.md`](?doc=web/projects.md) — the file layer, whose
+structure door (`parser.openMolecule`) that presenter reads through. `results.md` — the Results tab that *uses* this
 registry (its file picker and viewer state live there); the
 trajectory-engine and spectra docs — the heavy rendering engines two presenters
 wrap.
@@ -15,8 +15,7 @@ to show it — a 3D structure for a `.xyz`, a trajectory movie for a
 `job-set.json`, a transport report for a transport calculation's `task.json`, a displacement sweep for
 a `.fc-sweep.json`. This module is that switchboard: a small **registry** of
 **presenters**, one per file type, and the rule that picks the matching one and
-mounts it. (A markdown editor and a plain text pane are registered too, and
-mount nowhere today — § 3.)
+mounts it.
 
 > **In the code** this module is `window.molbuilder.inspectors` (in
 > `lib/inspectors/`), and most of its files are classic scripts; `structure.js`,
@@ -27,10 +26,10 @@ mount nowhere today — § 3.)
 > viewers' own inspect panels; where it points at code it uses the
 > `inspectors` names.
 
-## 1. The pieces — a switchboard and eight viewers
+## 1. The pieces — a switchboard and six viewers
 
 The **registry** is the switchboard. Each **presenter** is a small self-contained
-viewer for one kind of file. Today there are eight:
+viewer for one kind of file. Today there are six:
 
 | Presenter | The file you open | The viewer you get | Shows in the Results dropdown? |
 |---|---|---|---|
@@ -40,8 +39,6 @@ viewer for one kind of file. Today there are eight:
 | `bench-summary` | `job-set.json` (exact basename) | a **bench sweep** summary + chart, polled | yes — *Benchmark sweeps* |
 | `transport` | a transport calculation's `task.json` (the registry's `transport-task` parser; `<label>.transport.json` is `summarize`'s copy, opened as a file) | the transport **report**, composed on read: T(E) per channel, DOS and PDOS, the I–V, each rung's convergence and the provenance chain ([`results.md`](?doc=web/results.md) § 2.5) | yes — *Transport* |
 | `fc-sweep` | `*.fc-sweep.json` | a SIESTA vibration's **displacement sweep**: each force-constant stage — what it varied (with units), the displacement used, its stationarity, modes and SIESTA, and its own files — each mode's frequency per stage with the change, the shapes' overlap and the mode it matched, the force-constant changes, and the stages without a result with their state (`engines/vibration.md` § 5.9) | yes — *Spectrum* |
-| `markdown` | `.md` | a markdown **editor** with a live preview + Save | no |
-| `source` | `.fdf`, `.py`, `.log`, `.json`, `.txt` | a plain **paginated text** pane | no |
 
 *The first column is the `name` each presenter registers under. Which of
 them each kind of file opens in, is listed by and is headed under is asked of
@@ -50,10 +47,9 @@ the live Results page, in the order the page registered them — rows of
 no row opens in no viewer — SIESTA's `.ANI` among them: its steps are the
 run's, which `trajectory` shows from the run's log.
 
-The six that say "yes" mark themselves as *results*, so they show up in the
-Results tab's file dropdown. The two that say "no" (markdown, plain text) are
-catch-alls — if they claimed a spot in the dropdown they would flood it with
-config files and READMEs.
+Each marks itself as a *result*, so it shows up in the Results tab's file
+dropdown; an input, a log or a README is in no row, and opens in the sidebar's
+own file viewer.
 
 > *`trajectory` and `spectra` are built by `makePartialInspector`, which
 > sets `isResult` and `coverWhileLoading` to `true`, so their registration
@@ -125,7 +121,7 @@ steps. The sidecar viewers (`spectra`, `fc-sweep`,
 `bench-summary`, `transport`) claim on the registry's `parser`; a file no
 viewer claims so is left to what its FORMAT says — a `.xyz` or `.pdb` no run
 viewer claims is a geometry, the structure preview's, whether a catalogue row
-names it or not; a `.json` or `.log` the text pane's. No suffix read off a
+names it or not; a `.json` or `.log`, no viewer's. No suffix read off a
 name stands in for the answer. `engine: "unknown"` is the directory declining to name one, which
 reads the same as an answer without an engine: `trajectory`'s heading reads
 the engine's words and the calculation's noun, both served with the folder
@@ -142,13 +138,10 @@ whose `match` is true), `pickResult` (same but only presenters marked
 throws is logged and skipped, so one broken presenter can't jam the switchboard;
 a `mount` that throws falls back to a clean error card in the panel.
 
-**Every presenter reads and writes files through one shared reader.** `mount` is
-handed a `ctx` with five helpers. Three touch files and all go through the
-projects file layer ([`projects.md`](?doc=web/projects.md)) — `readFile`,
-`readRange` (a byte window, for large files), and `writeFile` (timestamp-safe,
-so a concurrent edit on disk is caught); the fourth, `showError`, just renders an
-error card in the panel. Presenters never hand-roll their own `/api/files/*`
-calls; that shared reader is the one file door. The fifth,
+**Every presenter reads its file through its own door** — the structure through
+`projects.parser.openMolecule`, the others through their routes — and never
+hand-rolls an `/api/files/*` call. `mount` is handed a `ctx` with two helpers:
+`showError`, which renders an error card in the panel, and
 **`exportAsks(fn)`**, hands the page what the presenter shows that its
 calculation's Export takes — `fn()` the values of its kind's number asks as
 they are on screen (the vibration's laser, width and share, as its Raman
@@ -168,7 +161,7 @@ flowchart TB
     CTRL -->|"who shows a file named like this?"| REG["the registry (the switchboard)"]
     REG -->|"the matching viewer"| CTRL
     CTRL -->|"put away the old viewer, then mount the chosen one"| PANEL["the viewer, in the panel"]
-    PANEL -->|"reads the file's bytes through the shared reader"| PROJ["projects.readFile / readRange"]
+    PANEL -->|"reads the file through its own door"| PROJ["its route, or the structure door"]
     PANEL --> OUT["draws it: 3D structure · trajectory movie · spectrum · bench sweep · I–V table · displacement sweep"]
 ```
 
@@ -186,14 +179,6 @@ flowchart TB
    `inspectorLifecycle.announceReady(name, detail)` (`lib/inspectors/
    lifecycle.js`), once the browser has painted.
 
-**The markdown editor and the text pane never reach this panel.** They are
-`isResult: false`, so the dropdown never lists them, and nothing mounts a
-viewer here except the dropdown ([`results.md`](?doc=web/results.md) § 2.1 —
-a double-click opens the sidebar's own file viewer). No other page loads the
-registry, so they mount nowhere; they are kept registered by decision
-(2026-09-28) until the user decides whether the markdown editor returns to the
-Results tab.
-
 The registry is a **Results-tab** switchboard. Other tabs mount their viewers
 directly — the Modify/Spectra/Transport tabs call the MolView or spectra
 mount themselves, and the **Documents tab renders markdown through a separate
@@ -201,7 +186,7 @@ shared renderer** (`markdown-render.js`), not through this registry.
 
 ## 4. Thin viewers over heavy engines
 
-Six of the eight presenters are simple, but two — **trajectory** and
+Four of the six presenters are simple, but two — **trajectory** and
 **spectra** — are *thin adapters* over big rendering engines:
 
 - the **structure** presenter mounts the whole MolView viewer read-only in one
@@ -229,8 +214,7 @@ Six of the eight presenters are simple, but two — **trajectory** and
   words the route serves beside it — a record of another version is read
   by key, its notes shown in the page's notifications, and one that does
   not read is that reader's refusal, shown in its words (bench-summary, transport and
-  fc-sweep build their elements through one shared helper, `lib/dom.js`);
-- **source** (plain text) and **markdown** are small and self-contained.
+  fc-sweep build their elements through one shared helper, `lib/dom.js`).
 
 The two engines are large enough to be their own subject — this doc names them
 and stops there; their internals belong with the Results/Spectra tab docs.
@@ -239,8 +223,7 @@ and stops there; their internals belong with the Results/Spectra tab docs.
 
 1. You pick `run_1.molwatch.log` in the Results file dropdown.
 2. The controller asks the registry "who handles this?". It checks each viewer's
-   `match` in order; the **trajectory** viewer (registered before the generic
-   text viewer, so it wins) says yes, because the directory's answer names the file's role and its parser (§ 2) — a name alone matches nothing.
+   `match` in order; the **trajectory** viewer says yes, because the directory's answer names the file's role and its parser (§ 2) — a name alone matches nothing.
 3. The controller shows a "parsing…" cover, puts away whatever was mounted, and
    hands the panel to the trajectory viewer.
 4. That viewer is a thin wrapper: it fetches its panel layout and calls the
@@ -250,8 +233,8 @@ and stops there; their internals belong with the Results/Spectra tab docs.
    signals "ready", the cover lifts, and the movie plays — updating live as the
    running job writes more frames.
 
-(Contrast: pick `input.fdf` and no special viewer claims it, so the catch-all
-text viewer gives you a plain scrollable pane.)
+(Contrast: `input.fdf` is claimed by no viewer, so the dropdown does not list it;
+a double-click opens it in the sidebar's own file viewer.)
 
 ## 6. Adding a new viewer
 
@@ -268,10 +251,10 @@ This module is the file-viewer registry. Its current state:
 |---|---|
 | `structure.js`, `spectra.js`, `transport.js` | hybrid — modules that import, but register via the global |
 | `lib/trajectory/core.js` (engine) | hybrid — imports MolView, publishes a global |
-| `registry.js`, `_partial_inspector_factory.js`, `lifecycle.js`, `trajectory.js`, `bench-summary.js`, `fc-sweep.js`, `markdown.js`, `source.js` | classic scripts |
+| `registry.js`, `_partial_inspector_factory.js`, `lifecycle.js`, `trajectory.js`, `bench-summary.js`, `fc-sweep.js` | classic scripts |
 | `lib/spectra/core.js` (engine) | classic script |
 
-So four of the module's **thirteen** files — the **eleven** in
+So four of the module's **eleven** files — the **nine** in
 `lib/inspectors/` and the **two** engines outside it — import as modules
 (still global-registered = hybrid), and the rest are classic; `plans/plan.md`
 holds no item converting them or renaming `inspectors`.

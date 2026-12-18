@@ -22,7 +22,6 @@
    the cost is small + the alternative (lazy-loading the CSS on
    inspector mount) introduces a FOUC. -#}
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/trajectory/trajectory-inspector.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lib/inspectors/markdown.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/molview/molview.css') }}">
 {# Spectra inspector styles: the COMPONENT sheet only
    (lib/inspectors/spectra.css -- .spectra-section / .modes-table /
@@ -213,12 +212,9 @@
    sits idle until lib/inspectors/trajectory.js asks to mount.
 
    INSPECTOR REGISTRATION ORDER IS LOAD-BEARING.  ``pick()`` returns
-   the FIRST match, so inspectors with more-specific predicates
-   (compound extensions like ``.molwatch.log`` / ``.spectra.json``)
-   MUST register BEFORE the source inspector (which matches generic
-   ``.log`` / ``.json``).  See lib/inspectors/registry.js §
-   "Ordering".  Pinned by
-   tests/test_results_blueprint.py::TestInspectorRegistrationOrder. #}
+   the FIRST match, so a more specific predicate registers before a more
+   general one (lib/inspectors/registry.js, "Ordering"); the live page is
+   asked which viewer each file opens in (tests/data/presenters.toml). #}
 {#- The 3Dmol embed is an ES module imported by molview/index.js. -#}
 {# The FULL MolView module (web/molview.md § 4 + § 9.1: mount is the only import) -- the structure inspector mounts it
    READ-ONLY via molview.mount's empty-host build path, including the persistence dispatcher.
@@ -260,19 +256,16 @@
    EVERY INSPECTOR BELOW CARRIES `defer` OR IS A MODULE, deliberately: that puts
    them all in one queue, which runs in document order, so the order written here
    is the order that happens.  Mix the two and the modules silently move behind
-   the classic ones -- see the note above source.js; the live page is asked
-   which viewer each file opens in (tests/data/presenters.toml). #}
+   the classic ones; the live page is asked which viewer each file opens in
+   (tests/data/presenters.toml). #}
 {# An EXACT basename (`job-set.json`) -- as specific as a match gets, so it
-   is listed ahead of everything, and far ahead of the `.json` catch-all
-   below (a row of tests/data/presenters.toml). #}
+   is listed ahead of everything (a row of tests/data/presenters.toml). #}
 <script defer src="{{ url_for('static', filename='lib/inspectors/bench-summary.js') }}"></script>
 {# The transport report matches the registry's `transport-task` parser (a
-   transport calculation's task.json, results.md 0.1) -- a `.json` by name,
-   so it must register ahead of the `.json` catch-all in source.js, or the
-   report is shown as a text pane. #}
+   transport calculation's task.json, results.md 0.1). #}
 <script type="module" src="{{ url_for('static', filename='lib/inspectors/transport.js') }}"></script>
-{# A SIESTA vibration's displacement sweep (`.fc-sweep.json`) -- compound, so
-   ahead of the `.json` catch-all too (engines/vibration.md 5.9). #}
+{# A SIESTA vibration's displacement sweep (`.fc-sweep.json`,
+   engines/vibration.md 5.9). #}
 <script defer src="{{ url_for('static', filename='lib/inspectors/fc-sweep.js') }}"></script>
 <script defer src="{{ url_for('static', filename='lib/inspectors/trajectory.js') }}"></script>
 {# A MODULE: it imports VibrationView and hands `mount` to the spectra core,
@@ -280,23 +273,6 @@
 <script type="module" src="{{ url_for('static', filename='lib/inspectors/spectra.js') }}"></script>
 {# ...then specific-but-not-compound (.xyz/.pdb)... #}
 <script type="module" src="{{ url_for('static', filename='lib/inspectors/structure.js') }}"></script>
-{# Markdown inspector (.md) -- split-pane editor + live preview.
-   Registered BEFORE source.js so .md files dispatch to the rich
-   editor rather than the read-only paginated viewer.
-
-   `defer` IS LOad-BEARING, not tidiness.  Registration order decides which
-   inspector claims a file (registry.js: "more specific predicates MUST
-   register before more general ones"), and a plain classic script runs during
-   PARSING while a `type="module"` script is deferred to after it -- so the two
-   module inspectors above would register AFTER these two catch-alls, and
-   `.spectra.json` would be claimed by the read-only text viewer.  `defer` puts a classic script in the same
-   queue as a module, so the whole group runs in DOCUMENT order and the order
-   you read here is the order that happens. #}
-<script defer src="{{ url_for('static', filename='lib/inspectors/markdown.js') }}"></script>
-{# ...then the catch-all source inspector (matches .log / .json /
-   .py / .fdf / .txt / .md -- LAST so the specific inspectors
-   above get first crack at compound extensions). #}
-<script defer src="{{ url_for('static', filename='lib/inspectors/source.js') }}"></script>
 <script type="module" src="{{ url_for('static', filename='lib/projects/projects-sidebar.js') }}"></script>
 <script src="{{ url_for('static', filename='results/viewer.js') }}"></script>
 </body>

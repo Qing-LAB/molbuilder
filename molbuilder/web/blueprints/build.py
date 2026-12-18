@@ -996,9 +996,9 @@ def api_task_setup_handover():
     #
     # Which field carries the identity is the ENGINE's to say, and its record
     # says so (the engine table's ``identity_field``).  WHAT THE PERSON TYPED
-    # into it names the calculation -- the schema default too, typed; the
-    # folder's name only when the field was left blank (the page sends a
-    # blank field as nothing).
+    # into it names the calculation; the folder's name when the field was
+    # left blank (the page sends a blank field as nothing; the field states
+    # no default, `_shared.item_record`).
     _field = _engine(engine).identity_field
     _sent = params.get(_field)
     typed = (str(_sent).strip() if isinstance(_sent, str) and _sent.strip()

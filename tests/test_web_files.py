@@ -419,13 +419,13 @@ class TestFilesRead:
 # --------------------------------------------------------------------- #
 #  /api/files/read_range  (task #119, 2026-06-02)                       #
 #                                                                       #
-#  Paginated read for the source inspector's virtual-scroll viewer.     #
+#  Paged read for the sidebar's preview of a large file.                #
 # --------------------------------------------------------------------- #
 
 
 class TestFilesReadRange:
-    """The range-read endpoint underpins the source inspector's
-    arbitrarily-large-text-file viewer.  These tests pin the byte-
+    """The range-read endpoint underpins the sidebar's preview of an
+    arbitrarily large text file.  These tests pin the byte-
     range semantics, the negative-offset "from end" form, UTF-8
     boundary trimming, ``eof`` marker, and the error paths."""
 

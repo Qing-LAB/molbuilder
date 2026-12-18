@@ -412,8 +412,15 @@ def item_record(item, *, engine: Optional[str],
     add to.  Every key on every record: what an item has none of is said
     ``None``, an empty list or no words."""
     from molbuilder import template as _T
+    from molbuilder.engine_table import engine as _engine
     from molbuilder.kind_table import kind as _kind
     engines = _kind(calculation).engines if engine is None else (engine,)
+    # THE CALCULATION'S NAME (`run-identity.md` § 4): the engine's identity
+    # field, whose blank is never the catalogue's value -- a Send names the
+    # calculation after the folder it is sent to, and a description always
+    # states its label -- so it states no default, and its blank says the
+    # rule.
+    names = item.name in {_engine(e).identity_field for e in engines}
     return {
         "name":  item.name,
         # ITS LABEL, as every form names it -- its name where it has none
@@ -423,9 +430,14 @@ def item_record(item, *, engine: Optional[str],
         "unit":  item.unit or None,
         # THE ONE DEFAULT for this kind (`template.default_of`), and where it
         # comes from in the words a blank leads it with (`default_words`).
-        "default":       _jsonable(_T.default_of(item, calculation)),
-        "default_words": _T.default_words(item, engine=engine,
-                                          calculation=calculation),
+        "default":       (None if names else
+                          _jsonable(_T.default_of(item, calculation))),
+        "default_words": (None if names else
+                          _T.default_words(item, engine=engine,
+                                           calculation=calculation)),
+        # WHAT A BLANK RUNS, where no default says it: the name's rule.
+        "blank_words": ("named after the folder it is sent to" if names
+                        else None),
         # WHICH CONTROL EDITS IT, the one rule (`control_for`).
         "control": control_for(item),
         # WHAT THIS KIND TAKES on these engines, and nothing else (the

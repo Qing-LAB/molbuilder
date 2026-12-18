@@ -19,9 +19,7 @@
  *
  * Intentional non-matches:
  *   * ``.pyscf.log`` — plain PySCF wrapper stdout, not a
- *     trajectory format; falls through to the source inspector
- *     (text viewer) until a dedicated ``pyscf-log`` inspector
- *     lands on the roadmap.
+ *     trajectory format; no viewer here opens it.
  *   * Plain ``.log`` — too generic.
  *
  * Mount flow + error-card rendering live in
