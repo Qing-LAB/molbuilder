@@ -27,7 +27,7 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-18)*
 
-**2.112.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.112.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -42,7 +42,9 @@ notebook's two untested layouts, a blank name's caption, untrue chapter sentence
 markdown editor and the unreachable text pane removed; 2.111.3 the chapters in the pages' two words,
 *stage* and *time limit*; 2.111.4 the Raman record (`engines/raman.md`) and the Raman code audited for
 leftovers; 2.112.0 the benchmark's own queue and time limit on *What to measure* (`bench_allocation`), the
-queue card the production run's. What remains before the finish line is below, in
+queue card the production run's; 2.112.1 a note of what the server read that you clear from the
+notification bar stays cleared in this browser. The Sol validation runs are prepared in
+`molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
 
 ---
@@ -54,7 +56,7 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
-1. **Before the finish line's proof** — the items of the next section.
+1. **Before the finish line's proof** — the items of the next section, in its order.
 2. **The finish line's proof** — the full batch, and the three roads walked
    again in the browser on real runs.
 
@@ -63,9 +65,31 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 
 ---
 
-## Before the finish line's proof — wrong or misleading today on molbuilder's own road (1)
+## Before the finish line's proof — wrong or misleading today on molbuilder's own road (4)
 
-Each read again in the code on 2026-12-17; the source row in brackets.
+Each read again in the code on 2026-12-17; the source row in brackets. The first three in this order
+*(the person, 2026-12-18)*.
+
+- **2.112.2 — `summarize bench` names the next step.** Its closing line says only *"launch the trials and
+  summarize again"*: with a trial `pending` (its shelf refused by the queue's submit limit, never sent), the
+  `launch bench` line that sends exactly those (`jobset/commands.py`'s `launch_lines`); else, trials queued or
+  running, *summarize again once they finish* with that line. The page's benchmark card by the same rule.
+  *Owner:* execution/job-system.md § 7; web/bench-summary.md
+- **2.113.0 — `molbuilder jobs forget JOB_ID` and `molbuilder jobs clean BEFORE`** *(the person, 2026-12-18:
+  "jobs clean time_stamp, with time_stamp meaning all finished/error record before that is cleaned up"; "your
+  forget is fine for individual id too")*: a job record `jobs status` cannot ask about (a queue job whose cluster an
+  older molbuilder did not record — the person's twelve on Sol) is never removed today, and every command and page
+  says its note. `forget` one, `clean` every record launched before a date; a job molbuilder sees still going is
+  kept and said; shown and asked first, `--yes`; only molbuilder's own records. *Owner:* execution/job-system.md
+  § 6.0a
+- **The CLI's help true to every verb** *(the person, 2026-12-18: "make sure help of all verbs used in cli now is
+  also kept up-to-date")* — the audit of 2026-12-18 (62 commands) found 14: `launch --group` said to read the job
+  request's number (it reads prep's); `describe --stage-strategy` said one stage `coarse` for every kind; `prep`/
+  `launch`/`summarize` never state `bench <stage> [<trial>]`; the benchmark's queue and time-limit ladder said three
+  ways; `watch` naming the Watch tab; the notebook tab named three ways; `validate --pretty`, `modify`'s "3-step",
+  `auth-setup`'s re-run, `envs validate`'s exit, `serve start`'s pidfile, `serve foreground`'s supervisor said both
+  ways, `serve foreground --debug` and `serve stop` unexplained, `describe --psml-lib`'s refusal unsaid. Each
+  release keeps the help of the verbs it touches true. *Owner:* process/conventions.md § 3; each verb's chapter
 
 - **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
 
