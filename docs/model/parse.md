@@ -39,7 +39,7 @@ say — never two answers to reconcile.
 | one reader per file | each format's grammar and its one reading pass; the registry picks the reader for a path | § 4a, § 3 |
 | what a folder is | the directory parser: a run, a container, a run's scratch or a folder not marked; which file is its result | § 5, `web/results.md` § 0 |
 | one run's report | from that run's own files: its trajectory (§ 3), how it is doing (`status`, § 2b), what ran with what and how it went (`record`, § 5d) | `parse/dirs/`, `/api/watch/*` |
-| a higher level's report | a ladder, a benchmark, a transport calculation — each built by its own module from its rungs' or trials' files, through the same readers, and shown by its own presenter | `jobset/runstatus.py`, `jobset/summarize.py`, `transport/record.py` |
+| a higher level's report | a ladder, a benchmark, a transport calculation — each built by its own module from its stages' or trials' files, through the same readers, and shown by its own presenter | `jobset/runstatus.py`, `jobset/summarize.py`, `transport/record.py` |
 
 **Each report answers its own question and none is built from another**: a
 run's record is not a bench trial's row, and a transport report is not a
@@ -382,7 +382,7 @@ stops the first import, not a status poll of a running job.
 | `stopped` | `failed` · stopped before its end | `failed` |
 | `out_of_memory` | `failed` · out of memory | `failed` |
 | `running`, `unknown` | `finished` or `failed` by the `.concluded` code; without one, `failed` when its job says it ended — · stopped by the scheduler: *its words*, from its scheduler's line in the job's error file (`execution/scheduler.md` R16), or the answer about its job written once into its launch record, in that answer's words — else `failed` · stopped before its end, no exit recorded, when the monitor's closing record says its process went; else `running` | the directory's answer, asked after it writes that record |
-| — no output yet | `pending` (no `run.json`) · `queued` (launched, its start not begun) · `running` · *started, no output yet* (its session log) — each `failed` as above when its marker, its job or its monitor says it ended: a run whose job ended before its start began, · *never started: …*; one started and silent past its wall, · *stopped before its end: nothing was written for longer than its wall …* (`execution/running-a-job.md` § 4.2) | — |
+| — no output yet | `pending` (no `run.json`) · `queued` (launched, its start not begun) · `running` · *started, no output yet* (its session log) — each `failed` as above when its marker, its job or its monitor says it ended: a run whose job ended before its start began, · *never started: …*; one started and silent past its time limit, · *stopped before its end: nothing was written for longer than its time limit …* (`execution/running-a-job.md` § 4.2) | — |
 
 While the PID lives the monitor says `running` (`execution/run-reports.md` § 2.3).
 
@@ -722,14 +722,14 @@ flowchart LR
 | the file | `siesta_reader.read_output(path, *, warn=None)` | `molwatch_reader.read_log(path)` — each THE ONE WAY its whole file is read: line by line, each line fed with its number, as UTF-8; a reader fed and not yet finished, so every reader of the whole file reads one version of it one way — a progress log's footer alone is scanned by the ending reader (`read_conclusion`), its stamped SCF rows alone by the timing figures (§ 5c) |
 | `now()` | where the run is, as read so far; commits nothing | the last finished step block |
 | `finish()` | `{steps, live_scf, doing, lattice, run_state, scf_converged, phases, relaxed, cause, error_message, runtime_info, held, warnings}` — `held`, the 1-based atoms the output says the run held, and `runtime_info.frozen_atoms` the same atoms 0-based through the engine index API (`engine_atom_index`), stated here once for every reader of the pass; `runtime_info.system_label`, the label the run read; `runtime_info.scf_criteria` and `.scf_residuals` among them, and `.forces_not_computed` for a run that computes none — with the last forces and stress as `now()` states them (`max_force` · `max_force_all` · `stress_voigt_kbar`, or `forces_not_computed`, below); each step's `forces`, `max_force` (every atom's), `max_force_constrained` (the free atoms'), `stress_voigt_kbar`, and `charges` — `{hirshfeld, voronoi}`, every atom's partial charge in the deck's order, for each block the step printed (`Charge.Hirshfeld` / `Charge.Voronoi`), `None` where it printed none | `{blocks, engine, run_state, error_message, runtime_info}` — `runtime_info.scf_criteria` and `.scf_residuals` among them |
-| also | `criteria(negf=None)` — each phase's `{column: {tolerance, unit, required}}` | `targets()` — the rung's convergence targets; its criteria are `molwatch_grammar.scf_criteria(runtime_info)` — `{"scf": {dE, \|g\|: {tolerance, unit, required}}}`, PySCF's `conv_tol` and `conv_tol_grad` as the deck read them back, in eV |
+| also | `criteria(negf=None)` — each phase's `{column: {tolerance, unit, required}}` | `targets()` — the stage's convergence targets; its criteria are `molwatch_grammar.scf_criteria(runtime_info)` — `{"scf": {dE, \|g\|: {tolerance, unit, required}}}`, PySCF's `conv_tol` and `conv_tol_grad` as the deck read them back, in eV |
 
 **What each SCF row measures is declared once an engine** — `siesta_grammar.
 SCF_RESIDUALS` (dDmax, dHmax, a NEGF loop's dQ) and `molwatch_grammar.
 SCF_RESIDUALS` (dE, \|g\|, and \|ddm\|, which PySCF reports and does not
 converge on): each residual's name, its row key, its unit and the criterion
 that bounds it. Both readers' `now()` read it, and `finish()` serves it as
-`runtime_info.scf_residuals` — the transport record carries a rung's beside its
+`runtime_info.scf_residuals` — the transport record carries a stage's beside its
 criteria — so every surface that shows an SCF draws and quotes what the run
 declares ([`web/trajectory.md`](?doc=web/trajectory.md) § 3.0). **Each SCF
 phase's words are declared beside them** — `siesta_grammar.SCF_PHASE_WORDS`
@@ -894,7 +894,7 @@ exists to mark.
   none.
 - **`openable`** is *what should a person see*: the calculation's product, then
   the engine's own output, then the progress log (§ 5.5) — or what the kind's
-  record declares a folder of its rung opens: for a transmission run, its
+  record declares a folder of its stage opens: for a transmission run, its
   calculation's report (§ 5.0's `report`), at its point (§ 5.2).
 
 So a directory whose run has written only its seeded log has an `openable` and
@@ -914,7 +914,7 @@ name (`runs.Run.file`).
 The run door's `openable` asks **five** questions of five owners, of the one
 folder it is handed, and the first one decides whether the others apply at
 all — a folder of ours is opened at its run's own result, read back with the
-run's label, or at what its kind declares a folder of that rung opens
+run's label, or at what its kind declares a folder of that stage opens
 (`runs.folder_answer`); a folder stamped a run that lies in no stage's
 `run-<n>/` is no run of ours, and is read without its run, by dotted role
 alone (`parse/dirs/rundir.py::openable_in`); a folder no calculation claims
@@ -924,7 +924,7 @@ opens nothing:
 |---|---|---|
 | **what is this directory?** | the **directory** | `calcdir.json`, or `task.json` at a root (`calcdirs.where`) |
 | what calculation is this? | the **calculation** | `of` → its `task.json` |
-| does its kind say what a folder of this place opens? | the **kind's record** — what its root opens, and a rung's folder where that is not its own result | `kind_table.kind` ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) |
+| does its kind say what a folder of this place opens? | the **kind's record** — what its root opens, and a stage's folder where that is not its own result | `kind_table.kind` ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) |
 | what does it produce? | the **catalogue** | `runfiles.result_roles` |
 | can anything open it? | the **registry** | `detect()` |
 
@@ -935,9 +935,9 @@ is read with beside it are floor 6's (`views_of`,
 
 | the folder (`calcdirs.where`) | its own answer — the run door | the views it is read with — floor 6 | what a reader opens |
 |---|---|---|---|
-| **a run** — an attempt, a point of a run of points | everything: its state, its record | a point's folder, the run of points' view of its run and the point it is | its run's result (the catalogue's result roles); where its kind's record declares its rung's folder opens otherwise, that — a transmission run's folder, its calculation's report, at the point the folder is (a rung that runs once: its one point) |
+| **a run** — an attempt, a point of a run of points | everything: its state, its record | a point's folder, the run of points' view of its run and the point it is | its run's result (the catalogue's result roles); where its kind's record declares its stage's folder opens otherwise, that — a transmission run's folder, its calculation's report, at the point the folder is (a stage that runs once: its one point) |
 | **a calculation's root** | no state, no record | its ladder — its stages, each stage's every run | what its kind's record says its root opens — a transport calculation's description, through which its report is opened; else a result at the root, where one is |
-| **a run of points' root** — a stage's attempt whose rung runs per point | no state, no record; its own result, or nothing — a transmission run's, its calculation's report (`openable`) | the run of points' view: its state and count, the point at work and that point's record | the view's: the run's own result once its root holds one, until then the point at work's |
+| **a run of points' root** — a stage's attempt whose stage runs per point | no state, no record; its own result, or nothing — a transmission run's, its calculation's report (`openable`) | the run of points' view: its state and count, the point at work and that point's record | the view's: the run's own result once its root holds one, until then the point at work's |
 | **a benchmark's folder** | no state, no record | — (its trials compared, the bench summary) | its sweep's `job-set.json` |
 | **any other container** — a stage's folder, a trial holding its attempts | no state, no record: its runs are the folders below it | — | a result in it, where one is |
 | **the engine's scratch** — a device run's `tsgf/` | nothing | — | nothing |
@@ -954,7 +954,7 @@ than refusing them** (`project-layout.md` § 1.4a). A directory with no record �
 one written before this rule, or an attempt copied out of its calculation — is
 read ALONE: its files, and which of them a parser claims — none of them
 opened for the person and no run state asked (§ 5.0). What it cannot answer is
-everything relational — which calculation, which rung, which siblings, what
+everything relational — which calculation, which stage, which siblings, what
 its kind declares — and **the door says which of the two answers it is
 giving**, so a partial answer is never mistaken for a complete one. The
 question that remains — which of its files a parser claims — is
@@ -1551,14 +1551,14 @@ window from its own input:
 |---|---|---|---|---|
 | `wall_clock_s` | an absolute instant | the molwatch emitter's epoch | `MolwatchLogFileParser` | the Finished badge's timestamp |
 | `elapsed_s` | since the **run** began | the frame epoch series, `t[i] − t[0]` | `parse/engines/_helpers.py::trajectory_payload` — the one home P-T3 allows | the badge's *total* while a run is going, and a file of no run's (`web/trajectory.md` § 4); `molbuilder watch parse` / `watch tail` |
-| `engine_elapsed_s` | the **engine**, launch to exit | the wrapper's `benchmark: <program> wall <s>s` line | `wrapper_log.read_wrapper_log` | the run record (§ 5d.2): the Run panel's wall, and the badge's *total* once a run has ended (`runstatus.run_answer`) |
+| `engine_elapsed_s` | the **engine**, launch to exit | the wrapper's `benchmark: <program> wall <s>s` line | `wrapper_log.read_wrapper_log` | the run record (§ 5d.2): the Run panel's wall time, and the badge's *total* once a run has ended (`runstatus.run_answer`) |
 | `monitored_elapsed_s` | since the **monitor** started | `util.csv` rows, `epochs[-1] − epochs[0]` — the window's length; each sample's and each SCF iteration's, `t − epochs[0]` | `util_csv_metrics`; each sample's and iteration's, `runs.load_of` | the bench table's `monitored` column; the Results tab's Load chart (`web/results.md` § 3a) |
 | `JobStatus.elapsed_s` | since the run began, **so far** | the live process clock, `now − start` — for a point of a run of points, since the run's first computed call (`monitor._run_clock`) | `monitor.py::run_monitor` | the notification card, `[MONITOR]` log lines |
 | `call_elapsed_s` | since this call or point began | the live process clock | `monitor.py` | the report card's *this call* / *this point* |
 | `job_started_wall_clock_s` | the instant the run's **job** started | the session log's `job: started at <epoch>` line — `MB_JOB_STARTED`, the job header's, or a run here's own, its run script's | `wrapper_log.read_wrapper_log` | the run record (§ 5d.2): the Run panel's *started 2h ago*, and the time left counted from it |
-| `job_limit_elapsed_s` | the job's time limit, counted from the **job's** start | the same line's `time limit <s>s` — the wall the launch told the job (`MB_WALL_S`, `running-a-job.md` § 3.6): a queued job's, the one its launch record holds; a run here's, its card's; a run told no wall states *no time limit* and has none | `wrapper_log.read_wrapper_log` | the run record: the Run panel's *of its 4h time limit* |
+| `job_limit_elapsed_s` | the job's time limit, counted from the **job's** start | the same line's `time limit <s>s` — the time limit the launch told the job (`MB_WALL_S`, `running-a-job.md` § 3.6): a queued job's, the one its launch record holds; a run here's, its card's; a run told no time limit states *no time limit* and has none | `wrapper_log.read_wrapper_log` | the run record: the Run panel's *of its 4h time limit* |
 | `run_start_local` · `run_end_local` | the run's two ends, as the node's local time of day | the `.out`'s `>> Start of run` / `>> End of run` | `siesta_grammar.read_launch_line` | the run record (§ 5d.2) |
-| `loop_elapsed_s` | one spin pass of TBtrans's k-point × energy **loop** — not the engine's wall: its set-up before the loop is outside it | the `.out`'s `tbt: Completed in S s`, one per pass | the reading pass, `now()["loop"]["passes"][i]["loop_elapsed_s"]` (§ 5d.5) | the progress words (`tbtrans.loop_words`); summed over a point's passes, the transport record's point `loop_elapsed_s` and the rung's `measured.loop_elapsed_s` — the rung row's time a finished point's loop took (`engines/transport.md` § 2a.12) |
+| `loop_elapsed_s` | one spin pass of TBtrans's k-point × energy **loop** — not the engine's wall time: its set-up before the loop is outside it | the `.out`'s `tbt: Completed in S s`, one per pass | the reading pass, `now()["loop"]["passes"][i]["loop_elapsed_s"]` (§ 5d.5) | the progress words (`tbtrans.loop_words`); summed over a point's passes, the transport record's point `loop_elapsed_s` and the stage's `measured.loop_elapsed_s` — the stage row's time a finished point's loop took (`engines/transport.md` § 2a.12) |
 
 `[UTIL-SUMMARY]` carries no duration — CPU and per-GPU means and a bound
 verdict, nothing else (`monitor.py::UtilAccum.summary`) — so no window
@@ -1762,8 +1762,8 @@ reason:
 | solver | the `.out`'s `diag:` lines — `Src/diag_option.F90`'s `print_diag` prints what SIESTA resolved after reading its options, not what the deck asked |
 | ranks asked · ranks run | the wrapper's `ranks / omp` line is written BEFORE the launch, so it is what was asked; the `.out`'s `* Running on N nodes` is what the engine ran on (serial mode is one) |
 | start · end | the `.out`'s `>> Start of run` / `>> End of run`: the node's local time, with no zone (§ 2a) |
-| engine elapsed | the wrapper's `benchmark:` line — the engine's own wall, launch to exit (§ 5c.1) |
-| job started · time limit | the wrapper's `job:` line — the job's start, its header's or, for a run here, its run script's own (`MB_JOB_STARTED`), and the wall the run script tells its engine (`MB_WALL_S`): a queued job's, the same value its launch record holds (`placed_on.time`, both from what the launch sent), and a run here's from its card — the time limit that bounds the engine's run, which the launch record does not hold for a run here |
+| engine elapsed | the wrapper's `benchmark:` line — the engine's own wall time, launch to exit (§ 5c.1) |
+| job started · time limit | the wrapper's `job:` line — the job's start, its header's or, for a run here, its run script's own (`MB_JOB_STARTED`), and the time limit the run script tells its engine (`MB_WALL_S`): a queued job's, the same value its launch record holds (`placed_on.time`, both from what the launch sent), and a run here's from its card — the time limit that bounds the engine's run, which the launch record does not hold for a run here |
 
 A PySCF run writes no SCF-timing log — the tee reads the SIESTA family's rows —
 but its deck stamps each SCF row of its progress log, so its record states
@@ -1778,7 +1778,7 @@ recomputed from today's catalogue:
 
 | column | SIESTA · TranSIESTA · TBtrans | PySCF |
 |---|---|---|
-| default | the wrapper's parameters fence (§ 5d.3a), which lists the catalogue's default of every item the rung reads, at launch — the one default for the calculation (`template.default_of`, [`engines/template.md`](?doc=engines/template.md) § 5.4: a vibration's relaxation at the tight values the kind recommends); a run from before the fence has none, and the column is empty | the deck's fence |
+| default | the wrapper's parameters fence (§ 5d.3a), which lists the catalogue's default of every item the stage reads, at launch — the one default for the calculation (`template.default_of`, [`engines/template.md`](?doc=engines/template.md) § 5.4: a vibration's relaxation at the tight values the kind recommends); a run from before the fence has none, and the column is empty | the deck's fence |
 | asked | the deck, per keyword and with its unit (`script_emit.parameter(..., deck_text=)`) | the deck's fence |
 | used | SIESTA's `fdf.<stamp>.log`, through the `siesta-fdf-log` parser: the value it read, or every reading of a key read to several values | the deck's fence, read off the live objects |
 
@@ -1844,7 +1844,7 @@ never picks one.
 
 The `effective-parameters` block is one format (§ 1a), written through one
 emitter and read by one reader (`script_emit.parameter_row`,
-`deck_record.read_parameters_fence`). A row per catalogue item the rung reads — its
+`deck_record.read_parameters_fence`). A row per catalogue item the stage reads — its
 engine's, its calculation's, read by its stage, or by the one role a point of
 a run of points plays, as a SIESTA vibration's call does (`script_emit.declarations`, by
 the one rule `template.reads`) — and the record's reader takes the stage's
@@ -1874,7 +1874,7 @@ so what a deck reads from a file beside it — a vibration call's coordinates,
 which its job writes by design ([`engines/vibration.md`](?doc=engines/vibration.md)
 § 5.11, part 1) — is the run's, and only what prep fixes is compared: one
 answer, `runs.Run.current`, which the record and the run's check report
-(`Run.report`) both give · for a gathered rung, what was taken from which run,
+(`Run.report`) both give · for a gathered stage, what was taken from which run,
 read from `.gathered-from` — a point of a run of points, its run's at
 `run-<n>/` and its own (`runrecord.read_gathered_from`, beside its writer
 `write_gathered_from`), each entry said in the one composer's words
@@ -2046,7 +2046,7 @@ divergence verdict are not built — after the finish line (`plans/plan.md`,
   phases are drawn apart, each residual against the criterion its phase states
   — dHmax against the H tolerance, dDmax against the DM tolerance, the NEGF dQ
   against the charge tolerance (§ 5d.5's criteria lines).
-* **The transport record** composes the rungs' records
+* **The transport record** composes the stages' records
   (`engines/transport.md` § 2a.12).
 * **The memory a stage needs** reads, of each run of the stage, its memory
   peak and where it was read, the ranks and threads its wrapper launched and

@@ -94,7 +94,7 @@ On a cluster login node they go to the scheduler:
 "launch": { "mode": "submit" }
 ```
 
-There is no default queue: each job names its own, with its wall and memory, in
+There is no default queue: each job names its own, with its time limit and memory, in
 its description or on the command line
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2).
 
@@ -128,7 +128,7 @@ molbuilder jobset probe --write          # THIS machine -> environment.json
 > `--name` at all."*
 
 On a cluster login node this reads the scheduler itself — every reachable
-queue, each queue's machines, walls, memory, per-job policy caps. On a
+queue, each queue's machines, time limits, memory, per-job policy caps. On a
 workstation it records cores and GPUs. Facts only; nothing you would
 rather choose is decided here
 ([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).

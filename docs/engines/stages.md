@@ -96,29 +96,29 @@ mean different things.
 
 **A PySCF ladder is N decks and N jobs, exactly as SIESTA's is.**
 
-**Why: a ladder exists so that somebody looks between the rungs.** That is the
+**Why: a ladder exists so that somebody looks between the stages.** That is the
 whole reason stages do not chain — *"a run that continues on its own can spend a
 week refining a geometry you would have rejected in a minute"*
 ([`project-layout.md § 1.6`](?doc=execution/project-layout.md)). Looking between
-rungs requires a rung to have *ended*, and a single process running every rung
+stages requires a stage to have *ended*, and a single process running every stage
 ends once, at the end. Everything the workflow offers between stages — open the
-next run, say which run it continues from, read what happened, redo one rung
+next run, say which run it continues from, read what happened, redo one stage
 with different numbers — is per-job machinery, and an engine whose whole ladder is
 one job can reach none of it.
 
-**It works because PySCF already has the state a rung hands to the next one.** The
+**It works because PySCF already has the state a stage hands to the next one.** The
 two things a relaxation must carry are the geometry and the converged density, and
 PySCF writes both: `<JOB>_optimized.xyz` and `<JOB>.chk`, already declared in its
 warm-file vocabulary ([`job-contracts.md § 4.2a`](?doc=execution/job-contracts.md))
 and already read by the generated script, which prefers the optimized geometry over
 the literal one and loads the checkpoint as its initial guess when it is there.
 That is the same pair SIESTA carries as `.XV` and `.DM`. Nothing new has to be
-invented for a rung to be able to end.
+invented for a stage to be able to end.
 
-**What it costs, plainly.** Each rung starts Python again, rebuilds the molecule
+**What it costs, plainly.** Each stage starts Python again, rebuilds the molecule
 and reads the checkpoint back from disk instead of keeping it in memory. That is
-wrong when the rungs are many and each is seconds long, where the restart would
-dominate what it is measuring. It is right when a rung is a real piece of work —
+wrong when the stages are many and each is seconds long, where the restart would
+dominate what it is measuring. It is right when a stage is a real piece of work —
 which is when a ladder is worth having at all, and the case this framework is
 built for.
 
@@ -126,30 +126,30 @@ built for.
 checkable.**
 
 1. **The stage token reaches the deck's name, the engine's log and the trajectory
-   log** — the same three names it suffixes for SIESTA — so two rungs cannot write
+   log** — the same three names it suffixes for SIESTA — so two stages cannot write
    to one file. It is a render *argument*, never a config field, so the emitter
    never learns the word *stage* (`pyscf/input.py`, `spec_for(..., names=)`, the stage's names).
 2. **The `JOB` literal stays unsuffixed**, exactly as `SystemLabel` does and for
-   the same reason: the engine finds the previous rung's files by that name, so a
-   name that changed per rung would hide them
+   the same reason: the engine finds the previous stage's files by that name, so a
+   name that changed per stage would hide them
    ([`run-identity.md`](?doc=execution/run-identity.md) § 2.0a).
 3. **`restart` is both engines'.** One field
    ([`run-identity.md § 4`](?doc=execution/run-identity.md) rule 3) serves both:
-   `continue` by default, so a rung reads what the rung before it left, and
+   `continue` by default, so a stage reads what the stage before it left, and
    `clean` when somebody says so. It expands into three declared keywords for
    SIESTA and into generated control flow for PySCF, and no shipped ladder sets
-   it — a rung's position says nothing about whether there is anything to
+   it — a stage's position says nothing about whether there is anything to
    continue from.
 4. **PySCF's warm-file declaration carries the geometry.** `<JOB>_optimized.xyz`
    joins `.chk` as `carry = "when-continuing"` (`pyscf/warm-files.toml`). The
-   geometry is what a rung hands the next one and the density is the other
+   geometry is what a stage hands the next one and the density is the other
    half — the same pair SIESTA carries as `.XV` and `.DM`. **geomeTRIC's
    trajectory is not warm state, and is not carried** *(plan § 5w K10,
    2026-10-01; the M11 review's PO-C16)*: geomeTRIC rewrites it from the first
    step of every run (geomeTRIC 1.1.1 `optimize.py`, `progress.write(xyzout)`
    at each step; `Molecule.write(append=False)`), so a copied one is overwritten
-   before anything reads it — and each rung's carries the rung's token, which by `job-contracts.md`
-   § 2.2a's rule never crosses rungs. **Nor is its scratch folder**, `<prefix>.tmp`: geomeTRIC
+   before anything reads it — and each stage's carries the stage's token, which by `job-contracts.md`
+   § 2.2a's rule never crosses stages. **Nor is its scratch folder**, `<prefix>.tmp`: geomeTRIC
    makes it and PySCF's engine never writes into it — it computes in memory
    and has no `read_result` — and nothing reads it back, because the decks
    ask for no Hessian (geomeTRIC 1.1.1 `engine.py` `calc`, `normal_modes.py`
@@ -157,13 +157,13 @@ checkable.**
    trajectory's role is declared where it is written
    (`runfiles.ROLE_GEOM_TRAJ`), which is how its readers find it.
 5. **`PySCFConfig` has no `stages` field, and its script has no loop over
-   rungs**: a list of rungs that nothing reads would be a rival declaration.
+   stages**: a list of stages that nothing reads would be a rival declaration.
 
-#### What a PySCF rung varies
+#### What a PySCF stage varies
 
 A `Stage` (`task.py`) carries `name` and `overrides`, and § 2 says
 `overrides` may name **any field of the shared schema** except the few bound to
-the whole calculation or fixed by the rung (below). So a PySCF rung is
+the whole calculation or fixed by the stage (below). So a PySCF stage is
 declared exactly as a SIESTA one is:
 
 ```
@@ -172,8 +172,8 @@ Stage(name="coarse",
                  "geom_max_steps": 50})
 ```
 
-*(No `restart`: the shipped ladders set none. Every rung takes the default,
-`continue`, and a rung that should start over says so in its overrides,
+*(No `restart`: the shipped ladders set none. Every stage takes the default,
+`continue`, and a stage that should start over says so in its overrides,
 `"overrides": {"restart": "clean"}` (§ 2) —
 [`run-identity.md § 4`](?doc=execution/run-identity.md) rule 3.)*
 
@@ -202,7 +202,7 @@ inside its catalogue item's range.
 beside the catalogue's, because two declarations of `mf.conv_tol` would agree
 only by coincidence.
 
-**None of them is a `--flag`.** They are set per rung, in `task.json`, and no
+**None of them is a `--flag`.** They are set per stage, in `task.json`, and no
 config field becomes a command-line option.
 
 #### Why `group = "stage"` is the right home
@@ -224,14 +224,14 @@ one already in use for SIESTA.
 
 **The rule is about where a ladder is DECLARED**, and after this decision
 neither engine's config declares one. `task.json` is the only thing anyone
-authors, for either engine; `prep` resolves it into one config per rung, and a
-rung's config carries THAT rung's values as ordinary flat fields — the same
-shape SIESTA's per-rung knobs always had.
+authors, for either engine; `prep` resolves it into one config per stage, and a
+stage's config carries THAT stage's values as ordinary flat fields — the same
+shape SIESTA's per-stage knobs always had.
 
 The practical test, and the one to keep: **can a person put a value there that
-the description does not say?** For a config holding a list of rungs the answer
+the description does not say?** For a config holding a list of stages the answer
 is yes, which is what makes it a second declaration. For a config holding one
-value per knob it is no, because a rung's config is overwritten from the
+value per knob it is no, because a stage's config is overwritten from the
 resolved description on every render.
 
 **The tier values are a table, not a field.** Each engine ships one —
@@ -245,7 +245,7 @@ render time, and a description that names no tier gets no value from it.
 
 #### What stays PySCF's own
 
-The engine differs in **which parameters a rung varies** and in **how it
+The engine differs in **which parameters a stage varies** and in **how it
 answers a question the shared schema asks** — never in the shape of the ladder,
 the number of decks, or the number of jobs. Two such answers today:
 
@@ -271,10 +271,10 @@ The settings a fresh table starts with — the keys of the calculation's tiers
 (§ 1.3) — are a **starting selection** over that catalogue, not a privileged
 class of parameter. Any field of the shared schema can be
 selected, except the items bound to the whole calculation — the items the catalogue marks `shared` for the kind, the
-electronic state first among them (§ 1.3's note; ES1) — the items the rung
+electronic state first among them (§ 1.3's note; ES1) — the items the stage
 itself fixes (`role`: SIESTA's per-step forces and coordinates, a transport
-rung's solver and bias; `template.md` § 6.4) — and the run settings, the
-catalogue's `execution` items, which each rung's run card states, in the job
+stage's solver and bias; `template.md` § 6.4) — and the run settings, the
+catalogue's `execution` items, which each stage's run card states, in the job
 request ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2).
 
 ### 1.3 What the table starts with is read off the tiers — `group` is the card
@@ -287,7 +287,7 @@ draws it in. The vocabulary is closed and lives in `template.GROUPS`
 |---|---|---|---|
 | `setup` | what the run is called, and where its pseudopotentials come from — nothing can be built without these | *(2)* `system_label`, `psml_lib` | *(1)* `job_name` |
 | `profile` | set once for the calculation | *(20)* `xc_functional`, `solution_method`, `spin_treatment`, `net_charge`, `species_order`, … | *(32)* `method`, `basis`, `functional`, `dispersion`, `solvent`, … |
-| **`stage`** | **the settings that typically vary across a sequence** | *(37)* `basis_size`, `pao_energy_shift`, `mesh_cutoff`, `dm_tolerance`, `dm_energy_tolerance`, `scf_energy_converge`, `kgrid`, `kgrid_displacement`, `relax_type`, `relax_force_tol`, `relax_max_displ`, the transport rungs' own, the vibration's optical calls' own, … | *(13)* `scf_conv_tol`, `scf_conv_tol_grad`, `grid_level`, … |
+| **`stage`** | **the settings that typically vary across a sequence** | *(37)* `basis_size`, `pao_energy_shift`, `mesh_cutoff`, `dm_tolerance`, `dm_energy_tolerance`, `scf_energy_converge`, `kgrid`, `kgrid_displacement`, `relax_type`, `relax_force_tol`, `relax_max_displ`, the transport stages' own, the vibration's optical calls' own, … | *(13)* `scf_conv_tol`, `scf_conv_tol_grad`, `grid_level`, … |
 | `budget` | what it is allowed to spend | *(3)* `max_scf_iter`, `scf_must_converge`, `relax_steps` | *(1)* `scf_max_cycle` |
 | `output` | what the run writes | *(17)* the `write_*` set, `verbose_comments`, the transmission's `tbt_*` outputs and `tbt_progress`, `ts_hs_save` | *(10)* `verbose`, `chkfile`, `log_file`, `save_*`, `write_trajectory`, `verbose_comments`, `write_molwatch_log`, `es_n_*` |
 | `staging` | answered by the staging surface, Task setup, not by a parameter form — every run setting on the run card ([`execution/job-request.md`](?doc=execution/job-request.md) § 2), and what a stage builds on in the stage table | *(13)* `mpi_np`, `omp_threads`, `use_gpu`, `gpu_count`, `max_memory_mb`, `wall_slack`, `diag_algorithm`, `block_size`, `parallel_over_k`, `ts_solution_method`, `ts_elecs_out_of_core`, `restart`, `raman_refine` (a vibration's *Refine Raman*, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) | *(6)* `threads`, `use_gpu`, `gpu_count`, `max_memory_mb`, `wall_slack`, `restart` |
@@ -326,9 +326,9 @@ between stages; the second is the tiers', above.
 >
 > ⚠ **The tag is never a restriction.** Any field of the shared schema
 > may be promoted, whatever group it carries — § 1.2's rule stands, with its
-> exceptions: an item bound to the whole calculation (`shared`), one the rung
+> exceptions: an item bound to the whole calculation (`shared`), one the stage
 > fixes (`role`) and a run setting (the catalogue's `execution` items, each
-> rung's run card in the job request, [`execution/job-request.md`](?doc=execution/job-request.md) § 3.2) are not columns
+> stage's run card in the job request, [`execution/job-request.md`](?doc=execution/job-request.md) § 3.2) are not columns
 > at all.
 >
 > **The tag is a UI grouping**: `form-schema.js` orders the cards by it, and
@@ -346,9 +346,9 @@ between stages; the second is the tiers', above.
 > **Four items are bound, and not by this tag** *(W34, decided 2026-09-25)*:
 > the electronic state — `net_charge`, `spin_treatment`, `unpaired_electrons`,
 > `method` — belongs to the calculation, and a stage override of it is refused,
-> because every rung's `.DM` or `.chk` is a density for one state. The binding
+> because every stage's `.DM` or `.chk` is a density for one state. The binding
 > is declared on the items, the way transport's `shared` marker binds a value to
-> every rung, so the `profile` tag stays what this note says it is
+> every stage, so the `profile` tag stays what this note says it is
 > ([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a.2,
 > ES1).
 >
@@ -461,7 +461,7 @@ for optimization and vibration", "yes, drop the seed switch too")*. A
 stage is in the description or it is not. Removing one that left files leaves
 them untouched and keeps its number taken
 ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2); a transport
-ladder keeps every rung, its seed among them — the leads and the device start
+ladder keeps every stage, its seed among them — the leads and the device start
 from its density (user, 2026-10-12; the kind table's `stages`, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3). A description written before carries
 `"enabled"` on every stage — a key retired, said and not read; a stage it
 switched off (`enabled: false`) did not run, and is left out, said
@@ -475,13 +475,13 @@ nor an item bound to the whole calculation — the items the catalogue marks `sh
 electronic state's four for every kind; the calculation's identity — its
 `system_label`, `species_order` and `psml_lib` for every SIESTA kind, its
 `job_name` for every PySCF kind (`template.md` § 5);
-transport's electronic description) — nor an item the rung itself fixes (`role`:
-SIESTA's per-step forces and coordinates on every kind, a transport rung's
+transport's electronic description) — nor an item the stage itself fixes (`role`:
+SIESTA's per-step forces and coordinates on every kind, a transport stage's
 solver and bias). A
 description carrying a stage-field name inside `overrides` is refused: two homes
 for one fact is how the previous model produced fields that lived in both places
 and silently disagreed. A bound item there is refused by name at resolve, saying
-why it is the calculation's (`template.why_shared`; ES1 for the state: every rung's
+why it is the calculation's (`template.why_shared`; ES1 for the state: every stage's
 `.DM` or `.chk` is a density for one electronic state); a fixed one, saying why
 it is not a choice (`template.why_role`) — and the same refusal meets a pin or a
 sweep axis naming it (`template.md` § 6.4).
@@ -489,7 +489,7 @@ sweep axis naming it (`template.md` § 6.4).
 **`overrides` say what this stage computes, and nothing else.** A mesh
 cutoff, a force tolerance — and **whether it builds on the stage before it**:
 `restart`, `continue` (the template's value) or `clean`, an override like any
-other, a column of the stage table once a stage sets it. How a rung *runs* —
+other, a column of the stage table once a stage sets it. How a stage *runs* —
 its ranks, threads, device, solver, and which job it runs in — is its run card
 and its group, in the job request ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2, § 3.3), which reads
 `restart` from here to know what each stage builds on. A run setting may never
@@ -524,7 +524,7 @@ of the shared schema; continuing is launching again
 ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1); and a
 policy whose only effect is an edge between jobs has nothing to mean, because a
 ladder emits no edges (§ 1.6 there). So SIESTA has no such item. On PySCF,
-`on_nonconvergence` is a catalogue item: one rung's own policy, written as
+`on_nonconvergence` is a catalogue item: one stage's own policy, written as
 control flow in its deck ([`pyscf.md`](?doc=engines/pyscf.md) § 3), never an
 edge between two jobs.
 
@@ -543,7 +543,7 @@ schema; what the generator does with it is
 ## 4. The effective config
 
 > **effective config = the template's values ⊕ that stage's `overrides`**
-> — and, laid on last, what the rung itself fixes (`role`,
+> — and, laid on last, what the stage itself fixes (`role`,
 > [`template.md`](?doc=engines/template.md) § 6.4), which no override may name.
 
 The template (`<label>.template.toml`) is the science backbone the generating tab
@@ -589,11 +589,11 @@ say, not this contract's; **the catalogue carries it**, each item's `tightens`
 (`"down"` for a tolerance, `"up"` for a mesh cutoff — `template.md` § 5), set
 where a tier table gives the item's tiers — `tuning.md` § 2, or a kind's own
 ([`vibration.md`](?doc=engines/vibration.md) § 3.1: the optical cutoff) — and
-read on every engine. **Only rungs of one role are
+read on every engine. **Only stages of one role are
 compared** (`template.stage_roles`, `template.md` § 6.4): a ladder tightens one
-calculation as it goes, and rungs that are different programs on different cells
-— transport's five — are not one calculation tuned twice, so a transport rung's own tolerance never reads as
-a loosening (M11 T-F14). An optimization's rungs have no roles and are compared
+calculation as it goes, and stages that are different programs on different cells
+— transport's five — are not one calculation tuned twice, so a transport stage's own tolerance never reads as
+a loosening (M11 T-F14). An optimization's stages have no roles and are compared
 whole.
 
 **An `error` in any stage blocks the whole produce**, not just its own deck.
@@ -606,7 +606,7 @@ whole or not at all, so there is no such thing as writing the stages that passed
 
 A field is not always a line in the deck, and assuming it is writes decks that
 are subtly wrong for the machine they run on. Where a field's value comes from
-is another question: a run setting's from the rung's run card, else the
+is another question: a run setting's from the stage's run card, else the
 calculation's, else the catalogue's default — the launch shape from a run card
 or a prep flag, refused where it is stated nowhere
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) — every
@@ -618,7 +618,7 @@ other's from the template and a stage's overrides
 | an ordinary deck line | `mesh_cutoff` → `MeshCutoff`; `diag_algorithm` → `Diag.Algorithm` | the stage's deck, and nowhere else |
 | **a deck line that is also a resource decision** | `use_gpu` → `Diag.ELPA.GPU` | the deck **and** the wrapper's env routing **and** a scheduler's `--gres` |
 | a field the deck never carries | `mpi_np`, `omp_threads`, `wall_slack` — on SIESTA; a PySCF script carries its run settings, `THREADS` and `WALL_SLACK` among them ([`pyscf.md`](?doc=engines/pyscf.md) § 3) | the **wrapper** — baked at prep (`wall_slack`) or resolved at run time (ranks, threads) — and a scheduler's `-n` / `-c` if one is asked |
-| **what a rung needs from the runs before it** | a transport rung's `.DM`, `.TSHS`, `.TS.HSX` | **not a field**: the kind's DAG (`transport.stages.inputs_of`), checked and copied by the gather at the rung's first launch (`transport/gather.py`; `job-contracts.md § 2.1`, *What a stage needs*) |
+| **what a stage needs from the runs before it** | a transport stage's `.DM`, `.TSHS`, `.TS.HSX` | **not a field**: the kind's DAG (`transport.stages.inputs_of`), checked and copied by the gather at the stage's first launch (`transport/gather.py`; `job-contracts.md § 2.1`, *What a stage needs*) |
 
 > **The second row is about where a value *lands*, not about who *chooses* it**
 > (clarified 2026-08-07, because the wording invited the other reading).
@@ -647,9 +647,9 @@ other's from the template and a stage's overrides
 
 > **Why the fourth row is not the third one wearing a hat.** The third row's fields
 > are **values the wrapper uses**: a rank count becomes an `mpirun -np`, the
-> wall slack the engine's own stop. What a rung needs from the runs before it is
+> time-limit slack the engine's own stop. What a stage needs from the runs before it is
 > not a value at all and not a field: it is the kind's DAG, and the gather at
-> the rung's first launch checks each input (the upstream prepared, its newest
+> the stage's first launch checks each input (the upstream prepared, its newest
 > run finished, the same engine input, the file there) and copies it into the
 > run with its record — before anything is sent
 > ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, *What a stage
@@ -661,7 +661,7 @@ the third row is already fixed by `job-contracts.md § 6.2` and applied by the
 producer at its boundary. The fourth row needs no translation at all — the
 value is read where it is checked. Nobody maintains a mapping table by hand.
 
-**Walltime, memory and partition are deliberately absent from that table.** They
+**The time limit, memory and partition are deliberately absent from that table.** They
 are not fields of the shared stage schema: they are the job's **scheduler
 ask** — the job request's `allocation`, the run card's `time` and `domain`
 ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a), or
@@ -866,16 +866,16 @@ that omits a varied key renders with the template's value for it (§ 4).
 There is no separate list of promotable settings, and there must not be one: § 1.2
 already says a stage may name any field of the shared schema but the ones bound to
 the whole calculation (the catalogue's `shared` marker, which the columns read
-too), the ones the rung fixes (its `role` marker, read the same way), and the
+too), the ones the stage fixes (its `role` marker, read the same way), and the
 run settings — the catalogue's `execution` items, the machine's answers
 (ranks, cores per rank, memory) among them. Those rules together give the
 column set with nothing left to decide.
 
 *(A run setting is not column material because it is not a per-stage
-**parameter** of the calculation: it is how the rung is run, and it has its
-own home — the rung's run card in the job request ([`execution/job-request.md`](?doc=execution/job-request.md)
+**parameter** of the calculation: it is how the stage is run, and it has its
+own home — the stage's run card in the job request ([`execution/job-request.md`](?doc=execution/job-request.md)
 § 3.2). A column would be a
-second home for one value, and a second home is how a rung's `use_gpu`
+second home for one value, and a second home is how a stage's `use_gpu`
 reached its deck and not the scheduler's device ask (plan § 5w K5, SO-C1;
 2026-09-30). The template refuses a value on one, too
 ([`template.md`](?doc=engines/template.md) § 7): a run setting is stated on a
@@ -981,7 +981,7 @@ Removing the last stage is refused.
 **A group is named or picked, never guessed — including when there is only
 one.** `prep task --group 1` names it; a bare `prep task` shows the groups
 and asks which — what it offers is [`job-system.md`](?doc=execution/job-system.md),
-§ 5.0, checkpoint 2a — on one rung exactly as on three, and with nobody
+§ 5.0, checkpoint 2a — on one stage exactly as on three, and with nobody
 to ask it is refused, naming the line that picks them. `prep bench
 coarse`, not `prep bench`; `--from 01_coarse/run-0`, not `--from run-0`.
 Taking the lone stage without asking would be a rule that holds only at length
@@ -1043,15 +1043,15 @@ In order, and all of it before anything is written:
 | every named field exists in the shared schema | refuse, naming the field |
 | no `overrides` key names a stage field (§ 2) | refuse, naming the field |
 | no `overrides` key names an item bound to the whole calculation (`shared` for the kind — the electronic state for every kind, ES1; the calculation's label, species order and pseudopotentials for every SIESTA kind) | refuse at resolve, naming the item and why it is the calculation's |
-| no `overrides` key names an item the rung fixes (`role` for the kind — SIESTA's per-step forces and coordinates on every kind; a transport rung's solver and bias) | refuse at resolve, naming the item and why it is not a choice |
+| no `overrides` key names an item the stage fixes (`role` for the kind — SIESTA's per-step forces and coordinates on every kind; a transport stage's solver and bias) | refuse at resolve, naming the item and why it is not a choice |
 | every stage `name` matches `[A-Za-z0-9_]+` | refuse, naming the stage and the rule |
 | **stage names are unique**, compared case-insensitively | refuse, naming the repeat |
 | no `overrides` key names a run setting — the catalogue's `execution` items, the job request's ([`execution/job-request.md`](?doc=execution/job-request.md) § 2) | refuse, naming the item and its card |
 | the job request beside it: every stage with its entry and its group, no stage in a group with one it builds on — the job request's own check ([`execution/job-request.md`](?doc=execution/job-request.md) § 3, § 3.3), asked here with the template read, since the ladder's links need it (`group.check_groups`; [`job-system.md`](?doc=execution/job-system.md) § 5.0, checkpoint 3) | refuse, in its reader's words — a description with no job request beside it names Task setup's Save, which writes it; a job key a description holds (`task@1`'s run cards, allocation, benchmark and notification) is said with its value, not read ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
 | every value is one its item's declared type can hold — the catalogue's `type`, asked of the setting door in the value's home (`template.accepts`, [`template.md`](?doc=engines/template.md) § 5.4), never a config class's annotation | refuse, naming the field, the value and what the item declares |
 | every value may stand for its item on this kind — not a component the kind fixes, a choice the kind offers (`offered`, § 6.3a — a vibration's relaxation a relaxer), above its hard limit — one door, `template.why_not` ([`template.md`](?doc=engines/template.md) § 5.3) | refuse, naming the stage, the value and the one reason, the first that holds |
-| a rung that relaxes takes at least one step | **warn**, naming the stage — the run goes as set |
-| every value is inside its item's recommended `range` | **warn**, naming the field and both bounds — a recommendation, the same severity on every surface, and silent for a value refused above, or whose range is already said — an engine's own floor said as information, a rung that relaxes in no step ([`template.md`](?doc=engines/template.md) § 5.3) |
+| a stage that relaxes takes at least one step | **warn**, naming the stage — the run goes as set |
+| every value is inside its item's recommended `range` | **warn**, naming the field and both bounds — a recommendation, the same severity on every surface, and silent for a value refused above, or whose range is already said — an engine's own floor said as information, a stage that relaxes in no step ([`template.md`](?doc=engines/template.md) § 5.3) |
 | the job request's run cards' values and a bench's points may stand for their items too — the same door, in their home: the type, the choices, the limits, and `null` only for an item whose unset is an answer ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2) | refuse, as a stage's value, in the item's words — they become run settings and sweep points, and prep would otherwise refuse them first, on the machine that runs it |
 | a transport description's bias list: numbers, starting at 0, no two points in one folder (`bias_token`) | refuse (the codec) — each point is one device run in its own `v<V>/` folder ([`transport.md`](?doc=engines/transport.md) § 2a.10) |
 | each bias point inside `bias_voltage_v`'s recommended range | **warn**, as any value |
@@ -1411,7 +1411,7 @@ goes is **incremental**: run a stage, look at what came out, decide the next one
 from what you saw, run that. So the stage list **grows over time**, and a produce
 usually lands in a folder where earlier stages have already run.
 
-**There is no fixed number of stages.** `job-system.md § 4.1`'s three-rung ladder
+**There is no fixed number of stages.** `job-system.md § 4.1`'s three-stage ladder
 is a *default set* — a shipped strategy writes the stages it runs, and a tier it
 leaves out is added later from the tier presets (§ 2) — a starting proposal, not
 a bound. A fourth and fifth stage decided next month are ordinary, and each
@@ -1526,7 +1526,7 @@ were written for files at one level and would silently have lost data in a tree.
   `--no-sbatch`. Everything site-specific is
   baked at generate/prep, and at run time the wrapper reads only the
   allocation -- what the scheduler granted, in molbuilder's names, said by the
-  job's header; for a run here, the wall its launch tells it (`MB_WALL_S`,
+  job's header; for a run here, the time limit its launch tells it (`MB_WALL_S`,
   [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) -- and the
   hardware.
 - **The run id, its normalisation, and the engine's identity group** —

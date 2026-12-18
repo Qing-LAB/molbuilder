@@ -91,7 +91,7 @@ Seven words are used throughout. Each is ordinary once you know what it points a
 | **catalogue** | The master list of *every* setting molbuilder knows about, for every engine, with its type, its allowed range, its unit, its default and its help text. One file, hand-edited: `molbuilder/data/catalogue.template.toml` |
 | **template** | One calculation's copy of that list, narrowed to the engine it will run on, with the answers filled in. Named `<label>.template.toml` |
 | **description** | What *changes* across a calculation — the sequence of steps, and which settings differ between them. Named `task.json` |
-| **job request** | How and where the calculation runs — the queue, wall and memory asked, each step's run card (ranks, threads, GPU, solver), which steps share one job, a benchmark's plan, the reports. Named `job-request.json` |
+| **job request** | How and where the calculation runs — the queue, time limit and memory asked, each step's run card (ranks, threads, GPU, solver), which steps share one job, a benchmark's plan, the reports. Named `job-request.json` |
 | **deck** | The engine's own input file. `.fdf` for SIESTA, `.py` for PySCF. This is what the engine actually reads |
 | **wrapper** | The shell script that activates the right environment, works out how many processors to use, launches the engine, and watches it. Named `<label>_<stage>.run.sh` ([`running-a-job.md`](?doc=execution/running-a-job.md) § 0) |
 | **stage** | One step of a multi-step calculation — *coarse*, then *tight*. molbuilder's idea, not the engine's |
@@ -134,7 +134,7 @@ flowchart TB
     XYZ --> PREP
 
     ENV["<b>the target machine</b> · <code>environment.json</code><br/><i>cores · GPUs · scheduler · the queues you can reach<br/>— probed on that machine, never part of the description,<br/>a copy kept beside it at the first prep</i>"]
-    ASK["<b>what you ask for</b><br/><i>ranks · threads · GPUs · wall · queue — a stage's run card, execution</i><br/><i>queue · wall · memory — the calculation's allocation</i><br/><i>both in job-request.json; a prep command's flag wins</i>"]
+    ASK["<b>what you ask for</b><br/><i>ranks · threads · GPUs · time limit · queue — a stage's run card, execution</i><br/><i>queue · time limit · memory — the calculation's allocation</i><br/><i>both in job-request.json; a prep command's flag wins</i>"]
 
     ENV --> PREP
     ASK --> PREP
@@ -171,9 +171,9 @@ scheduler and queues are its record, `environment.json`, never part of the
 description — which is what lets you hand the same folder to a colleague on a
 different cluster, or benchmark it on a short queue and run it on a long one,
 **without editing a fact about either machine**. What a run *asks for* — its
-ranks, threads and GPUs, its queue, wall and memory — is its own statement
+ranks, threads and GPUs, its queue, time limit and memory — is its own statement
 in its job request, `job-request.json` ([`job-request.md`](?doc=execution/job-request.md)): a stage's run card (`execution`) states its ranks, threads,
-GPUs, wall and queue; the calculation's `allocation` its queue, wall and
+GPUs, time limit and queue; the calculation's `allocation` its queue, time limit and
 memory — the memory there alone; the run card wins over the allocation, and
 the `prep` command over both. Nothing fills one in from the machine
 ([`execution/architecture.md § 5.2`](?doc=execution/architecture.md)); the
@@ -187,7 +187,7 @@ record is written there — `jobset probe --write --name sol` on its login node 
 and copied to where you prep. What stays in `molbuilder.json` is **your
 preferences about this installation** — how a launch is sent, the env names,
 where projects live, the server's settings — and how a shell enters an
-environment here, `env_init`. A job's queue, wall and memory are the job's
+environment here, `env_init`. A job's queue, time limit and memory are the job's
 own. The full split is [`configuration.md § 5`](?doc=configuration.md) M-1.
 
 **What to measure is declared too** — `job-request.json`'s `bench`, the points to
@@ -551,7 +551,7 @@ this table exists to rule out)*:
 *(Every kind passes the same five gates: the Spectrum tab runs the same live
 check (①) the Structure optimization tab does, and transport's decks render through prep like every
 other kind's, its own science the KIND's — its record's `validator`,
-`validation/transport.py`, which fires on every rung.)*
+`validation/transport.py`, which fires on every stage.)*
 
 ### Where the details live — the drill-down for each arrow
 
@@ -562,7 +562,7 @@ each in one owning document:
 |---|---|
 | how the pipeline **branches per engine** — what each engine supplies at every prep sub-step | [`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 4 (the per-engine table), § 5 (the step table) |
 | the **file-to-file information flow** — which file feeds which, one reader/one writer per file | § 3 of this page (the files diagram), [`execution/job-contracts.md`](?doc=execution/job-contracts.md) (every format) |
-| how **template information flows** — catalogue → per-calculation template → resolved config → deck | [`engines/template.md`](?doc=engines/template.md) § 6 (incl. § 6.3’s kind-narrowing protocol), [`execution/generator.md`](?doc=execution/generator.md) § 4.3 (precedence: template < the calculation's `execution` < the rung's < flags) |
+| how **template information flows** — catalogue → per-calculation template → resolved config → deck | [`engines/template.md`](?doc=engines/template.md) § 6 (incl. § 6.3’s kind-narrowing protocol), [`execution/generator.md`](?doc=execution/generator.md) § 4.3 (precedence: template < the calculation's `execution` < the stage's < flags) |
 | how the **UI flows** — the catalogue-rendered form, its collected params, the hand-over’s four files, `task.json` | [`web/form-schema.md`](?doc=web/form-schema.md), [`web/handover-procedure.md`](?doc=web/handover-procedure.md) §§ 2–6, [`web/task-setup.md`](?doc=web/task-setup.md) |
 | **which checks run for a given procedure**, and each check’s science | [`science/validation.md`](?doc=science/validation.md) § 1 (the layers), § 7 (where every validator lives — engine registry by config type, kind registry by declared fact) |
 | where a **person’s answers enter** the flow | § 6 of this page |

@@ -14,12 +14,12 @@ benchmark runs
 
 **The live source for Sol is its machine record**, written by `jobset probe` on
 Sol and read by `molbuilder jobset machines`: every queue the account may use,
-each with its wall, its caps and the machines it draws from. This page is a
+each with its time limit, its caps and the machines it draws from. This page is a
 snapshot of somebody else's facility — the published facts as read on
 2026-08-11 (§ 2, § 3) beside the probed record of 2026-10-19 (§ 3.3, § 5.2) —
 and ASU Research Computing changes Sol without telling us. **Nothing in
 `molbuilder/` may hard-code a number from this page**: each job states its own
-queue, wall, memory and shape
+queue, time limit, memory and shape
 ([`architecture.md`](?doc=execution/architecture.md) § 5.2). Two facts here are
 load-bearing for the design (§ 1); where the published page and the record
 differ, the record is what prep reads.
@@ -68,10 +68,10 @@ The probed record differs in places — its `highmem` queue lists 11 nodes of
 
 ### 3.1 Partitions
 
-The wall is the probed record's, at the `public` QoS (2026-10-19); the role is
+The time limit is the probed record's, at the `public` QoS (2026-10-19); the role is
 the published page's:
 
-| partition | wall at `public` | what it is |
+| partition | time limit at `public` | what it is |
 |---|---|---|
 | **htc** | **4 hours** | RC-owned and private nodes; jobs run uninterrupted |
 | **public** | 7 days | RC-owned nodes; no preemption |
@@ -82,7 +82,7 @@ the published page's:
 
 ### 3.2 QoS
 
-| QoS | wall | preemptable | in the probed record |
+| QoS | time limit | preemptable | in the probed record |
 |---|---|---|---|
 | **public** | by partition | no | on every partition; 300 000 submitted jobs per user |
 | **debug** | **15 minutes** | no | on every partition (`htc-debug`, `public-debug`, …); **2 submitted jobs per user** |
@@ -108,7 +108,7 @@ and the same three for `highmem`, `lightwork`, `gaudi`, `arm` and `fpga`.
 ```bash
 #SBATCH -p htc            # partition
 #SBATCH -q public         # QoS
-#SBATCH -t 0-4            # wall time, D-HH
+#SBATCH -t 0-4            # time limit, D-HH
 #SBATCH -c 32             # cores
 #SBATCH --mem=80GB        # memory for the whole job
 #SBATCH --gres=gpu:1      # GPUs -- a count (Sol also takes a type, e.g. a100:1)
@@ -127,7 +127,7 @@ and the same three for `highmem`, `lightwork`, `gaudi`, `arm` and `fpga`.
 
 A benchmark runs somewhere shorter and higher-priority than the run it informs
 ([`generator.md`](?doc=execution/generator.md) § 4.4a). On Sol, by the record's
-walls:
+time limits:
 
 | | domain | why |
 |---|---|---|
@@ -189,7 +189,7 @@ The published pages, read **2026-08-11** — ASU RC changes these without notice
 - [The Sol supercomputer](https://asurc.atlassian.net/wiki/spaces/RC/pages/1852637228/The+Sol+supercomputer) — § 2 totals
 
 The machine record, probed on Sol **2026-10-19T16:34Z** (`environments/sol.json`,
-schema `molbuilder/environment@3`) — § 3.1's walls, § 3.2's record column, § 3.3,
+schema `molbuilder/environment@3`) — § 3.1's time limits, § 3.2's record column, § 3.3,
 § 5. Re-probe on Sol for the current answer; `jobset machines` prints when a
 record was measured.
 

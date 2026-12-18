@@ -49,7 +49,7 @@ flowchart LR
 | prep | checks, then writes every deck, run script and header for the named machine's record; saves the folder's state first | [`job-system.md`](?doc=execution/job-system.md) § 5.0; inside it, [`script-preparation.md`](?doc=execution/script-preparation.md) § 3.0 |
 | place | the queue the job names, its fit printed, the header written | [`scheduler.md`](?doc=execution/scheduler.md) R6, § 6a |
 | launch | opens the run folder, copies in what the stage takes, sends after one question | [`job-system.md`](?doc=execution/job-system.md) § 6.0; [`submission.md`](?doc=execution/submission.md) S4 |
-| run | the run script: environment, counts, the wall, how the run ends | [`running-a-job.md`](?doc=execution/running-a-job.md) |
+| run | the run script: environment, counts, the time limit, how the run ends | [`running-a-job.md`](?doc=execution/running-a-job.md) |
 | a run of many points | one run walking its points (a bias sweep, a vibration's calls) | [`runs-of-points.md`](?doc=execution/runs-of-points.md) |
 | watch | the monitor beside the run; its events and reports | [`run-reports.md`](?doc=execution/run-reports.md) |
 | status | each stage's and group's state, and the next step | [`job-system.md`](?doc=execution/job-system.md) *The states*, *The next step*; a run's state [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 |

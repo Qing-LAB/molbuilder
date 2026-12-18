@@ -626,7 +626,7 @@ kinds of value are refused in it:
 - **A fact about a machine** — its cores, GPUs, scheduler and queues. That is
   the machine's record, `environment.json`, written on that machine by `jobset
   probe` (M-1). One fact in two files is two answers.
-- **A value of a job** — its queue, wall, memory, ranks, cores per rank and GPU
+- **A value of a job** — its queue, time limit, memory, ranks, cores per rank and GPU
   count. A job states each one itself, in its job request or on the command
   line, or prep refuses it and names where to state it
   ([`architecture.md`](?doc=execution/architecture.md) § 5.2). A machine-wide
@@ -691,7 +691,7 @@ install is answered, not merely rejected:
 
 | key | what to do instead |
 |---|---|
-| `scheduler` — every key in it: `kind`, `directives`, `defaults`, `placement_priority`, `routing`, `gpu` | a target's queues are its record's: `jobset probe --write` on that machine, the record copied here (§ 5); a job's queue, wall, memory and shape are the job's own |
+| `scheduler` — every key in it: `kind`, `directives`, `defaults`, `placement_priority`, `routing`, `gpu` | a target's queues are its record's: `jobset probe --write` on that machine, the record copied here (§ 5); a job's queue, time limit, memory and shape are the job's own |
 | `script_generation` | renamed `env_init`, the same two keys |
 | `execution` | renamed `launch`; `execution` is the run card in `job-request.json` |
 | `notify_keys_file` · `notify_route` | the key file carries its own route ([`run-reports.md`](?doc=execution/run-reports.md) § 4.3) |
@@ -722,14 +722,14 @@ limits, how a shell enters an environment there, which environments exist.
 It is a property of the machine, the same for every calculation run there,
 and it lives in the machine's record, `environment.json`.
 
-**Allocation** is what one run asks the scheduler for — its queue, wall and
+**Allocation** is what one run asks the scheduler for — its queue, time limit and
 memory — chosen from inside a capability: the job request's `allocation`, a
 run card's `time` and `domain`, `prep`'s flags over them
 ([`job-request.md`](?doc=execution/job-request.md) § 3.1). **Ranks, cores per
 rank and GPUs are not part of it**: they are the launch's shape, stated on the
-run card (`execution`, § 3.2 there), and the two are separate rungs of
+run card (`execution`, § 3.2 there), and the two are separate kinds of value in
 [`architecture.md`](?doc=execution/architecture.md) § 5.2 because a queue that
-grants a wall clock grants no rank count. **The catalogue's `allocation =
+grants a time limit grants no rank count. **The catalogue's `allocation =
 true` flag is another set**: it marks the items the run states and a template never holds — `mpi_np`,
 `omp_threads` (PySCF's `threads`), `gpu_count`, `max_memory_mb` — the launch
 shape and the memory cap, never the `allocation` block.
@@ -752,7 +752,7 @@ flowchart TB
       H --> E
     end
     C["<b>molbuilder.json</b> — what you want<br/>how a launch is sent, which environments"]
-    A["<b>ALLOCATION</b> — what this run asks the scheduler for<br/>queue · wall · memory"]
+    A["<b>ALLOCATION</b> — what this run asks the scheduler for<br/>queue · time limit · memory"]
     S["<b>LAUNCH SHAPE</b> — the run card<br/>ranks · cores per rank · GPUs"]
     P["<b>prep</b><br/>reads the target's record · places the ask, says its fit<br/>renders the deck and run script for the shape"]
     L["<b>launch</b><br/>sends what prep wrote — one job"]
@@ -792,7 +792,7 @@ flowchart TB
 | answers | *what is this machine* | *what do I want from it* |
 | file | `environment.json` | `molbuilder.json` |
 | arrives by | **`jobset probe`, run on that machine** — measuring what it can, recording what you declare to it there (`--set`, `--scheduler`), and copying how a shell enters an environment there from that machine's `molbuilder.json` | always a person |
-| examples | cores, GPUs, memory, the scheduler kind and its commands, the queues and QoS you can reach and their walls, how a shell enters an environment, which environments exist, whether the environment manager's `run` enters one (`manager_run`) | how a launch is sent (`launch.mode`), which environment to use (`envs`), where the project tree is, the server's settings — never a value of a job |
+| examples | cores, GPUs, memory, the scheduler kind and its commands, the queues and QoS you can reach and their time limits, how a shell enters an environment, which environments exist, whether the environment manager's `run` enters one (`manager_run`) | how a launch is sent (`launch.mode`), which environment to use (`envs`), where the project tree is, the server's settings — never a value of a job |
 
 **A fact is recorded by the probe on its machine** — measured, or declared to
 the probe there — and the record is copied to where you prep. A queue list typed

@@ -346,8 +346,8 @@ reference fact cannot tell apart the only two things that matter:
 | a caller was LOST, and the rule it carries silently stopped running | **a regression** — restore the call |
 
 Both read identically to every tool. Measured 2026-09-22: `stages.config_for`
-is ~90 lines implementing per-rung override bags with no production caller.
-That is equally consistent with *"per-rung overrides silently stopped applying"*.
+is ~90 lines implementing per-stage override bags with no production caller.
+That is equally consistent with *"per-stage overrides silently stopped applying"*.
 It was only settled as residue by reading `transport/rung.py::resolve_transport`
 end to end and finding it does strictly more — provenance, and a refusal for a
 shared value posing as a per-stage override — plus `d6f0218d`'s message saying

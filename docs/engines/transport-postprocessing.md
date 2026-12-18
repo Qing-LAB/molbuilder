@@ -294,7 +294,7 @@ A transport calculation's seed, device and transmission runs list the
 atoms in **TranSIESTA's order** — the junction sorted into contiguous
 blocks along the transport axis: a buffer, the lower lead, the bridge, the
 upper lead, a buffer ([`engines/transport.md`](?doc=engines/transport.md)
-§ 4) — the **engine index**; each electrode rung runs a cell of its own,
+§ 4) — the **engine index**; each electrode stage runs a cell of its own,
 listed by its own engine index alone. Your structure, the data
 file, the transport report's drawing and the Molbuilder tab use **the user
 order** — the **user index**; the Results tab's viewer of a sorted run's own

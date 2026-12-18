@@ -1386,7 +1386,7 @@ Every raw variable here is *from the device point's SIESTA output*.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `bias_v` | bias_v | coordinate | V | the voltages the device and the transmission ran at — a sweep's points as prep wrote each rung's, the device's first, in the listing order: [0.0] for a single bias and under the low-bias approximation, whose transmission ran at 0 V alone (`iv_bias_v` holds the list); a description stating none refused |
+| `bias_v` | bias_v | coordinate | V | the voltages the device and the transmission ran at — a sweep's points as prep wrote each stage's, the device's first, in the listing order: [0.0] for a single bias and under the low-bias approximation, whose transmission ran at 0 V alone (`iv_bias_v` holds the list); a description stating none refused |
 | `energy_ev` | energy_ev | coordinate | eV | 9.0.4 — the transmission's grid, at the full precision of each point's `.TBT.nc`, ascending; TBtrans's text files, printed to 5 decimals, put on it within half that decimal; a point that shares energies, its joined grid |
 | `spin` | spin | coordinate | — | 9.0.4 — the spin channels (§ 2a) |
 | `iv_bias_v` | iv_bias_v | coordinate | V | the I–V's voltages, the ones the record took it at (`record.treatment_run`) — a sweep's points as prep wrote them; a single bias, and under the low-bias approximation the description's voltage list, in its order, more than ran |

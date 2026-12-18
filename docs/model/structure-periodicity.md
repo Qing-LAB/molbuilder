@@ -24,7 +24,7 @@ edited**. The MolView viewer, the SIESTA emitter, and the transport flow all
 > dropped** the `kgrid` key (a pre-v5 file is refused on load,
 > `structure-molstruct.md`'s version history). Its documentation lives in
 > `engines/siesta.md` § 6.1. What periodicity *does* own is **each axis's
-> kind**, which decides that axis's role in a rung's k-point mesh — sampled,
+> kind**, which decides that axis's role in a stage's k-point mesh — sampled,
 > Γ, open or a lead's own — but the sampling *count* is a calculation
 > parameter.
 
@@ -96,13 +96,13 @@ Every consumer branches on this one field.
 > **Two physics points the enum encodes** (that a boolean `pbc` could not):
 > - **A `transport` axis is a periodic box that is Γ-sampled where the leads
 >   stand in for it.** SIESTA emits a `LatticeVectors` row for it (so its ASE
->   `pbc` is `True`), yet on a transport calculation's open rungs it is never
+>   `pbc` is `True`), yet on a transport calculation's open stages it is never
 >   tiled or k-sampled — the semi-infinite leads replace its periodic images.
 >   A boolean cannot hold "periodic box **but** Γ-only, electrode-matched";
 >   `axis_kind = transport` says it exactly. *(Relaxing a junction is an
 >   ordinary periodic run, and samples it like a periodic axis.)*
 > - **Only a `periodic` axis is tileable.** `isolated` derives `pbc = False`.
->   Each axis's kind decides its role in a rung's k-point mesh
+>   Each axis's kind decides its role in a stage's k-point mesh
 >   ([`engines/siesta.md`](?doc=engines/siesta.md) § 6.1, `kmesh.py`) — the
 >   count itself is a calculation parameter (see the k-grid note at the top).
 
@@ -527,7 +527,7 @@ it is judged"*, and the one place atoms are placed: every emitter takes
 | operation | answers | its only callers |
 |---|---|---|
 | `engine_offset(struct)` | the rule: the offset the structure states when it states one, else the centring | `to_engine`, `resolve`, `Structure.to_wire`, `Structure.frame_at` (a later frame of a set states frame 0's, below), `Structure.to_ase` (the atoms where the engine puts them in the box ASE is given) |
-| `to_engine(struct) → EngineFrame` | the cell, the engine coordinates, the offset, and whether it was stated; a box the atoms cannot be placed in — a singular lattice, a periodic axis with no lattice — refused with the one checker's finding | every emitter — the SIESTA deck (its box too: the deck works out no box of its own), the TranSIESTA rungs, the PySCF script, the molwatch log's step 0, the validators' subject |
+| `to_engine(struct) → EngineFrame` | the cell, the engine coordinates, the offset, and whether it was stated; a box the atoms cannot be placed in — a singular lattice, a periodic axis with no lattice — refused with the one checker's finding | every emitter — the SIESTA deck (its box too: the deck works out no box of its own), the TranSIESTA stages, the PySCF script, the molwatch log's step 0, the validators' subject |
 | every door that builds a structure from an engine's output | states `engine_offset = 0` on it, set together with the coordinates and recorded as the engine's (`offset_by = engine`), by the one rule `Structure.in_engine_box(cell, axis_kind)` | the `.XV` reader, a run's view (`runs.RunView.onto`, the box its deck recorded read by `runs.Declared.engine_box`: the transport citation, the Results door, `xv2xyz`), PySCF's own pairs, the vibration `freq` stage and the SIESTA vibration's finish, the SIESTA validators' subject |
 | `Structure.to_wire` | `box_corner = −engine_offset`, the one place a viewer's corner is worked out | every payload that tells a viewer where to draw |
 | `require_placed(frame)` | refuses coordinates that were not placed: a computed frame whose atoms are not centred | the deck renderer, before it writes a line |
@@ -538,7 +538,7 @@ it is judged"*, and the one place atoms are placed: every emitter takes
 molbuilder writes (SIESTA `.fdf`, PySCF `.py`) carries a `molbuilder
 engine-offset` block: the cell, the correction applied (`applied_offset`),
 whether it was stated or computed, and the axis kinds, in neutral terms, to 8
-decimals (PySCF writes its coordinates to 8, SIESTA and the transport rungs to
+decimals (PySCF writes its coordinates to 8, SIESTA and the transport stages to
 10: the record is inside every tolerance either way). It is what a reader
 of a run asks, so the Results tab reads the axis kinds from the run's own deck
 (`runs.declared`). **The Results tab shows those axis kinds** — the
@@ -582,7 +582,7 @@ that block's.
    Outside is measured as a distance, 1e-6 Å past a face, never a fraction:
    TranSIESTA stopped on an atom 1.6e-5 Å outside, and a fractional 1e-6 is
    3.7e-5 Å on a 37 Å cell.
-2. **A transport rung's room along its transport axis** — atoms OUTSIDE the
+2. **A transport stage's room along its transport axis** — atoms OUTSIDE the
    cell are TranSIESTA's own stop, above: it stops on a lead atom outside,
    and on a device atom under a bias, while a buffer atom may lie anywhere
    (`m_ts_options.F90`); said before the run (check 1), the deck written as
@@ -591,7 +591,7 @@ that block's.
    boundary into the periodic image — so, centred, each face holds `d/2`, the
    placement TranSIESTA's recipe gives. A room above `1.5 d` is vacuum (the lead
    is a surface) and one below `d / 1.5` a collision (the two leads' end layers
-   meet through the image); both are **warned** at every transport rung, and
+   meet through the image); both are **warned** at every transport stage, and
    the collision at a labelled junction's relaxation too — never a stop *(the
    user, 2026-11-18)* — I12,
    [`engines/transport.md`](?doc=engines/transport.md) § 6.1c

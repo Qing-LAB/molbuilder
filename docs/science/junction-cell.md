@@ -493,7 +493,7 @@ lead (`ElectrodeModel.said`) and in the composition's record.
 > block of fewer than three layers cannot say. `extract_electrode_model` keeps
 > it in `ElectrodeModel.notes`, which `/api/transport/describe_attempt`
 > prefixes with the block name and draws on the card at its weight; the lead
-> rung's settings gate asks the same rule at every prep, which prints it and
+> stage's settings gate asks the same rule at every prep, which prints it and
 > writes it into the lead deck's `.validation.txt`. *(One rule, on the user's
 > ruling — "one unified check and gate/extraction process" — so a junction
 > handed in as a finished `.xyz` + `.molstruct.json` pair is asked whether its

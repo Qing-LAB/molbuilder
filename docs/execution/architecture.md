@@ -59,7 +59,7 @@ flowchart TB
 | **surface** — browser or terminal | how you *say* it | the files written (§ 11) | you |
 | **machine** — workstation or cluster | how a job is sent (`--mode`), whether a `.sbatch` header is written, and the record's lines that enter an environment (§ 9) | floors 2, 3, 4, 6, 7 — and the inner `.run.sh`'s code path | the target's record, probed on that machine (`jobset probe`) and read at prep |
 | **engine** — SIESTA, PySCF | which settings exist and what keyword each becomes | the template format, the routes, the verbs, the layout | its items in the catalogue, and its record in the engine table (§ 3.3) |
-| **calculation kind** — optimization, vibration, transport | its rungs and what each does, which rungs run per point, what its folders open, what its description carries | the verbs, the floors, the layout, the run door | its record in the kind table (§ 3.3) |
+| **calculation kind** — optimization, vibration, transport | its stages and what each does, which stages run per point, what its folders open, what its description carries | the verbs, the floors, the layout, the run door | its record in the kind table (§ 3.3) |
 | **job kind** — run or benchmark | **how many configurations are rendered** | every step of prep, which loops rather than branches | the length of the `ParameterSet`, at prep step 2 |
 
 **One property makes it unified:** *every axis is a value read at one point,
@@ -183,7 +183,7 @@ assumed is that reach.
 | **1** | **names & plain facts** | what a thing is called; what a machine is; what a file — or a run's own records — says; whether a job launched from here is going; every setting an engine takes | `environment.json` · `jobset-decisions.log` · `run.json` and a run's markers · a job's address (`<state dir>/jobs/<id>.json`) · a sequence's launch record | open a calculation — its description, its ladder or its plan |
 | **2** | **description** | what the person asked for — what to compute (the description) and how and where to run it (the job request) — and the run a file belongs to | `task.json` · the template · `job-request.json` | name a machine in the description; state what is computed in the job request (A17); compose a view over several runs (below) |
 | **3** | **plan & render** | asked-for **+ machine** → a list of jobs, each job's ask, and the text of every file — and the names that plan gives a stage, a job and their files | `job-set.json` · the decks · `.run.sh` · `.sbatch` · `STAGE-PLAN.md` | re-decide a value it was handed |
-| **4** | **layout** | where every file sits; which run feeds which; a run of points — one run whose rung runs once per point, each point in a folder of its own | the folder tree; `run-<n>/`; `prepared-with.json` (through prep's plan) | know about a queue |
+| **4** | **layout** | where every file sits; which run feeds which; a run of points — one run whose stage runs once per point, each point in a folder of its own | the folder tree; `run-<n>/`; `prepared-with.json` (through prep's plan) | know about a queue |
 | **5** | **launch** | start one program | `launch/` scripts — and, through floor 1, `run.json` | decide physics |
 | **6** | **observe** | where has it got to — the views a reader is shown, composed over floors 2 and 4 | only `summarize`'s own records — `bench-result.json`, a transport calculation's I–V, a displacement sweep — and an export, written into a folder outside the calculation (`calculation_export`) | write anything a run or a prep reads |
 | **7** | **surfaces** | asking, and showing | — | work out a name, a folder or a launch, or assemble what a route receives (A12); see below |
@@ -191,7 +191,7 @@ assumed is that reach.
 **The modules on each floor**, with the entry points other floors call:
 
 - **Floor 1 — names & plain facts.**
-  - `identity` — the stage token and the run id: `StageRef`, `resolve_stage_ref`, `stage_token`, `parse_token`, `run_id`, `stage_key`; and the words a rung computes (`COMPUTES_SCF`, `COMPUTES_PRODUCT`), which travel beside a job.
+  - `identity` — the stage token and the run id: `StageRef`, `resolve_stage_ref`, `stage_token`, `parse_token`, `run_id`, `stage_key`; and the words a stage computes (`COMPUTES_SCF`, `COMPUTES_PRODUCT`), which travel beside a job.
   - `paths` · `calcdirs` — is a folder a calculation's root (`described`), does it lie inside one or hold one (`calculation_above`, `calculation_below`), where a folder is (`where` → `Where`).
   - `runfiles` — every file molbuilder writes and its name (`WRITTEN`, `compose`, `parse`, `tail`, `manifest`); and the words a TBtrans file's spin and channels are said in (`SPIN_POLARIZED`, `CHANNEL_UP`, `TBT_SPIN_CHANNELS`), the names its files are tagged by.
   - `runrecord` — a run's own records: `launch_record`, `write_launch`, `write_launch_relaid`, `ending`, `read_continued_from`, `carried_gather`, `copied_of`, `read_notified`; and how a continuation is said, `no_run_said`, `own_start_said`, `point_source`, `took_over_said`, `gathered_said`, `copied_in_said`, the word `TAKEN_OVER`.
@@ -206,8 +206,8 @@ assumed is that reach.
   - `joblist` — each launch's address and whether that job is going (`write`, `every`, `going_here`, `signal_here`, `is_going`, `holding`, `inside`, `Asked`, `scheduler_of`, `Job.waited_on`; [`job-system.md`](?doc=execution/job-system.md) § 6.0a).
   - `jobset/ledger` (`record`, `read`; the one save-then-write step every writing verb takes, `save_then_carry_out`; a run folder named from the calculation, `rel_to`) · `jobset/errors` (`PrepError`) · `jobset/machine` (`machine_record`, `set_machine`, `require_activation`) · `jobset/planned` (a plan's writes as values, `Plan`) · `jobset/sequence` (a sequence of groups' launch record: `write_record`, `read_record`, `sent`).
 - **Floor 2 — description.** `task` (`of`, `from_text`, `write_task`) · `job_request` (`of`; a run card's names, `why_not_on_card`) · `template_file` (`of`) · `runs`, the run door (`run_of`, `place_of`, `state_of`, `concluded`, `engine_at`, `record_of`, `load_of`, `on_label_at`, `points_index_of`, `points_listed`, `about`, `catalogue_row`, `openable`, `declared`, `view_of`, `folder_answer`; where a calculation's own pair lies — beside it, or at the path its description records — `structure_path`) · `task_reader` (the Results tab's reader of a transport calculation's description).
-- **Floor 3 — plan & render.** `calculation` (`open`, `at`, `Calculation.job`, `home`, `homes`) · `resolve` · `jobset/model` (`JobSet.of`, `write`, `validate`, `gpu_request`) · `jobset/naming` (`stage_home`, `prepared_home`, `job_dir_names`, `stage_refs`, `run_names`, `open_container`) · `jobset/ladder` (`independent`, `inputs_of`, `inputs_by_upstream`, `upstream_of`, `stage_before`, `fresh_stages`, `tiers_of`, `fresh_varies`) · `jobset/engines` (`engine_seam`) and each engine's seam (`siesta/seam`, `pyscf/seam`) · `jobset/placement` (`placed`, `queue_table`, `launch_refusal`) · `jobset/group` · `jobset/shelves` · `jobset/rung` (`Rung`, `described_rung`, `structure_for`, `citation_of`) and the SIESTA vibration's rung builder (`spectra/siesta_rung`) · `transport/stages` · `describe` (§ 4) · `jobset/plan` · `jobset/commands` · `jobset/sweep_reader` · `siesta/stages` · `pyscf/stages` · `siesta/input` · `pyscf/input` · `script_emit` (`render_deck`, `prepare_deck`) · `runwrap` (`render_wrappers`, `write_run_wrapper`, `render_sbatch`).
-- **Floor 4 — layout.** `jobset/materialize` (`open_run`, `prepare_attempt`, `hand_over`, `gather_into`, `take_over`, `latest_attempt`, `newest_launched`, `runs_launched`, `ever_launched`, `job_folder`, `scratch_in`) · `jobset/continuation` (`source_stage`, `continuation_answer`, `usable`, `relaunch`, `warm_takes_nothing`, `relaunch_said`, `point_rows`, `points_state`) · the transport calculation's gather (`transport/gather`: `gather_sources`, `prepared_deck`, `composed_for_prep`) and rung builder (`transport/rung`), on this floor by what they hold — the composed junction and a launched rung's records · `jobset/ready` (`task_state`, `readiness`, `first_launch_takes`, `formed_groups`, `listed_groups`, `left_the_description`, `launched_without`, `regrouped`, `held_by_sequence`, `way_back`) · the transport calculation's reuse of a finished one (`transport/reuse`: the doors `kind_table.REUSE_DOORS` lists, and the writer of an extension, `write_reusing`) and the one way it is described (`transport/describe`: the doors `kind_table.DESCRIBE_DOORS` lists) · `jobset/points` (`points_of`, `point_of`, `rung_points_of`) and each kind's declaration (`transport/points`, `spectra/vibration_points`) · `jobset/prepared_with` (what a stage was prepared with, and what changed since: `values_of`, `changes`, `changed_note`).
+- **Floor 3 — plan & render.** `calculation` (`open`, `at`, `Calculation.job`, `home`, `homes`) · `resolve` · `jobset/model` (`JobSet.of`, `write`, `validate`, `gpu_request`) · `jobset/naming` (`stage_home`, `prepared_home`, `job_dir_names`, `stage_refs`, `run_names`, `open_container`) · `jobset/ladder` (`independent`, `inputs_of`, `inputs_by_upstream`, `upstream_of`, `stage_before`, `fresh_stages`, `tiers_of`, `fresh_varies`) · `jobset/engines` (`engine_seam`) and each engine's seam (`siesta/seam`, `pyscf/seam`) · `jobset/placement` (`placed`, `queue_table`, `launch_refusal`) · `jobset/group` · `jobset/shelves` · `jobset/rung` (`Rung`, `described_rung`, `structure_for`, `citation_of`) and the SIESTA vibration's stage builder (`spectra/siesta_rung`) · `transport/stages` · `describe` (§ 4) · `jobset/plan` · `jobset/commands` · `jobset/sweep_reader` · `siesta/stages` · `pyscf/stages` · `siesta/input` · `pyscf/input` · `script_emit` (`render_deck`, `prepare_deck`) · `runwrap` (`render_wrappers`, `write_run_wrapper`, `render_sbatch`).
+- **Floor 4 — layout.** `jobset/materialize` (`open_run`, `prepare_attempt`, `hand_over`, `gather_into`, `take_over`, `latest_attempt`, `newest_launched`, `runs_launched`, `ever_launched`, `job_folder`, `scratch_in`) · `jobset/continuation` (`source_stage`, `continuation_answer`, `usable`, `relaunch`, `warm_takes_nothing`, `relaunch_said`, `point_rows`, `points_state`) · the transport calculation's gather (`transport/gather`: `gather_sources`, `prepared_deck`, `composed_for_prep`) and stage builder (`transport/rung`), on this floor by what they hold — the composed junction and a launched stage's records · `jobset/ready` (`task_state`, `readiness`, `first_launch_takes`, `formed_groups`, `listed_groups`, `left_the_description`, `launched_without`, `regrouped`, `held_by_sequence`, `way_back`) · the transport calculation's reuse of a finished one (`transport/reuse`: the doors `kind_table.REUSE_DOORS` lists, and the writer of an extension, `write_reusing`) and the one way it is described (`transport/describe`: the doors `kind_table.DESCRIBE_DOORS` lists) · `jobset/points` (`points_of`, `point_of`, `rung_points_of`) and each kind's declaration (`transport/points`, `spectra/vibration_points`) · `jobset/prepared_with` (what a stage was prepared with, and what changed since: `values_of`, `changes`, `changed_note`).
 - **Floor 5 — launch.** `jobset/submit` (the one sender, `_go`; launch's entry, `plan_launch` and `send_launch`, lives in this module and is a conductor, § 2.2) · `jobset/agreement` (`check_trial_starts_cold`) · `jobset/ask`.
 - **Floor 6 — observe.** `jobset/runstatus` (`jobset_status`, `every_run`, `points_view`, `views_of`, `run_answer`, `render_status`, `render_stage_status`, `job_members`, `run_folders`, `scratch_answer`) · `jobset/summarize` (`run_summarize_jobset`) · `jobset/memory` (`need`, `largest`) · each kind's sum (`transport/sum`, `spectra/vibration_sum`) · a SIESTA vibration's Raman across its stages (`spectra/raman_stages`: `raman_stages`, `raman_stages_of`, `refining`; each stage's result by the sweep's `displacement_sweep.stage_results`) · a calculation's export, the kind's export asked and nothing a run or a prep reads written (`calculation_export`: `asked_export`, the one composition `jobset export`, `postprocess.export` and `GET /api/export` take, A12; `export_into`, written into a folder outside the calculation, for the command and a script).
 - **Floor 7 — surfaces.** `cli` · `jobset/_cli` · `jobset/prep_process` (the page's prep in a process of its own, [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) · `jobs_cli` · `web` · `cli_edge` (the one `click.Group` the command line is made of, `cli`, inside whose edge every group added to it runs, which says a file a command cannot read as a refusal, `GroupSayingFileRefusals`; [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). The verbs: `molbuilder describe`, `molbuilder jobset {prep, launch, status, summarize, scratch, export, probe, machines}`, `molbuilder jobs {status, stop}`, and the web blueprints. Each appends its verb's decisions to the ledger, but prep's and launch's, whose entries append them.
@@ -237,7 +237,7 @@ judged — the lists above name each; the conductors and prep's assembly are
 and imports no kind and no engine — a part that is code is named in a record
 and resolved by the floor it lives on (§ 3.3). **A kind's own modules sit on
 floors by what they hold**: a run of points' declaration is floor 4's, whichever
-kind's it is; a transport ladder — its rungs, what each takes, its points
+kind's it is; a transport ladder — its stages, what each takes, its points
 (`transport/stages`) — is floor 3's, which the ladder asks; what travels beside
 a job — a SIESTA vibration's phases (`siesta/vibration_phases`), a run of points'
 index (`runpoints`), its words (`transport/run_words`) — is floor 1's; an
@@ -405,7 +405,7 @@ classDiagram
 - **the ask** — what a surface hands prep: the command line's flags, or an
   empty `Resources()` from Task setup, which has none;
 - **the job's request** — prep's assembly folds the run card's launch shape and
-  the job request's `allocation` (queue, wall, memory) under the ask, field by
+  the job request's `allocation` (queue, time limit, memory) under the ask, field by
   field (`prep_inputs.fold_allocation`), and `resolve` lays each sweep point's
   machine axes over that: one request per `ParameterSet` element
   ([`generator.md`](?doc=execution/generator.md) § 4.1).
@@ -512,7 +512,7 @@ One line per fact; the detail is in the linked chapter.
 | a stage launched again | `continuation.relaunch(..., cold=)` → `Continuation` or `None`; whether warm would take nothing from its newest launched run (R-L17), `continuation.warm_takes_nothing` — the walk asks it, and `status`, prep and Task setup's *Continues from* through what it takes, in words, `continuation.relaunch_said` | 4 | [`job-system.md`](?doc=execution/job-system.md) § 5.4 |
 | what a run continued from | `runrecord.read_continued_from(where)` — a run's, its launch record's `continued_from`; a point's, its `.continued-from`; a record that does not read stops what would build on it; said by `runrecord.no_run_said`, `point_source`, `gathered_said` (`job-system.md` § 5.4) | 1 | [`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 |
 | what a run carries | `runrecord.carried_gather(base, source)` — its own `.gathered-from`, then what each run it continued from gathered | 1 | [`job-system.md`](?doc=execution/job-system.md) § 5.4 |
-| a rung's inputs | the pair's `gather` part (`ready.gather_of`; a transport rung's, `transport.gather.gather_sources`, `transport_inputs`), handed over by `materialize.gather_into` | 4 | [`engines/transport.md`](?doc=engines/transport.md) § 6.1 |
+| a stage's inputs | the pair's `gather` part (`ready.gather_of`; a transport stage's, `transport.gather.gather_sources`, `transport_inputs`), handed over by `materialize.gather_into` | 4 | [`engines/transport.md`](?doc=engines/transport.md) § 6.1 |
 | what a folder is a copy of | `runrecord.copied_of(base, folder)` | 1 | [`engines/transport.md`](?doc=engines/transport.md) § 2a.16 |
 | a run's own records, and what a copy of the run does with each | `runrecord.RUN_RECORDS` — each one's name and the one function that forms its path | 1 | [`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 |
 | what was sent about a run | `runrecord.read_notified(where)` | 1 | [`run-reports.md`](?doc=execution/run-reports.md) § 2.5 |
@@ -538,7 +538,7 @@ One line per fact; the detail is in the linked chapter.
 | a run of points, as a reader sees it | `runstatus.points_view(calc, run)` — its state, the point at work, what the run opens | 6 | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 |
 | the point a folder is | `points.point_of(calc, folder)` — the opened calculation | 4 | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 |
 | the views a folder is read with | `runstatus.views_of(folder)` → `{ladder, points, point}` | 6 | [`model/parse.md`](?doc=model/parse.md) § 5.2 |
-| a rung's points — what launch opens and walks, and every reader of its runs reads | `jobset.points.rung_points_of` (its kind's declaration, `PointsOf.rung_points`): a prepared rung's as its row lists them, `()` for one that runs once; a stage not prepared, the description's — `PointsOf.described`, what a prep writes and *Changed since prepared* compares | 4 | [`job-system.md`](?doc=execution/job-system.md) § 3; [`engines/transport.md`](?doc=engines/transport.md) § 2a.11 |
+| a stage's points — what launch opens and walks, and every reader of its runs reads | `jobset.points.rung_points_of` (its kind's declaration, `PointsOf.rung_points`): a prepared stage's as its row lists them, `()` for one that runs once; a stage not prepared, the description's — `PointsOf.described`, what a prep writes and *Changed since prepared* compares | 4 | [`job-system.md`](?doc=execution/job-system.md) § 3; [`engines/transport.md`](?doc=engines/transport.md) § 2a.11 |
 | how a transport calculation's runs treat the bias, and at which voltages — what the record names beside the curve, its I–V's voltages, a selection's PDOS and the data file's I–V axis | `transport.record.treatment_run` — the transmission's prepared points; before its prep, the description's | 6 | [`engines/transport.md`](?doc=engines/transport.md) § 2a.10; [`model/datafiles.md`](?doc=model/datafiles.md) `iv_bias_v` |
 
 **A record's keys, a setting's name, and what travels with a job**
@@ -617,7 +617,7 @@ own.
 
 - its name as a person reads it — *an optimization*, *a transport
   calculation*;
-- its rungs' roles, each named by what the rung does — a transport
+- its stages' roles, each named by what the stage does — a transport
   calculation's seed, leads, device and transmission; a vibration's
   relaxation, force constants and optical calls — and what each computes: an
   SCF, or a product that runs none. **Its ladder is read off its roles**
@@ -625,7 +625,7 @@ own.
   roles is **independent** — one calculation tuned stage by stage, each stage
   continuing from the one before (an optimization's); a kind with roles is
   **linked**, the kind deciding what each stage builds on — the inputs its
-  rungs take from the rungs its kind names (a transport calculation's), the
+  stages take from the stages its kind names (a transport calculation's), the
   stage a stage continues from (a SIESTA displacement sweep's later stage, or
   a *Refine Raman* stage, `continues`, asked of each stage's phases and the
   phases it takes over, which `phases` and `carried` read off its
@@ -637,7 +637,7 @@ own.
   (`kind_table.rung_label`,
   [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1 rule 2), and it
   samples the transport axis with its own count, `electrode_kz`. **A kind with
-  leads is open along the transport axis on every other rung**, one k-point
+  leads is open along the transport axis on every other stage**, one k-point
   there ([`engines/siesta.md`](?doc=engines/siesta.md) § 6.1, `kmesh`). A
   lead says what its label is for, in a sentence (`about`);
 - **the other labels its structure's atoms carry that it reads**, each with
@@ -674,7 +674,7 @@ own.
 - the results it gives, in the order a person decides them, each a card a form
   of the kind draws ([`engines/template.md`](?doc=engines/template.md) § 6.2a);
 - what its root opens where that is not one of its runs' results
-  (`root_opens`), and what the folder of one of its rungs opens where that is
+  (`root_opens`), and what the folder of one of its stages opens where that is
   not the run's own result (the role's `opens`) — a transmission run's folder
   opens its calculation's report at that point;
 - what its description carries beyond every kind's fields — a transport
@@ -691,7 +691,7 @@ own.
   `kind_table.DESCRIBE_DOORS` lists — the one describe the command line and
   the kind's own tab both take), and the reuse of the calculation it
   extends — what a prep copies in from it
-  and says in its manifest, what a rung of points' first launch takes over
+  and says in its manifest, what a stage of points' first launch takes over
   from it and what each point shares with it (`reuse`, a module named whole,
   providing every door `kind_table.REUSE_DOORS` lists, refused naming a door
   it lacks as it resolves). What the doors answer is the kind's own record
@@ -700,7 +700,7 @@ own.
   (`Takes`). The shared doors ask these parts — which floor asks which is
   *A part that is code is named*, below — and import none of the kind's modules; a
   kind whose description names no reuse runs no reuse step. The one fact
-  the conductor carries is the reuse part's decision, handed to every rung
+  the conductor carries is the reuse part's decision, handed to every stage
   builder alike and read by the kind's own;
 - its description's own checks, before any deck is written, where it has its
   own (`description_checks`, a part, resolved by the description's check,
@@ -722,7 +722,7 @@ own.
 
 - the engine's own name for it, where there is one — *TranSIESTA*;
 - how its stages play the roles — a SIESTA vibration's one stage plays every
-  role, a PySCF vibration's stages the force constants', a transport rung its
+  role, a PySCF vibration's stages the force constants', a transport stage its
   own — which fixes its stages;
 - the ladder a new description starts from (`ladder`): the stages it fixes,
   or the pair's own start (a vibration's one stage, `freq`, to which a person
@@ -748,22 +748,22 @@ own.
   declaration takes;
 - what relaxes the structure first, in a person's words, where the pair
   relaxes before it measures (`relaxation`);
-- **its run of points**, where a rung runs per point —
+- **its run of points**, where a stage runs per point —
   `[<kind>.on.<engine>.points]` (`kind_table.run_of_points` → `RunOfPoints`):
   its declaration (a part, `jobset.points.PointsOf`), what one point is called
   (`unit`), when its run is finished (`finished`: every point `done`, or every
-  point `ran`), whether its points share one wall (`wall`: `one` or `each`),
+  point `ran`), whether its points share one time limit (`wall`: `one` or `each`),
   its words (`count`, `outcome`), and its own steps around a point's engine
   (`steps`: `before`, `after`, `finish` — a SIESTA vibration's `plan`,
   `record`, `finish-run`) ([`runs-of-points.md`](?doc=execution/runs-of-points.md)
   § 2.1, § 2.2);
-- for a linked kind whose rungs take inputs, which rung hands which file to
+- for a linked kind whose stages take inputs, which stage hands which file to
   which, and the gather that takes them at a first launch (parts); for one
   whose stage continues from another, which stage (`continues`, with
   `phases` and `carried`, the facts it is asked of, read off a stage's
   configuration); a stage its kind makes a job of its own, and why
   (`own_job`, the default grouping's, [`job-request.md`](?doc=execution/job-request.md) § 3.3);
-- the builder of its rung, for a pair with steps of its own (`rung`, a part
+- the builder of its stage, for a pair with steps of its own (`rung`, a part
   in the kind's own package — `transport/rung.py`, `spectra/siesta_rung.py`;
   what every builder shares, the `Rung` and the structure step, is
   `jobset/rung.py`'s, so no builder imports the conductor);
@@ -772,7 +772,7 @@ own.
   transport calculation's TranSIESTA order, `transport`) — a word of
   `atom_permutation`'s, checked when the table loads, asked by prep, the run
   door and the working copy alike (`kind_table.atom_order`);
-- the line Status shows about a rung's scratch folder, for a pair whose rung
+- the line Status shows about a stage's scratch folder, for a pair whose stage
   keeps one (`scratch_status`, a part, handed the calculation the verb opened
   and the stage it is asked for — a transport device's lead files);
 - what `summarize task` adds up for it, and the options that summary reads (a
@@ -850,7 +850,7 @@ the one door, naming the engines it runs on.
 record names each as `module:NAME`, or as a module named whole (a kind's
 `export`; a description's `describe` and `reuse`), each with the doors it
 provides (`kind_table.WHOLE_MODULE_PARTS`), and the floor that asks resolves it — the
-conductor a rung's builder; the run of points (floor 4) its declaration; the
+conductor a stage's builder; the run of points (floor 4) its declaration; the
 ladder (floor 3) a linked kind's inputs and the stage a stage continues from;
 the ready door its gather, which launch hands over
 (`materialize.gather_into`); `summarize` (floor 6) its sum; Task setup a
@@ -996,7 +996,7 @@ molbuilder jobset launch task --group 2 --from 01_coarse/run-0
 | the calculation's own copy of its machine's record is read once (`calculation_environment`); a launch never probes | **1 · plain facts** | a fact about that machine |
 | group `2` and `01_coarse/run-0` are turned into the stage the group holds and the run it continues from | **2 · description** (the group, the job request's) and **1 · names** (the token) | a number, a name and a token reach the same stage |
 | what the stage takes is answered (`ready.first_launch_takes`, `continuation_answer`) | **4 · layout** | which run feeds which is the layout's |
-| the request is read off the header prep wrote — `--time` the one value a launch may restate; the job is told its wall (`MB_WALL_S`) | **5 · launch** | prep decided every value; launch sends what prep wrote |
+| the request is read off the header prep wrote — `--time` the one value a launch may restate; the job is told its time limit (`MB_WALL_S`) | **5 · launch** | prep decided every value; launch sends what prep wrote |
 | the plan is shown and asked | **7 · surface** | so the send is a plain yes |
 | the folder's state is saved — the group's first launch | the send, through `checkpoint.save_before` — a file protocol beneath the floors ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9) | the state a redo of this group restores |
 | `02_tight/run-0/` is filled — the run it continues from **copied** in — and the job sent | **4 · layout**, then **5 · launch** | where files sit is the layout's; sending is the launch's |
@@ -1026,13 +1026,13 @@ the whole system is one sequence, and one rule keeps it one:
 | 3 | **2 + the name you typed**, inside 1's character set | the **id**, tidied once and then quoted by everything after | [`run-identity.md`](?doc=execution/run-identity.md) |
 | 4 | the **schema** | which fields exist, their types and ranges | [`web/form-schema.md`](?doc=web/form-schema.md) |
 | 5 | the **description** | the values, which fields vary, the stages and their order | [`engines/stages.md`](?doc=engines/stages.md) § 6 |
-| 5b | the **job request** | how and where each run runs — the queue, wall and memory asked, each run's card, which stages share a job | [`job-request.md`](?doc=execution/job-request.md) |
+| 5b | the **job request** | how and where each run runs — the queue, time limit and memory asked, each run's card, which stages share a job | [`job-request.md`](?doc=execution/job-request.md) |
 | 6 | the **preflight** | whether this file can be read here at all | [`engines/stages.md`](?doc=engines/stages.md) § 6.6 |
 | 7 | **validation** | whether it may be written — errors block, per stage, on the resolved whole | [`science/validation.md`](?doc=science/validation.md) |
 | 8 | the **deck writer** | the decks and their run scripts: the merge, the cell, the pseudopotentials, BENCH-MARKS | [`engines/stages.md`](?doc=engines/stages.md) § 7 |
 | 9 | the **target's record** | the run script's shell — preamble and activation | [`configuration.md`](?doc=configuration.md) § 5 |
 | 10 | **you** | which stage to run, and when | — the point of the whole framework |
-| 11 | the **run script**, at run time | which statement of ranks and threads applies (§ 5.2, *At run time*); GPU pinning; never its wall, which launch tells it (`MB_WALL_S`) | [`running-a-job.md`](?doc=execution/running-a-job.md) § 3 |
+| 11 | the **run script**, at run time | which statement of ranks and threads applies (§ 5.2, *At run time*); GPU pinning; never its time limit, which launch tells it (`MB_WALL_S`) | [`running-a-job.md`](?doc=execution/running-a-job.md) § 3 |
 | 12 | the **engine** | whether warm files are honoured, given those parameters | [`job-contracts.md`](?doc=execution/job-contracts.md) § 4 |
 
 Read it downward:
@@ -1093,8 +1093,8 @@ Task setup card, the `job-request.json` key that card writes, and the prep flag.
 | kind | examples | weakest → strongest | stated nowhere |
 |---|---|---|---|
 | **physics**, and a stage's restart policy | `mesh_cutoff` · basis · k-grid · `restart` | the catalogue's default → the **template**'s value → that stage's `overrides` | cannot happen: the template holds a value for every one |
-| **run setting** (deck and speed) | `diag_algorithm` · `block_size` · `use_gpu` · `parallel_over_k` · `wall_slack` | the catalogue's default → the calculation's **`execution`** → the rung's `execution` | the catalogue's default, recorded *not chosen*; an item with no default writes what its not-set line says (`block_size`: no keyword, SIESTA's own), or what molbuilder works out from the run (`parallel_over_k`: from the k-point grid and the solver) |
-| **launch shape** | SIESTA's `mpi_np` and `omp_threads` · PySCF's `threads` | **`execution`** (the calculation's, then the rung's) → a prep **flag** (`--np`, `--cpus-per-task`) | **refused at prep**, on every target |
+| **run setting** (deck and speed) | `diag_algorithm` · `block_size` · `use_gpu` · `parallel_over_k` · `wall_slack` | the catalogue's default → the calculation's **`execution`** → the stage's `execution` | the catalogue's default, recorded *not chosen*; an item with no default writes what its not-set line says (`block_size`: no keyword, SIESTA's own), or what molbuilder works out from the run (`parallel_over_k`: from the k-point grid and the solver) |
+| **launch shape** | SIESTA's `mpi_np` and `omp_threads` · PySCF's `threads` | **`execution`** (the calculation's, then the stage's) → a prep **flag** (`--np`, `--cpus-per-task`) | **refused at prep**, on every target |
 | **GPU count**, for a run that uses the GPU | `gpu_count` | **`execution`** → `--gpus` | **refused at prep**: a GPU run with no count, or a count for a run that uses no GPU ([`gpu.md`](?doc=execution/gpu.md) G5) |
 | **memory cap** | `max_memory_mb` | **`execution`** → `--max-memory-mb` | no cap — the run script writes no limit |
 | **scheduler ask** | `mem` | **`allocation`** → `--mem` | **refused at prep** where prep writes a `.sbatch` |
@@ -1105,28 +1105,28 @@ Task setup card, the `job-request.json` key that card writes, and the prep flag.
   rank count and leaves a memory ask nobody mentioned standing
   (`prep_inputs.fold_allocation`: a flag, then the run card, then the
   allocation).
-- **A calculation-wide value reaches only the rungs that read it** — a
-  transport ladder's transmission takes no `use_gpu`; a rung's own card naming
+- **A calculation-wide value reaches only the stages that read it** — a
+  transport ladder's transmission takes no `use_gpu`; a stage's own card naming
   an item it does not read is refused
-  ([`job-request.md`](?doc=execution/job-request.md) § 3.2). `null` on a rung's
-  card leaves an optional item unset on that rung.
+  ([`job-request.md`](?doc=execution/job-request.md) § 3.2). `null` on a stage's
+  card leaves an optional item unset on that stage.
 - **Every value on a card is its item's to judge and spell**, where the job
   request is read: `"mpi_np": "8"` is refused in the item's words
   ([`engines/template.md`](?doc=engines/template.md) § 5.4).
 - **An engine that runs one process takes no rank count**: a PySCF run states
   its threads, and `--np` for it is refused.
-- **Two scheduler asks take the per-lane rung, and only these two.**
+- **Two scheduler asks take the per-lane source, and only these two.**
   `allocation` is shared by `prep bench` and `prep task`, and the two lanes
-  want opposite walls and queues — a trial's steps are cut, a run's are not.
+  want opposite time limits and queues — a trial's steps are cut, a run's are not.
   `execution` carries the run's own. **`mem` does not join them** — why is
   [`job-request.md`](?doc=execution/job-request.md) § 3.2a.
 - **A benchmark's trial** takes, for each setting, its one-point `bench`
   declarations, over its grid point, over the calculation's run card, over the
-  catalogue's default — never a rung's own card. Its queue, wall and memory are
+  catalogue's default — never a stage's own card. Its queue, time limit and memory are
   the prep flags, else the calculation's `allocation` — never a run card's
   ([`generator.md`](?doc=execution/generator.md) § 4.3a).
 - **"Where prep writes a `.sbatch`"** means a target whose scheduler has a
-  queue, and no `--no-sbatch`; where no header is written, no queue, wall or
+  queue, and no `--no-sbatch`; where no header is written, no queue, time limit or
   memory is asked for. When the header is withheld is
   [`scheduler.md`](?doc=execution/scheduler.md) § 6a.
 - **`--trial-timeout`** (on `launch bench`) bounds one trial so the rest of the
@@ -1144,7 +1144,7 @@ it only **shows as the job's fit, never a refusal** — the scheduler decides �
 is [`scheduler.md`](?doc=execution/scheduler.md) R6.
 
 **Prep decides every value; launch restates one.** `--time` on `launch`
-restates a submitted job's wall on the `sbatch` line — for a run launched again
+restates a submitted job's time limit on the `sbatch` line — for a run launched again
 that ran out of it — and never stands in for a value prep refused. The queue,
 the memory, the ranks, the cores and the GPUs are prep's alone (the user,
 2026-10-17).
@@ -1203,7 +1203,7 @@ flowchart TB
     subgraph VAL["track A — a VALUED parameter (mesh_cutoff, basis, k-grid…)"]
         direction TB
         A1["<b>1 · describe</b><br/>writes <code>&lt;label&gt;.template.toml</code><br/><i>the value, from the form or the default</i>"]
-        A2["<b>2 · task.json</b><br/><code>varies</code> promotes it · <code>stages[i].overrides</code> sets this rung's"]
+        A2["<b>2 · task.json</b><br/><code>varies</code> promotes it · <code>stages[i].overrides</code> sets this stage's"]
         A1 --> A2
     end
 
@@ -1217,7 +1217,7 @@ flowchart TB
         B3 -.->|"unstated"| B4
     end
 
-    RES["<b>4 · resolve()</b> — floor 3<br/>template ⊕ overrides ⊕ run settings ⊕ sweep ⊕ pins ⊕ the rung's answers → <b>ParameterSet</b>"]
+    RES["<b>4 · resolve()</b> — floor 3<br/>template ⊕ overrides ⊕ run settings ⊕ sweep ⊕ pins ⊕ the stage's answers → <b>ParameterSet</b>"]
     DECK["<b>5 · the deck</b><br/>records the rank count it assumed"]
     SB["<b>5 · the .sbatch</b><br/><code>#SBATCH -n</code> ← the stated <code>mpi_np</code>"]
     WRAP["<b>5 · the run script</b><br/>its baked default ← the same stated value"]
@@ -1287,9 +1287,9 @@ from the emitter, never re-derived** — A13 is A12 applied to display.
 decided/written … benchmark recommendation should be named such that it is
 understood not as a user input but for result presentation.")*
 
-There is no verdict rung in any ladder. `summarize` prints its report and
+There is no verdict source in any ladder. `summarize` prints its report and
 writes `bench-result.json`; both are **read by a person and by no code**
-(`prep_inputs.prep_run_inputs`: there is no second rung). What a run uses is
+(`prep_inputs.prep_run_inputs`: there is no second source). What a run uses is
 `execution`, which exists whether or not you ever benchmarked; a run never
 requires a benchmark. After a benchmark, a run that does not state its shape in
 `execution` or a flag does **not** use the winner — prep refuses it until a
@@ -1558,7 +1558,7 @@ flowchart LR
 |---|---|---|
 | **the record** — written by `jobset probe` on that machine | its cores and GPUs (`lscpu`, `nvidia-smi`); a scheduler with no queue | its scheduler's queues and their limits (`scontrol`, `sinfo`, `sacctmgr`) |
 | **the record must carry** | the activation | the activation **and** the queues |
-| **what each run states** | ranks and cores per rank (and a GPU count for a GPU run) | the same, **plus** its queue, wall and memory |
+| **what each run states** | ranks and cores per rank (and a GPU count for a GPU run) | the same, **plus** its queue, time limit and memory |
 | **floor 5 — how it starts** | `--mode direct`: `bash …run.sh`, in the background unless waited on | `--mode submit`: one `sbatch`, one job |
 | **what is written** | `.run.sh` | `.run.sh` **and** `.sbatch` — a header whose body says what the scheduler tells the job, then one line calling the inner script |
 | **many jobs at once** | a benchmark's trials, each its own run, in order in one walk here | never one per trial: a task's launch sends one job — a group, or one stage — and a benchmark one job per shelf ([`generator.md`](?doc=execution/generator.md) § 4.3a) |
@@ -1584,7 +1584,7 @@ SIESTA relaxation prepared on each, nothing edited between them:
 |---|---|---|---|
 | the machine's **capability** | 8 cores, a machine with no queue | its nodes and queues | floor 1 — the target's record, read at prep |
 | this run's **launch shape** | 8 ranks × 1 core | 16 ranks × 1 core | **you** — the run card or a prep flag (§ 5.2) |
-| this run's **allocation** | none — nothing is asked of a queue | a queue, a wall and memory | **you** — the job request's `allocation`, the run card or a prep flag (§ 5.2) |
+| this run's **allocation** | none — nothing is asked of a queue | a queue, a time limit and memory | **you** — the job request's `allocation`, the run card or a prep flag (§ 5.2) |
 | the deck | rendered for 8 ranks | rendered for 16 ranks | floor 3 (below) |
 | the environment the run script activates | the CPU one | the CPU one | floor 3 — the job's **GPU request** (`gpu_request`, § 3.2), never the deck's solver |
 | `.sbatch` | not written | written | floor 3, from the target's record naming a scheduler with a queue |

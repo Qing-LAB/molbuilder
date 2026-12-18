@@ -87,13 +87,13 @@ description or anything molbuilder wrote; those had their moment at prep
 
 *The user, 2026-08-08: "based on how the job is run inside the stage run
 subdir, that's where the check is done."* Continuing a relaxation means a
-known set of restart files (§ 4.2a). A transport rung needs files other
+known set of restart files (§ 4.2a). A transport stage needs files other
 stages made — the device needs the seed's `.DM` and each electrode's `.TSHS`;
 the transmission needs the device's `<label>.TS.HSX` and the electrodes'
 `.TSHS` — and that is the kind's own graph, never a field a description sets
 (`transport.stages.inputs_of`). Both arrive in the run
 folder at the stage's first launch, before anything is sent: the restart
-files by the hand-over, the rung's inputs by the gather, under its gates and
+files by the hand-over, the stage's inputs by the gather, under its gates and
 with the record `.gathered-from`
 ([`engines/transport.md`](?doc=engines/transport.md) § 6.1; `--gather` on a
 later launch, [`job-system.md`](?doc=execution/job-system.md) § 5.4). The run
@@ -244,8 +244,8 @@ correctly.
 
 my-job.chk                        carried: no stage
 my-job_optimized.xyz              carried: a role that begins with _
-my-job_01_coarse.molwatch.log     this rung's
-my-job_01_coarse.out              this rung's output, in its run folder
+my-job_01_coarse.molwatch.log     this stage's
+my-job_01_coarse.out              this stage's output, in its run folder
 ```
 
 - **`<label>`** is § 2.1's basename — the `SystemLabel` / `JOB` literal.
@@ -259,8 +259,8 @@ my-job_01_coarse.out              this rung's output, in its run folder
 
 **A carried file has no stage token, and that is what carrying means.**
 SIESTA's `.XV` / `.DM` / `.CG` and PySCF's `.chk` / `_optimized.xyz` hand one
-rung's geometry and density to the next, so a token in them would make every
-rung look for a file only its own stage wrote.
+stage's geometry and density to the next, so a token in them would make every
+stage look for a file only its own stage wrote.
 
 **A run file carries no counter.** The folder is the run and holds one start
 ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so nothing
@@ -275,7 +275,7 @@ label, and returns nothing against `bdt`.
 **There is no engine segment.** The two engines' roles are disjoint already
 (`.XV` / `.DM` against `.chk` / `_optimized.xyz`; `.fdf` against `.py` /
 `.pyscf.log`), the files they share belong to the one run script that runs
-both, and a carried file is found by name by the next rung, which may be the
+both, and a carried file is found by name by the next stage, which may be the
 other engine — a SIESTA relaxation into a PySCF spectrum *(user,
 2026-09-07)*.
 
@@ -297,8 +297,8 @@ right:
 | a name → the fields its templated role carries (a lead's, a channel's) | `fields_of(name, role)`; the stem before a role, `stem_before(name, role)` |
 | a role → every name it makes, as a glob | `family(role)` |
 | a name as a page or a description shows it, a field left open | `shown(template, **fields)` |
-| a name → does it cross rungs? | `parse(name, label).stage is None` |
-| a label and a rung → every file that will appear, a line each | `manifest(label, stage, engine, when, calculation)` |
+| a name → does it cross stages? | `parse(name, label).stage is None` |
+| a label and a stage → every file that will appear, a line each | `manifest(label, stage, engine, when, calculation)` |
 | a folder and a label → which of its files are that label's | `find(directory, label, role=, stage=)`; which of them molbuilder wrote is `about`'s |
 | a folder and a dotted role, before anything says whose | `find_by_role(directory, role)` |
 | a file → the run it belongs to, and that run's other files | `run_of(path)` → `Run`: `Run.file(role)`, `.on_label(role)`, `.deck`, `.stdout`, `.session_log` (`runs.on_label_at(folder, role)` at a run of points' root). The run door ([`architecture.md`](?doc=execution/architecture.md) § 3.2) reads the label from the description, never from a deck or a name |
@@ -625,7 +625,7 @@ arranges files belongs to Python on the host.
 | PROVENANCE | the record at the head: engine, generator version, when, `resolved-defaults` (§ 3.2) |
 | header comment | what the script is, that `jobset launch` starts it, what its deck reads of the restart files a launch copies in (§ 4.1), and that it changes no directory |
 | **Arguments** | the flags the script takes, read once before anything is written |
-| the wall | the job's start (`MB_JOB_STARTED`) and the wall slack, for the engine |
+| the time limit | the job's start (`MB_JOB_STARTED`) and the time-limit slack, for the engine |
 | **One start per run** | the guard that keeps a run folder to one start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) |
 | **Launch-door gate** | the guard that takes a start only from `jobset launch`, which says so in `MB_LAUNCHED_BY` |
 | **Session log** | `<stem>.runwrap.log`, the start's own log |
@@ -637,7 +637,7 @@ arranges files belongs to Python on the host.
 | **GPU mode: placement** | *(a job that uses a GPU, its engine running ranks)* the job's GPUs by device, one list; whether MPS is on the machine; and the NUMA node of the first of them |
 | **The counts, resolved** | the thread count the run uses, and its rank count where its engine runs ranks |
 | **The job's python** | `$_mb_py`, the activated env's own python |
-| **Runtime status banner** | what the run holds of the restart files, read at run time, and the atoms its deck holds, stated at prep from its ATOM-METADATA record (§ 3.4); printed, with the program and its build, its counts and its wall, once the launch is chosen |
+| **Runtime status banner** | what the run holds of the restart files, read at run time, and the atoms its deck holds, stated at prep from its ATOM-METADATA record (§ 3.4); printed, with the program and its build, its counts and its time limit, once the launch is chosen |
 | **GPU load-balance** | *(the same)* each MPI rank matched to a visible GPU |
 | the occupancy notice | *(an engine that runs ranks)* the rank count set against the deck's own orbital estimate ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.1a) |
 | **Thread / BLAS pinning** | the OpenMP thread export; where the engine runs ranks, MKL and OpenBLAS pinned to one thread; where ranks are placed on GPUs, the threads bound (`OMP_PROC_BIND`, `OMP_PLACES`) |
@@ -647,7 +647,7 @@ arranges files belongs to Python on the host.
 | **Probe the program's build** | *(an engine that runs a program)* the build's parallelisations, which choose the launcher (§ 2.1) — under MPI the environment's own `mpirun`, none stopping the job |
 | **The deck is a script** | *(an engine whose deck is a script)* the launch on the job's python, one process |
 | **GPU<->CPU socket co-location** | *(a job that uses a GPU, its engine running ranks)* ranks pinned beside the GPU's NUMA node, each rank starting the job's program |
-| **Record resolved launch command + placement** | the command's shape and the placement, logged before the wall is counted; the command as you would type it — the time limit's words included — logged as the engine starts (`the command:`, in the launch block) |
+| **Record resolved launch command + placement** | the command's shape and the placement, logged before the time limit is counted; the command as you would type it — the time limit's words included — logged as the engine starts (`the command:`, in the launch block) |
 | **Dry-run preview** | `--dry-run`: the command's shape and each value's source, nothing started |
 | **SCF per-iteration timing instrument** | *(where the file catalogue cuts a file from the output — the timing log's row names its `cut_from`, a SIESTA output — its rows recognised by the patterns the output's row names, its `reads`' `scf_rows`)* the per-iteration timing log a benchmark reads |
 | **How a run ended** | `_mb_ending`, the script's question to the framework's reader of endings, and the one ask `_mb_ending_able` — see below |
@@ -655,8 +655,8 @@ arranges files belongs to Python on the host.
 | **Can the job finish itself?** | *(a job with a finish)* the check that the finish bundle loads on the job's python ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) |
 | **Your own lines, before the engine** | USER-CUSTOM-BEFORE-ENGINE, the run script's zone run before the engine (§ 3.5) |
 | **The run's report step: point started** | *(a point of a run of points)* [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 9 |
-| **What the engine will read** | *(a deck that states keywords)* the `effective-parameters` record: a row for each catalogue item the rung reads (its kind's, its stage's roles') that writes a keyword into its deck, with its default, then the deck as the engine parses it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) |
-| **Launch the engine + capture exit** | the job's start and the wall it was told, logged (`wrapper_log.JOB_LINE`); the wall left, told to the engine; the engine, run as a child, never `exec`'d; after a failure, `_mb_ending` — see below |
+| **What the engine will read** | *(a deck that states keywords)* the `effective-parameters` record: a row for each catalogue item the stage reads (its kind's, its stage's roles') that writes a keyword into its deck, with its default, then the deck as the engine parses it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) |
+| **Launch the engine + capture exit** | the job's start and the time limit it was told, logged (`wrapper_log.JOB_LINE`); the time limit left, told to the engine; the engine, run as a child, never `exec`'d; after a failure, `_mb_ending` — see below |
 | **The run's report step: point ended** | *(a point of a run of points)* [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 10 |
 | **Your own lines, after the engine** | USER-CUSTOM, the run script's zone run after the engine and the run's own steps after it (§ 3.5) — then the conclusion marker |
 
@@ -815,7 +815,7 @@ script:
 #   generator-version    2.60.0 (git 6231d093)
 #   generated-at         2026-11-01T07:48:15-07:00
 #   parameters:          who set each value this deck is rendered from
-#     write_coor_step         the rung
+#     write_coor_step         the stage's role
 #     basis_size              the template · not chosen
 #     mesh_cutoff             the template · not chosen
 # === molbuilder provenance END ===
@@ -846,7 +846,7 @@ script:
   ([`process/conventions.md`](?doc=process/conventions.md) § 2), and what
   changed is the [changelog](?doc=process/changelog.md). Nothing refuses on
   it: the transport gather asks whether the upstream run ran the deck prep
-  wrote for its rung, by what the engine computes from the two decks
+  wrote for its stage, by what the engine computes from the two decks
   (`deck_record.same_calculation`), never by which molbuilder wrote them. A
   file written before 2.0.0 names only its commit. A PySCF vibration script states the version again, for its
   result (`deck_record.BUILD_NAME`). Both are masked when two decks are compared
@@ -854,10 +854,10 @@ script:
   computes.
 - **`generated-at`** is ISO-8601 with its time zone.
 - **`parameters`** is who set each value the deck is rendered from, a row per
-  item of the rung by the template's own name
+  item of the stage by the template's own name
   ([`engines/template.md`](?doc=engines/template.md) § 6.6, obligation 5):
   `resolve`'s layer (*a pin · a sweep point · this stage's override · the
-  rung*), a run setting's source (*the stage's run card · the calculation's
+  stage's role*), a run setting's source (*the stage's run card · the calculation's
   run card · the catalogue's default · not chosen*,
   [`job-request.md`](?doc=execution/job-request.md) § 4), or the template's
   own record (*the template · from the junction you cited · you set this · not
@@ -865,7 +865,7 @@ script:
   optional item nobody set, the row says who answers instead — the
   electronic state (`resolve.BLANK_ANSWERED_BY`), else the item's own blank
   in the catalogue's words (`null_label`). A value set after `resolve` is said as that
-  step's (`resolve.SET_AFTER`) — a transport rung's `SystemLabel`, a trial's.
+  step's (`resolve.SET_AFTER`) — a transport stage's `SystemLabel`, a trial's.
   Every road that renders a deck hands the rows over, the render a prep's
   read compares a run with included (`gather.rung_deck_now`); a deck rendered
   without them says
@@ -986,7 +986,7 @@ structure module ([`model/structure.md`](?doc=model/structure.md) § 0.1):
   (`n_atoms_total`, the count every map of its run is made from) and its order
   record (`atom_order`, the run's one order record, `null` in the user order;
   [`model/overview.md`](?doc=model/overview.md) § 2.2a). A deck written from a
-  reordered copy — a SIESTA vibration's every stage, every transport rung but
+  reordered copy — a SIESTA vibration's every stage, every transport stage but
   the electrodes — states its order here. The block carries every metadata
   field but the box (ENGINE-OFFSET's) and the view's
   (`structure._BOX_FIELDS` / `ATOM_METADATA_FIELDS`, `structure._VIEW_FIELDS`;
@@ -1174,7 +1174,7 @@ script carries the reads itself, which is why its rows have no `honoured_by`:
 
 ```python
 mf.chkfile = _mb_outfile(JOB + '.chk')
-# SCF initial guess from a prior checkpoint, on a rung that continues:
+# SCF initial guess from a prior checkpoint, on a stage that continues:
 _chk_path = _mb_outfile(JOB + '.chk')
 if _os.path.exists(_chk_path) and _os.path.getsize(_chk_path) > 0:
     mf.init_guess = "chkfile"
@@ -1305,7 +1305,7 @@ readers, each asking with the calculation's folder:
 - a run of points' hand-forward — what each point takes from the one before,
   the device job's own declaration;
 - `STAGE-PLAN.md`'s warm-files line — which file answered;
-- the device rung's scratch folder (`Job.scratch_dir`);
+- the device stage's scratch folder (`Job.scratch_dir`);
 - the Task setup page, which says which list is in effect and where a
   calculation's own copy goes
   ([`web/task-setup.md`](?doc=web/task-setup.md));
@@ -1411,7 +1411,7 @@ From a real run's session log — the banner's labels are padded to the longest 
 
 Everything a stage takes from the runs before it is in its run folder before
 the job is sent — the restart files copied at a continuing launch, a transport
-rung's inputs gathered at its first launch (§ 2.1, *What a stage needs*) — so
+stage's inputs gathered at its first launch (§ 2.1, *What a stage needs*) — so
 the run script checks nothing of the kind: it prints the MODE line from the
 files that lie there and starts the engine.
 
@@ -1508,7 +1508,7 @@ every one of `jobset.model.JOB_KEYS`, every time — `null` or `{}` where there
 is none:
 
 - `name`, `script`, `resources` (§ 6.2), `program` (the binary that runs the
-  deck: a rung's own, the transmission's `tbtrans`, `null` for the engine's);
+  deck: a stage's own, the transmission's `tbtrans`, `null` for the engine's);
 - `warm` and `traits` — what it would take from a run it continues, and the
   values a condition on one is compared against (§ 4.2a); `resumes`;
   `scratch_dir` (a device run's scratch folder, `null` for every other stage);
@@ -1516,7 +1516,7 @@ is none:
   that finishes a run its engine leaves unfinished), `phases` (a SIESTA
   vibration's phases in walk order,
   [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11),
-  `point_folders` (a transport rung's points by their folders in the listing
+  `point_folders` (a transport stage's points by their folders in the listing
   order,
   [`engines/transport.md`](?doc=engines/transport.md) § 2a.11, `null`
   otherwise);
@@ -2127,7 +2127,7 @@ persisted files (`job-set.json`) and the scheduler flags they become, and
 |---|---|---|---|
 | MPI ranks | `mpi_np` | `mpi_np` → `-n` | the same name |
 | OpenMP cores per rank | `omp_threads` (SIESTA), `threads` (PySCF) | `cpus_per_task` → `-c` | `resolve.py`, at prep; a sweep's `C` axis through `MachineTranslation` |
-| wall time | `time` (`allocation`, the run card) | `time` → `-t` | `scheduler.quantities.canonical_time` at every human edge, and `Resources.__post_init__` |
+| time limit | `time` (`allocation`, the run card) | `time` → `-t` | `scheduler.quantities.canonical_time` at every human edge, and `Resources.__post_init__` |
 | memory | `mem` (`allocation`) | `mem` → `--mem` | `scheduler.quantities.canonical_mem`, the same way |
 | per-rank memory cap | `max_memory_mb` | `max_memory_mb` — no scheduler flag | the run script's `ulimit -v` before a program, or the deck where its engine applies the cap itself (PySCF's `mol.max_memory`) |
 | whole node | — no config name sets it | `exclusive` → `--exclusive --mem=0` (the kind's `whole_node`, written instead of `--mem`) | — |
@@ -2137,7 +2137,7 @@ persisted files (`job-set.json`) and the scheduler flags they become, and
 | routing domain | `domain` (`allocation`, the run card) | `domain` | `--domain` → `-p` / `-q` |
 | eigensolver | `diag_algorithm` | `.fdf`: `Diag.Algorithm` | `siesta/input.py::spec_for` (an ELPA solver's MPI section) |
 
-- **Wall time** on the exchange side is SLURM's spelling and nothing else
+- **The time limit** on the exchange side is SLURM's spelling and nothing else
   ([`job-request.md`](?doc=execution/job-request.md) § 3.1).
 - **Memory and the per-rank cap are different questions**: `mem` asks the
   scheduler; `max_memory_mb` is a guard applied on the node — by the run
@@ -2172,7 +2172,7 @@ lost fields on that road before.
 |---|---|---|
 | `domain` · `time` · `exclusive` · `mem` · `gres` · `gpu_binding` · `mpi_np` · `cpus_per_task` | the sender | the ask the scheduler reads (the table above) |
 | `max_memory_mb` | the run script, or the deck that applies it | the per-rank memory cap |
-| `wall_slack` | the run script | how much of the wall the engine keeps to stop cleanly, its files saved ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) |
+| `wall_slack` | the run script | how much of the time limit the engine keeps to stop cleanly, its files saved ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) |
 | `use_gpu` | the run script | whether the run uses a GPU — carried, never read back out of the deck ([`gpu.md`](?doc=execution/gpu.md) G7): the environment it enters where its engine has a GPU build of its own (SIESTA's), the GPU placement where its engine runs ranks, the monitor's GPU sampling |
 | `notify_on_scf` · `notify_every_hours` | the monitor's command line | when the calculation speaks ([`run-reports.md`](?doc=execution/run-reports.md) § 2) |
 | `notify_channels` | the monitor's command line | which of the running machine's channels, by name: unset renders no flag and nothing is sent; `*` is every channel; an empty list is none ([`run-reports.md`](?doc=execution/run-reports.md) § 3.0) |

@@ -158,7 +158,7 @@ copy_pseudopotentials(species, lib, dest_dir, *, plan=None, say=True) -> list[st
 
 A deck is made on the road: `molbuilder describe` describes the calculation, and `prep`
 writes the deck on the machine that will run it — a SIESTA run states its
-ranks and the cores per rank, and on a machine with a queue its queue, wall
+ranks and the cores per rank, and on a machine with a queue its queue, time limit
 and memory too (`--domain`, `--time`, `--mem`):
 
 ```bash
@@ -214,14 +214,14 @@ fineness (Ry); `PAO` = the pseudo-atomic-orbital basis.
 | 5 | **Frozen atoms** | `%block Geometry.Constraints` (1-based indices) | only if the structure holds atoms for its kind (`Structure.held_atoms`, handed the kind's `holds_for_spectrum`: a vibration's both held labels, every other kind's `frozen_atoms`); the 3-stage boundary carrier (see [`model/structure-annotations.md`](?doc=model/structure-annotations.md)) |
 | 6 | Basis & grid | `MeshCutoff`, `PAO.BasisSize`, `PAO.EnergyShift` | |
 | 7 | XC (+ dispersion template) | `XC.functional`, `XC.authors` | commented DFT-D template for non-vdW XC |
-| 8 | SCF | `SolutionMethod`, `SCF.Mixer.Weight`, `SCF.Mixer.History`, `DM.Tolerance`, `SCF.H.Tolerance`, … | Pulay = the DM-mixing scheme using past iterations. **Both tests SIESTA 5 requires of every SCF are stated**: `DM.Tolerance` bounds dDmax, the largest change of a density-matrix element per cycle, and `SCF.H.Tolerance` bounds dHmax, the largest change of a Hamiltonian element (eV) — a cycle is converged when both hold (`read_options.F90`; what the Results tab draws of them, [`web/trajectory.md`](?doc=web/trajectory.md) § 3.0). An optimization and a vibration offer `diagon` and `OMM` (`offered`, [`template.md`](?doc=engines/template.md) § 6.3a): `transiesta` is a transport device's, fixed by its rung. `DM.Tolerance`, `SCF.H.Tolerance` and `DM.EnergyTolerance` are written with two significant figures (`1.0e-05`), PySCF's tolerances the same ([`pyscf.md`](?doc=engines/pyscf.md) § 7.1) |
+| 8 | SCF | `SolutionMethod`, `SCF.Mixer.Weight`, `SCF.Mixer.History`, `DM.Tolerance`, `SCF.H.Tolerance`, … | Pulay = the DM-mixing scheme using past iterations. **Both tests SIESTA 5 requires of every SCF are stated**: `DM.Tolerance` bounds dDmax, the largest change of a density-matrix element per cycle, and `SCF.H.Tolerance` bounds dHmax, the largest change of a Hamiltonian element (eV) — a cycle is converged when both hold (`read_options.F90`; what the Results tab draws of them, [`web/trajectory.md`](?doc=web/trajectory.md) § 3.0). An optimization and a vibration offer `diagon` and `OMM` (`offered`, [`template.md`](?doc=engines/template.md) § 6.3a): `transiesta` is a transport device's, fixed by its stage. `DM.Tolerance`, `SCF.H.Tolerance` and `DM.EnergyTolerance` are written with two significant figures (`1.0e-05`), PySCF's tolerances the same ([`pyscf.md`](?doc=engines/pyscf.md) § 7.1) |
 | 9 | Spin | `Spin <option>` (v5 single-line) + `Spin.Fix`/`Spin.Total` for a pinned count | `Spin` always, `non-polarized` included — § 5 |
-| 10 | NetCharge | `NetCharge ±N` | always, at 0 too, beside where it came from; never on a transport rung (its junction is neutral by rule) — § 4 |
-| 11 | k-grid | `%block kgrid_Monkhorst_Pack` — the rung's mesh, counts and offset, from `kmesh.write` | § 6.1 |
+| 10 | NetCharge | `NetCharge ±N` | always, at 0 too, beside where it came from; never on a transport stage (its junction is neutral by rule) — § 4 |
+| 11 | k-grid | `%block kgrid_Monkhorst_Pack` — the stage's mesh, counts and offset, from `kmesh.write` | § 6.1 |
 | 12 | **Parallel (MPI)** | `BlockSize`, `Diag.ParallelOverK` | the ScaLAPACK/ELPA orbital-distribution block. **Tunable, and omitted entirely by default**, which is how SIESTA's own automatic is requested — the two states and the guidance are [`tuning.md § 2.11`](?doc=engines/tuning.md) |
 | 13 | Diagonalizer | `Diag.Algorithm` / `Diag.ELPA.GPU` | § 7 |
 | 14 | Geometry optimisation | `MD.TypeOfRun` (CG / Broyden / FIRE) + `MD.Steps` + `MD.MaxForceTol` + `MD.MaxDispl`. molbuilder runs no molecular dynamics *(the user, 2026-10-25)*: `MD.FinalTimeStep`, which bounds SIESTA's dynamics and which SIESTA reads at its own default on every run, is not written, and the section's note says so | skipped if `relax_type == "none"` |
-| 15 | Output flags | `WriteForces`, `WriteCoorStep`, `WriteCoorXmol`, `SaveHS`, … | `WriteForces` and `WriteCoorStep` always `true`, on every kind: molbuilder reads each step's forces and coordinates back, so the rung fixes them (`role`, [`template.md` § 6.4](?doc=engines/template.md)). `SaveHS` on by default, as SIESTA's own — off on a vibration, whose `.HSX` nothing reads ([`vibration.md`](?doc=engines/vibration.md) § 3.1) |
+| 15 | Output flags | `WriteForces`, `WriteCoorStep`, `WriteCoorXmol`, `SaveHS`, … | `WriteForces` and `WriteCoorStep` always `true`, on every kind: molbuilder reads each step's forces and coordinates back, so the stage fixes them (`role`, [`template.md` § 6.4](?doc=engines/template.md)). `SaveHS` on by default, as SIESTA's own — off on a vibration, whose `.HSX` nothing reads ([`vibration.md`](?doc=engines/vibration.md) § 3.1) |
 | 16 | Troubleshooting block | inline tuning hints | only if `verbose_comments` |
 
 **The vibration kind's force-constant deck** (its `freq` stage's `fc` phase;
@@ -249,7 +249,7 @@ The charge is the electronic state's (`electronic_state.electronic_state`,
 [`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a),
 resolved once per deck in the one order:
 
-- on a transport rung, 0 by rule — the leads set the electron number, and the
+- on a transport stage, 0 by rule — the leads set the electron number, and the
   kind's charge is asked before anything else;
 - otherwise a stated `net_charge` → used as it stands (including `0`, which is a statement,
   not a blank);
@@ -304,7 +304,7 @@ converged.
 
 *(When the resolved charge ≠ 0, **`prep` writes** a `makov_payne_correction.py`
 post-process script beside every deck it writes — a stage's, each phase folder
-of a vibration's run (a transport rung's charge is 0 by rule, so it never gets
+of a vibration's run (a transport stage's charge is 0 by rule, so it never gets
 one) — `siesta/seam.py::_siesta_sibling_artifacts` →
 `siesta/makov_payne.py` — that estimates the residual image-charge energy after
 the run. It is not part of the `.fdf` itself: the deck's own text instructs
@@ -351,7 +351,7 @@ two template items shared with PySCF, where a blank means *work it out*.
   `free` writes no pin: the moment floats, and SIESTA starts every atom at its
   largest moment, aligned (`m_new_dm.F90`). Under `non-collinear` or `spin-orbit`
   the count can only float — SIESTA stops on `Spin.Fix` there — and so under
-  `unrestricted` on a transport rung, which TranSIESTA cannot hold (`m_ts_options.F90`):
+  `unrestricted` on a transport stage, which TranSIESTA cannot hold (`m_ts_options.F90`):
   a count nobody stated floats, a stated one is written as stated and SIESTA's
   stop said beforehand, as information (ES6; the user, 2026-11-02), and
   `restricted` with a count above 0 is refused (ES5: two stated values that
@@ -619,7 +619,7 @@ ordinary complete deck; **nothing walks the ladder for you**, and that is the
 design rather than a missing piece — you prepare and submit one stage, look at
 what it produced, and then prepare the next
 ([`project-layout.md § 1.6`](?doc=execution/project-layout.md)). And every
-verb names its stage, on a one-rung ladder exactly as on three
+verb names its stage, on a one-stage ladder exactly as on three
 ([`stages.md § 6.5`](?doc=engines/stages.md)).
 
 > There is **one** wrapper emitter, `runwrap.render_run_wrapper`, and `prep`
@@ -665,7 +665,7 @@ verb names its stage, on a one-rung ladder exactly as on three
   rather than an omission: a SIESTA ladder emits no edges
   ([`project-layout.md § 1.6`](?doc=execution/project-layout.md);
   [`stages.md § 3`](?doc=engines/stages.md)), so a stage that runs out of steps
-  simply stops, and you decide. **PySCF has one** as one rung's own policy —
+  simply stops, and you decide. **PySCF has one** as one stage's own policy —
   what that deck does when geomeTRIC reports its criteria unmet at the step
   budget ([`pyscf.md` § 3](?doc=engines/pyscf.md)).
 - **Validation.** A stage is validated as a **resolved whole, never as a
@@ -704,7 +704,7 @@ decision 6).
 
 ---
 
-### 8.9 The wall, on the command line
+### 8.9 The time limit, on the command line
 
 SIESTA 5.4.2 reads `MaxWalltime` and `MaxWalltime.Slack` (both in seconds, a
 physical quantity with its unit) and checks the clock after every SCF
@@ -712,7 +712,7 @@ iteration and every geometry step (`siesta_init.F` reads them;
 `siesta_forces.F90` and `siesta_move.F` check): with less than the slack left
 it saves `.DM` and `.XV`, warns `GEOM_NOT_CONV` or `SCF_NOT_CONV`, and dies
 with `OUT_OF_TIME: Time is up.` — a `die`, nonzero, no `>> End of run`.
-**The deck never carries them**: the wall is the launch's, stated after the
+**The deck never carries them**: the time limit is the launch's, stated after the
 deck was written, so the run script passes both **on the command line** —
 `siesta -fdf MaxWalltime=<left>:s -fdf MaxWalltime.Slack=<slack>:s <deck>`,
 the binary's own `-fdf <label>=<value>[:<unit>]` override, in the words the
@@ -722,13 +722,13 @@ catalogue's `wall_slack` item gives the `siesta` program (`launch`,
 SIESTA subtracts itself
 ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6). A
 `tbtrans` launch gets none: the item names no words for it, and it checks no
-clock. The output reads `failed` with the wall as its cause, in SIESTA's own
+clock. The output reads `failed` with the time limit as its cause, in SIESTA's own
 line (`siesta_grammar.OUT_OF_TIME_MARKER`; the `SCF_NOT_CONV` warning it
 prints on the way out is not the cause); the wrapper says what a launch
 again does with the run — the next run continues warm from the files this
 one saved, a point of a run of points not done starting again as its run's
 rule says ([`execution/project-layout.md`](?doc=execution/project-layout.md)
-§ 1.6.1). Every line a person sees of the wall is
+§ 1.6.1). Every line a person sees of the time limit is
 [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6's
 table.
 
@@ -790,7 +790,7 @@ variant tested must render end-to-end without raising.
 **Tests:** the SIESTA rows of `tests/data/the_deck.toml` (`tests/test_the_deck.py`),
 `test_review_fixes.py` (the thin-vacuum warning), `test_siesta_stages.py` (the ladder and its strategy
 presets),
-`test_k_point_mesh.py` (§ 6.1's mesh on every rung, through `molbuilder describe`
+`test_k_point_mesh.py` (§ 6.1's mesh on every stage, through `molbuilder describe`
 and `prep`), and `test_molwatch_preview.py` (the sibling log).
 
 ---

@@ -31,7 +31,7 @@ can each stay focused on their own emitter.
 |---|---|
 | [`builders.md`](?doc=engines/builders.md) | **Structure synthesis** — sequence / SMILES / name → a 3-D `Structure`; the pluggable nucleic-acid backend registry and per-backend quirk repairs. (Upstream of the emitters.) |
 | [`siesta.md`](?doc=engines/siesta.md) | The **SIESTA `.fdf` emitter** — the block set + emission order, charge / spin / cell / k-grid emission, and the `Diag.Algorithm` / GPU-ELPA / MPS eigensolver *setting*. |
-| [`pyscf.md`](?doc=engines/pyscf.md) | The **PySCF `.py` emitter** — output-file set, one deck per rung (a ladder is N decks and N jobs, `stages.md § 1.1a`), and the engine-agnostic **molwatch-log format** (which SIESTA also writes). |
+| [`pyscf.md`](?doc=engines/pyscf.md) | The **PySCF `.py` emitter** — output-file set, one deck per stage (a ladder is N decks and N jobs, `stages.md § 1.1a`), and the engine-agnostic **molwatch-log format** (which SIESTA also writes). |
 | [`vibration.md`](?doc=engines/vibration.md) | The **vibration calculation** — the master for its kind: what it computes on PySCF and on SIESTA, the road from a description to the result file, its parameters, the result file's contract and the invariants the code is checked against; the science is [`science/normal-modes.md`](?doc=science/normal-modes.md)'s. |
 | [`vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md) | **Reading a vibration in Python** — what a finished vibration holds and which call answers what, with worked examples: the modes atom by atom, the infrared and the Raman, the thermochemistry and the orbitals, the charges, the optical calls, the relaxation and the force constants, and atom indices. |
 | [`transport.md`](?doc=engines/transport.md) | The **TranSIESTA / NEGF engine** — the transport COMPOSITE: one citation of a finished junction attempt → five derived stages (seed · electrode_L · electrode_R · device · transmission), and the consistency contract across them (§ 5's invariants, held by construction or by the kind's own checks). |
@@ -301,16 +301,16 @@ Both the SIESTA and PySCF emitters ship a **three-stage relaxation ladder**, and
   **[`tuning.md`](?doc=engines/tuning.md) § 2**, each in its own section, which both
   emitters and this contract defer to; § 4 there sets the two ladders side by side.
 - **Neither engine's ladder carries a non-convergence policy**, and running out
-  of steps means the same thing in both: the rung stops, and you decide. The
+  of steps means the same thing in both: the stage stops, and you decide. The
   next stage exists only because you looked at the result and prepared it — the
   same judgement the policy tried to encode, made where the evidence is.
   **`on_nonconvergence` survives as a PySCF field with a narrower meaning** —
-  what THIS rung does when geomeTRIC reports its criteria unmet at the step
+  what THIS stage does when geomeTRIC reports its criteria unmet at the step
   budget — stop, re-enter from the geometry reached, or take it —
   and its semantics live with the engine that has it,
   [`pyscf.md`](?doc=engines/pyscf.md) § 3.
 
-`pyscf.md` § 3 owns `on_nonconvergence`'s per-rung semantics. `siesta.md` § 8
+`pyscf.md` § 3 owns `on_nonconvergence`'s per-stage semantics. `siesta.md` § 8
 is where SIESTA's absence of one is recorded.
 
 ---

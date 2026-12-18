@@ -311,7 +311,7 @@ a reader**, and nothing else.
 | site | uses the rule? | |
 |---|---|---|
 | `siesta/input.py` | ✅ | the SIESTA deck's `ChemicalSpeciesLabel`, asked of the one entry — no wrapper: a second name for one answer is how a second rule appears |
-| `transport/transiesta.py::_emit_geometry` | ✅ | every transport rung, **override included** — it takes the config and hands `species_order` to the one entry |
+| `transport/transiesta.py::_emit_geometry` | ✅ | every transport stage, **override included** — it takes the config and hands `species_order` to the one entry |
 | `describe.pseudo_species`, `prep`'s pseudopotential copy | ✅ the default | they copy one file per species, an order nobody sees, so they ask the one entry without the override |
 | PySCF's emitters | — | they write atoms in the structure's own order and declare no species table. Nothing to order |
 | **`Structure.formula`** | ❌ **never** | it is an **identifier**, not chemistry: compared for equality, normalised into a run id (`run-identity.md` § 2.0a) and recorded in `task.json` as a witness. Its own docstring says so. Re-ordering it would change every run id, and the alphabetical order is what makes it a stable key |

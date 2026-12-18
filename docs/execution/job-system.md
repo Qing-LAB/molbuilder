@@ -58,7 +58,7 @@ numbered sections say how each part works.
 | **stage** | one step of the calculation's ladder — `coarse`, `relax`, `device` — named in the description |
 | **group** | the stages one number names in the job request: stages that take nothing from each other, prepared together and launched together as one job (*The task*) |
 | **run** | one launch of a stage. Every launch is a new run, numbered on from the last, each its own folder: `01_coarse/run-0`, `run-1`, … A run is one start of its run script; to continue it is to launch again ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1). The code names a run's folder its *attempt*, and `status` heads that column so |
-| **run of points** · **point** | a run whose work is several engine runs, each a **point** in a folder of its own below the run: a transport rung's frames × voltages, a SIESTA vibration's calls. One launch, one job walking its points, one state ([`runs-of-points.md`](?doc=execution/runs-of-points.md)) |
+| **run of points** · **point** | a run whose work is several engine runs, each a **point** in a folder of its own below the run: a transport stage's frames × voltages, a SIESTA vibration's calls. One launch, one job walking its points, one state ([`runs-of-points.md`](?doc=execution/runs-of-points.md)) |
 | **warm** / **cold** | what a run starts from. **Warm**: the restart files (density, geometry, optimiser history — [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) a run left. **Cold**: none of them; the engine starts from the deck alone |
 | **saved state** | a checkpoint of the whole calculation folder — an id, a note, the time ([`checkpointing.md`](?doc=execution/checkpointing.md)): `molbuilder checkpoint save / list / restore / tag` |
 
@@ -93,7 +93,7 @@ jobset prep bench <stage> · launch bench <stage> · summarize bench <stage>
 #### What a stage takes, and when
 
 **What a stage takes from the stages before it is files, copied in at its
-first launch** — an optimization ladder's restart files, a transport rung's
+first launch** — an optimization ladder's restart files, a transport stage's
 inputs, a displacement sweep's relaxation. No stage's deck depends on another
 stage's run, so **every stage is prepared any time**, and what it takes is
 copied when the run it comes from exists. **By default it takes the newest run
@@ -147,7 +147,7 @@ writer and the one door that reads the file:
 | a point, a run of points | *done*, *not run*, and the run's own state | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 | `continuation.points_state` |
 
 **What a run started from is a record, not a state**: the run it continues
-from, its `run.json`'s `continued_from`; a transport rung's inputs, each from
+from, its `run.json`'s `continued_from`; a transport stage's inputs, each from
 its run, `.gathered-from`; a point's start, its `.continued-from`; a point taken
 over, the index's `taken_from` — each written once (§ 5.4).
 
@@ -221,9 +221,9 @@ it ran*).
 records no longer give what it was prepared with.** Prep records, for each
 stage it prepares, the values it prepared it with — every setting the stage
 reads, as resolved for it (the template ⊕ the stage's overrides; a setting
-its kind does not carry or its rung does not read is no value of its deck,
+its kind does not carry or its stage does not read is no value of its deck,
 `template.reads`; a run setting is its run card's, `template.run_settings`),
-its points (a rung of points' frames and
+its points (a stage of points' frames and
 voltages) and its run card (the job request's values that reach it) — in
 `prepared-with.json` at the calculation's root, merged per stage as
 `job-set.json` is. `status`, Task setup and the Results ladder resolve the
@@ -243,7 +243,7 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
   prepared to continue from that the description no longer holds is no
   such difference: nothing continues from a stage removed, so the stage
   waits for its prep (*The states*).
-- **A rung's points are compared off its row too**: the ones prep wrote
+- **A stage's points are compared off its row too**: the ones prep wrote
   (its row's `point_folders`, the kind's prepared points) against the ones
   the description gives now, by their folders, said in words —
   *points: 0 V → 0 V, 0.2 V* (`prepared_with`, `PointsOf.described`).
@@ -251,7 +251,7 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
 - **Only what the person changed is a difference.** A deck a newer molbuilder
   words otherwise is none, nor an item a newer molbuilder added or retired, nor
   one a stage did not read when prepared or does not read now — a default a
-  release moves for another kind or another rung is no change of this
+  release moves for another kind or another stage is no change of this
   stage's — nor a point it words otherwise: points are compared by their
   folders. A run-card
   value stated or taken away is one: *run card mpi_np: not stated → 4*.
@@ -283,7 +283,7 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
   this launch runs it as it was prepared*, and so for one not compared
   (`_cli._changed_since_prepared`); and so is a stage whose runs one it sends
   gathers, changed since its own prep — taken as it ran, never refused
-  (a transport rung's upstream, [`engines/transport.md`](?doc=engines/transport.md)
+  (a transport stage's upstream, [`engines/transport.md`](?doc=engines/transport.md)
   § 6.1): *device, whose run transmission takes: changed since prepared:
   mesh_cutoff: 140 → 160*. To compute the change instead, prepare it again
   first — `status` and Task setup lead with that prep.
@@ -538,7 +538,7 @@ relaxation), none of its points done there and none of those left them — a
 job that ended before such a point wrote one, failed at its start or
 cancelled in the queue.
 Below it comes its way on, to change it first (`ready.way_back`): a run out
-of memory or wall goes on with its job request changed and its group prepared
+of memory or time limit goes on with its job request changed and its group prepared
 again; a change to what it computes is the three lines.
 
 **The next step is the first group not finished**, marked *next*, its lines
@@ -606,11 +606,11 @@ name no refusal.
 | **R-P2** | `task.json`, its template or `job-request.json` does not read, or a stage states no group; or a key prep uses is not stated, or not known in the version it was written by ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | its reader's words and the way on: the record put right, or saved again on Task setup | `task.of`, `job_request.of` |
 | **R-P3** | no group named and nobody to ask; or none to offer | the line that picks the groups offered (`ready.prep_offer`); none offered: `status` | `_cli._ask_which_groups`, `prep._prep_groups` |
 | **R-P4** | a group the job request does not hold | the groups it holds | `prep._prep_groups` |
-| **R-P5** | a launched member's deck, rendered now, is not the same calculation as its runs ran, or its points are not — a launched rung of points now run once among them, every point taken away ([`job-request.md`](?doc=execution/job-request.md) § 6), each difference named; or a stage put beside a launched group, or taken out of one | another stage with these values, or an extension for more voltages (*Changed since prepared*); the state saved before the group's first launch, its description going back with it; a stage put in: a group of its own; one taken out: put back | `prep._prep_groups` (`ready.launched_without`, `deck_record.same_calculation`) |
+| **R-P5** | a launched member's deck, rendered now, is not the same calculation as its runs ran, or its points are not — a launched stage of points now run once among them, every point taken away ([`job-request.md`](?doc=execution/job-request.md) § 6), each difference named; or a stage put beside a launched group, or taken out of one | another stage with these values, or an extension for more voltages (*Changed since prepared*); the state saved before the group's first launch, its description going back with it; a stage put in: a group of its own; one taken out: put back | `prep._prep_groups` (`ready.launched_without`, `deck_record.same_calculation`) |
 | **R-P6** | a job whose members changed has members in groups not picked | every group to pick, in one line | `group.formed_again` |
 | **R-P8** | the description fails its own checks — a stage sharing a group with one it builds on among them | the check's words: a new group; or, for an independent stage, its `restart` set to `clean` | `prep.checked` (`validation.task.preflight`) |
 | **R-P9** | no machine record answers, or it states no activation | the record named, or probed again | `prep.checked` (`machine.require_activation`) |
-| **R-P10** | a launch value not stated (ranks, cores; with a header, queue, wall, memory), or a queue the record does not list | the value to state; the record's queues, with their machines and the fit | `prep.plan_stage` (`placement`) |
+| **R-P10** | a launch value not stated (ranks, cores; with a header, queue, time limit, memory), or a queue the record does not list | the value to state; the record's queues, with their machines and the fit | `prep.plan_stage` (`placement`) |
 | **R-P12** | a deck's own checks refuse it; a data file it needs is missing | the check's words | `prep.plan_stage` (`prep_calculation`) |
 | **R-P13** | a job walking several members — a group, a benchmark's shelf — whose members do not ask the same of what they share | the same values for each, or groups of their own | a group, `prep.group_header` (`group.envelope`); a benchmark, `prep.prep_jobset` (`shelves.shelf_request`) |
 | **R-P14** | a Prep whose plan differs from the one previewed | preview again | `prep._prep_groups` |
@@ -634,8 +634,8 @@ name no refusal.
 | **R-L10** | a group no prep formed — by the plan's numbers (§ 3), whatever the job request numbers now | the job request's group of that number: its members' launch where each was prepared, by the number prep gave it, or its prep; else the groups prepared | `submit._the_group` |
 | **R-L11** | at a first launch, or a launch again with `--gather`: what it builds on is not usable (below) | that stage launched, or let finish; or the restore; for the junction, a prep of the calculation's groups | `ready.first_launch_takes` (`continuation`, `gather`); with `--gather`, `submit._gathered_now` |
 | **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6) | `continuation.cannot_be_named` |
-| **R-L13** | `--from` on a transport rung, or `--cold` at its first launch — but a rung of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
-| **R-L14** | `--gather` at a first launch, on a stage that is not a transport rung, on a rung that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
+| **R-L13** | `--from` on a transport stage, or `--cold` at its first launch — but a stage of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
+| **R-L14** | `--gather` at a first launch, on a stage that is not a transport stage, on a stage that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
 | **R-L17** | launched again warm, and its newest launched run left none of the files it takes — a run of points whose points would continue from their warm files (relaunch *continue*): no point done, and none of those left them | `--cold` | `submit._launch_again` (`materialize.continuation_files`); a run of points, `submit._points_walk` (`continuation.warm_takes_nothing`) |
 | **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
 | **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words; a run of points' index, `--cold` beside them (a cold launch reads none) | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`); a run of points' index, by `submit._points_walk` |
@@ -656,7 +656,7 @@ name no refusal.
 | **R-L40** | a benchmark whose trials — of the side `--only` names — are all launched, or `--only` a side the sweep has none of | `summarize bench` | `submit._all_launched`, `submit._plan_shelves` |
 | **R-L41** | `launch bench` on a calculation that takes no benchmark, with no stage named, on a stage with no benchmark prepared, a trial the sweep does not hold (a trial is named by its point, `G1N4C6`), or a kind that is not the set's | the benchmark's prep; the stages with one; the sweep's trials; the set's kind | `_cli._stage_bench_dir` (`prep_inputs.bench_refusal`), `_cli._load_bench_set`, `_cli._pick_trial`, `_cli._check_kind` |
 | **R-L43** | a benchmark's trials in more than one container, or not shelved as its prep shelved them | the state saved before the benchmark's prep | `submit._one_container`, `shelves.shelves_of` |
-| **R-L44** | a job sent to a queue, or asked of it, whose header states no wall and no `--time` restates one — prep writes one into every header, so this one was edited since | prepared again where nothing of it was launched, or the state saved before the edit; `--time` for this launch alone | `submit._sbatch_request` |
+| **R-L44** | a job sent to a queue, or asked of it, whose header states no time limit and no `--time` restates one — prep writes one into every header, so this one was edited since | prepared again where nothing of it was launched, or the state saved before the edit; `--time` for this launch alone | `submit._sbatch_request` |
 | **R-L45** | a sequence of groups that cannot go, or a group a sequence still going holds (below) | the group's prep; `molbuilder jobs stop` of the job that holds it; `prep task --group … --one-job`; the stage launched alone | `submit._plan_sequence`; a group launched alone, `submit._planned` (`ready.held_by_sequence`) |
 | **R-L46** | `--in-sequence` or `--in-job` typed otherwise than a sequence's walk types them (below) | the sequence's own launch; the groups left sent again | `_cli.submit_cmd`, `submit.Inside.of` (`sequence.read_record`), `submit._planned` |
 
@@ -674,7 +674,7 @@ What the longer rows hold:
   `--trial-timeout` under `ask`.
 - **R-L11, what it builds on is not usable**: the newest run of what it
   builds on has not finished, is not there, or holds none of the files the
-  stage takes; a transport rung's upstream is not prepared, a run of points
+  stage takes; a transport stage's upstream is not prepared, a run of points
   has points short of done, holds no point the stage's point takes its files
   from — a device run once, at 0 V, asked at a voltage added since, every way
   to compute it named (*Changed since prepared*) — or the run did not run the
@@ -683,7 +683,7 @@ What the longer rows hold:
   ([`engines/transport.md`](?doc=engines/transport.md) § 6.1), every
   difference named — a change to the description since is said beside the
   launch (*Changed since prepared*), never refused; the junction a transport
-  rung is composed from has no usable record (in R-P21's words).
+  stage is composed from has no usable record (in R-P21's words).
 - **R-L37, what `--from` cannot take**: no run of this calculation's stages;
   a run never launched, the pending run this launch fills among them; a run
   holding none of the files the stage takes (a stage whose override says
@@ -779,7 +779,7 @@ cold; `run-0` stays what it was.
    each run continued from, what you were asked and what you answered — in
    the calculation's `jobset-decisions.log`.
 6. **It starts the engine once per run.** A run whose SCF did not converge,
-   whose relaxation used its steps, or that stopped at its wall ends there; to
+   whose relaxation used its steps, or that stopped at its time limit ends there; to
    continue it is to launch the stage again, as 3 says
    ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1;
    [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5).
@@ -805,7 +805,7 @@ run's record stays true to what ran.
 
 - **A stage prepared and never launched is changed by preparing it again**,
   its group whole.
-- **How a launched stage runs** — its queue, wall, memory, ranks, its run
+- **How a launched stage runs** — its queue, time limit, memory, ranks, its run
   settings — **is changed the same way**: change its job request and prepare
   its group again. Each deck must stay the same calculation as its runs ran,
   and the next launch sends the new request
@@ -916,7 +916,7 @@ calculation **here, for there**
 and you need not know the cluster's layout to send to it.
 
 **4. Fail early, never guess.** A launch value stated nowhere — ranks, cores,
-and on a machine with a queue the queue, wall and memory — is refused at prep
+and on a machine with a queue the queue, time limit and memory — is refused at prep
 ([`architecture.md`](?doc=execution/architecture.md) § 5.2), never filled in;
 so no header is written incomplete. A malformed plan — an unknown `kind`,
 duplicate job names, a warm-file condition naming a trait the job never
@@ -964,7 +964,7 @@ that launch reads, never an order the plan keeps.
 | `kind` | `ladder` or `sweep`. **Both are sets of independent jobs**: the kind says how their folders are named — `<NN>_<stage>` against `<NN>_<stage>/bench/bench-<point>` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) — and whether a person takes them in order. Never that one waits for another |
 | `shared` | files every job needs that never change between jobs — the pseudopotentials — **copied** into each job's folder as real files ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5) |
 | `name` · `script` | a job's name keys its folder **and** its scheduler job name (`-J <label>/<job>`), so a queue listing reads as the layout does; `script` is its deck, inside that folder, named on its label (a transport lead's own) and its stage's token, `<label>_<NN>_<stage>.<ext>` — the folder's `NN` read back off the deck, never counted (`naming.job_dir_names`); a deck with no token is refused (R-L21) |
-| `resources` | the job's launch values — queue (`domain`), wall, memory, ranks (`mpi_np`), cores per rank (`cpus_per_task`), GPUs (`gres`), and the run's own riders — each `null` when **unstated**, which nothing fills in. The names are the scheduler's vocabulary ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.2) |
+| `resources` | the job's launch values — queue (`domain`), time limit, memory, ranks (`mpi_np`), cores per rank (`cpus_per_task`), GPUs (`gres`), and the run's own riders — each `null` when **unstated**, which nothing fills in. The names are the scheduler's vocabulary ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.2) |
 | `warm` · `traits` | what this job would take **from whatever run it is continued from** — never from a named job. Each `warm` entry is a file name; `requires_same` names a trait both runs must agree on for the file to mean anything, compared as opaque strings against `traits` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
 | `point` | a benchmark trial's coordinate, as data (`{}` for a stage): `summarize` reads it, never the folder name |
 | `finish` | the bundle a run of points' report steps run around the engine when the engine alone leaves no result — a SIESTA vibration's `mb_vibration.pyz` ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.1); `null` otherwise |
@@ -975,10 +975,10 @@ that launch reads, never an order the plan keeps.
 | `members` | the stages of the group it was prepared in, in ladder order; `null` for a group of one |
 | `phases` | a SIESTA vibration stage's phases, by name, in the order its run walks them; `null` otherwise |
 | `carried` | the phases its run takes over from the stage it continues from, by name, as its prep resolved them — a SIESTA vibration's later stage the relaxation, a *Refine Raman* stage the force constants too ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12); `null` for a stage of no run in phases |
-| `point_folders` | **a transport rung's points**, by their folders (`f001/v0.2`), in the listing order — frames outer, each frame's voltages as its prep listed them: what launch opens and walks, and every reader of its runs' points reads — never the description's frames and voltages again ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); `null` for a rung that runs once and every other kind's stage |
+| `point_folders` | **a transport stage's points**, by their folders (`f001/v0.2`), in the listing order — frames outer, each frame's voltages as its prep listed them: what launch opens and walks, and every reader of its runs' points reads — never the description's frames and voltages again ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); `null` for a stage that runs once and every other kind's stage |
 | `program` | which program the job runs when not the engine's own — a transport ladder's transmission is `tbtrans`; `null` otherwise |
 | `beside_deck` | **the files that travel beside its deck**, by name, as its prep listed them (`runfiles.beside_the_deck`: the catalogue's travelling rows by the stage's names — the bundles, a charged SIESTA deck's post-run script, the run script, the header, a call's coordinates file — then its `finish`): what every launch copies into a run with the deck (`materialize.bring_files`), never worked out again |
-| `continues_from` | **the stage whose run its first launch continues from by default**, as its prep resolved the description: an independent stage's stage before it, unless it starts clean; a displacement sweep's later stage and a *Refine Raman* stage, its first (§ 5.4). What that launch, and every page that says what it will take, reads — never the description again (`continuation.source_stage`). `null` when it builds on no stage's run: the first stage, one set `restart: clean`, a linked stage that continues from none, a rung whose inputs its kind gathers, a benchmark's trial |
+| `continues_from` | **the stage whose run its first launch continues from by default**, as its prep resolved the description: an independent stage's stage before it, unless it starts clean; a displacement sweep's later stage and a *Refine Raman* stage, its first (§ 5.4). What that launch, and every page that says what it will take, reads — never the description again (`continuation.source_stage`). `null` when it builds on no stage's run: the first stage, one set `restart: clean`, a linked stage that continues from none, a stage whose inputs its kind gathers, a benchmark's trial |
 
 **It says WHAT, and from which stage by default — never FROM WHICH RUN**,
 and that is the whole design of `warm` and `continues_from`. Which run a job
@@ -1114,7 +1114,7 @@ engine seam (`jobset/engines.engine_seam`, SIESTA's `siesta/seam.py`; SIESTA's s
   Broyden stage, so carrying it blindly would corrupt the restart**. The
   comparison is made at the launch that takes the files, between this stage
   and **the run it continues from** — by default, or named with `--from`,
-  which may be a stage two rungs back or an earlier run of this same stage.
+  which may be a stage two stages back or an earlier run of this same stage.
   Which files each kind carries, and when, is
   [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a's.
 - **Resources are per stage** — each stage's run card states its own over the
@@ -1198,7 +1198,7 @@ described calculation saves the folder's state first. What the calculation
 
 1. **You state; molbuilder checks.** Every value a run is launched with — its
    ranks and threads; a GPU run's GPU count; and where a header is written its
-   queue, wall and memory — is stated by you, in the job request or on the
+   queue, time limit and memory — is stated by you, in the job request or on the
    prep's command line ([`architecture.md`](?doc=execution/architecture.md)
    § 5.2 lists them). A run that uses a GPU and states no count, or states a
    count and uses none, is refused (R-P17; [`gpu.md`](?doc=execution/gpu.md)
@@ -1309,7 +1309,7 @@ described calculation saves the folder's state first. What the calculation
   queue comes from, what is placed and what is recorded are
   [`scheduler.md`](?doc=execution/scheduler.md) § 5.1 and R6's; the placement
   is recorded on the job (`placement`, § 3), the fit nowhere.
-- **A benchmark** states its queue, wall and memory before its grid is
+- **A benchmark** states its queue, time limit and memory before its grid is
   enumerated; it measures on that one queue
   ([`generator.md`](?doc=execution/generator.md) § 4.3a).
 
@@ -1433,7 +1433,7 @@ instead ([`task-setup.md`](?doc=web/task-setup.md) § 11).
 | in the answer | what it is |
 |---|---|
 | `findings` | the description's preflight notes ([`engines/stages.md`](?doc=engines/stages.md) § 6.6); an error refuses instead |
-| `notes` | what the inputs said: a bench's grid — enumerated, left out, kept; a run's GPUs over its ranks; what a rendering says and does not refuse; what the kind says of the rung it prepares (`Rung.said`: a SIESTA vibration's count and sizes, a transport junction's inverted pair) |
+| `notes` | what the inputs said: a bench's grid — enumerated, left out, kept; a run's GPUs over its ranks; what a rendering says and does not refuse; what the kind says of the stage it prepares (`Rung.said`: a SIESTA vibration's count and sizes, a transport junction's inverted pair) |
 | `saved` | the folder's state saved before the writing (checkpoint 5), or the one it already stood at, and its note; none for a prep with nothing to write |
 | `unchanged` | a stage of a group prepared, never launched, and already as this prep plans it: the sentence both doors say |
 | `differs` | a stage prepared again: each file, its row and its group's header that differ from what this prep writes now; empty for a first prep |
@@ -1444,7 +1444,7 @@ instead ([`task-setup.md`](?doc=web/task-setup.md) § 11).
 | `attempt` | the first run it opened and what it brought in — the stage's own files |
 | `takes` | what the stage's first launch will take, and from which stage (§ 5.4) |
 | `copied` | a transport calculation reusing a finished one: its manifest — each group copied in or prepared here, and why ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
-| `points` | a run of points' point folders: a transport rung's frames × voltages, a SIESTA vibration's calls |
+| `points` | a run of points' point folders: a transport stage's frames × voltages, a SIESTA vibration's calls |
 | `need` | the stage's memory need at the ranks it is prepared with, or that nothing has measured it ([`job-request.md`](?doc=execution/job-request.md) § 3.1a) — a hint that refuses nothing |
 | `placement` | the queue it was placed on, and where each value came from |
 | `fit` | the fit of what it sends on that queue's machines; none for a benchmark or a member of a group of several, whose shelves and group say theirs |
@@ -1530,7 +1530,7 @@ molbuilder describe --structure BDT-Au/structure/bdt.xyz \
   kind's tab takes too; the command line collects the flags, refuses the ones
   the kind says do not apply, and prints what it answers.
 - **The job request it writes holds each stage's group and nothing else.** The
-  queue, wall, memory and each run's card are stated on Task setup's cards or
+  queue, time limit, memory and each run's card are stated on Task setup's cards or
   in the file; a launch value stated nowhere is refused at prep
   ([`architecture.md`](?doc=execution/architecture.md) § 5.2).
 
@@ -1822,13 +1822,13 @@ results are kept on disk one way, whichever mode sends the job.
 task`, a group at a time, or several named at one launch as one job — and
 nothing starts a stage but you. What differs is **what a stage starts from**.
 Which ladder a kind has is read off its record in the kind table: a kind whose
-rungs are named by role is linked, one without roles independent
+stages are named by role is linked, one without roles independent
 ([`architecture.md`](?doc=execution/architecture.md) § 3.3).
 
 **What a stage takes is files, taken at its first launch** — the files the run
 reads when it starts: an optimization ladder's restart files (SIESTA's `.XV`,
 `.DM`, the optimiser's history; PySCF's `_optimized.xyz` and `.chk`), a
-transport rung's inputs (the seed's `.DM`, the leads' `.TSHS`, the device's
+transport stage's inputs (the seed's `.DM`, the leads' `.TSHS`, the device's
 `.TS.HSX`); a stage of points that continues from another stage takes calls over
 whole instead — a displacement sweep's later stage the first stage's `relax` call, a *Refine Raman* stage its `fc` call too, which plans the stage's own optical calls again ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2). **No stage's deck
 depends on another stage's run**, so every stage is prepared any time and what
@@ -1894,15 +1894,15 @@ its output says the engine stopped
   door's words, naming what to do (R-L11). One that finished without
   converging is taken, and the launch says what it converged, in the status
   column's words (*geometry NO*).
-- **A transport rung's gather keeps a second check**: the upstream run ran the
-  same engine input as the deck prep wrote for that rung, comments and
+- **A transport stage's gather keeps a second check**: the upstream run ran the
+  same engine input as the deck prep wrote for that stage, comments and
   molbuilder's records aside
   ([`engines/transport.md`](?doc=engines/transport.md) § 6.1); it waits,
   naming the way, when it did not. The description changed since is said
   beside the launch (*Changed since prepared*), never a second deck rendered.
 - **A transport calculation that reuses a finished one** takes more, and
   earlier: its prep copies in each group the finished calculation computed as
-  this one would now, as launched runs of this calculation, and a rung of
+  this one would now, as launched runs of this calculation, and a stage of
   points prepared here takes over, at its first launch, the finished points it
   would compute the same. One result is reused only when it finished in that
   calculation's newest run *(the user, 2026-10-25: "One rule: reuse
@@ -1923,7 +1923,7 @@ its output says the engine stopped
 
 **What a stage builds on is decided once — at the launch that takes it — and
 recorded where it lands.** A run it continues from is one `Continuation`: the
-run, and what it was, recorded in the ledger (`continues`). A transport rung's
+run, and what it was, recorded in the ledger (`continues`). A transport stage's
 inputs are its kind's gather — each file and the run it came from — recorded
 in the ledger (`gathers`). A first launch that takes nothing is recorded so
 (`starts-cold`, and whether `--cold` asked it). Nothing picks the source again
@@ -1949,7 +1949,7 @@ the one record.
 flowchart LR
     subgraph D["who decides what a run takes — the doors and the planners"]
         C["continuation — the run a stage continues from:<br/>a first launch, a launch again, --from"]
-        G["gather — a transport rung's inputs:<br/>a first launch, --gather"]
+        G["gather — a transport stage's inputs:<br/>a first launch, --gather"]
         K["a launch again — the inputs its last run<br/>was given, carried on"]
         P["the points' walk — a point's start,<br/>a point continued, the run continuing"]
     end
@@ -2000,9 +2000,9 @@ they are.
   every hand-over is, and recorded (`continues`).
 - **`--cold`**: it takes nothing from a run of its own; the next run is opened
   with none of them.
-- **A transport rung keeps the inputs its first launch gathered** (the leads'
+- **A transport stage keeps the inputs its first launch gathered** (the leads'
   Hamiltonians, the seed's density), copied with their record — unless you ask
-  for them anew with `--gather` (the newest run of each rung upstream, under
+  for them anew with `--gather` (the newest run of each stage upstream, under
   the same gates). Warm, a file it carries from its own run stands: a device
   continues from its own density, not the seed's.
 - **A run of points** takes over, warm, every point done in its latest run —
@@ -2065,7 +2065,7 @@ the second launched — is [`worked-example.md`](?doc=execution/worked-example.m
 | **continues from** — *continued from* once the run is open | a stage's run and the one run it builds on: the stage before it's, the first stage's (a later stage of a displacement sweep or a *Refine Raman* stage), a run named by `--from`, or its own latest run (a launch again); and a point continued from its own last run's point (relaunch *continue*) | *One hand-over* above: `run.json`'s `continued_from`; a point continued, its `.continued-from` |
 | **takes over** · **taken over** | a call or a point copied whole from another run — of this calculation, or of a finished one a transport calculation reuses — and not run again | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2; the run's index, `taken_from` (§ 2.3 there), a reused point's too ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
 | **started from** | inside a run, the point a point took its files from — its start; said of a point alone | `runs-of-points.md` § 1.2, *start*: the point's own `.continued-from` |
-| **`--cold`** | a launch that takes nothing it would continue from — no run's files, no run's calls; a transport rung launched again keeps what it gathered | *A stage launched again* and *An explicit choice* above |
+| **`--cold`** | a launch that takes nothing it would continue from — no run's files, no run's calls; a transport stage launched again keeps what it gathered | *A stage launched again* and *An explicit choice* above |
 
 No surface prints *copied* of a call or a point: *copied* is said of files (`H2.XV`, `H2.DM`) and of a whole run prep
 copies in from a finished calculation it reuses (*copied in from*, `engines/transport.md` § 2a.16). A transport
@@ -2076,15 +2076,15 @@ nothing taken over. No other word says any of these.
 
 | what is said | its words | composed by |
 |---|---|---|
-| what a stage will continue from while it reads no run — prep's preview and its answer, `status` of a stage not prepared, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over the relaxation`; a stage that takes nothing, `at launch: continues from no run -- the calculation's structure` (`runrecord.no_run_said`); a transport rung, ``at launch: takes T.DM from `seed`'s newest run, which must have finished`` | `jobset/ready.at_launch`; a prepared stage that takes nothing, `ready._takes_lines` |
+| what a stage will continue from while it reads no run — prep's preview and its answer, `status` of a stage not prepared, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over the relaxation`; a stage that takes nothing, `at launch: continues from no run -- the calculation's structure` (`runrecord.no_run_said`); a transport stage, ``at launch: takes T.DM from `seed`'s newest run, which must have finished`` | `jobset/ready.at_launch`; a prepared stage that takes nothing, `ready._takes_lines` |
 | a launched run, on its row (`status <stage>`, the Results ladder) | `continued from 01_coarse/run-0` — its launch record's run | the ladder's run rows `jobset/runstatus._continued_said`, `status <stage>`'s row `runstatus.render_stage_status`; the word `runrecord.CONTINUED_FROM` |
 | what a prepared stage would continue from (`status`, Task setup's *Continue from*), and what a launched run continued from | `continues from 01_coarse/run-0 (the first stage; concluded …; geometry NO)` — the run named, how it ended and what it converged, a run that finished without converging said so (*An explicit choice* above); the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*); a run of points launched again, what its walk takes, `would take over every call done in 02_freq/run-0 (its own latest run; …)` (`runrecord.took_over_said`, the kind's unit), each call not done there that its walk continues from the warm files it left (`continuation.warm_left`) after it, `; the relaxation, not done, would continue from it` (`continuation.resumed_in`, `commands.resumed_from_it`) | `jobset/continuation.Continuation.line` (*would* before the launch) |
 | the files it takes | `: would copy H2.XV, H2.DM` before the launch, `: copied …` once sent | `Continuation.line` |
-| the calls or points it takes over | `: would take over the relaxation, the force constants` before the launch, `: took over …` once sent, each with its run — the size line prep prints beside the wall names the phase, ``would take over relax from `freq` `` | `runrecord.took_over_said` — read by `ready.at_launch`, `Continuation.line`, the walk and a reuse (`transport/reuse.Takes`) |
-| a run that continues from no run | `continues from no run -- the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`, a launch again whose kind does not resume); `no run -- what it gathered` (a transport rung) | `runrecord.no_run_said` — on the records' floor, so the Run panel's reader asks it too; read by `status <stage>` and the Run panel |
+| the calls or points it takes over | `: would take over the relaxation, the force constants` before the launch, `: took over …` once sent, each with its run — the size line prep prints beside the time limit names the phase, ``would take over relax from `freq` `` | `runrecord.took_over_said` — read by `ready.at_launch`, `Continuation.line`, the walk and a reuse (`transport/reuse.Takes`) |
+| a run that continues from no run | `continues from no run -- the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`, a launch again whose kind does not resume); `no run -- what it gathered` (a transport stage) | `runrecord.no_run_said` — on the records' floor, so the Run panel's reader asks it too; read by `status <stage>` and the Run panel |
 | a point taken over | `taken over from 01_freq/run-0/relax` — the point, from its index entry's `taken_from` (`runpoints.taken_from`), a reused point's too; never *started from* | `runrecord.point_source` — read by `status <stage>`'s point rows, the Results ladder, the Run panel and the transport record (`came_from`) |
 | a point's start, or a point continued from its own last run | `started from 01_freq/run-1/fc` — a point of the same run; `continued from 01_freq/run-0/relax` — its own last run's point (relaunch *continue*); both from its `.continued-from` | `runrecord.point_source` |
-| a point with no start of its own | `from what it gathered` (a transport rung's point), `from what prep wrote` | `runrecord.own_start_said` — read by `status <stage>`'s point rows and the transport record's chain (`continuation.point_rows`' `came_from`) |
+| a point with no start of its own | `from what it gathered` (a transport stage's point), `from what prep wrote` | `runrecord.own_start_said` — read by `status <stage>`'s point rows and the transport record's chain (`continuation.point_rows`' `came_from`) |
 | a run copied in | `copied in from P/transport/O/01_seed/run-0` — the finished calculation's run, tree-relative; said of the run, and of its stage, never of its points | `runrecord.copied_in_said` — read by `status`, the Results ladder, the transport record and Task setup |
 | what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*); each call not done there that its walk continues from the warm files it left after it, `…latest run, the relaxation, not done, continuing from it, or --cold …` (`continuation.resumed_in`); a kind that does not resume, `it starts over`; where warm would take nothing from its latest run and that run has ended (R-L17), `its latest run left nothing a warm launch takes, so --cold starts it over` (`continuation.warm_takes_nothing`) — a run still going is said in its kind's words | `jobset/commands.relaunch_words`, in the kind's unit (`kind_table.run_of_points`), its facts asked once by `continuation.relaunch_said`, which prep, `status` and Task setup's *Continues from* (`continuation.continues_said`) ask |
 | a gathered input | `T.DM from 01_seed/run-0` — one spelling | `runrecord.gathered_said` — read by `status`, `status <stage>`, `launch`, the Run panel and the transport record |
@@ -2132,7 +2132,7 @@ anything is sent, and the send decides nothing** — `submit.plan_launch`, then
 | # | step | what happens |
 |:--:|---|---|
 | 1 | **the plan** — nothing is written | the machine, the work, its submissions and each member, planned (below); the exact lines and scripts to send. Every refusal is a row of the refusal table |
-| 2 | **show** | the exact command of every submission and every value of the header it sends, a wall `--time` restates marked as this launch's (`Submission.request`); what each member takes, and from which run — [`submission.md`](?doc=execution/submission.md) S4 |
+| 2 | **show** | the exact command of every submission and every value of the header it sends, a time limit `--time` restates marked as this launch's (`Submission.request`); what each member takes, and from which run — [`submission.md`](?doc=execution/submission.md) S4 |
 | 3 | **ask** | one question for the whole plan, a run here asked as a submission is *(user, 2026-10-05)*. `--yes` answers it in advance; with nobody to ask nothing goes and the launch is refused (R-L23). `--dry-run` stops here and writes nothing, the ledger included. `--mode ask` puts the plan's lines to the scheduler instead and writes down what it asked — what it asks and how its answer reads are [`submission.md`](?doc=execution/submission.md) S4's |
 | 4 | **send** — nothing is decided | the folder checked against the plan (below); **a group's first launch saves the folder's state** ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9); the plan's writes carried out — a write that fails stops the launch with nothing sent, said as prep says it (§ 5.0, checkpoint 6), the state saved here named where there is one; each submission sent through one function |
 | 5 | **the record** | the ledger: every refusal; the questions and their answers; the save before a group's first launch (`saved`); what each member took (`continues`, `gathers`, `starts-cold`; a run of points', `walks`, every point it takes over and from which run); each submission sent and its job id, a run here with its pid, and the job's address (`job`, § 6.0a) |
@@ -2312,11 +2312,11 @@ launch exits 0 when every member finished, 1 when any failed or its ending
 could not be read**, so a script that trusts the exit status is told what
 happened. Left in the background, the launch exits 0 having said *started*.
 
-**A run here is told its wall**, as a sent job is told its header's: the wall
+**A run here is told its time limit**, as a sent job is told its header's: the time limit
 its job states, `MB_WALL_S` in seconds — how the run uses it is
 [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6's. One stating
 none runs until it is done. Inside a sequence's queue job, a group's runs are
-told the job's wall instead (*A sequence of groups*).
+told the job's time limit instead (*A sequence of groups*).
 
 #### A benchmark's walk
 
@@ -2360,7 +2360,7 @@ groups before it have just finished, under every gate of a first launch.
 **Nothing below the group changes**: a group's walk, a run of points' walk,
 each member's run script, what each run takes and the ledger are the ones a
 group sent alone has; only what each run records of the job it rode, and the
-wall it is told inside a queue job, are the sequence's. **Every group, the
+time limit it is told inside a queue job, are the sequence's. **Every group, the
 first included, is launched inside the job** by its own `jobset launch
 --in-sequence` (*The walk*), so **each group's first launch saves the folder's
 state there, on the job's node**, as a group sent alone saves at its first
@@ -2380,7 +2380,7 @@ own requests together (`group.sequence_request`):
 
 - **one queue**, every group's;
 - the **largest** ranks, cores per rank, GPUs and memory any group asks for;
-- the **walls summed**;
+- the **time limits summed**;
 - the node whole when any group asks it;
 - the GPUs alike — one count, one binding — since a group using GPUs runs its
   ranks over every GPU the job holds.
@@ -2405,7 +2405,7 @@ sequence still going holds, naming `molbuilder jobs stop`; under `submit` or
 `launch task` offers no group a sequence still going holds. The plan shown is
 the first group's, made as its own launch makes it now; each group after it is
 shown by its stages, *launched in this job when group K has finished, taking
-what it builds on then*. `--time` restates the job's wall; `--dry-run` shows
+what it builds on then*. `--time` restates the job's time limit; `--dry-run` shows
 and writes nothing; `--mode ask` asks the scheduler about the sequence's line.
 The send writes the sequence's walk, `launch/<seq>.run.sh`, and its launch
 record, `launch/<seq>.launch.json` — both before the job goes, since the job
@@ -2448,8 +2448,8 @@ _mb_py="${CONDA_PREFIX:+$CONDA_PREFIX/bin/python3}"
 - A step that exits nonzero stops the walk; its log, `launch/<seq>.log`, holds
   every group's launch as it printed it, and each group's own walk keeps its
   own log.
-- **The wall each run is told**: sent to a queue, the job's — the sequence's
-  wall, every group's summed — counted from the job's start, so a later group
+- **The time limit each run is told**: sent to a queue, the job's — the sequence's
+  time limit, every group's summed — counted from the job's start, so a later group
   counts what the groups before it left; run here, each run its own card's.
 
 **A group's launch inside it** (`--in-sequence <seq> --in-job <id>`, which the
@@ -2457,7 +2457,7 @@ walk alone types: refused with any mode but `direct --foreground`, R-L46) is
 planned, shown, sent and recorded as any launch, and asked nothing. **Each run
 it sends records the job it rides**, read off the sequence's launch record:
 launched in a queue job, `mode: submit`, that job's id, the line that sent it,
-where its scheduler writes the job's error file, and the queue, wall and memory
+where its scheduler writes the job's error file, and the queue, time limit and memory
 it was sent with; run here, `mode: direct` and the walk's line. So every reader
 of a run reads it as a run of that job, and a job cancelled or killed reads its
 runs failed, as any job's do. It writes **no address of its own**: it adds its
@@ -2468,7 +2468,7 @@ any launch waited on does — a run of points by its points alone.
 **The sequence's launch record**, `launch/<seq>.launch.json` (its format,
 [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): the groups, each
 with its number and stages in order; the mode; the line that sends the job; the
-queue, wall and memory it is sent with and the scheduler's kind and error-file
+queue, time limit and memory it is sent with and the scheduler's kind and error-file
 folder (both `null` run here); and, written by the one sender the moment the
 job goes, when it went and the scheduler's job id. What each run records of the
 job is read from here, never composed a second time.
@@ -2489,7 +2489,7 @@ the next step it prints say what the points say.
 --group last`, its header written by `prep task --group K … --one-job`, which
 reads a launched group as prepared. A sequence that ended before a group leaves
 that group as it was. Each launched group goes again as its own launch again
-would — from its own newest run, a transport rung with what its last run
+would — from its own newest run, a transport stage with what its last run
 gathered (`--gather`, one stage's, is not taken in a sequence) — while a
 group's first launch takes what it builds on from the runs the groups before it
 have just finished.
@@ -2498,7 +2498,7 @@ have just finished.
 
 **The placement is decided once, at prep, and recorded on the job** (§ 5.0,
 checkpoint 4; § 3, `placement`); **launch sends the header prep wrote**, places
-nothing again, and may restate one value only — a submitted job's wall,
+nothing again, and may restate one value only — a submitted job's time limit,
 `--time`. How a job is placed, its fit, what the launch records of the request
 and the send line are [`scheduler.md`](?doc=execution/scheduler.md) R9, § 5.1
 and § 6a's.
@@ -2702,7 +2702,7 @@ flowchart LR
   of the trials whose state is `finished` and that ran what they were asked
   to run (`bench.result.choose_winner`; the rule is
   [`generator.md`](?doc=execution/generator.md) § 4.3a's). It recommends
-  no memory and no wall: those are the person's to state. **The recorded choice
+  no memory and no time limit: those are the person's to state. **The recorded choice
   is a report, applied by nobody**: its `execution` block is yours to copy into
   `job-request.json`, and the next `prep task` reads what you wrote and nothing
   else. `summarize bench` ends with that step.
@@ -2765,7 +2765,7 @@ use)*.
 | fact | its owner |
 |---|---|
 | a run's states (queued, running, finished, failed), the order of evidence, what *finished* means | [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 |
-| the run script at run time — counts, wall, after a failure | [`running-a-job.md`](?doc=execution/running-a-job.md) § 3 |
+| the run script at run time — counts, time limit, after a failure | [`running-a-job.md`](?doc=execution/running-a-job.md) § 3 |
 | a point's and a run of points' states, *not run*, the walk | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, § 4 |
 | when molbuilder saves the folder's state, and the note | [`checkpointing.md`](?doc=execution/checkpointing.md) § 9 |
 | using the checkpoint, and branching | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5, § 7.1 |
@@ -2943,7 +2943,7 @@ each fact is § 3.2 there. The ones this chapter leans on: `jobset/prep.py`
 (the prep entries and the member planner), `jobset/submit.py` (the launch
 entry, the submission builders, the one sender), `jobset/ready.py` (the task's
 and each group's answer), `jobset/continuation.py` and the pair's gather
-part (what a run takes; a transport rung's, `transport/gather.py`),
+part (what a run takes; a transport stage's, `transport/gather.py`),
 `jobset/materialize.py` (the run opener and the hand-over),
 `jobset/runstatus.py` (`status` and the next step), `jobset/commands.py`
 (every printed line), `jobset/group.py` (a group, its

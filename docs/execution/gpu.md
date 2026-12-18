@@ -53,7 +53,7 @@ accurate/accommodating" — "and which part is none of your business".)*
 | **How many GPUs?** | the person — `gpu_count` on the run card, either engine, or `prep --gpus N` | asks `--gres=gpu:N`; no default, and no count without the GPU (G5); the counts a bench tries are § 3.1's |
 | **Which queue may take it?** | the person — the queue the job names; the target's scheduler decides | the job is placed there and its fit printed — the nodes carrying at least N GPUs that also hold its cores and memory; never refused for it ([`scheduler.md`](?doc=execution/scheduler.md) R2a, R6) |
 | **Where is GPU work submitted?** | the job — the queue it names | that queue, as for any job; nothing on the record sends GPU work elsewhere |
-| **Which rungs take the calculation's GPU?** | the catalogue — the rungs whose role reads `use_gpu` | a calculation-wide `use_gpu` and `gpu_count` reach only those rungs — never a transport ladder's transmission, whose `tbtrans` has no GPU path ([`job-request.md`](?doc=execution/job-request.md) § 3.2) |
+| **Which stages take the calculation's GPU?** | the catalogue — the stages whose role reads `use_gpu` | a calculation-wide `use_gpu` and `gpu_count` reach only those stages — never a transport ladder's transmission, whose `tbtrans` has no GPU path ([`job-request.md`](?doc=execution/job-request.md) § 3.2) |
 | **Are the job's cores bound to its GPUs?** | molbuilder: yes — the person may turn it off, `"gpu_binding": false` in `allocation` | sends `--gres-flags=enforce-binding` with every GPU ask, unless turned off (G9) |
 | **How do the ranks share the GPUs?** | the run script, at run time | spreads the ranks over the GPUs the job was given, starts MPS when ranks outnumber GPUs and says so ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.3); a rank away from its GPU is warned of (G10) |
 | **Can the deck run on a GPU there?** | the target's record — which environments exist | SIESTA: said at prep when the record's environments do not include the GPU build, the job prepared; PySCF: checked at run start (G6, G8) |
@@ -105,7 +105,7 @@ language, [`scheduler.md`](?doc=execution/scheduler.md) § 6a).
 |---|---|---|---|
 | **`use_gpu`** | **the person** | catalogue · `staging` · `read_by=[wrapper]` | run the solve on a GPU or not |
 | `diag_algorithm` | **the person** | catalogue · `staging` · SIESTA only | the eigensolver — **and nothing else** |
-| `gpu_count` | **the person** | catalogue (machine-answered) · `staging` · both engines; stated on the run card (`execution`) or `--gpus` | how many GPUs a run or a trial **asks** for — no default (G5); read by the rungs that read `use_gpu` |
+| `gpu_count` | **the person** | catalogue (machine-answered) · `staging` · both engines; stated on the run card (`execution`) or `--gpus` | how many GPUs a run or a trial **asks** for — no default (G5); read by the stages that read `use_gpu` |
 | `gres` | **derived at prep** | `Resources` | the GPU ask, `gpu:<n>` — a count, which the header's GPU directive takes in the target's kind's words ([`scheduler.md`](?doc=execution/scheduler.md) § 6a) |
 | `gpu_binding` | **the person**, to turn it off | `job-request.json` · `allocation` → `Resources` | whether the ask carries `--gres-flags=enforce-binding` (G9) |
 | `Diag.ELPA.GPU` | *(rendered)* | the SIESTA deck | the keyword `use_gpu` becomes |
@@ -363,7 +363,7 @@ card's box writes `allocation.gpu_binding` — is one browser test,
 | a CPU deck writes `.false.` explicitly | **G6.** Absence crashes a CPU run |
 | a SIESTA run asked on the GPU runs SIESTA's GPU build — the build's ELPA GPU key, read from the run's record (`test_siesta_on_the_gpu_e2e.py`) | **§ 1.1, G6.** A run on the packaged CPU build finishes all the same |
 | its dry run, given one GPU, says MPS off for one rank, on for two — the decision, not the permission (the same file; skipped where `nvidia-cuda-mps-control` is not on PATH) | **§ 1.1**, MPS said as decided |
-| a calculation-wide GPU reaches the SCF rungs and not the transmission (`test_where_an_item_binds.py`) | **§ 1.1**, which rungs take the calculation's GPU |
+| a calculation-wide GPU reaches the SCF stages and not the transmission (`test_where_an_item_binds.py`) | **§ 1.1**, which stages take the calculation's GPU |
 
 That every name in § 1's table resolves to exactly one answerer is this
 document's own integrity, held by review: a new GPU name arrives with its row or

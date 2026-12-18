@@ -444,7 +444,7 @@ bash scripts/install-env.sh examples      # molbuilder examples, through the shi
 
 **What it deliberately does not seed**: `scheduler`, refused in
 `molbuilder.json` ([`configuration.md`](?doc=configuration.md) § 4). The queues and node topology are *facts about a machine*, which `jobset
-probe` measures into `environment.json`; a job states its own queue, wall and
+probe` measures into `environment.json`; a job states its own queue, time limit and
 memory ([`architecture.md`](?doc=execution/architecture.md) § 5.2).
 
 **Sign-in, TLS, the admin list** are sections of the same `molbuilder.json`.

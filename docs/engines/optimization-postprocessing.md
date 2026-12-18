@@ -108,7 +108,7 @@ force, and a run still going moves on, so read it with `run_state`.
 point the last row of its TranSIESTA loop, which is not the `E_KS` the output prints
 after it. On PySCF it is the SCF's total energy, in eV here. SIESTA's output prints
 `E_KS` to 0.0001 eV, and its `.MD.nc` history holds the steps between in full, so on
-SIESTA `final_energy_ev` is good to 0.0001 eV: two rungs can read the same.
+SIESTA `final_energy_ev` is good to 0.0001 eV: two stages can read the same.
 
 **Where the coordinates stand.** They are the ones the engine ran. Prep moves the
 structure it was handed as one, to place it in the box, and writes the moved
@@ -117,10 +117,10 @@ move.
 
 ```python
 steps.applied_offset_ang                  # what prep moved the structure it was handed by
-steps.positions_ang[0] - steps.applied_offset_ang   # that structure, where a first rung starts
+steps.positions_ang[0] - steps.applied_offset_ang   # that structure, where a first stage starts
 ```
 
-A later rung and a SIESTA vibration's force constants start from where the step
+A later stage and a SIESTA vibration's force constants start from where the step
 before them ended, so there the first row less the offset is that place, in your
 structure's frame.
 
@@ -203,7 +203,7 @@ any other.
 them, for a notebook, a spreadsheet or another machine, and writes outside the
 calculation — in groups: `/runs` each run's record, `/steps` every step,
 `/steps/scf` each step's SCF rows. A run that gives no step stands on the `run`
-axis at its fill, `said` saying why, so a rung that died is never read as one that
+axis at its fill, `said` saying why, so a stage that died is never read as one that
 was not asked.
 
 ```
@@ -247,7 +247,7 @@ them as the file stores them, `1`, `0` and `-1`
 ([`model/datafiles.md`](?doc=model/datafiles.md) § 3a); xarray as `1.0`, `0.0` and
 NaN; a table as `1`, `0` and an empty cell. **Test `== 1`**, which means yes on
 every road: `bool(-1)` and `bool(NaN)` are true, so `bool(...)` or `.all()` reads a
-rung that died as passed.
+stage that died as passed.
 
 Every variable and attribute it holds — its axes, kind, units and what it is: [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5.
 

@@ -145,7 +145,7 @@ guess.
 > **`units` sits beside it and imports only it**, and holds the other half:
 > the *dialects* — which words an energy, a length or a temperature may be
 > written in, and the one door that turns one into a number. Same argument
-> `scheduler/quantities.py` makes for a wall time and a memory size, and it
+> `scheduler/quantities.py` makes for a time limit and a memory size, and it
 > is a codec on a basic unit for the same reason. It holds molbuilder's own
 > **units table** too — each unit molbuilder writes, its spelling at the end
 > of a quantity's name and on a page (`UNITS`, `UNIT_IN_NAME`,
@@ -277,7 +277,7 @@ found by question.
 | `frame_average` | L2 | a multi-frame transport calculation's frames combined after it ran — the weighted average at each voltage, its summary lines, the frame set the record cites, the data file's frame part, a page's answer, and a data file's frames averaged at weights given — by the frames' one row, `weight`, and what a frame set is, two frames or more (`frameset`) | `average_block`, `summary_lines`, `citation_block`, `answer`, `averaged_at`, `ASSUMPTIONS` | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12 |
 | `postprocess` | L2 | the one import of a person's script or notebook: hands on the doors that own each question — the parse registry, the run door, the data files' readers, the export, the vibration's views, the motion toolkit, the generic tools, the projects tree — adding no rule of its own | its `__all__` (listed for a person in [`engines/reading-results.md`](?doc=engines/reading-results.md), with whose each is in `help(molbuilder.postprocess)`) | [`model/parse.md`](?doc=model/parse.md) § 3 |
 | `spectra/` | L2 | the vibration kind's own modules — its result, and how it is read, written, derived and exported, each module and what it owns listed once, in [`engines/vibration.md`](?doc=engines/vibration.md) § 8.1's file map. The package re-exports nothing: each caller imports the module that owns what it asks; what travels beside a job is `runwrap.BUNDLES`' | `molbuilder describe --calculation vibration`, then `molbuilder jobset …`; `molbuilder jobset export`; a script's doors in `postprocess` (`vibration`, `infrared_view`, `raman_view`, `raman_stages`, `next_optical_call`, `read_raman_order`, `activity_classes`, `read_spectra_data`, `read_optical_data`, `read_raman_data`, `export`); `/api/spectra/load` | [`engines/vibration.md`](?doc=engines/vibration.md) § 8.1 (the file map), [`web/spectra.md`](?doc=web/spectra.md) |
-| `transport/` | L2 | TranSIESTA multi-run workflow — the composite: one citation → five rungs; a calculation that reuses a finished one (`reuse.py`, its describe), a point's energies and their one join (`energies.py`), a window fitted to a finished grid (`window.py`) | `molbuilder jobset …` (`--calculation transport`; there is no calculation-kind verb); `molbuilder describe --reuses` | [`engines/transport.md`](?doc=engines/transport.md) |
+| `transport/` | L2 | TranSIESTA multi-run workflow — the composite: one citation → five stages; a calculation that reuses a finished one (`reuse.py`, its describe), a point's energies and their one join (`energies.py`), a window fitted to a finished grid (`window.py`) | `molbuilder jobset …` (`--calculation transport`; there is no calculation-kind verb); `molbuilder describe --reuses` | [`engines/transport.md`](?doc=engines/transport.md) |
 
 ### Core types (L1) & surfaces (L3)
 

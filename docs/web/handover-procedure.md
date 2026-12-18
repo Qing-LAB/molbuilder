@@ -253,10 +253,10 @@ drift.
 
 **Transport does not use this procedure** *(resolved 2026-08-29)*.  A hand-over exists because Task setup
 owns questions the sending tab leaves open (stages, what varies).
-The composite leaves NONE open: its rungs are fixed by the kind (its part in the kind table, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3: all five, the seed among them), the
+The composite leaves NONE open: its stages are fixed by the kind (its part in the kind table, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3: all five, the seed among them), the
 electronic contract — its spin included — is
 defaulted into the template from the cited run at `molbuilder describe`, where the shared
-panel edits it for every rung, and the knobs ride the stages' override bags.
+panel edits it for every stage, and the knobs ride the stages' override bags.
 So the Transport tab describes DIRECTLY — `POST /api/transport/describe`
 writes the complete description, the template, `task.json` and `job-request.json`, through the
 server in one act (`describe.write_description`, as `molbuilder describe`), into a
@@ -264,7 +264,7 @@ folder that holds none — and **nothing is
 awaiting** ([`archive/2026-09-01-transport-design.md`](?doc=archive/2026-09-01-transport-design.md)
 P7b).  There is no transport hand-over schema: with no open questions there is no hand-over payload to
 carry.  **Once written, Task setup is its editor, as every kind's** *(user,
-2026-10-11)*: each rung's own values in its Stages card — the rungs
+2026-10-11)*: each stage's own values in its Stages card — the stages
 fixed, every one, `web/task-setup.md` § 5.3 —
 and the run's settings; what came over is what
 the calculation is: its citation names it — a different junction is a new

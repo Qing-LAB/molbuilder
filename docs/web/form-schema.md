@@ -55,8 +55,8 @@ list is an edit of the one file both engines share.
 | `default` | the item's default **for this kind** — the one default, `template.default_of` — or, on a surface drawn from a calculation's template, the value it holds for an item nobody chose (the row below) — a HINT beside a field with no value, never a value |
 | `default_words` | where that default comes from, in the words a blank field's caption leads it with — *recommended for a vibration*, *SIESTA's own default*, *default* (`template.default_words`); empty where the item has no default |
 | `value` · `source` | **the calculation's template**, when the surface is drawn from one (`catalogue_to_form_schema(template=)`): the item's value and where it came from (`engines/template.md` § 6.6 obligation 2). A value nobody chose (`default`) is not carried — that field is blank, its `default` the value the template holds, which is what runs. With no template, no field has a value. The words a source is said in ride once, as the schema's `source_words` (`template.SOURCE_WORDS`: *from the junction you cited* · *you set this* · *not chosen* · *not recorded*), and every surface says them from there |
-| `locked` | derived from the kind: an item the RUNG fixes (`role`, `engines/template.md` § 6.4), echoed read-only — `{value, why}`, the rung's answer (`template.role_answers`; on a form for the whole calculation, the answers every rung gives alike, `fixed_on_every_rung`) and the reason (`why_role`). Drawn disabled at its value with the reason beside it, never collected (§ 6.6 obligation 3: shown, never a control). The bias carries no value — each point of the description's list is its own (the item's `per_point_from`, `template.per_point_items`) *(2026-09-30, K7)* — and says so: `{value: null, why, per_point: true}`, and the page that holds the points shows them in the locked box (`showPoints`; the Transport tab's bias list, *0, 0.1, 0.2 V — one run per point*, kept current with it) *(2026-10-13)* |
-| `scope` | on the shared panel only, an item that is `shared` **and** names `stages`: which rungs its one value is for, in the template's words (`template.shared_scope_words` — *read by the device and transmission rungs only*; [`engines/template.md`](?doc=engines/template.md) § 5, TD11). Drawn as a hint line beside the field. An item every rung reads carries none — the panel's heading says it *(2026-10-11)* |
+| `locked` | derived from the kind: an item the STAGE fixes (`role`, `engines/template.md` § 6.4), echoed read-only — `{value, why}`, the stage's answer (`template.role_answers`; on a form for the whole calculation, the answers every stage gives alike, `fixed_on_every_rung`) and the reason (`why_role`). Drawn disabled at its value with the reason beside it, never collected (§ 6.6 obligation 3: shown, never a control). The bias carries no value — each point of the description's list is its own (the item's `per_point_from`, `template.per_point_items`) *(2026-09-30, K7)* — and says so: `{value: null, why, per_point: true}`, and the page that holds the points shows them in the locked box (`showPoints`; the Transport tab's bias list, *0, 0.1, 0.2 V — one run per point*, kept current with it) *(2026-10-13)* |
+| `scope` | on the shared panel only, an item that is `shared` **and** names `stages`: which stages its one value is for, in the template's words (`template.shared_scope_words` — *read by the device and transmission stages only*; [`engines/template.md`](?doc=engines/template.md) § 5, TD11). Drawn as a hint line beside the field. An item every stage reads carries none — the panel's heading says it *(2026-10-11)* |
 | `choices` | the item's `choices`, **narrowed to what the kind offers** on this engine (`offered`, `template.offered` — [`engines/template.md`](?doc=engines/template.md) § 6.3a, 2026-09-30): a vibration's relaxation shows three relaxers; the part both engines of a kind share offers what either offers (`template.offered_by_any`, § 1.3) |
 | `min` / `max` | `range` |
 | `engine_key` | the item's **`engine_key`** — the full spelling. `expands` is the fallback for a `deck` item whose several keywords are the honest answer, and `anchor` the last resort. *(An anchor is the bare leading keyword, so a badge drawn from it would read `gto.M` on several PySCF controls and say nothing for a key that is a molbuilder note.)* |
@@ -64,12 +64,12 @@ list is an edit of the one file both engines share.
 | `active_when` | the item's `active_when`, as declared (§ 1.3) |
 | `active_words` | what it waits on, in words — *It takes effect only while Compute Raman intensities is on.* (`template.active_words`, the settings gate's own words) — shown beside the field while it is greyed out (§ 1.3) |
 | `choice_labels` | the item's `choice_labels`: each choice's words, which the list shows — the value sent stays the choice — and a switch's *on* / *off* (`template.value_labels`), which Task setup's cells and a three-way select show |
-| `stages` | the rungs that read it ([`engines/template.md`](?doc=engines/template.md) § 6.4's `stages`; empty, every one) — what a rung's tab folds its cards by, and Task setup's stage table disables a cell by |
+| `stages` | the stages that read it ([`engines/template.md`](?doc=engines/template.md) § 6.4's `stages`; empty, every one) — what a stage's tab folds its cards by, and Task setup's stage table disables a cell by |
 | `id` | derived: the container's prefix + the name — the server's alone: a page reads it from the schema through the renderer's one map (`formSchema.fieldIds`), never derives it, nor works an engine back from it |
 | `kind` (which control) | `_shared.control_for` (§ 4) — a fixed set of choices→select whatever its type, an optional `bool`→a three-way select, `bool`→checkbox, `int3`/`float3`→a triple, … |
 | `step` | derived from `type`: `int` steps by 1, `float` by any |
 | `labels` (a triple's x/y/z) | derived from `type` — the k-point mesh's axis names (`kmesh.AXES`) |
-| `fixed` (a triple's locked components) | derived from the kind: the components it fixes, `{z: {value: 1, why: "…"}}` (`kmesh.fixed`, [`engines/siesta.md`](?doc=engines/siesta.md) § 6.1) — a transport calculation's third k component, which no rung reads. The triple draws each locked at its value with the reason beside it, and the value still travels, so the template states it *(2026-09-30)* |
+| `fixed` (a triple's locked components) | derived from the kind: the components it fixes, `{z: {value: 1, why: "…"}}` (`kmesh.fixed`, [`engines/siesta.md`](?doc=engines/siesta.md) § 6.1) — a transport calculation's third k component, which no stage reads. The triple draws each locked at its value with the reason beside it, and the value still travels, so the template states it *(2026-09-30)* |
 | `null_label` | on an optional item, the item's own words for its blank (`engines/template.md` § 5) — the blank option of a select and a tri-select, a blank box's hint and its caption |
 | `blank_words` | what a blank runs where it runs no default: the calculation's name (the engine's identity field, `run-identity.md` § 4), *named after the folder it is sent to* — that field states no `default`, since a Send names the calculation after its folder and a description always states its label |
 | `required` | derived from the kind — the item's `required` kinds ([`engines/template.md`](?doc=engines/template.md) § 5; no item declares one today) — or from what a transport citation asks of the person (a pair's pseudopotential directory, `citation_defaults.asked_of_the_person`): the control is drawn required, and red while it is empty. Only for a value the Send or the describe refuses blank whatever else the calculation holds; the refusal is theirs, beside the field *(2026-09-30; the SIESTA pseudopotential directory is not one, [`science/pseudopotentials.md`](?doc=science/pseudopotentials.md) § 1)* |
@@ -95,8 +95,8 @@ cells do.
 *([`archive/2026-10-09-plan-consolidation.md`](?doc=archive/2026-10-09-plan-consolidation.md) § 5w, K7; 2026-09-30)*. A field **holds** a value only where its surface is drawn from
 the template and edits it — the transport tab's shared panel: the template's
 `value`, named by its source. A surface of **overrides** over the template
-(`renderForm`'s `holds: "overrides"` — a transport rung's tab) holds the
-rung's own values, and a new calculation's form holds what the person gives
+(`renderForm`'s `holds: "overrides"` — a transport stage's tab) holds the
+stage's own values, and a new calculation's form holds what the person gives
 it; both hold nothing until then. Under every field one caption says whose its
 value is, and follows each edit: the source, *you set this*, or —
 
@@ -120,8 +120,8 @@ value is, and follows each edit: the source, *you set this*, or —
 `collectForm` reads what the form holds, **a blank as `null`**, and every
 door that takes a form reads a `null` as not chosen: the template is written
 with what then applies and records it as nobody's choice — the kind's
-one default (`template.default_of`, laid by `template.stated_config`, [`engines/template.md`](?doc=engines/template.md) § 5.4, § 6.3a; on a rung's tab, the template's
-own value, since the rung sets nothing), or on transport's shared panel no
+one default (`template.default_of`, laid by `template.stated_config`, [`engines/template.md`](?doc=engines/template.md) § 5.4, § 6.3a; on a stage's tab, the template's
+own value, since the stage sets nothing), or on transport's shared panel no
 value at all for a cited row the person emptied, which `prep` fills with the
 documented default ([`engines/transport.md`](?doc=engines/transport.md)
 § 3.8.3). **A value that will not read as its type is
@@ -162,7 +162,7 @@ their fields are drawn under category legends — in the order they are drawn,
 as the schema's **`cards`** (`template.cards`). The renderer draws by `card`;
 a warning about the field carries the same `card` (§ 5.1 of
 [`ui-contract.md`](?doc=web/ui-contract.md)), so it lands on the card its
-field is drawn in. A form that names its cards — a rung's tab, one engine's
+field is drawn in. A form that names its cards — a stage's tab, one engine's
 own part — sends the name once as **`card_prefix`**, and every card title
 reads *device · Run profile*, *SIESTA · Raman*, so a title met twice on one
 page is never read as one thing repeated. **A part every engine of the kind
@@ -225,7 +225,7 @@ where advice about a field lands.
 the one foldable component ([`ui-contract.md`](?doc=web/ui-contract.md) § 4),
 a `<details class="fold">` whose header is its `<summary>`, with the count of
 settings it holds, and `folded(role, fields)` says which start closed. The transport tab
-folds per rung — a card holding none of the rung's own items starts closed
+folds per stage — a card holding none of the stage's own items starts closed
 ([`engines/transport.md`](?doc=engines/transport.md) § 3.8.2a); the other tabs
 pass nothing and keep their open cards. The component draws the two states
 (`.fold`, page-shell); form-schema's sheet keeps the card's grid, and neither
@@ -247,12 +247,12 @@ the same way** (`template.card_line`): a form part holding the charge and
 spin alone — the Spectrum tab's electronic-state part, in its chemistry
 card — says they are one setting for both engines, a blank worked out for
 each (`PROFILE_STATE_WORDS`); one holding none of them — an engine's
-own part, a transport rung's tab — says it holds how the electrons are
+own part, a transport stage's tab — says it holds how the electrons are
 computed (`PROFILE_METHOD_WORDS`); a form holding both says the group's own
 line. The words are true on every form: a stage may
 override any setting that is not shared, so no card says its settings are set
 once for every stage. **A form of one stage's own values** — the transport
-tab's rung tabs ([`engines/transport.md`](?doc=engines/transport.md) § 3.8.2a)
+tab's stage tabs ([`engines/transport.md`](?doc=engines/transport.md) § 3.8.2a)
 — carries the stage as its `card_prefix` and `stage_words`
 (`template.stage_words`): every card title is prefixed with the stage (*seed ·
 Convergence targets*), and one sentence
@@ -310,7 +310,7 @@ reads none of them. **The one tag a class field still carries** is
 > [`engines/tuning.md`](?doc=engines/tuning.md).
 
 An item is on a form because the catalogue carries it for the kind; one the
-rung fixes is never a control (`locked`, § 1.1;
+stage fixes is never a control (`locked`, § 1.1;
 [`template.md`](?doc=engines/template.md) § 6.4).
 
 ### The rules a new field must satisfy

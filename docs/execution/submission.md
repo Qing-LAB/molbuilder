@@ -40,7 +40,7 @@ time*). The other rule ids — S1, S2, S3, S5 — point to where each rule is de
   ([`job-system.md`](?doc=execution/job-system.md) § 6.0).
 - **Prep** prints every value it decided with where it came from, and every value
   of the header it writes. **The launch** shows the line as sent and every value
-  of the header it sends, and a wall it restates on the line.
+  of the header it sends, and a time limit it restates on the line.
 - **The plan is sent as it was shown**: made once, then sent; the send checks the
   folder is still the one the plan was made from, and refuses otherwise.
 - **`--yes` skips the question, never the output**: a person scrolling back must
@@ -109,7 +109,7 @@ Code cites these ids, so each is kept here as a pointer to the rule's home:
 | id | rule | decided in |
 |---|---|---|
 | **S1** | a launch value nobody stated is refused at prep, never filled with a default — the framework's or the scheduler's | [`architecture.md`](?doc=execution/architecture.md) § 5.2 |
-| **S2** | nothing is derived: the wall and the memory are stated, never worked out from other numbers | [`architecture.md`](?doc=execution/architecture.md) § 5.2 |
+| **S2** | nothing is derived: the time limit and the memory are stated, never worked out from other numbers | [`architecture.md`](?doc=execution/architecture.md) § 5.2 |
 | **S3** | a measurement is not portable: comparability is the machine a run landed on, and no verdict reaches a run by itself | [`scheduler.md`](?doc=execution/scheduler.md) R11 |
 | **S5** | the queue is named by the person, never inferred; prep places the job on it and prints its fit; a page that offers queues proposes no value | [`scheduler.md`](?doc=execution/scheduler.md) R8, R6 |
 
@@ -126,7 +126,7 @@ terminal and Task setup's Prep cannot disagree about what was asked:
 
 A benchmark's launch, as the person sees it — every line read off the very
 commands about to be sent and the headers they send, each shelf's header written
-at the benchmark's prep, its wall the job request's `allocation.time`:
+at the benchmark's prep, its time limit the job request's `allocation.time`:
 
 ```
 $ molbuilder jobset launch bench coarse --mode submit
@@ -137,7 +137,7 @@ about to submit:
   bench-group-gpu-G1N48C1   -> domain htc
     sbatch -J AuBDTAu/bench-group-gpu-G1N48C1 --export ALL,MB_LAUNCHED_BY=jobset-launch,MB_WALL_S=14400 launch/bench-group-gpu-G1N48C1.sbatch
     header: -J bench-group-gpu-G1N48C1  -N 1  -n 48  -c 1  -t 0-04:00:00  -p htc  -q public  --gres=gpu:1  --gres-flags=enforce-binding  --mem=64G  -o launch/slurm.%j.out  -e launch/slurm.%j.err
-  per-trial bound: none -- each trial runs until it ends, or the job's wall
+  per-trial bound: none -- each trial runs until it ends, or the job's time limit
   submit this? [Y/n]
 ```
 

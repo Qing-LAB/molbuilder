@@ -46,7 +46,7 @@ prints a report (§ 4.3a, § 4.4b).
 
 | owns | does not own |
 |---|---|
-| `ParameterSet`, and why it is a list | where a value comes from, rung by rung ([`architecture.md`](?doc=execution/architecture.md) § 5.2) |
+| `ParameterSet`, and why it is a list | where a value comes from, source by source ([`architecture.md`](?doc=execution/architecture.md) § 5.2) |
 | what bounds a sweep, and from which source | the `bench` block's keys and what may be swept ([`job-request.md`](?doc=execution/job-request.md) § 3.4) |
 | the grid: its stated cells, value axes, the GPU family | whether a request fits a queue ([`scheduler.md`](?doc=execution/scheduler.md) R6) |
 | the trial pins | the bench verbs' grammar ([`job-system.md`](?doc=execution/job-system.md) § 7) |
@@ -158,7 +158,7 @@ values (§ 5) and draws the window, only for a block size the deck carries
 ### 4.1 Capability, the ask, the sweep
 
 A machine's **capability** is what its record says it has; the **allocation**
-is the queue, the wall and the memory a run asks the scheduler for. Both words
+is the queue, the time limit and the memory a run asks the scheduler for. Both words
 are [`configuration.md`](?doc=configuration.md) § 5's. What bounds a benchmark
 is neither: it is **this prep's ask** — the launch shape (ranks, cores per
 rank, GPUs) and the allocation, as this prep holds them:
@@ -345,7 +345,7 @@ runs where it is launched.
 | **stated**, whatever the record says | **kept**, its fit printed under it — the scheduler decides (R6) |
 | past this prep's own ask (§ 4.1) | **left out by name** |
 
-Before its grid, a benchmark states its queue, wall and memory like any run on
+Before its grid, a benchmark states its queue, time limit and memory like any run on
 a scheduler; a queue the target's record does not list, or a record that lists
 no queues, is refused with the way out. **No cell left** is a refusal; **no GPU
 cell left** is a refusal for a GPU benchmark and a note for a CPU-versus-GPU
@@ -381,7 +381,7 @@ resource idling for hours is not a good use of cpu time"* (user, 2026-08-21).
 
 **Each shelf's one header is written at prep** — its trials' shared request
 placed on the benchmark's queue, its fit said — in the benchmark's `launch/`
-folder (`prep.walk_header_of`). Its wall is the benchmark's wall, for the
+folder (`prep.walk_header_of`). Its time limit is the benchmark's time limit, for the
 shelf's whole job.
 
 **Launch sends the shelves one at a time**, in that order, each as its header
@@ -402,7 +402,7 @@ mid-flight) and stop early, and what completed still summarizes.
   `failed`**: the kill leaves no conclusion marker, and the monitor's closing
   record says the job was stopped
   ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2). Unstated, a
-  trial runs until it ends or the job's wall.
+  trial runs until it ends or the job's time limit.
 - A shelf the scheduler refuses keeps its trials pending, with no launch
   record; the rest go, and launching the benchmark again sends exactly the
   refused ones.
@@ -449,7 +449,7 @@ why.
 
 The terminal prints a table, one row per point, the verdict, and **the
 report**: the `execution` block that would run at the winner, to paste into
-`job-request.json` (`summarize.recommendation_text`). It recommends no wall and
+`job-request.json` (`summarize.recommendation_text`). It recommends no time limit and
 no memory — those are stated by a person
 ([`architecture.md`](?doc=execution/architecture.md) § 5.2). Nothing applies it;
 until a person writes the block, `prep task` runs at what the job request
@@ -502,7 +502,7 @@ queue each asks for:
 | **the real run** | a long queue | the calculation needs the time; on ASU Sol, [`asu-sol.md`](?doc=execution/asu-sol.md) |
 
 So what `bench-result.json` carries splits by whether it crosses to the other
-queue. It holds no sizing: no wall, no memory.
+queue. It holds no sizing: no time limit, no memory.
 
 | part | what it is | crosses? |
 |---|---|---|
@@ -556,7 +556,7 @@ one order, last wins:
    only the calculation's card);
 3. the sweep point;
 4. the pins;
-5. last, the rung's own answers to the items it fixes (`role`,
+5. last, the stage's own answers to the items it fixes (`role`,
    [`template.md`](?doc=engines/template.md) § 6.4).
 
 No reader downstream re-derives a value.

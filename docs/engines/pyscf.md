@@ -84,7 +84,7 @@ flowchart LR
   `jobset prep`, which calls `spec_for` → `script_emit.prepare_deck` (validate
   → render → write → check) on the machine that will run it; a PySCF run
   states the cores it runs on and no rank count, and on a machine with a queue
-  its queue, wall and memory too (`--domain`, `--time`, `--mem`):
+  its queue, time limit and memory too (`--domain`, `--time`, `--mem`):
 
   ```bash
   molbuilder describe --structure P/structure/water.xyz \
@@ -119,12 +119,12 @@ by the config flag in column 2):
 
 | file | enabled when | contents |
 |---|---|---|
-| `<job>_<NN>_<stage>.log` | `log_file` (default on) | the verbose PySCF log, one per rung, named on the rung's token as every file molbuilder names is ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) |
+| `<job>_<NN>_<stage>.log` | `log_file` (default on) | the verbose PySCF log, one per stage, named on the stage's token as every file molbuilder names is ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) |
 | `<job>.chk` | `chkfile` (default on) | PySCF checkpoint (density matrix, mol, energies) |
 | `<job>_initial.xyz` | `save_initial_xyz` | the input geometry, snapshotted right after `gto.M(...)`, before any optimization — in the engine's frame, as a pair carrying no run record of the input's either: its coordinates are the engine's, so the input's record's fingerprint does not describe them |
 | `<job>_optimized.xyz` | `save_optimized_xyz` AND `optimize` | the final relaxed geometry, as a pair — its `.molstruct.json` carries the structure's own facts (cell, kinds, regions, the engine's origin 0) and **no run record of the input's**: `info.relaxation` and `info.calculation` describe the run the input came out of, not this one, so they stay behind, with the input's record history; this run's relaxation record (`info.relaxation`) is read from its own output by the one reader when the run is exported from the Results tab ([`model/parse.md`](?doc=model/parse.md) § 5b) — the deck writes no copy of it: one reader, one record, so a PySCF-relaxed geometry never carries another run's tolerance, force or level of theory. **Its level of theory is recorded by no door yet**: `info.calculation` (the charge, spin, basis and functional a run carried) is read from a SIESTA deck only (`parse.contract.contract_of`), so neither this pair nor the Results tab's export of a PySCF run carries one, and a later calculation with a blank charge or spin works them out from the structure (`science/chemistry-correctness.md` § 2a) — state them when the molecule is charged or open-shell. No reader of a PySCF script's level of theory is built. |
 | `<job>_<NN>_<stage>_geom_optim.xyz` | `optimize` + `write_trajectory` | streaming per-stage trajectory (multi-frame XYZ, one frame per accepted step) |
-| `<job>_<NN>_<stage>.molwatch.log` | `write_molwatch_log` + `optimize` | the per-step trajectory log (§ 4), one per rung; the Results-tab inspector's single-file input |
+| `<job>_<NN>_<stage>.molwatch.log` | `write_molwatch_log` + `optimize` | the per-step trajectory log (§ 4), one per stage; the Results-tab inspector's single-file input |
 | `<job>.constraints.txt` | `optimize` AND atoms are held | the held atoms, in geomeTRIC's own format (`$freeze`, `xyz <1-based>`) |
 
 > **The stage token sits immediately after the label, never inside the role**
@@ -145,7 +145,7 @@ config — no under- or over-promising. `job_name` stays unsuffixed so
 `.chk`/`_optimized.xyz` transfer across stages.
 
 > **A PySCF ladder is N decks and N jobs**, like SIESTA's
-> ([`stages.md § 1.1a`](?doc=engines/stages.md)): each rung writes its own log
+> ([`stages.md § 1.1a`](?doc=engines/stages.md)): each stage writes its own log
 > under the deck's own token — `<label>_<NN>_<stage>.log` and
 > `<label>_<NN>_<stage>.molwatch.log`
 > ([`job-contracts.md § 6.3`](?doc=execution/job-contracts.md)). **The stage
@@ -222,11 +222,11 @@ handed. Promoting early hands it an incomplete one. `.newton()` is applied
 These are the invariants the generated script must satisfy — prefer **behavioural**
 tests (run it, assert the log) over structural ones (a line appears).
 
-**Logging.** All PySCF runtime output for one rung goes to that rung's own
+**Logging.** All PySCF runtime output for one stage goes to that stage's own
 `<job>_<NN>_<stage>.log`. `gto.M(..., output=…)` opens it once and the run keeps
-that handle. A ladder is N jobs (§ 1.1a), so appending across rungs is not a
+that handle. A ladder is N jobs (§ 1.1a), so appending across stages is not a
 thing a script has to arrange — each writes its own file, exactly as SIESTA's
-rungs do. **Forbidden in any generated script:**
+stages do. **Forbidden in any generated script:**
 (1) a *second* `gto.M(...)` after the initial build (it truncates the log; the
 re-convergence at the relaxed geometry resets `mf` to it, `mf.reset(mol_eq)`);
 (2) `mol.build()` without
@@ -238,11 +238,11 @@ that raises `SystemExit` with an actionable message, not a traceback: that
 the env lacks it, and the env's one repair to type — the command `envs
 doctor` prints on its *enable:* line (`pyscf.input.pyscf_repair_command`,
 which the vibration script's words about a missing package name too). `optimize=False` → a single-point `mf.kernel()`, no trajectory files.
-An optimizing deck's header says this rung's criteria on its `Optimizer :`
+An optimizing deck's header says this stage's criteria on its `Optimizer :`
 line — the step bound by its geomeTRIC keyword (`maxsteps=`), each gradient
 target with the catalogue's unit for it (`grms=3.0e-04 Ha/Bohr`,
 `gmax=4.5e-04 Ha/Bohr`; `pyscf.layout.unit_of`), and the SCF tolerance.
-*PySCF's berny driver takes neither this rung's criteria (its own are
+*PySCF's berny driver takes neither this stage's criteria (its own are
 `gradientmax` / `gradientrms` / `stepmax` / `steprms`, with no energy
 criterion), nor a constraints file, nor a trajectory prefix, and `pyberny` is
 not in `molbuilder-pySCF` — so geomeTRIC is the one optimizer and no item
@@ -331,7 +331,7 @@ effective-parameters table.
 So what the script computes is the script with that run-settings block aside, and a launched
 stage given another request keeps its science ([`execution/job-request.md`](?doc=execution/job-request.md) § 5, § 6).
 
-**Non-convergence policy.** A deck carries one rung's policy —
+**Non-convergence policy.** A deck carries one stage's policy —
 `on_nonconvergence` ∈ {`proceed`, `continue`, `halt`} (default `halt`) — deciding
 what happens when the relaxation reaches `geom_max_steps` without meeting
 geomeTRIC's criteria. **The deck asks geomeTRIC whether it converged; it never
@@ -347,11 +347,11 @@ driver catches it, and `geometric_solver.kernel` returns the flag with the geome
   criteria in 1 step (on_nonconvergence = halt)*, the sentence every message
   of an unmet relaxation opens with, a batch's warning, `proceed`'s and the
   vibration result's own (`relax_policy.criteria_unmet_words`) — so no later
-  rung can start from a geometry nobody accepted: a hand-over takes only a run that finished (exit code 0, its output
+  stage can start from a geometry nobody accepted: a hand-over takes only a run that finished (exit code 0, its output
   saying no stop) ([`job-system.md`](?doc=execution/job-system.md) § 5.4). **The geometry each
   step reached is kept** in `_optimized.xyz`, written after every geomeTRIC step
-  as SIESTA writes its `.XV` *(user, 2026-10-06)* — so the rung launched again
-  continues from where it got to, the step limit's stop and the wall's alike;
+  as SIESTA writes its `.XV` *(user, 2026-10-06)* — so the stage launched again
+  continues from where it got to, the step limit's stop and the time limit's alike;
   the converged geometry is written over it at the end.
   An error, as PySCF's own failures are, and not a `SystemExit`: Python hands a
   `SystemExit` to no `excepthook`, so the live log (§ 4) would have closed with
@@ -362,11 +362,11 @@ driver catches it, and `geometric_solver.kernel` returns the flag with the geome
   geomeTRIC starts its own step history afresh at each and evaluates the geometry
   it starts from again, so the live log shows that step twice and counts it (the
   vibration result's `n_steps`, the viewer's chip), and the trajectory under the
-  rung's prefix holds the last batch — the live log holds every step. Still
+  stage's prefix holds the last batch — the live log holds every step. Still
   short at the end of the budget, it stops as `halt` does.
 - **`proceed`** → the run takes the geometry it reached and says so. What its
   record says about that geometry is the judged force — the free atoms' largest
-  force component against the rung's criterion (the reader's record for an
+  force component against the stage's criterion (the reader's record for an
   optimisation, `model/parse.md` § 5b.1; the vibration result's
   `relaxation.converged`) — which can pass while geomeTRIC's other criteria,
   displacement and energy, did not; the warning names what did not. **The saved
@@ -382,20 +382,20 @@ fails at a step stops the run with PySCF's own message under every policy — it
 not a step budget the policy can extend.
 Both decks read the policy and its budget the one way (`relax_policy.policy_of`).
 
-**There is no last-rung override.** A deck is one rung and cannot see the others,
+**There is no last-stage override.** A deck is one stage and cannot see the others,
 so nothing can force the final one to `halt` from inside a script. SIESTA has
 never had such an override; the setting the user gave stands, for both engines.
 
 ```mermaid
 flowchart TD
     ST["geomeTRIC reports its criteria unmet<br/>at geom_max_steps (kernel's flag)"] --> P{"on_nonconvergence?"}
-    P -->|halt| H["HALT — the run stops, exit status 1.<br/>The geometry it reached is kept;<br/>no later rung builds on it,<br/>launched again it continues"]
+    P -->|halt| H["HALT — the run stops, exit status 1.<br/>The geometry it reached is kept;<br/>no later stage builds on it,<br/>launched again it continues"]
     P -->|continue| C["re-enter from the geometry reached,<br/>same targets, up to geom_continue_retries<br/>more batches — then as halt"]
-    P -->|proceed| PR["keep the geometry reached, record<br/>'not converged', exit 0.<br/>A person decides whether the<br/>next rung starts from it"]
+    P -->|proceed| PR["keep the geometry reached, record<br/>'not converged', exit 0.<br/>A person decides whether the<br/>next stage starts from it"]
 ```
 
-**The rung's own setting decides, and nothing overrides it.** A deck is one
-rung and cannot see the others, so there is no *"is this the last one?"*
+**The stage's own setting decides, and nothing overrides it.** A deck is one
+stage and cannot see the others, so there is no *"is this the last one?"*
 branch to take — and none is wanted: **stages are run by hand, one at a time,
 and a person reads each result before starting the next** *(user, 2026-08-18)*.
 
@@ -458,14 +458,14 @@ nothing matches. **Empty means empty** — it never means *pick one for me*.
 
 ---
 
-### 3.9 The wall — a deadline the deck keeps
+### 3.9 The time limit — a deadline the deck keeps
 
-A PySCF deck is its own engine, so the wall reaches it as a deadline it
+A PySCF deck is its own engine, so the time limit reaches it as a deadline it
 reads at start from its environment — `MB_WALL_S` (the seconds the job was
-sent with, set by the launch: on a queue, on the send line — the wall of the
+sent with, set by the launch: on a queue, on the send line — the time limit of the
 header prep wrote, or the launch's `--time` restating it; a run here, in its
-environment — its run card's wall, each member of a walk its own; a run
-whose card states no wall is told none), `MB_JOB_STARTED` (the job's start, an epoch second: the
+environment — its run card's time limit, each member of a walk its own; a run
+whose card states no time limit is told none), `MB_JOB_STARTED` (the job's start, an epoch second: the
 header sets it, or the run script where the header stated none) and
 `MB_WALL_SLACK_S` (the run card's `wall_slack`: the run script sets it)
 ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6);
@@ -598,10 +598,10 @@ says `gnorm(eV/Ang)` scaled it as a force, and the reader converts it back.
 
 **PySCF runs a ladder exactly as SIESTA does** ([`stages.md`
 § 1.1a](?doc=engines/stages.md)): the ladder is declared once in `task.json`,
-`prep` renders one deck per rung, and each rung is its own job. There is no
+`prep` renders one deck per stage, and each stage is its own job. There is no
 in-script loop over stages, and no stage list in the engine config.
 
-- **Where a rung's numbers come from.** `task.json`'s `Stage.overrides`, on the
+- **Where a stage's numbers come from.** `task.json`'s `Stage.overrides`, on the
   shared schema — `scf_conv_tol`, the five geomeTRIC criteria `geom_gmax` /
   `geom_grms` / `geom_dmax` / `geom_drms` / `geom_etol` (**g** = gradient/force,
   **d** = displacement/step; **max**/**rms** = per-atom peak vs root-mean-square;
@@ -609,13 +609,13 @@ in-script loop over stages, and no stage list in the engine config.
   [`tuning.md` § 2.4](?doc=engines/tuning.md)'s table, and that table is the
   authority for them.
 - **The shipped ladder** is the one ladder rule's over `PYSCF_STAGE_PRESETS`
-  (`jobset/ladder.py::engine_ladder("pyscf", strategy)`), whose rungs
+  (`jobset/ladder.py::engine_ladder("pyscf", strategy)`), whose stages
   carry the shared stage names `coarse` / `medium` / `tight` — the same three
-  SIESTA uses, because a stage name says which rung of *this* ladder it is and
+  SIESTA uses, because a stage name says which stage of *this* ladder it is and
   nothing about which engine is running it.
-- **What a rung hands the next one** is the converged geometry
+- **What a stage hands the next one** is the converged geometry
   (`<JOB>_optimized.xyz`) and the converged density (`<JOB>.chk`), carried
-  at the next rung's first launch when its `restart` says `continue` — the same pair SIESTA
+  at the next stage's first launch when its `restart` says `continue` — the same pair SIESTA
   carries as `.XV` and `.DM`, declared in
   [`job-contracts.md` § 4.2a](?doc=execution/job-contracts.md)'s warm-file rules.
   The script takes that geometry's coordinates through the codec, its own labels beside them (§ 3); a file
@@ -623,21 +623,21 @@ in-script loop over stages, and no stage list in the engine config.
   again from the input geometry.
 
   > **A `.chk` from somewhere else is not adopted** *(user, 2026-09-03: "retire
-  > all of them")*: a warm start is a declared hand-off between named rungs, so
+  > all of them")*: a warm start is a declared hand-off between named stages, so
   > what gets read is decided by `restart`, not found by searching; a checkpoint
   > that merely lies in the folder is a density from a calculation nobody said
   > to continue.
-- **What a deck decides on its own** is one rung's non-convergence policy:
+- **What a deck decides on its own** is one stage's non-convergence policy:
   `on_nonconvergence` ∈ {`proceed`, `continue`, `halt`} with
-  `geom_continue_retries` for the middle one. A deck cannot see the other rungs,
+  `geom_continue_retries` for the middle one. A deck cannot see the other stages,
   so there is no "force the last one to halt" override — SIESTA has never had
   one either, and the user's setting stands.
 
 **Why not keep the in-script loop.** A ladder exists so somebody looks between
-the rungs, and looking requires a rung to have *ended*. Everything the workflow
+the stages, and looking requires a stage to have *ended*. Everything the workflow
 offers between stages — open the next run, name the run it continues from,
-read what happened, redo one rung with different numbers — is per-job machinery
-that a single process running every rung can reach none of.
+read what happened, redo one stage with different numbers — is per-job machinery
+that a single process running every stage can reach none of.
 
 ---
 
@@ -756,7 +756,7 @@ this* and *you picked this*, and both also land in `_RUNTIME_INFO`.
 
 ### 7.2 The escalation order when the SCF won't converge
 
-Work down this list; each rung costs more than the one above it.
+Work down this list; each step costs more than the one above it.
 
 1. **DIIS** (the default). PySCF extrapolates from previous Fock matrices.
    Fast, and right for the large majority of closed-shell organics.
@@ -959,7 +959,7 @@ earlier release's runs ran. 2.89.0's changes, said precisely:
 
 - **The progress log's engine and writer** (§ 4) are handed through the
   deck's words, both set aside: **a PySCF optimization** launched under
-  2.88.0 and prepared again — more wall time, memory or threads — is the
+  2.88.0 and prepared again — a longer time limit, more memory or threads — is the
   same calculation, and its next launch runs this molbuilder's deck and
   bundle.
 - **A PySCF vibration's deck** changed its compared lines: its result is

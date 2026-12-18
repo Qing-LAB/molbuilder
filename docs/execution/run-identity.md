@@ -431,7 +431,7 @@ neither is the scheduler's business.
      the deck's coordinates; PySCF's script guards each read on the file. So
      `continue` means *this deck may read what was handed to it*, and a run
      handed nothing needs no special case.
-   - **A rung's position does not answer it.** The shipped ladders set no
+   - **A stage's position does not answer it.** The shipped ladders set no
      `restart`. A rule like *first stage clean, the rest continue* would
      discard a result the moment a ladder was run again in a folder holding
      one.

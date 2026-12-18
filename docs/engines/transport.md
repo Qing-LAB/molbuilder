@@ -511,10 +511,10 @@ rather than a crash — which is why they are guards in code and not advice.
 
 | # | must be true | enforced where | on the composite path? |
 |---|---|---|---|
-| 1 | device `kz = 1` | **fixed**: the rung's mesh writes 1 (`kmesh.mesh_for`), the form draws the component locked, and every door refuses another value (`kmesh.fixed` through `template.why_not`, [`siesta.md`](?doc=engines/siesta.md) § 6.1) | ✅ on every door. |
+| 1 | device `kz = 1` | **fixed**: the stage's mesh writes 1 (`kmesh.mesh_for`), the form draws the component locked, and every door refuses another value (`kmesh.fixed` through `template.why_not`, [`siesta.md`](?doc=engines/siesta.md) § 6.1) | ✅ on every door. |
 | 2 | the leads' k-points along z are many (dense) | default **100**, a catalogue row (`electrode_kz`) that each lead's k-point grid reads for its count along z (§ 0.2) | ✅ **held** — the value reaches the deck (the lead's grid writes `0 0 100` as its row along z), it is editable in the template, and it is refused only at 0, which samples nothing, by its own limit (`above`) and warned below 50 and above 200 by its range, on every door ([`siesta.md`](?doc=engines/siesta.md) § 6.1).
 | 3 | the k-point grid in the electrode plane (x, y) and its offset are identical in lead and device — so the lead is the bulk of the device's electrode region (§ 0.2) | one shared `kgrid` and `kgrid_displacement`, which every stage's k-point grid reads (`kmesh.mesh_for`) — and TranSIESTA itself stops on *"found incompatible k-grids"* (`ts_electrode.F90:1235`) | ✅ by construction |
-| 3a | the junction is neutral | every rung written at 0; a charge stated in the template is **warned** as having no effect, the electronic state's family (`validation/chemistry.py`, ES7) in the "has no effect here" words of every setting that enters nothing (`metadata.check_inactive`) *(the user, 2026-12-04: "they're all advisory")* — and a cited run that carried a charge is warned of at `molbuilder describe` and at every prep, the junction computed neutral (`citation_defaults.charge_finding`, kept with the composed junction, `compose.junction_said`), both in the kind table's own reason (`[transport.charge]`, its `why`) — the boundaries are open, so the electron count is the electrodes' to set, and a lead must stay neutral or the Fermi level every stage is measured against moves | ✅ on every prep (§ 2a.7's deferral, declared on the row and enforced at the gate) |
+| 3a | the junction is neutral | every stage written at 0; a charge stated in the template is **warned** as having no effect, the electronic state's family (`validation/chemistry.py`, ES7) in the "has no effect here" words of every setting that enters nothing (`metadata.check_inactive`) *(the user, 2026-12-04: "they're all advisory")* — and a cited run that carried a charge is warned of at `molbuilder describe` and at every prep, the junction computed neutral (`citation_defaults.charge_finding`, kept with the composed junction, `compose.junction_said`), both in the kind table's own reason (`[transport.charge]`, its `why`) — the boundaries are open, so the electron count is the electrodes' to set, and a lead must stay neutral or the Fermi level every stage is measured against moves | ✅ on every prep (§ 2a.7's deferral, declared on the row and enforced at the gate) |
 | 4 | basis, XC and mesh identical | ONE value shared by every stage, so they cannot disagree; the cited run defaults it and the person may change it, for every stage at once (§ 2a.7). | ✅ |
 
 Number 4 holds because every stage renders from one template: the cited
@@ -537,7 +537,7 @@ below are the Au–BDT–Au design's, 2026-09; the walk's junction is smaller):
 | device k-points | `2 2 1` — 2×2 in the electrode plane, **one along z** |
 | electrode k | `2 2 100` — the same 2×2, **dense along z** (`electrode_kz`'s default) |
 | bias | `0.0` → equilibrium, so the non-equilibrium contour settings are inert |
-| what prep writes | `01_seed` … `05_transmission`, **a deck each plus its `.validation.txt`** — every rung goes through `spec_for` → `DeckSpec` → `prepare_deck`, so the validate → render → read-back-check → report chain is the same one every other kind gets (§ 2a.14). |
+| what prep writes | `01_seed` … `05_transmission`, **a deck each plus its `.validation.txt`** — every stage goes through `spec_for` → `DeckSpec` → `prepare_deck`, so the validate → render → read-back-check → report chain is the same one every other kind gets (§ 2a.14). |
 | the deliverable | `<label>.transport.json` — T(E) per bias, G(E_F), the I–V table — and `<label>.transport.nc`, the same results as data on their grid, raw beside derived (§ 2a.12) |
 
 ## 1. The mental model — one citation → five derived stages
@@ -556,7 +556,7 @@ frozen), then the transport calculation **cites that finished attempt** — or
 the structure pair saved from it (§ 3.1) — and derives everything else — the
 sorted copy, both electrode cells (extracted from the labeled blocks), and the
 five stage decks, all rendered from the one template the citation defaulted
-(§ 2a.7). A rung prepared again after that template changed takes the runs
+(§ 2a.7). A stage prepared again after that template changed takes the runs
 upstream as they ran, and the difference is said before its launch (§ 6.1).
 
 ```mermaid
@@ -585,7 +585,7 @@ flowchart TD
         RX["the junction cell, periodic in all three directions<br/>L-electrode │ bridge │ R-electrode<br/>electrode layers labeled and frozen; the bridge relaxes<br/>until every force on a free atom is below tolerance"]
     end
     subgraph SP["the first prep — the citation, composed"]
-        CI["the finished relaxation, cited: its geometry, and its<br/>basis, functional, mesh cutoff, transverse k-grid and<br/>temperature as the values every rung shares"]
+        CI["the finished relaxation, cited: its geometry, and its<br/>basis, functional, mesh cutoff, transverse k-grid and<br/>temperature as the values every stage shares"]
         SO["atoms sorted, each lead one contiguous range;<br/>each lead's bulk cell cut from its labeled block"]
         CI --> SO
     end
@@ -669,8 +669,8 @@ relaxation started (`prior_positions`, 10⁻³ Å). What these checks say is kep
 in the composition's record (`warnings`) and said by every prep and the
 Transport card alike (`compose.junction_said`).
 
-What this run decides for every rung after it: the geometry, and — as defaults
-the person may change, one value for all five rungs — the basis, the
+What this run decides for every stage after it: the geometry, and — as defaults
+the person may change, one value for all five stages — the basis, the
 functional, the mesh cutoff, the transverse k-grid and the electronic
 temperature (§ 2a.7, § 3.1). One value for all five is what makes the leads and
 the device two pieces of one calculation rather than two calculations that
@@ -923,7 +923,7 @@ device's sweep run whole, each point its own point's H (§ 2a.11).
 
 #### The record — what is read back *(`summarize task`; § 2a.12)*
 
-`summarize task` composes `<label>.transport.json` from the rungs' records: T(E,
+`summarize task` composes `<label>.transport.json` from the stages' records: T(E,
 V) per point and spin channel; T(E_F) and the conductance, the E_F reference
 asserted (TBtrans's convention, below); the I–V, its treatment named and its current the junction's total; the
 DOS and eigenchannels TBtrans was asked for; and the provenance — which
@@ -935,8 +935,8 @@ conductance, often by one to two orders of magnitude (§ 2). Beside it,
 raw outputs beside what molbuilder derives from them, a frame set's rows beside
 each frame's values — for analysis (§ 2a.12, *the data file*).
 
-**What it holds**: each rung's state and detail — the one
-status door's, as `jobset status` and the ladder say it — with a rung's SCF as
+**What it holds**: each stage's state and detail — the one
+status door's, as `jobset status` and the ladder say it — with a stage's SCF as
 it ran (every row of its last step, phase-tagged, the criteria each phase had to
 reach), a seed's and a device's energy and SCF convergence, the device's NEGF
 phase's own E_F, charge and cycles, and each lead's E_F; per bias point T(E),
@@ -950,7 +950,7 @@ their run's words; for a frame set, each point's frame and that frame's
 `customized` rows, the I–V per frame, the frames' average at each voltage
 (§ 2a.12) and the frame set it is taken over, cited — the pair and its
 files' sha256, its rows with their meanings (`frame_set`, § 2a.9); the treatment; the provenance slot and the chain — each
-rung's `.gathered-from`; the DFT-NEGF caveat. The PDOS of any atoms, by orbital
+stage's `.gathered-from`; the DFT-NEGF caveat. The PDOS of any atoms, by orbital
 type, is asked of `/api/transport/pdos`. The Results tab composes the record on
 read (`/api/transport/record`); `summarize task` writes the same composition to
 the file. **Asserted, not checked**: the E_F reference is TBtrans's convention and the record says so (`energies_relative_to_ef: true`); nothing measures it against the output, and nothing is asked to. The `.TBT.nc` reader was checked on a real run's file — the
@@ -1024,12 +1024,12 @@ from which every one of them is built, are.
 
 #### What each change costs — measured on the Au–BDT–Au junction
 
-`AuBDTAu/transport/lowbias_local`, every rung run on one workstation
+`AuBDTAu/transport/lowbias_local`, every stage run on one workstation
 (qlabsrv) at 16 ranks × 1 thread, October 2026 — each run's engine wall time
 and seconds per SCF iteration as its record states them (`model/parse.md`
 § 5c.1):
 
-| rung | what it computes | engine wall time |
+| stage | what it computes | engine wall time |
 |---|---|---|
 | seed | the periodic junction's SCF, the 5 × 5 shared k-point grid | 38,388 s ≈ 10.7 h — 833 s an iteration |
 | electrode_L · electrode_R | each lead's bulk SCF, 5 × 5 × 100 k-points (`electrode_kz`, § 0.2) | 55,068 s and 55,589 s ≈ 15.3 h each — about 3,900 s an iteration |
@@ -1043,7 +1043,7 @@ or finer — is the transmission again at every point, about 22 minutes an
 energy here; an extra self-consistent bias point is one device SCF — more
 energies on its contour than at 0 V, started from the closest converged point
 — and one transmission point; `electrode_kz` or a value every stage shares is
-every rung, some nine days here at one bias point. One junction and one
+every stage, some nine days here at one bias point. One junction and one
 machine: on a cluster at more ranks the times differ, and so may the ratios.
 
 #### Within one calculation, and across two
@@ -1071,7 +1071,7 @@ see the workflow … then I can correlate that to the theory.")*
 **What this is, and what it is not.** A junction small enough to write every
 matrix out, computed by the example notebook at the end of this section
 (*The notebook*) — the
-**same steps and the same equations** the five rungs run (§ 1.1), on a
+**same steps and the same equations** the five stages run (§ 1.1), on a
 **model Hamiltonian**. It is **not SIESTA**: it runs no SIESTA and reads no
 SIESTA file. Where the two differ:
 
@@ -1496,7 +1496,7 @@ Three consequences drive **every** parameter choice:
 ## 2a. The parameter map
 
 > This section is the parameter model the code follows: transport has a
-> template, every rung renders through the framework's seam, and the classes
+> template, every stage renders through the framework's seam, and the classes
 > are declarations the catalogue carries. It is written beside the physics
 > because it is derived from it — not from what the code happens to do. Net
 > charge and gating are not offered (§ 2a.7).
@@ -1564,21 +1564,21 @@ SCF and an open-boundary NEGF SCF do not converge alike.
 *Class C parameters bind nothing.* **The bias point**, which binds a
 transmission to its own point's converged Hamiltonian and no other's, is
 Class D (§ 2a.10): the description's list fixes it, and each
-rung writes the point it runs. Binding scope is a property of a parameter, not
+stage writes the point it runs. Binding scope is a property of a parameter, not
 of its class.
 
 **Class D — Role-fixed.** *Nobody decides.* The facts that constitute the
 stage: which solver it runs, that a lead samples its transport axis and a device
 does not, that a lead writes the Hamiltonian the device will read, the bias
-point each rung runs — one point of the description's list (§ 2a.10). These are
+point each stage runs — one point of the description's list (§ 2a.10). These are
 the identity of the stage, not settings on it, and exposing them as controls
 would offer a choice that only has one correct answer. *(So are, on every SIESTA
 run of every kind, the per-step forces and coordinates molbuilder reads back —
-fixed by what reads them rather than by the rung's part, `template.md` § 6.4.)*
+fixed by what reads them rather than by the stage's part, `template.md` § 6.4.)*
 
-**Class E — Machine.** *Per stage.* Cores, memory, wall time, queue. These
+**Class E — Machine.** *Per stage.* Cores, memory, time limit, queue. These
 *should* differ across stages — the leads are small cells, the device is the
-expensive rung, the transmission is nearly free — and none of them changes the
+expensive stage, the transmission is nearly free — and none of them changes the
 answer.
 
 **And a category that is not parameters at all: the results that propagate.**
@@ -1629,7 +1629,7 @@ flowchart TB
     DEV -.->|"the bias point, the one value<br/>that binds downstream (Class D):<br/>each transmission point reads<br/>ITS OWN point's Hamiltonian"| TBT
 ```
 
-**Class E is deliberately absent from the picture.** Cores, memory and wall time
+**Class E is deliberately absent from the picture.** Cores, memory and the time limit
 attach to every stage and change no answer, so drawing them would add lines that
 carry no physics.
 
@@ -1660,7 +1660,7 @@ one rule rather than from a table to memorise:
 
 *Parametric binding is not the same as result propagation.* The bias point is
 the one parameter that must be **obeyed** downstream — a transmission point must
-read its own point's Hamiltonian, and the rung fixes both to that point (Class
+read its own point's Hamiltonian, and the stage fixes both to that point (Class
 D). The lead's transport-axis k binds
 nothing in that sense; it simply changes a **result** the device consumes. Both
 force a re-run; only one is a rule about values.
@@ -1673,7 +1673,7 @@ different k-point grid in the electrode plane — converges to the same answer
 from a slightly different place, since a density matrix is expressed over
 orbital pairs in real space, not over k-points. The gather asks one rule of
 every run it takes from, the seed's included: that run ran the same engine
-input as the deck prep wrote for its rung (§ 6.1). So changing the shared
+input as the deck prep wrote for its stage (§ 6.1). So changing the shared
 k-point grid changes the seed too — with both leads, in group 1 — then the
 device and the transmission (§ 0.3): each is said *changed since prepared*
 until its group is prepared again.
@@ -1707,7 +1707,7 @@ two lead stages, the bias treatment and the default grouping are as stated.*
 | **Default grouping** | The job request's groups, 1 1 1 2 3: the preparatory block — seed and both leads — group 1, one submission, since none builds on another; the device group 2; the transmission group 3, each scan one job walking its points ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3; [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.6). `jobset prep task` prepares every group at once (`--group 1 --group 2 --group 3` without a terminal); `jobset launch task` sends group 1, and group 2 once the seed and leads have finished — its first launch gathering their files — then group 3 ([`execution/job-system.md`](?doc=execution/job-system.md), *The task*). The device and the transmission never share a job: the transmission builds on the device, which you look at first |
 | **A device point is (frame, voltage)** | either axis may be one; frames independent, voltages chained within a frame — § 2a.9, *Both axes* (the user, 2026-10-09). A frame set is cited (§ 3.1), its points run (§ 2a.11), its record carries each frame's point and the frames' average (§ 2a.12), and its Results are shown (`web/results.md` § 2.5) |
 | **The bias treatment is an exposed choice** | `low_bias_approximation`, true or false, named in the interface with its advisory attached, and the deliverable labelled by how it was computed — § 2a.10 |
-| **The rungs launched for you** | The stages, their decks, the parameter map and the directory structure are the same whether a person launches each group or one job runs the groups in sequence, each when the one before has finished (`--one-job`; [`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*) |
+| **The stages launched for you** | The stages, their decks, the parameter map and the directory structure are the same whether a person launches each group or one job runs the groups in sequence, each when the one before has finished (`--one-job`; [`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*) |
 | **Net charge and gating are not offered** | A transport junction is neutral (the kind table's `[transport.charge]`): in NEGF the leads' chemical potentials set its electron count. A gated or electrochemical junction is separate work |
 
 > The electrode and the device cannot disagree because every stage reads one
@@ -1724,19 +1724,19 @@ gold electrodes, starting from a finished relaxation that ran at DZP.
 
 > **On real decks:** editing the shared panel's `basis_size` and `mesh_cutoff`, and
 > the template's `max_scf_iter` — Class C, not on the shared panel: each SCF
-> rung runs the template's value unless its own tab sets one (§ 2a.13) — and
-> preparing the rungs again — never launched, each group is
+> stage runs the template's value unless its own tab sets one (§ 2a.13) — and
+> preparing the stages again — never launched, each group is
 > prepared again whole ([`execution/job-system.md`](?doc=execution/job-system.md)
 > § 5.0, checkpoint 2a) — gives
-> every rung the new values:
+> every stage the new values:
 >
-> | rung | `PAO.BasisSize` | `MeshCutoff` | `MaxSCFIterations` |
+> | stage | `PAO.BasisSize` | `MeshCutoff` | `MaxSCFIterations` |
 > |---|---|---|---|
 > | `01_seed` | TZP | 300.0 | 200 |
 > | `02_electrode_L` | TZP | 300.0 | 200 |
 > | `04_device` | TZP | 300.0 | 200 |
 >
-> One template, three rungs — which is the first ruling of § 2a.7 working, and the
+> One template, three stages — which is the first ruling of § 2a.7 working, and the
 > DZP→TZP case is exactly the one it exists for.
 
 **The shared panel — set once, governs all five stages.**
@@ -1756,7 +1756,7 @@ gold electrodes, starting from a finished relaxation that ran at DZP.
 |---|---|---|
 | **seed** | mixing 0.05, budget 200 | a closed periodic warm-up; it only has to produce a serviceable density, so it can mix boldly and stop early |
 | **electrodes** | mixing 0.02, budget 300, **k-points along z = 100** (`electrode_kz`, the catalogue's default; recommended 50–200, warned outside) | a metallic bulk lead mixes cautiously — and 100 k-points along z decide the lead's Hamiltonian and Fermi level, the reference energy everything downstream is measured against (§ 0.2) |
-| **device** | mixing 0.02, budget 400 | an NEGF cycle on an open boundary is the hardest to converge here. The bias is not set on this panel: it is Class D, each point's voltage the description's list, written by the rung (§ 2a.10) — at the one point 0 V it gives the zero-bias transmission and conductance |
+| **device** | mixing 0.02, budget 400 | an NEGF cycle on an open boundary is the hardest to converge here. The bias is not set on this panel: it is Class D, each point's voltage the description's list, written by the stage (§ 2a.10) — at the one point 0 V it gives the zero-bias transmission and conductance |
 | **transmission** | window −3…+3 eV, 601 points, broadening 1 meV, 4 eigenchannels | wide enough to contain the resonances that matter, fine enough that none falls between points |
 
 **And then what a change costs — the whole reason for the classification:**
@@ -2026,7 +2026,7 @@ leads do not, and § 2a.11's tree says so without a new mechanism. **The axis is
 declared by the citation itself**: a pair holding one frame is a single
 geometry, a pair holding more is a frame group, and every frame runs; the
 frame count is the citation's, never typed. A device point is a frame and a
-voltage (the axes above), so a rung's points carry a level for each axis that
+voltage (the axes above), so a stage's points carry a level for each axis that
 varies — `f000/`, `v0.2/`, or `f000/v0.2/` (§ 2a.11).
 
 #### What this changes about the deliverable
@@ -2180,9 +2180,9 @@ case of the bias axis — one point, at zero, where every list starts.** It earn
 name of its own because what changes is not the machinery but the standing of
 the result. **The list is the bias's only home** *(ruled 2026-09-29)* — its points distinct (two runs of one voltage would share one
 folder, so a repeat is refused) and each warned when outside the bias item's
-range, like any value (`template.md` § 5.3, 2026-09-30): each rung writes the point it runs — the device converges at it and
+range, like any value (`template.md` § 5.3, 2026-09-30): each stage writes the point it runs — the device converges at it and
 the transmission reads that same point — and `bias_voltage_v` is that point,
-fixed by the rung (`role`), never a value the template or a stage override
+fixed by the stage (`role`), never a value the template or a stage override
 states. No template value or stage override states the bias, so the list has
 no second home.
 
@@ -2203,7 +2203,7 @@ its setting, which the preflight asks through the kind table's
 first and last energy, worked out from the window and its point count — and
 the record with the energies the run wrote. The gate warns of a point whose
 own voltage they do not reach; the preflight warns of a bias list whose
-largest voltage the resolved transmission rung's do not reach (under the
+largest voltage the resolved transmission stage's do not reach (under the
 low-bias approximation every listed voltage is integrated over the one 0 V
 slice) — warnings, the run going as set *(the user, 2026-11-18)*; the record
 leaves a voltage it cannot integrate blank, naming the
@@ -2241,15 +2241,15 @@ and reused.
 
 **When there is a sweep.** Only with `low_bias_approximation: false` and more
 than one voltage (§ 2a.10): then the **device** and the **transmission** each
-run at every voltage — the rungs the bias item's catalogue row names
-(`stages`). Every other rung, and every rung of a single-bias or low-bias
+run at every voltage — the stages the bias item's catalogue row names
+(`stages`). Every other stage, and every stage of a single-bias or low-bias
 calculation, is a single run with no bias level. One door answers which
-voltages the description gives a rung — what a prep writes:
-`transport.stages.sweep_points(task, stage)`; once prepared, a rung runs at
+voltages the description gives a stage — what a prep writes:
+`transport.stages.sweep_points(task, stage)`; once prepared, a stage runs at
 the points prep wrote (`jobset.points.rung_points_of`, *One door for each
 place*).
 
-**A swept rung's run holds its points.** The run is the stage's ordinary
+**A swept stage's run holds its points.** The run is the stage's ordinary
 `run-<n>/` — one launch of the stage, as every run (`job-system.md` § *Words*)
 — and inside it one folder per voltage:
 
@@ -2259,7 +2259,7 @@ place*).
 │                           every run of the stage copies, as a single stage's
 │                           folder holds its one deck
 └── run-0/                  one run: the whole sweep
-    ├── .gathered-from      what its points took from the rungs upstream, in
+    ├── .gathered-from      what its points took from the stages upstream, in
     │                       common: the record alone -- every point holds its
     │                       own copies, taken from the run upstream
     ├── tsgf/               the leads' surface Green's functions -- the one
@@ -2290,11 +2290,11 @@ which are the run's on purpose (*What a run's points share*, below). The stage f
 holds no deck at the stage level: every deck is a point's.
 
 **A point is done or not done** — read from the point's own files by one door
-(`continuation.point_done`, the done door asked with the rung's declaration,
+(`continuation.point_done`, the done door asked with the stage's declaration,
 [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.2),
 never from a second record: **done** when its run
 finished, its SCF converged by the engine's own output (the device's), and it
-holds what the rungs downstream take from it (the DAG, `stage_inputs`: the
+holds what the stages downstream take from it (the DAG, `stage_inputs`: the
 device's `.TS.HSX`; the transmission's `.TBT.nc` — or, on a polarized
 junction, its `.TBT_UP.nc` and `.TBT_DN.nc` both, the two files TBtrans
 writes in its place — and, for a transmission point that shares energies
@@ -2342,14 +2342,14 @@ transmission walk goes on — its points are independent — and says which did
 not. The walk's files are the stage's, in its `launch/` folder:
 the header prep wrote for a queue, `<label>_<NN>_<stage>-sweep.sbatch` (the
 device's `AuBDT_04_device-sweep.sbatch`) — one allocation for every point,
-their walls summed (`group.envelope`), sent as it is at every launch of the
-rung, warm or cold, the wall alone restated by `--time` — the walk script the
+their time limits summed (`group.envelope`), sent as it is at every launch of the
+stage, warm or cold, the time limit alone restated by `--time` — the walk script the
 launch writes, `…-sweep.run.sh`, and its log, `…-sweep.log`
 (`submit._points_walk`, the one walk of every run of points,
 [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3,
-*Plan the walk*). Run here, each point is told its card's wall
+*Plan the walk*). Run here, each point is told its card's time limit
 (`MB_WALL_S`, `running-a-job.md` § 3.6) — inside a sequence's queue job, the
-job's wall from the job's start (`job-system.md` § 6.0).
+job's time limit from the job's start (`job-system.md` § 6.0).
 
 **The run reports as one run** *(the user, 2026-10-29;
 [`execution/run-reports.md`](?doc=execution/run-reports.md)
@@ -2357,17 +2357,17 @@ job's wall from the job's start (`job-system.md` § 6.0).
 ended at every frame, done or not — **the round** — a failed point said at once, once per reason,
 and one `finish`. Three pieces, every run of points'
 ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2, § 3,
-§ 4.6) — the rung's record in the kind table, `[transport.on.siesta.points]`:
+§ 4.6) — the stage's record in the kind table, `[transport.on.siesta.points]`:
 its declaration (`transport/points.py`), its unit *point*, finished
-when every point *ran*, converged or not, its points' walls *each* the
+when every point *ran*, converged or not, its points' time limits *each* the
 card's (the job's their sum), its words, and no steps of its own between
 its points:
 
 - **The run's index**, `<label>_<NN>_<stage>.points.json` at the
   run's root — every run of points' one index (`runpoints`, which travels
   with the monitor; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
-  § 2.3). What the rung puts in it, by its declaration: each point's words,
-  the rung its one phase and its voltage its round (`Point.round`, *0.2 V*),
+  § 2.3). What the stage puts in it, by its declaration: each point's words,
+  the stage its one phase and its voltage its round (`Point.round`, *0.2 V*),
   its facts — frame, the frame's words, the voltage — and the energy grid
   its deck describes; the point it needs (a device point's, the point it
   starts from, where this walk runs it); what makes it done (the stage's
@@ -2387,7 +2387,7 @@ its points:
   engine and `point ended --exit <rc>` after it, on the failure path too —
   the run's `start` sent by the first, a `part_failed`, a round's
   `milestone` or the run's `finish` by the second (`run-reports.md` § 2.9).
-  Its words are the rung's — the count, *k of N points done, m failed, j
+  Its words are the stage's — the count, *k of N points done, m failed, j
   not run (F frames × V voltages)*, and a round's outcome, each frame's NEGF
   iterations or its G/G₀ at E_F and the frames' average — in
   `transport/run_words.py` (`count_words`, `round_outcome`, the kind table's
@@ -2396,7 +2396,7 @@ its points:
   session log.
 - **Each point's monitor is a member** of its run (`--member`, its run found
   by its folder's record): no `start` or `finish` of its own, its N-hour
-  clock from the run's notification record, the wall warned of once for the
+  clock from the run's notification record, the time limit warned of once for the
   run, its status line the run's count and its own point (`run-reports.md`
   § 2.8).
 
@@ -2411,7 +2411,7 @@ steps, and a point that never reached one is one the index never saw end;
 (`job-system.md`, *What molbuilder does for you*, 3): every launch is a new run,
 `run-<n+1>/`. **Warm**, it continues from the stage's own latest run: each point
 **done** there is taken over — the done point's folder whole (its inputs, the
-engine's results the readers and the next rungs use, the run's own account:
+engine's results the readers and the next stages use, the run's own account:
 output, conclusion, logs) copied into the new run's point folder, **but not
 an engine's scratch** (the one answer, `warmfiles.is_scratch`: TranSIESTA's
 `.TSGFL` / `.TSGFR`, the leads' surface Green's functions — the round's pair
@@ -2445,7 +2445,7 @@ points and says to launch it again, the next run taking the done points over
 within its iteration limit does not converge on the next walk either: the same
 start, the same deck. To change it — the mixing, the iteration limit, a smaller
 bias step — change the description and prepare it again, if it was never
-launched; what a launched rung computes is not prepared again — the ways to
+launched; what a launched stage computes is not prepared again — the ways to
 compute it as described are `job-system.md`'s *How the checkpoint supports
 you*.
 
@@ -2456,8 +2456,8 @@ Launched again, such a device is one stage like any
 last run's `.TSDE`, or `--cold` from the seed's `.DM` — the per-point rule
 below (taken over whole, never run again) is a run of points'.
 
-**One door for each place.** A rung's runs are `paths.attempts_in`'s, as every
-stage's; **a prepared rung's points are the ones prep wrote** — its row's
+**One door for each place.** A swept stage's runs are `paths.attempts_in`'s, as
+every stage's; **a prepared stage's points are the ones prep wrote** — its row's
 `point_folders`, in the listing order — frames outer, each frame's voltages
 as its prep listed them (`Job.point_folders`,
 [`job-system.md`](?doc=execution/job-system.md) § 3), whatever the description's
@@ -2469,14 +2469,14 @@ of those, the ones it holds (`transport.stages.points_in`); the prepared
 point decks, each one's folder below the stage
 (`transport.stages.point_folders`); the folder a run holds at a point —
 `transport.stages.run_folder_at`'s, a point matched by its frame and its
-voltage among its rung's prepared points, a rung run once the run itself at
-its one point, frame 0 at 0 V — and, to a point of a rung downstream, at
+voltage among its stage's prepared points, a stage run once the run itself at
+its one point, frame 0 at 0 V — and, to a point of a stage downstream, at
 any point only where what it hands on holds no bias: the seed and the leads,
 never a device that ran once, whose Hamiltonian is one voltage's (a
 transmission prepared as a sweep after its device ran once has no device
 point at another voltage, and its launch says so). Every reader asks them: prep, the
 gather, the reuse decision, the walk, `status`, Task setup's count, the
-record and the Results ladder. **A swept rung has one row in `status`**: the
+record and the Results ladder. **A swept stage has one row in `status`**: the
 run's state, by one rule the gather asks too (`continuation.points_state`) —
 *running* while a point runs, or between two points while a job launched
 from this machine that holds the run is going (`joblist.is_going`, the answer
@@ -2513,17 +2513,17 @@ and *(between two points)* while the walk is between them);
 ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3), where each
 came from — a point taken over, *taken over from* the point that computed it
 (its run index's `taken_from`), else what it started from — and what each alone
-took (a transmission point's device point). Every transport rung's
+took (a transmission point's device point). Every transport stage's
 `status <stage>` shows its gather the same way.
 
 #### The frame axis (§ 2a.9) — a level for each axis that varies
 
 A point is `transport.stages.Point` — a frame and a voltage, each `None`
-when its axis does not vary — and one door answers a rung's points,
+when its axis does not vary — and one door answers a stage's points,
 `described_points` (the frames the citation's, one answer, `rung.frames_had`:
 the composed record's count, or before the first prep has written one, the
 junction that prep will take — an extension's, or what the citation holds;
-the voltages the description's) — what prep writes, recorded on the rung's
+the voltages the description's) — what prep writes, recorded on the stage's
 row (`Job.point_folders`), which every reader after it asks through the
 kind's declaration (`transport.points`): the gather, the walk, `status`, the
 record and the data file — with `point_folders` and `points_in` placing
@@ -2531,10 +2531,10 @@ them. The record of a frame set — each frame's point and the frames' average
 at each voltage — is § 2a.12's.
 
 A device point is a frame and a voltage (§ 2a.9, *Both axes*), so a swept
-rung's run carries a level for each axis that varies and none for one that
+stage's run carries a level for each axis that varies and none for one that
 does not:
 
-| frames | voltages (self-consistent) | a swept rung's run holds |
+| frames | voltages (self-consistent) | a swept stage's run holds |
 |---|---|---|
 | 1 | 1, or the low-bias approximation | no level: `run-0/` itself |
 | 1 | several | `run-0/v0/ v0.2/ …` |
@@ -2559,7 +2559,7 @@ does not:
 The absence of a level *is* the statement that the result is shared. Nobody has
 to be told; the tree says it. `f000` is the base itself — frame index 0, the
 undisplaced reference curve — and the frame token is the frame's index in the
-cited pair, three digits (§ 2a.9). **One door answers a rung's points** — the
+cited pair, three digits (§ 2a.9). **One door answers a stage's points** — the
 (frame, voltage) pairs with their folders: the description's at a prep
 (`transport.stages`: `sweep_points`, `described_points`), and once prepared the
 ones prep wrote (`jobset.points.rung_points_of`, the row's `point_folders`),
@@ -2690,7 +2690,7 @@ walk's end:  tsgf/ emptied
   before the first point of the round that this walk runs — a round whose
   every point was taken over has none — and after the last step of the
   walk, and it runs after a failed member too; a walk that is stopped —
-  Ctrl-C, a lost terminal, a cancel, its wall — starts no further step
+  Ctrl-C, a lost terminal, a cancel, its time limit — starts no further step
   (its trap), so it empties nothing more. It removes the files the one
   answer names an engine's scratch, in that folder and nothing else — its
   globs rendered from the vocabularies molbuilder ships
@@ -2707,8 +2707,8 @@ walk's end:  tsgf/ emptied
   its end leaves nothing behind.
 - **The pair's writer is the round's first point this walk runs** — when
   `f000/v0.2` was taken over from an earlier run, `f001/v0.2` writes.
-- **The points are listed as before.** The one door that answers a rung's
-  points (`points.rung_points_of`: a prepared rung's as its prep wrote them,
+- **The points are listed as before.** The one door that answers a stage's
+  points (`points.rung_points_of`: a prepared stage's as its prep wrote them,
   frames outer, each frame's voltages one chain) and everything that lists
   them — `status`'s rows, the record's
   `by_point`, the Results ladder — keep that order; the walk alone runs them
@@ -2725,7 +2725,7 @@ walk's end:  tsgf/ emptied
   one frame, one voltage, no walk — keeps its one pair in its run's `tsgf/`;
   nothing comes after it to empty the folder, and `jobset scratch --empty`
   removes it once you no longer want it (`job-system.md` § 5.3).
-- **A walk that did not reach its end** — stopped by you, a kill, a wall, a
+- **A walk that did not reach its end** — stopped by you, a kill, a time limit, a
   node lost — leaves the round's pair, or one file of it when the stop fell
   between the two writes, in that run's `tsgf/`. The run is yours to recover
   (`job-system.md`, *What molbuilder does for you*): `status` names it on the device's
@@ -2744,7 +2744,7 @@ walk's end:  tsgf/ emptied
   (`checkpointing.md` S1), `jobset scratch`, the take-over and the status
   line below ask it, and the walk's emptying is rendered from its families.
   The files are never
-  gathered — no rung takes them (`stage_inputs`) — never carried, never
+  gathered — no stage takes them (`stage_inputs`) — never carried, never
   taken over (a point taken over is copied without them), and never saved by
   a checkpoint.
 - **The engine checks what it finds.** A later point at the voltage checks
@@ -2782,12 +2782,12 @@ first. The lines, as the door prints them:
 
 **The levers** — two on the device's tab, one on the device's run card
 (Task setup, `task-setup.md` § 6.2b: a run setting, the catalogue's
-`execution` category, which no rung's tab offers) and the k-grid on the shared
+`execution` category, which no stage's tab offers) and the k-grid on the shared
 panel (§ 2a.13); every one written explicitly, never left to the engine:
 
 | lever | item | what it moves | a 49.2 GB lead, as an example |
 |---|---|---|---|
-| the k-points in the electrode plane | `kgrid` (the shared panel: one grid for every SCF rung) | the k-point count, linearly; it also converges the density and the transmission | 3×3×1 → 5 k-points: 18.9 GB |
+| the k-points in the electrode plane | `kgrid` (the shared panel: one grid for every SCF stage) | the k-point count, linearly; it also converges the density and the transmission | 3×3×1 → 5 k-points: 18.9 GB |
 | the equilibrium contour's poles | `negf_eq_pole_ev` | the pole count, $\mathrm{int}(E / (\pi\, kT))$: 10 eV at 300 K is 123 poles; fewer poles integrate the equilibrium density less finely; TranSIESTA refuses fewer than 20 | 5 eV → 61 poles: 24.8 GB |
 | the bias window's spacing | `negf_neq_spacing_ev` — the `delta` of `%block TS.Contour.nEq.line`, 0.01 eV, TranSIESTA's own default | the line's point count, $(\lvert V\rvert + 2 \cdot \textit{cutoff} \cdot kT) / \textit{delta}$, rounded; coarser integrates the non-equilibrium density less finely | at 0.2 V, 0.02 eV → 23 line points in place of 46: 106.6 GB in place of 115.6 |
 | no file at all | `ts_elecs_out_of_core` (the device's run card) — `TS.Elecs.Out-of-core`, true by default | false keeps the self-energies in memory and recomputes them at every SCF iteration: the disk to nothing, the time per iteration up by the recursion's cost; `tsgf/` stays empty | — |
@@ -2804,11 +2804,11 @@ block is unread at 0 V, where there is no check.
 #### Runs, and what is never overwritten
 
 **A run is never rewritten** ([`execution/project-layout.md`](?doc=execution/project-layout.md)
-§ 1.5): launching a rung again opens its next `run-<n>` — a sweep's done
+§ 1.5): launching a stage again opens its next `run-<n>` — a sweep's done
 points taken over, *Launched again* above.
 
-The consequence for the workflow: **a parameter of a rung never launched is
-changed and its group prepared again**; what a launched rung computes is not prepared again
+The consequence for the workflow: **a parameter of a stage never launched is
+changed and its group prepared again**; what a launched stage computes is not prepared again
 — the ways to compute it as described are
 [`execution/job-system.md`](?doc=execution/job-system.md)'s *How the
 checkpoint supports you* — and the previous result stays in the folder's
@@ -2817,7 +2817,7 @@ history, a state to restore and compare
 
 #### How results move between stages
 
-> **By copy, at the rung's first launch, with provenance recorded — never by
+> **By copy, at the stage's first launch, with provenance recorded — never by
 > reading another run's directory at run time.**
 
 Before a stage runs, what it consumes is copied into its run's directory — the
@@ -2829,14 +2829,14 @@ points records once, in the run's own folder, what every point takes from one
 run — the record alone (`submit._gather_sweep`) — and each point holds its own
 copies of everything it takes — each transmission point its own device point's
 `.TS.HSX` (the bias sweep above). The leads' surface Green's functions are
-never among them: no rung takes them, and the transmission computes its own
+never among them: no stage takes them, and the transmission computes its own
 in memory (*What a run's points share*). Three conditions gate every copy —
 the upstream stage must have been prepared, its **newest** run must have
 **finished** and run the same engine input as the deck prep wrote for that
-rung (§ 6.1), and that run must actually hold the file — and each refusal
+stage (§ 6.1), and that run must actually hold the file — and each refusal
 names what to do first. A record of what was taken from where lands beside
 the copies (`.gathered-from`), so a transmission can always say which lead
-runs and which device run it rests on. A rung launched again takes the
+runs and which device run it rests on. A stage launched again takes the
 inputs its newest launched run was given, copied again from the runs its
 record names (`submit._carry_the_gather`); `--gather` takes them anew from
 the newest runs upstream, under the same gates (`job-system.md` § 5.4).
@@ -2894,7 +2894,7 @@ sentence (`record.fermi_frames`: the device's E_F; the `ts-Vha` TranSIESTA
 printed in its **periodic start** — the device cell's SCF before the NEGF
 cycles, which sets the shift between the two zeros; the device's E_F back in
 the seed's frame; and its difference from the seed's own, a number and no
-verdict), printed by `summarize` and shown under the rungs table, so no reader
+verdict), printed by `summarize` and shown under the stages table, so no reader
 compares the two numbers raw. The NEGF cycles print a `ts-Vha` too, and it is
 not this shift (on the e2e chain it would put the two levels 31 meV apart; the
 periodic start's puts them 1 µeV apart). **A run continued from a density file
@@ -2918,8 +2918,8 @@ interpreted, reproduced, or compared with another.
 
 **The ladder's state.** Which stages are prepared, running, concluded or failed
 — because a transmission that has not run yet is *pending*, never a failure of
-the calculation, and a reader needs to see which of five rungs is the one still
-outstanding — and, on a rung that sweeps the bias, which of its points are
+the calculation, and a reader needs to see which of five stages is the one still
+outstanding — and, on a stage that sweeps the bias, which of its points are
 done, read from each point's own files (§ 2a.11). **A transmission says how
 far its loop is**: each point not finished whose run wrote its output — running,
 or stopped — carries `progress`, `{said, estimated_at}`: TBtrans's account of
@@ -2927,12 +2927,12 @@ its k-point × energy loop in its one sentence, as its run record states it
 (`model/parse.md` § 5d.1b, § 5d.5: each spin pass named, the one underway's
 share done and TBtrans's estimate of its time left, each completed pass's
 measured time, where it stopped), and `estimated_at` while that estimate
-stands. The transmission rung carries its running point's, naming that point,
+stands. The transmission stage carries its running point's, naming that point,
 how many other points are still to come — every other point not ended,
 whatever order the walk runs them in (round by round, § 2a.11) — and the
 last finished point in the ladder's order with its measured loop — the only
 time a point still to come is judged by; nothing projects it.
-The report draws it on the rung's row and the point's line (`web/results.md`
+The report draws it on the stage's row and the point's line (`web/results.md`
 § 2.5).
 
 **A point's digest — the DOS by region, read once, on your word** *(the user,
@@ -3318,13 +3318,13 @@ description, and a ladder with no point done exporting what exists; the user,
 contain information that is already processed")*. Every
 result a transport calculation holds — T(E) per point and spin, the
 conductance, the currents and the I–V, the DOS and its parts, the
-eigenchannels, the frames' average, every rung's facts and every SCF history —
+eigenchannels, the frames' average, every stage's facts and every SCF history —
 leaves it in one of two forms, **composed from the calculation as it stands
 when asked**, through the one composition the record and the data file read
 (`record.collect_record`, as the Results tab reads a ladder in progress) and
 the data file's own writer (`datafile.data_file_bytes`): a ladder in progress
 exports too, each point not done at the fill value (`done` 0) — before any
-point is done, the rungs' facts and every SCF history, the transmission's
+point is done, the stages' facts and every SCF history, the transmission's
 tables empty. **An export reads no data file whole and writes nothing into
 the calculation's folder**: it holds what is already there — TBtrans's
 k-averaged text files and each point's kept reading
@@ -3393,12 +3393,12 @@ file's own refusal (`DataFileError`), in its words. The command's line says
 what it wrote and its size; the calculation's ledger has no line of it, an
 export changing nothing of the calculation.
 
-**The report, rung by rung** ([`model/parse.md`](?doc=model/parse.md) § 5d).
-Each rung has its run record — computation, setup with what the engine used,
-the deck, the verdict — and the transport record composes the five rungs'
+**The report, stage by stage** ([`model/parse.md`](?doc=model/parse.md) § 5d).
+Each stage has its run record — computation, setup with what the engine used,
+the deck, the verdict — and the transport record composes the five stages'
 records and adds the science:
 
-| rung | the science it reports | the symptoms it watches |
+| stage | the science it reports | the symptoms it watches |
 |---|---|---|
 | seed | the converged energy and E_F of the periodic junction | as any SCF |
 | electrode_L · electrode_R | each lead's E_F, shown as its run computed it — T(E)'s energies are measured from the device's | as any SCF |
@@ -3552,7 +3552,7 @@ levels ([`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: correcti
 
 | | `TS.dQ fermi` | δH — `TBT.dH` (planned) | `TS.Elec.<>.delta-Ef` (not offered) |
 |---|---|---|---|
-| program, rung | TranSIESTA, the device | TBtrans, the transmission only | TranSIESTA, the device |
+| program, stage | TranSIESTA, the device | TBtrans, the transmission only | TranSIESTA, the device |
 | what it moves | the device's reference energy, E_F | a term added to the converged device Hamiltonian, $\mathbf H \leftarrow \mathbf H + \delta\mathbf H$ (`tbtrans.tex`), e.g. the molecule's levels alone | one lead's E_F, by a stated amount: $\mu' = \mu + \delta E_F$ |
 | self-consistent | yes — inside the NEGF cycle | no — the device is not run again | yes — a lead's chemical potential |
 | where its source places it | the manual (`TS.dQ`): a non-neutral charge from *"an incorrect reference energy level"* | its design (the archived plan's § 1ag): semi-local DFT places frontier levels too close to E_F (DFT+Σ, a rigid shift, a gate scan) | the manual: *"only makes sense for semi-conducting electrodes"* |
@@ -3590,17 +3590,17 @@ voltage (`notes`: a voltage whose window reaches past the slice's, or a
 frame whose 0 V point has not run, its voltage `null`) — one form for the
 page, the table `summarize` prints and the data file.
 
-**Shown, not listed**: each rung's convergence is drawn by the SCF plots the
+**Shown, not listed**: each stage's convergence is drawn by the SCF plots the
 trajectory viewer uses, and T(E) per bias point and channel, the I–V, the
 device DOS, each electrode's spectral and bulk DOS and the eigenchannels are
 plots — the transmission deck asks TBtrans for all of them.
 
 **Composed on read, so a ladder in progress has a report**: the transport
-record is composed from whichever rungs' records exist, each time it is read.
+record is composed from whichever stages' records exist, each time it is read.
 The Results tab opens it at the calculation's root through its description,
 `task.json` (`web/results.md` § 0.1) — there from `molbuilder describe` on;
 `<label>.transport.json` is what `summarize task` writes for the command line.
-**The provenance is what was gathered**, read from each rung's `.gathered-from`
+**The provenance is what was gathered**, read from each stage's `.gathered-from`
 — never the newest run by file time — and, for a sweep's points, what each
 started from, read from each point's `.continued-from`, and each point taken over,
 read from its run's index (`taken_from`) — said taken over, never started from (§ 2a.11). The device
@@ -3608,13 +3608,13 @@ facts shown beside each transmission point are **the device run that point
 gathered**, as its own `.gathered-from` names it (`record.gathered_device_runs`):
 a point taken over by a warm launch keeps the device run it was computed on,
 whatever the new run gathered, so one transmission run's points may name two
-device runs — the device rung then says so, and its own run is its first
+device runs — the device stage then says so, and its own run is its first
 point's (`record.gathered_device_run`).
 **A record that does not read is said, never the whole report refused**: a
 `.gathered-from`, a run's own records or its copy note that does not read is
-said on its rung (`unreadable`, every such sentence kept beside the others,
-shown beside the rung's state) and, for a rung's own `.gathered-from`, on its
-line of the provenance chain; a device rung whose gathered run's records do
+said on its stage (`unreadable`, every such sentence kept beside the others,
+shown beside the stage's state) and, for a stage's own `.gathered-from`, on its
+line of the provenance chain; a device stage whose gathered run's records do
 not read is *unreadable*, each of its points read by the run door.
 The composed junction that does not read — its pair edited by hand, say — is said where the report draws it (`junction_unread`, in its reader's words), the curves drawn beside it; a selection's PDOS and the data file, which name its atoms, refuse in those words, so `summarize task` says it, and so does a launch of its points. Every reader of the junction beyond its own module takes what reading it can raise from one door (`rung.compose_refusals`). A point whose deck's record of what it shares does not read is not done ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.2), said on it alone in its reader's words; the composed junction names its own way back: the state saved before the edit.
 A run copied in from a finished calculation is read as any run, its
@@ -3638,11 +3638,11 @@ Edited in one panel. Changing any of these rebuilds every stage that reads it �
 | `mesh_cutoff` | `MeshCutoff` | Real-space grid: accuracy against cost, with egg-box error if too coarse | 3 |
 | `electronic_temperature` | `ElectronicTemperature` | Fermi broadening — sets the leads' distribution functions; affects metallic SCF convergence and T(E) near E_F | 3 |
 | `spin_treatment` · `unpaired_electrons` | `Spin` | Whether the physics is spin-resolved at all — restricted or unrestricted, TranSIESTA's two; a count left blank floats, since TranSIESTA holds no fixed total spin, and a stated one is written as stated, its stop said beforehand (§ 3.1's spin note) | 3 |
-| *the pseudopotentials* · `psml_lib` | — | Must be the same set everywhere, and must match the functional: SIESTA runs the deck's functional and only prints an `xc_check` WARNING when the pseudo was generated with another. One set per calculation (`psml_lib`, `shared`), every rung built on it — for transport the set travels with a cited run, and comes from the person's directory for a cited pair (§ 3.1, `template.md` § 5) | 2 |
+| *the pseudopotentials* · `psml_lib` | — | Must be the same set everywhere, and must match the functional: SIESTA runs the deck's functional and only prints an `xc_check` WARNING when the pseudo was generated with another. One set per calculation (`psml_lib`, `shared`), every stage built on it — for transport the set travels with a cited run, and comes from the person's directory for a cited pair (§ 3.1, `template.md` § 5) | 2 |
 | `species_order` | — | **Structural, and easy to overlook.** It fixes the orbital ordering inside `.DM` and `.TSHS`. Two stages that order species differently write files the next stage cannot read correctly. Held by one rule, `chemistry.species_order` (I15, § 5) | 2 |
 | `kgrid` *(its counts in the electrode plane)* | `%block kgrid_Monkhorst_Pack` | **The shared k-point grid** in the electrode plane (x, y). The leads and the device share one cell in that plane, and the device uses each lead as the bulk of its own electrode region — so both must be sampled on the same k-points, and TranSIESTA stops if they are not (§ 0.2). *(Advisory as to whether the density is converged; checkable that they agree)* | 2 + 3 |
 | `kgrid_displacement` | same block | **The grid offset** — the same argument: an offset that differs is a different set of k-points, and TranSIESTA itself refuses a lead whose offset differs from the device's, on all three axes (`ts_electrode.F90:1209`). It acts in the electrode plane only — along z every stage's offset is 0 (§ 0.3a); Γ-centred on a hexagonal cell. **Cited, and written on every stage** (§ 0.3a; [`siesta.md`](?doc=engines/siesta.md) § 6.1) | 2 |
-| `electrodes_bulk` | `TS.Elecs.Bulk` | Whether the lead region inside the device takes the lead's own bulk Hamiltonian. True is right whenever the region really is bulk — which is what the region labels assert. **Shared by the device and the transmission**: TranSIESTA reads it for the device and `tbtrans` takes it as the default of its own setting, so the transmission must read the same value (§ 6.1b). **One value for those two rungs only** (`shared` with `stages = ["device", "transmission"]`, TD11, 2026-10-11): the seed's and the leads' decks never write it, and the shared panel says which rungs it is for ([`template.md`](?doc=engines/template.md) § 5) | 3 |
+| `electrodes_bulk` | `TS.Elecs.Bulk` | Whether the lead region inside the device takes the lead's own bulk Hamiltonian. True is right whenever the region really is bulk — which is what the region labels assert. **Shared by the device and the transmission**: TranSIESTA reads it for the device and `tbtrans` takes it as the default of its own setting, so the transmission must read the same value (§ 6.1b). **One value for those two stages only** (`shared` with `stages = ["device", "transmission"]`, TD11, 2026-10-11): the seed's and the leads' decks never write it, and the shared panel says which stages it is for ([`template.md`](?doc=engines/template.md) § 5) | 3 |
 | *the lead layer count inside the device* | — | Not a transport parameter at all: **geometry**, settled when the junction was built and relaxed. Screening must be complete before the lead boundary, or the self-energy attaches to a region that is not bulk-like. Transport **inherits and verifies** it | 2 |
 
 #### Class C — Stage-local · binds nothing
@@ -3652,11 +3652,11 @@ answers), **each starting from the cited run's mixer and criteria** (§ 3.1,
 TD6). A bulk lead and an open-boundary NEGF cycle do not converge alike, so
 one set for all of them is a compromise none of them asked for. **Declared, not
 assumed**: each of these items carries `stages = "scf"` in the catalogue —
-every rung whose role computes an SCF (the kind table's `computes`): the
+every stage whose role computes an SCF (the kind table's `computes`): the
 seed, both leads and the device in transport; the relaxation, the force
-constants and the optical rung in vibration — never the transmission, which
+constants and the optical stage in vibration — never the transmission, which
 computes none (§ 6.1b). So the transmission's tab
-does not offer them, its deck does not write them, and a per-rung override
+does not offer them, its deck does not write them, and a per-stage override
 naming one there is refused where it is written (§ 3.8.9).
 
 | parameter | keyword | the decision it is | tier |
@@ -3711,7 +3711,7 @@ answers for itself:
 
 | parameter | keyword | note |
 |---|---|---|
-| `write_coor_xmol` | `WriteCoorXmol` | Single points, so one record each. *(`write_forces` and `write_coor_step` are fixed by the rung — Class D)* |
+| `write_coor_xmol` | `WriteCoorXmol` | Single points, so one record each. *(`write_forces` and `write_coor_step` are fixed by the stage — Class D)* |
 | `write_hs` | `SaveHS` | Writes `.HSX`, a post-processing file. **Not** what the ladder consumes — the device reads the leads' `.TSHS`, written by a different keyword |
 | `write_molwatch_log` · `verbose_comments` | — | Monitoring, deck commentary |
 
@@ -3721,17 +3721,17 @@ Exposing these as controls would offer a choice with one correct answer.
 
 | parameter | keyword | what the role fixes | tier |
 |---|---|---|---|
-| `solution_method` | `SolutionMethod` | The stage's identity: a closed periodic warm-up, a bulk lead, an NEGF device. It declares the SCF rungs too (`stages`, Class C's list): on transport the role answers it; on the vibration ladder, where it is a choice, the declaration is what keeps it off a rung that runs no SCF | 1 |
+| `solution_method` | `SolutionMethod` | The stage's identity: a closed periodic warm-up, a bulk lead, an NEGF device. It declares the SCF stages too (`stages`, Class C's list): on transport the role answers it; on the vibration ladder, where it is a choice, the declaration is what keeps it off a stage that runs no SCF | 1 |
 | *the k-points along z* | `%block kgrid_Monkhorst_Pack` · `TBT.k` | One k-point, offset 0, on the seed, the device and the transmission — the device and the transmission are open along z and both engines force one point there, and the seed's density is only their starting point (§ 0.2). It is the third component of `kgrid`, `tbt_k_grid` and `kgrid_displacement`, which no stage reads as a choice: drawn locked on the form, and another value refused on every door (`kmesh.fixed`, [`siesta.md`](?doc=engines/siesta.md) § 6.1) | 2 |
 | *the leads write their Hamiltonian* | `TS.HS.Save` | A lead that omits it concludes having produced nothing the device can attach to | 1 |
 | *each lead's label* | `SystemLabel` | Derived by `prep` from the calculation's one label (`system_label`, shared — Class A): the stem the device's `TS.Elec` reference is built from | 1 |
-| `bias_voltage_v` | `TS.Voltage` | The bias point this rung's deck is for: the description's axis (`task.bias`) names it, and each point's device and transmission decks carry its own (§ 2a.10) | 1 |
+| `bias_voltage_v` | `TS.Voltage` | The bias point this stage's deck is for: the description's axis (`task.bias`) names it, and each point's device and transmission decks carry its own (§ 2a.10) | 1 |
 | `write_forces` · `write_coor_step` | `WriteForces` · `WriteCoorStep` | Every step's forces and coordinates in the output, which molbuilder reads back — fixed on every SIESTA run that runs an SCF, not only here: the seed, the leads and the device; the transmission writes neither (§ 6.1b; `template.md` § 6.4). **The device's forces are not computed**: its continued-fraction equilibrium contour switches TranSIESTA's forces off whatever the deck asks, and it says so — *ALL FORCES AFTER TRANSIESTA HAS RUN ARE WRONG* — setting the energy-density matrix the stress is built from to zero too; so no surface shows a device's force or stress, each saying why instead (`model/parse.md` § 5d.5, § 5d.6; the user, 2026-10-17) | 1 |
 | `tbt_solution_method` | `TBT.SolutionMethod` | `BTD`, on the transmission: the only method tbtrans has — any other word stops it (`m_tbt_options.F90:490`). Written, so the deck says what runs | 1 |
 | `ts_hartree_fix` | `TS.Hartree.Fix` | `C`, on the device: the plane where the Hartree potential is held, which follows from the transport axis — always the cell's third, along z. TranSIESTA's own default is that axis's letter; any other spelling, `-C` included, is a different request it warns about (`m_ts_hartree.F90:50-72`). Written, so the deck says what runs | 1 |
 | `tbt_spin` | `TBT.Spin` | `0`, on the transmission: every spin channel computed — both of a polarized device, the one of any other — since a transmission point is done, and read by the record, with both (§ 6.1). `1` or `2` would compute one channel alone *(the user, 2026-10-25)* | 1 |
 
-*(No atom is wrapped: every rung's atoms are placed by the engine offset
+*(No atom is wrapped: every stage's atoms are placed by the engine offset
 ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
 § 6.0), a rigid translation that cannot reorder a lead's range.)*
 
@@ -3750,7 +3750,7 @@ here, is read so: its 0 read as not set
 
 #### Class E — Machine · per stage · changes no answer
 
-The leads are small cells, the device is the expensive rung, the transmission is
+The leads are small cells, the device is the expensive stage, the transmission is
 nearly free — so these *should* differ across stages.
 
 | parameter | note |
@@ -3764,7 +3764,7 @@ nearly free — so these *should* differ across stages.
 
 | parameter | why |
 |---|---|
-| `net_charge` | Held over with gating (§ 2a.7). In NEGF the charge is set by the leads' chemical potentials, so for a neutral junction it is moot; a gated or electrochemical junction is a separate design. **Declared and enforced** — the catalogue row carries `calculations = ["optimization", "vibration"]`, so no transport template offers it; the transport kind fixes its charge at 0 (the kind table's `charge`), so a transport config that states another is said to have no effect (`metadata.check_inactive`), every rung written at 0, and describe and every prep warn of a cited run recorded at another, the junction computed at 0 on that geometry (`citation_defaults.charge_finding`). A charge that no rung wrote would run a charged junction neutral without a word — TranSIESTA does not complain, and the transmission curve is simply for a different molecule |
+| `net_charge` | Held over with gating (§ 2a.7). In NEGF the charge is set by the leads' chemical potentials, so for a neutral junction it is moot; a gated or electrochemical junction is a separate design. **Declared and enforced** — the catalogue row carries `calculations = ["optimization", "vibration"]`, so no transport template offers it; the transport kind fixes its charge at 0 (the kind table's `charge`), so a transport config that states another is said to have no effect (`metadata.check_inactive`), every stage written at 0, and describe and every prep warn of a cited run recorded at another, the junction computed at 0 on that geometry (`citation_defaults.charge_finding`). A charge that no stage wrote would run a charged junction neutral without a word — TranSIESTA does not complain, and the transmission curve is simply for a different molecule |
 
 ### 2a.14 The map in the code
 
@@ -3773,35 +3773,35 @@ nearly free — so these *should* differ across stages.
 | | in the code |
 |---|---|
 | **Class A · Shared** | the **template**, `<label>.template.toml`, written by `molbuilder describe` with its values **defaulted from the cited relaxation** and editable thereafter |
-| **Class C · Stage-local** | `Stage.overrides`, with **`stages`** on the catalogue row — a list of rungs, or the set `"scf"`, every rung that runs an SCF — saying which rungs may own each item |
-| **Class D · Role-fixed** | **`role = [...]`** on the row — the third answerer after `allocation` (the scheduler) and `citation` (a cited run). A `role` item is not a form field, not a stage-table column, carries no value in a template of that kind, and no stage override, pin or sweep may set it. **Its answer is put into the rung's config by `resolve`** — the catalogue's `value`, or the rung's own in `role_values` (the device's `transiesta`), or the bias point it renders — so the section writes it like any other item, and no block types the line |
+| **Class C · Stage-local** | `Stage.overrides`, with **`stages`** on the catalogue row — a list of stages, or the set `"scf"`, every stage that runs an SCF — saying which stages may own each item |
+| **Class D · Role-fixed** | **`role = [...]`** on the row — the third answerer after `allocation` (the scheduler) and `citation` (a cited run). A `role` item is not a form field, not a stage-table column, carries no value in a template of that kind, and no stage override, pin or sweep may set it. **Its answer is put into the stage's config by `resolve`** — the catalogue's `value`, or the stage's own in `role_values` (the device's `transiesta`), or the bias point it renders — so the section writes it like any other item, and no block types the line |
 | **Class E · Machine** | `allocation` items |
-| the results that propagate | the DAG in `stage_inputs`, taken at each rung's first launch by `transport_inputs` |
+| the results that propagate | the DAG in `stage_inputs`, taken at each stage's first launch by `transport_inputs` |
 
-#### Every rung renders through the framework
+#### Every stage renders through the framework
 
 ```mermaid
 flowchart LR
     T["<b>the template</b><br/>Class A, defaulted from<br/>the cited relaxation"]
-    O["<b>this rung's overrides</b><br/>Class C"]
+    O["<b>this stage's overrides</b><br/>Class C"]
     T --> R["<b>resolve</b><br/>→ ParameterSet<br/><i>with provenance</i>"]
     O --> R
     R --> S["<b>spec_for</b><br/>(struct, cfg, names=,<br/>calculation='transport')"]
-    ST["<b>the structure this<br/>rung describes</b>"] --> S
+    ST["<b>the structure this<br/>stage describes</b>"] --> S
     S --> D["<b>DeckSpec</b><br/>layout as a table"]
     D --> P["<b>prepare_deck</b><br/>validate · render · write<br/>· read back · check gate"]
     P --> F["the .fdf<br/>+ .validation.txt"]
 ```
 
 **And the structures are two, out of one file** — which is why one seam
-renders every rung:
+renders every stage:
 
-| rung | the structure it describes | where it comes from |
+| stage | the structure it describes | where it comes from |
 |---|---|---|
 | seed · device · transmission | the **junction** | the cited relaxation, sorted |
 | electrode_L · electrode_R | the **lead** | *the same file*, `extract_electrode_model(dev, "L-electrode")` — a subset selected by region label, then `as_structure()` |
 
-Every SCF rung's deck carries `MaxSCFIterations` and `DM.Tolerance` from the
+Every SCF stage's deck carries `MaxSCFIterations` and `DM.Tolerance` from the
 description, with provenance; the transmission's deck carries no SCF setting
 (§ 6.1b).
 
@@ -3846,10 +3846,10 @@ densities?* On the optimization ladder it governs a relaxation that may take
 days.
 
 A transport ladder is **four single points and one post-processing step**, so
-the question does not mean the same thing on every rung, and on one of them it
+the question does not mean the same thing on every stage, and on one of them it
 means nothing at all.
 
-| rung | does it iterate? | the state a restart would pick up | is "continue vs clean" worth asking? |
+| stage | does it iterate? | the state a restart would pick up | is "continue vs clean" worth asking? |
 |---|---|---|---|
 | `seed` | an ordinary SCF | its own last `<label>.DM` | barely — its whole output *is* a `.DM`; one not converged continues from its own (§ 2a.11) |
 | `electrode_L` / `electrode_R` | an ordinary SCF on a bulk lead | none — a lead declares no restart file | **no** — launched again, a lead runs from its deck alone; a bulk lead is cheap to run again |
@@ -3873,7 +3873,7 @@ and the transmission has no iteration to resume.
 **The two hand-overs, and how SIESTA reads each.**
 
 * The seed's `.DM` reaches the device's first point through `DM.UseSaveDM`,
-  which the device deck writes. That is a *hand-over between rungs*, not a
+  which the device deck writes. That is a *hand-over between stages*, not a
   restart — the arrow runs seed → device and never back.
 * A later point starts from the `.TSDE` of the closest point before it that ran, copied
   in as its own `<label>.TSDE`, and **TranSIESTA reads it under
@@ -3892,20 +3892,20 @@ and the transmission has no iteration to resume.
 **Is `DM.UseSaveDM` honoured in a TranSIESTA run?** Measured against SIESTA
 5.4.2's own binary: yes. The one path that overrides it is a geometry
 relaxation — *"DM re-use not allowed. Resetting DM at every geometry step /
-DM.UseSaveDM overridden!!"* — and a transport rung is never that: none of the
+DM.UseSaveDM overridden!!"* — and a transport stage is never that: none of the
 five decks carries an `MD` block, by design (the kind excludes the relaxation
 driver, § 3.3).
 
 **Why the missing keyword is not the hazard it looks like.** The electrode
-rungs write no restart keyword at all, and SIESTA reads `<label>.DM` whenever
+stages write no restart keyword at all, and SIESTA reads `<label>.DM` whenever
 the file is there whatever the deck omits (`DM.UseSaveDM` is true by default,
 the manual's *SCF loop*) — so in principle a lead could warm-start from stale
 state without being asked. In practice every run folder is opened **empty**:
-its first run is given the rung's own files and, at its first launch, its
-kind's gather, and nothing else (a rung takes no `--from`,
+its first run is given the stage's own files and, at its first launch, its
+kind's gather, and nothing else (a stage takes no `--from`,
 [`job-system.md`](?doc=execution/job-system.md) § 5.4); a run launched again,
 warm, is given copies of what its own newest run left of the restart files
-the rung declares — the seed's `.XV` and `.DM`, the device's `.XV`, `.DM`
+the stage declares — the seed's `.XV` and `.DM`, the device's `.XV`, `.DM`
 and `.TSDE`; the leads declare none — the state to continue from, not a stale one (§ 2a.11). Nothing stale
 is there to pick up, and a run script started in a run that already holds a
 start refuses, naming `jobset launch`
@@ -3917,8 +3917,8 @@ is read** (TranSIESTA's electrode options, `TS.Elec.<>.DM-init` and
 overwrite its electrode regions' starting density with the bulk one: the
 option's default, `diagon`, never does; `bulk` does, and *"requires the DM
 file for the electrode to be present"*; and *"only force-bulk will have effect
-if $V \neq 0$"*. No rung's deck writes either option, so
-every rung takes the default, `diagon`, and no lead's density is read: the
+if $V \neq 0$"*. No stage's deck writes either option, so
+every stage takes the default, `diagon`, and no lead's density is read: the
 lead's `.TSHS` (`TS.HS.Save`, I13) is the whole of what the device needs from
 it. A person who sets `bulk` (read at 0 V) or `force-bulk` (read at any bias)
 needs the lead run to save its density, `TS.DE.Save` — the case worth knowing,
@@ -3946,7 +3946,7 @@ of voltages. **A wider question is a new calculation, in a folder of its own,
 that reuses the finished one.** It starts as the finished calculation's
 description; you change what the new question asks; its prep **copies in**
 every group the finished calculation already computed, and the rest runs here
-— a rung of points **taking over**, at its first launch, the points already
+— a stage of points **taking over**, at its first launch, the points already
 computed. What is reused is copied, and every record in the new calculation
 names a run of its own, so it reads, launches and restores as any calculation
 does. The finished calculation is never written by it. § 1.2 says what each
@@ -3954,12 +3954,12 @@ change re-runs; this section says how the new calculation reuses the rest.
 
 > **The rule.** A group is **copied in** when, for each of its members, the
 > finished calculation's newest run of it has ended and holds every result
-> this calculation describes, each done — a rung of points: every point it
-> describes, a run holding more leaving the rest behind; a rung this
+> this calculation describes, each done — a stage of points: every point it
+> describes, a run holding more leaving the rest behind; a stage this
 > calculation runs once, where the finished one ran points: its point at the
 > first frame and 0 V — ran **the same calculation** as the deck this
 > calculation renders for it now, and every stage it takes inputs from is
-> copied in too. A point of a rung
+> copied in too. A point of a stage
 > prepared here is **taken over** from the finished calculation on the same
 > terms, one point at a time. The question is the gather's own (§ 6.1: the
 > newest run, finished or done; the same engine input as this calculation's
@@ -4038,8 +4038,8 @@ physics or in the parameter choices, which the results that did finish were
 computed with too *(the user, 2026-10-25: "A, keep it as built, but with
 warning of unfinished points because this could indicate problems in
 physics or parameter choices")*. A stage is copied only from a run that
-has ended. While O's newest run of a rung of points is still going, the
-points it has finished are taken over at this rung's first launch and the
+has ended. While O's newest run of a stage of points is still going, the
+points it has finished are taken over at this stage's first launch and the
 rest run here; when it already holds every point asked, the launch refuses
 — prepare again once it has ended, and the stage is copied in. An older run never stands in for a
 newer one that failed, is still running, or was never started: launch that
@@ -4114,7 +4114,7 @@ as for any calculation. The describe copies no run.
   naming both — on the Transport tab's Describe, the engine strip's.
 - **A USER-CUSTOM zone is not carried**: the zone § 6.1's comparison merges is
   the one in the deck this calculation's prep wrote, so a keyword typed into
-  the finished calculation's deck makes its rung run here, the keyword named
+  the finished calculation's deck makes its stage run here, the keyword named
   as the difference.
 - **The junction's citation is read as for any calculation** (§ 1.1, *The
   first prep*): the record travels, and a cited pair edited since is refused
@@ -4179,7 +4179,7 @@ one action, *Start a new calculation from &lt;name&gt;'s junction with these
 settings* (the frame set's citation in its place when a set is cited), cites
 the junction again as a new calculation that
 reuses nothing, its cards starting from the values chosen in the finished
-one — each rung's own, and each shared value its template says is the
+one — each stage's own, and each shared value its template says is the
 person's (the lock's `chosen`), among them what its citation asks of the
 person, drawn as the citation's own panel draws it (a pair's
 pseudopotential directory, `asked_of_the_person`); a value cited from the
@@ -4187,7 +4187,7 @@ junction is cited again, and a value nobody chose — a default, or a cited
 value the person emptied — stays not chosen, blank (the lock's `blank`):
 what an extension is not for is
 never edited inside one. **The Transport tab's Describe holds the limits**:
-the fixed rungs keep the finished calculation's own values, and a changed
+the fixed stages keep the finished calculation's own values, and a changed
 fixed value, its rename or its label changed is refused by name, nothing
 written
 (`transport.reuse.Extension.refusal`).
@@ -4331,7 +4331,7 @@ one:
 
 | each member's newest run in the finished calculation | the group |
 |---|---|
-| holds every result this calculation describes, each done — a rung of points: every point it describes, more being left behind; a rung run once here, from points there: its point at the first frame and 0 V — the same calculation as the deck rendered now; every stage it takes inputs from copied in | **copied in**, when every member's is |
+| holds every result this calculation describes, each done — a stage of points: every point it describes, more being left behind; a stage run once here, from points there: its point at the first frame and 0 V — the same calculation as the deck rendered now; every stage it takes inputs from copied in | **copied in**, when every member's is |
 | another calculation, a result it does not hold, an input from a stage this calculation does not copy in — each difference named; not finished, a result not done, not there — its state named | **prepared here**, as in any calculation |
 
 The run asked is the **newest**, as every hand-over asks (`job-system.md`,
@@ -4358,10 +4358,10 @@ in the same folders — fewer voltages — every run is still copied whole, and
 a result this calculation does not describe stays in its copy, unread: every
 reader finds a run's results by the description. **When this calculation
 keeps them in other folders** — one geometry where the finished calculation
-ran a frame set, or a rung run once here where it ran points — only the
+ran a frame set, or a stage run once here where it ran points — only the
 newest run's results this calculation describes are copied, as `run-0`, each
 where this calculation keeps it (a point's folder, or the run's own folder
-for a rung run once), its folder stamped as this calculation's — a run of
+for a stage run once), its folder stamped as this calculation's — a run of
 points a container, a result a run. Each carries its own `.copied-from`,
 naming the result it is a copy of, and its records of what it was given and
 what it continued from, **each folder they name moved to where this
@@ -4394,11 +4394,11 @@ supports you*); its way back is the state saved before the prep that copied it
 in, whose note says so — `… · before prep task group 1 (seed, electrode_L,
 electrode_R), copied in from lowbias_local`.
 
-**A group prepared here** is prepared as in any calculation, and **a rung of
+**A group prepared here** is prepared as in any calculation, and **a stage of
 points in it takes points over from the finished calculation at its first
 launch**, as a warm launch takes over its own done points (§ 2a.11): each
-point the finished calculation's newest run of the rung holds done, that ran
-the same calculation as this rung's deck at that point, and whose inputs this
+point the finished calculation's newest run of the stage holds done, that ran
+the same calculation as this stage's deck at that point, and whose inputs this
 calculation copied in or took over from the same finished point — a
 transmission point's device point, taken over by this calculation's device
 run from the point that point gathered — is copied into the point's folder.
@@ -4416,7 +4416,7 @@ index names the point it was taken over from (`taken_from`), the one record, as 
 point a warm launch takes over: one copier (`materialize.take_over`). The rest are walked, a new
 voltage starting from the closest voltage before it in its frame that ran, a
 point taken over among them (§ 1.1, step 4). A point is a frame and a voltage,
-matched as such; a rung the finished calculation ran once is its 0 V point on
+matched as such; a stage the finished calculation ran once is its 0 V point on
 its first frame — so a calculation that leaves the low-bias approximation takes over
 the 0 V device and transmission points the finished one computed.
 
@@ -4434,9 +4434,9 @@ when you launch it again.
 asked about, before it writes**: for each group in the ladder's order, copied
 in — each run, where it comes from, how it ended and its size, and what of it
 is left behind — or prepared here, with what decided it: each difference of
-the new request as it reaches that rung, in the words of § 6.1's comparison,
-or the finished run's state — a change of shape, a rung run once against a
-rung of points, said by what each calculation runs. A run copied in names
+the new request as it reaches that stage, in the words of § 6.1's comparison,
+or the finished run's state — a change of shape, a stage run once against a
+stage of points, said by what each calculation runs. A run copied in names
 the results it holds that this calculation does not describe: copied and
 unread, or left behind. **A result short of done is warned of**: for each stage, when the
 finished calculation's newest run of it has ended holding a result short of
@@ -4448,7 +4448,7 @@ file missing — and that such a result can mean a problem in the physics or in
 the parameter choices. It decides nothing: a stage run once is copied when its
 run finished, as this calculation's own gather would take it
 (`continuation.usable`), and the results that finished are reused all the
-same *(the user, 2026-10-25)*. For a rung of points
+same *(the user, 2026-10-25)*. For a stage of points
 prepared here, the points its first launch will take over, from which run,
 and the points it will walk, and why each point the finished calculation
 holds is walked: its newest run never launched, the point not done there —
@@ -4511,7 +4511,7 @@ point does, its `shared/` in its run's folder (the manifest's example above).
 
 - the finished calculation's newest transmission run holds the point — the
   same frame and voltage — done;
-- this rung's deck at that point is the same calculation as the finished
+- this stage's deck at that point is the same calculation as the finished
   point's **but for its energies**: rendered with the finished point's
   contour in place of its own, it is the same engine input (§ 6.1's door,
   asked unchanged);
@@ -4613,7 +4613,7 @@ point's deck records it. The transmission's first launch copies the finished
 point's energies into the run's point folder, from the point the deck
 names. **Every launch that walks a
 sharing point gives it its energies**: a launch again, warm or cold, copies
-them from the rung's newest run that holds them whole — its `shared/`, with
+them from the stage's newest run that holds them whole — its `shared/`, with
 its `.copied-from` — or, with none, from the point the deck names; a point
 taken over carries its `shared/` with it.
 
@@ -4700,16 +4700,16 @@ in the totals:
 | the window changed — its range, its size, its point density | the seed, both leads, the device | — | at every transmission point, the energies the finished point did not compute; shared, those it did, exactly — when the two grids hold energies in common; a grid that holds none, or lies wholly inside the finished one, runs whole |
 | another transmission k-point grid, broadening or output | the seed, both leads, the device | — | the transmission, every point, every energy |
 | more voltages, self-consistent | the seed, both leads | the device's and the transmission's points already converged | each new voltage's device and transmission points |
-| more voltages, the low-bias approximation — while the window reaches $\pm(\lvert V\rvert/2 + 5\,kT)$ of each (§ 1.2) | every rung: the bias list reaches no deck (§ 2a.10) | — | nothing: `summarize task` computes the new voltages' currents from T(E, 0) |
+| more voltages, the low-bias approximation — while the window reaches $\pm(\lvert V\rvert/2 + 5\,kT)$ of each (§ 1.2) | every stage: the bias list reaches no deck (§ 2a.10) | — | nothing: `summarize task` computes the new voltages' currents from T(E, 0) |
 | the low-bias approximation left for the self-consistent treatment | the seed, both leads | the 0 V device and transmission points | every other voltage's device and transmission points |
-| the self-consistent treatment left for the low-bias approximation | every rung: the device's and the transmission's 0 V results on the first frame, as the run that runs once here | — | nothing |
-| fewer voltages, or one geometry where the finished calculation ran a frame set | every rung: the results asked | — | nothing |
-| `electrode_kz`, or a value every stage shares | — | — | every rung |
+| the self-consistent treatment left for the low-bias approximation | every stage: the device's and the transmission's 0 V results on the first frame, as the run that runs once here | — | nothing |
+| fewer voltages, or one geometry where the finished calculation ran a frame set | every stage: the results asked | — | nothing |
+| `electrode_kz`, or a value every stage shares | — | — | every stage |
 
 **The new calculation is whole**: its saved states, its download and its
 record hold everything it computed and copied, and the finished calculation
-can be moved or removed once every rung prepared here that reads it has had
-its first launch — a rung of points that takes points over, and a
+can be moved or removed once every stage prepared here that reads it has had
+its first launch — a stage of points that takes points over, and a
 transmission whose points share energies. **The copies are the price, and twice**: a device point's folder
 holds its `.TSDE`, its `.TS.HSX` and its own copies of the leads' `.TSHS` and
 the seed's density, a transmission point's its `.TBT.nc`, whose densities of
@@ -4731,7 +4731,7 @@ the size of what it copies.
   states it (`reuse.finished_window`; before any point of it is done, the
   window it is described with) — and the page draws an extension, with its limits
   (*Extending it*): the bias list and the treatment from its description,
-  the device's and the transmission's tabs from its rungs' overrides, each
+  the device's and the transmission's tabs from its stages' overrides, each
   saying what a change re-runs; the shared panel, the charge-and-spin card
   and the seed's and the leads' tabs not drawn, their values listed under
   *Fixed by &lt;name&gt;*; the rename is its own and is not offered. **Describe**
@@ -4789,12 +4789,12 @@ the size of what it copies.
   here, and keeps the same limits ([`web/task-setup.md`](?doc=web/task-setup.md)
   § 3). Its **Preview** is
   prep's answer, whole: each group *copied in* with its runs and size, or
-  *prepared here* and why, and for a rung of points the points its first
+  *prepared here* and why, and for a stage of points the points its first
   launch takes over — so what is copied, and what it costs, is seen before
   anything is written ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.1).
 - **The Results tab** reads a run copied in as any run of the calculation,
   *copied in from* beside the run's state on the ladder, never of its points,
-  and the report's provenance naming the run each rung was copied in from, the
+  and the report's provenance naming the run each stage was copied in from, the
   point each point was taken over from, and what each point shares ([`web/results.md`](?doc=web/results.md) § 2.4, § 2.5).
 
 #### What stays yours
@@ -4802,7 +4802,7 @@ the size of what it copies.
 - **Whether a finished result is worth reusing** — as for any run you build on
   (`job-system.md`, *What stays yours*).
 - **The finished calculation, while it is read** — at the prep that copies,
-  and at the first launch of a rung of points that takes points over or of a
+  and at the first launch of a stage of points that takes points over or of a
   transmission whose points share energies. Launched
   again or restored between the two, that launch takes from the newest run it
   finds, and says which. No verb of the new calculation writes in it; the one
@@ -4815,7 +4815,7 @@ the size of what it copies.
 A calculation that reuses nothing is unchanged. Reusing a finished one adds
 **two acts** — a group copied in at prep, every run of its members; and a
 transmission point's shared energies copied into its `shared/`, the rest
-computed and the two joined by one door — and **widens one**: a rung of
+computed and the two joined by one door — and **widens one**: a stage of
 points' first launch takes points over from the finished calculation's newest
 run, as a warm launch takes them over from its own. Each copies, and every
 record they leave names a run of this calculation but two that name the finished
@@ -4847,7 +4847,7 @@ molbuilder jobset launch task --bundle BDT-Au/transport/BDTTrans --mode submit
 #
 #    OR THE WHOLE LADDER AS ONE JOB, each group launched when the one before
 #    has finished (job-system.md § 6.0, *A sequence of groups*): one
-#    allocation, the largest any group asks for, the walls summed -- a
+#    allocation, the largest any group asks for, the time limits summed -- a
 #    transmission with GPU use off runs on its cores inside a GPU allocation.
 molbuilder jobset prep task   --bundle BDT-Au/transport/BDTTrans \
     --group 1 --group 2 --group 3 --one-job
@@ -4862,16 +4862,16 @@ molbuilder jobset summarize task        # -> <label>.transport.json + <label>.tr
 |---|---|---|
 | `molbuilder describe --calculation transport` | describe the composite: the junction citation, the bias list, the five fixed stages | `transport/describe.py` — the kind's `describe` part, which the command line asks and the Transport tab's Describe takes too |
 | `molbuilder describe --calculation transport --reuses <finished> [--slot junction=<set>] [--window LO,HI [--finer N]]` | describe a calculation that reuses a finished one, starting as its description and its composed junction, whole — `--bias` and `--low-bias-approximation` set what they set; `--slot junction=` cites a frame set whose frame 0 is the finished junction in its place (§ 2a.16, *A frame set of the same junction*); `--window` fits the transmission window to the finished grid, written as the transmission's own values (§ 2a.16) | `transport/describe.py`, `transport/reuse.py`, `transport/window.py` |
-| `jobset prep task [--group N ...]` | show the groups, offer every group that needs a prep and is preparable — a changed one among them (`job-system.md` § 5.0, checkpoint 2a); compose (sort · gates · extract) on first contact — the frame count taken from that composition, for every rung planned in the same prep — then render each picked group's decks; no gather | `jobset/prep.py::prep_task`, `prep_calculation`, the rung `transport_rung_of` |
-| `jobset launch task [--group N] [--stage <stage>]` | send the next group whose upstream has finished — gathering each rung's inputs at its first launch (`--gather` takes them anew on a launch again); a group as one job; a bias sweep's device or transmission goes as one job walking its points; several `--group` as one job launching each in turn, each rung gathering from the runs the groups before it just finished (`job-system.md` § 6.0, *A sequence of groups*) | `jobset/_cli.py::_launch_unit`, `jobset/submit.py::_plan_member` (the run of points planned), `jobset/submit.py::_points_walk` (its walk) |
+| `jobset prep task [--group N ...]` | show the groups, offer every group that needs a prep and is preparable — a changed one among them (`job-system.md` § 5.0, checkpoint 2a); compose (sort · gates · extract) on first contact — the frame count taken from that composition, for every stage planned in the same prep — then render each picked group's decks; no gather | `jobset/prep.py::prep_task`, `prep_calculation`, the stage `transport_rung_of` |
+| `jobset launch task [--group N] [--stage <stage>]` | send the next group whose upstream has finished — gathering each stage's inputs at its first launch (`--gather` takes them anew on a launch again); a group as one job; a bias sweep's device or transmission goes as one job walking its points; several `--group` as one job launching each in turn, each stage gathering from the runs the groups before it just finished (`job-system.md` § 6.0, *A sequence of groups*) | `jobset/_cli.py::_launch_unit`, `jobset/submit.py::_plan_member` (the run of points planned), `jobset/submit.py::_points_walk` (its walk) |
 | `jobset summarize task` | parse TBtrans output → `<label>.transport.json` (the report) and `<label>.transport.nc` (the data file, § 2a.12), print the I–V table | `transport/record.py`, `transport/datafile.py` |
 | `jobset scratch [--empty] [-y]` | list the leads' surface Green's function files (`*.TSGFL`, `*.TSGFR`) the calculation's runs hold — a device that ran once, a walk that stopped before its end — each with its stage, size and path; a run still going keeps its own — held by a job launched from this machine that is going or whose state this machine cannot tell, or read queued or running by the run door — each kept file said with why; `--empty` removes the rest after one question, `remove them? [y/N]` (`job-system.md` § 5.3) | `jobset/_cli.py::scratch_cmd`, `jobset/runstatus.py::scratch_answer`, `jobset/materialize.py::scratch_in` |
 
 **Gotchas:** the citation names a run's folder or a pair's `.xyz`
 explicitly (§ 3.1 below) — nothing is ever picked for you; a citation
-re-pointed after a rung is prepared leaves the junction's record composed for
+re-pointed after a stage is prepared leaves the junction's record composed for
 the old one, so a gather refuses until a prep composes it afresh (§ 1.1),
-and a rung prepared from the old record is refused at its launch — the way
+and a stage prepared from the old record is refused at its launch — the way
 on is to prepare every group again while none is launched, or, once one is,
 its way back ([`job-system.md`](?doc=execution/job-system.md)'s *How the
 checkpoint supports you*); `--bias` must start at `0.0`
@@ -4902,7 +4902,7 @@ path is (`compose.classify_citation`, its `CITATION_CONDITION`).
 *([`model/overview.md`](?doc=model/overview.md) § 2.2a)*. **A run whose verdict is not a geometry relaxation is
 refused**, as the condition above says — by name, as a run that *relaxed no
 geometry* — through the verdict `_classify_run` reads (`runs.state_of`): a vibration run, whose last
-geometry is a displacement, and a transport rung, whose output reports a
+geometry is a displacement, and a transport stage, whose output reports a
 self-consistent field alone. **A cited run's geometry crosses back first** —
 its relaxed structure and its starting geometry (the leads' *unmoved* gate
 compares the two), restored to the user order through the run's own
@@ -4996,7 +4996,7 @@ its `SCF_RECORD_KEYS`), so a pair saved from a run carries them too.
 > its deck, in any word SIESTA accepts — a cited
 > run carrying a net charge is said by name, the junction computed neutral
 > (§ 2a.7), and a spin left blank
-> is decided ONCE, on the whole junction, and handed to every rung, whose deck
+> is decided ONCE, on the whole junction, and handed to every stage, whose deck
 > says where it came from
 > ([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
 > § 2a, ES1, ES7). A spin-polarized junction's transmission is read in both
@@ -5013,7 +5013,7 @@ its `SCF_RECORD_KEYS`), so a pair saved from a run carries them too.
 > spin-up. A transport calculation offers every treatment SIESTA runs all the
 > same (`offered`, [`template.md`](?doc=engines/template.md) § 6.3a): under
 > `non-collinear` or `spin-orbit` the seed and both leads run, and
-> TranSIESTA's stop is said beforehand on every rung, as information, the deck
+> TranSIESTA's stop is said beforehand on every stage, as information, the deck
 > written as set (`transiesta.STOPS_ON_SPIN`); under `unrestricted` a
 > blank count floats by that rule, a cited run's fixed count is not defaulted
 > into the template (it is left blank, and floats), and a stated count is
@@ -5086,16 +5086,16 @@ and return up; it may never reach across.** Floor 2 is the *description*
 named: `resolve` · `siesta/input` · `pyscf/input` · `runwrap`.
 
 Transport sits on the floors like every kind: its ladder (`transport/stages`)
-and decks (`transport/deck`) on floor 3; its gather, rung builder, reuse,
+and decks (`transport/deck`) on floor 3; its gather, stage builder, reuse,
 describe and points on floor 4; its sum on floor 6
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1).
 
-Every rung's deck is rendered on floor 3 from a `ParameterSet` through
+Every stage's deck is rendered on floor 3 from a `ParameterSet` through
 `spec_for` → `DeckSpec` → `prepare_deck`, with its validation report and check
 gate: a deck written from literal strings outside floor 3 would fix its keyword
 set in code, so no template value, form or `task.json` could reach it. The
-template holds what the person asked for. A transport rung is prepared by
-prep's one table of steps. A rung's memory and threads are `allocation` items,
+template holds what the person asked for. A transport stage is prepared by
+prep's one table of steps. A stage's memory and threads are `allocation` items,
 never template values.
 
 ---
@@ -5172,11 +5172,11 @@ the parameters this way is what makes the rest of the design fall out.
 |---|---|---|
 | **the person** | the transmission window and grid, the TBtrans outputs, broadening, the NEGF contour, the leads | an ordinary item with a `value` |
 | **the citation** | basis, energy shift, XC functional + authors, mesh cutoff, transverse k, electronic temperature — the **electronic contract** | a `citation` item: filled once at `molbuilder describe` from the cited run into this calculation's template, with its source; the person may change it (§ 3.8.0) |
-| **the description** | job label, the bias list | the label is the description's (`task.label`); every rung's SystemLabel is spelt from it, and the template's `system_label` reaches no transport deck. The bias is `task.json`'s own `bias` list, because it is the sweep axis (§ 2a.11) |
+| **the description** | job label, the bias list | the label is the description's (`task.label`); every stage's SystemLabel is spelt from it, and the template's `system_label` reaches no transport deck. The bias is `task.json`'s own `bias` list, because it is the sweep axis (§ 2a.11) |
 | **the machine** | memory ceiling, thread count, ranks | run settings — no template item; the job request's run cards, answered at `prep` (G1; [`template.md`](?doc=engines/template.md) § 2) |
 | **the geometry** | which atoms are electrode / bridge / buffer, which are frozen | **not an item at all** — [`template.md`](?doc=engines/template.md) § 7's structure exclusion; it travels in the `.molstruct.json` sidecar and the deck's ATOM-METADATA block |
 
-A rung's memory cap and thread count are `max_memory_mb` and `omp_threads`:
+A stage's memory cap and thread count are `max_memory_mb` and `omp_threads`:
 `allocation` items answered by the job request's run card, never template
 values ([`template.md`](?doc=engines/template.md) § 2, G1). The citation row
 is the one that needs a name, and § 3.4.3 gives it.
@@ -5200,9 +5200,9 @@ So transport supplies **four layout tables**, selected by the `stage_token` that
 
 An item absent from a stage's layout is simply not written into that stage's
 deck. No control flow, no per-item stage key, and the whole mapping is readable
-as a table. *Which is also why a tab can offer what its rung's layout leaves
-out, and nothing at run time says so: each value a rung's tab offers is set
-alone on that rung, its group prepared again, and the deck prep wrote asked
+as a table. *Which is also why a tab can offer what its stage's layout leaves
+out, and nothing at run time says so: each value a stage's tab offers is set
+alone on that stage, its group prepared again, and the deck prep wrote asked
 whether the engine reads another input — a row per value, from the tab's own
 schema (`tests/test_transport_on_a_real_junction_e2e.py`).* Verified: nothing downstream of `spec_for` is stage-aware — the
 stage token only names the file — so four shapes need no framework change.
@@ -5278,7 +5278,7 @@ marked **[new]**.
         │
         ├─ resolve(template_text, task, allocation=…, stage=…,
         │          run_settings=…)
-        │       the template ⊕ the rung's own values ⊕ its run card
+        │       the template ⊕ the stage's own values ⊕ its run card
         │       → ParameterSet, with provenance; the cited values are
         │       already in the template, written at describe
         │
@@ -5293,7 +5293,7 @@ marked **[new]**.
                 the device's scratch_dir = tsgf; run-0 opened
 
   jobset launch task [--group N | --stage <stage>]
-        ├─ a rung's first launch (or --gather): gather.gather_sources —
+        ├─ a stage's first launch (or --gather): gather.gather_sources —
         │       the three gates, then the inputs copied into the run
         └─ sends what prep wrote — its header to the scheduler, or its
                 run script here; a run of points goes as one walk, its
@@ -5323,23 +5323,23 @@ Each line is falsifiable, and ordered by § 3.2's floors.
    found. The `TS.*` and `TBT.*` values are catalogue items with their notes
    (§ 6.1b): written through the section walk, where the check gate sees each
    line — `TS.Voltage`, a `role` item, among them — and the T(E) window's
-   three values through the rung's own block, each asked of the framework's
+   three values through the stage's own block, each asked of the framework's
    door and written with its note, the k-point grid block's precedent.
    `TBT.k` is always the block, which carries the offset (`kmesh.write`,
-   [`siesta.md`](?doc=engines/siesta.md) § 6.1). `TBT.HS` is a rung line
+   [`siesta.md`](?doc=engines/siesta.md) § 6.1). `TBT.HS` is a stage line
    derived from the label, with no row.
 3. **Every stage deck has a `.validation.txt` and a USER-CUSTOM zone**, and a
    deck that fails its own read-back check refuses instead of running. A
-   keyword typed in a rung's USER-CUSTOM zone is the same engine input in the
+   keyword typed in a stage's USER-CUSTOM zone is the same engine input in the
    run and in the deck the gather compares it with — the deck prep wrote for
-   that rung, its point's for a rung with points (`gather.prepared_deck`;
+   that stage, its point's for a stage with points (`gather.prepared_deck`;
    § 6.1) — and in the deck a prep renders, which keeps the zone
    (`gather.rung_deck_now`, `script_emit.merge_user_custom_from_target`).
 
 **`prep` is the conductor, not a decider.**
 
 4. **Prep has no transport arm.** The compose, the electronic state and the
-   points are the transport rung's own steps in prep's one table, and the
+   points are the transport stage's own steps in prep's one table, and the
    gather the entry's
    ([`script-preparation.md`](?doc=execution/script-preparation.md) § 3.0).
    The compose hands to `resolve`, so a transport run has a `ParameterSet`
@@ -5349,14 +5349,14 @@ Each line is falsifiable, and ordered by § 3.2's floors.
 **Floor 2 — hold what the person asked for.**
 
 5. **The deck carries what the description says**: the engine's full section
-   set, and `MaxSCFIterations` / `DM.Tolerance` reach every SCF rung *from the
+   set, and `MaxSCFIterations` / `DM.Tolerance` reach every SCF stage *from the
    template*, with provenance — from the **description**, not from the
    citation, which only supplies the defaults (§ 2a.7, ruling 1).
-6. Every rung resolves a `SiestaConfig`; the region-label vocabulary is
+6. Every stage resolves a `SiestaConfig`; the region-label vocabulary is
    `transport/sort.py`'s.
 7. The transport form is generated from the catalogue
    (`catalogue_to_form_schema`).
-8. `varies` on a transport description is every item the rungs' own values
+8. `varies` on a transport description is every item the stages' own values
    name (`jobset.ladder.fresh_varies`), because Class C is per stage by design
    (§ 2a.3); the preflight ([`stages.md`](?doc=engines/stages.md) § 6.6) has
    no transport branch.
@@ -5375,7 +5375,7 @@ Each line is falsifiable, and ordered by § 3.2's floors.
 12. `max_memory_mb` and `omp_threads` are `allocation` items, answered at
     `prep`, not fields of a description.
 
-### 3.6a The rungs on the seam
+### 3.6a The stages on the seam
 
 **The transport arm is a render argument.** `siesta/input.py::spec_for`
 dispatches `calculation == "transport"` to the kind's own module
@@ -5412,7 +5412,7 @@ stamps among them — are not compared, nor the run settings' keywords; the run
 record and the report ask the same door (`deck_record.same_calculation`,
 [`execution/job-request.md`](?doc=execution/job-request.md) § 6).
 
-**A rung's mixer and SCF criteria** are the cited deck's where it states them
+**A stage's mixer and SCF criteria** are the cited deck's where it states them
 (§ 3.1); otherwise the catalogue's — `SCF.Mixer.Weight 0.02`,
 `SCF.Mixer.History 8`, `DM.Tolerance 1.0e-05`, `DM.EnergyTolerance 1.0e-04
 eV` — each marked not chosen in the deck.
@@ -5437,8 +5437,8 @@ This section is the one statement of the parameter surface.
 
 | question | the answer, and it is the code's |
 |---|---|
-| **When do the cited run's values arrive, and may the person change them?** | **Once, at `molbuilder describe`**, into this calculation's own template, by `transport/citation_defaults.py` — *"the whole of the filling"* (`template.md` § 6.4). After that the template is the answer and `prep` reads the file, never the citation. The person **may change any of them**; a change applies to all five rungs at once because there is one template (§ 2a.7 ruling 1) |
-| **Where are the shared values edited?** | In **one panel that writes the template** (§ 3.8.2). **Never edited** on the per-rung form, because that form's payload is a rung's override bag and a shared value given to one rung is refused at `prep`. On the transport tab they are **shown by that panel**, card 2, above the per-rung form (card 4), so the form carries no second copy; every other surface that presents the calculation presents them as **read-only echoes naming their source** (`template.md` § 6.6 obligation 3 — § 3.8.9 says which surface does so today). They are not hidden; they are elsewhere |
+| **When do the cited run's values arrive, and may the person change them?** | **Once, at `molbuilder describe`**, into this calculation's own template, by `transport/citation_defaults.py` — *"the whole of the filling"* (`template.md` § 6.4). After that the template is the answer and `prep` reads the file, never the citation. The person **may change any of them**; a change applies to all five stages at once because there is one template (§ 2a.7 ruling 1) |
+| **Where are the shared values edited?** | In **one panel that writes the template** (§ 3.8.2). **Never edited** on the per-stage form, because that form's payload is a stage's override bag and a shared value given to one stage is refused at `prep`. On the transport tab they are **shown by that panel**, card 2, above the per-stage form (card 4), so the form carries no second copy; every other surface that presents the calculation presents them as **read-only echoes naming their source** (`template.md` § 6.6 obligation 3 — § 3.8.9 says which surface does so today). They are not hidden; they are elsewhere |
 | **What generates the form?** | The **catalogue**, narrowed by kind (`catalogue_to_form_schema`), never a dataclass's field list; the markers it reads are § 3.8.6's |
 
 ---
@@ -5531,13 +5531,13 @@ instead, naming the whole condition and the road to a citable run (§ 3.1).
 
 A person meets two panels and they are not the same kind of thing:
 
-| | **the shared panel** | **the per-rung form** |
+| | **the shared panel** | **the per-stage form** |
 |---|---|---|
-| what it edits | the **template** | a rung's **override bag** |
-| what belongs on it | every value binding all five rungs — Class A (§ 2a.3) | Class C, the values a rung owns alone |
-| how many | **one**, for the calculation | one per rung — a tab each, on one card (§ 3.8.2a) |
+| what it edits | the **template** | a stage's **override bag** |
+| what belongs on it | every value binding all five stages — Class A (§ 2a.3) | Class C, the values a stage owns alone |
+| how many | **one**, for the calculation | one per stage — a tab each, on one card (§ 3.8.2a) |
 | the warning it carries | *changing this rebuilds every stage that reads it* | none needed |
-| what it must never offer as a control | a rung-local value | **a shared value** — offering one is a control `prep` refuses. On this tab the shared panel, card 2, above it (card 4) is where every shared value is shown, so the form carries no second copy (§ 3.8.9) |
+| what it must never offer as a control | a stage-local value | **a shared value** — offering one is a control `prep` refuses. On this tab the shared panel, card 2, above it (card 4) is where every shared value is shown, so the form carries no second copy (§ 3.8.9) |
 
 One editing surface, many read-only echoes (§ 2a.6): one form for both would
 either hide the shared values with nowhere to put them, or offer them and be
@@ -5547,19 +5547,19 @@ refused at prep.
 same call the Structure optimization tab makes. Which fields land on which is answered by the
 markers the catalogue carries, never by a list a blueprint keeps:
 
-| marker | means | shared panel | per-rung form |
+| marker | means | shared panel | per-stage form |
 |---|---|---|---|
 | `calculations` | not a parameter of this kind | — | — |
 | `allocation` | the run states it, on its run card or a prep flag — never the template ([`template.md`](?doc=engines/template.md) § 6.4) | no | no |
-| `role` | the rung's own identity; a choice with one correct answer | no | never a control: **echoed read-only** at the rung's answer, with why (`locked`, `form-schema.md` § 1.1; K7, 2026-09-30) |
-| `shared` *(§ 3.8.6, decided 2026-09-24)* | binds every rung | **yes** — except the `setup` group, whose two members the description (the identity) and the citation (the pseudopotentials: a cited run's travel with it) answer themselves, save what the citation asks of the person — a pair's pseudopotential directory (§ 3.8.1, `citation_defaults.asked_of_the_person`); the same group rule that keeps `staging` off every form (`form-schema.md` § 1.3) | **no** |
-| `citation` | a cited run DEFAULTS it at `molbuilder describe` | yes for a shared row, its provenance shown | for a rung's own row — the SCF stages' mixer and criteria (§ 3.1) — the template's value from the citation, as a blank field's hint |
-| `stages` | only these rungs may own it | — | offered on those rungs' tabs alone |
+| `role` | the stage's own identity; a choice with one correct answer | no | never a control: **echoed read-only** at the stage's answer, with why (`locked`, `form-schema.md` § 1.1; K7, 2026-09-30) |
+| `shared` *(§ 3.8.6, decided 2026-09-24)* | binds every stage | **yes** — except the `setup` group, whose two members the description (the identity) and the citation (the pseudopotentials: a cited run's travel with it) answer themselves, save what the citation asks of the person — a pair's pseudopotential directory (§ 3.8.1, `citation_defaults.asked_of_the_person`); the same group rule that keeps `staging` off every form (`form-schema.md` § 1.3) | **no** |
+| `citation` | a cited run DEFAULTS it at `molbuilder describe` | yes for a shared row, its provenance shown | for a stage's own row — the SCF stages' mixer and criteria (§ 3.1) — the template's value from the citation, as a blank field's hint |
+| `stages` | only these stages may own it | — | offered on those stages' tabs alone |
 
 **`citation` is not the same as `shared`.** `citation` says *who supplies the
 default*; `shared` says *who it binds*. The electronic contract's `citation`
 rows are shared; the SCF stages' mixer and criteria are `citation` rows each
-rung holds its own copy of (§ 3.1). Class A also holds rows nobody's run
+stage holds its own copy of (§ 3.1). Class A also holds rows nobody's run
 answers: `species_order`, `electrodes_bulk`, the pseudopotentials and the
 label.
 Both surfaces are served by `/api/transport/schema?surface=rung|shared`
@@ -5569,22 +5569,22 @@ describe writes (`citation_defaults.transport_template_text`, the panel's
 values typed by `transport.describe.shared_of`), so the tab cannot show one
 calculation and describe another. Each field
 carries the template's value and its source (`form-schema.md` § 1.1): the
-shared panel **holds** them, the citation's answers named as such; a rung's
-tab holds the rung's own values, and shows the template's as what a blank
-field runs. A rung's tab is drawn from what the shared panel holds too, and
+shared panel **holds** them, the citation's answers named as such; a stage's
+tab holds the stage's own values, and shows the template's as what a blank
+field runs. A stage's tab is drawn from what the shared panel holds too, and
 again whenever it changes. The transmission k-point grid is left blank by
 Describe, and a blank one is three times the shared grid, worked out when the
 transmission's deck is written (`kmesh.mesh_for`, § 0.3b) — so it follows the
 shared grid, cited or set, whenever that changes. The two panels sit one above the
-other on the tab (cards 2 and 4), so the per-rung form carries no second echo
+other on the tab (cards 2 and 4), so the per-stage form carries no second echo
 of the shared values on this page.
 
 The organisation of each panel is `web/form-schema.md` § 1.3's two axes and
 is not chosen here: `group` is the outer card, `category` the legend inside.
 
-#### 3.8.2a The per-rung form is a TAB PER RUNG, and its cards fold *(user, 2026-09-24)*
+#### 3.8.2a The per-stage form is a TAB PER STAGE, and its cards fold *(user, 2026-09-24)*
 
-**A rung tab's control ids carry the rung** (`t-<rung>-<item>`; the schema
+**A stage tab's control ids carry the stage** (`t-<rung>-<item>`; the schema
 route's `id_prefix`), so no two tabs share an id and a finding's `where` lands
 on one control ([`science/validation.md`](?doc=science/validation.md) § 4.1
 R2) *(2026-10-08, B8 U5 / S3)*.
@@ -5596,16 +5596,16 @@ correct order".)*
 
 | | why |
 |---|---|
-| **One tab per rung**, in ladder order, numbered `1 · seed` … `5 · transmission`. The strip is `lib/tab-strip.js`'s, the switcher the engine strips already use | the person answers *which rung* by choosing the tab. A value typed there is that rung's own override bag; nothing routes |
-| **Each tab opens with one line** on what the rung computes and what it hands on — `transport/stages.py::rung_notes()`, its numbers read from the catalogue and `kmesh`, served by the schema route | the flow § 6.1 draws, read at the point of setting |
-| **A tab offers** the items the rung owns (`stages` names it) and the items any rung may set (no `stages`) | never another rung's item — that is on its own tab — and never a shared one — that is card 2 |
-| **Inside a tab the group cards fold** (`renderForm`'s `foldable` option, `form-schema.md` § 1.3): a card holding an item the rung OWNS opens; a card holding only any-rung items starts folded, its summary naming the count. **Every card is named with the rung** (*seed · Convergence targets*) and one sentence above them says the values are the rung's own over the template's — the schema's `card_prefix` and `stage_words` *(user, 2026-10-09: "make sure the title and text in each panel for these stages are clear ... so the user is not confused by the repetition")* | the rung's own physics is what the eye lands on; the seed, both leads and the device each carry the same SCF settings with their own values, and each tab says whose they are |
-| **The describe door takes per-rung bags** — `stages: {rung: {item: value}}`, the shape `task.stages` carries — and refuses a bag naming an item the rung does not own, through the one door `prep` refuses from (`template.why_not_in`, the description's check — `validation/task.py`) | A rung's values are its own bag; nothing routes an item to a rung |
-| **The ladder is its five rungs, in order** — a transport description's `stages` are `seed`, `electrode_L`, `electrode_R`, `device`, `transmission`, every one — the seed among them, since the device starts from its density (user, 2026-10-12, withdrawing ruling Q4's skip) — its stages the kind's roles (`execution/architecture.md` § 3.3); the description's reader refuses any other ladder, naming the five rungs, and Task setup offers no control that would change it (`web/task-setup.md` § 5.3) *(user, 2026-10-11)* | a rung removed, added, renamed or moved is a ladder no prep can walk |
-| **Describe is one act, and the server writes it** — `POST /api/transport/describe` names the folder (`dest`); the door refuses a folder where `job-contracts.md` § 2.5 places no calculation (`describe.refuse_place`), and one that already holds a description or would put one calculation inside another — the citation's among them (§ 3.1) — (`describe.refuse_described`, `project-layout.md` § 7, invariant 2a): every describe door's checks, Build's hand-over's and `molbuilder describe`'s too — and writes the template, `task.json` and `job-request.json`, every file or none, through the writer every describe takes (`describe.write_description`); the browser writes neither (`web/handover-procedure.md` § 4) *(user, 2026-10-11)*. Once written, the description is Task setup's to edit, as every kind's is: each rung's own values in its Stages card (`web/task-setup.md` § 5.3), the run's settings on each rung's run card. The citation, the electrode rename and the bias are what the calculation is (§ 3.8.1, § 4), and Task setup's cards show them and change none. The citation names the calculation — its run id is derived from it — so a different junction is a new description in a new folder; the rename and the bias are corrected in `task.json` itself, in Task setup's editor, as `molbuilder describe`'s refusal says of a described folder (user, 2026-10-01); a shared value is the template's, changed in that file | The refusal belongs to the door that writes, so the browser writes no file |
+| **One tab per stage**, in ladder order, numbered `1 · seed` … `5 · transmission`. The strip is `lib/tab-strip.js`'s, the switcher the engine strips already use | the person answers *which stage* by choosing the tab. A value typed there is that stage's own override bag; nothing routes |
+| **Each tab opens with one line** on what the stage computes and what it hands on — `transport/stages.py::rung_notes()`, its numbers read from the catalogue and `kmesh`, served by the schema route | the flow § 6.1 draws, read at the point of setting |
+| **A tab offers** the items the stage owns (`stages` names it) and the items any stage may set (no `stages`) | never another stage's item — that is on its own tab — and never a shared one — that is card 2 |
+| **Inside a tab the group cards fold** (`renderForm`'s `foldable` option, `form-schema.md` § 1.3): a card holding an item the stage OWNS opens; a card holding only any-stage items starts folded, its summary naming the count. **Every card is named with the stage** (*seed · Convergence targets*) and one sentence above them says the values are the stage's own over the template's — the schema's `card_prefix` and `stage_words` *(user, 2026-10-09: "make sure the title and text in each panel for these stages are clear ... so the user is not confused by the repetition")* | the stage's own physics is what the eye lands on; the seed, both leads and the device each carry the same SCF settings with their own values, and each tab says whose they are |
+| **The describe door takes per-stage bags** — `stages: {rung: {item: value}}`, the shape `task.stages` carries — and refuses a bag naming an item the stage does not own, through the one door `prep` refuses from (`template.why_not_in`, the description's check — `validation/task.py`) | A stage's values are its own bag; nothing routes an item to a stage |
+| **The ladder is its five stages, in order** — a transport description's `stages` are `seed`, `electrode_L`, `electrode_R`, `device`, `transmission`, every one — the seed among them, since the device starts from its density (user, 2026-10-12, withdrawing ruling Q4's skip) — its stages the kind's roles (`execution/architecture.md` § 3.3); the description's reader refuses any other ladder, naming the five stages, and Task setup offers no control that would change it (`web/task-setup.md` § 5.3) *(user, 2026-10-11)* | a stage removed, added, renamed or moved is a ladder no prep can walk |
+| **Describe is one act, and the server writes it** — `POST /api/transport/describe` names the folder (`dest`); the door refuses a folder where `job-contracts.md` § 2.5 places no calculation (`describe.refuse_place`), and one that already holds a description or would put one calculation inside another — the citation's among them (§ 3.1) — (`describe.refuse_described`, `project-layout.md` § 7, invariant 2a): every describe door's checks, Build's hand-over's and `molbuilder describe`'s too — and writes the template, `task.json` and `job-request.json`, every file or none, through the writer every describe takes (`describe.write_description`); the browser writes neither (`web/handover-procedure.md` § 4) *(user, 2026-10-11)*. Once written, the description is Task setup's to edit, as every kind's is: each stage's own values in its Stages card (`web/task-setup.md` § 5.3), the run's settings on each stage's run card. The citation, the electrode rename and the bias are what the calculation is (§ 3.8.1, § 4), and Task setup's cards show them and change none. The citation names the calculation — its run id is derived from it — so a different junction is a new description in a new folder; the rename and the bias are corrected in `task.json` itself, in Task setup's editor, as `molbuilder describe`'s refusal says of a described folder (user, 2026-10-01); a shared value is the template's, changed in that file | The refusal belongs to the door that writes, so the browser writes no file |
 
 The numbered cards and the tab strip read as one order: **1 cite the junction
-→ 2 the shared description, once → 3 check the chemistry → 4 each rung, on
+→ 2 the shared description, once → 3 check the chemistry → 4 each stage, on
 its tab → 5 describe.**
 
 ---
@@ -5632,8 +5632,8 @@ records its `source` — `cited` · `person` · `default`
 (`engines/template.md` § 6.6) — written by the one door both roads write the
 template through, and the panel draws them from it. A value the panel holds
 as the citation answered it stays the citation's; a field the person empties
-is not chosen, so a `citation` row goes valueless. **On a rung's tab** a
-blank field is the rung setting nothing: it runs the template's value, shown
+is not chosen, so a `citation` row goes valueless. **On a stage's tab** a
+blank field is the stage setting nothing: it runs the template's value, shown
 as its hint with whose it is.
 
 **What the third state — not chosen — writes into the deck is not SIESTA's silence.**
@@ -5652,13 +5652,13 @@ person who leaves the shared panel empty.
 
 #### 3.8.4 Checking — the decks that will actually run
 
-A transport calculation writes several decks: one per rung, and one per bias
-point on the two rungs that vary over bias. *"What did my settings actually
+A transport calculation writes several decks: one per stage, and one per bias
+point on the two stages that vary over bias. *"What did my settings actually
 do"* is not answerable from a form.
 
 | the viewer shows | |
 |---|---|
-| which decks exist | by rung, and by run and bias point where those levels exist — § 2a.11's tree |
+| which decks exist | by stage, and by run and bias point where those levels exist — § 2a.11's tree |
 | the deck | verbatim, as written |
 | its report | the `.validation.txt` written beside it at the same moment |
 
@@ -5675,7 +5675,7 @@ draws them — [`web/results.md`](?doc=web/results.md) § 2.4). Task setup rende
 (`web/task-setup.md` § 10), and this tab describes a calculation and does
 not read one. The Results sidebar's text presenter already opens a deck and
 the `.validation.txt` beside it (`web/presenters.md`); what the viewer adds
-is the **tree** — which decks exist, by rung, run and bias point, each
+is the **tree** — which decks exist, by stage, run and bias point, each
 with its state.
 
 > **It consumes the calculation-root reader that exists and writes no
@@ -5688,11 +5688,11 @@ with its state.
 
 #### 3.8.6 A marker for SHARED *(the user, 2026-09-24)*
 
-**The catalogue declares what binds every rung: `shared = ["transport"]`,
+**The catalogue declares what binds every stage: `shared = ["transport"]`,
 beside `citation`** (the user, 2026-09-24: "don't over design"); `citation`
 says only who supplies the default. The form, the describe door and `prep`
 read that one declaration ([`template.md`](?doc=engines/template.md) § 6.4).
-A shared value offered per rung would break the ladder: a `species_order`
+A shared value offered per stage would break the ladder: a `species_order`
 override would give the device one orbital ordering and the leads another.
 
 ---
@@ -5704,7 +5704,7 @@ parameter is explicit at every step — declared once with its source and its
 scope, recorded with its source, shown on every surface and edited in one
 place, written into every deck with the value that applies, and traceable
 from the deck line back to the decision. For transport that reads: five
-rungs, five decks, each stating every item of its layout, none relying on a
+stages, five decks, each stating every item of its layout, none relying on a
 SIESTA default it did not write; every surface that presents the calculation
 presenting every shared value — the shared panel's controls on the transport
 tab, read-only echoes naming the source on every other surface (§ 6.6
@@ -5732,10 +5732,10 @@ person sees it.
 | **the card** | the parameters card gains a `.tabs` strip, one `.tab-btn` per KNOWN engine and one `.tab-panel` each — `index.html`'s pattern, reused rather than reinvented |
 | **the panel IS the engine** | the active tab is the engine: the page reads it from the strip and sends it on both schema surfaces and in the describe body, and `task.json` records it |
 | **the schema** | `/api/transport/schema` answers per engine beside `surface=` (§ 3.8.2's two surfaces, each per engine); an unknown engine is a clean refusal, never a defaulted answer. The junction's pick (`describe_attempt`) and Describe name the same engine, the strip's: a junction is composed in its pair's atom order (`kind_table.atom_order`) |
-| **one config per engine** | TranSIESTA's is `SiestaConfig` — every rung resolves one, so its panel draws the catalogue's TranSIESTA items; a PySCF-NEGF config is authored WITH that backend, not before — a config nothing renders from is the residue this rule exists to prevent |
+| **one config per engine** | TranSIESTA's is `SiestaConfig` — every stage resolves one, so its panel draws the catalogue's TranSIESTA items; a PySCF-NEGF config is authored WITH that backend, not before — a config nothing renders from is the residue this rule exists to prevent |
 | **the override gate follows** | its vocabulary is the SELECTED engine's field names, so a PySCF name is **refused** for a TranSIESTA run rather than accepted and ignored |
 | **a known engine with no backend is a DISABLED tab** | *(the user's choice, against hiding it and against live fields)* — drawn from the known engines, disabled, its title saying what would make it live: *no PySCF transport backend is built yet; transport ships on TranSIESTA* — the tab named by the engine's part's own name for the kind where it has a part, else by the engine's. A disabled button cannot be chosen, so nothing can be described on it and no field of its can travel; what it buys is that the separation is visible on the page, and the tab goes live the day a backend registers |
-| **what does not change** | the citation, the region labels, the five derived stages, the bias and the shared panel are the **composite's**, not an engine's (§§ 3.1, 4, 5). Only the per-rung form is per-engine, because that is the only part of the surface whose vocabulary an engine owns |
+| **what does not change** | the citation, the region labels, the five derived stages, the bias and the shared panel are the **composite's**, not an engine's (§§ 3.1, 4, 5). Only the per-stage form is per-engine, because that is the only part of the surface whose vocabulary an engine owns |
 
 The strip is drawn by the page from `kind_table.engine_tabs("transport")` — one tab per engine
 molbuilder knows (the engine table), live where the engine runs a
@@ -5757,18 +5757,18 @@ that does not read the declaration its question needs is a gap** — this
 table is how such a gap is seen. ✅ reads it · ❌ does not · — not this
 door's question.
 
-| door | `shared` — binds every rung | `stages` — which rungs own it | `role` — the rung decides | `citation` — who defaults it | `allocation` — the scheduler |
+| door | `shared` — binds every stage | `stages` — which stages own it | `role` — the stage decides | `citation` — who defaults it | `allocation` — the scheduler |
 |---|---|---|---|---|---|
-| the per-rung form (`catalogue_to_form_schema(surface="rung", rung=…)`) | ✅ kept off | ✅ a rung's tab is that rung's bag (§ 3.8.2a) | ✅ echoed read-only at the rung's answer, never a control *(K7)* | ✅ the template's value, from the citation, as a blank field's hint *(K7)* | ✅ kept off |
+| the per-stage form (`catalogue_to_form_schema(surface="rung", rung=…)`) | ✅ kept off | ✅ a stage's tab is that stage's bag (§ 3.8.2a) | ✅ echoed read-only at the stage's answer, never a control *(K7)* | ✅ the template's value, from the citation, as a blank field's hint *(K7)* | ✅ kept off |
 | the shared panel (`surface="shared"`) | ✅ is the panel, minus the `setup` group save what the citation asks (§ 3.8.1) | — | — | ✅ the citation's answers, each field's source named *(K7)* | ✅ kept off |
-| the describe door (`/api/transport/describe`) | ✅ refuses a per-rung override | ✅ refuses a bag naming an item the rung does not own (`template.why_not_in`, the door `prep` asks too) | ✅ refuses | ✅ fills the template through `transport_template_text` | — |
+| the describe door (`/api/transport/describe`) | ✅ refuses a per-stage override | ✅ refuses a bag naming an item the stage does not own (`template.why_not_in`, the door `prep` asks too) | ✅ refuses | ✅ fills the template through `transport_template_text` | — |
 | `molbuilder describe` | — | — | ✅ valueless in the template | ✅ fills, through the same door | ✅ no item — a run setting is the job request's |
-| `prep` (`transport.rung.resolve_transport`) | ✅ refuses | ✅ refuses a foreign rung's override *(2026-09-24)* | ✅ refuses a stage override, pin, sweep axis or template value naming one, and puts the rung's answer into its config (`template.role_answers`, *2026-09-29*) | — (reads the template, never the citation) | ✅ fills from the machine |
-| Task setup — the column picker (`/api/task-setup/columns`) | ✅ not a column *(2026-09-24)* | ✅ the payload names the owners, and the picker names the calculation's own rungs that read each item, on every kind whose rungs have roles (`web/task-setup.md` § 5, *2026-10-11*) | ✅ not a column | — | ✅ not a column |
-| Task setup — the stage table's cells | — | ✅ a foreign rung's cell is disabled, naming the owners *(2026-09-24)*; on a transport folder the rows are the ladder's five rungs, fixed, the seed included (its part in the kind table), and each rung's own values are edited here once the description is written (`web/task-setup.md` § 5.3, *2026-10-11*) | — | — | — |
+| `prep` (`transport.rung.resolve_transport`) | ✅ refuses | ✅ refuses a foreign stage's override *(2026-09-24)* | ✅ refuses a stage override, pin, sweep axis or template value naming one, and puts the stage's answer into its config (`template.role_answers`, *2026-09-29*) | — (reads the template, never the citation) | ✅ fills from the machine |
+| Task setup — the column picker (`/api/task-setup/columns`) | ✅ not a column *(2026-09-24)* | ✅ the payload names the owners, and the picker names the calculation's own stages that read each item, on every kind whose stages have roles (`web/task-setup.md` § 5, *2026-10-11*) | ✅ not a column | — | ✅ not a column |
+| Task setup — the stage table's cells | — | ✅ a foreign stage's cell is disabled, naming the owners *(2026-09-24)*; on a transport folder the rows are the ladder's five stages, fixed, the seed included (its part in the kind table), and each stage's own values are edited here once the description is written (`web/task-setup.md` § 5.3, *2026-10-11*) | — | — | — |
 | Task setup — a read-only echo of every shared value, with its source (§ 6.6 obligation 3) | ✅ *Shared by every stage*, on *What came over* *(2026-10-11)* | — | — | ✅ the file records the source, and the hover names it *(K7)* | — |
 | Task setup — "What came over": the description's own parameters (the junction it cites, its bias list, its treatment, in the record's one wording of it — the folder answer's `treatment_note` beside `treatment` (`single-bias` / `low-bias-approximation` / `self-consistent`, from `Task.treatment`) — the electrode rename, `swap_electrodes`, said in words, § 4; a frame set's card, § 3.8.1, from the folder answer's `frame_set`) | — | — | — | ✅ the citation, named | — |
-| the deck (`prep` → `prepare_deck`) | ✅ one value, every rung | ✅ each rung its own | ✅ the rung's answer, laid on its config by `resolve` | ✅ who set each value, in its PROVENANCE block — a value nobody chose *not chosen* (obligation 4, 2026-10-11) | ✅ |
+| the deck (`prep` → `prepare_deck`) | ✅ one value, every stage | ✅ each stage its own | ✅ the stage's answer, laid on its config by `resolve` | ✅ who set each value, in its PROVENANCE block — a value nobody chose *not chosen* (obligation 4, 2026-10-11) | ✅ |
 
 ---
 
@@ -5784,7 +5784,7 @@ a visually logical way".)*
 **Beside the five steps, a rail** — the shared two-column page
 (`form-components.css` `.page-cols` / `.page-aside`, Task setup's rail) with
 four cards about the whole calculation: **the five stages, in order** (the
-rung list the schema route answers, each rung's note — the same notes its tab
+stage list the schema route answers, each stage's note — the same notes its tab
 opens with, `rung_notes()`); **k-points: what each stage samples, and why**; **SCF
 settings: each stage has its own**; **after you describe** (prepare, launch,
 read back). The rail stays on screen while the steps are worked through.
@@ -5829,7 +5829,7 @@ the transmission's control when the calculation is described (§ 0.3b).
 
 ## 4. Region labels drive everything
 
-The five rungs are all derived from **per-atom region labels** on the input
+The five stages are all derived from **per-atom region labels** on the input
 device. The convention (the *vocabulary* is owned by
 [`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 5):
 
@@ -5949,7 +5949,7 @@ as-is, no Bloch expansion in the shipped 2-terminal scope.)
 > way round is **not an error** — it biases the other end, which only its author
 > can judge — so the junction says it of itself, in the sort's one sentence
 > (`sort.junction_notes`, `sort.inverted_note`), on the Transport card and by
-> each prep that writes its rungs, once — read off the junction whether
+> each prep that writes its stages, once — read off the junction whether
 > composed or read back —
 > and not while extending, whose rename is the finished calculation's own
 > (§ 2a.16) *(the user, 2026-11-13: "prep says it, like the card")*;
@@ -5986,11 +5986,11 @@ as-is, no Bloch expansion in the shipped 2-terminal scope.)
 > stated origin is kept
 > ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
 > § 6.0, *Every stated origin is kept*), so compose takes the junction as
-> cited and every rung is placed where its citation put the atoms — no rigid
+> cited and every stage is placed where its citation put the atoms — no rigid
 > shift. A pair stating no origin is centred by the one rule. The cited run's
 > geometry and labels are never written.
 >
-> **An atom outside the cell along z is said at every prep, and every rung
+> **An atom outside the cell along z is said at every prep, and every stage
 > written as set.** TranSIESTA stops if a lead atom is outside the cell. It
 > also stops if a device atom is outside, but only when a voltage is applied.
 > Buffer atoms can be anywhere. molbuilder says this before the run and
@@ -6007,19 +6007,19 @@ as-is, no Bloch expansion in the shipped 2-terminal scope.)
 > chemical potential (L→R for positive V), so conventional current flows R→L.
 > Put the `L-electrode` label on whichever lead is the negative terminal in your
 > forward-bias measurement. `TS.Voltage` is one value per deck — the
-> point's bias, a `role` item the rung fixes (§ 6.1b); a bias sweep is a deck
+> point's bias, a `role` item the stage fixes (§ 6.1b); a bias sweep is a deck
 > per point, and its points are one run (§ 2a.11).
 
 ---
 
 ## 5. The consistency contract — the invariant set
 
-One numerical contract + one geometry must appear **intact across all five rungs**.
+One numerical contract + one geometry must appear **intact across all five stages**.
 Break any row and the transmission is *silently* wrong — so every row names
 **what holds it today**, and that is the last column.
 
-Three kinds of holder appear there. **construction** means the rung cannot be
-built any other way: one template resolves every rung, and the lead's atoms ARE
+Three kinds of holder appear there. **construction** means the stage cannot be
+built any other way: one template resolves every stage, and the lead's atoms ARE
 the device's, extracted by region label. **A live gate** means a check runs on
 every prep — `validate_transport_kind` (keyed on the calculation KIND, so it
 fires whether or not anyone remembers to ask), `compose`, or an item's own
@@ -6029,7 +6029,7 @@ run.
 
 | # | Invariant | Across | Why (physics) | **Held by** |
 |---|---|---|---|---|
-| I1 | XC functional + authors | relax = electrode = device | one Hamiltonian footing; mixing shifts E_F | **construction** — one template, every rung |
+| I1 | XC functional + authors | relax = electrode = device | one Hamiltonian footing; mixing shifts E_F | **construction** — one template, every stage |
 | I2 | Pseudopotentials (per species) | all three | different core = different atom | **construction** — the lead's atoms ARE the device's (`extract_electrode_model`) |
 | I3 | MeshCutoff | electrode = device | real-space grids must align for the NEGF coupling | **construction** — one template |
 | I4 | PAO.EnergyShift | all three | sets orbital range = basis radius | **construction** — one template |
@@ -6040,19 +6040,19 @@ run.
 | I9 | The leads' k-points along z: many (converged) | electrode | a lead is a *periodic bulk* run along z, and a thin lead cell has a long Brillouin zone (BZ) along z, which few k-points sample coarsely; the lead's H and E_F are what every self-energy is built from (§ 0.2) | **`electrode_kz`'s own limit and range** — refused only at 0, which samples nothing (`above`), warned below 50 (`range`, the manual's floor) and above 200, on every door |
 | I10 | Electrode geom = device frozen layers | electrode ⇆ device | Σ must map atom-for-atom onto the device | **construction** — the extraction clones them |
 | I11 | Electrode thickness ≥ principal layer | electrode | Σ assumes only nearest layers couple (§ 7) | **TranSIESTA's own check**, as the device starts (`ts_electrode.F90` `check_connectivity`): it stops with *Electrode connectivity is not perfect*, which the result says with what it means (§ 6.3); molbuilder does not judge it *(user, 2026-10-20: "don't do the job of the engine")* |
-| I12 | no vacuum where the crystal continues — the room at the transport boundary is one layer spacing of the lead; a transverse axis declared periodic is reached across by the lead | every rung | a gap along transport = a severed lead, not a junction; vacuum on a periodic axis contradicts the declaration | **`validate_transport_kind`**, a **warning**, never a stop, measured from the lead (§ 6.1c) — the room along transport by `sidecar.check_junction_boundary` (`cell.transport_room`), a transverse axis by `cell.transverse_reach`; its findings say `cell.transport_vacuum` / `cell.transverse_vacuum` |
-| P2 | the transmission window reaches the bias window — the energies TBtrans samples on `transmission_emin_ev … emax_ev` reach $\pm(\lvert V\rvert/2 + 5\,kT)$, both leads' Fermi tails at $\mu = \pm V/2$ | the transmission; the description | TBtrans integrates the current over the energies it samples and says nothing when they cut it short | **`config.transmission_emax_ev`** — one rule, `energies.window_short_of`, on the energies TBtrans samples: the transmission deck's gate (a **warning**, its own V) and the description's preflight (a **warning**, the largest listed V, the resolved transmission rung's window, point count and temperature) ask it with `energies.sampled_window` — the mid-rule's first and last energy, half a spacing inside each edge — and the record with the energies the run wrote (a voltage it does not integrate is blank with the reach named) (§ 2a.10) |
-| I13 | Electrode writes its HS | electrode | the device run needs `electrode.TSHS` to exist | **construction** — `TS.HS.Save` is a `role` item on the electrode rung |
-| I14 | The structure states its cell | citation | transport derives no box — the lateral pair is I6's, the period is the bulk repeat (§ 7), and a box from atom extents is neither (§ 2a.9) | `compose.py::_unusable_cell` — **refuses** at the citation door, which every rung's junction is composed through (ruled 2026-09-23) |
-| I15 | One species order | every rung | the order fixes each species' index in `ChemicalSpeciesLabel`, and that index the orbital ordering inside `.DM` and `.TSHS` (§ 2a.13) | **one rule** — `chemistry.species_order`, which every emitter asks; `species_order` is a `shared` item (`catalogue.template.toml`, `shared = ["optimization", "vibration", "transport"]`), so one value binds every rung; an override that omits a species the structure holds is refused (`transiesta._emit_geometry`). One rule, not one index: a lead ({Au}) and the device ({C, H, S, Au}) number their species differently, each by the same rule |
+| I12 | no vacuum where the crystal continues — the room at the transport boundary is one layer spacing of the lead; a transverse axis declared periodic is reached across by the lead | every stage | a gap along transport = a severed lead, not a junction; vacuum on a periodic axis contradicts the declaration | **`validate_transport_kind`**, a **warning**, never a stop, measured from the lead (§ 6.1c) — the room along transport by `sidecar.check_junction_boundary` (`cell.transport_room`), a transverse axis by `cell.transverse_reach`; its findings say `cell.transport_vacuum` / `cell.transverse_vacuum` |
+| P2 | the transmission window reaches the bias window — the energies TBtrans samples on `transmission_emin_ev … emax_ev` reach $\pm(\lvert V\rvert/2 + 5\,kT)$, both leads' Fermi tails at $\mu = \pm V/2$ | the transmission; the description | TBtrans integrates the current over the energies it samples and says nothing when they cut it short | **`config.transmission_emax_ev`** — one rule, `energies.window_short_of`, on the energies TBtrans samples: the transmission deck's gate (a **warning**, its own V) and the description's preflight (a **warning**, the largest listed V, the resolved transmission stage's window, point count and temperature) ask it with `energies.sampled_window` — the mid-rule's first and last energy, half a spacing inside each edge — and the record with the energies the run wrote (a voltage it does not integrate is blank with the reach named) (§ 2a.10) |
+| I13 | Electrode writes its HS | electrode | the device run needs `electrode.TSHS` to exist | **construction** — `TS.HS.Save` is a `role` item on the electrode stage |
+| I14 | The structure states its cell | citation | transport derives no box — the lateral pair is I6's, the period is the bulk repeat (§ 7), and a box from atom extents is neither (§ 2a.9) | `compose.py::_unusable_cell` — **refuses** at the citation door, which every stage's junction is composed through (ruled 2026-09-23) |
+| I15 | One species order | every stage | the order fixes each species' index in `ChemicalSpeciesLabel`, and that index the orbital ordering inside `.DM` and `.TSHS` (§ 2a.13) | **one rule** — `chemistry.species_order`, which every emitter asks; `species_order` is a `shared` item (`catalogue.template.toml`, `shared = ["optimization", "vibration", "transport"]`), so one value binds every stage; an override that omits a species the structure holds is refused (`transiesta._emit_geometry`). One rule, not one index: a lead ({Au}) and the device ({C, H, S, Au}) number their species differently, each by the same rule |
 
-**Most rows need no gate: they hold by construction.** Seven hold by construction — every rung
-resolves from ONE template, so I1/I3/I4/I5 cannot differ among rungs prepared
-from it as it stands (a rung prepared again after it changed takes the runs
+**Most rows need no gate: they hold by construction.** Seven hold by construction — every stage
+resolves from ONE template, so I1/I3/I4/I5 cannot differ among stages prepared
+from it as it stands (a stage prepared again after it changed takes the runs
 upstream as they ran, the difference said before its launch, § 6.1); the lead's atoms ARE
 the device's, extracted by `compose`, so I2/I10 hold; and the lead takes the
-device's lateral vectors verbatim (I6). I7 is one shared `kgrid` every rung's
-mesh reads. I13 is a `role` item on the electrode rung. I8 is the mesh's fixed
+device's lateral vectors verbatim (I6). I7 is one shared `kgrid` every stage's
+mesh reads. I13 is a `role` item on the electrode stage. I8 is the mesh's fixed
 component, refused on every door ([`siesta.md`](?doc=engines/siesta.md) § 6.1),
 and I11 is TranSIESTA's own check, its stop said with what it means (§ 6.3).
 
@@ -6083,11 +6083,11 @@ list must be hand-swept on every deletion.
 | Layer | Module | Role |
 |---|---|---|
 | Composition | `transport/compose.py` | citation — a run read through the run door (`runs.openable`, `runs.steps_of`), or a pair's frames — → categorical sort → electrode extraction, which IS the lead check (frozen, unmoved, evenly spaced — `wizard.extract_electrode_model`, each said as a warning and kept in the record's `warnings`); the travelling record (`junction.xyz` + sidecars, and a cited run's `junction.cited.fdf`) |
-| Electrode extraction | `transport/wizard.py` (`ElectrodeModel`, `extract_electrode_model`) | **derives** a bulk lead from the labeled device — it ASKS `transiesta._find_electrode_regions` for the partition and `cell.detect_layers` / `cell.bulk_z_period` for the z-period (§ 7.1) rather than re-deriving either. `as_structure()` hands `prep` a `Structure`, so the lead renders through the same seam as every other rung |
-| Stages | `transport/stages.py` | the five-rung ladder, its DAG (`stage_inputs` — which stage consumes which concluded stage before it, § 1), the per-rung bags (`stages_for_transport`), the bias points and the containers each rung runs in; it renders no deck (`transport/deck.py` answers the shapes) |
-| Deck | `transport/deck.py` | the NEGF arm of `spec_for` — **the one writer of all five rung texts**, reached as `siesta.input.spec_for(struct, config, calculation="transport")` → `DeckSpec` → `prepare_deck`. It reuses `transiesta._emit_geometry` and `emit_electrode_declarations` as its emission library |
-| Kind gate | `validation/transport.py` (`validate_transport_kind`, the kind table's `validator`) | the invariants that must fire on **every** transport prep, keyed on `task.calculation`: I12 (no vacuum where the crystal continues, measured from the lead — § 6.1c); on every rung, TranSIESTA's stop on more than two spin components; on the device, which reads them, the pole energy's 20-pole floor, the temperature's 10 K floor and the bias window's 2.5 kT reach (§ 6.1c) — each of TranSIESTA's stops said as information; on the transmission, its window against the bias window (P2, § 2a.10). § 5 names which holder holds which; the k-point sampling (I7–I9) is the mesh's, [`siesta.md`](?doc=engines/siesta.md) § 6.1 |
-| k-point mesh | `kmesh.py` | every rung's sampling — the shared transverse pair, the open axis's one point, a lead's `electrode_kz`, the transmission's `tbt_k_grid`, the offset on every rung — decided once and read by the writer, the settings gate and the record ([`siesta.md`](?doc=engines/siesta.md) § 6.1) |
+| Electrode extraction | `transport/wizard.py` (`ElectrodeModel`, `extract_electrode_model`) | **derives** a bulk lead from the labeled device — it ASKS `transiesta._find_electrode_regions` for the partition and `cell.detect_layers` / `cell.bulk_z_period` for the z-period (§ 7.1) rather than re-deriving either. `as_structure()` hands `prep` a `Structure`, so the lead renders through the same seam as every other stage |
+| Stages | `transport/stages.py` | the five-stage ladder, its DAG (`stage_inputs` — which stage consumes which concluded stage before it, § 1), the per-stage bags (`stages_for_transport`), the bias points and the containers each stage runs in; it renders no deck (`transport/deck.py` answers the shapes) |
+| Deck | `transport/deck.py` | the NEGF arm of `spec_for` — **the one writer of all five stage texts**, reached as `siesta.input.spec_for(struct, config, calculation="transport")` → `DeckSpec` → `prepare_deck`. It reuses `transiesta._emit_geometry` and `emit_electrode_declarations` as its emission library |
+| Kind gate | `validation/transport.py` (`validate_transport_kind`, the kind table's `validator`) | the invariants that must fire on **every** transport prep, keyed on `task.calculation`: I12 (no vacuum where the crystal continues, measured from the lead — § 6.1c); on every stage, TranSIESTA's stop on more than two spin components; on the device, which reads them, the pole energy's 20-pole floor, the temperature's 10 K floor and the bias window's 2.5 kT reach (§ 6.1c) — each of TranSIESTA's stops said as information; on the transmission, its window against the bias window (P2, § 2a.10). § 5 names which holder holds which; the k-point sampling (I7–I9) is the mesh's, [`siesta.md`](?doc=engines/siesta.md) § 6.1 |
+| k-point mesh | `kmesh.py` | every stage's sampling — the shared transverse pair, the open axis's one point, a lead's `electrode_kz`, the transmission's `tbt_k_grid`, the offset on every stage — decided once and read by the writer, the settings gate and the record ([`siesta.md`](?doc=engines/siesta.md) § 6.1) |
 | Record | `transport/record.py` | TBtrans output → `<label>.transport.json` (`summarize task`); a point whose transmission has not run yet reads as **pending**, one its ended walk never started as **not run** — never as a failure |
 | The frames' post-process | `molbuilder/frame_average.py` | outside transport's execution: the frames' average at their stated weights, its summary lines, the data file's frame part, what a page is answered of the frames — every row carried as written, none said in words of its own (§ 2a.12, § 3.8.1) — and a data file's frames averaged at weights a caller gives (`averaged_at`); called by the record, the data file, the describe door and `postprocess.reaveraged`. What a set's rows mean is its maker's, stated in each row's `note` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5.1 for a vibration's); no transport page says it (§ 3.8.1) |
 | Data file | `transport/datafile.py` | the record's composition as `<label>.transport.nc` — every point's raw outputs beside what is derived from them, on one grid, each variable defined (§ 2a.12) — and its reader |
@@ -6097,7 +6097,7 @@ Reading an fdf is `parse.fdf.parse_fdf_params`'s; no command compares two
 decks.
 
 **Data flow** — the single numerical contract (§ 5) is baked *identically* into
-every rung's deck; only the geometry and the open-vs-bulk boundary (`kz`,
+every stage's deck; only the geometry and the open-vs-bulk boundary (`kz`,
 `SolutionMethod`) differ:
 
 ```mermaid
@@ -6188,7 +6188,7 @@ named tables are, because each one is a contract a reader acts on.
 
 The diagram above follows the *files*.  This one follows the *scripts*,
 because "one calculation" here is **separate executions of an engine binary —
-one per rung, and one per bias point on a rung that sweeps it — each `cd`-ed
+one per stage, and one per bias point on a stage that sweeps it — each `cd`-ed
 into its own directory, each reading its own `.fdf`** — and that is the fact
 every other question about transport hangs off.
 
@@ -6201,7 +6201,7 @@ Two things are easy to get wrong and both are visible here:
   What keeps the two runs from drifting apart about what the junction IS is
   the **shared Class A values** (§ 2a.3).
 * **Nothing is "integrated" at the end.**  Integration happens *between*
-  stages, as files, at launch — a rung's first launch copies a finished
+  stages, as files, at launch — a stage's first launch copies a finished
   upstream stage's output into its run directory before that stage
   ever runs.  There is no post-processing step that merges five results;
   the merge is that stage N+1's SCF starts from stage N's matrices.
@@ -6242,7 +6242,7 @@ flowchart TB
 
 **The bold arrows are the integration, and they are not free.**  Each one is
 a row in `stages.py::stage_inputs` — the DAG as data, not as control flow —
-and a rung's first launch walks it, with what every stage continues from
+and a stage's first launch walks it, with what every stage continues from
 ([`job-system.md`](?doc=execution/job-system.md) § 6.0), in
 `transport/gather.py::transport_inputs`, which takes an upstream file only if
 **three gates** all pass — then copies it into the run it sends:
@@ -6250,34 +6250,34 @@ and a rung's first launch walks it, with what every stage continues from
 | gate | what it refuses |
 |---|---|
 | the upstream stage is prepared | citing a stage that was never set up |
-| its **newest** attempt FINISHED, **and it ran the same engine input as the deck prep wrote for that rung** — its stage folder's, or its point's prepared folder's for a rung with points (`gather.prepared_deck`), never one rendered again from the description: a prepared calculation is read from what prep wrote ([`job-system.md`](?doc=execution/job-system.md) § 3), and an upstream changed since its prep — a template value edited after it ran — is taken as it ran, its change said beside the launch, *`device`, whose run `transmission` takes: changed since prepared: mesh_cutoff: 140 → 160* *(the user, 2026-12-07: "inconsistency in template can be reported, but there is no reason for a fully prepped run to be broken")*; for a swept transmission, the device's sweep run whose points are all done — the points it was prepared at (`Job.point_folders`) — each point its own, its state read by the one rule `status` reads it by (`continuation.points_state`, § 2a.11) | integrating a result produced by a run of another deck than its prep wrote — the silent-wrong-answer case. A mismatch is a mistake, refused by name |
+| its **newest** attempt FINISHED, **and it ran the same engine input as the deck prep wrote for that stage** — its stage folder's, or its point's prepared folder's for a stage with points (`gather.prepared_deck`), never one rendered again from the description: a prepared calculation is read from what prep wrote ([`job-system.md`](?doc=execution/job-system.md) § 3), and an upstream changed since its prep — a template value edited after it ran — is taken as it ran, its change said beside the launch, *`device`, whose run `transmission` takes: changed since prepared: mesh_cutoff: 140 → 160* *(the user, 2026-12-07: "inconsistency in template can be reported, but there is no reason for a fully prepped run to be broken")*; for a swept transmission, the device's sweep run whose points are all done — the points it was prepared at (`Job.point_folders`) — each point its own, its state read by the one rule `status` reads it by (`continuation.points_state`, § 2a.11) | integrating a result produced by a run of another deck than its prep wrote — the silent-wrong-answer case. A mismatch is a mistake, refused by name |
 | that attempt actually holds the named file | a run that concluded without writing what it promised |
 
 The newest attempt is the one asked: one that fails a gate is refused by
 name, never passed over for an older one (`job-system.md`, *What a stage takes, and when*) —
 and the copy records its provenance in `.gathered-from`.  One gather reads
 the junction record once (`transport.rung.junction_record`, the one read
-prep asks too) and reads each upstream rung's prepared deck once for each
-point it is compared at — once for a rung that runs once, whichever point
+prep asks too) and reads each upstream stage's prepared deck once for each
+point it is compared at — once for a stage that runs once, whichever point
 asks (`gather.ReadOnce`, read as prepared); a record or a composition that
 does not read is the gather's refusal, said in its reader's words
 (`transport.rung.compose_refusals`). A calculation that reuses a finished one
 compares that one's runs, at its prep, with the decks this prep renders
 (`gather.rung_deck_now`), and at its first launch, with the decks prep wrote
 (§ 2a.16).  The engine-input
-gate checks that each run taken ran the deck prep wrote for its rung. That
+gate checks that each run taken ran the deck prep wrote for its stage. That
 the device's H and the electrodes' H were built on the same basis, XC, mesh
-and electronic temperature holds for rungs prepared from the template as it
-stands (§ 5); a rung prepared again after the template changed takes the runs
+and electronic temperature holds for stages prepared from the template as it
+stands (§ 5); a stage prepared again after the template changed takes the runs
 upstream as they ran, each upstream changed since its own prep said before
 the launch — *electrode_L, whose run device takes: changed since prepared:
 mesh_cutoff: 140 → 160* (the user's choice, 2026-12-07) — and preparing those
-upstream rungs again, then launching them, is the way to compute the change ([`job-system.md`](?doc=execution/job-system.md),
+upstream stages again, then launching them, is the way to compute the change ([`job-system.md`](?doc=execution/job-system.md),
 *Changed since prepared*).
 
 **The same engine input** *(decided with the user 2026-10-15, plan UPG: "if
 all that is changed is the comments …")*. The gather takes a run's file when
-the run computed what the deck prep wrote for this rung computes — the
+the run computed what the deck prep wrote for this stage computes — the
 question is what the engine reads, never what molbuilder wrote around it.
 Both decks are read as SIESTA reads them, by the one fdf reader
 (`parse.fdf.read_fdf`, `parse.fdf.parse_fdf_params`), and compared through the
@@ -6313,7 +6313,7 @@ one door of *the same calculation* (`deck_record.same_calculation`,
   settings write — `Diag.Algorithm`, `BlockSize`, `Diag.ParallelOverK`,
   `Diag.ELPA.GPU`, `TS.SolutionMethod`, `TS.Elecs.Out-of-core` (their `anchor`
   or `expands`) — say how fast and where a run computes, never what: a run
-  made at other ranks, another solver or on a GPU computed what this rung's
+  made at other ranks, another solver or on a GPU computed what this stage's
   deck computes ([`execution/job-request.md`](?doc=execution/job-request.md)
   § 2, § 6, the one door every reader of *the same calculation* asks);
 - **the engine's scratch is not input**: where TranSIESTA keeps an electrode's
@@ -6374,16 +6374,16 @@ The table above shows `SolutionMethod` carrying **two different values within
 one calculation** — `diagon` on the seed and the leads, `transiesta` on the
 device — so it reads like a parameter whose unit of resolution should be the
 **stage**: a transport twin of
-[`SIESTA_STAGE_PRESETS`](?doc=engines/stages.md), stated once per rung and
+[`SIESTA_STAGE_PRESETS`](?doc=engines/stages.md), stated once per stage and
 sealed against the person.
 
 **These values are not parameters anyone answers.  They are the identity of
-the rungs.**  The dispatch is *total and exclusive* over the five rungs —
-`deck.shape_of` answers each rung's shape from its role (`stages.SEED_RUNG`,
-`LEAD_RUNGS`, `DEVICE_RUNG`, `window.window_rung`), and every rung renders
+the stages.**  The dispatch is *total and exclusive* over the five stages —
+`deck.shape_of` answers each stage's shape from its role (`stages.SEED_RUNG`,
+`LEAD_RUNGS`, `DEVICE_RUNG`, `window.window_rung`), and every stage renders
 through `transport/deck.py`:
 
-| rung | shape | the layout that renders it | and therefore |
+| stage | shape | the layout that renders it | and therefore |
 |---|---|---|---|
 | seed | `seed` | `deck.py::_seed_layout` | `SolutionMethod diagon` is what makes it *the seed deck* |
 | electrode_L / electrode_R | `electrode` | `deck.py::_electrode_layout` | `diagon` + `TS.HS.Save true` is what makes it *an electrode deck* |
@@ -6393,36 +6393,36 @@ through `transport/deck.py`:
 > The identity is enforced by the `role` marker rather than by which function
 > runs: `solution_method` carries `role = ["transport"]` and
 > `role_values = { device = "transiesta" }`, so no transport template answers it,
-> `resolve` puts each rung's answer into that rung's config, and the SCF section
+> `resolve` puts each stage's answer into that stage's config, and the SCF section
 > writes it. Measured — seed and lead render `diagon`, device renders
 > `transiesta`.
 
 There is no valid device deck that says `diagon` — that would be an ordinary
 closed-boundary single-point which converges and means nothing (§ 2).  So the
-rung → value mapping is **declared once, on the item** (`role_values`), and
-laid on each rung's config by `resolve`, the one door every prep goes through;
+stage → value mapping is **declared once, on the item** (`role_values`), and
+laid on each stage's config by `resolve`, the one door every prep goes through;
 no template, stage override, pin or sweep may set it
 ([`template.md`](?doc=engines/template.md) § 6.4).  Wrong when a deck is
 rendered without `resolve`: a bare config holds the class default, `diagon`,
-so such a caller lays the rung's answers through `template.role_answers`
+so such a caller lays the stage's answers through `template.role_answers`
 first, as the live-path test does.
 
-> A fact about the RUNG is not a default a caller may forget: it is
+> A fact about the STAGE is not a default a caller may forget: it is
 > `role = ["transport"]` with the device's own answer declared on the item, and
-> `resolve` hands every rung its answer.
+> `resolve` hands every stage its answer.
 
 **The tests that hold it.**
 `test_template_role_and_stages.py` holds the declarations — a role item
 carries no value and is never offered, and each transport item is routed to
-the rung that owns it.
+the stage that owns it.
 `tests/data/the_transport_deck.toml`'s row *the device deck states its label, the NEGF
 solver and how the Green's function is inverted* reads the device deck prep
 writes.
 
 **The general rule this is an instance of.**  Before offering a keyword as a
-parameter, ask who can answer it.  If only the rung can — the value is what
+parameter, ask who can answer it.  If only the stage can — the value is what
 makes the deck the deck it is — it is not the person's to answer: it is `role`,
-its answer declared on the item, and no door but the rung's sets it.  A
+its answer declared on the item, and no door but the stage's sets it.  A
 parameter the person answers is for a question the *person* can answer
 differently without the deck stopping being the deck it is.  Under that test the three candidates fail and the genuinely
 per-stage-looking fourth — the k-axis — fails differently: the device is
@@ -6432,7 +6432,7 @@ person-answered grid in the electrode plane (`kmesh.mesh_for`,
 [`siesta.md`](?doc=engines/siesta.md) § 6.1), not one parameter with two values.
 
 Person-answered SCF settings — `MaxSCFIterations` and `DM.Tolerance` among
-them — are transport-wide and reach every SCF rung's deck through the one
+them — are transport-wide and reach every SCF stage's deck through the one
 template (`stages = "scf"`); no per-stage mechanism is needed for them.
 
 ---
@@ -6442,12 +6442,12 @@ template (`stages = "scf"`); no per-stage mechanism is needed for them.
 **Two programs run a transport calculation, and they read the same kind of
 file.** The keyword prefix says which program a line is for:
 
-| prefix | the program | the rung | what it does |
+| prefix | the program | the stage | what it does |
 |---|---|---|---|
 | `TS.*` | **TranSIESTA** — `siesta` itself, switched into NEGF mode by `SolutionMethod transiesta` | the **device** | solves the junction self-consistently with the two leads attached as semi-infinite reservoirs, at one bias; writes the converged Hamiltonian, `<label>.TS.HSX` |
 | `TBT.*` | **TBtrans** — the separate `tbtrans` program | the **transmission** | no self-consistency: reads the device's converged Hamiltonian and the leads' `.TSHS`, and computes T(E) on an energy grid — plus, when asked, densities of states and eigenchannels. No SCF, so it is run again against an unchanged device with no NEGF cycle |
 
-The electrode rungs also carry one `TS.*` keyword, `TS.HS.Save`, which makes a
+The electrode stages also carry one `TS.*` keyword, `TS.HS.Save`, which makes a
 lead's ordinary SIESTA run write the `.TSHS` the device attaches.
 
 #### What each program reads — the evidence, and where it came from
@@ -6492,7 +6492,7 @@ applies.
   them, and a reader of the deck would take them for settings of the run. The
   **transmission** deck carries its `TBT.*` settings AND the `TS.*`
   declarations `tbtrans` reads — the electrodes, the chemical potentials, the
-  voltage, the leads' bulk treatment. Of the SIESTA settings the rungs share
+  voltage, the leads' bulk treatment. Of the SIESTA settings the stages share
   it keeps **what it reads** — read in its source: `SystemLabel`, `SystemName`, `ElectronicTemperature` (its Fermi
   functions start from it, `m_tbt_options.F90`), `Spin`, the basis and
   functional lines that name the Hamiltonian it was built with. **It runs no
@@ -6504,14 +6504,14 @@ applies.
   compiles none of the files that read them (`read_options.F90`,
   `write_subs.F`, `outcoor.f`) and its own options read none
   (`m_tbt_options.F90`). The catalogue says the same with `stages`: the SCF
-  items declare the four SCF rungs and vibration's three SCF roles — the set
+  items declare the four SCF stages and vibration's three SCF roles — the set
   `stages = "scf"` names once (the roles that compute an SCF, `kind_table.role_set`, `template.md` § 6.4) — so the
   transmission's tab never offers them and `prep` refuses one there by name
   (§ 2a.13 Class C, § 3.8.9) — and so do the diagonaliser items
   (`block_size`, `parallel_over_k`, `diag_algorithm`, `use_gpu`), the output
   switches a person sets (`write_coor_xmol`, `write_hs`), `gpu_count` (the
   count of GPUs only `use_gpu` asks for, `execution/gpu.md` G5, so the
-  transmission's run card states none), and the two the rung fixes,
+  transmission's run card states none), and the two the stage fixes,
   `write_forces` and `write_coor_step`, which `tbtrans` does not write. So the
   transmission's tab neither offers nor echoes them, and the seed, the leads
   and the device keep their one answer (`template.fixed_answers`,
@@ -6528,11 +6528,11 @@ applies.
 * **Every `TS.*` and `TBT.*` value that is a setting reaches the deck
   through the catalogue** (§ 3.6 item 2), with its note above it saying what
   it decides and which program reads it; each section's heading says whose
-  run it belongs to, since the deck is that rung's. Most are written by the
+  run it belongs to, since the deck is that stage's. Most are written by the
   section walk, where the check gate sees each line — `TS.Voltage` (a `role`
-  item, the rung's bias point) among them — and the T(E)
-  window's three values are written by the rung's own block, each asked of
-  the framework's door and written with its note. `TBT.HS` is a rung line derived from the label, not
+  item, the stage's bias point) among them — and the T(E)
+  window's three values are written by the stage's own block, each asked of
+  the framework's door and written with its note. `TBT.HS` is a stage line derived from the label, not
   a setting, and has no row. An item left blank -- not set -- writes no
   value, and says so where its line would be, in its own `not_set`
   (`template.md` § 6.6 obligation 4); a 0 is written as 0 (§ 2a.13). The electrode
@@ -6598,7 +6598,7 @@ where 27.1 eV is needed. It is
 the device's alone (`stages = ["device"]`): `tbtrans` integrates no density —
 and the two floors are said of the device's deck alone (`template.reads`),
 so a template value the device's own tab sets right says nothing of another
-rung.
+stage.
 
 **One home for the rule.** `transiesta.pole_count` is TranSIESTA's rule
 written once — with its inverse, `pole_energy_for`, the least energy that
@@ -6622,7 +6622,7 @@ declaration says the crystal continues:
 | transverse | `isolated` | **allows** it | a wire or chain lead is vacuum-surrounded across the transport axis — the standard TranSIESTA setup — and the vacuum is the one the structure states |
 
 **How each is measured.** *The lead* is the electrode-labelled atoms — the
-whole structure on an electrode rung, which has no labels. *The room* along
+whole structure on an electrode stage, which has no labels. *The room* along
 transport is vertical, as `cell.classify_seam` measures a seam's: the lowest
 atom's image one cell up, less the highest atom. *The spacing* is the median
 step between the lead's atomic layers (`cell.detect_layers`). *The reach*
@@ -6635,7 +6635,7 @@ bonded, and 1.5 sits above any real relaxation and far below the room even a
 thin vacuum layer opens. A lead too small to measure — one layer, one atom —
 is said, never passed in silence. **Across a transverse boundary each lead is
 measured on its own** — pooled, a lead that tiles would hide one that does not
-on the junction's rungs, while the electrode rung that sees the second alone
+on the junction's stages, while the electrode stage that sees the second alone
 warns of it in the same calculation, and two one-atom leads would measure the
 distance between the leads as a bond. Along transport the room is the cell's,
 and the spacing is the median of both leads' layer steps, each lead's layers
@@ -6691,7 +6691,7 @@ which writes the bulk transmission and implies the bulk DOS, 547–553), and
 panel). `TBT.T.All` stays at `tbtrans`'s own default. **The cost is stated,
 not hidden**: the eigenchannels and the two device DOS switch off the path
 `tbtrans` takes when only T(E) is asked (`only_T_Gf`, 525–565), so the
-transmission rung computes more per energy point — accepted, so that the
+transmission stage computes more per energy point — accepted, so that the
 record holds the DOS, the leads' DOS and the eigenchannels the report draws.
 
 ---
@@ -6728,7 +6728,7 @@ and checked there (hop 7's checks, the unmoved one among them — warnings, kept
 in the record's `warnings`); hop 6 writes
 the record. Every later prep re-enters at hop 6, extracts the leads again
 from the record and says what it kept (`compose.junction_said`). Hop 7's lead structure (`as_structure`) is built for the two
-electrode rungs, and **hop 8 runs per rung**.
+electrode stages, and **hop 8 runs per stage**.
 
 #### What each hop does to the BOX
 
@@ -6823,10 +6823,10 @@ A defensible starting point (**all values to be convergence-tested**):
 
 | Quantity | Baseline | Note |
 |---|---|---|
-| XC | GGA-PBE | identical across every rung (I1) |
+| XC | GGA-PBE | identical across every stage (I1) |
 | Pseudos | PseudoDojo PBE (Au/C/S/H), validated | `molbuilder pseudo check` gate ([vanSetten2018]) |
 | Basis | **DZP everywhere** | DZP = double-ζ + polarization (SIESTA PAO tier); drop to the smaller SZP for bulk-Au only after a $T(E)$ check |
-| `MeshCutoff` | 400 Ry (converge 300→500) | Au is **semicore** (5s5p5d valence — a shallow d shell) → needs a fine grid. The catalogue's default is **300** (`mesh_cutoff`, `template.default_of`), and a transport rung takes the cited relaxation's own value (`transport/citation_defaults.py`); 400 is set in the calculation's template, where it applies to every rung (§ 2a.7) |
+| `MeshCutoff` | 400 Ry (converge 300→500) | Au is **semicore** (5s5p5d valence — a shallow d shell) → needs a fine grid. The catalogue's default is **300** (`mesh_cutoff`, `template.default_of`), and a transport stage takes the cited relaxation's own value (`transport/citation_defaults.py`); 400 is set in the calculation's template, where it applies to every stage (§ 2a.7) |
 | `PAO.EnergyShift` | 0.01 Ry | sets orbital range → electrode thickness |
 | Shared k-point grid (x, y) | converge 2×2 → 4×4 → 6×6 | identical in device and electrode (I7) |
 | Device `kz` | **1** | open boundary (I8) |
@@ -6874,7 +6874,7 @@ Three corrections that catch real mistakes:
   from the cited relaxation's own grid (§ 2a.7) and the device's transport axis
   is 1 by rule ([`siesta.md`](?doc=engines/siesta.md) § 6.1) — so relax at the
   coarse mesh, cite that attempt, and raise the transport's `kgrid` in its
-  template: the change applies to every SCF rung at once. The transmission's
+  template: the change applies to every SCF stage at once. The transmission's
   `TBT.k` is its own item, `tbt_k_grid`, which left blank is three times the
   shared grid (`kmesh.transmission_start`, § 0.3b) and is set on the
   transmission's tab. Γ-only (1×1×1) is wrong for periodic
@@ -6922,7 +6922,7 @@ electrode orientation follows): one rule classifies the lead's periodic seam
 and words it (`wizard.seam_finding`) — *continues* as information; *eclipsed*,
 *twin*, or undetermined (a block of fewer than three layers, on any plane: the
 lead path does not know the plane) as a warning, naming
-the layer count as the cause — said on the Transport card and by the lead rung's
+the layer count as the cause — said on the Transport card and by the lead stage's
 settings gate at every prep, printed and written into the lead deck's
 `.validation.txt`. A faulted seam composes — you may mean it — but it is
 a faulted bulk Hamiltonian, because this lead is what becomes the self-energy.
@@ -6950,8 +6950,8 @@ single-point, or a relaxation if those layers are not frozen.
 
 ## 8. The composite, its web tab, and what follows
 
-The five stages are ordinary rungs — prepared, launched and concluded through
-the same verbs and wrappers as everything else. The electrode `.TSHS` and seed
+The five stages are prepared, launched and concluded like any other stage —
+through the same verbs and wrappers as everything else. The electrode `.TSHS` and seed
 `.DM` hand-offs are the first launch's gather (three refusals per input). A
 bias sweep's points ride one submission, the one walk script, because the
 `.TSDE` hand-forward is an efficiency inside one launch, not a scheduling

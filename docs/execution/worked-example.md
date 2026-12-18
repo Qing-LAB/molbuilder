@@ -144,7 +144,7 @@ projects/BDT-Au/optimization/bdt-relax/   (abridged)
 └── .git/  .gitignore  .binsnapshots/     the saved states
 ```
 
-**Nothing here names a machine** — no queue, no wall, no activation. Copy the
+**Nothing here names a machine** — no queue, no time limit, no activation. Copy the
 folder to any cluster and it describes the same calculation.
 
 **A template, not finished decks.** Each stage's `.fdf` is rendered at `prep`,
@@ -225,7 +225,7 @@ To run at it, put this in job-request.json and save:
     }
 ```
 
-**Nothing reads the verdict.** It names no wall and no memory — those are yours
+**Nothing reads the verdict.** It names no time limit and no memory — those are yours
 ([`architecture.md`](?doc=execution/architecture.md) § 5.2) — and the run uses
 what you write. You write it on `tight`'s own card, since `coarse` keeps the
 calculation's eight ranks of one core:
@@ -460,7 +460,7 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
    workstation instead, probe it with `--name sol`, copy the record over and
    prepare with `--target sol`
    ([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
-2. **What the run states.** On a queue a run also states its queue, its wall
+2. **What the run states.** On a queue a run also states its queue, its time limit
    and its memory. The job request's `allocation` is shared by the benchmark
    and the run; a run card's `domain` and `time` stand over it for the run
    alone; memory has no run-card key — it is `allocation.mem`, or `--mem` at
@@ -490,7 +490,7 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
    molbuilder jobset launch task --group 2 --mode submit   # after looking at coarse
    ```
 
-4. **The benchmark on a cluster** takes its queue and wall from `allocation`,
+4. **The benchmark on a cluster** takes its queue and time limit from `allocation`,
    or from `prep bench`'s own `--domain` and `--time` — never from a run card —
    so here it goes to `htc` for an hour, one job per resource shelf
    ([`generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4a).

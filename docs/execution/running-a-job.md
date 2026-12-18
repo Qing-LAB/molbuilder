@@ -2,21 +2,21 @@
 
 **Role:** contract
 **Domain:** execution
-**Owns:** what a generated run script does on the node, from its start to its conclusion — the standalone rule, detection, env routing, counts and threads, GPU placement, the wall, how a run ends, its flags and the launch-door gate — and a run's states: the order of evidence and what *finished* means (§ 4.2).
+**Owns:** what a generated run script does on the node, from its start to its conclusion — the standalone rule, detection, env routing, counts and threads, GPU placement, the time limit, how a run ends, its flags and the launch-door gate — and a run's states: the order of evidence and what *finished* means (§ 4.2).
 **Read with:** [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 (the blocks a run script is made of) · [`job-system.md`](?doc=execution/job-system.md) § 6.0 (the launch that starts it) · [`project-layout.md`](?doc=execution/project-layout.md) § 1.6 (a run on disk) · [`scheduler.md`](?doc=execution/scheduler.md) § 6a (its header and send line) · [`run-reports.md`](?doc=execution/run-reports.md) (the monitor beside it) · [`runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of many engine runs) · [`configuration.md`](?doc=configuration.md) § 5 (the machine record it is written for)
 
 ## The short version
 
 - `jobset prep` writes a **run script**, `<stem>.run.sh`, beside each deck, for the machine that will run it, and — where that machine has a queue — a scheduler header `<stem>.sbatch` that starts it. `jobset launch` starts it, here or through the queue ([`job-system.md`](?doc=execution/job-system.md) § 6.0); nothing else does (§ 5.5).
 - It is **self-contained**: everything about the machine is baked in at prep, and on the node it reads only what the scheduler granted and the hardware (§ 2, § 2.1).
-- In order, it reads its arguments, refuses a folder that already holds a start, checks the launch's claim, enters its environment, resolves its counts (§ 3.1, § 3.2), places GPU ranks (§ 3.3), starts the monitor, tells the engine its wall (§ 3.6), runs the engine as its child, says how a failure ended and what a launch again will do (§ 3.5), and writes the conclusion marker as its last act. § 1 shows the whole sequence.
+- In order, it reads its arguments, refuses a folder that already holds a start, checks the launch's claim, enters its environment, resolves its counts (§ 3.1, § 3.2), places GPU ranks (§ 3.3), starts the monitor, tells the engine its time limit (§ 3.6), runs the engine as its child, says how a failure ended and what a launch again will do (§ 3.5), and writes the conclusion marker as its last act. § 1 shows the whole sequence.
 - **A run is one start.** To continue, launch the stage again; it opens the next `run-<n>/` (§ 3.4).
 - How a run directory reads afterwards — `pending`, `queued`, `running`, `finished`, `failed`, `not run`, `unreadable` — and what *finished* means is § 4.2, the one home of a run's states.
 
 | you want | read |
 |---|---|
 | what happens when a run starts, step by step | § 1 |
-| the rules for you: flags, a failed run, the wall, a run's state | § 3.4, § 3.5, § 3.6, § 4.2 |
+| the rules for you: flags, a failed run, the time limit, a run's state | § 3.4, § 3.5, § 3.6, § 4.2 |
 | why it is built this way | § 2 – § 2.2a, § 3.1a |
 | developer reference: routing, GPU mechanics, the readers | § 2.3, § 3.3, § 4.0, § 4.1, § 4.2 *The call*, *Which engine ran* |
 | configuration, the header, checkpoints — each owned by its own chapter, pointed to here | § 5, § 6 |
@@ -47,7 +47,7 @@ sequenceDiagram
     opt a point of a run of points
         R->>R: point started, its kind's step before the engine
     end
-    R->>E: run as a child, told the wall that is left
+    R->>E: run as a child, told the time limit that is left
     E-->>R: exit code
     opt the engine failed
         R->>R: how it ended, the advice for its cause, what a launch again will do
@@ -67,7 +67,7 @@ section named in the last column.
 | # | step | what the run script does | rule |
 |---|---|---|---|
 | 1 | arguments | reads them once, before anything is written; `-h` answers and exits; an argument it does not take, or a count that is not a positive integer, is refused (exit 1) | § 3.4 |
-| 2 | the job's clock | keeps `MB_JOB_STARTED` as the header said it, or sets it to now; exports the wall slack, `MB_WALL_SLACK_S` | § 3.6 |
+| 2 | the job's clock | keeps `MB_JOB_STARTED` as the header said it, or sets it to now; exports the time-limit slack, `MB_WALL_SLACK_S` | § 3.6 |
 | 3 | one start per run | a folder that already holds a session log refuses this start (exit 2), naming the launch that opens the next run | § 3.4 |
 | 4 | the launch-door gate | `MB_LAUNCHED_BY` must be `jobset-launch`; anything else is refused (exit 2) | § 5.5 |
 | 5 | the session log | opens `<stem>.runwrap.log`, its stdout and stderr teed into it, and prints `launched-by: jobset-launch` | § 4.1 |
@@ -82,8 +82,8 @@ section named in the last column.
 | 14 | can the job finish itself | *(a job with a finish)* checks that the finish bundle loads on the job's python; otherwise it concludes `finish cannot load (<bundle>)` | § 2.2a |
 | 14a | your own lines before the engine | runs the lines of the run script's zone before the engine, in this shell, so what they set reaches it | [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5 |
 | 15 | point started | *(a point of a run of points)* stamps its start and runs its kind's step before the engine | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 9 |
-| 16 | what the engine will read | where the deck states keywords the engine reads, writes into the log a row for each catalogue item this rung reads that writes a keyword into its deck — carried by the calculation's kind and read by its stage — or, for a point of a run of points that plays one role, by that role: a SIESTA vibration's force-constant call lists the force constants' settings, never the relaxation's (`template.reads`, the one rule: a TBtrans step lists TBtrans's settings, never a relaxation's) — with its default, then the deck as the engine will read it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) | [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 |
-| 17 | the wall | logs the job's start and the wall it was told (`job: started at …, time limit …`, read by the run record); counts what is left of it and tells the engine on its own channel | § 3.6 |
+| 16 | what the engine will read | where the deck states keywords the engine reads, writes into the log a row for each catalogue item this stage reads that writes a keyword into its deck — carried by the calculation's kind and read by its stage — or, for a point of a run of points that plays one role, by that role: a SIESTA vibration's force-constant call lists the force constants' settings, never the relaxation's (`template.reads`, the one rule: a TBtrans step lists TBtrans's settings, never a relaxation's) — with its default, then the deck as the engine will read it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) | [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 |
+| 17 | the time limit | logs the job's start and the time limit it was told (`job: started at …, time limit …`, read by the run record); counts what is left of it and tells the engine on its own channel | § 3.6 |
 | 18 | the engine | logs the command as it starts it, as you would type it, the time limit's words of step 17 included (`the command:`); runs it as a child, its stdout written to the output — where the file catalogue cuts a file from the output (the timing log's row's `cut_from`: a SIESTA output), its SCF rows stamped and teed into `<stem>.scf-timing.log` too — its exit code captured; logs the engine's wall time (`benchmark:`) | § 2.0a, § 4.1 |
 | 19 | after a failure | says how it ended, the advice for its cause where the output's family keeps some (SIESTA's `propor` hint), and what a launch again will do | § 3.5 |
 | 20 | point ended | *(a point of a run of points)* stamps its end, runs its kind's step after the engine, and — no point left — the run's finish | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10 |
@@ -98,7 +98,7 @@ columns `reads` — `stops`, `scf_rows` — and `stderr_apart`), of the timing l
 never the engine's name: an engine that runs one process has no ranks to place (steps 9 and 10 resolve its
 threads alone); one whose deck is a script — PySCF's — has no program to probe and runs `"$_mb_py" <deck>`, its
 deck sizing its own BLAS and threads ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3); a setting the deck applies
-itself — PySCF's memory cap and wall — says so in its catalogue item's `limit_applied_by` (§ 3.2, § 3.6); one whose deck states no keywords echoes none (step 16); a job with no finish skips step 14, and a run
+itself — PySCF's memory cap and time limit — says so in its catalogue item's `limit_applied_by` (§ 3.2, § 3.6); one whose deck states no keywords echoes none (step 16); a job with no finish skips step 14, and a run
 that is no point steps 15 and 20. A dry run passes steps 3 to 5 without writing anything and stops at step 12. A job that runs several members — a
 group, a run of points, a benchmark's shelf — sends or starts a walk script, which starts each member's run
 script in turn, with that member's counts ([`job-system.md`](?doc=execution/job-system.md) § 6.0); each run
@@ -184,7 +184,7 @@ What follows, each checked in the rendered script:
 | a preamble may source a file this machine lacks | checks each absolute path a preamble line sources on its own (`source /path`, `. /path`) before it runs; a missing one stops the script (exit 78), naming the file and the record it came from. A source inside a longer line runs as written, and a missing file stops the script at that line, in the shell's words |
 | conda's `activate.d` hooks read unset variables | `set +u` around the preamble and activation **only**, restored right after |
 | `--help` must answer without a working environment | reads its arguments before any of the bootstrap |
-| the scheduler stops it with `SIGTERM` at the wall — or Ctrl-C, a lost terminal, a limit reached | one handler for every signal that stops a run (below) |
+| the scheduler stops it with `SIGTERM` at the time limit — or Ctrl-C, a lost terminal, a limit reached | one handler for every signal that stops a run (below) |
 | one cleanup, whatever ended the script | one EXIT trap (below) |
 | the engine's exit code must be inspectable | the engine is **run as a child, not `exec`'d**; `set +e` around it, `${PIPESTATUS[0]}` captured |
 | a run must be watchable while it runs | the engine's stdout reaches its output as it prints, never swallowed; the script's own stdout and stderr are teed into the session log |
@@ -546,7 +546,7 @@ its folder, and the run concludes once. How a SIESTA run that did not get there 
 |---|---|---|
 | its SCF did not converge, and SIESTA stopped on it | `SCF_NOT_CONV: … (required)`, then a nonzero exit (`SCF.MustConverge`: SIESTA's default; false in a benchmark trial's deck) | **failed** |
 | a relaxation used all its steps, unconverged | exit 0, and `outcoor: Final (unrelaxed) atomic coordinates` (a converged one prints `Relaxed…`) | **finished, not converged** — its convergence column says `geometry NO` (§ 4.2) |
-| it stopped at its wall (§ 3.6) | `OUT_OF_TIME: Time is up.`, after saving `.DM` and `.XV` | **failed** (stopped), its restart files saved |
+| it stopped at its time limit (§ 3.6) | `OUT_OF_TIME: Time is up.`, after saving `.DM` and `.XV` | **failed** (stopped), its restart files saved |
 | it crashed | a fatal line — `propor`'s `IMAX = 0`, any abort, a tolerated non-convergence followed by one | **failed** |
 
 **In every case you continue it by launching the stage again** — `jobset launch`, which opens the next
@@ -579,9 +579,9 @@ starts the engine a second time.
    | a point of a run of points | *this point failed: a launch again takes the run's points done over and* continues this one from its own last state, or runs it again from its start — its relaunch ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2) |
    | a benchmark trial | a trial measures its point once, and its benchmark's launch does not start it again (`submit._plan_trial`) |
 
-   A stop at the wall — asked as such, `_mb_ending out-of-time`, never by the engine's own words for it, and
+   A stop at the time limit — asked as such, `_mb_ending out-of-time`, never by the engine's own words for it, and
    only of an output whose family names one (its row's `stops`: a SIESTA output's) — says *stopped at its
-   wall* in place of *what a launch again will do* (§ 3.6).
+   time limit* in place of *what a launch again will do* (§ 3.6).
 
 **When the ending cannot be read**, no hint is printed and the log says so once. **The one ask**: the run script
 asks the bundle once, before its first question, whether the ending can be read here (`_mb_ending_able`), and
@@ -609,66 +609,66 @@ flowchart LR
     A --> C["conclude: write &lt;stem&gt;.concluded"]
 ```
 
-### 3.6 A run ends itself before the wall, and a file written as a job died is said
+### 3.6 A run ends itself before the time limit, and a file written as a job died is said
 
-**The wall a job was sent with reaches its engine** *(the user, 2026-10-19: "this should be now mandatory for
-all engines … fed to the engine through their proper channel/parameter")*. The launch tells each run its wall
+**The time limit a job was sent with reaches its engine** *(the user, 2026-10-19: "this should be now mandatory for
+all engines … fed to the engine through their proper channel/parameter")*. The launch tells each run its time limit
 in seconds, `MB_WALL_S`, and the run script counts it from the start `MB_JOB_STARTED` holds:
 
 | launched | `MB_WALL_S` — told by `jobset launch` | `MB_JOB_STARTED` — counted from |
 |---|---|---|
-| one run, to a queue | on the send line, beside the launch claim: the header's wall, or the launch's `--time` | the job's start, as its header says it |
-| a walk, to a queue — a group, a run of points, a benchmark's shelf | the same line: the job's one wall, for every member | the job's start |
-| a sequence of groups, to a queue | the same line: the job's one wall, for every run of every group | the job's start |
-| one run, here | in its environment: the wall its own job states, or nothing | its run script's own start |
-| a walk, here | on each member's line of the walk script: that member's own wall, or nothing | each member's own start — or the walk's, for points that share one wall |
+| one run, to a queue | on the send line, beside the launch claim: the header's time limit, or the launch's `--time` | the job's start, as its header says it |
+| a walk, to a queue — a group, a run of points, a benchmark's shelf | the same line: the job's one time limit, for every member | the job's start |
+| a sequence of groups, to a queue | the same line: the job's one time limit, for every run of every group | the job's start |
+| one run, here | in its environment: the time limit its own job states, or nothing | its run script's own start |
+| a walk, here | on each member's line of the walk script: that member's own time limit, or nothing | each member's own start — or the walk's, for points that share one time limit |
 | a sequence of groups, here | each group's launch tells its runs as above | each run script's own start |
 
-- **To a queue**, the wall on the line is read off the header prep wrote, by its kind's spelling
+- **To a queue**, the time limit on the line is read off the header prep wrote, by its kind's spelling
   (`Kind.directive_value`), or is the launch's `--time` — the value `run.json`'s `placed_on.time` records
   (`submit._sbatch_request`; the line is [`scheduler.md`](?doc=execution/scheduler.md) § 6a). The monitor counts
   down from the same start ([`run-reports.md`](?doc=execution/run-reports.md) § 2.1b).
-- **A walk's one wall** is its header's: a group's and a run of points' members' walls summed (`group.envelope`);
-  a run whose points share the stage's one wall (a vibration's calls) that wall; a shelf's the benchmark's own.
+- **A walk's one time limit** is its header's: a group's and a run of points' members' time limits summed (`group.envelope`);
+  a run whose points share the stage's one time limit (a vibration's calls) that time limit; a shelf's the benchmark's own.
   A later member counts what the members before it left.
-- **A sequence of groups' one wall** is every group's wall summed (`group.sequence_request`,
+- **A sequence of groups' one time limit** is every group's time limit summed (`group.sequence_request`,
   [`job-system.md`](?doc=execution/job-system.md) § 6.0); each group's launch inside the job tells its runs
   nothing of their own (`submit._own_walls`), so a later group counts what the groups before it left.
-- **Here**, a run is told the wall its own job states (`Resources.time`, stated at prep; `submit._go`), and a walk
-  puts each member's on its line (`submit._walk_script`). For a run whose points share one wall, the walk script
+- **Here**, a run is told the time limit its own job states (`Resources.time`, stated at prep; `submit._go`), and a walk
+  puts each member's on its line (`submit._walk_script`). For a run whose points share one time limit, the walk script
   exports `MB_JOB_STARTED` once, so its calls count from one start.
 
 From the two, the run script counts what is left when it starts the engine, and hands the engine that and the
-calculation's **wall slack** — the catalogue's `wall_slack` item on the run card, in seconds, default 600 —
+calculation's **time-limit slack** — the catalogue's `wall_slack` item on the run card, in seconds, default 600 —
 through the engine's own channel. The engine stops once less than the slack is left:
 
 | engine | the channel | what the engine does |
 |---|---|---|
-| SIESTA, TranSIESTA | `-fdf MaxWalltime=<left>:s -fdf MaxWalltime.Slack=<slack>:s` on the command line, beside the deck | saves its density and geometry, and **dies with `OUT_OF_TIME: Time is up.`**; the run reads `failed`, the wall its cause |
-| TBtrans | none: it checks no clock | runs to the wall |
-| PySCF | the deck reads `MB_WALL_S`, `MB_JOB_STARTED` and `MB_WALL_SLACK_S` from its environment | a relaxation stops at the first step past its deadline and ends normally with `# relaxed: no`; a vibration stops with an error naming the wall, and the run reads `failed` |
+| SIESTA, TranSIESTA | `-fdf MaxWalltime=<left>:s -fdf MaxWalltime.Slack=<slack>:s` on the command line, beside the deck | saves its density and geometry, and **dies with `OUT_OF_TIME: Time is up.`**; the run reads `failed`, the time limit its cause |
+| TBtrans | none: it checks no clock | runs to the time limit |
+| PySCF | the deck reads `MB_WALL_S`, `MB_JOB_STARTED` and `MB_WALL_SLACK_S` from its environment | a relaxation stops at the first step past its deadline and ends normally with `# relaxed: no`; a vibration stops with an error naming the time limit, and the run reads `failed` |
 
 - **SIESTA's words** are the ones the catalogue's `wall_slack` item gives the program
   ([`engines/template.md`](?doc=engines/template.md) § 5) — never a line in the deck, which prep wrote before the
-  launch stated the wall ([`engines/siesta.md`](?doc=engines/siesta.md) § 8.9). SIESTA checks the clock after
+  launch stated the time limit ([`engines/siesta.md`](?doc=engines/siesta.md) § 8.9). SIESTA checks the clock after
   every SCF iteration and geometry step; its stop is `siesta_grammar.OUT_OF_TIME_MARKER`.
 - **TBtrans**: the item names no words for it.
 - **PySCF** ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3.9): a relaxation keeps the geometry it reached; a
   vibration stops when its spectrum would be written past the deadline.
 
-A run with no wall stated — a run here whose job states none — hands the engine nothing and runs until it is
+A run with no time limit stated — a run here whose job states none — hands the engine nothing and runs until it is
 done. The monitor's `[WALL]` warning ([`run-reports.md`](?doc=execution/run-reports.md) § 2.1b) stays for a job
 sent to a queue: it is the cue for a job whose engine could not stop itself in time, a step longer than the
 slack.
 
-**What you see of the wall**, word for word — a job sent with 4 hours and the default slack:
+**What you see of the time limit**, word for word — a job sent with 4 hours and the default slack:
 
 | where | the line | when |
 |---|---|---|
 | the run script's banner, in the session log | `Time limit : 14400s from the job's start; SIESTA stops 600s before it` — the label padded, as every banner label is, to the longest the banner prints | every run |
-| the session log | `job: started at 1797515921, time limit 14400s` — the job's start and the wall it was told, which the run record reads (the Results tab's *started 2h ago*, *2h left of its 4h time limit*, [`results.md`](?doc=web/results.md) § 3a) | every run, as the engine starts; *no time limit* for a run told none |
+| the session log | `job: started at 1797515921, time limit 14400s` — the job's start and the time limit it was told, which the run record reads (the Results tab's *started 2h ago*, *2h left of its 4h time limit*, [`results.md`](?doc=web/results.md) § 3a) | every run, as the engine starts; *no time limit* for a run told none |
 | the session log | `time limit: 14382s left of 14400s; SIESTA stops 600s before it` | a time limit told, to an engine that stops before it, as the engine starts |
-| SIESTA's output | `OUT_OF_TIME: Time is up.` | SIESTA stopped itself at its wall |
+| SIESTA's output | `OUT_OF_TIME: Time is up.` | SIESTA stopped itself at its time limit |
 | the session log | `stopped at its time limit: …` and what a launch again will do (§ 3.5) | that stop |
 | the run's state (`jobset status`, the Results tab) | *failed* — `stopped before its end: OUT_OF_TIME: Time is up.` | that stop |
 | the Results tab's *Reason* | `its time limit (MaxWalltime): the engine stopped and saved its restart state` (the output family's words for the cause, `_run_ending.cause_words`) | that stop |
@@ -676,8 +676,8 @@ slack.
 | a PySCF vibration's output | `RuntimeError: stopped before the time limit (the job's time limit less its slack) before the spectrum was written: launch this stage again` | a displaced SCF due past the deadline |
 | the monitor log | `[WALL] 21m left; the longest of 3 steps so far took 46m -- the step underway may not finish before the time limit` | once, in a job sent to a queue |
 
-A program the item gives no words reads no wall: a TBtrans banner says `… TBtrans checks no clock and runs to it`. A deck that is a script reads it from its environment, and its banner says the engine
-stops before it — `… PySCF stops 600s before it …`. A run told no wall says
+A program the item gives no words reads no time limit: a TBtrans banner says `… TBtrans checks no clock and runs to it`. A deck that is a script reads it from its environment, and its banner says the engine
+stops before it — `… PySCF stops 600s before it …`. A run told no time limit says
 `Time limit : none stated -- runs until done`. The clause after *stopped at its time limit:* is § 3.5's
 line for that run: a single run whose kind
 resumes continues warm from the files it saved; a point of a run of points — a vibration's call, a transport
@@ -697,16 +697,16 @@ Every launch that continues a stage from a run's files — the stage's own last 
 first launch, a run named with `--from` — compares each file with the second that run ended. The run's end is
 its monitor log's closing record, the `[MONITOR] job ended` line
 ([`run-reports.md`](?doc=execution/run-reports.md) § 2.5), which the monitor writes on the signal that stops it —
-the scheduler's at the wall or a cancel, or the run script's own at its exit — within a fifth of a second. A
+the scheduler's at the time limit or a cancel, or the run script's own at its exit — within a fifth of a second. A
 file whose write time is in that second or after it is named. A run that finished is not compared: its engine
-ended on its own, so a file from its last second is whole. The inputs a transport rung gathers are not compared
+ended on its own, so a file from its last second is whole. The inputs a transport stage gathers are not compared
 either: a gather takes only runs that finished. A run whose monitor wrote no closing record — the node lost,
 the monitor killed outright — has no end to compare with, and nothing is said.
 
 The launch names the file in its preview and in its line once sent, and the ledger's `continues` entry records
 it (`written_as_ended`); `status` and the browser, which say what a launch would take, do not compare. A
 group launched inside a sequence of groups' job prints these lines in the job's output. A stage launched again
-after its job was killed at the wall:
+after its job was killed at the time limit:
 
 ```text
   coarse: WOULD launch it again into run-1: it continues from 01_coarse/run-0 (its own latest run; …): would copy H2.XV, H2.DM -- WARNING: written as the job ended (13:58:12; the job ended 13:58:11), it may be incomplete; a start from it may need more iterations or fail; `--cold` starts without it
@@ -743,7 +743,7 @@ decide.
 
 The banner names the host, the folder, the environment, the program and its version, the launch mode, threading,
 what the run starts from (the restart files launch copied in, and whether its deck reads them), the atoms its deck
-holds (as prep read them from the deck's own record, [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.4), the command and the wall; for a job whose ranks are placed on GPUs, its GPU resources. The session log holds the engine's stderr
+holds (as prep read them from the deck's own record, [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.4), the command and the time limit; for a job whose ranks are placed on GPUs, its GPU resources. The session log holds the engine's stderr
 where it is kept apart from the output (SIESTA's), the start lines, the banner, the engine's wall time on its `benchmark:`
 line and the monitor's start (*starting*, then *started* or the error that stopped it). The conclusion marker is
 written on the main line after a point's `point ended`, when the run is a point; it reads `rc=<code> at <date>`,
@@ -796,7 +796,7 @@ The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a 
   where the run is, in the reading pass's words ([`model/parse.md`](?doc=model/parse.md) § 2b, `doing`):
   *running · NEGF SCF iteration 12*, or a device's set-up, *running · computing the R lead's surface Green's
   function (estimated 49.170 GB)* — the monitor's words too. A sent run's bare *running* says how long since
-  the job last wrote, in the one rule a run says a length of time by ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 4), *running · last wrote 2h ago*. A requeued job past the wall rule's bound, on the
+  the job last wrote, in the one rule a run says a length of time by ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 4), *running · last wrote 2h ago*. A requeued job past the time-limit rule's bound, on the
   machine it was sent to: *the scheduler lists it: PENDING (Requeue)*.
 - **`finished`** — *ended, exit 0*; *concluded (rc=0 at …)*.
 - **`failed`** — one of:
@@ -861,8 +861,8 @@ flowchart TD
     K -->|"the answer recorded once (ended), or its scheduler's line"| FAIL
     K -->|"none"| G{"its monitor's closing record?"}
     G -->|"job ended"| FAIL
-    G -->|"none"| W{"past its wall?"}
-    W -->|"its own newest write older than the wall it was sent with"| FAIL
+    G -->|"none"| W{"past its time limit?"}
+    W -->|"its own newest write older than the time limit it was sent with"| FAIL
     W -->|"no"| RUN["running"]
     S -->|"no"| C2{"did the run end on its own?"}
     C2 -->|"exit code 0"| FIN
@@ -872,8 +872,8 @@ flowchart TD
     K2 -->|"none"| G2{"its monitor's closing record?"}
     G2 -->|"job ended"| FAIL
     G2 -->|"none"| ST{"its start's session log?"}
-    ST -->|"yes"| W2{"past its wall?"}
-    W2 -->|"its own newest write older than the wall it was sent with"| FAIL
+    ST -->|"yes"| W2{"past its time limit?"}
+    W2 -->|"its own newest write older than the time limit it was sent with"| FAIL
     W2 -->|"no"| RS["running: started, no output yet"]
     ST -->|"no"| L{"the launch record"}
     L -->|"no run.json"| PEN["pending"]
@@ -897,11 +897,11 @@ died. The detail quotes the line.
   kind's reader ([`scheduler.md`](?doc=execution/scheduler.md) R16): *failed — stopped by the scheduler:
   CANCELLED AT 2026-10-18T01:19:15 DUE TO TIME LIMIT (slurm.65999920.err)*. It is asked before the monitor's
   closing record because it does not depend on a signal reaching anything: on Sol's job 65999920 neither the
-  run script's trap nor the monitor recorded the SIGTERM at its wall, and only the scheduler's line said the
+  run script's trap nor the monitor recorded the SIGTERM at its time limit, and only the scheduler's line said the
   job was over.
 - **Then the monitor's closing record**, `[MONITOR] job ended` in the run's `<stem>.monitor.log`
   ([`run-reports.md`](?doc=execution/run-reports.md) § 2.5): the process went, and nothing recorded an exit.
-- **Then the wall** (*Past its wall*, below).
+- **Then the time limit** (*Past its time limit*, below).
 - **Otherwise it is running.** *Silence is not death*: a healthy SIESTA SCF step can print nothing for over
   twelve minutes, and a job the scheduler kills leaves no trace in its output, so a file with no ending is
   `running` however long it has been quiet *(user, 2026-09-26: "It shows what it is")*. A stop that nothing
@@ -923,7 +923,7 @@ starts. Each is read by its role's scan for ending markers, `_run_ending.ending_
 ([`model/parse.md`](?doc=model/parse.md) § 5.1). A run holds one set of its files
 ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so no time picks one — a copied or restored
 folder reorders times — and no time says *whether* the run is alive, but for the one bound a sent job's own
-wall gives (*Past its wall*).
+time limit gives (*Past its time limit*).
 
 #### Asked once, written once
 
@@ -954,10 +954,10 @@ does not have to be repeated; if not, just check time stamp".)*
   many points or members share it. An answer that cannot be written — a full disk — is said on the run's line,
   never a crash.
 
-#### Past its wall
+#### Past its time limit
 
-A sent job cannot run longer than the wall it was sent with (`run.json`'s `placed_on.time`), and every file it
-writes is written while it runs. So a run whose **newest own write** is older than that wall is over, whichever
+A sent job cannot run longer than the time limit it was sent with (`run.json`'s `placed_on.time`), and every file it
+writes is written while it runs. So a run whose **newest own write** is older than that time limit is over, whichever
 machine reads the folder and whether or not its scheduler can be asked: *failed — stopped before its end:
 nothing was written for longer than its time limit (1-00:00:00; last write 2026-10-19T16:53:10Z), so the job is over;
 how it ended was not recorded*.
@@ -972,9 +972,9 @@ how it ended was not recorded*.
 - **A requeued job** (a lost node; SLURM's `JobRequeue`) keeps its id and waits again with its first start's
   files in the folder — the one case the folder cannot tell. On the machine it was sent to, the scheduler is
   asked, and a job it still lists reads `running — the scheduler lists it: PENDING (…)`; from any other machine
-  the wall rule stands. When it starts again, its run script finds the folder holds a start and refuses
+  the time-limit rule stands. When it starts again, its run script finds the folder holds a start and refuses
   (§ 3.4): the job ends without running, and you launch the stage again (§ 3.5).
-- **Before the wall**, the run stays `running`, and its row says how long since the job last wrote — stalled
+- **Before the time limit**, the run stays `running`, and its row says how long since the job last wrote — stalled
   or slow is yours to read; molbuilder states the fact.
 
 Launching it again is yours to decide: `jobset launch` does it as asked, warm or `--cold`, however the last run
@@ -992,7 +992,7 @@ yet*) from then on. A run that ends before any output reads `failed`, told by th
 2. **the answer about its job** — its recorded answer or its scheduler's line; for a run here, its process
    gone, recorded once — a job that ended before its start began reads *never started*;
 3. **its monitor's closing record**;
-4. **its wall passed** with nothing written.
+4. **its time limit passed** with nothing written.
 
 A point its walk never began reads `not run` instead; an engine that merely died still reaches the run script's
 marker and reads `failed`.
@@ -1005,10 +1005,10 @@ stateDiagram-v2
     queued --> running: its start (the session log)
     queued --> failed: its job ended before its start (never started)
     running --> finished: marker rc 0, no stop in its output
-    running --> failed: a stop in its output, a failed step, a nonzero marker, the answer about its job, the monitor's closing record, or past its wall
+    running --> failed: a stop in its output, a failed step, a nonzero marker, the answer about its job, the monitor's closing record, or past its time limit
     queued --> notrun: its run's walk ended before starting it
     notrun: not run
-    note right of running: no clock moves a run out of here but a sent job's wall
+    note right of running: no clock moves a run out of here but a sent job's time limit
 ```
 
 #### The words on each surface
@@ -1044,7 +1044,7 @@ The run `01_coarse/run-0/` of `bdt`, as prep left it
 | `bdt_01_coarse.out`, no `>> End of run`, quiet for 40 minutes | `running` — running |
 | the `.out` ends `>> End of run`; `bdt_01_coarse.concluded` reads `rc=0 at …` | `finished` — ended, exit 0 |
 | the `.out` stopped on `SCF_NOT_CONV … (required)`; the `.concluded` reads `rc=1 at …` | `failed` — stopped before its end: `SCF_NOT_CONV … (required)` |
-| killed at its wall: no ending in the `.out`, no `.concluded`; SLURM's `*** JOB 65999920 ON scc006 CANCELLED AT 2026-10-18T01:19:15 DUE TO TIME LIMIT ***` in `slurm.65999920.err`, which `run.json`'s `scheduler.stderr` names | `failed` — stopped by the scheduler: CANCELLED AT 2026-10-18T01:19:15 DUE TO TIME LIMIT (slurm.65999920.err) |
+| killed at its time limit: no ending in the `.out`, no `.concluded`; SLURM's `*** JOB 65999920 ON scc006 CANCELLED AT 2026-10-18T01:19:15 DUE TO TIME LIMIT ***` in `slurm.65999920.err`, which `run.json`'s `scheduler.stderr` names | `failed` — stopped by the scheduler: CANCELLED AT 2026-10-18T01:19:15 DUE TO TIME LIMIT (slurm.65999920.err) |
 | stopped with no scheduler line, its monitor's closing record there | `failed` — stopped before its end: no ending in its output and no exit recorded |
 | no `.out` (SIESTA died before its first line); the `.concluded` reads `rc=1 at …` | `failed` — concluded (rc=1 at …) before any output |
 | the `.concluded` is there and does not read | `failed` — concluded (rc=? (bdt_01_coarse.concluded does not read: …)): the run concluded with an exit code no one can tell (`runrecord.ending`) |
@@ -1071,7 +1071,7 @@ run_status(run_dir, basename, *, launch=<not asked>, launched_in=None) -> RunSta
 | `last_change_at` | the speaking file's mtime, ISO-8601 UTC to the millisecond (`persist.utc_iso`) — shown, never judged |
 | `active_source` | the speaking file's name, or `None` |
 | `concluded` | the conclusion marker's text, `rc=0 at …` |
-| `by_wall` | `failed` by the wall alone (*Past its wall*) — what `runs.concluded` asks the scheduler about where it can |
+| `by_wall` | `failed` by the time limit alone (*Past its time limit*) — what `runs.concluded` asks the scheduler about where it can |
 | `endings` | each output file's ending and its SCF phases' convergence — read by the run record and the monitor, so nothing scans twice |
 | `speakers` | the run's own outputs that may speak — its stdout, and its progress log once its footer concludes — read together by `verdict` |
 | `started` | whether its start began (its session log): what tells a point its walk never reached from one that ran (`runs._as_a_point`, `continuation.point_rows`) |
@@ -1128,7 +1128,7 @@ The run script reads no configuration on the node (§ 2.1). What reaches it was 
 | what `molbuilder.json` may hold — every key, an unknown top-level key refused with the known sections named, a key starting with `_` a comment | this machine's config | [`configuration.md`](?doc=configuration.md) § 4 |
 | how a shell enters an environment, baked into the run script | the target's record | § 5.2 |
 | the scheduler header and the line that sends it | prep, and the scheduler kind | § 5.3 |
-| memory and wall | the job's own statements | § 5.3.1 |
+| memory and time limit | the job's own statements | § 5.3.1 |
 | `launch.mode` and `envs` | this machine's config | § 5.4 |
 | who may start a run | `jobset launch` alone | § 5.5 |
 
@@ -1156,9 +1156,9 @@ The header — what it carries, when prep withholds it (a machine with no queue,
 (`MB_JOB_ID`, `MB_NTASKS`, …) and `MB_JOB_STARTED`, then runs `bash <stem>.run.sh "$@"`; the run script reads
 only those names, so it is one file with or without a scheduler.
 
-#### 5.3.1 Memory and wall — stated, never filled
+#### 5.3.1 Memory and time limit — stated, never filled
 
-A job's memory and wall are its own statements, and prep refuses one stated nowhere on a target with a queue —
+A job's memory and time limit are its own statements, and prep refuses one stated nowhere on a target with a queue —
 no model, no default, never the scheduler's own default. A memory of `0` asks for all of the node's; a whole-node
 job's header asks for the node and all its memory, never a memory beside it ([`scheduler.md`](?doc=execution/scheduler.md) § 6a). Where each is stated, in order, is
 [`architecture.md`](?doc=execution/architecture.md) § 5.2; what a run of a stage measured is shown beside the

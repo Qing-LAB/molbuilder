@@ -41,7 +41,7 @@ flowchart TB
     end
     subgraph L4["L4 — surfaces (consumers)"]
         val["validation/ — check_electronic_state (the one family)"]
-        deck["the deck writers — SIESTA, PySCF, the transport rungs"]
+        deck["the deck writers — SIESTA, PySCF, the transport stages"]
         api["/api/structure/analyze → the chemistry card + each form's chip"]
     end
     chem --> an --> es
@@ -240,10 +240,10 @@ pseudopotential check — but raise none of its findings.
 [`overview.md`](?doc=science/overview.md) § 4 lists them with their severities.
 
 **The deck writers** — SIESTA optimization and vibration, the five transport
-rungs, PySCF optimization and vibration — each spells the state its own way
+stages, PySCF optimization and vibration — each spells the state its own way
 (`Spin` / `Spin.Fix` + `Spin.Total` / `NetCharge`; PySCF's composed class and
 `gto.M(charge=, spin=)`) and writes each value beside its source. A transport
-ladder's rungs are handed the junction's state, decided once at prep.
+ladder's stages are handed the junction's state, decided once at prep.
 
 **The forms** — `/api/structure/analyze` (`build.py`) takes the structure the page
 would hand over (the envelope its viewer holds — the one the preflight and the
@@ -351,7 +351,7 @@ either nagging or dangerous:
   | `periodic`, tightly packed | silent — everything checks out |
 
   A transport calculation's own transport axis is not in this table: it is 1
-  on the open rungs and a lead's own count on a lead, fixed by the mesh and
+  on the open stages and a lead's own count on a lead, fixed by the mesh and
   refused otherwise on every door. One fact, one severity: the mesh fixes the
   transport axis, and every door refuses another value.
 
@@ -498,7 +498,7 @@ engine's checks are the part its entry in the engine table names
 (`validator`), a kind's own science the part its entry in the kind table names
 (`validator`) — `validate(struct, cfg, calculation=…, stated=…)` is the one
 gate, and the caller always states the kind and which settings the person
-stated (`stated`: a rung's from `resolve`, a form's from
+stated (`stated`: a stage's from `resolve`, a form's from
 `template.stated_config`) — a value said to enter nothing is said of a
 statement, never of a default. **The gate works out once what every check
 reads**: the config's engine (`engine_table.engine_of_config`), the box, and
@@ -524,17 +524,17 @@ junction's**: that a lead comes through a relaxation unmoved, and the room at
 its transport boundary, are asked once by `validate()` where the kind's deck
 relaxes the structure (the kind table's `relaxes` — an optimization's), never
 by an engine's validator. A vibration's held atoms are its own question, and
-the free atoms are the system it calculates; a transport rung relaxes nothing,
+the free atoms are the system it calculates; a transport stage relaxes nothing,
 and its kind warns of the boundary itself.
-The same wrong calculation reached the transport kind: its rungs write no MD
-block — the junction was relaxed upstream and every rung computes at that
+The same wrong calculation reached the transport kind: its stages write no MD
+block — the junction was relaxed upstream and every stage computes at that
 geometry — so SIESTA's frozen-atom family is not asked there at all, rather
 than deferred to anyone.
 
 > *A kind's science is its kind-table record's `validator` and an engine's
 > checks its engine-table record's, never a registry keyed on a config class:
 > such a registry is only as live as the callers that construct the class, and
-> every transport rung resolves a `SiestaConfig`.*
+> every transport stage resolves a `SiestaConfig`.*
 
 ---
 
@@ -554,7 +554,7 @@ cross-engine consistency claim.
 ## 9. Test invariants
 
 - **One state, every deck** — each deck kind (SIESTA optimization, vibration, the
-  transport rungs; PySCF optimization and vibration) carries the class's answer,
+  transport stages; PySCF optimization and vibration) carries the class's answer,
   each value beside its source, pinned through `jobset prep`:
   `tests/test_electronic_state.py` (the detection table on both engines, the
   charge step on every deck, the refusals),

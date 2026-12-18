@@ -288,7 +288,7 @@ item — the spelling is the generator's*):
 |---|---|---|---|---|---|
 | `net_charge` | how many electrons short (+) or extra (−), in \|e\| | an integer | **auto** — the phosphate rule (`model/chemistry.md` § 1) | `NetCharge ±N`, written at 0 too — nothing reaches the engine by omission (`engines/template.md` § 6.6); a transport deck writes none (the junction is neutral by rule) | `gto.M(charge=N)` |
 | `spin_treatment` | how the two spin channels are solved | `restricted` · `restricted-open` · `unrestricted` · `non-collinear` · `spin-orbit` | **auto** — `restricted` or `unrestricted`, from the structure (§ 2a.1b) | `Spin non-polarized` · *(not offered)* · `Spin polarized` · `Spin non-colinear` · `Spin spin-orbit` — always written, `non-polarized` included (§ 6.6) | the `R` · `RO` · `U` of the SCF class · *(not offered)* · *(not offered)* |
-| `unpaired_electrons` | 2S = N↑ − N↓ — **not** the multiplicity 2S+1 | an integer ≥ 0, or **`free`** — the moment floats to whatever the SCF finds | **auto** — the count the structure implies (§ 2a.1b) | a count: `Spin.Fix .true.` + `Spin.Total N`, written as stated whatever the treatment — where SIESTA stops on `Spin.Fix` (non-collinear, spin-orbit, unrestricted on a transport rung) the stop is said beforehand (ES6); `restricted`'s 0 (ES5) and `free` write neither | `gto.M(spin=N)`; `free` is refused — PySCF always pins it (ES6) |
+| `unpaired_electrons` | 2S = N↑ − N↓ — **not** the multiplicity 2S+1 | an integer ≥ 0, or **`free`** — the moment floats to whatever the SCF finds | **auto** — the count the structure implies (§ 2a.1b) | a count: `Spin.Fix .true.` + `Spin.Total N`, written as stated whatever the treatment — where SIESTA stops on `Spin.Fix` (non-collinear, spin-orbit, unrestricted on a transport stage) the stop is said beforehand (ES6); `restricted`'s 0 (ES5) and `free` write neither | `gto.M(spin=N)`; `free` is refused — PySCF always pins it (ES6) |
 | `method` | which theory | `DFT` · `HF` | never blank — `DFT` unless stated | *(SIESTA is DFT)* | `dft.` · `scf.` |
 
 So PySCF's class is **composed, and written explicitly**: `dft.UKS(mol)` is
@@ -358,7 +358,7 @@ answers it:
 1. **implied** by a stated item — the only four implications:
    * `restricted` ⇒ `unpaired_electrons = 0` (ES5);
    * where SIESTA cannot hold a fixed total spin — `non-collinear` or
-     `spin-orbit`, and `unrestricted` on a transport rung — ⇒
+     `spin-orbit`, and `unrestricted` on a transport stage — ⇒
      `unpaired_electrons = free` (ES6, the engine's rule, `count_must_float` on
      its config class — `config/siesta.py`);
    * a stated count above 0, or `free` ⇒ `spin_treatment = unrestricted`
@@ -388,16 +388,16 @@ not choose is never presented as if they had).
 
 **And one rule after them all**: a count nobody stated floats where the engine
 cannot hold a fixed one (ES6) — a recorded or detected number on a transport
-rung becomes `free`, said as a *rule*, since TranSIESTA stops on the `Spin.Fix`
+stage becomes `free`, said as a *rule*, since TranSIESTA stops on the `Spin.Fix`
 it would write.
 
 **Two rules, not steps, both for transport.** Its charge is 0 — its boundaries
 are open and the leads set the electron number (`engines/transport.md` § 2a.7),
 so `net_charge` is not a transport item at all. And **its spin is decided once,
 on the junction**: TranSIESTA joins the leads' self-energies to the device, so
-every rung must solve the same spin channels — a blank spin is resolved on the
-composed junction at `prep` and every rung, a lead included, is handed that
-answer. Decided per rung, a molecule with an open-d centre would polarize the
+every stage must solve the same spin channels — a blank spin is resolved on the
+composed junction at `prep` and every stage, a lead included, is handed that
+answer. Decided per stage, a molecule with an open-d centre would polarize the
 device beside non-polarized leads.
 
 The source travels with the value, so every place that shows the state can say
@@ -443,9 +443,9 @@ with nothing stated — kept beside the resolved values so a check can say
 ### 2a.2 The rules
 
 **ES1 · It belongs to the calculation, never to a stage.** A stage override of
-any of the four is refused by name. Every rung's warm files — SIESTA's `.DM`,
+any of the four is refused by name. Every stage's warm files — SIESTA's `.DM`,
 PySCF's `.chk` — are a density for one electronic state, and a ladder that
-changes the state carries a density for the wrong one into the next rung with
+changes the state carries a density for the wrong one into the next stage with
 nothing to say so.
 
 **ES2 · Every item resolves once, and says how.** The class resolves the four
@@ -478,7 +478,7 @@ the count is 0.
 **ES6 · `free` is a floating moment, and only SIESTA can float it.** `Spin
 polarized` without `Spin.Fix` — and always where `Spin.Fix` stops the run:
 under `non-collinear` and `spin-orbit` (`read_options.F90`), and under
-`unrestricted` on a transport rung, which TranSIESTA cannot hold
+`unrestricted` on a transport stage, which TranSIESTA cannot hold
 (`m_ts_options.F90`, *"Fixing spin is not possible in TranSiesta"*). There a
 count nobody stated floats, and a stated one is written as stated, SIESTA's
 stop said beforehand as information, never refused (the user, 2026-11-02) — one rule,
@@ -551,7 +551,7 @@ run for the kind (the shared part of a form drawn in parts, what either engine c
 value outside it when the description is written, and by the settings gate,
 which holds the RESOLVED treatment and count to it and refuses anything else
 by name, saying where the value came from (ES4) — on a transport calculation
-on the junction, before the state is handed to the rungs; each refusal's
+on the junction, before the state is handed to the stages; each refusal's
 reason is the item's own, declared beside the set (`not_offered`, [`engines/template.md`](?doc=engines/template.md)
 § 6.3a; `template.why_not_offered`). Every entry is read from the engine's source,
 not from a manual's prose. *Which engines run which kind* is a different fact
@@ -563,7 +563,7 @@ and is the kind table's — a kind's parts ([`execution/architecture.md`](?doc=e
 | `restricted` | ✅ | ✅ | ✅ | ✅ |
 | `restricted-open` | ❌ SIESTA has no restricted open-shell formalism | ❌ | ✅ ROHF/ROKS gradients exist (`pyscf/grad/rohf.py`, `roks.py`) | ❌ **no analytic ROHF/ROKS Hessian** — `pyscf/hessian/` holds `rhf`, `rks`, `uhf`, `uks` only, and the vibration deck uses the analytic Hessian |
 | `unrestricted` | ✅ (`Spin polarized`) | ✅ — the count floats (below) | ✅ | ❌ *until the spectrum record carries two spin channels* — its orbital block is written one channel wide and the reader refuses a second (PS-C2, ruled 2026-09-29) |
-| `non-collinear` | ✅ — a pinned count written as stated, SIESTA's stop said (ES6): it `die()`s on `Spin.Fix` here (`read_options.F90`) | ✅ — written as set; the seed and the leads run it, and TranSIESTA stops at the device's start on more than two spin components (`m_transiesta.F90`: *"transiesta does not work for non-collinear or spin-orbit"*), its stop said beforehand as information on every rung (`transiesta.STOPS_ON_SPIN`; the user, 2026-11-02) | ❌ not offered | ❌ |
+| `non-collinear` | ✅ — a pinned count written as stated, SIESTA's stop said (ES6): it `die()`s on `Spin.Fix` here (`read_options.F90`) | ✅ — written as set; the seed and the leads run it, and TranSIESTA stops at the device's start on more than two spin components (`m_transiesta.F90`: *"transiesta does not work for non-collinear or spin-orbit"*), its stop said beforehand as information on every stage (`transiesta.STOPS_ON_SPIN`; the user, 2026-11-02) | ❌ not offered | ❌ |
 | `spin-orbit` | ✅ — needs fully-relativistic pseudopotentials; a pinned count said as above | ✅ as `non-collinear` | ❌ | ❌ |
 
 | `unpaired_electrons` | SIESTA | SIESTA transport | PySCF |
@@ -595,7 +595,7 @@ above leans on:
 
 | consumer | reads |
 |---|---|
-| the deck writers — SIESTA optimization, vibration and the five transport rungs; PySCF optimization and vibration | `electronic_state(...)`: each engine spells the four items its own way (§ 2a.1), and the deck comment names each value's source |
+| the deck writers — SIESTA optimization, vibration and the five transport stages; PySCF optimization and vibration | `electronic_state(...)`: each engine spells the four items its own way (§ 2a.1), and the deck comment names each value's source |
 | the settings gate | the state: parity for a finite system (ES3), restricted with a count (ES5), the capability table (ES4), a stated item against `recommended` (ES9), a metal-driven decision until it is stated (ES8), the charged-species checks keyed on `finite` |
 | the hand-over | the run's own state, read back from its deck (`NetCharge`, `Spin`, `Spin.Fix`, `Spin.Total`, `parse/fdf.py`) into its recorded contract; a structure exported from it carries that record into the class's `recorded` step, and a transport citation writes it into the template (ES7) |
 | the forms | `/api/structure/analyze` given the form's four items and the structure the page would hand over — the envelope its viewer holds, the one the preflight and the hand-over send: the state for exactly what the form says, on the chemistry card with each value's source, and in one line on each form's chip |
@@ -716,9 +716,9 @@ defect-specific treatment and leaves it to the person.
 
 Neutral by construction: the boundaries are open and the leads' chemical
 potentials set the electron number (`engines/transport.md` § 2a.7), so every
-rung is written at 0, and a net charge stated on the template, or carried by the
+stage is written at 0, and a net charge stated on the template, or carried by the
 run it cites, is said to have no effect — never a stop (ES7). The spin is
-one answer shared by all five rungs, written into the template from the cited
+one answer shared by all five stages, written into the template from the cited
 relaxation when the calculation is described, and changeable there; left blank on
 the shared panel, it is worked out on the whole junction at prep. A cited record
 whose structure was edited since answers no charge or spin — they were for

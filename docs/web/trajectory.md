@@ -186,7 +186,7 @@ ended.)* It carries a detail line beneath it with two different facts:
 | detail | reads | where it comes from |
 |---|---|---|
 | **when** — "ended 14:32" | a *time of day* | for a run that has stopped moving, the end its output states — SIESTA's `>> End of run`, `run_end_local` — else the run's own per-step clock, else the file's modification time |
-| **total** — "total 2h" | a *duration*, said by the one span rule ([`ui-contract.md`](?doc=web/ui-contract.md) § 4) | a run that has ended: its own length, the engine's wall from launch to exit its record states — the Run panel's — served with the run's state (`runstatus.run_answer`; [`results.md`](?doc=web/results.md) § 4.1), none where its record states none; a run still going, or a file of no run: how far into the run its last step was — none where no step states a clock (a SIESTA `.out`) |
+| **total** — "total 2h" | a *duration*, said by the one span rule ([`ui-contract.md`](?doc=web/ui-contract.md) § 4) | a run that has ended: its own length, the engine's wall time from launch to exit its record states — the Run panel's — served with the run's state (`runstatus.run_answer`; [`results.md`](?doc=web/results.md) § 4.1), none where its record states none; a run still going, or a file of no run: how far into the run its last step was — none where no step states a clock (a SIESTA `.out`) |
 
 **Those are two separate readings and neither substitutes for the other.** A
 PySCF run writes a real timestamp into its `.molwatch.log`, so it can say when.
@@ -354,7 +354,7 @@ own Export besides: its picture, and the numbers it draws, as it draws them
 - `test_siesta_run_in_the_viewer_e2e.py` — § 4 on a SIESTA relaxation the road
   makes: the SCF line's rate is the run record's (the timing log, one reader),
   and the badge dates the run by its `>> End of run` and says its *total* as
-  the record's engine wall, in its folder; and every
+  the record's engine wall time, in its folder; and every
   element the viewer draws into, looked up on the panel the server sends,
   answers — one element, at the moment it is asked, as the run opens and as
   § 1's three force controls are used.
@@ -389,4 +389,4 @@ own Export besides: its picture, and the numbers it draws, as it draws them
   `rebuildModel` against MolView's real read-only model as a real run grows;
   and the two clocks, on real answers: the badge's "when" reads the timestamp
   series and a running run's "total" the duration series, neither standing in
-  for the other, an ended run's "total" its answer's engine wall.
+  for the other, an ended run's "total" its answer's engine wall time.

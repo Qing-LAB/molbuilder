@@ -323,7 +323,7 @@ with `<label>.spectra.json` in its folder, `01_freq/run-0/` (§ 5.5 for
 SIESTA). The launch, started in the background, returns at once, and
 `jobset status` follows it; there is no step after it.
 
-A **stage** (also called a *rung*) is one entry of a description's list of
+A **stage** (the code's `Rung`) is one entry of a description's list of
 stages, the *ladder*, each with its own settings. `describe` refuses
 `--stage-strategy` for a vibration, which takes no shipped ladder: it has one
 stage — on SIESTA its relaxation runs inside that stage's one run — plus
@@ -7732,13 +7732,13 @@ each in § 1.2.
 | `molbuilder/transport/sort.py` · `molbuilder/atom_permutation.py` | `sort_by`, `SORT_KEYS`, `apply_order` — `sort_by` sets the copy's `atom_order` and refuses a remapped input; the record itself — `Permutation`, the type of the structure's `atom_order`, read from a dict by its one reader (`Permutation.from_dict`), `map_to_user_index` and `map_to_engine_index` — and the free atoms, the held-first order's tail, which the path, both routes' results, the PySCF script's frozen mask and the SIESTA deck's force-constant range ask too (`free_atoms`, § 4.5) — in `atom_permutation`, which travels with the finish and the PySCF script (§ 5.2; `model/overview.md` § 2.2a) |
 | `molbuilder/deck_record.py` | the molbuilder blocks' grammar and their one JSON reader, with `extract_engine_offset`, `extract_vibration_record`, and `extract_atom_metadata`, the atom-metadata block, whose order record the structure module reads (`structure.order_record_in`) (`model/overview.md` § 2.2a) — below `script_emit`, which writes the blocks, so the finish can read the three beside the job (§ 5.3) |
 | `molbuilder/validation/spectra.py` · `validation/__init__.py` | the two kinds' checks and the dispatch (§ 3.3): the count before the run on the axes the engine computes on (`modes_of`, through `results.computed_on`), held indices outside the structure and every atom held refused by one check each, both engines', the refusal said alone — every atom held in the vibration's one sentence of it (`results.every_atom_held_words`); the probe's listed modes the run does not have, named (§ 4.8) |
-| `molbuilder/spectra/siesta_rung.py` | a SIESTA vibration's rung, the kind's `rung` part prep asks (`siesta_vibration_rung_of`): the held-first copy (`transport/sort.sort_by`), its run of points in phases, and the force-constant deck's `vibration` block (§ 5.2, § 5.3, § 5.11) |
-| `molbuilder/jobset/prep.py` · `jobset/_cli.py` · `jobset/materialize.py` | prep's conductor, which asks the kind's rung for the structure the decks describe (`spectra/siesta_rung.py`, above), the phases' decks and the finish onto the stage's job; `describe`'s kind gate; the bundle brought into each attempt |
+| `molbuilder/spectra/siesta_rung.py` | a SIESTA vibration's stage, the kind's `rung` part prep asks (`siesta_vibration_rung_of`): the held-first copy (`transport/sort.sort_by`), its run of points in phases, and the force-constant deck's `vibration` block (§ 5.2, § 5.3, § 5.11) |
+| `molbuilder/jobset/prep.py` · `jobset/_cli.py` · `jobset/materialize.py` | prep's conductor, which asks the kind's stage for the structure the decks describe (`spectra/siesta_rung.py`, above), the phases' decks and the finish onto the stage's job; `describe`'s kind gate; the bundle brought into each attempt |
 | `molbuilder/runwrap.py` | the run wrapper — its banner names the held atoms from the deck's one spelling, and it runs each call's two report steps, which run its plan and record steps, the finish among them (`PointOfRun`, `_point_block`); `BUNDLES`, one row per bundle — `VIBRATION_BUNDLE`'s, what travels for the finish and the verbs its entry answers (§ 5.5), `PYSCF_BUNDLE`'s, what the PySCF script imports (`engines/pyscf.md` § 3) — and its doors `bundle`, `members`, `build` and `verbs`; `bundles_for`, the one list of what travels beside a deck |
 | `molbuilder/web/blueprints/spectra.py` · `build.py` · `results.py` | the tab page, `/api/spectra/load` and `_loaded`; the schema, preflight and *Send to Task setup* doors; the one export route, `/api/export` (`model/datafiles.md` § 5a) |
 | `molbuilder/web/templates/_spectra_inspector.html` | the spectrum tab's page, served by `GET /partials/spectra-inspector` (`web/blueprints/results.py`) into the Results tab: the elements `lib/spectra/core.js` reads and fills; the bar's boxes labelled by the export's asks' rows, the animation's temperature box by the load route's label, and the infrared's choices the view's own ([`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3.2) |
 | `molbuilder/web/static/lib/inspectors/fc-sweep.js` | the sweep record's presenter on the Results tab (§ 5.9) |
-| `molbuilder/web/static/spectra/viewer.js` · `lib/spectra/core.js` · `lib/inspectors/spectra.js` · `lib/spectrumchart/` · `lib/vibrationview/` · `lib/task-handover.js` · `task-setup/viewer.js` | the tab, the shared engine, the presenter, the chart, the animation, the hand-over, the rung tab that prints the commands |
+| `molbuilder/web/static/spectra/viewer.js` · `lib/spectra/core.js` · `lib/inspectors/spectra.js` · `lib/spectrumchart/` · `lib/vibrationview/` · `lib/task-handover.js` · `task-setup/viewer.js` | the tab, the shared engine, the presenter, the chart, the animation, the hand-over, the stage tab that prints the commands |
 
 ### 8.2 The data flow
 
@@ -8004,12 +8004,12 @@ list maps the rest.
     check measuring the statement, H₂ there not stationary, its warning the
     one remedy (`::test_a_structure_stated_relaxed_is_measured_not_relaxed`,
     § 4.3, § 4.9);
-  - past the job's wall, no spectrum: the run ends *failed*, saying it
+  - past the job's time limit, no spectrum: the run ends *failed*, saying it
     stopped before the time limit before the spectrum was written, a
     launch again starting it over from its deck
     (`::test_the_wall_stops_a_vibration_before_its_spectrum`,
     [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3.9); the probe past its
-    wall the same, the stop never written as a node's failed SCF
+    time limit the same, the stop never written as a node's failed SCF
     (`::test_the_wall_stops_a_probe_and_its_node_is_not_a_failed_scf`,
     § 4.8);
   - a relaxation that ran out of steps, its geometry checked for a
@@ -8359,7 +8359,7 @@ this document adds:
 |---|---|
 | **kind** | which calculation a description asks for: `optimization`, `vibration`, `transport` |
 | **description** | `task.json` plus `<label>.template.toml`: what is computed, on which engine, with which parameters and stages |
-| **stage** · **rung** · **ladder** · **tier** | a stage (also called a rung) is one entry of a description's list of stages, each with its own settings; the ladder is that list; a tier — coarse, medium, tight — is a preset of convergence settings a stage can take. A vibration has one stage, `freq` — on SIESTA one run of calls (§ 5.11) — or several in a displacement sweep (§ 5.9) |
+| **stage** · **ladder** · **tier** | a stage (the code's `Rung`) is one entry of a description's list of stages, each with its own settings; the ladder is that list; a tier — coarse, medium, tight — is a preset of convergence settings a stage can take. A vibration has one stage, `freq` — on SIESTA one run of calls (§ 5.11) — or several in a displacement sweep (§ 5.9) |
 | **the structure pair** | a structure's `.xyz` and its `.molstruct.json`, written together by the structure codec; the second holds the labels, the held atoms among them |
 | **user order** | the order the person's structure lists its atoms in — the order every result, file and message counts atoms by, from 0 (§ 5.2) |
 | **the sorted copy** · **the order record** | the copy of the structure SIESTA is given, its held atoms first, and the `atom_order` its deck states that undoes the sort (§ 5.2) |

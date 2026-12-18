@@ -309,7 +309,7 @@ own `[hidden]` guard (§ 6).
   measured figure in seconds** — the seconds an SCF iteration took — is the
   same helper's `measuredSeconds`: whole seconds from 100 up, else three
   significant figures, its unit the caller's, so the Run panel and the
-  trajectory's SCF line say one number for one figure. **A benchmark's measured times keep the second** — its wall on the
+  trajectory's SCF line say one number for one figure. **A benchmark's measured times keep the second** — its wall time on the
   page, its monitored window in `summarize bench`'s table (*4m05s*): a
   measurement compared across trials, which a rounded length would hide.
 - **Focus: the glow and the ring are each one token**. A text field

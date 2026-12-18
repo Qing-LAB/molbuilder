@@ -356,21 +356,21 @@ as its five parts, below):
    file states (§ 4). A read-only
    **MolView** follows the citation, re-opened on every cite and reload as
    this calculation composes it.
-2. **Shared by every rung** — the template's one electronic description, the
+2. **Shared by every stage** — the template's one electronic description, the
    citation's answers with their source named — a run's deck, or the record
-   of the optimization a pair carries — editable here for all five rungs at
+   of the optimization a pair carries — editable here for all five stages at
    once (§ 3.8.2, § 3.8.3).
 3. **Charge and spin** — the chemistry card for the transport kind: the cited
    junction's state for what the shared panel says; it changes nothing.
-4. **The physics, rung by rung** — first the **bias list** (0.0 first; a
+4. **The physics, stage by stage** — first the **bias list** (0.0 first; a
    start/stop/step builder fills it) and, for several voltages, the
    **treatment**: the low-bias approximation or a self-consistent sweep
    (§ 2a.10); then the **engine strip** — one tab per engine molbuilder
    knows, the panel the calculation is described on, an engine that runs no
    transport drawn disabled with its reason (§ 3.8.8: TranSIESTA live,
-   PySCF disabled); in it, one **tab per rung**, each holding that rung's own
-   settings as its override bag (§ 3.8.2a), its cards folded where the rung
-   does not own the group, the rung-fixed items echoed read-only. The
+   PySCF disabled); in it, one **tab per stage**, each holding that stage's own
+   settings as its override bag (§ 3.8.2a), its cards folded where the stage
+   does not own the group, the stage-fixed items echoed read-only. The
    transmission's tab offers no SCF setting (tbtrans runs none, § 6.1b). For a
    calculation that reuses a finished one, the transmission's tab offers, above
    its fields, its window **fitted to the finished grid** — the range asked
@@ -379,14 +379,14 @@ as its five parts, below):
    window fields (`lib/transport/fit.js`, the one builder Task setup draws
    too; [`engines/transport.md`](?doc=engines/transport.md) § 2a.16).
 5. **Describe** — one button, enabled once a junction is cited and the
-   shared panel and the rungs' tabs are drawn for it (until then they hold
+   shared panel and the stages' tabs are drawn for it (until then they hold
    the last citation's values). `POST /api/transport/describe` writes the
    template, `task.json` and `job-request.json` into the selected folder, or refuses: a refusal
-   lands beside the control it names (the bias list, its treatment, a rung's
+   lands beside the control it names (the bias list, its treatment, a stage's
    field on its own tab, brought into view), and the status line says it too.
    The page does not navigate. Describe is one act: a folder that already
    holds a description is refused — a described calculation is changed on
-   Task setup: its rung values and run settings on the cards, its electrode
+   Task setup: its stage values and run settings on the cards, its electrode
    rename and its bias in its `task.json`; a different junction is a new description
    in a new folder — and so is a folder inside another calculation's, the
    cited run's among them, or one holding a calculation
@@ -419,7 +419,7 @@ each card headed as its part and the prose about citing not shown:
    drawn, and nothing of them is sent; 5. the plan — what is copied and what
    is computed — worked out again a moment after every change (`plan: true`),
    then Describe, which writes what `molbuilder describe --reuses` writes,
-   the fixed rungs holding the finished calculation's own values; a changed
+   the fixed stages holding the finished calculation's own values; a changed
    fixed value, or its rename or its label changed, is refused by name with
    nothing written. Citing anything else leaves the extension: *NEW
    CALCULATION from &lt;citation&gt;*, every card back, the voltages 0.0.
@@ -428,7 +428,7 @@ each card headed as its part and the prose about citing not shown:
 workspace's one door, each under the tab's own tag
 ([`workspace.md`](?doc=web/workspace.md) § 4): the citation
 (`transport:panel`) — and, extending a finished calculation, the frame set
-cited in its junction's place (`frame_set`) — and what the shared panel and each rung's tab hold
+cited in its junction's place (`frame_set`) — and what the shared panel and each stage's tab hold
 (`transport:form` — one note, saved on every edit while a junction is cited
 and put back after each surface draws, for the junction it was typed for --
 or the finished calculation reused, its folder: the last one edited). The bias list, its
@@ -439,7 +439,7 @@ an extension's at the finished calculation's voltages and treatment.
 (`form-components.css` `.page-cols` / `.page-aside`, as Task setup's) with
 four cards about the whole calculation, in plain words with an example each
 ([`engines/transport.md`](?doc=engines/transport.md) § 3.8.10): the five
-stages in order (from the schema route's rung list), the three k-point grids
+stages in order (from the schema route's stage list), the three k-point grids
 and where each is set, whose SCF settings are whose, and what comes after
 Describe.
 

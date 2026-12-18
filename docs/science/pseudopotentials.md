@@ -104,7 +104,7 @@ that is no folder, a file it lacks — so prep and the page say it in one set of
 words; SIESTA's data-files step at prep copies what is there and refuses
 nothing (`siesta.seam.siesta_provide_pseudos`). (A transport
 calculation's cited run brings its own files, and one it lacks is refused by
-the transport rung's own data-files step, `transport.rung.provide_pseudos`,
+the transport stage's own data-files step, `transport.rung.provide_pseudos`,
 naming the citation's way out.) The severities:
 
 | Severity | Statuses | Meaning |
@@ -348,7 +348,7 @@ never guessed* (`running-a-job.md` § 3.1). A generic floor that overrides a
 file's own statement is a guess outranking a measurement.
 
 **The threshold is `normal`; `high` is named in the message.** `high` is for
-tight and vibrational work, which is what the `tight` rung exists to ask for
+tight and vibrational work, which is what the `tight` stage exists to ask for
 (`tuning.md` § 1) — so it is information a person acts on, not a bar everyone
 must clear.
 

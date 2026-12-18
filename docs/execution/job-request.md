@@ -56,7 +56,7 @@ mixing you already have between science request vs job request".)*
   ([`stages.md`](?doc=engines/stages.md) § 6,
   [`template.md`](?doc=engines/template.md)). Its `shape` names the one layout,
   `hierarchical`, which no request changes.
-- **The job request holds** the queue, the wall and the memory; each run's
+- **The job request holds** the queue, the time limit and the memory; each run's
   ranks, cores, GPUs and run settings; which stages share one job; what a
   benchmark measures; when the calculation reports, and to whom.
 - **Who writes them**: Task setup — its stage table and the parameter tabs'
@@ -77,7 +77,7 @@ nothing; a deck comment standing in for the rank count a job is launched with;
 a run setting making two decks two calculations.
 
 **Why two files, saved apart.** Each changes at its own moments. A queue, a
-wall, more memory for a run that ran out of it — a job-request edit, which
+time limit, more memory for a run that ran out of it — a job-request edit, which
 changes no deck's science; a mesh cutoff — a description edit. The check of
 what is computed reads the description and the decks alone (§ 6), so a change
 of how a run runs is never read as another calculation: a launched stage takes
@@ -152,7 +152,7 @@ missing value means, is one ladder:
   ([`stages.md`](?doc=engines/stages.md) § 2), category `procedure`. Which
   stages may share a job is read from it (§ 3.3).
 
-**A stop that launching again resumes is the run's**: the wall and its slack
+**A stop that launching again resumes is the run's**: the time limit and its slack
 ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6). A run is one
 start, and to continue is to launch again
 ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so no run
@@ -180,7 +180,7 @@ the calculation is § 6's.
   // what this calculation asks the scheduler for (§ 3.1)
   "allocation": { "domain": "htc", "time": "0-04:00:00", "mem": "128G" },
 
-  // the run card every rung runs at, unless its own says otherwise (§ 3.2)
+  // the run card every stage runs at, unless its own says otherwise (§ 3.2)
   "execution": { "mpi_np": 8, "omp_threads": 2,
                  "diag_algorithm": "ELPA-2STAGE" },
 
@@ -230,7 +230,7 @@ Four optional fields; absent means **unstated**:
 | field | what it says |
 |---|---|
 | `domain` | which **queue** — the answer `--domain` gives |
-| `time` | the **wall** |
+| `time` | the **time limit** |
 | `mem` | the **memory ask** |
 | `gpu_binding` | whether a GPU ask carries `--gres-flags=enforce-binding`; unstated, it does ([`gpu.md`](?doc=execution/gpu.md) G9) |
 
@@ -266,7 +266,7 @@ prep, where the machine is known
 ([`scheduler.md`](?doc=execution/scheduler.md) § 5).
 
 **A prep flag wins field by field.** `--mem 64G` overrides the memory and
-leaves the queue and the wall standing. Whole-object precedence would let an
+leaves the queue and the time limit standing. Whole-object precedence would let an
 unrelated flag silently drop an ask nobody mentioned.
 
 ### 3.1a The memory a run needs — measured, shown beside the ask
@@ -283,7 +283,7 @@ coefficients. No prep refuses an ask for being under the need; the ask and the n
 and nothing compares them in words. **Beside the ask, each stage's need is
 shown, measured on the runs of that stage** — computed when asked and stored
 nowhere: it follows the runs and the ranks, so a stored copy would be a second
-source, and one key could not hold a ladder whose rungs each need their own.
+source, and one key could not hold a ladder whose stages each need their own.
 
 ```text
 transmission  about 49.3 GB at 64 ranks -- held 12.31 GB at 16 ranks × 1 thread, 05_transmission/run-0 on qlabsrv (the largest sample; finished)
@@ -380,7 +380,7 @@ executed, not declared. **A benchmark does not fill it**: it writes a report,
 and what the run uses is what you wrote here (§ 3.4).
 
 **Calculation-wide and per stage, composed field by field.** The top-level
-block is what this calculation runs at; a rung that wants something else says
+block is what this calculation runs at; a stage that wants something else says
 so on itself, and a stage naming only `mpi_np` keeps the calculation's solver
 and thread count:
 
@@ -388,23 +388,23 @@ and thread count:
 "stages": { "tight": { "group": 2, "execution": { "mpi_np": 16 } } }
 ```
 
-**A calculation-wide value reaches the rungs that read it** — the item's
+**A calculation-wide value reaches the stages that read it** — the item's
 `stages`, by role, asked of `template.reads`
 ([`template.md`](?doc=engines/template.md) § 6.4). A transport ladder's
 transmission takes no `use_gpu` or `gpu_count`, its `tbtrans` having no GPU
-path, while the seed, the leads and the device take them. A rung's own block
+path, while the seed, the leads and the device take them. A stage's own block
 naming an item it does not read is refused; so is the calculation's naming one
-no rung of the description reads. `time` and `domain`, which are not catalogue
-items (§ 3.2a), reach every rung.
+no stage of the description reads. `time` and `domain`, which are not catalogue
+items (§ 3.2a), reach every stage.
 
 **And nowhere else.** A run setting is stated in this block — the
-calculation's or the rung's — and in no other record: not the template (§ 2),
+calculation's or the stage's — and in no other record: not the template (§ 2),
 not a stage column of the description, not a `bench` row, which sets only the
 trials (§ 3.4). Every reader — the deck, the scheduler's device ask, the
 run script, the Task setup cards — takes the one answer the ladder gives
-([`architecture.md`](?doc=execution/architecture.md) § 5.2): the rung's card
+([`architecture.md`](?doc=execution/architecture.md) § 5.2): the stage's card
 over the calculation's over the catalogue's default (§ 4). A benchmark's trial
-takes no rung's card (§ 3.4).
+takes no stage's card (§ 3.4).
 
 **Every value on a card is its item's to judge and spell**: a catalogue item's
 by the setting door — its type, its choices, its limits, and whether a run card
@@ -416,9 +416,9 @@ setup's Save and at prep's preflight — in the item's words.
 
 **`null` on a card is *unset*.** For an item whose unset is an answer — the
 catalogue's `optional`: the launch shape, `block_size`, `parallel_over_k` — a
-rung's `null` leaves it unset on that rung, over the calculation's card: a
-calculation-wide `"use_gpu": true, "gpu_count": 2` and a rung's
-`"use_gpu": false, "gpu_count": null` run that rung on no GPU. For any other
+stage's `null` leaves it unset on that stage, over the calculation's card: a
+calculation-wide `"use_gpu": true, "gpu_count": 2` and a stage's
+`"use_gpu": false, "gpu_count": null` run that stage on no GPU. For any other
 item `null` is refused, naming the key: a speed setting with a default is
 stated or left out.
 
@@ -431,14 +431,14 @@ benchmark's grid enumerator, and that request is placed on its queue at prep,
 its fit said ([`scheduler.md`](?doc=execution/scheduler.md) R6).
 
 **Why not `allocation`.** That block is what the calculation asks the
-**scheduler** for — the queue, the wall, the memory, the GPU binding (§ 3.1).
+**scheduler** for — the queue, the time limit, the memory, the GPU binding (§ 3.1).
 `execution` is what the **job** runs as. A `--mem` and an `mpi_np` are answered
 by different things and refused by different doors; a block holding both could
 not say which a key belongs to.
 
 #### 3.2a `time` and `domain` in `execution` — the two asks a RUN owns
 
-**A benchmark and a run want different wall clocks, and one field cannot hold
+**A benchmark and a run want different time limits, and one field cannot hold
 both.** `allocation` is read by `prep bench` and `prep task` alike:
 
 | `allocation.time` | the benchmark | the real run |
@@ -472,14 +472,14 @@ against the target's record.
 
 **`mem` is deliberately not among them.** The line is *does this differ between
 the two lanes*, and memory does not: a trial and a run compute the same system
-with the same basis. A wall differs because a trial's step count is cut; a queue
+with the same basis. A time limit differs because a trial's step count is cut; a queue
 differs because short and long work belong in different ones.
 
 **They are not catalogue items.** The catalogue describes what an engine
-computes with; a wall and a queue are what a scheduler is asked for. They are
+computes with; a time limit and a queue are what a scheduler is asked for. They are
 admitted to this block by name — which is also why a run's condition can never
 make one a `bench` axis: `bench` takes catalogue items only, and a benchmark
-that swept its own wall would be measuring the queue.
+that swept its own time limit would be measuring the queue.
 
 ### 3.3 `group` — which stages share one job
 
@@ -550,7 +550,7 @@ states what theirs do on what a job shares (`group.may_join`):
 |---|---|
 | queue | one — each member's placement on the same domain |
 | ranks, cores per rank, the GPUs asked (none, 0 — `model.gpu_request`), GPU binding | the same for every member |
-| wall | the sum of the members' walls — they run one after another |
+| time limit | the sum of the members' time limits — they run one after another |
 | memory | the largest of the members' asks (`0`, the whole node's, if any states it) |
 | the whole node | asked when any member asks it (nothing molbuilder writes asks it) |
 
@@ -558,11 +558,11 @@ Each member's run card states the same values for those, which Task setup's
 group card writes into every member at once. Members that cannot share one
 job's request are refused at prep, naming the member and each value that
 differs (`job-system.md` R-P13). A sequence's one request is composed differently — the
-largest any group asks, the walls summed — and is
+largest any group asks, the time limits summed — and is
 [`job-system.md`](?doc=execution/job-system.md) § 6.0's.
 
 **A stage never shares a group with a stage it builds on** — its continuation,
-a transport rung's upstream — because a job runs its members one after another
+a transport stage's upstream — because a job runs its members one after another
 with nothing handed between them. Whether a stage builds on another is the
 description's to say (its `restart`, [`stages.md`](?doc=engines/stages.md) § 2;
 a linked kind's inputs), and the check reads it there. The check,
@@ -576,7 +576,7 @@ Save — and its refusal names the way out:
 
 The `restart: clean` way out is offered for an independent ladder (an
 optimization's), whose stage builds on the one before only while it continues;
-a linked kind's input (a transport rung's) is its kind's, whatever its
+a linked kind's input (a transport stage's) is its kind's, whatever its
 overrides say.
 
 **A group is its members, never its number — and a job whose members change is
@@ -630,7 +630,7 @@ turns it into trials, shelves and a summary is
   to the bench's trials. The run reads its own card — a pin on it would be a
   second home for the run's value.
 - **What a trial takes for a setting the bench does not declare** is the
-  trial's ladder — never a rung's own card, which is that rung's run
+  trial's ladder — never a stage's own card, which is that stage's run
   ([`architecture.md`](?doc=execution/architecture.md) § 5.2).
 - **What may be swept is the `execution` category**
   ([`template.md`](?doc=engines/template.md) § 6.2, *"knobs that change speed and
@@ -729,7 +729,7 @@ edited while it sat in the queue.
 
 ## 4. A speed setting nobody stated takes the catalogue's default
 
-**For each speed setting a rung reads, a run takes the rung's card, else the
+**For each speed setting a stage reads, a run takes the stage's card, else the
 calculation's, else the catalogue's default** — `template.default_of`, the one
 default every reader asks ([`template.md`](?doc=engines/template.md) § 5.4),
 which `resolve` lays over whatever the engine's config class held. For an item
@@ -743,7 +743,7 @@ into the deck, the run script or the header as any value is.
 never its answer, and the catalogue states each default with its reason
 ([`template.md`](?doc=engines/template.md) § 5.2). A rank count has no such
 default: it is the machine's, and nothing but the person can say how much of
-the machine a run takes — the launch shape, a queue's wall, memory and queue
+the machine a run takes — the launch shape, a queue's time limit, memory and queue
 stay stated or refused ([`architecture.md`](?doc=execution/architecture.md)
 § 5.2).
 
@@ -815,7 +815,7 @@ setup's run card shows each default in its place before anyone fills it.
   (`--one-job`), a launched group is read as its last prep wrote it
   ([`job-system.md`](?doc=execution/job-system.md) § 5.0).
 
-So a run out of memory or out of wall goes on with a bigger request: change the
+So a run out of memory or past its time limit goes on with a bigger request: change the
 job request, prepare the group again, launch the stage again — warm, from where
 its last run reached ([`job-system.md`](?doc=execution/job-system.md) § 5.4).
 
@@ -870,7 +870,7 @@ record names (`same_calculation`, [`architecture.md`](?doc=execution/architectur
 **Asked by:**
 
 - the transport gather — at a launch, the upstream run ran the deck prep
-  wrote for its rung; at a prep, the deck its description renders now
+  wrote for its stage; at a prep, the deck its description renders now
   ([`engines/transport.md`](?doc=engines/transport.md) § 6.1);
 - prep, of a launched stage (§ 5);
 - a transport calculation that reuses a finished one — whether a finished point
@@ -917,7 +917,7 @@ may edit either file; a reader refuses what does not read, naming the file.
   flag said reaches the job's row as the values it resolved to (`resources`),
   never this file.
 - **launch decides nothing by it**: it sends what prep wrote, `--time` restating a
-  submitted job's wall for that launch
+  submitted job's time limit for that launch
   ([`job-system.md`](?doc=execution/job-system.md) § 6.0) — the groups too,
   each the job prep formed, by the number and members its rows record
   (`job-system.md` § 3). The job request grouping its stages otherwise since is
@@ -950,7 +950,7 @@ catalogue's (`runfiles.WRITTEN`):
 | `of(folder, description)` | the `JobRequest`, or `None` when there is none — checked against the description the caller holds (A16) |
 | `from_text(text, description)` | the same reading of a body Task setup sends |
 | `write(folder, request)` | the record, whole |
-| `JobRequest.run_condition(stage)` | a rung's card laid over the calculation's, for the items the rung reads (§ 3.2) — the one run-card door |
+| `JobRequest.run_condition(stage)` | a stage's card laid over the calculation's, for the items the stage reads (§ 3.2) — the one run-card door |
 | `JobRequest.group_of(stage)` | the stage's group (§ 3.3) |
 
 **Two checks, two moments:**
@@ -961,7 +961,7 @@ catalogue's (`runfiles.WRITTEN`):
   reports, and a card's `time` and `domain` (§ 3.2a);
 - **the preflight** checks what needs the vocabulary or the ladder — through the
   setting door, each value on a card or a benchmark row one its item takes in
-  that home: a run setting the rung reads, of its type, `null` only where its
+  that home: a run setting the stage reads, of its type, `null` only where its
   unset is an answer, among the choices the kind offers, within its limits
   (`template.accepts`,
   [`template.md`](?doc=engines/template.md) § 5.4); and no stage sharing a job
@@ -989,7 +989,7 @@ state is said missing. Where a verb acts, it needs the keys it uses:
   (R-P1); the person sees what was carried on the cards first;
 - **a plan written before @2 (2.101.0)** states none of what launch sends —
   each job's group, what it continues from, what travels beside its deck, a
-  transport rung's points: status and prep read it, the keys said missing,
+  transport stage's points: status and prep read it, the keys said missing,
   and an older plan's job keys read as 2.100.0's migration read them (its
   members, which before 2.7.0 it listed as its `group`; its program, which
   before 2.27.0 its resources held; a scratch folder, phases, members,

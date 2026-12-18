@@ -199,7 +199,7 @@ first that holds wins.
 | Check | Severity | Why |
 |---|---|---|
 | a treatment or a count the kind does not offer on this engine — SIESTA's restricted-open, PySCF's non-collinear / spin-orbit, a PySCF vibration's restricted-open or unrestricted, `free` on PySCF (ES4, ES6) | **error** | declared, not discovered (the catalogue's `offered`, [`engines/template.md`](?doc=engines/template.md) § 6.3a): the form does not offer it, and the gate refuses the RESOLVED value by name, saying where it came from, before a deck is written |
-| a fixed count where SIESTA cannot hold one — under non-collinear or spin-orbit, and under unrestricted on a transport rung (ES6) | info | SIESTA stops on `Spin.Fix` unless the spin is collinear and polarized (`read_options.F90`), and TranSIESTA on any (`m_ts_options.F90`) — the engine's own stop, said before the run, the count written as stated, never refused (the user, 2026-11-02); a count nobody stated floats there instead |
+| a fixed count where SIESTA cannot hold one — under non-collinear or spin-orbit, and under unrestricted on a transport stage (ES6) | info | SIESTA stops on `Spin.Fix` unless the spin is collinear and polarized (`read_options.F90`), and TranSIESTA on any (`m_ts_options.F90`) — the engine's own stop, said before the run, the count written as stated, never refused (the user, 2026-11-02); a count nobody stated floats there instead |
 | `restricted` with a count above 0 (ES5) | **error** | restricted means every electron paired |
 | the count's parity against the electron count, for a finite system (ES3) | info; **warn** for SIESTA restricted with an odd count, which runs half-filled | PySCF stops on the pair at its start — its own stop, said, never refused (the user, 2026-11-02); a repeating cell's count per cell is not a spin |
 | `restricted` stated where the structure implies an open shell (ES9) | warn | a closed-shell SCF on an open-shell system converges to a fictitious state (the hemeC guard) |
@@ -219,7 +219,7 @@ spin's: [`pseudopotentials.md`](?doc=science/pseudopotentials.md) C5 and § 2a.2
 is where its checks sit in the pass.)*
 
 Keyed on the calculation kind — the part its kind-table record names
-(`validator`) — never on a config class: every rung resolves a `SiestaConfig`.
+(`validator`) — never on a config class: every stage resolves a `SiestaConfig`.
 **The transport axis's k-point sampling is not here**: it is the
 k-point grids section's, above, where the open axis, a lead's own count and the
 transmission's grid are one rule each.
@@ -228,7 +228,7 @@ transmission's grid are one rule each.
 |---|---|---|
 | `cell.transport_vacuum`: the room at the transport boundary above 1.5 of the lead's layer spacings | warn | a junction's leads continue into the periodic image, so the room there is one layer spacing; more is a SEVERED lead, not padding — measured from the lead's own layer spacing; the room below 1/1.5 of it is warned too, as `cell.transport_collision` — the leads' end layers meet through the image. Each names the cell length that closes the gap to one spacing, and the run goes as set. **The reverse of what `cell.vacuum_thin` tells an isolated molecule**, which is why it is keyed on the kind: the two must never both fire |
 | `cell.transverse_vacuum`: a lead that does not reach across a transverse axis declared periodic — its nearest atom there above 1.5 of its own bond, each lead on its own | warn | periodic says the crystal continues across the boundary; a wire or chain lead is declared isolated there instead, and its vacuum is then allowed ([`engines/transport.md`](?doc=engines/transport.md) § 6.1c) |
-| `spin_treatment` non-collinear or spin-orbit, on every rung | info | TranSIESTA handles two spin channels at most and stops at the device's start (`m_transiesta.F90`), after the seed and both leads have run — its stop, said beforehand, the deck written as set (`transiesta.STOPS_ON_SPIN`) |
+| `spin_treatment` non-collinear or spin-orbit, on every stage | info | TranSIESTA handles two spin channels at most and stops at the device's start (`m_transiesta.F90`), after the seed and both leads have run — its stop, said beforehand, the deck written as set (`transiesta.STOPS_ON_SPIN`) |
 | `negf_neq_fermi_cutoff_kt` below 2.5, on the device | info | TranSIESTA stops the device under bias below 2.5 kT (`m_ts_contour_neq.f90`) — its stop, said beforehand, the deck written as set (`transiesta.MIN_NEQ_FERMI_CUTOFF_KT`) |
 | `negf_eq_pole_ev` giving < 20 poles, 0 among them | info | TranSIESTA derives the pole count from the energy, `int(E / (π·kT))`, and stops below 20 after the queue wait — said before the run with the least energy at this temperature, never refused; an energy at or below 0 leaves TranSIESTA its own 8-pole count, said the same way |
 | `electronic_temperature < 10 K` on a transport calculation | info | TranSIESTA stops below 10 K before it counts a pole (`m_ts_options.F90`) — its stop, said beforehand |
@@ -313,7 +313,7 @@ is part of correctness:
   tier ladder where the item has one) — never hidden behind a function call.
 - **Post-processing hook placeholders** (commented-out, ready to uncomment) go at
   the end of the SIESTA optimization and vibration `.fdf` and of the PySCF
-  optimization script; a transport rung's deck and the PySCF vibration script
+  optimization script; a transport stage's deck and the PySCF vibration script
   carry none.
 
 ---

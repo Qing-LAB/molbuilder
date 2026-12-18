@@ -66,8 +66,8 @@ Both engines ship three tiers as stage presets — `coarse` / `medium` / `tight`
 (a SIESTA vibration's optical cutoff, § 4). What a new description starts
 with, and the tiers each strategy writes, is § 4.
 
-**Three rungs, and no fourth** *(the user, 2026-09-03: "retire all of
-them")*. `tight` already targets the SCF noise floor, so a rung past it would
+**Three stages, and no fourth** *(the user, 2026-09-03: "retire all of
+them")*. `tight` already targets the SCF noise floor, so a stage past it would
 have to be tighter than the thing the tiers call tightest — and a ladder that
 loosens or repeats is worse than one that stops. What a specific study needs
 beyond `tight` is that study's own stage, written as an override, not a fourth
@@ -155,16 +155,16 @@ Full per-tier values:
 | Tier | Force convergence |
 |---|---|
 | screening | 0.10 eV/Å |
-| loose preopt | 0.05 eV/Å (SIESTA `relax_force_tol`, the `coarse` rung) |
+| loose preopt | 0.05 eV/Å (SIESTA `relax_force_tol`, the `coarse` stage) |
 | publishable | **0.04 eV/Å (SIESTA) / 4.5×10⁻⁴ Ha/Bohr ≈ 0.023 eV/Å (PySCF)** |
 | tight — crystal/surface | **0.01 eV/Å / ≈ 2×10⁻⁴ Ha/Bohr** (VASP `EDIFFG=-0.01`; safe for 100s of atoms) |
 | tight — molecule vib/IR | ≈ 0.001 eV/Å (SIESTA) / 1.5×10⁻⁵ Ha/Bohr (geomeTRIC `GAU_TIGHT`; **never** on a 100+ atom metal — it chases SCF noise forever) |
 
-**The shipped `tight` rung — and a vibration's relaxation, recommended at that
-rung's values — uses the crystal/surface number** (0.01 eV/Å ≈
+**The shipped `tight` stage — and a vibration's relaxation, recommended at that
+stage's values — uses the crystal/surface number** (0.01 eV/Å ≈
 `geom_gmax 2×10⁻⁴ Ha/Bohr`), *not* `GAU_TIGHT`, precisely because a default named
 tight has to be safe on large systems. Molecule vib/IR work opts into the very-tight
-column by overriding those items on the rung in `task.json`.
+column by overriding those items on the stage in `task.json`.
 
 **Cross-engine caveat.** SIESTA checks **one** criterion (`MD.MaxForceTol`, the max
 force). PySCF/geomeTRIC checks **five, all must pass** (`geom_gmax`, `geom_grms`, `geom_dmax`,
@@ -174,7 +174,7 @@ expect PySCF to take more iterations to declare success. [Schlegel 2011]
 
 ### 2.4 The five geomeTRIC criteria (PySCF)
 
-The `geom_gmax` companion criteria. These are catalogue items, set per rung
+The `geom_gmax` companion criteria. These are catalogue items, set per stage
 through a stage's `overrides`, and they reach geomeTRIC as `convergence_gmax` /
 `_grms` / `_dmax` / `_drms` / `_energy` kwargs:
 
@@ -193,10 +193,10 @@ code that disagrees with this table is a bug in the code.
 
 The publishable column is geomeTRIC's `GAU` preset; the very-tight column is
 `GAU_TIGHT` — ≈ 30× tighter on every gradient and displacement criterion (the energy
-step is unchanged). All five values flow end-to-end: a rung's deck hands them to
+step is unchanged). All five values flow end-to-end: a stage's deck hands them to
 geomeTRIC through its one relaxation call (`pyscf.md` § 3), **and** the deck
 gathers them, with its two iteration caps, into a `_CONVERGENCE_TARGETS` map
-(forces in eV/Å, energy step in eV). The rung's `.molwatch.log` header carries
+(forces in eV/Å, energy step in eV). The stage's `.molwatch.log` header carries
 it as `# convergence.` lines, which the Results tab's trajectory inspector reads
 to draw the threshold lines — nothing the user sets is dropped before the
 plots.
@@ -215,13 +215,13 @@ you want at the end. Publishable force ≈ 0.04 eV/Å ≈ 10⁻³ Ha/Bohr → SC
 | Tier | SIESTA `DM.Tolerance` (dimensionless) | PySCF `mf.conv_tol` (Ha) |
 |---|---|---|
 | screening | 1×10⁻³ | 1×10⁻⁷ |
-| loose preopt | 1×10⁻⁴ | 1×10⁻⁷ (the `coarse` rung) |
-| publishable | 1×10⁻⁴ | **1×10⁻⁹** (the `medium` rung) |
-| tight | 1×10⁻⁵ | 1×10⁻¹⁰ (the `tight` rung) |
+| loose preopt | 1×10⁻⁴ | 1×10⁻⁷ (the `coarse` stage) |
+| publishable | 1×10⁻⁴ | **1×10⁻⁹** (the `medium` stage) |
+| tight | 1×10⁻⁵ | 1×10⁻¹⁰ (the `tight` stage) |
 
 **Shipped default:** the catalogue's `dm_tolerance` is **1×10⁻⁵** (the tight value) as a
 single global — SIESTA doesn't vary `DM.Tolerance` per stage, so the emitted `.fdf`
-carries 1×10⁻⁵ unless you override it. PySCF *does* vary `scf_conv_tol` per rung
+carries 1×10⁻⁵ unless you override it. PySCF *does* vary `scf_conv_tol` per stage
 (1e-7 → 1e-9 → 1e-10). Tightening SCF on a warm-up (forces ~1 eV/Å) buys nothing — it
 starts to matter as `force ≪ 0.1 eV/Å`. [Pulay & Fogarasi 1992]
 
@@ -863,9 +863,9 @@ stage table's starting columns ask it
 ([`web/task-setup.md`](?doc=web/task-setup.md) § 5, § 9), so an optimization
 is offered these tiers and a vibration never a relaxation's coarse tier.
 
-> **No ladder carries a policy between rungs: the next rung runs only when a
-> person launches it.** What a rung does at its step budget is its own: a
-> SIESTA rung stops; a PySCF rung follows its `on_nonconvergence` (`halt` by
+> **No ladder carries a policy between stages: the next stage runs only when a
+> person launches it.** What a stage does at its step budget is its own: a
+> SIESTA stage stops; a PySCF stage follows its `on_nonconvergence` (`halt` by
 > default). A stage that exhausts its budget leaves its geometry behind; the next stage
 > exists only because somebody looked at that result and prepared it. That is
 > the judgement the policy was trying to encode, made where the evidence is.
@@ -873,7 +873,7 @@ is offered these tiers and a vibration never a relaxation's coarse tier.
 > A SIESTA ladder emits no edges
 > ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6), so no field
 > decides one. **`on_nonconvergence` is a PySCF field of one deck**: what
-> THIS rung does when geomeTRIC reports its criteria unmet at the step budget —
+> THIS stage does when geomeTRIC reports its criteria unmet at the step budget —
 > stop, re-enter from the geometry reached, or take it. That is a property of one
 > deck, not of an edge between two, and it is
 > [`pyscf.md § 3`](?doc=engines/pyscf.md)'s to describe.
@@ -891,16 +891,16 @@ is offered these tiers and a vibration never a relaxation's coarse tier.
 > two ladders wants them side by side; if it ever disagrees with one of those,
 > that section wins.
 >
-> **What is checked is the deck each rung runs**: prepared on the road, the
-> coarse, medium and tight rung's deck states § 2.3's force tolerance (SIESTA)
+> **What is checked is the deck each stage runs**: prepared on the road, the
+> coarse, medium and tight stage's deck states § 2.3's force tolerance (SIESTA)
 > and § 2.4's five criteria and § 2.5's SCF tolerance (PySCF) — rows of
 > `tests/data/the_deck.toml`, their numbers copied from those tables. The rest
 > — this table, and § 2.10's step budgets — are read by people only.
 
 **The geometry flows from each stage to the next, and the optimizer history is
-reset at the boundary (§ 5). Both engines flow it the same way: a rung ends, a
-person looks at it, and the next rung's launch takes the newest finished run of
-the rung before it, or the run named with `--from`.**
+reset at the boundary (§ 5). Both engines flow it the same way: a stage ends, a
+person looks at it, and the next stage's launch takes the newest finished run of
+the stage before it, or the run named with `--from`.**
 
 ```mermaid
 flowchart LR
@@ -914,16 +914,16 @@ that differs: SIESTA's `.XV` and `.DM`, PySCF's `<JOB>_optimized.xyz` and
 `<JOB>.chk` ([`job-contracts.md § 4.2a`](?doc=execution/job-contracts.md)).
 
 Both ladders are N decks and N jobs
-([`stages.md`](?doc=engines/stages.md) § 1.1a); what a PySCF rung does at its
+([`stages.md`](?doc=engines/stages.md) § 1.1a); what a PySCF stage does at its
 step budget is that deck's `on_nonconvergence`
 ([`pyscf.md`](?doc=engines/pyscf.md) § 3).
 
-What the values look like emitted. **Both engines emit one deck per rung**
+What the values look like emitted. **Both engines emit one deck per stage**
 ([`stages.md` § 1.1a](?doc=engines/stages.md)), so what follows is the `medium`
-rung of each — the same tier, in each engine's own syntax:
+stage of each — the same tier, in each engine's own syntax:
 
 ```python
-# PySCF: <label>_02_medium.py -- this rung's targets, each a named constant
+# PySCF: <label>_02_medium.py -- this stage's targets, each a named constant
 # beside its explanation, handed to geomeTRIC by the one relax call
 _GEOM_ETOL = 1e-06
 _GEOM_GRMS = 0.0003
@@ -964,8 +964,8 @@ own is ScaLAPACK); PySCF `mf.max_cycle` 100, `def2-SVP`, `B3LYP`+`d3bj`,
 
 | Scenario | SIESTA | PySCF |
 |---|---|---|
-| Resume from the last accepted step | `MD.UseSaveCG .true.` + `MD.UseSaveXV .true.` (keep CG history + geometry; `MD.UseSaveCG` is CG-only) | the geometry each step reached, kept in `_optimized.xyz` (written after every geomeTRIC step, as SIESTA's `.XV`), and `<JOB>.chk`, which a continuing rung reads (geometry and density) — so a rung stopped short, halted or killed, continues from where it got to; geomeTRIC's own step history starts afresh (`pyscf.md` § 3) |
-| Restart with the geometry but reset optimizer history | not a setting: `restart` writes the group with one answer; a stage that is not CG reads no `.CG` (row 3) | a continuing rung already does this — geomeTRIC's step history always starts afresh; `--cold` copies nothing, the geometry included |
+| Resume from the last accepted step | `MD.UseSaveCG .true.` + `MD.UseSaveXV .true.` (keep CG history + geometry; `MD.UseSaveCG` is CG-only) | the geometry each step reached, kept in `_optimized.xyz` (written after every geomeTRIC step, as SIESTA's `.XV`), and `<JOB>.chk`, which a continuing stage reads (geometry and density) — so a stage stopped short, halted or killed, continues from where it got to; geomeTRIC's own step history starts afresh (`pyscf.md` § 3) |
+| Restart with the geometry but reset optimizer history | not a setting: `restart` writes the group with one answer; a stage that is not CG reads no `.CG` (row 3) | a continuing stage already does this — geomeTRIC's step history always starts afresh; `--cold` copies nothing, the geometry included |
 | Switch optimizer at a stage boundary | Broyden and FIRE keep no history file; the deck writes `MD.UseSaveCG` for a CG stage only, so the old `.CG` is not read | not applicable — geomeTRIC is the one optimizer |
 
 **Why keep CG history on a resume but reset on a tier switch.** CG's conjugate basis

@@ -170,7 +170,7 @@ the other.
 | | asks | answers |
 |---|---|---|
 | `calcdirs.described` (the saved history's root, `checkpoint.Repo.init`) | *is this folder a calculation's root?* | one boolean, over `task.json` — enough to decide the folder owns its subdirectories (`checkpointing.md` **L1**) |
-| **this page** | *does this folder hold a description to edit, a hand-over to finish, or nothing yet?* (a transport folder is always the FIRST state: the composite describes directly and never produces a hand-over — its `task.json` arrives finished, and this page opens it as an ordinary description and edits it, its rungs fixed by the kind, § 5.3) | **three** states, and it distinguishes `task.json` from `task.1st.json` — a distinction `calcdirs.described` does not make and has no reason to |
+| **this page** | *does this folder hold a description to edit, a hand-over to finish, or nothing yet?* (a transport folder is always the FIRST state: the composite describes directly and never produces a hand-over — its `task.json` arrives finished, and this page opens it as an ordinary description and edits it, its stages fixed by the kind, § 5.3) | **three** states, and it distinguishes `task.json` from `task.1st.json` — a distinction `calcdirs.described` does not make and has no reason to |
 
 **The invariant that does bind them**, and it holds today: a folder this page
 treats as a described calculation is one the checkpoint system also covers.
@@ -291,8 +291,8 @@ calculation it reuses (`reuses`), whose groups its prep copies in — what is
 copied, and its size, prep's Preview says (§ 11.1) ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) — and the
 run id ([`run-identity.md`](?doc=execution/run-identity.md) § 2), whose label is the stem of every emitted file. **A calculation that extends a finished one keeps the Transport tab's limits**
 (`engines/transport.md` § 2a.16, *Extending it*): the stage table's rows of
-the rungs that run once — the seed, the leads — and the shared values
-read-only, saying *fixed by &lt;the finished calculation&gt;* (a column a kept rung
+the stages that run once — the seed, the leads — and the shared values
+read-only, saying *fixed by &lt;the finished calculation&gt;* (a column a kept stage
 states a value in is not removed: its × held, saying the same), with the same way out
 (a new calculation from the junction, on the Transport tab); the device's and
 the transmission's rows, the bias list and the treatment as on any
@@ -340,8 +340,8 @@ you set this · not chosen · not recorded*) — the setting's one record
 catalogue calls unset (`null_label`, such as *(auto)*), what the engine then
 does (`not_set`) in its hover — read-only
 ([`engines/template.md`](?doc=engines/template.md) § 6.6 obligation 3,
-*2026-10-11*) — and, for a value only some rungs read, which ones
-(`template.shared_scope_words`: *read by the device and transmission rungs
+*2026-10-11*) — and, for a value only some stages read, which ones
+(`template.shared_scope_words`: *read by the device and transmission stages
 only*, § 5's `shared` with `stages`). No stage may change one, so none is a column of the stage table
 (§ 5) — which made this card the one place on the page a reader sees them.
 The folder's answer carries them (`template.shared`, read by the template's
@@ -407,14 +407,14 @@ catalogue's markers for the folder's kind, and by nothing the page keeps
 ([`template.md § 6.4`](?doc=engines/template.md); `/api/task-setup/columns?engine=&calculation=`):
 the kind narrows them (`calculations`); **a run setting is not a column** —
 the catalogue's `execution` items, the machine's answers among them, are each
-rung's run card (§ 6.2b; `job-request.md` § 3.2); a rung's role is
+stage's run card (§ 6.2b; `job-request.md` § 3.2); a stage's role is
 not a column (`role`); and **a value shared by
-every rung is not a column (`shared`)** — it is edited in the template, on the
-tab that owns it, and a column here would be a per-rung override `prep`
+every stage is not a column (`shared`)** — it is edited in the template, on the
+tab that owns it, and a column here would be a per-stage override `prep`
 refuses by name. **A column
-a rung does not read (`stages`, by the rung's ROLE) shows on that rung's row as
+a stage does not read (`stages`, by the stage's ROLE) shows on that stage's row as
 a disabled cell naming the stages that read it, by the calculation's own stage names**, never as an editor — a
-transmission window on the seed's row — and the picker names those rungs beside the item (*read by
+transmission window on the seed's row — and the picker names those stages beside the item (*read by
 transmission*, 2026-10-11). **A cell whose setting takes no effect under its row's values is
 greyed the same way**, by the setting's `active_when` — the form's rule
 ([`form-schema.md`](?doc=web/form-schema.md) § 1.3), read against the row's
@@ -442,10 +442,10 @@ Each item a route sends — a column, a run setting — is the
 setting's one record, the one a form field is built on
 ([`form-schema.md`](?doc=web/form-schema.md) § 1.1), with the route's own
 facts beside it. The payload carries each item's roles and, beside the columns, how the
-kind names its rungs' roles (`roles`, `template.stage_role_rule`), so the table
+kind names its stages' roles (`roles`, `template.stage_role_rule`), so the table
 maps each row to its role — the name matched in any case, as
 `template.stage_roles` matches it (`stages.md` § 2) — and keeps no rule of its own; the description's own
-check and `resolve` refuse such an override on every road, by the rung's
+check and `resolve` refuse such an override on every road, by the stage's
 role, for every kind.
 
 **Every row states its group** *(user, 2026-10-11:
@@ -485,7 +485,7 @@ continuation is said*): the stage's relation as the records stand, edited —
 *the stage before it, coarse*; *the first stage, freq* (a displacement
 sweep's later stage, [`engines/vibration.md`](?doc=engines/vibration.md)
 § 5.9, or a *Refine Raman* stage, § 5.12); *no run -- the calculation's structure* (the first stage, a stage set
-`restart: clean`); a transport rung, what it takes and from which rung
+`restart: clean`); a transport stage, what it takes and from which stage
 (*takes T.DM from seed*). What its prep recorded is the Prep card's to
 compare (*changed since prepared*, `prepared_with`), never this column's.
 Once the stage has run, what a launch again continues from, the launch's
@@ -610,17 +610,17 @@ names each stage whose name the rule refuses, said under its name and in
 *Before Prep*, and the name stays as typed until it is changed — Save refuses
 it too.
 
-### 5.3 A transport folder's stages are its five rungs *(user, 2026-10-11)*
+### 5.3 A transport folder's stages are the kind's five *(user, 2026-10-11)*
 
 A transport calculation's stages are not refinements designed here: they are
-the ladder's five rungs — `seed`, `electrode_L`, `electrode_R`, `device`,
+the ladder's five stages — `seed`, `electrode_L`, `electrode_R`, `device`,
 `transmission` — fixed by the kind, in that order, every one: the leads and
 the device start from the seed's density, so no description leaves it out
 (user, 2026-10-12, withdrawing ruling Q4's skip;
 [`engines/stages.md`](?doc=engines/stages.md) § 2;
 [`engines/transport.md`](?doc=engines/transport.md) § 3.8.2a); the reader
-refuses any other list, naming the five. Their values are each rung's OWN over the template:
-the Transport tab's rung tabs state them first, at Describe; once the
+refuses any other list, naming the five. Their values are each stage's OWN over the template:
+the Transport tab's stage tabs state them first, at Describe; once the
 description is written it is this page's to edit, as every kind's is
 ([`handover-procedure.md`](?doc=web/handover-procedure.md) § 6) — Describe is
 one act and never writes into a described folder. So on a transport folder
@@ -628,8 +628,8 @@ the Stages card has:
 
 | | |
 |---|---|
-| **rows** | the rungs, numbered as the Transport tab numbers them (*1 · seed* … *5 · transmission*); none is renamed, moved, removed or added, and no preset is offered; each with its group — the defaults 1 1 1 2 3, the device and the transmission never sharing the group above, since each builds on it |
-| **columns** | the items a rung may own (the column rule above); the picker names, beside each item, the rung or rungs that read it (*read by transmission*), and a column's cells on the other rungs are disabled, as on every kind |
+| **rows** | the stages, numbered as the Transport tab numbers them (*1 · seed* … *5 · transmission*); none is renamed, moved, removed or added, and no preset is offered; each with its group — the defaults 1 1 1 2 3, the device and the transmission never sharing the group above, since each builds on it |
+| **columns** | the items a stage may own (the column rule above); the picker names, beside each item, the stage or stages that read it (*read by transmission*), and a column's cells on the other stages are disabled, as on every kind |
 | **words** | *each stage's own values over the template — set first on the Transport tab, changed here once the description is written*, in place of the refinement sentence of § 9's *add a stage* |
 | **the window, fitted** | a calculation that reuses a finished one: under the table, the transmission's window **fitted to the finished grid** — the range asked and how many times finer, the fitted ends and count, and *use these*, which writes them on the transmission's row, adding their columns first as a preset does (`setRowValues`; `lib/transport/fit.js`, the one builder the Transport tab draws too; [`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
 
@@ -695,7 +695,7 @@ constants over ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12)
 tier presets and the fields a report can carry are fetched for the
 description's engine and kind — on a hand-over, the hand-over's — each list
 held by one rule (`keyedList`), with what its answer hands beside it (the
-kind's rungs' roles, the run's own asks): with no
+kind's stages' roles, the run's own asks): with no
 description or hand-over open nothing is asked and no card is filled; one
 fetch per (engine, kind) at a time, a second caller for that key awaiting the
 fetch in flight; the list held answered only for the key it was fetched for,
@@ -721,7 +721,7 @@ each other.
 > **This is about CATALOGUE ITEMS, and the tab also holds something else**
 > *(2026-08-24)*. The queue card ("Where it runs, and what it may use") sets
 > `job-request.json`'s `allocation` — `domain` / `time` / `mem`, and the GPU binding —
-> choosing a queue names it and fills neither the wall nor the memory: each
+> choosing a queue names it and fills neither the time limit nor the memory: each
 > queue is shown with the range of its machines — cores, memory, devices —
 > and under each field that queue's range for it, never marking what is typed
 > invalid — under the memory, after it, the largest need of the stages, at
@@ -737,7 +737,7 @@ each other.
 > [`job-request.md`](?doc=execution/job-request.md) draws: `max_memory_mb` above is a
 > per-rank `ulimit` the *deck* carries, a machine-answered template parameter;
 > `allocation.mem` is what the *job asks the scheduler for*. A queue name and a
-> wall are decisions about this calculation in exactly the way *"use 16
+> time limit are decisions about this calculation in exactly the way *"use 16
 > ranks"* is. What separates the two blocks is not portability but **who is
 > being asked**: the scheduler, or the launch.
 
@@ -767,7 +767,7 @@ Three things are true of it at once, and no parameter tab can know any of them:
   the sweep afresh (`/api/bench/summary` → `summarize.sweep_view`,
   [`bench-summary.md`](?doc=web/bench-summary.md)). `jobset prep task` does
   **not** read either one: finding is not permission, and there is no
-  rung between the measurement and the run
+  stage between the measurement and the run
   ([`project-layout.md § 2.3.3`](?doc=execution/project-layout.md)). You read
   the report and write the value into `execution` yourself.
 
@@ -824,7 +824,7 @@ Three rules make it trustworthy rather than merely convenient:
   only one that cannot get its *substance* may refuse** — the rows are the
   substance here.
 
-It shows **what the scheduler decides on** — a wall, a core count, memory,
+It shows **what the scheduler decides on** — a time limit, a core count, memory,
 a GPU count, a policy cap. It does not predict whether the calculation will
 fit on the GPU it lands on; that is a runtime failure
 the person deals with, and [`scheduler.md § 0`](?doc=execution/scheduler.md)
@@ -854,15 +854,15 @@ field in grey (*measuring: 4, 8, 16*) as **information that fills nothing**.
 It carries its own *+ Add setting* for a knob no benchmark touched, since a
 run may want one a measurement did not; the picked setting comes on as an empty row. Its rows are marked by the page: *chosen* (the card states it), *inherited* (its blank shows the value behind it), *unstated*. **On the *What to measure* card the first point is typed before the row exists**: picking a setting offers its value in force in the box beside it (the calculation's card, else the catalogue's default) and a setting with neither leaves the box blank for the person to type; *+ Add setting* with an empty box is refused, saying so, and no number is invented. **Each row's class there** — *chosen* (one point, the trials' value), *machine* (the grid's axis), *measured* (several points) — is the grid door's word (`/api/task-setup/bench-grid` `rows`, from prep's own split of the lane, `prep_inputs._declared_execution_pins`); the page paints it and decides none.
 
-**The launch rows stand on every rung's card from the start** *(user,
+**The launch rows stand on every stage's card from the start** *(user,
 2026-10-11: "show them and leave blank - explicit setting is better than
 implicit, in addition, expose gpu enable and gpu number too")*: the items the
 catalogue holds as a run setting — every one of them: for SIESTA the ranks, the
 threads per rank, the GPU switch and count, the memory cap, the solver and
 the other speed settings; for PySCF its threads, the GPU switch and count,
-the memory cap and the wall slack — each a row whether or not a benchmark
+the memory cap and the time-limit slack — each a row whether or not a benchmark
 names it, **blank until stated**, a speed setting's default shown as its
-placeholder and nothing proposed, written on the rungs that read it (the item's
+placeholder and nothing proposed, written on the stages that read it (the item's
 `stages`, by role, as the stage table's cells follow them). So a
 calculation with no benchmark — every transport calculation — shows every
 value prep requires before prep has to ask for it. They
@@ -873,10 +873,10 @@ are the catalogue's `execution` category, served by
 `domain`, offered by *+ Add setting* beside the sweepable items, served with
 them by the sweepable door (`lane_asks`, their words from `job_request.LANE_ASK_ROWS`;
 the page keeps no table, 2026-10-18) and not from the catalogue — no engine has
-an opinion about a wall clock
-or a queue, and a benchmark that swept its own wall would be measuring the
+an opinion about a time limit
+or a queue, and a benchmark that swept its own time limit would be measuring the
 queue (`job-request.md` § 3.2a). They are what makes *"the bench keeps the
-calculation's short wall, this run asks for two days"* sayable in one file.
+calculation's short time limit, this run asks for two days"* sayable in one file.
 **`mem` is not among them**, and its absence is a decision, not a gap.
 
 **A group's card is one card, and every card is drawn the same way** *(user,
@@ -898,11 +898,11 @@ not editable: the GPU switch and count on the transmission's card, which runs
 on no GPU. A value stated on a member that does not read it is shown on its
 row (*stated on transmission, which does not read it*) with its own × to
 remove it — Save and prep refuse it by name until it is removed, as they
-refuse an override on a rung that does not read it (`template.reads`, the one
+refuse an override on a stage that does not read it (`template.reads`, the one
 door; `validation.task`). A member whose value
 differs is shown beside the field (*electrode_L: 8*), never overwritten unasked,
 and for a value the job shares prep refuses the disagreement by name until it
-is settled. **The wall is the members' own, and the job asks for their SUM** — a row
+is settled. **The time limit is the members' own, and the job asks for their SUM** — a row
 per member, *time limit · &lt;stage&gt;*, each that stage's own time, and beneath the
 rows the rule said in words: the group's stages run one after another in a
 single job, so the scheduler is asked for the sum of the rows, not the longest
@@ -911,7 +911,7 @@ three-day job, and the card had not said so)*. The sum itself is the Preview's
 to show — its `--time` header line — and the page sums nothing (`group.envelope`
 is the one rule, `job-system.md` § 5.0). A run of points' card says its one
 job in prep's words (`prep.walk_words`, the folder answer's `walks`): one
-wall for the whole run, or each point's, the job asking their sum
+time limit for the whole run, or each point's, the job asking their sum
 ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2). The memory is the calculation's
 (`allocation.mem`, the largest of what the job holds). *+ Add setting* offers what at least one
 member reads. **A row that stands has no ×** — a launch row, a benchmark's, or
@@ -930,7 +930,7 @@ property of the data model rather than of this page.
 
 **Blank is a state, and prep refuses it for a launch value.** The ranks, the
 cores per rank, a GPU run's count — and on a target with a scheduler the
-queue, wall and memory — stated in no row and on no flag are refused at prep,
+queue, time limit and memory — stated in no row and on no flag are refused at prep,
 and the Preview below the card shows that refusal, naming where to state the
 value ([`architecture.md`](?doc=execution/architecture.md) § 5.2). **A benchmark never fills a blank row**: it
 reports, you decide.
@@ -941,19 +941,19 @@ styling: the row carries the state and the CSS reads it.
 
 | the row is | the field holds | it looks | because |
 |---|---|---|---|
-| **chosen** | this rung's own value, from the job request's `stages.<name>.execution` | ordinary | you decided it here |
-| **inherited** | *empty*, with what a blank uses as the placeholder: the calculation-wide value, marked *(every stage)*, else the item's default, marked *(default)* ([`job-request.md`](?doc=execution/job-request.md) § 4); for `time` and `domain`, the allocation's, marked *(the queue card)* (§ 3.2a there) | quieter, never struck | the row is **answered, just not here** — blank on this rung means *no disagreement*, and filling the field with the merged value would make blank unreachable |
+| **chosen** | this stage's own value, from the job request's `stages.<name>.execution` | ordinary | you decided it here |
+| **inherited** | *empty*, with what a blank uses as the placeholder: the calculation-wide value, marked *(every stage)*, else the item's default, marked *(default)* ([`job-request.md`](?doc=execution/job-request.md) § 4); for `time` and `domain`, the allocation's, marked *(the queue card)* (§ 3.2a there) | quieter, never struck | the row is **answered, just not here** — blank on this stage means *no disagreement*, and filling the field with the merged value would make blank unreachable |
 | **unstated** | *empty*, placeholder the setting's own blank in its words (`null_label`: *— (not stated: prep refuses)* for the ranks, *— (no cap)* for the memory cap), else *— not stated* (or a format example for `time` / `domain`) | quieter | **not an error in the card** — a run value no template holds: stated nowhere, what then applies is the setting's, in its words — refused at prep, no cap, or worked out from the run ([`architecture.md`](?doc=execution/architecture.md) § 5.2) |
 
 That the field is left EMPTY for an inherited row is the load-bearing half: an
 inherited value shown as text is indistinguishable from one you typed, and
-clearing to blank writes this rung's own block — so with the merged value in
+clearing to blank writes this stage's own block — so with the merged value in
 the field it would write nothing and the field would snap back.
 
 **How it fits the machine is the preview's to say** (§ 11.1): the one prep
 entry, stopped before the save, places the run the stage resolves to on the
 queue it names and answers the plan with its fit — its cores, GPUs, memory
-and wall on the target's record, the nodes that hold it and each limit it is
+and time limit on the target's record, the nodes that hold it and each limit it is
 over ([`job-system.md`](?doc=execution/job-system.md) § 5.0, checkpoint 4;
 [`scheduler.md`](?doc=execution/scheduler.md) R6) — never a refusal for
 it.
@@ -976,21 +976,21 @@ measure, and a decision, side by side.
 **What is typed on a card is read by the setting door** (§ 5.2,
 [`engines/template.md`](?doc=engines/template.md) § 5.4) in the card's home —
 a run card's or a benchmark row's: refused as it is typed, in the item's words,
-or written in its spelling (a wall as `0-04:00:00`); a blank clears. A
-rung's *unset* (`null`, [`job-request.md`](?doc=execution/job-request.md)
+or written in its spelling (a time limit as `0-04:00:00`); a blank clears. A
+stage's *unset* (`null`, [`job-request.md`](?doc=execution/job-request.md)
 § 3.2) is written in the editor, and taken only for an item whose unset is an
 answer. **A card that
 writes the job request is drawn only once there is one** — on a hand-over, from
 the hand-over's proposal (§ 9a) — so no edit is made into nothing.
 
-**A rung that differs says so on itself.** `execution` is both
+**A stage that differs says so on itself.** `execution` is both
 calculation-wide and per stage (`job-request.md` § 3.2), and the two compose field
-by field. **This card writes the rung's own block** — it is built per rung,
-inside that rung's tab (§ 11); the calculation-wide block is shown behind
+by field. **This card writes the stage's own block** — it is built per stage,
+inside that stage's tab (§ 11); the calculation-wide block is shown behind
 each field as its placeholder and is written by the same card in its **every
 stage** view, beside the task's Prep (§ 11) — the calculation's card, which a
 benchmark's trials take too ([`job-request.md`](?doc=execution/job-request.md) § 3.4) — and § 7.1's per-stage
-list shows the **effective** values for each rung either way.
+list shows the **effective** values for each stage either way.
 
 ### 6.3 Only speed knobs may be measured
 
@@ -1070,7 +1070,7 @@ from what it says — what is computed, or how it runs:
 | a **measure**-card setting | `job-request.json`'s `bench` | the points to try. A one-point NON-machine entry is the trials' value, laid over theirs alone *(user rule, 2026-08-20)*; a machine axis is only ever a point to measure |
 | a **run**-card setting | `job-request.json`'s `execution` | **one value each** — what the run uses (`job-request.md` § 3.2). Independent of `bench`: a run needs no benchmark, and declaring a grid states nothing about the run. **Three destinations, chosen by the catalogue and never by a second key:** a machine item becomes the launch shape; `time` and `domain` are this run's own scheduler ask (`job-request.md` § 3.2a, and the row below); every other catalogue item is a run setting over the item's default |
 | the notify card | `job-request.json`'s `notify` | the reporting policy — when, to which channels **by name**, with which fields ([`job-request.md`](?doc=execution/job-request.md) § 3.5; the card is § 9b). Never an address or a key: those stay on the machine that runs the job ([`run-reports.md`](?doc=execution/run-reports.md) § 1) |
-| a queue, a wall, a memory ask, the GPU binding | `job-request.json`'s `allocation` | **what this calculation asks the scheduler for** (`job-request.md` § 3.1) — four fields, each optional here; a queue, wall or memory stated nowhere else is refused at prep on a target with a scheduler ([`architecture.md`](?doc=execution/architecture.md) § 5.2). The GPU binding is a tick-box, ticked by default: every GPU ask then carries `--gres-flags=enforce-binding`, and unticking writes `"gpu_binding": false` ([`gpu.md`](?doc=execution/gpu.md) G9). The card writes the block whole, which is why the switch is on it. Not the launch shape: that is a machine-card row, one row above. **And not the last word on two of them:** a run may state its OWN `time` and `domain` on the run card, because a benchmark and a run want different wall clocks and different queues (`job-request.md` § 3.2a). `mem` has no such second home, deliberately — a trial and a run hold about the same memory |
+| a queue, a time limit, a memory ask, the GPU binding | `job-request.json`'s `allocation` | **what this calculation asks the scheduler for** (`job-request.md` § 3.1) — four fields, each optional here; a queue, time limit or memory stated nowhere else is refused at prep on a target with a scheduler ([`architecture.md`](?doc=execution/architecture.md) § 5.2). The GPU binding is a tick-box, ticked by default: every GPU ask then carries `--gres-flags=enforce-binding`, and unticking writes `"gpu_binding": false` ([`gpu.md`](?doc=execution/gpu.md) G9). The card writes the block whole, which is why the switch is on it. Not the launch shape: that is a machine-card row, one row above. **And not the last word on two of them:** a run may state its OWN `time` and `domain` on the run card, because a benchmark and a run want different time limits and different queues (`job-request.md` § 3.2a). `mem` has no such second home, deliberately — a trial and a run hold about the same memory |
 
 ```jsonc
 // task.json — molbuilder/task@2
@@ -1128,7 +1128,7 @@ the card states no ranks
 **A stage whose run card states no launch value its run needs says so under
 its line, in prep's words** — which value, and where to state it
 (`placement.launch_refusal`, the run's processes, § 2.3); a line that states
-nothing says *nothing stated*. The queue, the wall and the memory a scheduler
+nothing says *nothing stated*. The queue, the time limit and the memory a scheduler
 needs are the queue card's to say (§ 6.2b), for the machine chosen.
 
 **When it cannot be worked out — a description mid-edit often does not read — the list says why, in the reader's words, in its place** *(2.69.7; `ui-contract.md` § 12: never a list left out)*.
@@ -1152,12 +1152,12 @@ distinction the names themselves draw (`job-contracts.md` § 2.3):
 |---|---|
 | **For the whole run** | `prep`'s own records — the job set, the plan, the machine as probed, the decision ledger — the catalogue's calculation-level rows |
 | **Once, for the calculation** | the files that carry **no** stage token, because one run writes one of them — one that lands in each run (a vibration's result) says so on its line |
-| **one per rung** | everything stemmed on that rung's token, in the rung's directory and its first run's — and, for a run of points, its walk in `launch/` (its run script, header and log, `runfiles.GroupNames.of_points`); a file written only sometimes is listed with its row's condition (`only`), as the stage's own header is — its row says a run of points sends the walk's; a rung's file at the root (its prep's pipeline log) says where. A run's own records carry fixed names, the same in every run — `run.json`, `.gathered-from`, `.copied-from`, and a point's `.continued-from`: they are on no rung's card, and listed with the run's files in `project-layout.md` § 5.3 |
+| **one per stage** | everything stemmed on that stage's token, in the stage's directory and its first run's — and, for a run of points, its walk in `launch/` (its run script, header and log, `runfiles.GroupNames.of_points`); a file written only sometimes is listed with its row's condition (`only`), as the stage's own header is — its row says a run of points sends the walk's; a stage's file at the root (its prep's pipeline log) says where. A run's own records carry fixed names, the same in every run — `run.json`, `.gathered-from`, `.copied-from`, and a point's `.continued-from`: they are on no stage's card, and listed with the run's files in `project-layout.md` § 5.3 |
 
 **Each group folds** *(user, 2026-10-13: "the 'what this calculation writes'
 panel should have the organization of the files clear by foldable segments
 too")*: closed until opened, its head the group's name — *For the whole
-run*, *Once, for the calculation*, each rung by name — with where it lands
+run*, *Once, for the calculation*, each stage by name — with where it lands
 and how many files it holds — and *Restart files carried between runs*, with
 which list it is. The card
 reads first as its organization, then one group at a time as its files.
@@ -1170,7 +1170,7 @@ because molbuilder writes it — the catalogue is `runfiles.WRITTEN`
 
 **Every name is composed, not spelled.** `/api/task-setup/prep-plan` calls
 `runfiles.manifest(label, stage, *, engine, when, calculation)` — a
-rung's card on the label its files carry, the rung's own stem
+stage's card on the label its files carry, the stage's own stem
 (`naming.StageHome.label`: a transport lead's `<label>_L-electrode` /
 `<label>_R-electrode`, [`job-contracts.md`](?doc=execution/job-contracts.md)
 § 2.1 rule 2), the calculation's group on the calculation's label with no
@@ -1244,7 +1244,7 @@ Preview and a Prep all claim the page-wide fence
 ([`ui-contract.md` § 10](?doc=web/ui-contract.md)) — so nothing else on the
 page can start while a parameter is being written, and a save cannot begin
 inside an edit. **That is not a timing tolerance, it is a barrier**: a card
-edit is three writes that must land together (this rung's `execution` in the
+edit is three writes that must land together (this stage's `execution` in the
 model, the buffer `Save` posts, and the panels rendered from both), and
 without the fence a second edit arriving inside it would interleave with it,
 and the block the first was writing would be lost. *(User, 2026-09-02: "before the parameter is
@@ -1427,7 +1427,7 @@ comparison `status` makes against what its prep recorded
 
 Every one of these can silently destroy a value if its rule is not stated.
 On a transport folder the rows are fixed (§ 5.3): no stage is renamed or
-moved and no preset is offered, and no rung is removed — the five, every one,
+moved and no preset is offered, and no stage is removed — the five, every one,
 in order (§ 5.3; `task.py` refuses otherwise); columns and cells work as they
 do on every kind.
 
@@ -1439,7 +1439,7 @@ do on every kind.
 | **remove a stage** | drops a row | **refused when it is the last one** — a job has at least one stage (§ 5). **A stage that left files and has not run** — prepared, as a run or a benchmark — is removed by the Save that writes the description: its files stay untouched and its number stays taken; one that has run too, its runs kept, Save saying what that means (§ 8) ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
 | **no reorder** | — | a stage's number is assigned once and stages append ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2): its folder, its files and its runs carry it, so moving a stage would rename what it already wrote |
 | **edit a cell** | sets one stage's value | nothing else moves |
-| **apply a stage preset** | fills a row from a tier | the menu holds the tiers the calculation is offered — the one door, `jobset.ladder.tiers_of` ([`tuning.md`](?doc=engines/tuning.md) § 4; `/api/task-setup/presets?calculation=`): an optimization's rows the engine's relaxation tiers, a SIESTA vibration's rows its optical cutoff's `coarse / medium / tight` (5 / 10 / 20 eV, [`vibration.md`](?doc=engines/vibration.md) § 3.1) and never a relaxation tier, a PySCF vibration's and a transport ladder's rows no menu at all. Each entry names its tier and what it sets, in the cells' words (*coarse — Optical spectrum cutoff 5 eV*). A preset knows several fields: if some are not columns yet it **adds them first** — a preset that half-applied would be worse than one that refused — and the door refuses, as it resolves the tiers, one holding a field the kind may not hold as a column. **And a preset fills only what the row's rung reads** (`template.stage_role_rule`). |
+| **apply a stage preset** | fills a row from a tier | the menu holds the tiers the calculation is offered — the one door, `jobset.ladder.tiers_of` ([`tuning.md`](?doc=engines/tuning.md) § 4; `/api/task-setup/presets?calculation=`): an optimization's rows the engine's relaxation tiers, a SIESTA vibration's rows its optical cutoff's `coarse / medium / tight` (5 / 10 / 20 eV, [`vibration.md`](?doc=engines/vibration.md) § 3.1) and never a relaxation tier, a PySCF vibration's and a transport ladder's rows no menu at all. Each entry names its tier and what it sets, in the cells' words (*coarse — Optical spectrum cutoff 5 eV*). A preset knows several fields: if some are not columns yet it **adds them first** — a preset that half-applied would be worse than one that refused — and the door refuses, as it resolves the tiers, one holding a field the kind may not hold as a column. **And a preset fills only what the row's stage reads** (`template.stage_role_rule`). |
 | **add a measurement point** | turns a value into an axis | the value becomes the first point, so measuring never discards what you chose |
 | **open a folder** | replaces the whole page from that folder's description | a **load, not a merge**: values, columns, stages and order all come from the file, because a half-loaded description is one nobody can reason about. The id is read, never recomputed |
 
@@ -1538,7 +1538,7 @@ written' card can travel as we scroll the window down".)* The editor card:
   after the page itself, and a card that spanned both columns would cost the
   rail for a few characters of line length.
 - **the aside travels.** With one grid the whole way down, the rail is sticky
-  — and **capped, with its own scroll**: a five-rung ladder's per-stage list is
+  — and **capped, with its own scroll**: a five-stage ladder's per-stage list is
   tall, and an aside that outgrows the pane pins its own top out of reach
   ([`ui-contract.md`](?doc=web/ui-contract.md) § 3.1).
 
@@ -1568,7 +1568,7 @@ because they are a fact about the box, not about this calculation.
 [`job-request.md`](?doc=execution/job-request.md) § 3.5. Nothing set up — no tick, and
 both lists at *every* — writes no block, and no block is no report at all; a
 calculation that reports anything also reports its start and its end, its
-wall coming near — and, for a run of points, a round's end (a phase; a
+time limit coming near — and, for a run of points, a round's end (a phase; a
 voltage at every frame) and each kind of failure — so they are not offered, and the card's hint says so *(the user,
 2026-10-29)* ([`run-reports.md`](?doc=execution/run-reports.md) § 2, § 2.9). A
 block is written whole: the period not ticked as `null`, *every* channel or
@@ -1702,7 +1702,7 @@ everything else you do with that job and its stages:
 
 | | |
 |---|---|
-| **measure it** | per member: `prep bench <stage>` → `launch bench` → `summarize bench`, and the hint that says which rung is worth measuring — a benchmark measures one stage, never a group |
+| **measure it** | per member: `prep bench <stage>` → `launch bench` → `summarize bench`, and the hint that says which stage is worth measuring — a benchmark measures one stage, never a group |
 | **run it** | the group's one run card (§ 6.2b), the Continue-from choice for a group of one stage, and the lines `prep task --group <N>` → `launch task --group <N>` — prepared with the task's Prep below; then, per member, its launch again alone once the group has run |
 
 **What each stage will PRODUCE is not in the tab** — it is § 7.1's list, in the
@@ -1717,7 +1717,7 @@ above the `prep task` line that consumes it — the Prep that prepares it is the
 next card, *Prep the task*, once saved *(user, 2026-09-02: "that selection
 panel card should be next to the prep for run button such that it's obvious
 that this is designed for the run. This is not mixed up with the existing
-functional bench setup")*. It writes that rung's card in the job request,
+functional bench setup")*. It writes that stage's card in the job request,
 `stages.<name>.execution`
 (`job-request.md` § 3.2) — for a group, every member's; a field left blank takes
 the calculation's own block, which the field shows as its placeholder.
@@ -1726,7 +1726,7 @@ There is exactly one such card per group and none anywhere else — in the
 main column, among the cards that set up the benchmark, it would read as part
 of the bench setup.
 
-**What the rung continues from is chosen in its tab too.** A group of one stage that
+**What the stage continues from is chosen in its tab too.** A group of one stage that
 continues from another stage's run — a continuing stage of an independent
 ladder ([`job-system.md`](?doc=execution/job-system.md) § 5.4), whose choice
 goes on its **launch** line — shows a **Continue from** choice. **Before its
@@ -1750,7 +1750,7 @@ with the commands it names; a launch again refused warm says so itself, naming
 `--cold`, before anything is sent (R-L17, R-L18) *(the person, 2026-12-09)*. It is the launch's own answer — `ready.first_launch_takes` before the
 first launch and for a run named, `continuation.relaunch` after — served as the folder's
 `continue_from` each time the folder is opened; the command line follows the
-choice (`--from <run>`, `--cold`). A transport rung, a vibration's first stage and a rung that starts
+choice (`--from <run>`, `--cold`). A transport stage, a vibration's first stage and a stage that starts
 clean show no choice: their first launch takes their input itself, or none — and a choice
 the folder no longer offers (a stage set clean since) is dropped, never
 sent.
@@ -1770,7 +1770,7 @@ a decision only you can make**:
 **Any stage may be benchmarked, not only the first.** The bench axes are
 declared once for the calculation (§ 6.3), so every stage can be
 measured. Which one is worth measuring is a judgement — usually the cheapest
-rung that still has the expensive stage's shape — and the page states that as
+stage that still has the expensive stage's shape — and the page states that as
 a hint rather than choosing.
 
 **The order is shown because it is load-bearing.** `summarize bench` writes a
@@ -1784,7 +1784,7 @@ tab's lines come from the server — `/api/task-setup/commands`, composed by
 `jobset/commands.stage_lines`, the composer every printed command shares
 ([`job-system.md`](?doc=execution/job-system.md) § 5.3, *what molbuilder
 prints, you can type*): the calculation named from the projects root, what the
-rung continues from and the machine as chosen, and a launch line per mode
+stage continues from and the machine as chosen, and a launch line per mode
 the calculation's machine takes where this machine's `molbuilder.json` sets no
 `launch.mode` — the queue's only where that machine names one. **A stage already prepared** — a benchmark's — shows the prep entry's
 own sentence under its two buttons, neither enabled — the way back in it;
@@ -1795,10 +1795,10 @@ its lines are its launch, as `jobset status` prints them; a prep of it would be 
 itself would be a second answer free to disagree with `prep` — the same rule § 6.2a states for
 the grid. What § 7.1's list shows is what `prep` reports it would write.
 
-**Bench and run may ask for different queues and different walls**, and the
+**Bench and run may ask for different queues and different time limits**, and the
 file holds one of each because **measuring and running are two preps**
 (`generator.md` § 4.1). The calculation's ask is `allocation`, and it is the
-benchmark's; a run that wants another wall or queue states its own on its run
+benchmark's; a run that wants another time limit or queue states its own on its run
 card, `time` and `domain` ([`job-request.md`](?doc=execution/job-request.md) § 3.2a); a flag at either prep
 (`--time`) applies to that prep and no other. A thirty-second measurement queued behind a
 two-day reservation is the cost of forgetting that, not a missing field.
@@ -1812,7 +1812,7 @@ one per mode the calculation's machine takes where it sets none.
 
 **Preview is the one prep entry, stopped before the save**
 ([`job-system.md`](?doc=execution/job-system.md) § 5.0): the plan —
-what the rung builds on, with the run's verdict and the files it carries; what
+what the stage builds on, with the run's verdict and the files it carries; what
 the job will be launched with, line for line as the plan holds it — the header
 where a scheduler runs it (a group of several, its one header, once for the
 group: its first launch sends that, not a member's own), else the run script's stated counts, each named as the cards name it (A13,
@@ -1868,7 +1868,7 @@ preview's, the header line for line and the files it would write:
   run** — opened, and what was brought in: the stage's own files — or, on
   a run of points, each prepared point, by its words and its folder;
 * **what each stage's first launch will take** — the stage before it's newest
-  run, a transport rung's gather — copied at that launch, never at prep;
+  run, a transport stage's gather — copied at that launch, never at prep;
 * **where it was placed, and the fit of what it sends** — the queue and
   where each value came from, then the job sent with its header in one line
   on a Prep's answer (a preview shows it line for line) and its fit on that queue's machines: a run's own, a run of points' one

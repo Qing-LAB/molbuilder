@@ -262,7 +262,7 @@ in the names the layout gives its folders: `<NN>_<stage>`
 (`identity.parse_token`), `run-<n>` (`paths.attempt_index`), `bench-<point>`
 (`paths.trial_point`), and the benchmark's and the launch folder's fixed names.
 Storing any of them would give one fact two homes. Only container-or-run is
-stored, because only the code that made the folder knew it: whether a rung runs
+stored, because only the code that made the folder knew it: whether a stage runs
 per point is the description's, which this floor does not read.
 
 #### Where am I — one answer, with its context
@@ -500,7 +500,7 @@ points are folders inside it, each point started once in its run
 ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.4).
 
 **To continue is to launch again.** A run whose SCF did not converge, whose
-relaxation used up its steps, or that stopped at its wall ends there — failed, or
+relaxation used up its steps, or that stopped at its time limit ends there — failed, or
 finished not converged. The next `jobset launch` of its stage opens
 the next run (§ 4.3) beside it — what lands there is § 1.6.5, *Launching again, on
 disk*. Nothing on the compute node starts the engine a second time.
@@ -548,7 +548,7 @@ the send, never on a dry run ([`job-system.md`](?doc=execution/job-system.md)
 - **a stage's first launch** empties the run prep opened and fills it again —
   the stage's files, the progress logs prep moved into it as they lie — then
   adds what the run takes: the restart files of the run it continues from, or a
-  transport rung's gathered inputs;
+  transport stage's gathered inputs;
 - **a launch again** opens the next run (§ 4.3) beside the stage's newest and fills
   it the same way, warm or cold;
 - **a run a refused send opened** is never launched, so whatever fills it next
@@ -593,14 +593,14 @@ stopped by force. A run's own small records answer each question:
 | `<base>.runwrap.log`, the session log | the run script | as its start goes ahead, once its gates let it through | its start, and everything the script says | not started; a folder holding one refuses a second start (§ 1.6.1) |
 | `<base>.concluded` | the run script, its last act; or its exit trap, when the script fails on its own before it | as the run ends on its own | the exit code and the time, and the words of a step of ours that stopped it | still running, or stopped by force — the files cannot tell which |
 | `.continued-from` *(a point of a run of points)* | `launch`, by its one hand-over (`runrecord.write_continued_from`); a planner's step, for each point it plans | with the files it takes | the point it starts from, or the point of its own last run it is continued from, as a path from the calculation's folder (`runrecord.RunRef`) | it starts from what its run gathered, or from what prep wrote |
-| `.gathered-from` *(transport)* | `launch`, by its one hand-over | a rung's first launch, a `--gather`, or a launch again keeping what its last run was given | each gathered input, and the run it came from | it gathered nothing |
+| `.gathered-from` *(transport)* | `launch`, by its one hand-over | a stage's first launch, a `--gather`, or a launch again keeping what its last run was given | each gathered input, and the run it came from | it gathered nothing |
 | `.copied-from` *(transport)* | prep, copying a group in from a finished calculation it reuses; the reuse, in a transmission point's `shared/` | as the copy is made | the finished calculation's run, or point's energies, this is a copy of | not a copy |
 
 - **`run.json` is written once the send succeeds** — the scheduler took the
   job, or the process here started — and never at completion: written when the
   job finished, it would leave a running run reading as never launched, a window
   to send it twice. It holds the mode, the command, the job's id, when, where it
-  was sent with what wall and memory, the scheduler it was sent to and where that
+  was sent with what time limit and memory, the scheduler it was sent to and where that
   writes the job's error file (`scheduler` — what the run door reads for how the
   scheduler ended the job), what it continued from, the sequence whose job sent
   it, and `ended`; every key is written every time, its `null` stated (a run here
@@ -623,7 +623,7 @@ stopped by force. A run's own small records answer each question:
   construction**: the script's one handler for each stopping signal writes none,
   and a kill nothing can catch leaves nothing. How the run script behaves at its
   end is [`running-a-job.md`](?doc=execution/running-a-job.md) § 3 (after a
-  failure § 3.5, at the wall § 3.6).
+  failure § 3.5, at the time limit § 3.6).
 - **These are the run's own records, one table** (`runrecord.RUN_RECORDS`):
   each one's name and the one function that forms its path, and what a copy
   of the run ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16)
@@ -663,12 +663,12 @@ these files, and in what order of evidence, is
 | moment | the run folder holds | its state |
 |---|---|---|
 | prepared | `calcdir.json`; copies of the deck, the run script (and its `.sbatch` on a machine with a queue), `mb_monitor.pyz` and the job's other bundles, the pseudopotentials; the progress-log seed | `pending` |
-| the send | + what it takes: restart files, or a rung's inputs and `.gathered-from` | `pending` |
+| the send | + what it takes: restart files, or a stage's inputs and `.gathered-from` | `pending` |
 | launched | + `run.json`, with the run it continued from | `queued` |
 | started | + the session log | `running` |
 | running | + the output, the engine's own files, the monitor's pair | `running` |
 | concluded | + `<base>.concluded` | `finished` (exit code 0) or `failed` |
-| stopped by force | as *running*, with no marker; the scheduler's line in the job's error file, `run.json`'s `ended`, the monitor's closing record, or nothing written for longer than the wall it was sent with, says it ended | `failed`, by that evidence |
+| stopped by force | as *running*, with no marker; the scheduler's line in the job's error file, `run.json`'s `ended`, the monitor's closing record, or nothing written for longer than the time limit it was sent with, says it ended | `failed`, by that evidence |
 
 **Who reads them.** `launch` reads `run.json` to open the next run rather than
 run in a launched one; `run_status` builds a run's state on the marker through
@@ -716,7 +716,7 @@ run it copies from, and `run.json`'s `continued_from` keeps it.
 newest run. Warm, the restart files that run left are copied in, and the new
 run's `run.json` names it; `--cold`, or a stage that takes nothing from its own runs,
 copies nothing — the run script takes no `--cold`, since a fresh run is empty
-unless something is copied in. A transport rung's gathered inputs are copied
+unless something is copied in. A transport stage's gathered inputs are copied
 with their `.gathered-from` either way, unless the launch gathers them anew
 (`--gather`). Each is one hand-over. When each applies is
 [`job-system.md`](?doc=execution/job-system.md) § 5.4.
@@ -724,7 +724,7 @@ with their `.gathered-from` either way, unless the launch gathers them anew
 **And across calculations.** A transport calculation that reuses a finished one
 copies in, at its prep, every run of each group it reuses — each under its own
 name, the engine's scratch left behind, `.copied-from` naming the run it is a
-copy of — and a rung of points takes the finished calculation's converged points
+copy of — and a stage of points takes the finished calculation's converged points
 over at its first launch
 ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16).
 
@@ -744,7 +744,7 @@ does not stop the others.
 
 **A group's members share one job and what it was granted**, so they state the
 same queue, counts and GPU use, and prep refuses a member that differs, naming
-each value; the job's wall is the members' walls summed, and its memory the
+each value; the job's time limit is the members' time limits summed, and its memory the
 largest of theirs (`group.envelope`). The full rule, and how prep forms a job
 again when its members change — its old header in `launch/` removed — are
 [`job-request.md`](?doc=execution/job-request.md) § 3.3. Stages that build on
@@ -820,7 +820,7 @@ split between the files is the reason the folder is portable at all:
 |---|---|---|
 | `<label>.template.toml` | every parameter, with the value in force unless a stage changes it | what the calculation *is*; made from the catalogue, so each parameter exists in one place |
 | `task.json` | what changes — the stages, what each one varies, the structure it is of | what the calculation *does*; kept out of the template, so one template serves every stage ([`engines/stages.md`](?doc=engines/stages.md) § 6) |
-| `job-request.json` | how and where each stage runs — its run card, its group, the queue, wall and memory asked, a benchmark's plan, the reports | a request may change while what is computed may not ([`job-request.md`](?doc=execution/job-request.md) § 1); a queue's name in it is the person's ask, checked against the target's record at prep |
+| `job-request.json` | how and where each stage runs — its run card, its group, the queue, time limit and memory asked, a benchmark's plan, the reports | a request may change while what is computed may not ([`job-request.md`](?doc=execution/job-request.md) § 1); a queue's name in it is the person's ask, checked against the target's record at prep |
 | `<label>.source.xyz` + `<label>.source.molstruct.json` | the structure, with its cell and its region labels | the description refers to it; `.source` is a name no engine output can take ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) |
 | `environment.json` | the machine's record, as the first prep copied it | the one file that says where the calculation runs rather than what was asked — so the others can name no machine ([`configuration.md`](?doc=configuration.md) § 5) |
 
@@ -899,7 +899,7 @@ set**, and each row names the one it equals:
 | id | the rule, in one line | equals |
 |---|---|---|
 | **D1** · capability | what a machine has — cores, GPUs, the scheduler, the queues you can reach, how a shell enters an environment; the same for every calculation there | configuration § 5, *Capability and allocation* |
-| **D2** · allocation | what one run asks the scheduler for: the queue, the wall and the memory — `job-request.json`'s `allocation` block, which also says whether a GPU ask carries its binding. Ranks, cores per rank and GPUs are not in it: they are the launch's shape, the run card's `execution` | configuration § 5; [`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2 |
+| **D2** · allocation | what one run asks the scheduler for: the queue, the time limit and the memory — `job-request.json`'s `allocation` block, which also says whether a GPU ask carries its binding. Ranks, cores per rank and GPUs are not in it: they are the launch's shape, the run card's `execution` | configuration § 5; [`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2 |
 | **D3** · the machine record | `environment.json` (`molbuilder/environment@3`): the probed answer, kept per machine and copied into the calculation at its first prep | configuration M-2, M-3 |
 | **D4** · the machine config | `molbuilder.json`: what you want — how a launch is sent, which environments to use; no value of a job, and of a machine's facts only `env_init` | configuration § 4 |
 | **M1** | capability is read at prep from the record of the machine prepared for, never probed by a reader | configuration M-3 (and M-4) |
@@ -921,7 +921,7 @@ run's, and each forced cold (§ 3.2). `jobset launch bench <stage>` runs the
 trials; `jobset summarize bench <stage>` writes `bench-result.json` beside them
 and prints the report. The report is a recommendation, not a decision: it says
 what was measured — which configuration won, its ranks, threads, GPU request and
-solver — proposes no wall and no memory, and nothing applies it. A person reads
+solver — proposes no time limit and no memory, and nothing applies it. A person reads
 it and writes the run card. The grid, the shelves, the winner and the record are
 [`generator.md`](?doc=execution/generator.md) § 4.3a and § 4.4b; the verbs,
 [`job-system.md`](?doc=execution/job-system.md) § 7.
@@ -1101,7 +1101,7 @@ after every one in use. So with nothing produced the numbers are the
 description's order; a stage removed after its prep leaves every later stage
 where it was; a stage added after production takes the next number however early
 it sits in the description. Every reader asks the door — prep, `#N`, status,
-launch, continuation, the transport rungs, the Task setup plan. A reader holding
+launch, continuation, the transport stages, the Task setup plan. A reader holding
 the calculation asks it through the calculation (`Calculation.home`), which
 answers a **prepared** stage from its plan instead (`naming.prepared_home`): the
 folder, number and file names prep wrote, whatever the description holds since
@@ -1391,7 +1391,7 @@ name — `runfiles.ENGINE_FILES` — and never all an engine writes.
 (`warmfiles.warm_list`, [`job-contracts.md`](?doc=execution/job-contracts.md)
 § 4.2a; § 2.3.4 here): `.XV` and `.DM`, `.CG` between stages of one optimiser, a
 device's `.TSDE` handed along a bias sweep; an electrode's `.TSHS` and the
-device's `.TS.HSX` are gathered into the rungs after them, never carried by a
+device's `.TS.HSX` are gathered into the stages after them, never carried by a
 continuation (`transport.stages`). **The engine's scratch** — a lead's Green's
 functions in a device run's `tsgf/`, an optical call's `.contrib.EPSIMG` — is
 recomputed by every run, emptied by the walk as each round begins and when it

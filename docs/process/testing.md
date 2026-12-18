@@ -90,7 +90,7 @@ steps:
    It holds the record to its contract
    ([`configuration.md`](?doc=configuration.md) M-2,
    [`scheduler.md`](?doc=execution/scheduler.md) R13/R14): each machine fact a
-   number or unknown, each queue named whole, each wall one the scheduler takes,
+   number or unknown, each queue named whole, each time limit one the scheduler takes,
    the answers of one question arriving together. It asserts nothing about what
    a site's scheduler prints — the probe read that, on the machine. On a
    cluster, run ON it, it also asks the scheduler about a held H2's line
@@ -114,7 +114,7 @@ steps:
    `jobset launch task --group 1` with its mode, `jobset status`, and the Results tab.
    It shows the run script enters the target's environments, the header is one
    its scheduler takes, and the run's records read back -- the job id, the
-   queue, wall and memory it was sent with, `queued as job <id>` while it
+   queue, time limit and memory it was sent with, `queued as job <id>` while it
    waits: what the basic tier no longer stages with a scheduler's typed answer. A failure here is the
    target's record or its environments, said by the refusal: fix it there and
    probe again.
@@ -579,7 +579,7 @@ A caller earns its own test when it adds a rule of its own — and those are wor
 a lot, because that is where the real defects were:
 
 - the status door deciding *queued* vs *pending* from which roles are
-  present (`parse.dirs.run_status`) — the policy is the caller's, and a finished PySCF rung reported
+  present (`parse.dirs.run_status`) — the policy is the caller's, and a finished PySCF stage reported
   **queued** because `.pyscf.log` was not in the set it asked for;
 - `runrecord.ending` **degrading rather than raising** on a deck
   name it was handed — a reporter's contract, not the grammar's;

@@ -92,10 +92,10 @@ a run with no block still records its `start` and `finish` beside it.
 | | — a run of points | the report step `point started` of the first point to start | once per run; its member monitors say none | always |
 | `scf_converged` | a step finished, its SCF converged | the run's monitor, or a point's member monitor | the first wake after a step that **moves the geometry** finishes (§ 2.2); one per wake | when `notify.on_scf_converged` |
 | `periodic` | every N hours | the run's monitor, or a member monitor | N hours after the last event; the first, N hours after the start | when `notify.every_hours` (`null`: never) |
-| `wall_near` | its wall is near | the run's monitor, or a member monitor | once, on a job sent with a wall, when the warning of § 2.1b is due | always |
+| `wall_near` | its time limit is near | the run's monitor, or a member monitor | once, on a job sent with a time limit, when the warning of § 2.1b is due | always |
 | `milestone` | a round ended, and the run goes on | the report step `point ended`, through the `notify` verb | the point that ends its round, while points are left to run | always, on a run of points |
 | `part_failed` | a point short of done, and the run goes on | `point ended`, through `notify` | a point short of done while its round goes on, once per reason | always, on a run of points |
-| `finish` | it ended | the run's monitor | as it stops: SIGTERM from the run script's exit trap (also what a scheduler's wall or cancel sends), or the watched PID gone | always |
+| `finish` | it ended | the run's monitor | as it stops: SIGTERM from the run script's exit trap (also what a scheduler's time limit or cancel sends), or the watched PID gone | always |
 | | — a run of points | `point ended` of the point that leaves none to run — or, every point taken over, `point finish`, the run's finish script ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17); or `point planned`, where the walk plans a planner's points again and that planning failed or left none to run (§ 1.2 there) | once its index is closed and its kind's finish step has run | always |
 
 When a run of points' events are said, and each one's words, are
@@ -103,9 +103,9 @@ When a run of points' events are said, and each one's words, are
 [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3's.
 
 - **Nothing else is said.** Between the start and the end an event is said only on the two occasions the
-  calculation ticked, once when its wall is near, and — for a run of points — when a round ends or a part fails
+  calculation ticked, once when its time limit is near, and — for a run of points — when a round ends or a part fails
   with the run going on. Every wake's reading is in the monitor log; the channels hear what the policy asks for.
-- **Every event restarts the N-hour clock** — a step's, the wall's warning, a milestone, a part's failure —
+- **Every event restarts the N-hour clock** — a step's, the time limit's warning, a milestone, a part's failure —
   and a step and a period due on the same wake are one event, the step's. A run of points' member monitors
   count it from the last event the run's record holds (§ 2.4).
 - **The start and the end are not ticks**: a calculation whose channels hear anything hears them — they bracket
@@ -173,7 +173,7 @@ so.
 
 ### 2.1b The time the job has left, counted from its own record
 
-**A job sent with a wall counts down to it**: the wall it was sent with, from the run's launch record
+**A job sent with a time limit counts down to it**: the time limit it was sent with, from the run's launch record
 (`run.json`'s `placed_on.time` — the header's, or a launch's `--time`, which the scheduler takes over the
 header's, [`scheduler.md`](?doc=execution/scheduler.md) R9), counted from **the job's start**, which its header
 states once for everything the job runs (`MB_JOB_STARTED`, an epoch second). A walk's later member counts from
@@ -182,24 +182,24 @@ the job's start, never its own.
 - **No scheduler is asked**: the count is the same in a job that cannot reach its scheduler's commands. The
   launch record is read on each wake until it is there — the sender writes it as the scheduler answers, and a job
   can start first.
-- **The session log states the job's start and the wall it was told**, for every engine, as the engine is
+- **The session log states the job's start and the time limit it was told**, for every engine, as the engine is
   launched — *job: started at 1797512345, time limit 14400s*, or *job: started at 1797512345, no time limit* for a
-  run told no wall (`wrapper_log.JOB_LINE`). The wall is the one the run script tells its engine
+  run told no time limit (`wrapper_log.JOB_LINE`). The time limit is the one the run script tells its engine
   ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6): a queued job's, which its launch record holds,
   and a run here's from its card. The run record carries both (`model/parse.md` § 5d), so the Results tab's Run
   panel says when the job started and, counting from it, the time it has left
   ([`web/results.md`](?doc=web/results.md) § 3a) — a run here's too, which the monitor does not count.
 - **Each `[STATUS]` line says the count** — *time limit 4h: 21m left*. A run here says none: its launch record names no
-  queue and so no wall, though its engine is told the wall its own job states
+  queue and so no time limit, though its engine is told the time limit its own job states
   ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6).
-- A record or a wall that does not read, or a header that states no start, is said once in a `[WALL]` line, and
+- A record or a time limit that does not read, or a header that states no start, is said once in a `[WALL]` line, and
   nothing is counted.
 - **A run of points' member monitor** finds its run by its folder's record (`calcdirs.where`), reads the run's one
   launch record there and counts as the run's. A point — one SCF, one transmission — states no steps, so what warns
   for a member is its run's pace.
 
 **It warns once, and only where it can say why.** For a run of points whose index states its points, when the
-points left need more than the wall leaves at the pace its finished points measured
+points left need more than the time limit leaves at the pace its finished points measured
 ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.7) — *6h left before the time limit; the 120 optical calls
 left need about 10d at 2h each (1 done) -- the run may not finish before it*. Otherwise, when the time left falls
 below the longest step the run has taken so far (§ 2.2: a geometry move, a displacement, a PySCF step): *21m left;
@@ -208,7 +208,7 @@ from one step finishing to the next, the first from the monitor's start. The mon
 and says `wall_near`, which the channels the `notify` block names hear.
 
 A run that states no steps (a single point, a transmission) is counted down and never warned: nothing in it says
-how long its next part takes. The warning stops nothing and asks nothing. The engine itself stops before the wall
+how long its next part takes. The warning stops nothing and asks nothing. The engine itself stops before the time limit
 where it can ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6), so the warning is the cue for a run
 whose step is longer than its slack.
 
@@ -222,7 +222,7 @@ reads that line (§ 2.3); the monitor counts the finished steps and sends `scf_c
 |---|---|---|---|
 | SIESTA relaxation | a geometry move | `Begin CG opt. move = N` (or `Broyden`, `FIRE`; `siesta_grammar.STEP_BEGIN`) — N moves are done | one per finished move |
 | SIESTA force constants | a displacement | `Begin FC step = N` | none: a displacement moves no geometry; how many are done and their pace are the periodic report's (§ 2.8) |
-| SIESTA single point — every SIESTA rung of a transport calculation | none: it prints `Single-point calculation` | — | none; the `finish` is the whole report |
+| SIESTA single point — every SIESTA stage of a transport calculation | none: it prints `Single-point calculation` | — | none; the `finish` is the whole report |
 | TBtrans | none: it runs no SCF — its k-point × energy loop instead, one pass per spin channel, said in words (*unpolarized (1 of 1): 10.01 % done, about 6d left (TBtrans's estimate)*, [`model/parse.md`](?doc=model/parse.md) § 5d.5) | — | none |
 | PySCF optimization | a geometry step | a step block in the progress log (`.molwatch.log`), written when the step ends | one per finished step, the first included |
 | PySCF vibration | a step of the relaxation it runs first — none when the geometry is stated relaxed; the Hessian after it states no step | a step block in the progress log | one per finished relaxation step |
@@ -242,7 +242,7 @@ steps are read:
 - **PySCF**: every step block of the progress log is a geometry step, `molwatch_grammar.STEPS_MOVE_GEOMETRY`.
 
 The reading pass states it as `step_moves` ([`model/parse.md`](?doc=model/parse.md) § 5d.5). Every step still
-counts toward the pace and the wall (§ 2.1b, § 2.8): a displacement takes time like a move.
+counts toward the pace and the time limit (§ 2.1b, § 2.8): a displacement takes time like a move.
 
 **Why a finished step means a converged SCF.** Each geometry step solves the Kohn–Sham equations
 self-consistently, and its forces mean something only once that SCF has met its criteria (§ 2.7). Under SIESTA's
@@ -286,7 +286,7 @@ own file unchanged, run by the job's own python, `$_mb_py`
 | the run's notification record | `runrecord.read_notified`, `note_notified`, written through the one JSON writer | `runrecord.py` · `persist.py` |
 | where the channels are | `config_dir` (§ 1) | `config_dir.py` |
 | the deck as its engine reads it, for the run script's record of what the engine will read ([`running-a-job.md`](?doc=execution/running-a-job.md) § 1, step 16) | the keyword reader the engine's record names (`keyword_reader` — SIESTA's `parse.fdf:KEYWORDS`), its `read_deck` — a block read from a file beside the deck inlined | `fdf.py` · `units.py` |
-| the wall it was sent with (§ 2.1b) | the launch record (`runrecord.launch_record`), its `placed_on.time` read by `runrecord.sent_wall_s` through the wall's one parser, `scheduler.quantities.parse_walltime` | `runrecord.py` · `quantities.py` |
+| the time limit it was sent with (§ 2.1b) | the launch record (`runrecord.launch_record`), its `placed_on.time` read by `runrecord.sent_wall_s` through the time limit's one parser, `scheduler.quantities.parse_walltime` | `runrecord.py` · `quantities.py` |
 | when the job started (§ 2.1b) | the header's `MB_JOB_STARTED`, its name `runtime_info.JOB_STARTED_VAR` — the job's clock's names, `MB_WALL_S` and `MB_WALL_SLACK_S` beside it | `runtime_info.py` |
 
 **A member's run** is found by the point's folder's record (`calcdirs.where`), read by `runpoints.read_index`,
@@ -350,14 +350,14 @@ sequenceDiagram
   failed under `set -e` — never reaches the main line's marker: its exit trap writes `<stem>.concluded`, *stopped
   before its end*, before it stops the monitor, as the main line writes its own first
   ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3).
-- **A forced stop** — the wall, `scancel`, a kill, a lost terminal — writes no `.concluded`. The monitor gets
+- **A forced stop** — the time limit, `scancel`, a kill, a lost terminal — writes no `.concluded`. The monitor gets
   SIGTERM from the run script's signal handler or the scheduler, or sees the watched PID go; it logs `[MONITOR]
   job ended`, and its `finish` says *failed — stopped before its end*. A signal is not a certainty, which is why
   the run's state asks the scheduler's own line first
   ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *The order of evidence*); the countdown (§ 2.1b)
   said beforehand how much time was left.
 - **A lost node takes the monitor with it**: with no closing record and no scheduler line, the folder alone says
-  nothing more until the run's wall passes (`running-a-job.md` § 4.2, *Past its wall*).
+  nothing more until the run's time limit passes (`running-a-job.md` § 4.2, *Past its time limit*).
 
 The **report's `state`** is the monitor's view of one run:
 
@@ -450,8 +450,8 @@ card does not expose that field (`nvidia-smi` prints `[N/A]`), the GPU's others 
 | `[MACHINE]` | first | `node= cores= mem_gb= gpu=` — the node the job landed on ([`scheduler.md`](?doc=execution/scheduler.md) R12) |
 | `[MONITOR] start` | at start | the interval, the watched PID, and the first reading |
 | `[MONITOR] the card's layout is refused` | at start, a run that sends reports | the copy of the card's layout that does not read, and why; the monitor stops (§ 4.1c) |
-| `[STATUS]` | when the run advanced (§ 2.1), and once at the end | the summary line (§ 4.1a), the time left before the job's wall among it (§ 2.1b) |
-| `[WALL]` | once, when the warning of § 2.1b is due; or once, when the wall cannot be counted | the time left, and the points left with the time they need at the pace — or the longest step and how many have finished; or why nothing is counted |
+| `[STATUS]` | when the run advanced (§ 2.1), and once at the end | the summary line (§ 4.1a), the time left before the job's time limit among it (§ 2.1b) |
+| `[WALL]` | once, when the warning of § 2.1b is due; or once, when the time limit cannot be counted | the time left, and the points left with the time they need at the pace — or the longest step and how many have finished; or why nothing is counted |
 | `[NOTIFY]` | on each event, and on any channel problem | `(stub) <event>: <summary>`, the record of every event; or a channel's problem (below) |
 | `[MONITOR] job ended` | the first closing line | why it stopped: `stopped by SIGTERM` or `watched pid N gone` (below) |
 | `[UTIL-SUMMARY]` | at the end | the CPU mean (min–max) and the SM mean of each GPU whose card gives it; for a GPU run whose cards give one, a verdict from the busiest GPU's mean: ≥ 85 % *GPU-bound*, ≤ 60 % *host/CPU-bound*, otherwise *mixed* |
@@ -557,7 +557,7 @@ it. Nothing else reaches stderr in a healthy run.
 
 | signal | sent by | the monitor |
 |---|---|---|
-| SIGTERM | the run script's EXIT trap at the job's end; a scheduler's wall or cancel | stops: closing lines, then `finish` |
+| SIGTERM | the run script's EXIT trap at the job's end; a scheduler's time limit or cancel | stops: closing lines, then `finish` |
 | — the watched PID gone | — | as SIGTERM |
 
 ### 2.7 The science the report states
@@ -608,7 +608,7 @@ a new clock or count is a report field.
 | **the parts of an engine's output** — the SCF, a TranSIESTA device's set-up, SIESTA's optical calculation | the engine's grammar (below) | the part underway in the reading pass's one sentence, and since when — *SIESTA's optical calculation -- it prints nothing until it ends (since 20:02)* ([`model/parse.md`](?doc=model/parse.md) § 2b, `doing`) |
 | **which part a fact belongs to** | each report field's `part` (`report_fields.FIELDS`, § 4.1a): `scf` for the SCF's iterations and rate, `run` for the rest | a part's facts said together: the part underway's as they stand, a part that has ended as ended — *its SCF converged in 6 iterations (33s), dDmax 5e-06 (tol 1e-05)* — never a finished SCF's last row as the row in flight |
 | **a run of points' position** | the run's index ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3) | a member monitor says its run's count and its own point, in the kind's words (below) |
-| **the clocks** — the run's and, for a member, its point's | the run's start and the point's own monitor start; each a report field (§ 4.1a); the job's wall as § 2.1b counts it | each named — *the run 5h · this call 2h*, the time limit beside them, *time limit 12h: 7h left*; a run that is no member says *the run* alone |
+| **the clocks** — the run's and, for a member, its point's | the run's start and the point's own monitor start; each a report field (§ 4.1a); the job's time limit as § 2.1b counts it | each named — *the run 5h · this call 2h*, the time limit beside them, *time limit 12h: 7h left*; a run that is no member says *the run* alone |
 
 - **The parts of an engine's output.** The SCF and a TranSIESTA device's set-up are read by their own rows
   (`siesta_grammar.scf_row`, the `ts:` facts). Every part that begins with a line of its own is a row of one
@@ -632,7 +632,7 @@ a new clock or count is a report field.
 
 **The pace and what is left.** Once a unit of the phase underway has finished — an engine's step (§ 2.2), or a run
 of points' point — the line says how long the finished ones took and, where the structure states how many there
-are, the time the rest need at that pace, beside the wall's time left. For a run of points the rule — which points
+are, the time the rest need at that pace, beside the time limit's time left. For a run of points the rule — which points
 count, which are left, how it is said — is [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.7; an
 engine's steps are counted as they come, *each CG opt. move takes 9m (41 done)* (§ 2.5). It is arithmetic on what
 the run measured: it judges nothing, warns once (`wall_near`, § 2.1b) and stops nothing (§ 5).
@@ -733,7 +733,7 @@ failure in its parentheses, then the run's count; and the run's clock (`elapsed_
 running (the relaxation converged in 41 moves: the largest force on the free atoms 0.0381 eV/Å (tol 0.04)) | the run: relax done · fc queued · optical: after fc | the run 6h
 ```
 
-**Said whatever the ticks**, as the wall's warning is, and written into the run's notification record (§ 2.5);
+**Said whatever the ticks**, as the time limit's warning is, and written into the run's notification record (§ 2.5);
 a calculation's channels hear them where its `notify` block names any. A member monitor counts its
 N-hour clock from the run's last word: from the record when it starts, and from the record again before it sends a
 `periodic` — so a milestone its own point's report step sent while it still watched restarts the clock too.
@@ -973,8 +973,8 @@ monitor, the listener and the Task-setup card all read; each is read by § 2.3's
 | `max_force` | eV/Å | the largest force component on a free atom — one the run does not hold (SIESTA's `Max … constrained`); its tolerance is in `text`; absent for a TranSIESTA device, which computes none — `text` says so | every run |
 | `max_force_held` | eV/Å | the largest force component over every atom, stated only when it is larger than `max_force` — a held atom carries it | SIESTA |
 | `per_iter_s` | s | seconds per SCF iteration in the current phase, a step's boundary excluded — part `scf` (§ 2.8) | every run whose SCF rows are stamped: SIESTA's tee, a PySCF deck's progress log |
-| `done_pct` | % — a share as the engine printed it, said `40 %` on a card | the share of the spin pass underway the engine says is done — TBtrans's `Calculated N %`, its first estimate `0`; absent between passes and once the last completed — which pass it is, `text` says | `transport`: the transmission rung |
-| `eta_s` | s — a length of time, said in words on a card (`6d`) | the time the engine says the pass underway has left, as of its latest progress line — TBtrans's `ETA in S s` | `transport`: the transmission rung |
+| `done_pct` | % — a share as the engine printed it, said `40 %` on a card | the share of the spin pass underway the engine says is done — TBtrans's `Calculated N %`, its first estimate `0`; absent between passes and once the last completed — which pass it is, `text` says | `transport`: the transmission stage |
+| `eta_s` | s — a length of time, said in words on a card (`6d`) | the time the engine says the pass underway has left, as of its latest progress line — TBtrans's `ETA in S s` | `transport`: the transmission stage |
 
 **Which runs state a field is the record's where a record holds it.** A field that exists because a run is a run of
 points — `call_elapsed_s`, `units_left`, `left_at_pace_s` — is stated by every pair the kind table gives a run of
@@ -1088,7 +1088,7 @@ file, unless a copy on one machine replaces it — the person's choice, on that 
 **What the shipped layout chooses** — the intermediate status read at a glance:
 
 - A *start* card and a *test* card are the title and the summary line, with no field grid: the summary says where
-  the run is and, for a job sent to a queue with one, its wall as § 2.1b counts it — a run here states none — and a
+  the run is and, for a job sent to a queue with one, its time limit as § 2.1b counts it — a run here states none — and a
   test report states no field.
 - A *scf_converged* or *periodic* card shows the clocks and the pace first (`elapsed_s`, `call_elapsed_s`,
   `units_done`, `units_left`, `unit_s`, `left_at_pace_s`), then the SCF's rate (`n_iters`, `per_iter_s`), then the

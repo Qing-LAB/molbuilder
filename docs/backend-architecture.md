@@ -142,7 +142,7 @@ reimplements the chemistry.
 
 - **One `validate()` for every engine and kind.** A surface calls
   `validate(struct, cfg, calculation=…)` once. A kind's science is its
-  record's `validator` in the kind table: every transport rung resolves a
+  record's `validator` in the kind table: every transport stage resolves a
   `SiestaConfig` and passes the SIESTA validator and the transport kind's
   `validate_transport_kind` in that one call; a vibration's science is
   `validate_vibration_kind`.
@@ -203,7 +203,7 @@ verbs.
 A scheduler is a kind: a block in `scheduler/kinds.toml` and its readers
 ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). The job's own
 values in `jobset/model.py::Resources` (`mpi_np`, `time`, `mem`, `gres`,
-`domain`) are spelled as SLURM reads them — a wall `D-HH:MM:SS`, memory
+`domain`) are spelled as SLURM reads them — a time limit `D-HH:MM:SS`, memory
 `120G`, a GPU ask `gpu:N` whose count the header takes — the one seam a kind
 that reads another spelling would meet.
 

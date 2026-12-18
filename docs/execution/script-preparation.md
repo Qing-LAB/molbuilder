@@ -205,7 +205,7 @@ is [`job-system.md`](?doc=execution/job-system.md) § 5.0.
 - **(c)** The very text that will be written: the reader's own section is
   merged as it stands on disk.
 - **(d)** What the run receives is the stage's own files; what its first launch
-  will take is said — the run it continues from and a transport rung's gather
+  will take is said — the run it continues from and a transport stage's gather
   are copied by that launch ([`job-system.md`](?doc=execution/job-system.md)
   § 6.0). A SIESTA vibration gets one folder per phase with its deck, and the
   stage's first run opened with the calls it always holds
@@ -218,20 +218,20 @@ is [`job-system.md`](?doc=execution/job-system.md) § 5.0.
 
 **The transport steps:**
 
-- **compose** — the junction and its leads, every rung's structure, composed
+- **compose** — the junction and its leads, every stage's structure, composed
   and round-tripped through the record's codec in a scratch folder outside the
   calculation, removed at once — so this prep renders from the record every
   later one reads — and the record's text kept in the plan
   (`gather.composed_for_prep`);
 - **electronic state** — decided once on the junction and carried into every
-  rung;
+  stage;
 - **points** — one deck per bias point, each in its own folder with its own
   run script, its runs the stage's `run-<n>/<point>`;
-- **gather** — each rung's inputs from the runs upstream — is its first
+- **gather** — each stage's inputs from the runs upstream — is its first
   launch's, not prep's ([`engines/transport.md`](?doc=engines/transport.md)
   § 6.1).
 
-**What a kind declares is one record, its rung** (`jobset/rung.py`, `Rung`,
+**What a kind declares is one record, its stage** (`jobset/rung.py`, `Rung`,
 built by the builder its part in the kind table names, `rung` —
 [`architecture.md`](?doc=execution/architecture.md) § 3.3). It is the structure
 step's answer, which every step after it reads:
@@ -246,9 +246,9 @@ step's answer, which every step after it reads:
   with its own run script (`points`, `at_point`, `struct_at`, `wrapper_at`);
 - where the data files come from when the engine's library is not their source
   — the citation (`provide_data`);
-- what the rung writes beside a deck before the deck is checked — a vibration
+- what the stage writes beside a deck before the deck is checked — a vibration
   phase's `coordinates.fdf` (`beside`);
-- what its job carries forward and runs — a transport rung's restart files, the
+- what its job carries forward and runs — a transport stage's restart files, the
   transmission's program (`job_facts`).
 
 A kind with no entry is a calculation of its described structure, one deck per
@@ -286,7 +286,7 @@ reads the resolved settings before anything is written; **check** (3.11) reads
 the deck's text exactly as the engine will open it. § 4.3 has the full
 comparison, once.
 
-**Validate runs per deck, not per calculation**: a ladder's rungs are different
+**Validate runs per deck, not per calculation**: a ladder's stages are different
 configurations, and `tight` can be unsound while `coarse` is fine. Its rules are
 [`science/validation.md`](?doc=science/validation.md)'s — decision-chain row 7,
 owned outside this stack and called from inside it. Everything upstream of the
@@ -506,7 +506,7 @@ two doors; the rows are in the order the sub-steps run:
 | sub-step | who | how |
 |:--:|---|---|
 | 3.4 **identity** | engine, as data | its record — `deck_role`, `relabelled` — a deck is named by the calculation's label; a benchmark trial's identity line carries the trial's label |
-| 3.3 **validate** | **shared** | `validation.validate(struct, cfg, calculation=spec.calculation, stated=…)` — on the subject the spec names (`validate_subject`), inside `render_deck`, with the settings the person stated (the rung's `ResolvedConfig.stated`) |
+| 3.3 **validate** | **shared** | `validation.validate(struct, cfg, calculation=spec.calculation, stated=…)` — on the subject the spec names (`validate_subject`), inside `render_deck`, with the settings the person stated (the stage's `ResolvedConfig.stated`) |
 | 3.5 **structure** | engine | a `Block` in `spec.layout` — door 1 |
 | 3.6 **parameters** | **shared walk**, engine syntax | `Section`s in `spec.layout` + `spec.line` — doors 1 and 2 |
 | 3.7 **engine body** | engine | a `Block` in `spec.layout` — door 1 |
@@ -590,14 +590,14 @@ honestly.** PySCF's script fills the columns from what it asked and what it
 read back.
 SIESTA is a separate process that has not started when its run script writes
 the block, so *what the engine holds* is not knowable there: its rows carry
-each catalogue item the rung reads that writes a keyword
+each catalogue item the stage reads that writes a keyword
 (`script_emit.declarations`, by `template.reads`) with its catalogue default
 only, and then the deck as the engine's keyword reader reads it — comments and
 blank lines stripped, a
 block read from a file beside it inlined, read at launch so a hand-edited deck
 is recorded as the engine will see it (`runwrap._effective_parameters_block`).
 
-> **W8 · The record covers every parameter the rung reads, and it is generated.** Values a
+> **W8 · The record covers every parameter the stage reads, and it is generated.** Values a
 > person changed, values left at the default, and values that never reach the
 > engine. The item list comes from the catalogue and each read-back path from
 > that item's own `anchor`, so a new parameter joins the record with no edit
@@ -689,7 +689,7 @@ sequenceDiagram
     participant F as the framework<br/>script_emit
     participant D as the deck<br/>in the plan
 
-    C->>C: resolve the values for THIS rung<br/>(template ⊕ the stage's overrides ⊕ the run card)
+    C->>C: resolve the values for THIS stage<br/>(template ⊕ the stage's overrides ⊕ the run card)
     C->>E: spec_for(structure, config, names=…, calculation=…)
     E->>E: derive what the LAYOUT depends on<br/>(run mode · solver · is the spin pinned)
     E-->>C: a DeckSpec — the layout, and how to spell a setting
@@ -733,7 +733,7 @@ job in a different order cannot be compared, only read.
 flowchart TB
     subgraph FIXED["the sequence — the framework's, identical for every engine"]
       direction TB
-      S1["<b>resolve</b><br/>template ⊕ overrides ⊕ run settings ⊕ sweep ⊕ pins ⊕ the rung's answers"]
+      S1["<b>resolve</b><br/>template ⊕ overrides ⊕ run settings ⊕ sweep ⊕ pins ⊕ the stage's answers"]
       S2["<b>spec_for</b><br/><i>ask the engine for its FORM</i>"]
       S3["<b>validate</b><br/>the settings gate"]
       S4["<b>render</b><br/><i>walk spec.layout in order</i>"]
@@ -767,7 +767,7 @@ flowchart TB
 |---|---|---|
 | **SIESTA** | `siesta/input.py` (`spec_for`), `siesta/layout.py` | Sections for every catalogue item but the two above (§ 4.2a1), Blocks for the structure and the free text |
 | **SIESTA, a vibration** | `siesta/vibration_deck.py`, through SIESTA's `spec_for` with `calculation="vibration"` | the optimisation deck's sections; the geometry section left out, since a force-constant run moves nothing |
-| **SIESTA, a transport rung** | `transport/deck.py`, through SIESTA's `spec_for` with `calculation="transport"` | every `TS.*` / `TBT.*` value a Section, walked with its note ([`engines/transport.md`](?doc=engines/transport.md) § 6.1b); the electrode declarations a Block, derived from the region labels |
+| **SIESTA, a transport stage** | `transport/deck.py`, through SIESTA's `spec_for` with `calculation="transport"` | every `TS.*` / `TBT.*` value a Section, walked with its note ([`engines/transport.md`](?doc=engines/transport.md) § 6.1b); the electrode declarations a Block, derived from the region labels |
 | **PySCF** | `pyscf/input.py` (`spec_for`), `pyscf/layout.py` | Sections and Blocks, in the program's order |
 | **PySCF, a vibration** | `pyscf/vibration_deck.py`, through PySCF's `spec_for` with `calculation="vibration"` | **one Block** — its reader's section and its values' reasons are written by the block's own emitters, so they are kept by review and its render tests rather than by the framework walk |
 
@@ -787,7 +787,7 @@ Every record beside a calculation answers a different question.
 decisions a verb took; the deck's own `PROVENANCE` block says what the writer
 assumed. **The pipeline log answers the one asked most: where did this value
 come from** — through which step, out of which file, folded with what. That is
-what you need when one rung of a ladder converges and the next does not.
+what you need when one stage of a ladder converges and the next does not.
 
 **Every prep writes it, from either door** — the command line and Task setup
 alike.

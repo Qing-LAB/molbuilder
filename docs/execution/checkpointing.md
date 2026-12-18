@@ -953,7 +953,7 @@ A save at a run's end would run inside the job, on its node, and there it costs:
   there pays the cost below.
 - **Disk and wall time.** A save copies every new large output into the archive
   — an output already stored is hard-linked, a new one is copied whole, so the
-  disk holds it twice — and checksums each, inside the job's wall.
+  disk holds it twice — and checksums each, inside the job's time limit.
 
 So a finished run is unsaved until you save or the next act saves first, and its
 files are in its run folder either way (§ 8).

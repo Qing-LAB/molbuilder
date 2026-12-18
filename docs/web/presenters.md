@@ -37,7 +37,7 @@ viewer for one kind of file. Today there are six:
 | `trajectory` | `.molwatch.log`, `.out`, `_geom_optim.xyz` | a trajectory **movie** + energy/force plots + SCF progress | yes — the engine's words and the calculation's noun, *SIESTA optimization* / *PySCF vibration*; else *Trajectory* (§ 2) |
 | `spectra` | `.spectra.json` | a modes table, the mode's animation and a **chart** — the spectrum where a strength was computed, the mode positions where none was (a SIESTA result; `spectra.md` § 2) | yes — *Vibrational spectrum* (either engine's) |
 | `bench-summary` | `job-set.json` (exact basename) | a **bench sweep** summary + chart, polled | yes — *Benchmark sweeps* |
-| `transport` | a transport calculation's `task.json` (the registry's `transport-task` parser; `<label>.transport.json` is `summarize`'s copy, opened as a file) | the transport **report**, composed on read: T(E) per channel, DOS and PDOS, the I–V, each rung's convergence and the provenance chain ([`results.md`](?doc=web/results.md) § 2.5) | yes — *Transport* |
+| `transport` | a transport calculation's `task.json` (the registry's `transport-task` parser; `<label>.transport.json` is `summarize`'s copy, opened as a file) | the transport **report**, composed on read: T(E) per channel, DOS and PDOS, the I–V, each stage's convergence and the provenance chain ([`results.md`](?doc=web/results.md) § 2.5) | yes — *Transport* |
 | `fc-sweep` | `*.fc-sweep.json` | a SIESTA vibration's **displacement sweep**: each force-constant stage — what it varied (with units), the displacement used, its stationarity, modes and SIESTA, and its own files — each mode's frequency per stage with the change, the shapes' overlap and the mode it matched, the force-constant changes, and the stages without a result with their state (`engines/vibration.md` § 5.9) | yes — *Spectrum* |
 
 *The first column is the `name` each presenter registers under. Which of
@@ -56,7 +56,7 @@ own file viewer.
 > alone does not show them as results; the count here is what the registry
 > answers.*
 
-> The rungs are separate folders you navigate into one at a time — the
+> The stages are separate folders you navigate into one at a time — the
 > presenter summarises them, it does not merge them. The picker asks
 > `GET /api/results/dir` what is in a directory (over `parse.dirs`;
 > `results.md` § 2.3), and what reaches a presenter as `meta` is that answer.
@@ -94,7 +94,7 @@ that declares four things (and four optional ones), and calls `register` once:
 **`meta` is the server's answer about this file**, and it is the last argument
 to `match`, `resultCategory` and `absorbs` alike: `{role, label, stage, parser,
 engine, engine_words, noun}` from `/api/results/dir` ([`parse.md`](?doc=model/parse.md) § 5.5) — the
-catalogue's role, *which run this file is part of and which rung*, the
+catalogue's role, *which run this file is part of and which stage*, the
 registry's verdict, the engine that ran in the DIRECTORY, and the words a heading
 is made of: the engine's (the engine table's `words`) and the calculation's
 noun (the kind table's) — § 2's heading reads those two, never `engine`. A presenter that
@@ -203,8 +203,8 @@ Four of the six presenters are simple, but two — **trajectory** and
   renders the trials and a chart, and re-polls on its own cadence;
 - **transport** is self-contained too: for a transport calculation's
   `task.json` it asks `/api/transport/record`, which composes the record from
-  the rungs as they are now, and draws the report — T(E), DOS, the I–V, each
-  rung's state with the ladder's chip and its convergence — once; while a
+  the stages as they are now, and draws the report — T(E), DOS, the I–V, each
+  stage's state with the ladder's chip and its convergence — once; while a
   point's digest is being read it asks that reading's line again every 2 s,
   and fetches the record again when the reading ends
   ([`results.md`](?doc=web/results.md) § 2.5);
