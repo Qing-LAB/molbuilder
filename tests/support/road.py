@@ -991,7 +991,9 @@ def calls_made(calls: Path):
 # takes away; `template` -- values in the template, the person's
 # (`set_by_the_person`; SIESTA's over the table's `siesta_template`), a
 # run setting among them onto the run card; `bench` -- the job request's `bench`, then
-# `prep bench`; `notify` -- the job request's `notify`, when the calculation
+# `prep bench`; `bench_allocation` -- the job request's `bench_allocation`,
+# the benchmark's own queue and time limit; `notify` -- the job request's
+# `notify`, when the calculation
 # speaks up;
 # `machine_config` -- THIS machine's `molbuilder.json`; `prep` / `launch` --
 # the flags typed (launch
@@ -1850,6 +1852,7 @@ def _road_describe(table, case, tmp_path, monkeypatch) -> Path:
             table.get("allocation_base") if scheduled else None,
             case.get("allocation"), case.get("allocation_unset")),
         "bench": case.get("bench"),
+        "bench_allocation": case.get("bench_allocation"),
         "notify": case.get("notify"),
     }
     for block, value in blocks.items():

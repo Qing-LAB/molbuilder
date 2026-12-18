@@ -408,6 +408,7 @@ class Resolved:
 
 
 def _resolve_stage(stage, *, described, allocation=None, chosen=None,
+                   chosen_said="run card",
                    sweep=None, pins=None, run_settings=None, translation=None,
                    home, target=None) -> Resolved:
     """Step 2, once (`script-preparation.md` § 3.0): the allocation folded --
@@ -438,7 +439,7 @@ def _resolve_stage(stage, *, described, allocation=None, chosen=None,
     # (A12), so `prep` folds what it is handed and owns no second
     # translation (`generator.md` § 2).
     allocation, sources = fold_allocation(allocation, request.allocation,
-                                          chosen)
+                                          chosen, chosen_said=chosen_said)
     # AND THE JOB REQUEST'S REPORTING POLICY, at the same seam and for the
     # same reason: the file says when this calculation should speak up, so a
     # prepared bundle needs no flag to know it.  A separate line rather than a
@@ -2298,10 +2299,16 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     #     first.
     sweep = pins = translation = None
     chosen: dict = {}
+    chosen_said = "run card"
     if kind == BENCH:
-        from .prep_inputs import fold_allocation
+        from .prep_inputs import BENCH_CARD, fold_allocation
         from ..resolve import card_settings
-        ask = fold_allocation(allocation, described.calc.request.allocation)[0]
+        # THE BENCHMARK'S OWN QUEUE AND TIME LIMIT over the calculation's
+        # (`job-request.md` § 3.4a): the trial's lane, said as the bench card.
+        chosen = described.calc.request.bench_lane()
+        chosen_said = BENCH_CARD
+        ask = fold_allocation(allocation, described.calc.request.allocation,
+                              chosen, chosen_said=chosen_said)[0]
         stated_or_refused(ask, bench_asks(ask), shape=False)
         sweep, pins, translation = bench_inputs(
             described.calc, target, notes=notes, environment=environment,
@@ -2318,7 +2325,8 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     #     and what every step after reads.
     resolved = _resolve_stage(
         stage, described=described,
-        allocation=allocation, chosen=chosen, sweep=sweep, pins=pins,
+        allocation=allocation, chosen=chosen, chosen_said=chosen_said,
+        sweep=sweep, pins=pins,
         run_settings=run_settings,
         translation=translation, home=stage_home(base, task, stage),
         target=target)

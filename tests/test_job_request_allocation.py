@@ -209,3 +209,45 @@ def test_a_queue_this_machine_never_heard_of_is_ACCEPTED(h2):
 # launch table's "a prep flag states what the description does not"
 # (`launch_values.toml`) and the launch door's `--time 10m` sent as
 # `-t 0-00:10:00` (`test_launch_door.py`).
+
+
+# --------------------------------------------------------------------- #
+#  the benchmark's own queue and time limit (`job-request.md` § 3.4a)    #
+# --------------------------------------------------------------------- #
+
+def test_the_benchmarks_own_queue_and_time_limit_round_trip(h2):
+    """`job-request.md` § 3.4a: `bench_allocation` holds the benchmark's own
+    queue and time limit, read as a run card's are -- the time limit typed
+    as a person types it and held in SLURM's spelling -- beside the
+    calculation's `allocation`, which it leaves as it was."""
+    t = request_with(h2, allocation={"domain": "public", "time": "7-00:00:00",
+                                     "mem": "128G"},
+                     bench_allocation={"domain": "htc", "time": "1h"})
+    assert t.bench_allocation == Allocation(domain="htc", time="0-01:00:00")
+    assert t.allocation == Allocation(domain="public", time="7-00:00:00",
+                                      mem="128G")
+    assert t.to_dict()["bench_allocation"] == {"domain": "htc",
+                                               "time": "0-01:00:00"}
+    assert from_dict(t.to_dict(), h2.task).bench_allocation \
+        == t.bench_allocation
+
+
+@pytest.mark.parametrize("key", ["mem", "gpu_binding"])
+def test_the_benchmarks_memory_and_binding_are_the_calculations(h2, key):
+    """`job-request.md` § 3.4a: memory and the GPU binding do not differ
+    between measuring and running, so `bench_allocation` holds neither -- a
+    key of `allocation` here is said to a reader and refused to an acting
+    verb, in the same words, naming `allocation` (`job-contracts.md`
+    § 6.1b)."""
+    from molbuilder import persist
+    value = {"mem": "64G", "gpu_binding": False}[key]
+    with pytest.warns(UserWarning) as notes:
+        request_with(h2, bench_allocation={"time": "1h", key: value})
+    assert any("bench_allocation" in str(n.message)
+               and "the calculation's (`allocation`)" in str(n.message)
+               for n in notes), [str(n.message) for n in notes]
+    with persist.acting("prep"), pytest.raises(Exception) as e:
+        request_with(h2, bench_allocation={"time": "1h", key: value})
+    said = str(e.value)
+    assert "bench_allocation" in said and key in said \
+        and "the calculation's (`allocation`)" in said, said

@@ -66,8 +66,8 @@ from .runfiles import JOB_REQUEST_FILE as FILENAME  # noqa: E402
 from .runfiles import TASK_FILE  # noqa: E402
 
 
-TOP_KEYS = ("schema", WRITTEN_BY, "allocation", "execution", "stages",
-            "bench", "notify")
+TOP_KEYS = ("schema", WRITTEN_BY, "allocation", "bench_allocation",
+            "execution", "stages", "bench", "notify")
 STAGE_KEYS = ("group", "execution")
 #: The SCHEDULER asks of an `allocation` block (`job-request.md` § 3.1): the
 #: three SLURM spells as text, and the one it switches -- whether a GPU ask
@@ -121,11 +121,11 @@ LANE_ASK_ROWS = (
     {"name": "time", "label": "time limit for this run",
      "help": ("D-HH:MM:SS \u2014 what the scheduler is asked for; in a "
               "group of stages each row is one stage's own, and the job "
-              "asks for their sum (the bench keeps the calculation's short "
-              "one)"),
+              "asks for their sum (the benchmark states its own on What to "
+              "measure)"),
      "placeholder": "2-00:00:00"},
     {"name": "domain", "label": "queue for this run",
-     "help": "the bench can stay on a short-turnaround queue",
+     "help": "the benchmark states its own on What to measure",
      "placeholder": "public"},
 )
 assert tuple(r["name"] for r in LANE_ASK_ROWS) == LANE_ASKS
@@ -222,6 +222,10 @@ class JobRequest:
     written here."""
     stages: Mapping[str, StageRequest]
     allocation: Allocation = field(default_factory=Allocation)
+    #: THE BENCHMARK'S OWN QUEUE AND TIME LIMIT (§ 3.4a) -- the two lane
+    #: asks, each left blank the allocation's; memory and the GPU binding
+    #: are the allocation's alone.
+    bench_allocation: Allocation = field(default_factory=Allocation)
     #: THE CALCULATION'S RUN CARD (§ 3.2) -- one value per parameter, never
     #: a list; every rung runs at it unless its own card says otherwise.
     execution: Mapping[str, Any] = field(default_factory=dict)
@@ -281,6 +285,15 @@ class JobRequest:
 
     # ----- the run card (§ 3.2) ---------------------------------------- #
 
+    def bench_lane(self) -> Dict[str, str]:
+        """THE BENCHMARK'S OWN LANE ASKS (§ 3.4a): its queue and time limit
+        as stated, each left blank absent -- what lies over the
+        allocation's for a benchmark's trial
+        (`prep_inputs.fold_allocation`), in `Resources`' own names."""
+        b = self.bench_allocation
+        return {k: v for k, v in (("domain", b.domain), ("time", b.time))
+                if v}
+
     def run_condition(self, stage: Optional[str] = None) -> Dict[str, Any]:
         """What a rung's run uses -- the calculation's card with the rung's
         own over it, FIELD BY FIELD (§ 3.2): a stage naming only `mpi_np`
@@ -329,6 +342,11 @@ class JobRequest:
             # A SWITCH IS WRITTEN WHEN IT IS SAID, false included.
             if a.gpu_binding is not None:
                 out["allocation"]["gpu_binding"] = a.gpu_binding
+        if self.bench_allocation:
+            b = self.bench_allocation
+            out["bench_allocation"] = {k: v for k, v in (("domain", b.domain),
+                                                         ("time", b.time))
+                                       if v}
         if self.execution:
             out["execution"] = dict(self.execution)
         out["stages"] = {
@@ -387,6 +405,7 @@ def from_dict(obj: Mapping[str, Any], description: "Task", *,
     return JobRequest(
         stages=_stages_from_obj(obj, description),
         allocation=_allocation_from_obj(obj),
+        bench_allocation=_bench_allocation_from_obj(obj),
         execution=_execution_from_obj(obj),
         bench=bench_from_obj(obj),
         notify=_notify_from_obj(obj, engine=engine, calculation=calc),
@@ -512,6 +531,36 @@ def _allocation_from_obj(obj: Mapping[str, Any]) -> Allocation:
                       gpu_binding=raw.get("gpu_binding"))
 
 
+def _bench_allocation_from_obj(obj: Mapping[str, Any]) -> Allocation:
+    """``bench_allocation`` -> :class:`Allocation` holding the benchmark's
+    own queue and time limit (§ 3.4a); absent is an empty one.  Its keys are
+    the run card's two lane asks (:data:`LANE_ASKS`), each read as a card's
+    are (:func:`read_lane_ask`); any other is refused, naming the block it
+    belongs in -- memory and the GPU binding do not differ between
+    measuring and running."""
+    raw = obj.get("bench_allocation")
+    if raw is None:
+        return Allocation()
+    if not isinstance(raw, Mapping) or not raw:
+        _refuse("'bench_allocation' is present but not a non-empty object. "
+                "Omit the key entirely when the benchmark states no queue or "
+                "time limit of its own -- absent and empty would be two "
+                "spellings of one state")
+    _refuse_unknown_keys(raw, LANE_ASKS, where="bench_allocation",
+                note=". The benchmark states its own queue and time limit "
+                     "alone; its memory and GPU binding are the "
+                     "calculation's (`allocation`)")
+    said = {}
+    for key in LANE_ASKS:
+        if key in raw:
+            try:
+                said[key] = read_lane_ask(key, raw[key],
+                                          lane="the benchmark's")
+            except ValueError as exc:
+                _refuse(f"bench_allocation: {exc}")
+    return Allocation(domain=said.get("domain", ""), time=said.get("time", ""))
+
+
 def _notify_from_obj(obj: Mapping[str, Any], *, engine: str,
                      calculation: str) -> Optional[Notify]:
     """``notify`` -> :class:`Notify`, or ``None`` with no block (§ 3.5).
@@ -627,16 +676,17 @@ def _execution_from_obj(obj: Mapping[str, Any], *,
     return out
 
 
-def read_lane_ask(key: str, val: Any) -> str:
-    """A run card's own scheduler ask, read as the allocation's are
-    (§ 3.2a): ``time`` a wall in the record's spelling (``"4h"`` ->
+def read_lane_ask(key: str, val: Any, *, lane: str = "this run's") -> str:
+    """A lane's own scheduler ask -- a run card's (§ 3.2a) or the
+    benchmark's (§ 3.4a, ``lane`` its words) -- read as the allocation's
+    are: ``time`` a time limit in the record's spelling (``"4h"`` ->
     ``"0-04:00:00"``), ``domain`` a queue's name -- or ``ValueError``
     saying what it is.  The one reader of the two rows, a file's and a
     page's (`/api/task-setup/value`)."""
     from .template import shown
     if not isinstance(val, str) or not val.strip():
         raise ValueError(
-            ("'time' is this run's time limit, written as text -- \"4h\", "
+            (f"'time' is {lane} time limit, written as text -- \"4h\", "
              "\"7-00:00:00\"; left out, the allocation's is used"
              if key == "time" else
              "'domain' is a queue's name, written as text; left out, the "

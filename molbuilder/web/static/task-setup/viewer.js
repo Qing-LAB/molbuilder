@@ -774,11 +774,11 @@ async function refreshFit() {
      * longer exist. */
     const answer = await ask("/api/task-setup/bench-grid", {
         method: "POST",
-        // ...AND THE QUEUE PICKED, the model's too: the cells are fit
-        // on the queue the page shows chosen.
+        // ...AND THE BENCHMARK'S QUEUE, the model's too: the cells are fit
+        // on the queue it is sent to -- its own, else the queue card's
+        // (`job-request.md` § 3.4a).
         body: { dest: _dir, target: _machine || "", bench: bench,
-                domain: ((_request && _request.allocation)
-                         || {}).domain || "" },
+                domain: benchAsk("domain") },
     });
     if (seq !== _fitSeq) return;
 
@@ -869,11 +869,11 @@ function extraRunRows(stage) {
 }
 
 
-/* THE RUN'S OWN SCHEDULER ASKS (`stages.md` § 6.8e).  A bench and a run want
- * different wall clocks -- a trial's steps are cut so it wants minutes, the
- * run wants days -- and `allocation` is folded by the shared prep path, so
- * one number cannot serve both.  These two are offered on THIS card only:
- * the bench keeps `allocation`'s.
+/* THE RUN'S OWN SCHEDULER ASKS (`job-request.md` § 3.2a).  A bench and a run want
+ * different time limits -- a trial's steps are cut so it wants minutes, the
+ * run wants days -- so one number cannot serve both: a stage's run states
+ * its own on this card, the benchmark its own on What to measure
+ * (`bench_allocation`, `job-request.md` § 3.4a).
  *
  * `mem` is deliberately not here.  A trial and a run hold about the same
  * amount, so a second home for it would be a second place to look. */
@@ -1276,10 +1276,13 @@ function renderMachine(task) {
         if (noActs) noActs.hidden = true;
         const fit = $("ts-machine-fit");
         if (fit) fit.hidden = true;
+        const asks = $("ts-bench-asks");
+        if (asks) asks.hidden = true;
         card.hidden = false;
         return;
     }
     if (invite) invite.hidden = false;
+    renderBenchAsks();
 
     // THE PLAN TO MEASURE IS THE JOB REQUEST'S (`job-request.md` § 3.4).
     const bench = (_request && _request.bench) || {};
@@ -4407,8 +4410,10 @@ function setMachine(name) {
     const needs = $("ts-target-needs");
     if (needs) needs.hidden = !!name;
     // THE QUEUE IS THE JOB REQUEST'S: a machine changes what the queue
-    // card offers, never what the request names (§ 6.2b).
+    // card offers, never what the request names (§ 6.2b) -- and what the
+    // benchmark's queue offers, with or without queues of its own.
     renderQueues();
+    renderBenchAsks();
     /* THE GRID'S FIT IS THE MACHINE'S TOO (`task-setup.md` § 2.1: it
      * changes when either the folder or the machine moves). */
     if (_fs.fitBench) scheduleFitRefresh(_fs.fitBench);
@@ -4779,7 +4784,66 @@ function applyBlockToDoc(key, read, what) {
 }
 
 function applyAsksToDoc() {
-    applyBlockToDoc("allocation", askValues, "where it runs and what it may use");
+    // ...AND THE BENCHMARK'S BLANKS, which show the queue card's values.
+    return applyBlockToDoc("allocation", askValues,
+                           "where it runs and what it may use")
+        .then(() => renderBenchAsks());
+}
+
+/* WHERE THE BENCHMARK RUNS (`task-setup.md` § 6.2c; `job-request.md`
+ * § 3.4a): its own queue and time limit, the job request's
+ * `bench_allocation` -- each left blank the queue card's, which the blank
+ * shows.  ``key`` the ask the benchmark is sent with: its own, else the
+ * queue card's. */
+function benchAsk(key) {
+    const own = (_request && _request.bench_allocation) || {};
+    const calc = (_request && _request.allocation) || {};
+    return own[key] || calc[key] || "";
+}
+
+/** The two rows as `bench_allocation` carries them -- the whole block,
+ *  since `applyBlockToDoc` writes it whole; the time limit as typed, the
+ *  save door writing the record's spelling or refusing by name. */
+function benchAskValues() {
+    const out = {};
+    const q = ($("ts-bench-domain") || {}).value || "";
+    const t = ($("ts-bench-time") || {}).value || "";
+    if (q) out.domain = q;
+    if (t.trim()) out.time = t.trim();
+    return out;
+}
+
+function applyBenchAsksToDoc() {
+    // ...AND THE LIVE FIT, on the benchmark's queue now (§ 6.2a).
+    return applyBlockToDoc("bench_allocation", benchAskValues,
+                           "where the benchmark runs")
+        .then(() => { if (_fs.fitBench) scheduleFitRefresh(_fs.fitBench); });
+}
+
+/** Paint the two rows from the job request: the target's queues, a stated
+ *  one the machine does not list shown as stated, and each blank naming
+ *  the queue card's value. */
+function renderBenchAsks() {
+    const box = $("ts-bench-asks");
+    const sel = $("ts-bench-domain");
+    const time = $("ts-bench-time");
+    if (!box || !sel || !time) return;
+    // NO MEASURE STEP, NO ROWS: where `prep bench` refuses one, the card
+    // says why in their place (`task-setup.md` § 11).
+    box.hidden = !_request || !!_fs.benchRefusal;
+    if (box.hidden) return;
+    const own = (_request && _request.bench_allocation) || {};
+    const calc = (_request && _request.allocation) || {};
+    const names = _queuesOf(_machine).map((q) => q.name);
+    if (own.domain && names.indexOf(own.domain) === -1) names.push(own.domain);
+    sel.replaceChildren(
+        el("option", { value: "" }, calc.domain
+            ? calc.domain + " (the queue card)" : "the queue card's"),
+        ...names.map((n) => el("option", { value: n }, n)));
+    sel.value = own.domain || "";
+    if (document.activeElement !== time) time.value = own.time || "";
+    time.placeholder = calc.time ? calc.time + " (the queue card)"
+                                 : "e.g. 1h, 30m, 0-01:00:00";
 }
 
 /** Fill the card FROM the open job request, so reopening a folder shows
@@ -5115,6 +5179,17 @@ async function proposeHandover(proposed) {
 /* The two asks show the queue's ceilings beside them as they are typed;
  * what is typed is written as typed, and the save door reads it. */
 function watchAskControls() {
+    // WHERE THE BENCHMARK RUNS: written when a row is left changed.
+    for (const id of ["ts-bench-domain", "ts-bench-time"]) {
+        const box = $(id);
+        if (!box || box.dataset.mbWatched) continue;
+        box.dataset.mbWatched = "1";
+        box.addEventListener("input", () => refreshSave());
+        box.addEventListener("change", () => {
+            applyBenchAsksToDoc();
+            refreshSave();
+        });
+    }
     for (const id of ["ts-ask-time", "ts-ask-mem"]) {
         const el = $(id);
         if (!el || el.dataset.mbWatched) continue;

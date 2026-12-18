@@ -495,7 +495,7 @@ def resolve(template_text: str, task, *,
     card states is the catalogue's default, not chosen, laid here
     (`template.default_of`; `execution/job-request.md` § 4).
     ``launch_from`` says where each field of ``allocation`` was stated,
-    ``{Resources field: "flag" | "run card" | "allocation"}``
+    ``{Resources field: "flag" | "run card" | "bench card" | "allocation"}``
     (`jobset/prep_inputs.fold_allocation`), so the launch shape is said by
     its source; a field it does not name is the allocation's.  ``pins`` are
     a benchmark trial's alone: its one-point declarations and its

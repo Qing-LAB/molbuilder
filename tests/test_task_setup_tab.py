@@ -1394,3 +1394,29 @@ def test_a_hand_over_its_readers_refuse_is_refused_as_it_opens(
     assert refused.startswith(f"{whose}:") and "renamed" in refused, \
         refused
     assert said["proposed"] is None, said["proposed"]
+
+
+def test_the_plan_cards_benchmark_line_is_the_benchmarks_own_queue(
+        web_client, isolated_projects_root):
+    """`web/task-setup.md` § 7.1, `job-request.md` § 3.4a: the plan card's
+    benchmark line shows the ask `prep bench` would send -- the benchmark's
+    own queue and time limit over the queue card's, the memory the queue
+    card's -- read from the records as the page holds them.
+
+    THE SILENT FAILURE (the 2.112.0 review): the line showed the queue
+    card's queue and time limit while `prep bench` sent the benchmark's
+    own."""
+    d = fresh_calc_dir(isolated_projects_root, species=["H"])
+    _out, _over, _t = handed_over(web_client, d, dict(
+        _envelope(), engine="siesta", calculation="optimization",
+        name="probe", params={"system_label": "probe"}))
+    task, request = as_the_page_saves(web_client, d)
+    request["allocation"] = {"domain": "public", "time": "7-00:00:00",
+                             "mem": "8G"}
+    request["bench_allocation"] = {"domain": "htc", "time": "0-01:00:00"}
+    request["bench"] = {"mpi_np": [1, 2], "omp_threads": [1]}
+    body = web_client.post("/api/task-setup/prep-plan", json={
+        "text": _json.dumps(task), "request_text": _json.dumps(request),
+        "dest": str(d)}).get_json()
+    assert body["bench"]["allocation"] == {
+        "domain": "htc", "time": "0-01:00:00", "mem": "8G"}, body.get("bench")

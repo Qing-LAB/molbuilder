@@ -270,8 +270,8 @@ Preview is prep's, the fit of the whole request
 *allows* is a measurement, read from `environment.json`
 ([`configuration.md`](?doc=configuration.md) § 5, M-1). Which queue a job *uses*
 is the job's own statement — `allocation.domain`, the run card's `domain`,
-`prep --domain` ([`job-request.md`](?doc=execution/job-request.md) § 3.1,
-§ 3.2a) — and never a default from any file. Which queue to spend a day of wall time
+the benchmark's `bench_allocation.domain`, `prep --domain`
+([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a, § 3.4a) — and never a default from any file. Which queue to spend a day of wall time
 in is a judgement about priority, contention and what else is running — none of
 it on the record, all of it the person's.
 
@@ -287,7 +287,7 @@ it on the record, all of it the person's.
   field stays empty until it is stated — a value the page proposed would become
   "stated" at the next Save, a number nobody chose.
 - **A benchmark measures on one queue** — the one its prep names (`prep
-  --domain`, else `allocation.domain`); measuring another queue is another
+  --domain`, else `bench_allocation.domain`, else `allocation.domain`); measuring another queue is another
   benchmark *(the user, 2026-10-17)*.
 
 **R9 — Placed once, at prep** *(the user, 2026-10-17: "whether it's direct
@@ -509,7 +509,7 @@ queues. `place` answers `None` for a machine with no queues and no queue named.
 
 - **Where the queue comes from** — `prep --domain`, else the run card's
   `domain`, else `allocation.domain`; a benchmark's: `prep --domain`, else
-  `allocation.domain`.
+  `bench_allocation.domain`, else `allocation.domain`.
 - **The whole request of each job is placed** — one request per job, asked of
   the queue by every caller (`placement.request_of`: a SIESTA run's ranks, a
   PySCF run's one process, the cores each runs on, its GPUs, memory and time limit):
@@ -524,7 +524,8 @@ queues. `place` answers `None` for a machine with no queues and no queue named.
 
 - **What is recorded** — on the job in `job-set.json`, its `placement`: the
   queue it was placed on, bound on the record (name, partition, qos), and where
-  each value came from — the flag, the run card or the allocation
+  each value came from — the flag, the run card, the benchmark's own or the
+  allocation
   ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
 - **The fit is printed and recorded nowhere** — it decides nothing. Both doors
   (the terminal and Task setup's Prep) print the placement, then the fit of the

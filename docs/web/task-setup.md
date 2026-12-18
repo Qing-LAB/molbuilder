@@ -721,6 +721,8 @@ each other.
 > **This is about CATALOGUE ITEMS, and the tab also holds something else**
 > *(2026-08-24)*. The queue card ("Where it runs, and what it may use") sets
 > `job-request.json`'s `allocation` — `domain` / `time` / `mem`, and the GPU binding —
+> the production run's, and every blank's: the benchmark's own queue and time
+> limit are the *What to measure* card's (§ 6.2c) —
 > choosing a queue names it and fills neither the time limit nor the memory: each
 > queue is shown with the range of its machines — cores, memory, devices —
 > and under each field that queue's range for it, never marking what is typed
@@ -795,8 +797,8 @@ parameters are set… this does not need to be a message with a window")*.
 
 The heading counts them — *"6 combinations"* — and
 each cell shows its label (the same token its trial directory will
-carry), its shape, and its fit on the benchmark's queue — the one picked
-on the page, as the description will name it
+carry), its shape, and its fit on the benchmark's queue — the one this
+card names (§ 6.2c), else the queue card's, as the job request will name it
 ([`generator.md`](?doc=execution/generator.md) § 4.3a) — or, while none is
 picked, on each queue of the target's record, so the person sees every
 queue's while choosing one. **The target's queues, not "this machine":**
@@ -844,7 +846,7 @@ other:
 
 | card | writes | shape |
 |---|---|---|
-| **What to measure** | `job-request.json`'s `bench` | several values per row — one trial per combination, in `<stage>/bench/` |
+| **What to measure** | `job-request.json`'s `bench`, and `bench_allocation` (§ 6.2c) | several values per row — one trial per combination, in `<stage>/bench/`; and the benchmark's own queue and time limit, one each |
 | **What the run will use** | `job-request.json`'s `execution` (`job-request.md` § 3.2) | **one value each** — the run, in `<stage>/run-N/` |
 
 **The run card offers the bench's parameters and does not read them.**
@@ -875,8 +877,9 @@ them by the sweepable door (`lane_asks`, their words from `job_request.LANE_ASK_
 the page keeps no table, 2026-10-18) and not from the catalogue — no engine has
 an opinion about a time limit
 or a queue, and a benchmark that swept its own time limit would be measuring the
-queue (`job-request.md` § 3.2a). They are what makes *"the bench keeps the
-calculation's short time limit, this run asks for two days"* sayable in one file.
+queue (`job-request.md` § 3.2a). With the benchmark's own (§ 6.2c) they are
+what makes *"the benchmark asks an hour on `htc`, this run two days on
+`public`"* sayable in one file.
 **`mem` is not among them**, and its absence is a decision, not a gap.
 
 **A group's card is one card, and every card is drawn the same way** *(user,
@@ -992,6 +995,29 @@ stage** view, beside the task's Prep (§ 11) — the calculation's card, which a
 benchmark's trials take too ([`job-request.md`](?doc=execution/job-request.md) § 3.4) — and § 7.1's per-stage
 list shows the **effective** values for each stage either way.
 
+### 6.2c Where the benchmark runs — its own queue and time limit
+
+*(The person, 2026-12-18: "bench is intended to be shorter and run on a queue that
+is typically aimed at this purpose so the waiting is short but it is different
+from the main queue for actual calculation.")* Under its rows, *What to measure*
+holds two more: **Queue for the benchmark** — the target's queues, as the queue
+card lists them — and **Time limit for the benchmark**, typed as the queue card's
+is (`4h`, `90m`, `0-01:00:00`). Each writes `bench_allocation`
+([`job-request.md`](?doc=execution/job-request.md) § 3.4a); **left blank, it is
+the queue card's**, which the blank shows — *public (the queue card)*. So a
+person who states nothing here measures where the run runs, as before; one who
+names `htc` and an hour measures there, the queue card staying the run's.
+
+| row | blank shows | writes |
+|---|---|---|
+| Queue for the benchmark | the queue card's queue, *(the queue card)* | `bench_allocation.domain` |
+| Time limit for the benchmark | the queue card's time limit, *(the queue card)* | `bench_allocation.time` |
+
+The live fit (§ 6.2a) is on this queue, redrawn when it is picked; a
+benchmark's Preview shows the `-p`, `-q` and `-t` its header sends. Memory and the GPU binding are the
+queue card's alone — they do not differ between measuring and running
+(`job-request.md` § 3.2a).
+
 ### 6.3 Only speed knobs may be measured
 
 A key must name a field the catalogue puts in the **`execution`** category —
@@ -1070,6 +1096,7 @@ from what it says — what is computed, or how it runs:
 | a **measure**-card setting | `job-request.json`'s `bench` | the points to try. A one-point NON-machine entry is the trials' value, laid over theirs alone *(user rule, 2026-08-20)*; a machine axis is only ever a point to measure |
 | a **run**-card setting | `job-request.json`'s `execution` | **one value each** — what the run uses (`job-request.md` § 3.2). Independent of `bench`: a run needs no benchmark, and declaring a grid states nothing about the run. **Three destinations, chosen by the catalogue and never by a second key:** a machine item becomes the launch shape; `time` and `domain` are this run's own scheduler ask (`job-request.md` § 3.2a, and the row below); every other catalogue item is a run setting over the item's default |
 | the notify card | `job-request.json`'s `notify` | the reporting policy — when, to which channels **by name**, with which fields ([`job-request.md`](?doc=execution/job-request.md) § 3.5; the card is § 9b). Never an address or a key: those stay on the machine that runs the job ([`run-reports.md`](?doc=execution/run-reports.md) § 1) |
+| the benchmark's own queue and time limit | `job-request.json`'s `bench_allocation` | **where the benchmark runs** (`job-request.md` § 3.4a) — two fields, each optional; blank is the queue card's (§ 6.2c) |
 | a queue, a time limit, a memory ask, the GPU binding | `job-request.json`'s `allocation` | **what this calculation asks the scheduler for** (`job-request.md` § 3.1) — four fields, each optional here; a queue, time limit or memory stated nowhere else is refused at prep on a target with a scheduler ([`architecture.md`](?doc=execution/architecture.md) § 5.2). The GPU binding is a tick-box, ticked by default: every GPU ask then carries `--gres-flags=enforce-binding`, and unticking writes `"gpu_binding": false` ([`gpu.md`](?doc=execution/gpu.md) G9). The card writes the block whole, which is why the switch is on it. Not the launch shape: that is a machine-card row, one row above. **And not the last word on two of them:** a run may state its OWN `time` and `domain` on the run card, because a benchmark and a run want different time limits and different queues (`job-request.md` § 3.2a). `mem` has no such second home, deliberately — a trial and a run hold about the same memory |
 
 ```jsonc
@@ -1112,7 +1139,8 @@ directory its trials land in.
 
 Each setting is named by its label and each value said in its words, as the
 cards above name them (§ 5); the queue, the time limit and the memory are the
-allocation's own values.
+allocation's own values — a benchmark's line, its own queue and time limit
+over them (§ 6.2c).
 
 **Each stage's memory need stands under its ask** — the memory door's line
 for the stage: at most so much at the ranks its card states now, and the run
@@ -1797,11 +1825,13 @@ the grid. What § 7.1's list shows is what `prep` reports it would write.
 
 **Bench and run may ask for different queues and different time limits**, and the
 file holds one of each because **measuring and running are two preps**
-(`generator.md` § 4.1). The calculation's ask is `allocation`, and it is the
-benchmark's; a run that wants another time limit or queue states its own on its run
-card, `time` and `domain` ([`job-request.md`](?doc=execution/job-request.md) § 3.2a); a flag at either prep
-(`--time`) applies to that prep and no other. A thirty-second measurement queued behind a
-two-day reservation is the cost of forgetting that, not a missing field.
+(`generator.md` § 4.1). The calculation's ask is `allocation`, the queue card's —
+the run's; the benchmark states its own on *What to measure*, `bench_allocation`
+(§ 6.2c; [`job-request.md`](?doc=execution/job-request.md) § 3.4a); a stage whose
+run wants another time limit or queue states its own on its run card, `time` and
+`domain` (§ 3.2a there); a flag at either prep (`--time`) applies to that prep and
+no other. Left blank, the benchmark asks the run's queue and time limit — a
+thirty-second measurement queued behind a two-day reservation.
 
 **It works the same on a workstation and against a cluster.** The fit is
 the target's, *which* machine is § 6's question, answered once above,

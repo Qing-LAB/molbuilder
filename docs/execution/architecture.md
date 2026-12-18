@@ -1098,13 +1098,13 @@ Task setup card, the `job-request.json` key that card writes, and the prep flag.
 | **GPU count**, for a run that uses the GPU | `gpu_count` | **`execution`** → `--gpus` | **refused at prep**: a GPU run with no count, or a count for a run that uses no GPU ([`gpu.md`](?doc=execution/gpu.md) G5) |
 | **memory cap** | `max_memory_mb` | **`execution`** → `--max-memory-mb` | no cap — the run script writes no limit |
 | **scheduler ask** | `mem` | **`allocation`** → `--mem` | **refused at prep** where prep writes a `.sbatch` |
-| **scheduler ask, per lane** | `time` · `domain` | **`allocation`** → the run's **`execution`** → a prep flag (`--time`, `--domain`); `time` alone, for a submitted job, a `launch` flag | **refused at prep** where prep writes a `.sbatch` |
+| **scheduler ask, per lane** | `time` · `domain` | **`allocation`** → the run's **`execution`**, or the benchmark's **`bench_allocation`** → a prep flag (`--time`, `--domain`); `time` alone, for a submitted job, a `launch` flag | **refused at prep** where prep writes a `.sbatch` |
 | **GPU binding** | `gpu_binding` | molbuilder's (bound) → **`allocation`** (`false` turns it off) | bound: every GPU ask carries `--gres-flags=enforce-binding` ([`gpu.md`](?doc=execution/gpu.md) G9) |
 
 - **A flag is what the person says now, field by field.** `--np 8` changes the
   rank count and leaves a memory ask nobody mentioned standing
-  (`prep_inputs.fold_allocation`: a flag, then the run card, then the
-  allocation).
+  (`prep_inputs.fold_allocation`: a flag, then the run card — or, for a
+  benchmark, its own `bench_allocation` — then the allocation).
 - **A calculation-wide value reaches only the stages that read it** — a
   transport ladder's transmission takes no `use_gpu`; a stage's own card naming
   an item it does not read is refused
@@ -1116,14 +1116,16 @@ Task setup card, the `job-request.json` key that card writes, and the prep flag.
 - **An engine that runs one process takes no rank count**: a PySCF run states
   its threads, and `--np` for it is refused.
 - **Two scheduler asks take the per-lane source, and only these two.**
-  `allocation` is shared by `prep bench` and `prep task`, and the two lanes
-  want opposite time limits and queues — a trial's steps are cut, a run's are not.
-  `execution` carries the run's own. **`mem` does not join them** — why is
+  `allocation` is the calculation's, and the two lanes want opposite time limits
+  and queues — a trial's steps are cut, a run's are not: `bench_allocation`
+  carries the benchmark's own, `execution` a run's own. **`mem` does not join them** — why is
   [`job-request.md`](?doc=execution/job-request.md) § 3.2a.
 - **A benchmark's trial** takes, for each setting, its one-point `bench`
   declarations, over its grid point, over the calculation's run card, over the
-  catalogue's default — never a stage's own card. Its queue, time limit and memory are
-  the prep flags, else the calculation's `allocation` — never a run card's
+  catalogue's default — never a stage's own card. Its queue and time limit are
+  the prep flags, else its own (`bench_allocation`, the *What to measure* card),
+  else the calculation's `allocation`; its memory the flags, else the
+  `allocation` — never a run card's
   ([`generator.md`](?doc=execution/generator.md) § 4.3a).
 - **"Where prep writes a `.sbatch`"** means a target whose scheduler has a
   queue, and no `--no-sbatch`; where no header is written, no queue, time limit or

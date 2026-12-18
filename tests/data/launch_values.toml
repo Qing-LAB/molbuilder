@@ -342,10 +342,10 @@ allocation = { domain = "debug" }
 said = ["1h is over debug's time limit (00:15:00)"]
 header = ["#SBATCH -q debug", "#SBATCH -t 0-01:00:00"]
 
-# A benchmark keeps the calculation's ask -- `allocation` is the
-# calculation's and the benchmark's, `execution` this run's (`stages.md`
-# § 6.8e): a run card's two-day wall on every trial would queue each
-# ten-minute measurement behind everything.
+# A benchmark states no queue or time limit of its own: it keeps the
+# calculation's ask, never a run card's (`job-request.md` § 3.2a, § 3.4a) --
+# a run card's two-day wall on every trial would queue each ten-minute
+# measurement behind everything.
 [[case]]
 name = "a benchmark keeps the calculation's wall and queue, never a run card's"
 bench = { mpi_np = [1], omp_threads = [1] }
@@ -355,6 +355,37 @@ bench_header_lacks = ["#SBATCH -q debug"]
 said = ["placed on cpu (", "bench-group-cpu-G0N1C1  header: -J bench-group-cpu-G0N1C1  -N 1  -n 1  -c 1  -t 0-01:00:00  -p cpu  -q public  --mem=8G",
         "1 core · 8 GB · 1h fits all 10 nodes of cpu"]
 launch = []
+
+# THE BENCHMARK'S OWN QUEUE AND TIME LIMIT (`job-request.md` § 3.4a; the
+# person, 2026-12-18: the benchmark "intended to be shorter and run on a
+# queue that is typically aimed at this purpose"): stated on What to measure,
+# they are its shelves', over the calculation's; the placement says where
+# each came from.
+[[case]]
+name = "a benchmark's own queue and time limit are its shelves', over the calculation's"
+bench = { mpi_np = [1], omp_threads = [1] }
+bench_allocation = { domain = "debug", time = "10m" }
+bench_header = ["#SBATCH -t 0-00:10:00", "#SBATCH -p cpu", "#SBATCH -q debug"]
+bench_header_lacks = ["#SBATCH -q public", "#SBATCH -t 0-01:00:00"]
+said = ["placed on debug (cpu/debug)", "from the benchmark's own (What to measure)",
+        "1 kept on debug"]
+launch = []
+
+# ...stated nowhere, its time limit is refused naming the What to measure card
+# beside the queue card -- the benchmark's own lane (`placement.launch_refusal`).
+[[case]]
+name = "...a benchmark's time limit stated nowhere names the What to measure card"
+allocation_unset = ["time"]
+bench = { mpi_np = [1], omp_threads = [1] }
+refused = '''"What to measure" card ("bench_allocation": {"time": ...})'''
+
+# ...and a stage's run never reads it (`job-request.md` § 3.4a): the run is
+# sent on the queue card's queue and time limit.
+[[case]]
+name = "...and a stage's run never reads the benchmark's own queue and time limit"
+bench_allocation = { domain = "debug", time = "10m" }
+header = ["#SBATCH -q public", "#SBATCH -t 0-01:00:00"]
+header_lacks = ["#SBATCH -q debug"]
 
 # JOB 62039305 (48 ranks, 1 GPU) OOM'd at 24576M on 2026-08-23 -- a number
 # nobody asked for -- because the memory a person stated never reached the

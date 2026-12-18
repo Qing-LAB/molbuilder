@@ -2188,10 +2188,15 @@ def api_task_setup_prep_plan():
         # calculation with no stages, so there is no empty case to invent a
         # location for.
         from molbuilder.paths import bench_container
+        from molbuilder.jobset.prep_inputs import BENCH_CARD
+        # THE BENCHMARK'S ASK, folded as `prep bench` folds it: its own queue
+        # and time limit over the calculation's (`job-request.md` § 3.4a).
+        asked, _src = fold_allocation(None, job_req.allocation,
+                                      job_req.bench_lane(),
+                                      chosen_said=BENCH_CARD)
         bench = {"axes": {k: list(v) for k, v in job_req.bench.items()},
-                 "allocation": {"domain": job_req.allocation.domain,
-                                "time": job_req.allocation.time,
-                                "mem": job_req.allocation.mem},
+                 "allocation": {"domain": asked.domain, "time": asked.time,
+                                "mem": asked.mem},
                  "rungs": [{"stage": r["stage"],
                             "dir": bench_container(r["dir"])}
                            for r in rows]}

@@ -987,8 +987,8 @@ def _load_bench_set(calc, stage, verb: str = "launch"):
 TIME_METAVAR = "DURATION"
 TIME_HELP = ("time limit -- `4h`, `90m`, `2-00:00:00`, or a bare "
              "number of minutes.  A run on a scheduler states one -- here, "
-             "or `allocation.time` / the run card's `time` in "
-             f"{JOB_REQUEST_FILE} -- "
+             "or `allocation.time` / the run card's `time` (a benchmark: "
+             f"`bench_allocation.time`) in {JOB_REQUEST_FILE} -- "
              "or prep refuses.  Never derived, never estimated"
              ".")
 MEM_METAVAR = "SIZE"
@@ -1058,8 +1058,8 @@ def _resolve_stage_name(js, stage: str) -> str:
                    "the target's record -- a partition and a QOS together, "
                    "with its own limits).  On a scheduler a run names one "
                    "-- here, its run card's `domain`, or `allocation.domain` "
-                   f"in {JOB_REQUEST_FILE} (a benchmark: here, or "
-                   "`allocation.domain`) "
+                   f"in {JOB_REQUEST_FILE} (a benchmark: here, its "
+                   "`bench_allocation.domain`, or `allocation.domain`) "
                    "-- or prep refuses and lists them.")
 @click.option("--target", default=None, metavar="NAME",
               help="which MACHINE this is for -- a record written by "

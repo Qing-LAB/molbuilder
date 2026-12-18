@@ -131,10 +131,14 @@ def launch_refusal(allocation, *, engine: str, header: bool, shape: bool,
         # writes it, the job-request.json key that card writes, and the flag --
         # the refusal reaches the page and the terminal alike.
         if field in ("domain", "time"):
+            # A RUN's own lane is its run card; a BENCHMARK's, the What to
+            # measure card (`job-request.md` § 3.2a, § 3.4a).
             card = (f'Task setup\'s "Where it runs" card ("allocation": '
                     f'{{"{key}": ...}} in {JOB_REQUEST_FILE})'
                     + (f' or this run\'s run card ("execution": '
-                       f'{{"{key}": ...}})' if shape else ""))
+                       f'{{"{key}": ...}})' if shape else
+                       f' or its "What to measure" card ("bench_allocation": '
+                       f'{{"{key}": ...}})'))
         elif field == "mem":
             card = ('Task setup\'s "Where it runs" card ("allocation": '
                     f'{{"mem": ...}} in {JOB_REQUEST_FILE})')

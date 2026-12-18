@@ -134,8 +134,9 @@ time limits:
 | **the benchmark** | `htc` (4 h, uninterrupted), or `htc-debug` (15 min, 2 jobs) for a quick look | trials are minutes; the queue is fast |
 | **the real run** | `public` (7 d), `general` (14 d), `highmem` (7 d) for big cells | the calculation needs the time |
 
-The run card's own `time` and `domain` make that split
-([`job-request.md`](?doc=execution/job-request.md) § 3.2a).
+The benchmark's own `time` and `domain` make that split — Task setup's *What to
+measure* rows, `bench_allocation` — the queue card staying the run's
+([`job-request.md`](?doc=execution/job-request.md) § 3.4a).
 
 ### 5.2 On Sol, comparability is decided per machine
 

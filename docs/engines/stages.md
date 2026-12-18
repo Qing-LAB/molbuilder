@@ -663,8 +663,10 @@ value is read where it is checked. Nobody maintains a mapping table by hand.
 
 **The time limit, memory and partition are deliberately absent from that table.** They
 are not fields of the shared stage schema: they are the job's **scheduler
-ask** — the job request's `allocation`, the run card's `time` and `domain`
-([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a), or
+ask** — the job request's `allocation`, the run card's `time` and `domain`, the
+benchmark's `bench_allocation`
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a,
+§ 3.4a), or
 `prep`'s flags — and a named `domain` resolves to a partition and QoS on the
 target's record. Each is stated or refused; none has a default
 ([`architecture.md` § 5.2](?doc=execution/architecture.md)).
@@ -1148,7 +1150,8 @@ beside this one, `job-request.json`
 ([`execution/job-request.md`](?doc=execution/job-request.md)): what it asks
 the scheduler for (`allocation`), each run's card (`execution`), which stages
 share a job (each stage's `group`), what a benchmark measures (`bench`) and
-when the calculation reports (`notify`). **This file says what is computed, and
+where it runs (`bench_allocation`), and when the calculation reports
+(`notify`). **This file says what is computed, and
 nothing else** — the rule both files keep is § 1 of that contract.
 
 ---

@@ -3,7 +3,7 @@
 **Role:** contract
 **Domain:** execution
 **Owns:** `job-request.json` — what a run setting is; every key (`allocation`,
-`execution`, each stage's `group`, `bench`, `notify`); the memory need shown
+`bench_allocation`, `execution`, each stage's `group`, `bench`, `notify`); the memory need shown
 beside the ask; which stages share one job and what they share; what of a
 launched stage may change; when two decks are the same calculation; who writes
 and reads the record; and a record of another version.
@@ -24,7 +24,8 @@ how fast a run goes and never its answer — lives in the job request alone (§ 
 The file's keys (§ 3): `allocation`, what the calculation asks the scheduler for
 (§ 3.1); `execution`, the one condition a run uses, calculation-wide and per
 stage (§ 3.2, § 3.2a); each stage's `group`, the job it runs in (§ 3.3); `bench`,
-a plan to measure (§ 3.4); `notify`, when it reports (§ 3.5). Beside the memory
+a plan to measure (§ 3.4), and `bench_allocation`, the benchmark's own queue and
+time limit (§ 3.4a); `notify`, when it reports (§ 3.5). Beside the memory
 ask, each stage's measured need is shown, never filled in (§ 3.1a). A speed
 setting nobody stated takes the catalogue's default (§ 4). A launched stage's
 request may change; what it computes may not (§ 5, § 6). A record of another
@@ -234,8 +235,11 @@ Four optional fields; absent means **unstated**:
 | `mem` | the **memory ask** |
 | `gpu_binding` | whether a GPU ask carries `--gres-flags=enforce-binding`; unstated, it does ([`gpu.md`](?doc=execution/gpu.md) G9) |
 
-Where each is stated besides — a run card, a prep flag — and what prep does
-when it is stated nowhere: [`architecture.md`](?doc=execution/architecture.md)
+**It is the production run's, and every blank's.** The benchmark may state its
+own queue and time limit (`bench_allocation`, § 3.4a), and a stage's run its own
+(its run card, § 3.2a); each it leaves blank is this one's. Where each is
+stated besides — a run card, the benchmark's own, a prep flag — and what prep
+does when it is stated nowhere: [`architecture.md`](?doc=execution/architecture.md)
 § 5.2.
 
 **Why it is here and not in `bench`.** The file records what a person
@@ -439,7 +443,7 @@ not say which a key belongs to.
 #### 3.2a `time` and `domain` in `execution` — the two asks a RUN owns
 
 **A benchmark and a run want different time limits, and one field cannot hold
-both.** `allocation` is read by `prep bench` and `prep task` alike:
+both.** Were `allocation` read by `prep bench` and `prep task` alike:
 
 | `allocation.time` | the benchmark | the real run |
 |---|---|---|
@@ -448,8 +452,9 @@ both.** `allocation` is read by `prep bench` and `prep task` alike:
 
 A short ask is scheduled into gaps almost at once, so a benchmark that asks for
 two days waits a day to start — and a benchmark is what you run to *save* time.
-So a run card may state its own `time` and `domain` *(user, 2026-09-02: "explicit,
-right next to prep run so easy to see and confirm")*:
+So the benchmark states its own (`bench_allocation`, § 3.4a), and a run card may
+state its own `time` and `domain` *(user, 2026-09-02: "explicit, right next to
+prep run so easy to see and confirm")*:
 
 ```json
 "allocation": { "time": "0-04:00:00", "domain": "htc", "mem": "256G" },
@@ -459,8 +464,8 @@ right next to prep run so easy to see and confirm")*:
                                       "time": "2-00:00:00", "domain": "public" } } }
 ```
 
-**`allocation` is the calculation's ask and the benchmark's; `execution` is
-this run's.** A card's `time` and `domain` lie over the allocation's, a prep
+**`allocation` is the calculation's ask; `bench_allocation` the benchmark's
+own; `execution` a stage's run's own.** A card's `time` and `domain` lie over the allocation's, a prep
 flag over both; the ladder, and what is refused when neither is stated, is
 [`architecture.md`](?doc=execution/architecture.md) § 5.2.
 
@@ -662,6 +667,42 @@ is refused too ([`task-setup.md`](?doc=web/task-setup.md) § 11.1). Extending th
 lane to another engine means giving that engine its own pin set, not relaxing
 the check.
 
+### 3.4a `bench_allocation` — the benchmark's own queue and time limit
+
+*(The person, 2026-12-18: "bench is intended to test mpi, gpu, etc to see best
+resource for the computation task and it is intended to be shorter and run on a
+queue that is typically aimed at this purpose so the waiting is short but it is
+different from the main queue for actual calculation.")*
+
+```json
+"allocation":       { "domain": "public", "time": "7-00:00:00", "mem": "128G" },
+"bench_allocation": { "domain": "htc",    "time": "0-01:00:00" }
+```
+
+On ASU Sol this measures on `htc` — four hours at most, jobs started soon — for
+an hour, and runs on `public`, up to seven days
+([`asu-sol.md`](?doc=execution/asu-sol.md) § 3).
+
+- **Two optional fields, the run card's two lane asks** (§ 3.2a): `domain`, the
+  queue the benchmark's job is sent to, and `time`, its time limit. Each left out
+  is `allocation`'s; the block left out states nothing of its own, and the
+  benchmark takes `allocation`'s queue and time limit, as a job request written
+  before 2.112.0, which holds none, does.
+- **Memory and the GPU binding stay `allocation`'s**: the memory a job holds does
+  not differ between the lanes (§ 3.2a), and a benchmark measures the layout the
+  run will use ([`gpu.md`](?doc=execution/gpu.md) G9). Another key here is said to
+  a reader and refused to an acting verb, naming `allocation`
+  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+- **Spelled as `allocation`'s are**: `time` through `quantities.canonical_time`,
+  held in SLURM's spelling; `domain` judged at prep against the target's record;
+  an empty object refused, as `allocation`'s is.
+- **The ladder**: a trial's queue and time limit are `prep bench`'s flag, else
+  this block's, else `allocation`'s
+  ([`architecture.md`](?doc=execution/architecture.md) § 5.2). A stage's run
+  never reads it.
+- **Task setup writes it** from the *What to measure* card's two rows
+  ([`web/task-setup.md`](?doc=web/task-setup.md) § 6.2c).
+
 ### 3.5 `notify` — when this calculation speaks, to whom, and with what
 
 `notify` is the calculation's reporting **policy**: when to speak, to which of
@@ -752,7 +793,7 @@ stay stated or refused ([`architecture.md`](?doc=execution/architecture.md)
 
 | source | the words |
 |---|---|
-| the job request | *the stage's run card*, *the calculation's run card*, *the run card* (the launch shape as prep's fold records it), *the job request's allocation* |
+| the job request | *the stage's run card*, *the calculation's run card*, *the run card* (the launch shape as prep's fold records it), *the benchmark's own (What to measure)* (a benchmark's queue and time limit, § 3.4a), *the job request's allocation* |
 | a flag | *a prep flag* |
 | the catalogue | *the catalogue's default · not chosen* |
 | the description | *this stage's override*, *the template · …*, *the stage's role* |
@@ -932,7 +973,8 @@ may edit either file; a reader refuses what does not read, naming the file.
   the Task setup cards read it through the same door.
 - **Task setup works on both as edited**: its prep plan reads the job request as
   the page holds it — the page sends it, read by the one reader — and its bench
-  grid the benchmark's points and the queue picked; its Preview, the prep entry,
+  grid the benchmark's points and its queue (*What to measure*'s, else the
+  queue card's); its Preview, the prep entry,
   reads both files on disk, so the page refuses it while an edit is unsaved
   ([`web/task-setup.md`](?doc=web/task-setup.md) § 7a).
 
@@ -952,12 +994,13 @@ catalogue's (`runfiles.WRITTEN`):
 | `write(folder, request)` | the record, whole |
 | `JobRequest.run_condition(stage)` | a stage's card laid over the calculation's, for the items the stage reads (§ 3.2) — the one run-card door |
 | `JobRequest.group_of(stage)` | the stage's group (§ 3.3) |
+| `JobRequest.bench_lane()` | the benchmark's own queue and time limit as stated, each left blank absent — what a benchmark's fold lays over the allocation (§ 3.4a) |
 
 **Two checks, two moments:**
 
 - **the reader** checks what the record says of itself against the description
   beside it — the schema, the stage names, the groups' order, each card's one
-  value and each benchmark row's list of points, the allocation's spellings, the
+  value and each benchmark row's list of points, the allocation's and the benchmark's own spellings, the
   reports, and a card's `time` and `domain` (§ 3.2a);
 - **the preflight** checks what needs the vocabulary or the ladder — through the
   setting door, each value on a card or a benchmark row one its item takes in

@@ -646,6 +646,60 @@ def test_the_queue_the_request_names_stays_through_a_machine_and_an_ask(
                      "mem": "16G"}, alloc
 
 
+def test_the_benchmark_states_its_own_queue_and_time_limit(
+        page, app_at, isolated_projects_root_module):
+    """`task-setup.md` § 6.2c, `job-request.md` § 3.4a: *What to measure*
+    holds the benchmark's own queue and time limit -- each blank naming the
+    queue card's -- and a person who picks a short queue and types an hour
+    there saves `bench_allocation`, the queue card's `allocation` left as
+    it was (the person, 2026-12-18: the benchmark "intended to be shorter
+    and run on a queue that is typically aimed at this purpose").
+
+    THE SILENT FAILURE (to 2.111.4): the benchmark had no queue or time
+    limit of its own on the page -- it took the queue card's, the run's."""
+    from conftest import write_machine_record
+    from molbuilder.scheduler import Domain, Topology
+    d = _a_described_probe(isolated_projects_root_module / "prep_bench_queue")
+    write_machine_record(
+        scheduler=SLURM, topology=Topology(sockets=2, cores_per_socket=32),
+        domains=[Domain(name="public", partition="public", qos="public",
+                        max_time="7-00:00:00"),
+                 Domain(name="htc", partition="htc", qos="public",
+                        max_time="0-04:00:00")])
+    task_setup_on(page, app_at, d)
+    picked_by_the_page(page)
+    page.wait_for_selector("#ts-bench-time", state="visible", timeout=20000)
+    # EACH BLANK NAMES THE QUEUE CARD'S.
+    assert page.get_attribute("#ts-bench-time", "placeholder") == (
+        "0-04:00:00 (the queue card)")
+    blank = page.evaluate(
+        "() => document.getElementById('ts-bench-domain').options[0].text")
+    assert blank == "public (the queue card)", blank
+    page.select_option("#ts-bench-domain", "htc")
+    page_free(page)
+    committed(page, "#ts-bench-time", "1h")
+    page_free(page)
+    page.click("#ts-save")
+    import time
+    end = time.monotonic() + 20.0
+    while (read_request(d).get("bench_allocation") is None
+           and time.monotonic() < end):
+        time.sleep(0.1)
+    saved = read_request(d)
+    assert saved.get("bench_allocation") == {"domain": "htc",
+                                             "time": "0-01:00:00"}, saved
+    assert saved["allocation"] == {"domain": "public", "time": "0-04:00:00",
+                                   "mem": "8G"}, saved
+    # ...AND DRAWN BACK FROM THE FILE when the folder is opened again.
+    task_setup_on(page, app_at, d)
+    picked_by_the_page(page)
+    page.wait_for_function(
+        "() => { const t = document.getElementById('ts-bench-time');"
+        " return t && !t.closest('[hidden]') && t.value === '0-01:00:00'; }",
+        timeout=20000)
+    assert page.input_value("#ts-bench-domain") == "htc"
+
+
 def test_a_value_put_back_on_a_card_is_no_edit(page, app_at,
                                                 filled_dir):
     """`task-setup.md` § 8: an edit is a change of value -- a value changed
@@ -769,8 +823,8 @@ def test_a_folder_opens_showing_what_it_already_states(
             "unstated", "\u2014 " + said), rows[name]
 
     # A LANE ASK is an ordinary chosen row -- `time` is the RUN's own, and
-    # `allocation.time` beside it is the calculation's and the bench's
-    # (`job-request.md` § 3.2a).  They are different fields and both are
+    # `allocation.time` beside it the calculation's, and the bench's where
+    # What to measure states none (`job-request.md` § 3.2a, § 3.4a).  They are different fields and both are
     # stated.
     assert rows["time"]["kind"] == "chosen", rows["time"]
     assert rows["time"]["value"] == "2-00:00:00", rows["time"]

@@ -126,7 +126,8 @@ terminal and Task setup's Prep cannot disagree about what was asked:
 
 A benchmark's launch, as the person sees it — every line read off the very
 commands about to be sent and the headers they send, each shelf's header written
-at the benchmark's prep, its time limit the job request's `allocation.time`:
+at the benchmark's prep, its time limit the benchmark's own
+(`bench_allocation.time`), else the job request's `allocation.time`:
 
 ```
 $ molbuilder jobset launch bench coarse --mode submit

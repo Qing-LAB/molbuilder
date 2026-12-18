@@ -517,13 +517,14 @@ class TestTheRunsOwnCondition:
 
     def test_the_RUN_owns_its_wall_and_queue(
             self, calc):
-        """`stages.md` § 6.8e -- the one rung `time` and `domain` gained.
+        """`job-request.md` § 3.2a -- the one rung `time` and `domain` gained.
 
-        `allocation` is folded by the shared prep path, so `prep bench` and
-        `prep task` read the SAME wall.  One number cannot serve both: four
-        hours kills a two-day run, and two days makes every ten-minute trial
-        queue behind everything -- so a benchmark, the thing you run to save
-        time, waits a day to start.
+        A benchmark and a run want different time limits and queues, and
+        one number cannot serve both: four hours kills a two-day run, and
+        two days makes every ten-minute trial queue behind everything -- so
+        a benchmark, the thing you run to save time, waits a day to start.
+        A stage's run states its own on its card (here), the benchmark its
+        own on What to measure (§ 3.4a).
 
         Three claims, because each can break alone:
           * the run takes `execution`'s wall and queue

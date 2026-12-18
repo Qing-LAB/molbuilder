@@ -166,8 +166,9 @@ rank, GPUs) and the allocation, as this prep holds them:
 - **a run's**: prep's flags, then its run card, then the job request's
   `allocation` (`prep_inputs.fold_allocation`;
   [`job-request.md`](?doc=execution/job-request.md) § 3.1–3.2);
-- **a benchmark's**: `prep bench`'s flags over the job request's `allocation` —
-  never a run card, which is the run's own.
+- **a benchmark's**: `prep bench`'s flags over its own queue and time limit
+  (`bench_allocation`, [`job-request.md`](?doc=execution/job-request.md) § 3.4a)
+  over the job request's `allocation` — never a run card, which is the run's own.
 
 **The sweep — the cells a benchmark tries — fits inside that ask.** A cell past
 this prep's own `--np`, `--cpus-per-task` or `--gpus` is left out by name: that
@@ -269,7 +270,7 @@ Two kinds of tuning nest, one inside the other:
 | act | where | what it is |
 |---|---|---|
 | **what to measure** | `job-request.json`'s `bench` — `{"mpi_np": [4, 8, 16], "omp_threads": [1, 2]}` | declared, portable; one block for the calculation |
-| **which stage, on which queue** | `jobset prep bench <stage>`, its queue `--domain` or `allocation.domain` | resolved for the target: each cell's fit from its record, the trials, the shelves' headers |
+| **which stage, on which queue** | `jobset prep bench <stage>`, its queue `--domain`, else `bench_allocation.domain`, else `allocation.domain` | resolved for the target: each cell's fit from its record, the trials, the shelves' headers |
 | **the run** | `jobset launch bench <stage>` | one job per shelf on a queue; one walk here |
 | **what was fastest** | `jobset summarize bench <stage>` → `<NN>_<stage>/bench/bench-result.json` | measured; a report a person reads |
 
@@ -333,7 +334,7 @@ trial carries `G`, `G0` for a CPU trial (`resolve.point_token`).
 ##### Fit on the one queue
 
 **A benchmark measures on one queue**, the one its prep names (`--domain`, else
-`allocation.domain`) — *"You need one domain to bench. If you need a different
+its own `bench_allocation.domain`, else `allocation.domain`) — *"You need one domain to bench. If you need a different
 domain, another bench"* (user, 2026-10-17). Each cell is fit on that queue by
 the fit `scheduler.place` asks (`scheduler.fit`), so a cell here and a run at
 prep get one reading. On a machine whose scheduler has no queue, or with
@@ -500,6 +501,10 @@ queue each asks for:
 |---|---|---|
 | **the benchmark** | a short, high-priority queue | its trials are minutes — SCF capped, steps zeroed — so they fit a short limit and start soon |
 | **the real run** | a long queue | the calculation needs the time; on ASU Sol, [`asu-sol.md`](?doc=execution/asu-sol.md) |
+
+Each states its own: the benchmark on Task setup's *What to measure* card
+(`bench_allocation`), the run on the queue card (`allocation`) or a stage's run
+card ([`job-request.md`](?doc=execution/job-request.md) § 3.2a, § 3.4a).
 
 So what `bench-result.json` carries splits by whether it crosses to the other
 queue. It holds no sizing: no time limit, no memory.

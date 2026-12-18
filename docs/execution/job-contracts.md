@@ -1539,7 +1539,7 @@ is none:
   ([`job-system.md`](?doc=execution/job-system.md) § 3);
 - `placement` — for a run prepared for a queue, the queue (`domain`,
   `partition`, `qos`) and where each value came from (`from`: `flag`, `run
-  card` or `allocation`, per field), what its header renders and launch sends
+  card`, `bench card` or `allocation`, per field), what its header renders and launch sends
   to ([`job-system.md`](?doc=execution/job-system.md) § 6.0).
 
 None of these names another job as its dependency: `continues_from` names

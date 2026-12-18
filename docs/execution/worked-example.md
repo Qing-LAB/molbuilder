@@ -461,17 +461,18 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
    prepare with `--target sol`
    ([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
 2. **What the run states.** On a queue a run also states its queue, its time limit
-   and its memory. The job request's `allocation` is shared by the benchmark
-   and the run; a run card's `domain` and `time` stand over it for the run
-   alone; memory has no run-card key — it is `allocation.mem`, or `--mem` at
-   prep ([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a). So
-   `allocation` names the benchmark's short queue, and the calculation's run
-   card the run's long one:
+   and its memory. The job request's `allocation` — Task setup's queue card — is
+   the run's; the benchmark states its own queue and time limit,
+   `bench_allocation` — *What to measure*'s two rows; memory is
+   `allocation.mem` for both, or `--mem` at prep
+   ([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.4a). So
+   `allocation` names the run's long queue, and `bench_allocation` the
+   benchmark's short one:
 
    ```json
-   "allocation": {"domain": "htc", "time": "0-01:00:00", "mem": "64G"},
-   "execution":  {"mpi_np": 16, "omp_threads": 1,
-                  "domain": "public", "time": "2-00:00:00"}
+   "allocation":       {"domain": "public", "time": "2-00:00:00", "mem": "64G"},
+   "bench_allocation": {"domain": "htc", "time": "0-01:00:00"},
+   "execution":        {"mpi_np": 16, "omp_threads": 1}
    ```
 
    On ASU Sol, `htc` holds a job up to four hours and `public` up to seven days
@@ -490,9 +491,10 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
    molbuilder jobset launch task --group 2 --mode submit   # after looking at coarse
    ```
 
-4. **The benchmark on a cluster** takes its queue and time limit from `allocation`,
-   or from `prep bench`'s own `--domain` and `--time` — never from a run card —
-   so here it goes to `htc` for an hour, one job per resource shelf
+4. **The benchmark on a cluster** takes its queue and time limit from `prep
+   bench`'s own `--domain` and `--time`, else its `bench_allocation`, else
+   `allocation` — never from a run card — so here it goes to `htc` for an hour,
+   one job per resource shelf
    ([`generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4a).
 5. **The whole ladder unattended** is one job you name group by group — the
    groups prepared together with their sequence's header, then sent at once

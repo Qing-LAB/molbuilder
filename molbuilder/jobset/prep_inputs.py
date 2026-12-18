@@ -315,11 +315,18 @@ def bench_refusal(engine: str, calculation: str):
     return None
 
 
-def fold_allocation(flags, declared, chosen=None):
+#: WHERE A BENCHMARK'S OWN QUEUE AND TIME LIMIT CAME FROM, in a fold's
+#: sources (:func:`fold_allocation`): Task setup's *What to measure* card,
+#: `bench_allocation` (`job-request.md` § 3.4a).
+BENCH_CARD = "bench card"
+
+
+def fold_allocation(flags, declared, chosen=None, *, chosen_said="run card"):
     """``(Resources, where each value came from)`` -- the caller's
     allocation over the job request's, with each field it holds named by
     its source:
-    ``flag``, ``run card`` or ``allocation`` -- what a run's placement
+    ``flag``, ``run card``, ``bench card`` or ``allocation`` -- what a
+    run's placement
     records beside the queue it was placed on (`job-system.md` § 6.0).
     ONE fold: the sources are read off the same precedence that fills the
     values, never worked out a second way.
@@ -329,7 +336,9 @@ def fold_allocation(flags, declared, chosen=None):
     whole-object precedence would make ``--np 8`` erase a memory ask
     nobody mentioned.  ``declared`` is the job request's ``allocation``
     (`job-request.md` § 3.1); ``chosen``, the run card's launch shape
-    (§ 3.2, `resolve.declared_run_shape`)."""
+    (§ 3.2, `resolve.declared_run_shape`) -- or, for a benchmark, its own
+    queue and time limit (`JobRequest.bench_lane`, § 3.4a), said as
+    ``chosen_said``."""
     out = flags or Resources()
     import dataclasses as _dc
     known = {f.name for f in _dc.fields(Resources)}
@@ -354,7 +363,7 @@ def fold_allocation(flags, declared, chosen=None):
     for name, val in sorted((chosen or {}).items()):
         if name in known and getattr(out, name, None) in (None, ""):
             patch[name] = val
-            said[name] = "run card"
+            said[name] = chosen_said
     sources.update(said)
     return (_dc.replace(out, **patch) if patch else out), sources
 
@@ -406,8 +415,9 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
     caller has read it (the prep entry reads it once and hands it over, W55
     B1), else read here.
 
-    ``flags`` are the prep's own, folded over the job request's
-    ``allocation`` by the one fold (:func:`fold_allocation`) into the ASK:
+    ``flags`` are the prep's own, folded over the benchmark's own queue and
+    time limit (``bench_allocation``) and the job request's ``allocation``
+    by the one fold (:func:`fold_allocation`) into the ASK:
     the benchmark's one queue, and what the person allows this prep -- its
     ranks, cores per rank and GPUs (`generator.md` § 4.1, the allocation
     the sweep must fit inside).  A cell past it is left out by name; every
@@ -435,9 +445,11 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
     why = bench_refusal(str(task.engine), str(task.calculation))
     if why:
         raise PrepError(why)
-    # THE ASK: the prep's flags over the job request's allocation, by the
-    # one fold every caller's ask is (`fold_allocation`).
-    ask = fold_allocation(flags, request.allocation)[0]
+    # THE ASK: the prep's flags over the benchmark's own queue and time
+    # limit over the job request's allocation, by the one fold every
+    # caller's ask is (`fold_allocation`; `job-request.md` § 3.4a).
+    ask = fold_allocation(flags, request.allocation, request.bench_lane(),
+                          chosen_said=BENCH_CARD)[0]
     # The cells are fit on the TARGET's queues, not on whatever box you happen
     # to be typing on.
     # READ, NOT SNAPSHOTTED: the bench card asks this on every edit, and
@@ -458,7 +470,8 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
         from .placement import no_queues_said
         raise PrepError(no_queues_said(base, target, who="the benchmark "))
     # A BENCHMARK MEASURES ON ONE QUEUE -- the one its prep names (`prep
-    # --domain`, else `allocation.domain`; the user, 2026-10-17: "You need
+    # --domain`, else `bench_allocation.domain`, else `allocation.domain`;
+    # the user, 2026-10-17: "You need
     # one domain to bench"): every cell is checked against it alone.  A name
     # the record does not hold is the prep's refusal, in its words
     # (`placement.launch_refusal`).

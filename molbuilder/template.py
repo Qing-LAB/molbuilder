@@ -2982,7 +2982,8 @@ HOMES = ("override", "run_card", "bench", "flag")
 #: PROVENANCE rows, the pipeline log, prep's printed lines and its
 #: placement, the page.  Keyed by the layer a value came from: `resolve`'s
 #: provenance (``template`` ... ``role``) and the launch fold's
-#: (``flag``, ``run card``, ``allocation``, `prep_inputs.fold_allocation`).
+#: (``flag``, ``run card``, ``bench card``, ``allocation``,
+#: `prep_inputs.fold_allocation`).
 #: A template value says, after *the template*, its own record
 #: (:data:`SOURCE_WORDS`).  DECLARED IN DECISION ORDER, the order a rung's
 #: rows are listed in (`pipeline_log.config_rows`): what this rung decided
@@ -2995,6 +2996,7 @@ SAID = {
     "calc_card":  "the calculation's run card",
     "flag":       "a prep flag",
     "run card":   "the run card",
+    "bench card": "the benchmark's own (What to measure)",
     "role":       "the stage's role",
     "allocation": "the job request's allocation",
     "template":   "the template",
