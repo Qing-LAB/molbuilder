@@ -27,7 +27,7 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-18)*
 
-**2.111.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.111.3** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -39,7 +39,8 @@ each SCF iteration on one time axis — and, up front, when the job started and 
 panel, and seven of the items before the proof; 2.111.2 seven more — the reading guide's one import,
 the layer's table said once, the Breit–Wigner reference, the access-control diagram, the transport
 notebook's two untested layouts, a blank name's caption, untrue chapter sentences — and the dropped
-markdown editor and the unreachable text pane removed. What remains before the finish line is below, in
+markdown editor and the unreachable text pane removed; 2.111.3 the chapters in the pages' two words,
+*stage* and *time limit*. What remains before the finish line is below, in
 order; everything after it, in its own section.
 
 ---
@@ -60,12 +61,11 @@ closes*).
 
 ---
 
-## Before the finish line's proof — wrong or misleading today on molbuilder's own road (2)
+## Before the finish line's proof — wrong or misleading today on molbuilder's own road (1)
 
 Each read again in the code on 2026-12-17; the source row in brackets.
 
-- **K2695-11** (V5) — at the proof's browser walk. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
-- **K2693-3** (V5) — its own release, next. The chapters' own prose still says *rung* and *wall* where the pages say *stage* and *time limit* (about 1059 *rung* and 456 *wall* outside the archive; some are code names or measured wall time, which stay). *Owner:* every chapter (R5 docs pass)
+- **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
 
 ---
 
