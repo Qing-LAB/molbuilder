@@ -27,14 +27,15 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-17)*
 
-**2.110.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.111.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
 (an old review's 70 chapter findings read again, 65 sentences made true), one
 spelling of a size (GB, TB, 1024-based), and the GPU SIESTA install checking
 the card before it builds, and the Results ladder breaking a long stage name inside its own
-cell again. What remains before the finish line is below, in
+cell again; 2.111.0 the Run panel's Load chart — a run's samples over its time, use, memory and
+each SCF iteration on one time axis — and, up front, when the job started and its time limit. What remains before the finish line is below, in
 order; everything after it, in its own section.
 
 ---
@@ -46,34 +47,10 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
-1. **2.111.0 — the Run panel's load history, and its start and wall up front**
-   *(the person, 2026-12-17: "in the result tab, can we add a summary of the
-   utils.csv when present to show the overall history of loads of the system
-   such that it helps to visually diagnose if parameters are set in optimial
-   way?"; "make the summary text of the result or banner to be clear about when
-   the job started, how long it can run (wall time etc)"; "i want this to be
-   well integrated into the existing UI … do not fucking handcraft code again
-   and use existing support/rules/schemes as appropriate")*. A fifth section of
-   the Run panel, **Load**, shown where the run has a `<label>_<stage>.util.csv`:
-   one chart over the run's time — CPU busy as a share of the cores the job
-   holds, memory used against the job's limit and the node's memory, each GPU's
-   compute, memory bandwidth and memory, and the time per SCF iteration on the
-   same axis; the curves from `util.csv` through its one reader
-   (`parse/instruments/util_csv.py`), what they are read against from the
-   monitor log's `[MACHINE]` and `[UTIL-BASIS]` lines, the SCF time from
-   `.scf-timing.log`; the panel's text keeps the monitor's summary, the samples
-   where the summary is missing (`instruments.utilisation`, the person's ruling
-   of 2026-09-03). Facts, no verdict; the chapter says how to read them. Built on
-   the framework only: the chart framework (the plot theme, the colour tokens,
-   the chart table, the chart's own Export), the panel's label table, the
-   shared tokens. With it, the panel's closed line says when the run started and
-   the wall it was given (and, live, the time left; done, how long it took). A
-   run of points shows the point at work's history. Design into
-   [`web/results.md`](?doc=web/results.md) § 3a for the person's yes, then code.
-2. **Before the finish line's proof** — the items of the next section.
-3. **The finish line's proof** — the full batch, and the three roads walked
+1. **Before the finish line's proof** — the items of the next section.
+2. **The finish line's proof** — the full batch, and the three roads walked
    again in the browser on real runs.
-4. **molbuilder on PyPI** — the user's (2026-12-10: *"I want to prepare this
+3. **molbuilder on PyPI** — the user's (2026-12-10: *"I want to prepare this
    project for PYPI…"*), its place in the order the person's to give; nothing of
    it is built (the four items under *The person's word*).
 
