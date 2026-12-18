@@ -1612,7 +1612,7 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10 |
 | `jobset probe` | this machine's record, measured — `--name` for a cluster you prepare for; `--set` and `--scheduler` declare what the probe cannot see | `--write`, `--name`, `--set`, `--scheduler`, `--yes` | `environment.json`, or `environments/<name>.json` | § 7; [`configuration.md`](?doc=configuration.md) § 5 |
 | `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
-| `molbuilder jobs status` · `stop <id>` | the jobs launched from this machine, each member's state; stop one | `--yes` | the ledger, for a stop | § 6.0a |
+| `molbuilder jobs status` · `log <id>` · `stop <id>` · `forget <id>` · `clean <before>` | the jobs launched from this machine, each member's state and a queue job's files; its files' last lines; stop one; remove one's address, or every one's launched before a date, on your word | `--lines`, `--out`, `--err`, `--yes` | the ledger, for a stop, a forget, a clean; the job's address removed | § 6.0a |
 | `molbuilder checkpoint save · list · restore · tag · init · config` | the folder's saved states; `config` says which files go where | `-p`, `-m` | the folder's history | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5 |
 
 #### What molbuilder prints, you can type
@@ -2614,8 +2614,9 @@ qlabsrv-312877  run here on qlabsrv, in the background, pid 312877 -- its proces
   (`runwrap.MONITOR_STOP_S`) — reads the run once and removes its file; a run
   not ended by then keeps its file for `jobs status` to ask.
 - **A run here launched on another host** is said so — *on HOST: ask there* —
-  and never removed or signalled here; a file that does not read is said, with
-  its path, and kept.
+  and never removed by `status` or signalled here: removed only on your word
+  (`forget`, `clean`, below); a file that does not read is said, with its path,
+  and kept.
 
 **`molbuilder jobs stop <id>`** — the line a launch prints beside each job it
 leaves going, a run in the background or a queue job, and the next step beside
@@ -2637,6 +2638,47 @@ file* ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
   status` says how it ended*, or the line it ran, `/usr/bin/scancel 62039301`
   on SLURM. The run then reads *failed — stopped before its end* by its own
   files.
+
+**`molbuilder jobs log <id>`** *(the person, 2026-12-18: "some times it is
+hard to explore and find the correct slurm err/log files for each job")* — a
+queue job's own output and error files, the scheduler's (`slurm.<id>.out`,
+`slurm.<id>.err`), found where its runs' launch records say the scheduler
+writes the job's error file (`scheduler.stderr`, the folder the run door reads
+for how the job ended, [`scheduler.md`](?doc=execution/scheduler.md) R16) —
+a sequence of groups' where its own launch record says, so a job that ends
+before its first group starts is named too: each file's path, then its last
+30 lines — `--lines N` more or fewer, `--out` or `--err` the one. A file not
+written yet — the job still queued — is said so. A run here writes no
+scheduler files: its output is in its run's folder, which `log` names. **`jobs
+status` names the two files** beside each queue job; a launch record that
+does not read names none, its member's line saying why.
+
+**`molbuilder jobs forget <id>`** and **`molbuilder jobs clean <before>`** —
+a job `jobs status` cannot ask about is never said ended, so its file stays
+and every command that reads the list reads it again: a queue job whose
+cluster an older molbuilder did not record, a calculation whose record of its
+machine is gone, a run here on another host. **The person says it is over**
+*(the person, 2026-12-18: "jobs clean time_stamp, with time_stamp meaning all
+finished/error record before that is cleaned up"; "your forget is fine for
+individual id too")*:
+
+- **`forget <id>`** removes one job's file — shown as `stop` shows it, and
+  asked *forget it? [y/N]*;
+- **`clean <before>`** removes the file of every job launched before
+  `<before>` — a date, `2026-11-01`, or a date and time, `2026-11-01T12:00`,
+  this machine's local time — each shown as `forget` shows it, why it is
+  taken for over in its words (ended, or not asked), then asked once.
+
+Either reads each job's members first, as `status` does — an ended job's
+look writes its runs' ending, so a run never reads *running* for ever
+([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2). `--yes`
+answers in advance, and with nobody to ask nothing is removed, the question
+written in each job's ledger; **a job molbuilder sees still going is never
+removed** — `forget`
+refuses it, naming `jobs stop`; `clean` keeps it and says so; a file that does
+not read is kept and said, its path named. What goes is the address alone:
+its runs, their launch records and the calculation's ledger keep its history,
+and the ledger records the removal (`forgotten`).
 
 The address is floor 1's (`molbuilder/joblist.py`); whether the scheduler
 lists a job, and its cancel, are `molbuilder/scheduler/queue.py`'s; the verbs

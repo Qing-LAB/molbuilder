@@ -214,9 +214,8 @@ def _job_ended(launched_in: Path, launch: Any,
     if launch.get("mode") != "submit" or not jid:
         return None
     from ...scheduler.queue import ended
-    stated = (launch.get("scheduler") or {}).get("stderr")
-    folder = (launched_in / stated).parent if stated else launched_in
-    for path, fields in _rf.find_fixed(folder, _rf.SCHEDULER_STDERR):
+    for path, fields in _rf.find_fixed(_scheduler_folder(launched_in, launch),
+                                       _rf.SCHEDULER_STDERR):
         if fields.get("jobid") != str(jid):
             continue
         words = ended(fields["scheduler"], path, str(jid))
@@ -224,6 +223,38 @@ def _job_ended(launched_in: Path, launch: Any,
             return (f"stopped by the scheduler: {words} "
                     f"({os.path.relpath(path, launched_in)})")
     return None
+
+
+def _scheduler_folder(launched_in, launch) -> Path:
+    """WHERE THE SCHEDULER WRITES A JOB'S FILES, as the launch record
+    ``launch`` of the run in ``launched_in`` says it (`scheduler.md` R16):
+    the folder of its ``scheduler.stderr`` -- the run's own folder where the
+    record names none."""
+    stated = (launch.get("scheduler") or {}).get("stderr")
+    return (Path(os.path.normpath(Path(launched_in) / stated)).parent
+            if stated else Path(launched_in))
+
+
+def scheduler_files(launched_in, launch) -> Optional[Tuple[Path, Path]]:
+    """THE JOB'S OWN OUTPUT AND ERROR FILES, the scheduler's, in the folder
+    the reading above asks for how the job ended (:func:`_scheduler_folder`),
+    each named by the job's scheduler kind for its id (`Kind.output_file`);
+    ``None`` for a run sent to no scheduler, or one whose launch recorded
+    no id or no scheduler kind (`job-system.md` § 6.0a, `jobs log`).  Named
+    whether written yet or not."""
+    if not isinstance(launch, dict) or launch.get("mode") != "submit":
+        return None
+    scheduler = launch.get("scheduler") or {}
+    jid = launch.get("job_id")
+    if not jid or not scheduler.get("kind"):
+        return None
+    from ...scheduler.kinds import kind
+    job_kind = kind(scheduler["kind"])
+    folder = _scheduler_folder(launched_in, launch)
+    return (folder / job_kind.output_file(_rf.SCHEDULER_STDOUT,
+                                          job_id=str(jid)),
+            folder / job_kind.output_file(_rf.SCHEDULER_STDERR,
+                                          job_id=str(jid)))
 
 
 def _the_jobs_own(name: str, basename: str) -> bool:

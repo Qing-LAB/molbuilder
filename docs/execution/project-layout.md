@@ -602,7 +602,7 @@ stopped by force. A run's own small records answer each question:
   to send it twice. It holds the mode, the command, the job's id, when, where it
   was sent with what time limit and memory, the scheduler it was sent to and where that
   writes the job's error file (`scheduler` — what the run door reads for how the
-  scheduler ended the job), what it continued from, the sequence whose job sent
+  scheduler ended the job, and `jobs log` for where its files are), what it continued from, the sequence whose job sent
   it, and `ended`; every key is written every time, its `null` stated (a run here
   has no `placed_on` and no `scheduler`).
 - **`ended` is the answer about how the job went, written once** by the first
@@ -1238,7 +1238,7 @@ pair's sidecar, never in a file of its own
 | `job-set.json` | the plan: one job per prepared stage, merged per stage — and a benchmark's own, in its container | prep | `jobset.model.JobSet.of` | derived |
 | `prepared-with.json` | what each prepared stage was prepared with — its settings, points and run card, merged per stage — which `status` compares with its records now | prep | `jobset.prepared_with.changes` | record |
 | `STAGE-PLAN.md` | the plan in reading order | prep, whole at each prep | none | derived |
-| `jobset-decisions.log` | one line per decision of every verb | prep and launch, each decision as it is made, and a stop of a job | none | record |
+| `jobset-decisions.log` | one line per decision of every verb | prep and launch, each decision as it is made, and a stop, a forget or a clean of a job | none | record |
 | `<species>.psml` *(SIESTA)* | a pseudopotential: the calculation's one copy in `pseudos/`, and a real copy beside every deck — SIESTA opens only its working directory | `molbuilder describe --psml-lib`, loose at the calculation root; the first prep moves them into `pseudos/` -- a transport calculation's first prep copies those of the run it cites, or of the calculation it extends -- and prep copies one beside each deck | `pseudos.psml_sources` | input |
 | `junction.xyz` *(transport)* | the composed junction | the prep that composes the junction | `transport.compose.recorded_junction` | derived |
 | `junction.molstruct.json` *(transport)* | its cell, its region labels and the citation's record | the prep that composes the junction | `transport.compose.recorded_junction` | derived |

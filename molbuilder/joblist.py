@@ -564,8 +564,9 @@ def going_of(base, run, asked: "Optional[Asked]" = None
 
 
 def forget(job: Job) -> None:
-    """A job's address removed -- once its ending was said; its runs and
-    the calculation's ledger keep its history."""
+    """A job's address removed -- once its ending was said, or on the
+    person's word that it is over (`jobs forget`, `jobs clean`); its runs
+    and the calculation's ledger keep its history."""
     (job.path or _file_of(job)).unlink(missing_ok=True)
 
 

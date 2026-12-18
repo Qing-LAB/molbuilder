@@ -293,7 +293,7 @@ def _notified_family():
     return p.Family.of(NOTIFIED_SCHEMA, written_by_key=p.WRITTEN_BY)
 
 
-def stamp() -> str:
+def stamp(moment: Optional[datetime] = None) -> str:
     """THE CLOCK every record of a run is stamped with -- UTC, to the
     second, ``Z``: the launch record's `launched_at`, the ending's
     `asked_at`, a run of points' index (each point's start and end, the
@@ -303,8 +303,10 @@ def stamp() -> str:
     one run compare -- and the job's own address (`joblist`) and a sequence
     of groups' record (`jobset.sequence`), which a run's is compared with
     (:func:`stamp_time`); a structure sidecar's `created_at` and a parse
-    log's lines are stamped by it too."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    log's lines are stamped by it too.  ``moment``, an aware time, is
+    spelled so in place of now -- a cutoff a person typed (`jobs clean`)."""
+    return (moment or datetime.now(timezone.utc)).astimezone(
+        timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def stamp_time(text) -> Optional[datetime]:

@@ -1651,7 +1651,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='prep, whole at each prep'),
     Artifact(name=LEDGER_FILE, what="one line per decision of every verb",
              when="prep", level="calculation", kind="record",
-             writer='prep and launch, each decision as it is made, and a stop of a job'),
+             writer='prep and launch, each decision as it is made, and a stop, a forget or a clean of a job'),
     Artifact(name=PSEUDO_FILE,
              what="a pseudopotential: the calculation's one copy in "
                   "`pseudos/`, and a real copy beside every deck — SIESTA "

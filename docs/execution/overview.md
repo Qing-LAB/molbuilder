@@ -72,7 +72,7 @@ The same calculation, walked from start to end with real commands and output, is
 | say how and where a calculation runs — its run cards, groups, queue, reports | [`job-request.md`](?doc=execution/job-request.md) |
 | run stages that build on each other in one job | [`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*; groups [`job-request.md`](?doc=execution/job-request.md) § 3.3 |
 | know why a run is *queued*, *running*, *finished* or *failed* | [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 |
-| see or stop the jobs launched from this machine | [`job-system.md`](?doc=execution/job-system.md) § 6.0a, `molbuilder jobs` |
+| see, read the files of, stop or forget the jobs launched from this machine | [`job-system.md`](?doc=execution/job-system.md) § 6.0a, `molbuilder jobs` |
 | understand a bias sweep's or a vibration's points: *done*, *not run*, *still to run* | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 |
 | be told when a run ends or fails | [`run-reports.md`](?doc=execution/run-reports.md) |
 | save the folder, see its history, go back | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5, § 7; when molbuilder saves by itself, § 9 |
