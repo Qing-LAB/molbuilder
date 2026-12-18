@@ -27,7 +27,7 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-18)*
 
-**2.111.3** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.112.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -40,7 +40,9 @@ panel, and seven of the items before the proof; 2.111.2 seven more — the readi
 the layer's table said once, the Breit–Wigner reference, the access-control diagram, the transport
 notebook's two untested layouts, a blank name's caption, untrue chapter sentences — and the dropped
 markdown editor and the unreachable text pane removed; 2.111.3 the chapters in the pages' two words,
-*stage* and *time limit*. What remains before the finish line is below, in
+*stage* and *time limit*; 2.111.4 the Raman record (`engines/raman.md`) and the Raman code audited for
+leftovers; 2.112.0 the benchmark's own queue and time limit on *What to measure* (`bench_allocation`), the
+queue card the production run's. What remains before the finish line is below, in
 order; everything after it, in its own section.
 
 ---
@@ -55,9 +57,9 @@ closes*).
 1. **Before the finish line's proof** — the items of the next section.
 2. **The finish line's proof** — the full batch, and the three roads walked
    again in the browser on real runs.
-3. **molbuilder on PyPI** — the user's (2026-12-10: *"I want to prepare this
-   project for PYPI…"*), its place in the order the person's to give; nothing of
-   it is built (the four items under *The person's word*).
+
+molbuilder on PyPI is a far-future plan, after the finish line *(the person,
+2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
 
 ---
 
@@ -69,7 +71,7 @@ Each read again in the code on 2026-12-17; the source row in brackets.
 
 ---
 
-## The person's word — a choice only the person can make (21)
+## The person's word — a choice only the person can make (17)
 
 - **Raman across stages, outside the page** (2026-12-18) — The merged table of a calculation with *Refine Raman* stages leaves only through a chart's Export, the table's CSV and a script's `postprocess.raman_stages(...).to_wire()`; the Export bar writes one stage's run. Choice: whether the Export bar writes the merged table as a file of its own. And no shipped example reads a calculation with a refinement stage (the vibration-frames notebook calls `raman_stages` on the one-stage CO₂). *Owner:* `engines/raman.md` § 3d; `engines/vibration.md` § 5.12; `web/spectra.md` § 3.3
 - **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1) — One jobset run of the carried CO₂ at 10 Ry, its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. Choice: whether to spend the run. *Owner:* `science/vibrational-optical-response.md` § 3.1a
@@ -78,10 +80,6 @@ Each read again in the code on 2026-12-17; the source row in brackets.
 - **a host missing Chromium's libraries** (V1) — When the notebook env's check still fails, `doctor` and `bootstrap` print only its first 8 lines. Choice: whether they should also name the recipe's "This machine has to provide" lines (libnss3, libgbm …), which today only `install`'s summary prints. *Owner:* `ops/installation.md`; `ops/env-framework.md` § 4.4
 - **Task setup § 7.2's *Restart files carried between runs*** (V1) — The heading still says "carried", a word outside the four continuation words, which say *copied* of files. Choice: the heading's words. *Owner:* `web/task-setup.md` § 7.2; `execution/job-system.md` *four words*
 - **W3a the contract-discipline plugin made public once proven** (V2) — The person's word: whether to make `Qing-LAB/claude-plugins` public now. *Owner:* (tooling, not molbuilder)
-- **P1 PyPI · a release workflow, `[project.urls]`** (V2) — Nothing done. The outline (the old plan's § 4): two roads to one program — the checkout with `bootstrap`, or `pip install molbuilder` into a conda env, then `molbuilder envs bootstrap`; trusted publishing from a tag; the host env made by the person, not the shim; no `molbuilder-source.pth`; the engine envs stay conda's; `pythonpath=["."]` and its guard kept for the checkout road. *Owner:* ops/installation.md, process/conventions.md
-- **P2 PyPI · the package carries `docs/`, `references.bib`, and `repo_root()` for a pip install** (V2) — Nothing done beyond what was already there (`envs/*.txt`, `envs/js/*.json` in package-data). With it, whether `tests/` ships (today it does not: `include = ["molbuilder*"]`, `pyproject.toml` l. 36–37). *Owner:* ops/installation.md
-- **P3 PyPI · the env commands a pip install prints** (V2) — Nothing done: hints still print `bash <checkout>/scripts/install-env.sh`. *Owner:* ops/installation.md § 2
-- **P4 PyPI · the dependency lists checked against the recipes** (V2) — Nothing done: `pyproject.toml`'s lists are still "a second home" with no guard. *Owner:* ops/env-framework.md
 - **I1-012 D-h, the polarizability table** (V3) — Raman along any light direction chosen after the run needs the whole table, six optical calls a geometry. Today one direction is fixed before the run. The decision waited on a measured cost, and the cost is now known: ~2 h a call on AuBDTAu (2026-10-28), 8.1 h at 3 Ry on 16 ranks, ~18 min at 5 eV. Choice: build the whole table now that the cost is known, or keep one direction fixed before the run. *Owner:* `science/vibrational-optical-response.md` § 3.2; `engines/vibration.md` § 5.11
 - **I1-037 skip the modes symmetry forbids (§ 1ah item 2)** (V3) — No point group or symmetry species is found; a forbidden mode runs its two optical calls. The design itself says it "saves nothing on a junction", and since 2.110.0 a cheap coarse Raman stage shows the near-zero modes on a molecule. Choice: keep it as after-the-finish-line science, or drop it. *Owner:* `engines/vibration.md` § 5.11
 - **VA3 the snapshot set's bond-check wording (design report Q4: "in 4 of 512 snapshots")** (V3) — A snapshot set's sentence names its farthest snapshot and says "the snapshots leave the harmonic picture there" even when 1 of 512 does. The share is computed only in the chapter's example. The same item as V1 26a, *the snapshot line's wording*. Choice: whether the sentence says how many snapshots pass the width (*in 4 of 512 snapshots*). *Owner:* `engines/vibration-frames.md` § 3.3; VA § 2b.6
@@ -179,6 +177,16 @@ Each new piece of science comes to the person as a design with its science first
 - **the suite's sandboxes a killed run leaves** (O-TESTS, `check.md`) — each test process makes `/tmp/molbuilder-suite-*` and removes it at exit, which a killed run skips (`tests/conftest.py` l. 84–85); 186 are in /tmp today. *Owner:* `process/testing.md` § 2b
 - **imports against the layer rules** (2.110.2's residue, `check.md`) — `runfiles` and `kind_table` (L1, `architecture.md` § 3) import `runpoints`, which is not in the L1 index, inside three functions (`runfiles.py` l. 1962, `kind_table.py` l. 542, 1207); `parse/dirs/setup.py` (floor 1) imports `script_emit` (floor 3) once, l. 136 (`execution/architecture.md` § 2). Each import moves to where its rule puts it, or the index names the module. *Owner:* `architecture.md` § 3; `execution/architecture.md` § 2
 - **K2680-7** (V6) — No test checks the catalogue's `engine_default` values against the engine itself, for example against SIESTA's own fdf log (`# default value`). `TS.dQ buffer` is still written in no test deck. *Owner:* engines/template.md § 5
+
+### Far future — molbuilder on PyPI (4)
+
+*(The person, 2026-12-10: "I want to prepare this project for PYPI…"; 2026-12-18: "leave molbuilder on PyPI as far
+future plan. it's not an priority".)* Nothing of it is built.
+
+- **P1 PyPI · a release workflow, `[project.urls]`** (V2) — Nothing done. The outline (the old plan's § 4): two roads to one program — the checkout with `bootstrap`, or `pip install molbuilder` into a conda env, then `molbuilder envs bootstrap`; trusted publishing from a tag; the host env made by the person, not the shim; no `molbuilder-source.pth`; the engine envs stay conda's; `pythonpath=["."]` and its guard kept for the checkout road. *Owner:* ops/installation.md, process/conventions.md
+- **P2 PyPI · the package carries `docs/`, `references.bib`, and `repo_root()` for a pip install** (V2) — Nothing done beyond what was already there (`envs/*.txt`, `envs/js/*.json` in package-data). With it, whether `tests/` ships (today it does not: `include = ["molbuilder*"]`, `pyproject.toml` l. 36–37). *Owner:* ops/installation.md
+- **P3 PyPI · the env commands a pip install prints** (V2) — Nothing done: hints still print `bash <checkout>/scripts/install-env.sh`. *Owner:* ops/installation.md § 2
+- **P4 PyPI · the dependency lists checked against the recipes** (V2) — Nothing done: `pyproject.toml`'s lists are still "a second home" with no guard. *Owner:* ops/env-framework.md
 
 ---
 
