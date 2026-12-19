@@ -621,9 +621,15 @@ row that runs with *Compute Raman* off
 ([`web/task-setup.md`](?doc=web/task-setup.md) § 5). **On a molecule, a stage
 takes a tier above its gap** — the person's choice: its pairs start at the
 gap, and a cutoff below it counts none; CO₂'s, 8.4 eV, lies above the coarse
-tier's 5 eV, so a CO₂ stage takes the medium tier or the tight
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
-§ 3.1a). A PySCF vibration's polarizability sweep has no
+tier's 5 eV ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+§ 3.1a). **Above the gap is not enough: the window must hold a transition
+the light's direction drives** *(the Sol run of 2026-12-18,
+`molbuilder-proof/spectrum/CO2`; [`raman.md`](?doc=engines/raman.md) R17)*.
+CO₂'s pairs from 8.4 to 10 eV are its π→π\* transitions, which only light
+along the molecule's axis drives; with the light across it (*Light along*
+(0, 0, 1), the molecule along x) the medium tier saw no absorption — ε₂ about
+3×10⁻¹⁰, an f-sum of 0 in every call — and every Raman strength was about
+zero. A CO₂ stage takes the tight tier, or light along its axis. A PySCF vibration's polarizability sweep has no
 cutoff to grade, and it has no tiers. A later stage that takes the first
 stage's modes over and runs only the Raman points at a finer tier is § 5.12's
 design, *Refine Raman*.

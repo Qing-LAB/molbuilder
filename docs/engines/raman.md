@@ -110,7 +110,9 @@ spend the hours on the few that matter, as an optimization goes from coarse to t
    junction above instead of 17 days.
 2. **Read the coarse table.** Say modes 12 and 7 stand out, and mode 3 reads near zero.
 3. **Stage 2, `refine`, finer.** On Task setup, add a stage and tick *Refine Raman*; set
-   its *Raman for* to modes 12 and 7 and its cutoff to 20 eV. It **takes stage 1's
+   its *Raman for* to the frequency range that holds modes 12 and 7 (*Modes in a frequency
+   range*, with *Raman from* and *Raman up to* — the modes picked by their numbers is
+   planned, 2.115.0) and its cutoff to 20 eV. It **takes stage 1's
    relaxation and force constants over** — the modes are not computed again — and runs
    only its own Raman calculations: 2 modes × 2 pushes + 1 at rest = 5 calculations,
    about 17 h. While it runs, a weight of 1 beside mode 12 in its `raman-order` file runs
@@ -200,6 +202,7 @@ further investigation.**
 | R13 | with a solvent model (PCM), PySCF's Raman leaves the solvent's response out; a warning names it | vibration § 4.6 | the code | a fact; its size is not measured |
 | R14 | these are **strengths, not measured intensities**: no laser (ν̃_L−ν̃)⁴ factor, no temperature factor | vibration § 5.11, part 10 | the code | a fact; a measured spectrum differs by these factors |
 | R15 | light in vacuum: the field at the molecule is the incoming light's; no enhancement or screening by the metal | VOR § 8 | assumption | on a gold junction a measured Raman spectrum is shaped by the gold's enhancement (as in surface-enhanced Raman, SERS), which this number leaves out — it is not what an experiment on a junction measures |
+| R17 | a molecule's stage takes a tier above its gap — CO₂'s, 8.4 eV, the medium tier or the tight | vibration § 5.11 (its tiers) | **refuted for CO₂ with the light across its axis** — the Sol run of 2026-12-18 (`molbuilder-proof/spectrum/CO2`, SIESTA 5.4.2, SZ, medium tier, *Light along* (0, 0, 1), the molecule along x) | above the gap is not enough: the window must hold a transition the light's direction drives. CO₂'s 8.4–10 eV pairs are π→π\* (πg→πu\*, Σu⁺: polarized along the axis); light across the axis needs a σ level (πg→σu\*, Πu), above 10 eV. Every call's ε₂ peaked near 3×10⁻¹⁰ and its f-sum was 0, so α and every dα/dQ were about zero — the pushes themselves ran, each call at its own geometry and energy. The tight tier's refinement of the same run (*Refine Raman*, 20 eV) is the next check |
 | R16 | the vibrations are harmonic, and the changes are taken where they are linear | VOR § 8 | assumption | soft modes — twists, the molecule rocking against the gold — are where this is weakest |
 
 ---

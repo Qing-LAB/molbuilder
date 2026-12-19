@@ -68,7 +68,7 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 
 ---
 
-## Before the finish line's proof — wrong or misleading today on molbuilder's own road (3)
+## Before the finish line's proof — wrong or misleading today on molbuilder's own road (4)
 
 Each read again in the code on 2026-12-17; the source row in brackets. The first two in this order
 *(the person, 2026-12-18)*.
@@ -84,6 +84,28 @@ Each read again in the code on 2026-12-17; the source row in brackets. The first
   ways, `serve foreground --debug` and `serve stop` unexplained, `describe --psml-lib`'s refusal unsaid. Each
   release keeps the help of the verbs it touches true. *Owner:* process/conventions.md § 3; each verb's chapter
 
+- **2.115.0 — refining picked modes, marked on the Results tab** *(the person, 2026-12-18: "if "refine_raman" is on, it
+  should always be after a finished Raman calculation … there should already be a list of modes that is known. why not
+  think about if we can provide a way for user to select/mark those data?"; "can we use the result tab for the marking?
+  that looks like a natural place to do it, we just need UI to provide guidance for user to know how to come back and forth
+  between result and task setup for refined calculation")* — today a *Refine Raman* stage's *Raman for* is *All modes* or
+  *a frequency range*, a choice made for before any calculation; a refinement comes after a finished one, its modes known.
+  **The modes are the calculation's**: the first stage alone computes the force constants, every refinement takes them over
+  (§ 5.12), so mode 3 is one mode in every stage's table; what a refinement builds on is its *Continue from*, a run of the
+  first stage. **The design**: (1) a third *Raman for* choice, *These modes* — a mode list, offered on a *Refine Raman* stage
+  only, a deck setting as the range is, so prep, the run, the order weights and the table across stages take it unchanged;
+  (2) **the Results tab marks**: its one table of the calculation — each mode at the finest stage that computed it, the
+  others beside it (§ 5.12 item 5) — gains a tick per mode and *"To recompute some modes at a finer cutoff: tick them, then
+  Refine on Task setup"*; **Refine on Task setup →** opens Task setup with a new stage proposed, unsaved — *Refine Raman*
+  on, *Raman for* the ticked modes, *Continue from* the run whose force constants those modes are, the cutoff a step above
+  the finest the ticked modes have (past 20 eV, the person's value) — said *proposed from the Results tab*, saved and
+  prepared there (the Results tab writes no calculation file; Task setup saves, as the Spectrum tab's hand-over does);
+  (3) **back**: a refine row reads its modes in words — *all modes of `freq` (run-0)*, *modes 3, 4 of `freq` (run-0)*,
+  *modes from 1200 to 1400 cm⁻¹ of `freq` (run-0)* — with *change them on the Results tab*; (4) **again**: a further
+  refinement is the same act — tick in the same table, modes already refined or never, one stage per step — its force
+  constants still the first stage's *(the person: "what if the user continue to add another refine stage that could either
+  go from the original coarse calculation, or a selected mode from the earlier refined stage")*. *Owner:*
+  engines/vibration.md § 5.12; web/results.md; web/task-setup.md; web/spectra.md
 - **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
 
 ---
@@ -111,6 +133,16 @@ Each read again in the code on 2026-12-17; the source row in brackets. The first
 ---
 
 ## Only the person's Sol runs can show (10)
+
+**The validation runs of 2026-12-18** (`molbuilder-proof`, prepared from the browser at 2.112.0, run on Sol): every one
+finished. The benchmark's own queue and time limit (2.112.0) on real headers — its trials `-p htc -q debug -t 0-00:15:00`, the
+run `-p htc -q public -t 0-01:00:00`; `htc-debug`'s 2-job limit refused the third trial, which stays pending, and `summarize
+bench` (2.112.2) named the winner of two and the launch that sends the third. The H-chain junction relaxed with its 20 held
+atoms held — trivially: an evenly spaced chain puts no force on its two free atoms. PySCF water (B3LYP/def2-SVP) 1639, 3791,
+3886 cm⁻¹, its IR and Raman as expected. SIESTA CO₂ at the medium tier: frequencies sound (622 ×2, 1301, 2381 cm⁻¹), every Raman
+strength about zero — the light across the molecule drives none of its 8.4–10 eV transitions (`engines/raman.md` R17). Next:
+CO₂'s *Refine Raman* at 20 eV (Raman in steps' first real run), then the H-chain's transport (`--one-job`).
+
 
 One pass on Sol: the field tier (`tests/field/`, last run 2026-10-17, here — one failed then, `test_ask_the_target.py::test_ask_reads_the_targets_answer_and_submits_nothing`, the `sbatch` path) and the checks below.
 
