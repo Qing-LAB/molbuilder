@@ -27,7 +27,7 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-18)*
 
-**2.114.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.114.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -47,7 +47,7 @@ notification bar stays cleared in this browser; 2.112.2 `summarize bench` ending
 while a trial has not ended — the launch that sends a trial its queue refused — and three helps made true; 2.113.0
 `molbuilder jobs log`, `jobs forget` and `jobs clean`, and `jobs status` naming a queue job's files; 2.114.0 one job's
 messages off or on while it runs (`notify-off`, `molbuilder jobs notify`); 2.114.1 the Run panel's switch for the run
-selected. The Sol validation runs are prepared in
+selected; 2.114.2 the CLI's help true to every verb. The Sol validation runs are prepared in
 `molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
 
@@ -69,17 +69,10 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 
 ---
 
-## Before the finish line's proof — wrong or misleading today on molbuilder's own road (3)
+## Before the finish line's proof — wrong or misleading today on molbuilder's own road (2)
 
 Each read again in the code on 2026-12-17; the source row in brackets. The first two in this order
 *(the person, 2026-12-18)*.
-
-- **2.114.2 — the CLI's help true to every verb** *(the person, 2026-12-18: "make sure help of all verbs used in cli
-  now is also kept up-to-date")* — of the audit's 14 (62 commands), 2.112.2 fixed three; left:
-  `describe --stage-strategy` said one stage `coarse` for every kind; `watch` naming the Watch tab; the notebook tab named three ways; `validate --pretty`, `modify`'s "3-step",
-  `auth-setup`'s re-run, `envs validate`'s exit, `serve start`'s pidfile, `serve foreground`'s supervisor said both
-  ways, `serve foreground --debug` and `serve stop` unexplained, `describe --psml-lib`'s refusal unsaid. Each
-  release keeps the help of the verbs it touches true. *Owner:* process/conventions.md § 3; each verb's chapter
 
 - **2.115.0 — refining picked modes, marked on the Results tab** *(the person, 2026-12-18: "if "refine_raman" is on, it
   should always be after a finished Raman calculation … there should already be a list of modes that is known. why not
