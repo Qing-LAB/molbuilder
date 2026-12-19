@@ -449,8 +449,8 @@ def cmd_name(sequence, out, pyscf_atom_block, title):
               help="exit 2 when any error-severity Issue is found "
                    "(useful in CI / shell preflight loops)")
 @click.option("--pretty", is_flag=True,
-              help="indent the JSON output (default is one-issue-per-line "
-                   "compact form, easier to grep in shell pipelines)")
+              help="indent the JSON output (default: the whole payload on "
+                   "one line, compact for shell pipelines)")
 def cmd_validate(input_path, engine, calculation, exit_on_error, pretty):
     """Run molbuilder's validation suite on a structure file.
 
@@ -935,7 +935,7 @@ def cmd_modify(input_path, output_path,
       --rotate AXIS:ANGLE      spin every atom around AXIS
       --electrode SPEC         add an FCC electrode (multi-instance allowed)
 
-    Examples -- canonical Au-bdt-Au junction in a 3-step pipe.  One slab
+    Examples -- canonical Au-bdt-Au junction in a 2-step pipe.  One slab
     per flag: each says which side it goes on and how far it stands off.
 
         # input: relaxed BDT geometry with 4 atoms (S-C-C-S); the atom
@@ -1666,9 +1666,9 @@ def cmd_auth_setup(provider, asurite, google_email, hosted_domain, force):
     ``<config dir>/secrets/secret_key`` on its first start and reads it from then
     on.
 
-    Re-running is idempotent except for the Google client secret, which is
-    re-prompted each run.  ``--force`` replaces the providers list and
-    nothing else: the write is a merge through
+    Re-running over a file that already names auth providers is refused
+    (exit 2) unless ``--force``, which replaces the providers list and
+    nothing else; the Google client secret is asked each run: the write is a merge through
     ``runtime_config.write_config_scope``, the one door for this file, so ``auth.trust_proxy`` and every other section survive.
 
     Where the file lives: the machine config has ONE location, the config
@@ -1867,7 +1867,7 @@ def cmd_examples():
     replaced, or kept where it is the shipped one already.  A file there that
     molbuilder does not ship is left alone; keep an example you change under
     another name.  Every installation does the same (``envs init-config``,
-    which ``envs bootstrap`` runs); the Jupyter tab opens them there.
+    which ``envs bootstrap`` runs); the JupyterLab tab opens them there.
 
     Example::
 
@@ -2520,7 +2520,10 @@ def _harden_tls_accept_loop() -> None:
                      short_help="the terminal-bound run (dev): supervisor "
                                 "+ child in this shell, Ctrl-C to stop")
 @_serve_flags
-@click.option("--debug", is_flag=True)
+@click.option("--debug", is_flag=True,
+              help="Werkzeug's reloader and interactive debugger -- for "
+                   "developing molbuilder, never in production; it turns "
+                   "--supervise off.")
 @click.option("--supervise/--no-supervise", default=True, show_default=True,
               help="Run under a parent that can restart the server in place.  "
                    "This is what makes the admin Reload button exist; without "
@@ -2657,8 +2660,10 @@ def cmd_serve(host, port, debug, cert, key, allow_insecure_binding, no_auth,
 def cmd_serve_start(host, port, cert, key, allow_insecure_binding, no_auth,
                     log_max_mb, log_keep):
     """Detach, then run the same supervisor+child pair ``foreground``
-    runs: pidfile and logs under YOUR OWN home,
-    which is what makes every bit of this per-user."""
+    runs: its pidfile in your own runtime folder
+    (``$XDG_RUNTIME_DIR/molbuilder``, else the state folder's ``run/``), its
+    logs in your state folder -- your account's own, which is what makes
+    every bit of this per-user."""
     from .config_dir import serve_log, serve_pidfile
     from .serve_daemon import daemonize, pid_state, read_pid, supervise
     # SAID HERE TOO, because this verb detaches.  `foreground` prints these
@@ -2779,7 +2784,7 @@ def cmd_serve_start(host, port, cert, key, allow_insecure_binding, no_auth,
 #  jupyter -- the notebook tab's process, from a terminal                 #
 # --------------------------------------------------------------------- #
 
-@cli.group("jupyter", short_help="the notebook server behind the JupyterNB tab")
+@cli.group("jupyter", short_help="the notebook server behind the JupyterLab tab")
 def jupyter_group():
     """Start, stop and inspect the notebook server.
 
@@ -2791,8 +2796,9 @@ def jupyter_group():
     server, so a code reload does not destroy notebook state and
     ``serve stop`` takes the notebook with it, and Jupyter's own cleanup
     takes the kernels with that.  These verbs
-    signal that supervisor; without one (``serve foreground``,
-    `--no-supervise`) there is nobody to hold the notebook and they say so.
+    signal that supervisor -- ``serve start``'s, the one that holds a
+    notebook; under ``serve foreground``, whose supervisor holds none, or
+    `--no-supervise`, there is nobody to hold the notebook and they say so.
     """
 
 
@@ -3045,7 +3051,7 @@ def _survey_notebooks() -> int:
     if not ports:
         click.echo("no notebook server is running.")
         click.echo(f"  start one: `{as_typed('jupyter', 'start', '--port')}`, "
-                   "the server's port after it (or the JupyterNB tab's "
+                   "the server's port after it (or the JupyterLab tab's "
                    "button)")
         return 1
     answered = False
@@ -3313,6 +3319,9 @@ def cmd_serve_restart(port):
 @serve_group.command("stop", short_help="bring the background server down")
 @_serve_port_flag
 def cmd_serve_stop(port):
+    """Bring down the background server ``serve start`` left running: its
+    supervisor is told to stop (SIGTERM), and the server with it -- its
+    notebook too."""
     import signal as _signal
     from .serve_daemon import signal_supervisor
     ok, msg = signal_supervisor(port, _signal.SIGTERM)
@@ -3700,7 +3709,7 @@ def cmd_watch_parse(input_path, frames_only, pretty):
     """Parse a SIESTA / PySCF / .molwatch.log file and emit its
     trajectory -- frames, energies, how the run ended -- as JSON to stdout.  One-shot, parses to EOF then exits.
 
-    Same parser the watch web UI uses internally; this is the
+    Same parser the Results tab uses; this is the
     shell-friendly surface of it.  Pipeable:
 
         molbuilder watch parse run.molwatch.log | jq '.frames[-1]'
@@ -3754,7 +3763,7 @@ def cmd_watch_parse(input_path, frames_only, pretty):
               help="poll interval in milliseconds")
 def cmd_watch_tail(input_path, poll_ms):
     """Poll a still-growing trajectory; emit one JSON line per new
-    frame as it lands.  The watch web UI does the same on a 15s
+    frame as it lands.  The Results tab does the same on a 15s
     timer; this is the shell-line surface of it.
 
     The output is newline-delimited JSON (NDJSON): each line is a

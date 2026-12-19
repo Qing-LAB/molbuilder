@@ -1217,7 +1217,8 @@ def cmd_validate(name: str, quiet_on_fail: bool) -> None:
     ``nvidia-smi`` cannot detect).  See ``molbuilder/envs/validate.py``
     for the full rationale + sources.
 
-    Exits 0 when every probe passes, 1 otherwise.  Today only
+    Exits 0 when every required probe passes, 1 when one fails; an advisory
+    probe that fails is said and does not change it.  Today only
     ``molbuilder-siesta-gpu`` has probes defined; other recipes
     return 0 with a "no validator" notice.
     """

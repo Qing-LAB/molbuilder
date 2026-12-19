@@ -461,10 +461,11 @@ def _bias_of(bias_opt: str) -> tuple:
                    "calculation EXCEPT transport, whose structure IS its "
                    "junction citation (--slot).")
 @click.option("--stage-strategy", default=None,
-              help="which shipped ladder to describe (e.g. publishable). Omit "
-                   "for a calculation with a SINGLE parameter set, which is "
-                   "described as ONE stage named 'coarse' -- named and "
-                   "tokened like any other.")
+              help="which shipped ladder to describe (e.g. publishable) -- "
+                   "an engine's tiers.  Omit it and the calculation starts "
+                   "from its kind's own stages: an optimization one stage "
+                   "named 'coarse', a vibration 'freq', a transport its "
+                   "five; a kind with stages of its own refuses it.")
 @click.option("--name", default=None, metavar="NAME",
               help="what you call this calculation; the label and the run id "
                    "derive from it. Default: the destination folder's name.")
@@ -480,9 +481,13 @@ def _bias_of(bias_opt: str) -> tuple:
               help="where to read pseudopotentials from -- a path INSIDE "
                    "the projects tree, measured from the tree root (the "
                    "convention is `pseudopotential`).  The files travel "
-                   "with the calculation; the path does not.  A transport "
-                   "calculation takes it for a cited structure pair, whose "
-                   "pseudopotentials are not beside it.")
+                   "with the calculation; the path does not.  A SIESTA "
+                   "calculation described from its structure is refused "
+                   "while a species has no "
+                   "pseudopotential -- here, or already in the destination "
+                   "folder.  A transport calculation takes it for a cited "
+                   "structure pair, whose pseudopotentials are not beside "
+                   "it.")
 @click.option("--vacuum", type=float, default=None, metavar="ANGSTROM",
               help="isolation vacuum (A) per side on isolated axes -- the "
                    "Cell page's vacuum edit: the box becomes the atoms' "
