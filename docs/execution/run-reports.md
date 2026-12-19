@@ -14,7 +14,8 @@ the run script beside every run — watches it, and this chapter is the rule for
   — an address, often a secret — **belongs to the machine** (`secrets/notify`). They are never in one file (§ 1).
 - **Seven events**: `start`, `scf_converged`, `periodic`, `wall_near`, `milestone`, `part_failed`, `finish`. The
   table in § 2 says who says each, and when. Every event said is recorded with the run; **which channels hear it
-  is the `notify` block's** — with none, no channel hears anything.
+  is the `notify` block's** — with none, no channel hears anything; none hears it either while the run's
+  `notify-off` is there (§ 3.0a).
 - The monitor reads the run with the framework's own readers, shipped beside it (§ 2.3), and writes its log and
   its utilisation record (§ 2.5). It says where the run is in its declared structure (§ 2.8).
 - **A run of points reports as one run**: its points' report steps send its start, milestones, failed parts and
@@ -25,7 +26,7 @@ the run script beside every run — watches it, and this chapter is the rule for
 
 | you want | read |
 |---|---|
-| to set reports up, and know what you will hear | § 1, § 2, § 3, § 3.0, § 3.1 |
+| to set reports up, and know what you will hear | § 1, § 2, § 3, § 3.0, § 3.0a, § 3.1 |
 | why it speaks as it does | § 2.1, § 2.1a, § 2.2, § 2.7, § 2.8, § 2.9, § 4.1 |
 | developer reference | § 2.3, § 2.5, § 2.6, § 4.1a – § 4.1c, § 4.3, § 6 |
 
@@ -82,7 +83,7 @@ Every run's monitor says `start`, `wall_near` and `finish`, and a run of points'
 `milestone`, `part_failed` and `finish`, whatever the calculation's policy; `scf_converged` and `periodic` are said
 only when its `notify` block ticks them. **Every event said is recorded** with the run — in its notification
 record `notified.json` and as a `[NOTIFY]` line of its monitor log (§ 2.5). **Which channels hear an event is
-the `notify` block's** (§ 3.0). **No `notify` block is no notification** *(user, 2026-09-26: "when no set up
+the `notify` block's** (§ 3.0), and none while the run's `notify-off` is there (§ 3.0a). **No `notify` block is no notification** *(user, 2026-09-26: "when no set up
 for notification that means no notification")*: no channel hears anything, the start and the end included —
 a run with no block still records its `start` and `finish` beside it.
 
@@ -283,6 +284,7 @@ own file unchanged, run by the job's own python, `$_mb_py`
 | which fields a card shows for an event, in what order, for each receiver | the layout file, through its reader `report_cards` (§ 4.1c) | `report_cards.py` · `report-cards.json`, the bundle's one data member |
 | a member's run: its count, its own point, its points' starts and ends | the run's index ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3), through its one reader and rules (below) | `runpoints.py` · `calcdirs.py` · `paths.py` · `vibration_phases.py` · `run_words.py` |
 | a run of points' report steps: a point's verdict, a round's outcome | the status door's verdict reader (`_run_ending.verdict_of`), and the round's outcome the index names (§ 2.9) | `_run_ending.py` · `run_words.py` · `conductance.py` · `energies.py` · `deck_record.py` |
+| the run's switch, its messages off (§ 3.0a) | `runrecord.notify_off`, `set_notify_off`; looked at by `monitor._fire` before each message | `runrecord.py` · `monitor.py` |
 | the run's notification record | `runrecord.read_notified`, `note_notified`, written through the one JSON writer | `runrecord.py` · `persist.py` |
 | where the channels are | `config_dir` (§ 1) | `config_dir.py` |
 | the deck as its engine reads it, for the run script's record of what the engine will read ([`running-a-job.md`](?doc=execution/running-a-job.md) § 1, step 16) | the keyword reader the engine's record names (`keyword_reader` — SIESTA's `parse.fdf:KEYWORDS`), its `read_deck` — a block read from a file beside the deck inlined | `fdf.py` · `units.py` |
@@ -452,7 +454,7 @@ card does not expose that field (`nvidia-smi` prints `[N/A]`), the GPU's others 
 | `[MONITOR] the card's layout is refused` | at start, a run that sends reports | the copy of the card's layout that does not read, and why; the monitor stops (§ 4.1c) |
 | `[STATUS]` | when the run advanced (§ 2.1), and once at the end | the summary line (§ 4.1a), the time left before the job's time limit among it (§ 2.1b) |
 | `[WALL]` | once, when the warning of § 2.1b is due; or once, when the time limit cannot be counted | the time left, and the points left with the time they need at the pace — or the longest step and how many have finished; or why nothing is counted |
-| `[NOTIFY]` | on each event, and on any channel problem | `(stub) <event>: <summary>`, the record of every event; or a channel's problem (below) |
+| `[NOTIFY]` | on each event, and on any channel problem | `(stub) <event>: <summary>`, the record of every event — or, while the run's switch is off, `<event>: off for this run (notify-off): not sent` in its place (§ 3.0a); or a channel's problem (below) |
 | `[MONITOR] job ended` | the first closing line | why it stopped: `stopped by SIGTERM` or `watched pid N gone` (below) |
 | `[UTIL-SUMMARY]` | at the end | the CPU mean (min–max) and the SM mean of each GPU whose card gives it; for a GPU run whose cards give one, a verdict from the busiest GPU's mean: ≥ 85 % *GPU-bound*, ≤ 60 % *host/CPU-bound*, otherwise *mixed* |
 | `[UTIL-BASIS]` | as the samples start, and again at the end | what every percentage is a fraction of (§ 2.1a), and the memory limit — stated as the basis is fixed, so a run still going says it; the closing line adds the kernel's peak, which only the end knows, and a reader takes the last |
@@ -825,6 +827,23 @@ nothing is sent …`) — a run's once; a run of points', once in each point's l
 sends, in its own: channels live on the machine that runs the job, where its monitor reads them — its own This machine tab, or
 the file copied there — never on the machine the calculation was prepared on. A transport ladder prepared at a
 desk with channels and run on a cluster with none would otherwise report nothing, and say nothing about it.
+
+### 3.0a Off for one run, while it runs
+
+*(the person, 2026-12-18: "is it possible to turn on/off the monitor sending messages to channels feature? … in real
+time under either cli or under result tab"; "a touch or something could flip it easily so the monitor script would
+sense it?"; "Is that for a selected job? That's what I need, not a global switch")*
+
+**A run's messages are switched off, and on again, while it runs — for that run alone**, never a machine's or a
+calculation's: a file named `notify-off` in the run's folder, beside its `notified.json`
+(`runfiles.NOTIFY_OFF_FILE`). **The monitor looks for it before each message it would send** (`monitor._fire`):
+while it is there no channel hears anything — the event is still said and recorded (`notified.json`, and the monitor
+log's `[NOTIFY]` line, which says *&lt;event&gt;: off for this run (notify-off): not sent* — a run of points' report
+steps' in the log at its root, each point's monitor's in that point's log), so the run's history stays whole and the N-hour clock runs as before; once it is gone, the next
+message goes. Its contents are never read: `touch` sets it, `rm` takes it away. **`molbuilder jobs notify <id> off|on`** sets it in each of one job's runs
+([`job-system.md`](?doc=execution/job-system.md) § 6.0a); one door reads and sets it (`runrecord.notify_off`,
+`set_notify_off`). **A run prepared before 2.114.0 carries a monitor that does not look for it** — prep writes the
+monitor into each run — so its job keeps sending as it was set up; prepared again, it looks.
 
 ### 3.1 Setting the channels up
 

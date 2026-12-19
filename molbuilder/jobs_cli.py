@@ -1,7 +1,7 @@
 """`molbuilder jobs` -- the jobs launched from this machine, kept the way a
 running server is (`execution/job-system.md` § 6.0a): `status` reads each
 job's address and asks, fresh, what it is doing; `log` shows a queue job's
-own files; `stop` stops one; `forget` and `clean` remove addresses on the
+own files; `notify` switches its messages off or on; `stop` stops one; `forget` and `clean` remove addresses on the
 person's word that the jobs are over.
 
 A surface (`execution/architecture.md` § 2, floor 7): the addresses are
@@ -9,8 +9,8 @@ A surface (`execution/architecture.md` § 2, floor 7): the addresses are
 scheduler the job's calculation's record names -- each member's state and
 a sequence's groups not reached the status door's
 (`jobset.runstatus.job_members`), a job's files the run door's
-(`parse.dirs.job.scheduler_files`); a stop, a forget and a clean are
-written in the calculation's ledger.
+(`parse.dirs.job.scheduler_files`); a notify, a stop, a forget and a
+clean are written in the calculation's ledger.
 """
 from __future__ import annotations
 
@@ -20,8 +20,8 @@ from .identity import jobs_as_typed
 
 
 @click.group("jobs", short_help="the jobs launched from this machine: "
-                                "what each is doing, its files; stop, "
-                                "forget or clean them")
+                                "what each is doing, its files, its "
+                                "messages; stop, forget or clean them")
 def jobs_group() -> None:
     """The jobs launched from this machine -- a run here or a queue job --
     each kept by its address, the way molbuilder's `serve status` keeps a
@@ -30,6 +30,7 @@ def jobs_group() -> None:
     \b
         molbuilder jobs status          # every job, what each is doing, its files
         molbuilder jobs log ID          # a queue job's output and error files
+        molbuilder jobs notify ID off   # its messages to channels off (or on)
         molbuilder jobs stop ID         # stop one -- shown and asked first
         molbuilder jobs forget ID       # remove one's address, on your word
         molbuilder jobs clean BEFORE    # remove every one launched before it
@@ -100,6 +101,18 @@ def _found(job_id: str):
     return job
 
 
+def _run_folders(job) -> list:
+    """The folders of the runs on ``job``'s address, each once -- a point's
+    its run's (`RunRef.run_folder`)."""
+    from .runrecord import RunRef
+    folders = []
+    for member in (job.members or {}).values():
+        run = RunRef.read(member["run"]).run_folder().path(job.calculation)
+        if run not in folders:
+            folders.append(run)
+    return folders
+
+
 def _scheduler_files(job) -> list:
     """A queue job's own output and error files, ``(out, err)`` pairs, each
     once -- where each member's run's launch record says the scheduler
@@ -109,10 +122,9 @@ def _scheduler_files(job) -> list:
     first group adds a run is named too (`jobset.sequence.Record.run_said`,
     `job-system.md` § 6.0a)."""
     from .parse.dirs.job import scheduler_files
-    from .runrecord import LaunchRecordError, RunRef, launch_record
+    from .runrecord import LaunchRecordError, launch_record
     found = []
-    for member in (job.members or {}).values():
-        run = RunRef.read(member["run"]).run_folder().path(job.calculation)
+    for run in _run_folders(job):
         try:
             found.append(scheduler_files(run, launch_record(run)))
         except LaunchRecordError:
@@ -388,3 +400,31 @@ def cmd_jobs_clean(before: str, yes: bool) -> None:
         forget(job)
         _record(job, "jobs clean", "forgotten", before=stamp(cutoff))
     click.echo(f"forgotten: {len(gone)} -- their addresses are removed")
+
+
+@jobs_group.command("notify", short_help="one job's messages to its "
+                                         "channels, off or on, while it "
+                                         "runs")
+@click.argument("job_id")
+@click.argument("switch", type=click.Choice(["off", "on"]))
+def cmd_jobs_notify(job_id: str, switch: str) -> None:
+    """Switch the messages the job JOB_ID names sends to its channels OFF,
+    or ON again, while it runs -- the file `notify-off` in each of its runs'
+    folders, which `touch` sets too (`run-reports.md` § 3.0a).  Its events
+    are still recorded with its runs.  The ledger records it."""
+    from .runfiles import NOTIFY_OFF_FILE
+    from .runrecord import set_notify_off
+    job = _found(job_id)
+    runs = _run_folders(job)
+    if not runs:
+        raise click.ClickException(
+            f"{job.id}: no run of it is on its address yet -- a sequence of "
+            f"groups adds each group's runs as it starts them; say it again "
+            f"then, or `touch` {NOTIFY_OFF_FILE} in the run's folder")
+    for run in runs:
+        if not run.is_dir():
+            click.echo(f"not on disk, so not switched: {run}")
+            continue
+        set_notify_off(run, switch == "off")
+        click.echo(f"{switch}: {run}")
+    _record(job, "jobs notify", switch)

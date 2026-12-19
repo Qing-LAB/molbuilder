@@ -667,6 +667,7 @@ Every file has one reader; every side asks it.
 | what the run gathered | `.gathered-from` | `runrecord.read_gathered_from` | `status`, the record |
 | the run's launch, and the run it continued from | `run.json` | `runrecord.launch_record` | `status`; the Run panel; the steps data file; each point's monitor (the time limit) |
 | what the run has said | `notified.json` | `runrecord.read_notified` | the `notify` verb; each point's monitor |
+| whether its messages are off | `notify-off` | `runrecord.notify_off` | the `notify` verb; each point's monitor (`run-reports.md` § 3.0a) |
 | a round's outcome | the round's points' files, or their stamped outcomes | the record's `outcome` part | `point ended` |
 
 ---

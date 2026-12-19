@@ -325,6 +325,30 @@ def notified_path(where) -> Path:
     return Path(where) / _rf.NOTIFIED_RECORD_FILE
 
 
+def notify_off_path(where) -> Path:
+    """Where the run in ``where`` keeps its messages switched off: beside
+    its notification record (`runfiles.NOTIFY_OFF_FILE`, `run-reports.md`
+    § 3.0a)."""
+    return Path(where) / _rf.NOTIFY_OFF_FILE
+
+
+def notify_off(where) -> bool:
+    """Whether the run in ``where`` has its messages switched off -- the
+    file there, whatever it holds."""
+    return notify_off_path(where).exists()
+
+
+def set_notify_off(where, off: bool) -> Path:
+    """The run in ``where``'s messages switched off (the file written
+    empty) or on again (the file taken away)."""
+    p = notify_off_path(where)
+    if off:
+        p.touch()
+    else:
+        p.unlink(missing_ok=True)
+    return p
+
+
 def read_notified(where) -> List[dict]:
     """Every event sent for the run, in order -- ``[{event, at}]``, ``at``
     the epoch second, a failed part's ``reason`` beside it -- or ``[]``
@@ -849,7 +873,7 @@ RUN_RECORDS = (
 __all__ = ["RUN_LAUNCH_SCHEMA", "LaunchRecordError", "RunRef", "run_output",
            "conclude_line", "NOTIFIED_SCHEMA", "stamp", "stamp_time",
            "record_ended",
-           "continued_from_marker", "write_continued_from", "read_continued_from", "read_concluded", "Ending", "ending", "launch_record_path", "write_launch", "write_launch_relaid", "launch_record", "sent_wall_s", "write_gathered_from", "read_gathered_from", "carried_gather", "TAKEN_OVER", "TAKEN_OVER_FROM", "CONTINUED_FROM", "CONTINUES_FROM", "STARTED_FROM", "COPIED_IN_FROM", "copied_in_said", "no_run_said", "own_start_said", "point_source", "took_over_said", "gathered_said", "write_copied_from", "read_copied_from", "copied_of", "copied_in", "gathered_from_path", "copied_from_path", "notified_path", "read_notified", "read_notified_file", "note_notified", "RunRecordFile", "RUN_RECORDS", "COPY_LAST", "COPY_ANEW", "COPY_RUNS", "COPY_CARRIED"]
+           "continued_from_marker", "write_continued_from", "read_continued_from", "read_concluded", "Ending", "ending", "launch_record_path", "write_launch", "write_launch_relaid", "launch_record", "sent_wall_s", "write_gathered_from", "read_gathered_from", "carried_gather", "TAKEN_OVER", "TAKEN_OVER_FROM", "CONTINUED_FROM", "CONTINUES_FROM", "STARTED_FROM", "COPIED_IN_FROM", "copied_in_said", "no_run_said", "own_start_said", "point_source", "took_over_said", "gathered_said", "write_copied_from", "read_copied_from", "copied_of", "copied_in", "gathered_from_path", "copied_from_path", "notified_path", "read_notified", "read_notified_file", "note_notified", "notify_off_path", "notify_off", "set_notify_off", "RunRecordFile", "RUN_RECORDS", "COPY_LAST", "COPY_ANEW", "COPY_RUNS", "COPY_CARRIED"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

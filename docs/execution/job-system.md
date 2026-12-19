@@ -1612,7 +1612,7 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10 |
 | `jobset probe` | this machine's record, measured — `--name` for a cluster you prepare for; `--set` and `--scheduler` declare what the probe cannot see | `--write`, `--name`, `--set`, `--scheduler`, `--yes` | `environment.json`, or `environments/<name>.json` | § 7; [`configuration.md`](?doc=configuration.md) § 5 |
 | `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
-| `molbuilder jobs status` · `log <id>` · `stop <id>` · `forget <id>` · `clean <before>` | the jobs launched from this machine, each member's state and a queue job's files; its files' last lines; stop one; remove one's address, or every one's launched before a date, on your word | `--lines`, `--out`, `--err`, `--yes` | the ledger, for a stop, a forget, a clean; the job's address removed | § 6.0a |
+| `molbuilder jobs status` · `log <id>` · `notify <id> off\|on` · `stop <id>` · `forget <id>` · `clean <before>` | the jobs launched from this machine, each member's state and a queue job's files; its files' last lines; its messages off or on; stop one; remove one's address, or every one's launched before a date, on your word | `--lines`, `--out`, `--err`, `--yes` | the ledger, for a notify, a stop, a forget, a clean; `notify-off` set or taken away in each of the job's runs; the job's address removed | § 6.0a |
 | `molbuilder checkpoint save · list · restore · tag · init · config` | the folder's saved states; `config` says which files go where | `-p`, `-m` | the folder's history | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5 |
 
 #### What molbuilder prints, you can type
@@ -2652,6 +2652,16 @@ written yet — the job still queued — is said so. A run here writes no
 scheduler files: its output is in its run's folder, which `log` names. **`jobs
 status` names the two files** beside each queue job; a launch record that
 does not read names none, its member's line saying why.
+
+**`molbuilder jobs notify <id> off|on`** *(the person, 2026-12-18: "Is that
+for a selected job? That's what I need, not a global switch")* — one job's
+messages to its channels, switched while it runs: the run-reports switch
+([`run-reports.md`](?doc=execution/run-reports.md) § 3.0a) set, or taken
+away, in each of its runs' folders, each said; its events are still recorded
+with its runs. A sequence of groups' job holds only the runs its groups have
+started, so a group started later takes it when it is said again; a run no
+longer on disk is said so, and passed over. The ledger records it (`off` or
+`on`).
 
 **`molbuilder jobs forget <id>`** and **`molbuilder jobs clean <before>`** —
 a job `jobs status` cannot ask about is never said ended, so its file stays

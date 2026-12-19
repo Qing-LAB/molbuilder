@@ -1161,6 +1161,9 @@ LAUNCH_RECORD_FILE = "run.json"
 #: The run's notification record, in its run folder beside its launch
 #: record (`runrecord.notified_path`).
 NOTIFIED_RECORD_FILE = "notified.json"
+#: A RUN'S MESSAGES OFF while it is there (`run-reports.md` § 3.0a): its
+#: contents never read -- `touch` sets it.
+NOTIFY_OFF_FILE = "notify-off"
 CONTINUED_FROM_FILE = ".continued-from"
 #: THE NEXT PLANNED POINT the walk's loop step runs, in its container's folder
 #: (`runs-of-points.md` § 1.2), and the weights a SIESTA vibration's stage
@@ -1651,7 +1654,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='prep, whole at each prep'),
     Artifact(name=LEDGER_FILE, what="one line per decision of every verb",
              when="prep", level="calculation", kind="record",
-             writer='prep and launch, each decision as it is made, and a stop, a forget or a clean of a job'),
+             writer='prep and launch, each decision as it is made, and a notify, a stop, a forget or a clean of a job'),
     Artifact(name=PSEUDO_FILE,
              what="a pseudopotential: the calculation's one copy in "
                   "`pseudos/`, and a real copy beside every deck — SIESTA "
@@ -1741,6 +1744,13 @@ WRITTEN: "tuple[Artifact, ...]" = (
              when="run", level="run", kind="record",
              writer="the run's monitor, for every event it sends -- a member's into its run's folder; `mb_monitor.pyz notify` (a run of points' start, milestones, failed parts and finish, sent by its points' report steps)",
              door="runrecord.read_notified"),
+    Artifact(name=NOTIFY_OFF_FILE,
+             what="the run's messages to its channels off while it is there "
+                  "-- its events still recorded; its contents never read",
+             when="run", level="run", kind="source",
+             writer="the person (`touch`), molbuilder's `jobs notify <id> off`; "
+                    "taken away by `jobs notify <id> on`",
+             door="runrecord.notify_off", only="a person switches it off"),
     Artifact(name=NEXT_POINT_FILE,
              what="the planned point the walk runs next -- one folder's "
                   "name; the walk falls back to name order where it names "

@@ -1326,7 +1326,15 @@ def clear_notifiers() -> None:
     _NOTIFIERS.clear()
 
 
-def _fire(status: JobStatus, event: str, log: Optional[Path] = None) -> None:
+def _fire(status: JobStatus, event: str, log: Optional[Path] = None,
+          where: Optional[Path] = None) -> None:
+    """``event`` to every channel -- unless the run in ``where`` has its
+    messages switched off, looked at now, before each message
+    (`run-reports.md` § 3.0a): then said in the log, and sent to none."""
+    if where is not None and _rr.notify_off(where):
+        _notify_say(f"{event}: off for this run ({_rf.NOTIFY_OFF_FILE}): "
+                    f"not sent", log)
+        return
     for fn in list(_NOTIFIERS):
         try:
             fn(status, event)
@@ -2351,7 +2359,7 @@ def run_monitor(watched: "WatchedRun", *,
         # never breaking the monitor over the record.  EVERY MESSAGE
         # RESTARTS THE N-HOUR CLOCK (`run-reports.md` § 2).
         nonlocal last_notify
-        _fire(st, event, log)
+        _fire(st, event, log, where=watched.run_folder)
         last_notify = now
         try:
             watched.note(event, now)
@@ -3241,7 +3249,7 @@ def _notify_main(argv) -> int:
         clock = None
     if clock is not None:
         st.elapsed_s = clock
-    _fire(st, a.event)
+    _fire(st, a.event, log, where=watched.run_folder)
     try:
         watched.note(a.event, now, reason=a.reason)
     except Exception as exc:                           # noqa: BLE001

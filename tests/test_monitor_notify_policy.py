@@ -80,6 +80,91 @@ def test_a_notifier_that_raises_is_said_in_the_monitor_log(tmp_path):
     assert "the card could not be composed" in log.read_text()
 
 
+def _switched_off(tmp_path):
+    """A run's folder whose person has touched `notify-off` (`run-reports.md`
+    § 3.0a), the monitor's run of it, and a channel that writes down what it
+    hears."""
+    run = tmp_path / "run-0"
+    run.mkdir()
+    (run / "notify-off").touch()
+    heard = []
+    M.clear_notifiers()
+    M.register_notifier(lambda _status, event: heard.append(event))
+    return run, M.WatchedRun(names=M._rf.RunNames("L", "01_coarse"),
+                             directory=run), heard
+
+
+def test_a_run_switched_off_sends_nothing_from_its_monitor(tmp_path):
+    """`run-reports.md` § 3.0a (the person, 2026-12-18: "a touch or something
+    could flip it easily so the monitor script would sense it?"): a run's
+    monitor, watching a run whose `notify-off` is there, sends no event to
+    its channel -- each still recorded with the run, and said in its monitor
+    log.  THE SILENT FAILURE: messages that cannot be stopped short of
+    stopping the run."""
+    import itertools
+    from molbuilder.runrecord import read_notified
+    run, watched, heard = _switched_off(tmp_path)
+    ticks = itertools.count(0.0, 1.0)
+    try:
+        M.run_monitor(watched, interval=1, watch_pid=999_999_999,
+                      sleep=lambda _s: None, clock=lambda: next(ticks))
+    finally:
+        M.clear_notifiers()
+    assert heard == [], heard
+    assert [e["event"] for e in read_notified(run)] == ["start", "finish"]
+    assert "start: off for this run (notify-off): not sent" in \
+        watched.path(M._rf.ROLE_MONITOR_LOG).read_text()
+
+
+def test_a_run_of_points_switched_off_sends_nothing_from_its_steps(tmp_path,
+                                                                    capsys):
+    """The same switch on the `notify` verb a run of points' report steps
+    send its start, milestones, failed parts and finish through (§ 2.4): no
+    channel hears it, the run records it, and the run's own monitor log --
+    never the job's output -- says it was not sent."""
+    from molbuilder.runrecord import read_notified
+    run, watched, heard = _switched_off(tmp_path)
+    try:
+        M._notify_main(["start", "--label", "L", "--stage", "01_coarse",
+                        "--dir", str(run)])
+    finally:
+        M.clear_notifiers()
+    assert heard == [], heard
+    assert [e["event"] for e in read_notified(run)] == ["start"]
+    assert "start: off for this run (notify-off): not sent" in \
+        watched.path(M._rf.ROLE_MONITOR_LOG).read_text()
+    assert "off for this run" not in capsys.readouterr().out
+
+
+def test_a_points_monitor_looks_for_the_switch_in_its_runs_folder(tmp_path):
+    """A run of points' member monitor watches its point but the switch is
+    its run's -- `notify-off` beside the run's `notified.json`, where `jobs
+    notify` sets it (§ 3.0a): its periodic reports go to no channel, and its
+    point's log says so."""
+    import itertools
+    import os
+    run = tmp_path / "04_device" / "run-0"
+    point = run / "v0.2"
+    point.mkdir(parents=True)
+    (run / "notify-off").touch()
+    heard = []
+    M.clear_notifiers()
+    M.register_notifier(lambda _status, event: heard.append(event))
+    watched = M.WatchedRun(names=M._rf.RunNames("L", "04_device"),
+                           directory=point, launched_in=run)
+    ticks = itertools.count(0.0, 10.0)
+    try:
+        M.run_monitor(watched, interval=1, watch_pid=os.getpid(),
+                      sleep=lambda _s: None, clock=lambda: next(ticks),
+                      notify=M.NotifyPolicy(every_hours=5 / 3600),
+                      member=True, max_ticks=3)
+    finally:
+        M.clear_notifiers()
+    assert heard == [], heard
+    assert "periodic: off for this run (notify-off): not sent" in \
+        watched.path(M._rf.ROLE_MONITOR_LOG).read_text()
+
+
 def test_a_configured_channel_is_read(tmp_path, monkeypatch):
     """A third party's shape: the credential is in the URL or a header,
     because Slack and Discord have nowhere else to keep one."""

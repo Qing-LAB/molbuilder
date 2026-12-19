@@ -192,7 +192,7 @@ them (`jobset`'s own verbs as `molbuilder/jobset/_cli.py` registers them):
 | `atom-index` | which index a file's atoms are listed by, and both indices of each | |
 | `describe` | write a calculation's description and its job request — not a job verb ([`execution/job-request.md`](?doc=execution/job-request.md) § 9) | |
 | `jobset` | **every calculation, every engine** — prep / launch / status / summarize / export / scratch / machines / probe | ([`execution/job-system.md`](?doc=execution/job-system.md)) |
-| `jobs` | the jobs launched from this machine: what each is doing, a queue job's own files (`log`), stop one, and remove one's address or every one before a date on your word (`forget`, `clean`) | ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a) |
+| `jobs` | the jobs launched from this machine: what each is doing, a queue job's own files (`log`), one's messages off or on (`notify`), stop one, and remove one's address or every one before a date on your word (`forget`, `clean`) | ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a) |
 | `frameset` | a vibration mode as one multi-frame structure pair a transport calculation cites | |
 | `examples` | molbuilder's example notebooks written into the projects tree's `notebooks/examples/`, as every installation writes them | ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6) |
 | `envs` `pseudo` `checkpoint` `watch` | conda envs · pseudopotential screening · run checkpoints · trajectory parse | |

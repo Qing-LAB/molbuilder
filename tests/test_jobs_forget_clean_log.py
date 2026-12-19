@@ -240,3 +240,21 @@ def test_log_names_a_sequences_files_before_its_first_group_starts(tmp_path):
     r = _jobs("log", "777")
     assert r.exit_code == 0, r.output
     assert str(calc / "launch" / "slurm.777.err") in r.output, r.output
+
+
+def test_notify_switches_one_jobs_messages_off_and_on_in_its_runs(tmp_path):
+    """`jobs notify <id> off|on` (`job-system.md` § 6.0a; the person,
+    2026-12-18: "Is that for a selected job? That's what I need, not a
+    global switch"): the switch the monitor looks at -- `notify-off` in the
+    run's folder (`run-reports.md` § 3.0a) -- set in that job's run, taken
+    away again; another job's run untouched."""
+    calc = _queue_job(tmp_path, "400", launched_at="2026-12-18T10:00:00Z")
+    other = _queue_job(tmp_path, "401", launched_at="2026-12-18T10:00:00Z")
+    run = calc / "01_coarse" / "run-0"
+    off = _jobs("notify", "400", "off")
+    assert off.exit_code == 0, off.output
+    assert (run / "notify-off").exists()
+    assert not (other / "01_coarse" / "run-0" / "notify-off").exists()
+    on = _jobs("notify", "400", "on")
+    assert on.exit_code == 0, on.output
+    assert not (run / "notify-off").exists()
