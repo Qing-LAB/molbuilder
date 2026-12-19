@@ -133,3 +133,41 @@ def test_a_folder_is_served_with_the_views_it_is_read_with(
     assert runs == want["ladder"], runs
     assert not any(r["opens_report"] for s in body["ladder"]["stages"]
                    for r in s["runs"]), body["ladder"]
+
+
+def test_a_runs_messages_switch_is_read_and_set_through_the_results_routes(
+        tmp_path, monkeypatch):
+    """`web/results.md` § 3a, `execution/run-reports.md` § 3.0a (the person,
+    2026-12-18: "result tab can expose the switch too for the current
+    selected run"): a run's folder is answered with its messages' state
+    (`notify_off`), and `POST /api/results/notify` switches it -- the file
+    `notify-off` set in the run's folder, and taken away; a point's folder
+    switches its run's; a calculation's root, in no run, is answered
+    ``null`` and refused.  THE SILENT FAILURE: a switch the page shows that
+    is not the one the run's monitor reads."""
+    from support.road import described, prep_groups, road_tree, served
+    tree = road_tree(tmp_path, monkeypatch)
+    client = served()
+    bundle = described(tree, calculation="vibration")
+    prep_groups(bundle, 1)
+    run = bundle.resolve() / "01_freq" / "run-0"
+    point = run / "relax"
+
+    def answer(folder):
+        return client.get("/api/results/dir?path=" + str(folder)).get_json()
+
+    def switch(folder, off):
+        return client.post("/api/results/notify",
+                           json={"path": str(folder), "off": off})
+
+    assert answer(run).get("notify_off") is False
+    off = switch(point, True)
+    assert off.status_code == 200 and off.get_json()["notify_off"] is True
+    assert (run / "notify-off").exists() and not (point / "notify-off").exists()
+    assert answer(run).get("notify_off") is True
+    assert answer(point).get("notify_off") is True
+    on = switch(run, False)
+    assert on.get_json()["notify_off"] is False
+    assert not (run / "notify-off").exists()
+    assert answer(bundle.resolve()).get("notify_off", "absent") is None
+    assert switch(bundle.resolve(), True).status_code == 400

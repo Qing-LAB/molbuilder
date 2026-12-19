@@ -1679,7 +1679,8 @@ def folder_answer(directory) -> Dict[str, Any]:
     Results tab serves (`/api/results/dir`; `model/parse.md` § 5.0,
     `web/results.md` § 2.3): ``place``, ``engine`` (with its words and
     the calculation's noun, ``engine_words`` and ``noun``), ``openable``,
-    ``attempts``, ``status`` and ``record``, and per file its whole path,
+    ``attempts``, ``status`` and ``record``, ``notify_off`` (the switch of
+    the messages of the run the folder lies in), and per file its whole path,
     role, label, stage, whether a parser reads it and what it is
     (``files``) -- with ``report``, the same row for the file it opens when
     that lies outside it.  **It answers the one folder** (`architecture.md`
@@ -1764,6 +1765,7 @@ def folder_answer(directory) -> Dict[str, Any]:
     # WHERE THE FOLDER IS, whole (`calcdirs.where`): its role, its
     # calculation, what it is, and the stage, run, trial and point it sits in.
     at = place.where
+    from molbuilder.runrecord import notify_off
     return {"place": {"role": place.role,
                       "calculation": str(place.root) if place.root else None,
                       "what": at.what, "stage": at.stage, "run": at.run,
@@ -1787,6 +1789,10 @@ def folder_answer(directory) -> Dict[str, Any]:
             "attempts": attempts,
             "status": status,
             "record": record,
+            # THE RUN'S MESSAGES OFF (`run-reports.md` § 3.0a): its run
+            # folder's switch -- a point's, its run's; none outside a run.
+            "notify_off": (notify_off(at.run_folder)
+                           if at.run_folder is not None else None),
             "files": files}
 
 

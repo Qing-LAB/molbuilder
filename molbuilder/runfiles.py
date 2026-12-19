@@ -1748,8 +1748,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
              what="the run's messages to its channels off while it is there "
                   "-- its events still recorded; its contents never read",
              when="run", level="run", kind="source",
-             writer="the person (`touch`), molbuilder's `jobs notify <id> off`; "
-                    "taken away by `jobs notify <id> on`",
+             writer="the person (`touch`), molbuilder's `jobs notify <id> off` "
+                    "and the Results tab's Run panel (*Switch off*); taken away "
+                    "by `jobs notify <id> on` and *Switch on*",
              door="runrecord.notify_off", only="a person switches it off"),
     Artifact(name=NEXT_POINT_FILE,
              what="the planned point the walk runs next -- one folder's "

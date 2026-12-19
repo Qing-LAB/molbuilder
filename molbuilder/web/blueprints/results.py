@@ -24,7 +24,8 @@ For trajectory / spectra / preview LOADING the page reuses the other
 tabs' endpoints -- ``/api/watch/*`` and ``/api/spectra/*`` for trajectory
 and spectra, ``/api/files/*`` for the source / structure previews -- so
 those are not re-exposed here.  ``/api/results/*`` is reserved for
-results-only operations (``dir``, a run's ``load``), which stay
+results-only operations (``dir``, a run's ``load``, its messages'
+``notify`` switch), which stay
 in this blueprint without touching the other tabs' blueprints.
 
 Spec: ``docs/web/results.md``.
@@ -298,6 +299,29 @@ def api_results_dir():
     # picker's spelling of the folder bound (`web-api.md`).
     return jsonify({"ok": True, "run_dir": str(directory),
                     **folder_answer(directory), **views_of(directory)})
+
+
+@bp.route("/api/results/notify", methods=["POST"])
+def api_results_notify():
+    """A RUN'S MESSAGES OFF OR ON, from the Run panel (`web/results.md`
+    § 3a; `execution/run-reports.md` § 3.0a) -- the JSON body ``{path,
+    off}``: the folder the panel shows and the switch's new state, set in
+    that folder's run folder through the one door; answers the state as
+    written.  400 for a folder in no run."""
+    from molbuilder.calcdirs import where
+    from molbuilder.runrecord import notify_off, set_notify_off
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or not body.get("path") \
+            or not isinstance(body.get("off"), bool):
+        return err("the body is a JSON record {path, off}: path the folder "
+                   "the Run panel shows, off true or false", 400)
+    run = where(_folder_of(str(body["path"]))).run_folder
+    if run is None:
+        return err("this folder lies in no run: it has no messages to "
+                   "switch", 400)
+    set_notify_off(run, body["off"])
+    return jsonify({"ok": True, "notify_off": notify_off(run),
+                    "run_folder": str(run)})
 
 
 @bp.route("/api/results/load", methods=["GET"])

@@ -160,6 +160,8 @@
                         dir: rootDir, diverged: false,
                         ladder: rootSel ? rootSel.ladder : null,
                         record: body.record,
+                        notify_off: body.notify_off ?? null,
+                        run_dir: body.run_dir,
                         point: a.opens === a.leadPath ? a.point : null,
                         points: a.points,
                         files: a.files,

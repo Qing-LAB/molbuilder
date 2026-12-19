@@ -152,3 +152,15 @@
     cursor: pointer;
 }
 .rp-view:hover { border-color: var(--accent-strong); }
+
+/* ITS MESSAGES, OFF OR ON (results.md § 3a): one line under the head, the
+ * state's words, the app's own button, a refusal beside it. */
+.rp-messages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-sm);
+    margin: 0;
+    padding: 0 var(--space-md) var(--space-sm);
+    color: var(--text-secondary);
+}

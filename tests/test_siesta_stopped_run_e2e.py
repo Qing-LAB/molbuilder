@@ -276,6 +276,21 @@ def test_the_run_panel_says_what_ran_and_why_it_stopped(stopped, page,
                 in panel.locator(".rp-fold > summary").inner_text())
         assert "H.psml" in sections["Setup"]
 
+        # ITS MESSAGES SWITCHED (§ 3a): the run's `notify-off` set and taken
+        # away, and the fold the person opened left open -- the switch's line
+        # alone is drawn again.
+        panel.locator(".rp-fold > summary").click()
+        assert panel.locator(".rp-fold").evaluate("d => d.open")
+        switched = ("(w) => document.querySelector("
+                    "'#results-run-panel .rp-switch')?.textContent === w")
+        panel.locator(".rp-switch").click()
+        page.wait_for_function(switched, arg="Switch on", timeout=10000)
+        assert (Path(stopped) / "notify-off").exists()
+        assert panel.locator(".rp-fold").evaluate("d => d.open")
+        panel.locator(".rp-switch").click()
+        page.wait_for_function(switched, arg="Switch off", timeout=10000)
+        assert not (Path(stopped) / "notify-off").exists()
+
         panel.locator(".rp-view").click()
         preview = page.locator("#ps-preview-modal")
         preview.wait_for(state="visible", timeout=10000)

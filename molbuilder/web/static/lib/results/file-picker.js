@@ -511,6 +511,7 @@
         let lastPlace       = null;
         let lastLadder      = null;   // the root's ladder (results.md § 2.4)
         let lastRecord      = null;   // the run's record (results.md § 3a)
+        let lastNotifyOff   = null;   // its messages off (results.md § 3a)
         let lastFiles       = [];     // every file, with what it is, the
                                       // lead's row with them (§ 3b)
         //: THE FILE THE FOLDER OPENS OUTSIDE ITSELF, listed first -- a
@@ -646,6 +647,7 @@
             lastPlace = null;
             lastLadder = null;
             lastRecord = null;
+            lastNotifyOff = null;
             lastFiles = [];
             lastLead = "";
             lastLeadLies = "";
@@ -735,6 +737,7 @@
                     lastPlace = body.place || null;
                     lastLadder = body.ladder || null;
                     lastRecord = body.record || null;
+                    lastNotifyOff = body.notify_off ?? null;
                     lastFiles = a.files;
                     cachedResults = results;
                     cachedGroups = groupResultFiles(a.lead, inspReg.pickResult)
@@ -1019,7 +1022,9 @@
                      * listens to this event and nothing else: the run the
                      * folder's files came from, or null for a container or a
                      * folder with no run in it -- and `points`, a run of
-                     * points' view, at its root alone.
+                     * points' view, at its root alone; `notify_off`, its
+                     * messages' switch, and `run_dir`, the folder the answer
+                     * was read for, which the switch is sent for.
                      * `files` -- EVERY file of
                      * the folder, each with what it is (`about`), and the
                      * file the menu lists first beside them, the report or
@@ -1038,6 +1043,8 @@
                                     ? lastPoint : null,
                                 place: lastPlace, ladder: lastLadder,
                                 record: lastRecord, points: lastPoints,
+                                notify_off: lastNotifyOff,
+                                run_dir: lastRunDir,
                                 files: lastFiles,
                                 dir: boundDir,
                                 diverged: _divergedFromSidebar(),

@@ -20,7 +20,8 @@
  * (`lib/results/point-words.js`).
  *
  * RE-READ WITH THE DIRECTORY, never on a timer: the picker's scan is the one
- * source (§ 2.1).  Hidden where there is no record -- a container, a folder
+ * source (§ 2.1) -- the switch of the run's messages too, until the panel's
+ * own switch answers, whose state is the server's.  Hidden where there is no record -- a container, a folder
  * with no run in it -- and from the moment the panel is bound to another
  * folder until that folder's scan lands: a scan that fails announces
  * nothing, and the previous folder's record must not stand under the new
@@ -28,6 +29,7 @@
  */
 
 import { runPointWords } from "/static/lib/results/point-words.js";
+import { ask } from "../server.js";
 import { mountLoad } from "/static/lib/results/run-load.js";
 
 const NS = window.molbuilder || {};
@@ -556,7 +558,8 @@ function deckSection(rec) {
 /* `dir` is the folder the page is bound to (the scope); `record` the run
  * the folder's files came from, or -- at a run of points' root -- its point
  * at work's, `points` that run's view. */
-const shown = { record: null, dir: "", points: null, load: null };
+const shown = { record: null, dir: "", points: null, load: null,
+                notifyOff: null, runDir: "" };
 let open = false;
 /* THE LOAD CARD'S FOLD, its own: opening it opens no detail of the run. */
 let loadOpen = false;
@@ -574,6 +577,43 @@ function leadOf(points) {
             at ? (points.state === "running" ? "at work: "
                   : "the last to run: ") + words : ""]
         .filter(Boolean).join(" \u00b7 ");
+}
+
+/** ITS MESSAGES, OFF OR ON (§ 3a): the run's switch (`run-reports.md`
+ *  § 3.0a), its state the folder answer's, one button that switches it --
+ *  sent through the one reader (`POST /api/results/notify`), the state the
+ *  server answers drawn, a refusal said beside it. */
+function messagesLine() {
+    const off = shown.notifyOff === true;
+    const line = el("p", "rp-messages");
+    line.appendChild(el("span", "rp-part", off
+        ? "messages to its channels: off \u2014 its events still recorded, "
+          + "sent to none"
+        : "messages to its channels: on"));
+    const switchIt = el("button", "rp-switch", off ? "Switch on" : "Switch off");
+    switchIt.type = "button";
+    const said = el("span", "rp-said tone error", "");
+    switchIt.addEventListener("click", async () => {
+        switchIt.disabled = true;
+        // THE FOLDER THE ANSWER WAS READ FOR -- a run picked off a ladder
+        // too, never the scope the page is bound to (§ 3a).
+        const a = await ask("/api/results/notify",
+                            { method: "POST", body: { path: shown.runDir, off: !off } });
+        if (!a.ok) {
+            switchIt.disabled = false;
+            said.replaceChildren(NS.dom.codeWords(a.error));
+            return;
+        }
+        shown.notifyOff = a.body.notify_off;
+        // THE LINE ALONE IS DRAWN AGAIN -- the panel's folds stay as the
+        // person left them -- and focus goes back to its button
+        // (ui-contract.md § 4.1).
+        const fresh = messagesLine();
+        line.replaceWith(fresh);
+        fresh.querySelector(".rp-switch").focus();
+    });
+    line.append(switchIt, said);
+    return line;
 }
 
 /** THE CARD'S CLOSED LINE, the Run panel's and the Load card's alike: its
@@ -657,6 +697,8 @@ function renderRun() {
         if (again) again.focus();
     });
     host.appendChild(head);
+    // A FOLDER IN NO RUN has no switch, and no line.
+    if (shown.notifyOff !== null) host.appendChild(messagesLine());
 
     if (open) {
         const body = el("div", "rp-body");
@@ -678,11 +720,14 @@ if (C.EVENT_FILE_SELECTED) {
         const record = d.record || (points && points.at_work
                                     && points.at_work.record) || null;
         // A FILE PICKED FROM THE SAME SCAN carries the record already shown:
-        // nothing to draw again -- the Load chart keeps its zoom.
+        // nothing to draw again -- the Load chart keeps its zoom, and the
+        // switch the state its own answer drew.
         if (record === shown.record && points === shown.points
             && (d.dir || "") === shown.dir) return;
         shown.points = points;
         shown.record = record;
+        shown.notifyOff = d.notify_off ?? null;
+        shown.runDir = d.run_dir || d.dir || "";
         shown.dir = d.dir || "";
         render();
     });
@@ -693,6 +738,8 @@ if (C.EVENT_SCOPE_CHANGED) {
         if (shown.record && dir !== shown.dir) {
             shown.record = null;
             shown.points = null;
+            shown.notifyOff = null;
+            shown.runDir = "";
             shown.dir = dir;
             render();
         }

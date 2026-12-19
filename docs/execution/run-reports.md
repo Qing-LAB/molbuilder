@@ -841,7 +841,8 @@ while it is there no channel hears anything — the event is still said and reco
 log's `[NOTIFY]` line, which says *&lt;event&gt;: off for this run (notify-off): not sent* — a run of points' report
 steps' in the log at its root, each point's monitor's in that point's log), so the run's history stays whole and the N-hour clock runs as before; once it is gone, the next
 message goes. Its contents are never read: `touch` sets it, `rm` takes it away. **`molbuilder jobs notify <id> off|on`** sets it in each of one job's runs
-([`job-system.md`](?doc=execution/job-system.md) § 6.0a); one door reads and sets it (`runrecord.notify_off`,
+([`job-system.md`](?doc=execution/job-system.md) § 6.0a), and the Results tab's Run panel in the run
+selected ([`web/results.md`](?doc=web/results.md) § 3a); one door reads and sets it (`runrecord.notify_off`,
 `set_notify_off`). **A run prepared before 2.114.0 carries a monitor that does not look for it** — prep writes the
 monitor into each run — so its job keeps sending as it was set up; prepared again, it looks.
 

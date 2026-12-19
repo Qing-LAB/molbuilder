@@ -86,15 +86,16 @@ def served_page(base: str, path: str):
     """A page as the app at ``base`` serves ``path``: its markup, and the
     classic scripts its header loads before the page's own module, as the
     files :func:`run_node` runs before a test's snippet.  A deferred script
-    -- one a browser runs once the page is parsed -- is not among them: a
-    test that needs one names it."""
+    -- one a browser runs once the page is parsed -- is not among them, nor
+    one served from outside the static tree (a vendor route's, Plotly's on
+    the Results tab): a test that needs one names it."""
     import re
     import urllib.request
     with urllib.request.urlopen(f"{base}{path}") as r:
         page = r.read().decode()
     classic = re.findall(r'<script src="([^"]+)"(?![^>]*\bdefer\b)', page)
     return page, [STATIC / src.split("/static/", 1)[1].split("?")[0]
-                  for src in classic]
+                  for src in classic if "/static/" in src]
 
 
 def served(base: str) -> str:

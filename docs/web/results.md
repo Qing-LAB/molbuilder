@@ -961,7 +961,7 @@ kinds of evidence — a rate estimated from timestamps beside the SCF-timing
 instrument's, an end time taken from a file's modification time beside the
 output's own `>> End of run`.
 
-**Closed, it is one line** — the engine and version, the ranks, **when the
+**Closed, it is one line** — under it the messages' line where the run has one (below) — the engine and version, the ranks, **when the
 job started and its time limit**, how it ended, whether each phase converged,
 and how many findings — so it never pushes the result off the screen *(the
 person, 2026-12-17: "make the summary text … clear about when the job started,
@@ -991,6 +991,19 @@ them when a number looks wrong:
 | **Setup** | one table — parameter · default · asked · used — the rows where asked ≠ used first and marked; an item the deck does not set reads *engine default*; a key read to several values shows them all, and the engine's own echo beside them; then, folded with its count, the keys the engine read that no catalogue item names; then the pseudopotentials | `setup` |
 | **Computation** | engine, build and solver; host and environment; the launch asked beside the ranks the engine ran on — and, for a run a sequence's group sent, the sequence that sent it, by its name, its job the sequence's (`computation.launch.sequence`); where the run came from, in the one composer's words ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — *Continued from* the run its launch record names, or the sentence of a run that continued from none (`continued_from_none`); a point, *Taken over from* the point its run's index names (`taken_over_from`), else *Continued from* or *Started from* its own start — stated only where a record says it ([`model/parse.md`](?doc=model/parse.md) § 5d.1a); the job's start and the time limit it was told (*Job started*, *Time limit*); start, end, engine wall time, seconds per iteration by phase; TBtrans's account of its loop and, while its estimate stands, when it was made (a transmission); peak memory against its limit, each a size in the server's words, and what each percentage is a fraction of, in the monitor's words (`basis_said`); the exit | `computation` |
 | **Deck** | its path and sha256; whether it is still the stage's current deck — the deck prep wrote for it, read with the files beside the run's own, so a vibration call's coordinates, which its job writes, never read as a change (`runs.Run.current`); for a gathered stage, what was taken from which run — a point of a run of points, its run's gather and its own (`.gathered-from` at `run-<n>/` and in the point's folder); **View**, which opens it in the sidebar's text viewer (`projects.showPreview`) | `deck` |
+
+**Its messages, off or on** *(the person, 2026-12-18: "result tab can expose the switch too for
+the current selected run")*. Under its head the panel says whether the run's messages go to its
+channels — *messages to its channels: on*, or *off — its events still recorded, sent to none* — with
+one button that switches them, *Switch off* or *Switch on*: the run's switch, `notify-off` in its
+folder ([`run-reports.md`](?doc=execution/run-reports.md) § 3.0a), the one `molbuilder jobs notify`
+sets — a point's, its run's; at a run of points' root, the run's. Its state is the folder answer's
+`notify_off` ([`model/parse.md`](?doc=model/parse.md) § 5.0), carried in the picker's selection
+beside the record; the button sends `POST /api/results/notify` and draws the state the server answers,
+a refusal said beside it — sent for the folder the answer was read for, a run picked off a
+ladder alike, never the scope the page is bound to. A folder in no run shows no line; nor does a
+run of points' root before any of its points has run, the panel there having no record yet — its
+switch is then a point's folder's, or `molbuilder jobs notify`'s.
 
 **The Load card, under the Run panel, draws the run's samples** *(the
 person, 2026-12-17: "a summary of the utils.csv when present to show the
@@ -1464,7 +1477,11 @@ presenters pass (the same section; see [`presenters.md`](?doc=web/presenters.md)
   with, through the route, on a road-made vibration and optimization: each
   folder's own state, the run of points' view at its root and its points'
   folders, the point a folder is, the ladder's every run, and every path
-  whole (§ 0.2, § 0.3, § 2.4, § 3a).
+  whole (§ 0.2, § 0.3, § 2.4, § 3a); the switch of a run's messages read and
+  set through `/api/results/notify`, a point's folder switching its run's.
+- `test_run_panel_messages_js.py` — the Run panel's switch on the served
+  page: a run's folder selected, a run picked off its ladder, and a file of
+  the same scan picked after a switch (§ 3a).
 - `test_results_file_picker_e2e.py` — a tab return's rescan of the file on
   screen leaves no *Parsing…* up (§ 2.1, § 2.2). The picker's other rules — one
   scan per visit, Reload, the folder it owns — are owed a test on a real run
