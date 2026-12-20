@@ -25,9 +25,9 @@ How molbuilder got here, release by release, is
 
 ---
 
-## ▶ Where we are *(2026-12-18)*
+## ▶ Where we are *(2026-12-20)*
 
-**2.114.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.115.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -47,7 +47,9 @@ notification bar stays cleared in this browser; 2.112.2 `summarize bench` ending
 while a trial has not ended — the launch that sends a trial its queue refused — and three helps made true; 2.113.0
 `molbuilder jobs log`, `jobs forget` and `jobs clean`, and `jobs status` naming a queue job's files; 2.114.0 one job's
 messages off or on while it runs (`notify-off`, `molbuilder jobs notify`); 2.114.1 the Run panel's switch for the run
-selected; 2.114.2 the CLI's help true to every verb. The Sol validation runs are prepared in
+selected; 2.114.2 the CLI's help true to every verb; 2.115.0 refining selected modes, live — every mode's
+optical calls planned, the stage's weights choosing which run and when, the calls of modes off *left out*, and
+`jobset status <stage>` and `postprocess.raman_queue` saying what is to come. The Sol validation runs are prepared in
 `molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
 
@@ -74,37 +76,14 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 Each read again in the code on 2026-12-17; the source row in brackets. In this order
 *(the person, 2026-12-18)*.
 
-- **2.115 — refining selected modes, live: the contract first** *(the person, 2026-12-19: "design at framework and
+- **2.115.1 and 2.115.2 — refining selected modes, live: the pages, and the table as a file** *(the person, 2026-12-19: "design at framework and
   api leve goes first and document contract must be clear and confirmed/reviewed before full implementation. this is
   the single source of truth")* — the design is `engines/vibration.md` § 5.12, part 0, and `execution/runs-of-points.md`
   § 1.2, *The kind's pick* and *What a planned point's folder holds*; each build below follows it and restates none of
   it. The person's yes on it, on three reviews' fixes and the fix readers', and on a call's folder holding only what is
   its own (2026-12-19: "consolidate, and check again … update contract, and the implement when all contracts are in
-  order"); **its last reading, then the code.** Today's gaps, each release's (part 0.2 lists each release's texts):
-  - **2.115.0 — the run, the command line and a script.** *The framework*: the pick script and its step (none today;
-    the walk is shell alone, `submit._walk_script`, the kind table's moments `before`, `after`, `finish`); launch's
-    first pick on this machine (`submit._points_walk`, `firsts`) and the fallback to name order (`submit.WalkLoop`) go;
-    each point's `turn` on the rows, for the stage's newest run (composed in `continuation.points_state`), and the declaration's `queue` part (today `monitor`
-    counts the points still to run, and no part names a queue); *left out* (today a point the walk never ran is *not
-    run*, and the run *failed*, `runpoints.run_state`), read on the job by `runpoints.rows_of` (today a `left_out`
-    entry reads still to run, and `close` stamps it *not run*) and on this machine from the index (today
-    `continuation.point_rows` and `runs._as_a_point` read every point from its folder alone), a state word everywhere
-    one is checked (today `RunStatus` refuses it, `parse/dirs/job.py` `RUN_STATES`; `_run_ending.ENDED_WORDS` makes it
-    *pending*; the pages' `_badgeKind` shows it *running*); the index's top-level `pick_ended` (today `_INDEX_BODY`
-    reads it as an unknown key); the run's end at the loop step's end (today only a point's end, `runpoints.said`);
-    the dry pick before op. 17 (`_all_done`) and in the next step (today `runstatus._steps` gives a finished group no
-    step); a planned point's folder without the programs (today each call gets copies: the planner's through
-    `runfiles.beside_the_deck`, which appends the job's finish; a launch opening one again through
-    `materialize.bring_files` from prep's `Job.beside_deck`, `submit.py`; op. 17's end alone copying every bundle into
-    the last call's folder, `submit.py`; and the run script names `mb_monitor.pyz` in its own folder, `runwrap`). *The kind*: the weights' grammar
-    (`selection.read_order` takes a mode 0 and a negative weight today); every mode planned by the `fc` step (today
-    *Raman for*'s, `_plan_optical`); the pick over the planned calls; *left out* among the frame states (today
-    `results.OPTICAL_STATES` holds five, and `checked_optical` refuses any other); a run whose calls all ended left
-    out recorded as none computed; the words of the modes computed (today `modes_the_step_could_not_take`,
-    `raman.step_words_of` and `methods.RAMAN_ROUTE_WORDS` read the modes planned as picked); the queue composer and the
-    count from the rows' states and places; `postprocess.raman_queue`, `jobset status <stage>`, the next step; prep's
-    count; the words of a run that ended with nothing on; the Run panel's line, as served. *Owner:*
-    engines/vibration.md § 5.12; execution/runs-of-points.md
+  order"); 2.115.0 built the run, the command line and a script. What is still to come, each release's (part 0.2 lists the
+  texts each changes):
   - **2.115.1 — the pages.** Each stage's weights in the modes table, served by the load with no laser (today the merged
     table exists only once a laser is typed, `web/blueprints/spectra.py`, and `RamanStages.to_wire` carries no
     weight); the door that writes them (none today; `raman-order`'s row says molbuilder only reads it); typed weights
