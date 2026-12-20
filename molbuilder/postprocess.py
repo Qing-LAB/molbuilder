@@ -32,9 +32,10 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         ``raman_view`` -- a SIESTA vibration's Raman at a laser, from its
         optical calls, its spectra cut lower where asked (`spectra.raman`);
         ``raman_stages`` -- its Raman across its *Refine Raman* stages
-        (`spectra.raman_stages`); ``read_raman_order``,
-        ``next_optical_call`` -- a stage's weights and the optical call its
-        run walks next (`siesta.vibration_phases`); ``RAMAN_STEPS``, ``raman_step_q``,
+        (`spectra.raman_stages`); ``read_raman_order``, ``raman_queue``,
+        ``next_optical_call`` -- a stage's weights, what is to come of each
+        optical call, and the call its pick named last
+        (`siesta.vibration_phases`); ``RAMAN_STEPS``, ``raman_step_q``,
         ``raman_step_words`` -- SIESTA's Raman step: its two rules, each
         mode's push by a rule, and the step in its one wording
         (`vibration`); ``activity_classes`` -- each mode's
@@ -318,7 +319,7 @@ def raman_stages(calculation, *, laser_nm: float,
     shows it beside a result (`spectra.raman_stages.raman_stages`;
     `engines/vibration.md` § 5.12, item 5): each stage's run, the run its
     force constants were taken from, its cutoff, a molecule's HOMO-LUMO gap
-    and its three cuts; each picked mode's strength at ``laser_nm`` from the
+    and its three cuts; each computed mode's strength at ``laser_nm`` from the
     merged stage with the finest cutoff that computed it, the others
     beside; a stage whose force constants are not the first stage's shown
     run's listed apart, saying why.  ``calculation`` is the calculation's
@@ -332,13 +333,53 @@ def raman_stages(calculation, *, laser_nm: float,
                    broaden_ev=broaden_ev, activity_share=activity_share)
 
 
+def raman_queue(stage):
+    """WHAT A SIESTA VIBRATION STAGE WILL RUN NEXT -- the one answer
+    (`engines/vibration.md` § 5.12, part 0, item 5): each optical call of
+    the stage's newest launched run, in its listing order, its state as the
+    run's rows say it and what is to come of it -- composed from the
+    stage's `raman-order` as it is now (`continuation.read_points`); for a
+    *Refine Raman* stage not launched yet, its calls as its launch will
+    plan them (`points.PointsOf.to_come`).  Each ``{call, mode, side,
+    words, state, turn, weight, weight_from, coming}``: ``turn`` its place
+    in what is to come, 0 the next, ``None`` for a call the pick would not
+    run; ``weight`` its mode's, ``weight_from`` *its line* or *Raman for*;
+    ``coming`` the same in words.  ``stage`` is the stage's folder, or any
+    folder or file inside it, as :func:`read_raman_order` takes it; a
+    stage the description no longer holds refused by name
+    (``ValueError``)."""
+    from .calculation import at
+    from .jobset.continuation import read_points
+    from .jobset.materialize import newest_launched
+    from .jobset.points import points_of
+    from .runpoints import COMING, state_word
+    from .siesta.vibration_phases import OPTICAL
+    calc = at(stage)
+    folder = _stage_folder(stage)
+    home = next((h for h in calc.homes() if h.dir.name == folder.name), None)
+    if home is None:
+        raise ValueError(f"{folder.name} is a stage the calculation's "
+                         f"description no longer holds")
+    run = newest_launched(home.dir)
+    rows = (read_points(calc, home.name, run).rows if run is not None
+            else points_of(calc.task).to_come(calc, home.name))
+    return [{"call": r.get("call"), "mode": r.get("mode"),
+             "side": r.get("side"), "words": r.get("words"),
+             "state": state_word(r), "turn": r.get("turn"),
+             "weight": r.get("weight"), "weight_from": r.get("weight_from"),
+             "coming": r.get(COMING)}
+            for r in rows if r.get("phase") == OPTICAL]
+
+
 def next_optical_call(run):
-    """THE OPTICAL CALL A SIESTA VIBRATION'S RUN WALKS NEXT, as its last pick
-    recorded it in the run's index (`siesta.vibration_phases.next_point`;
-    `engines/vibration.md` § 5.12, item 4): ``{call, mode, weight}`` -- the
-    call's folder name below ``optical/``, its mode (``None`` the
-    equilibrium) and the weight the stage's ``raman-order`` gave it then --
-    or ``None`` when none is left, or the path lies in no run of points.
+    """THE OPTICAL CALL A SIESTA VIBRATION'S RUN'S PICK NAMED LAST, as it
+    recorded it in the run's index (the pick's step,
+    `spectra.siesta_vibration.pick_call`; `engines/vibration.md` § 5.12,
+    part 0) -- while the run goes, the call running; what runs after it is
+    :func:`raman_queue`'s: ``{call, mode, weight}`` -- the call's folder
+    name below ``optical/``, its mode (``None`` the equilibrium) and its
+    mode's weight then -- or ``None`` when none is left, or the path lies
+    in no run of points.
     ``run`` is the run's folder, or any folder or file inside it: the run
     it lies in (`calcdirs.where`'s ``run_folder``), its index at its root
     (`runs.points_index_of`).  A path that is not there, or in no
@@ -362,25 +403,34 @@ def read_raman_order(stage):
     """THE WEIGHTS A SIESTA VIBRATION STAGE'S ``raman-order`` GIVES ITS
     MODES, as its run reads them before each optical call
     (`siesta.vibration_phases.stage_weights`; `engines/vibration.md` § 5.12,
-    item 4): ``(weights, skipped)`` -- ``{mode: weight}``, the equilibrium
-    mode 0, and the lines read wrong, each as written; ``({}, [])`` with no
-    file, the listing order.  ``stage`` is the stage's folder, or any
+    part 0, item 2): ``(weights, skipped)`` -- ``{mode: weight}``, each mode
+    from 1, 0 off, 1 on, above 1 ahead -- and the lines read wrong, each as
+    written; ``({}, [])`` with no file, every mode as *Raman for* picks
+    it.  ``stage`` is the stage's folder, or any
     folder or file inside it -- a run's, a call's: the stage it lies in
     (`calcdirs.where`'s ``stage``).  A path that is not there, or in no
     calculation, is refused as :func:`export` refuses it
     (`calculation.at`); one in its calculation but in no stage -- the
     calculation's own folder -- is refused by name (``ValueError``)."""
-    from pathlib import Path
-    from .calcdirs import where
     from .calculation import at
     from .siesta.vibration_phases import stage_weights
     at(stage)
+    return stage_weights(_stage_folder(stage))
+
+
+def _stage_folder(stage):
+    """THE STAGE FOLDER A PATH LIES IN -- the stage's folder, or any folder
+    or file inside it (`calcdirs.where`'s ``stage``) -- the one rule the
+    weights' doors read a stage by; one in its calculation but in no stage
+    -- the calculation's own folder -- refused by name (``ValueError``)."""
+    from pathlib import Path
+    from .calcdirs import where
     folder = Path(stage) if Path(stage).is_dir() else Path(stage).parent
     w = where(folder)
     if w.stage is None:
         raise ValueError(f"{stage} lies in no stage of its calculation: name "
                          f"a stage's folder, or a folder or file inside it")
-    return stage_weights(w.root / w.stage)
+    return w.root / w.stage
 
 
 def export(calculation, to, *, fmt: str = "netcdf", **asks):
@@ -658,7 +708,8 @@ __all__ = ["AtomIndexMap", "AtomIndexUnknown", "RunStepsError", "atom_index_map"
            "raman_step_words", "degenerate_set_totals",
            "is_imaginary", "largest_move", "projected_on_mode",
            "infrared_view", "list_runs", "openable", "parse", "raman_view",
-           "next_optical_call", "raman_stages", "read_optical_data",
+           "next_optical_call", "raman_queue", "raman_stages",
+           "read_optical_data",
            "read_raman_order",
            "read_steps_data", "read_raman_data", "read_spectra_data", "read_steps",
            "read_chart_data",

@@ -173,7 +173,8 @@ panel and `jobset status` read: *Finished*, *Stopped* (failed — the reason
 beneath: the output's own stop where it states one, else the run's own words,
 such as *stopped before its end: no exit recorded*), *Queued*, *Not launched*,
 *Not run* (a point its run's walk ended before starting: over, and never
-started), *Record unreadable* (the reader's own words beneath, naming the file and the
+started), *Left out* (a point its run's pick never chose: over, and never
+started, the kind's reason beneath), *Record unreadable* (the reader's own words beneath, naming the file and the
 way out), else *Running*. A file that belongs to no run — an upload — is read by its own
 ending (`run_state`, [`model/parse.md`](?doc=model/parse.md) § 2b): `ended` is
 *Finished*; an ending that did not reach its end *Stopped* — the server says

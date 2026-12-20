@@ -168,7 +168,9 @@ def render_correction_script(
     # finished run -- so it imports nothing from the package.  It FINDS the
     # output by the catalogue's names (`runrecord.run_output`) and READS it
     # with SIESTA's one reading pass, both from the monitor's bundle that
-    # lies beside it in every run (`runfiles.MONITOR_BUNDLE`), so the energy, the
+    # lies beside it in every run it is written into -- never a planned
+    # point, which holds neither (`runfiles.MONITOR_BUNDLE`;
+    # `runs-of-points.md` § 1.2, *What a planned point's folder holds*) -- so the energy, the
     # cell and SIESTA's own term are read as every reader of a run reads
     # them; the physical constants are inlined.
     #

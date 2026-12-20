@@ -513,6 +513,7 @@ A group's row is the first of these that applies, read top to bottom:
 | launched, a launch record that does not read | **unreadable**, naming the stage, in its reader's words | — |
 | launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold` — `--cold` alone where warm would take nothing from its latest run (R-L17); or its way on first (below) — a job an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
 | launched, a pending run — a refused send's `run-N`, or a first run prepared again in a launched group | the stage, *opened by a launch whose send was refused* — or prep's words | the launch that fills it (`commands.launch_pending`) — a job an older molbuilder prepared, its group's prep (§ 6.1b there) |
+| every member's newest run finished, one with something its kind's pick would run ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*, rule 10) | **finished** — *launch it again*, the run's count beside it, which names what is to come; the next step | `launch task --stage S` |
 | every member's newest run finished | **finished** | — |
 | any other state | that state, naming the stage | — |
 
@@ -541,10 +542,12 @@ Below it comes its way on, to change it first (`ready.way_back`): a run out
 of memory or time limit goes on with its job request changed and its group prepared
 again; a change to what it computes is the three lines.
 
-**The next step is the first group not finished**, marked *next*, its lines
-under it; the groups after it each say where they stand. With every group
-finished, the last group says so — and, for a calculation whose result gathers
-its stages, names `summarize task`: one door, asked by the step and by the
+**The next step is the first group not finished** — or finished with
+something its kind's pick would run (the table's *launch it again* row) —
+marked *next*, its lines under it; the groups after it each say where they
+stand. With every group finished and none with something to pick, the last
+group says so — and, for a calculation whose result gathers its stages,
+names `summarize task`: one door, asked by the step and by the
 verb alike (`summarize.sum_of`, the summary the kind table names for the
 calculation's kind on its engine — a transport calculation's, a SIESTA
 vibration's displacement sweep). A benchmark keeps its own next step (§ 7).
@@ -637,7 +640,7 @@ name no refusal.
 | **R-L13** | `--from` on a transport stage, or `--cold` at its first launch — but a stage of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
 | **R-L14** | `--gather` at a first launch, on a stage that is not a transport stage, on a stage that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
 | **R-L17** | launched again warm, and its newest launched run left none of the files it takes — a run of points whose points would continue from their warm files (relaunch *continue*): no point done, and none of those left them | `--cold` | `submit._launch_again` (`materialize.continuation_files`); a run of points, `submit._points_walk` (`continuation.warm_takes_nothing`) |
-| **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
+| **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too) — or, its kind picking, finished with nothing left to pick (a vibration with no mode on left: its words say to raise a weight in the stage's `raman-order`); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`, or the kind's words; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
 | **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words; a run of points' index, `--cold` beside them (a cold launch reads none) | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`); a run of points' index, by `submit._points_walk` |
 | **R-L22** | at the send, the folder is not what it was when planned — the plan made again from it now differs, or is refused | launch again, to see the new plan | `submit.send_launch` (`_same_folder`) |
 | **R-L23** | at the send, nobody to ask and no `--yes` | `--yes` | `submit.send_launch` |

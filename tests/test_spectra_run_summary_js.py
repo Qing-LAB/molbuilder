@@ -28,8 +28,8 @@ _SAID = {
     # optical calls were pushed by, then the prompt (§ 3.3).
     "CO2": ("from the run's charges — the free atoms (2), along z, "
             "Hirshfeld",
-            "SIESTA's optical calculation at ±δQ along each picked "
-            "mode, pushed by half of each mode's zero-point amplitude — "
+            "SIESTA's optical calculation at ±δQ along each mode "
+            "computed, pushed by half of each mode's zero-point amplitude — "
             "type the laser's wavelength — the strength depends on it"),
     # A PySCF result: each strength's route in the load route's words
     # (§ 9b.3).

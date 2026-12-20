@@ -93,12 +93,13 @@ def test_a_taken_over_planner_whose_planning_failed_is_counted_failed(
     assert said == "relax taken over · fc failed · optical: after fc", said
 
 
-def test_no_mode_picked_is_said_once_the_planning_is_recorded(tmp_path):
+def test_no_call_planned_is_said_once_the_planning_is_recorded(tmp_path):
     """`docs/engines/vibration.md` § 5.11, part 7, *the count*: before a
-    taken-over planner plans, the optical calls are *after fc*; *no mode
-    picked* once its planning is recorded (the index's ``selection``) and
-    planned none.  PREVENTS: a refinement waiting to plan said to have
-    picked no mode."""
+    taken-over planner plans, the optical calls are *after fc*; *no call
+    planned* once its planning is recorded (the index's ``selection``) and
+    planned none -- every mode's calls are planned (§ 5.12, part 0), so a
+    run of no mode.  PREVENTS: a refinement waiting to plan said to have
+    planned nothing."""
     rows = _refinement_rows(tmp_path)
     facts = {"phases": ["relax", "fc", "optical"]}
     said = vibration_phases.count_words(rows, facts)
@@ -106,4 +107,4 @@ def test_no_mode_picked_is_said_once_the_planning_is_recorded(tmp_path):
         said
     planned = vibration_phases.count_words(rows, {**facts,
                                                   "selection": {"applied": []}})
-    assert planned.endswith("optical: no mode picked"), planned
+    assert planned.endswith("optical: no call planned"), planned

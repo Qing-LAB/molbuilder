@@ -1692,8 +1692,8 @@
      * (engines/vibration.md § 4.9). */
     function _running(v) { return v === "empty" || v === "running"; }
     /* RAMAN ASKED AND NONE COMPUTED: the phase ended with no route -- a
-     * SIESTA range that kept no mode, no optical call run (engines/
-     * vibration.md § 5.11, part 8); the Methods paragraph says which range.
+     * SIESTA run with no mode on, every optical call left out (engines/
+     * vibration.md § 5.12, part 0); the Methods paragraph says why.
      * The load door's answer (`raman_none_computed`,
      * `spectra.raman.none_computed`). */
     function _ramanNoneComputed(r) {
@@ -1798,8 +1798,8 @@
         const v = _irModeOf(m, state.results);
         return v ? v.intensity_km_mol_words : m.ir_intensity_km_mol_words;
     }
-    /* A PICKED MODE'S RAMAN NOT GIVEN: the view's state for it -- a side
-     * still pending or failed -- with its reason, or null where the view
+    /* A MODE'S RAMAN NOT GIVEN: the view's state for it -- a side still
+     * pending, failed or left out -- with its reason, or null where the view
      * gave a number or holds no such mode (engines/vibration.md § 5.11,
      * part 10). */
     function _ramanStateOf(m) {
@@ -1909,15 +1909,17 @@
                     ? "the result carries no infrared (why: above the chart)"
                     : "no real mode has an infrared strength";
             // THE BAR'S LINE'S WORDS (`_ramanWait`); a view
-            // shown with no number yet is a run whose picked modes have
-            // not both sides done.
+            // shown with no number yet is a run whose modes on have not
+            // both sides done.  None computed: no mode was on -- its
+            // weights, or a Raman for that kept none (engines/vibration.md
+            // § 5.12, part 0).
             const ramanWords = !raman ? "no Raman was requested in this run"
                 : _ramanNoneComputed(r)
-                    ? "no mode lay in the range Raman was asked for (the "
-                      + "Methods paragraph says which)"
+                    ? "no mode was on, so no optical calculation ran (the "
+                      + "Methods paragraph says why)"
                 : _ramanWait(r)
                     ? _ramanWait(r).words + " (in the bar above the chart)"
-                    : "no picked mode has both of its sides done yet";
+                    : "no mode on has both of its sides done yet";
             return "Each line marks where a mode is -- "
                  + irWords + "; " + ramanWords
                  + ".  Click a line to pick its mode.";
@@ -2906,7 +2908,7 @@
             // ...AND EACH SHOWN MARK'S WORD (web/spectra.md § 3).
             _ramanActiveOf(m) === false || _irActiveOf(m) === false
                 ? "inactive" : "",
-            // ...AND A PICKED MODE'S STATE, where its Raman cells show it in
+            // ...AND A MODE'S STATE, where its Raman cells show it in
             // place of a number (§ 3.3).
             (_ramanStateOf(m) || {}).state ?? "",
             _chargeMovedOf(m) != null ? Number(_chargeMovedOf(m)).toFixed(4)
@@ -2978,7 +2980,7 @@
     function _renderModeRow(m, anyES) {
         // Returns an HTMLTableRowElement; caller appends to tbody.
         const fmt = (v, dp) => v == null ? "—" : Number(v).toFixed(dp);
-        // A PICKED MODE WHOSE SIDES ARE NOT BOTH DONE names its state, the
+        // A MODE WHOSE SIDES ARE NOT BOTH DONE names its state, the
         // reason on hover -- never the "—" of a mode no call was made for.
         const notGiven = _ramanStateOf(m);
         // A MODE ITS CHANNEL'S MARK CALLS INACTIVE reads its number and the

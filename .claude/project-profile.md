@@ -7,6 +7,8 @@
 - package: molbuilder
 - env: MOLBUILDER_CONFIG_DIR={run}/config, MOLBUILDER_PROJECTS={run}/projects
 - plan: `docs/plans/plan.md`
+- ask first: sbatch, conda install, conda create, conda remove
+- tool traces:
 
 ## Where the rules live
 
@@ -17,10 +19,20 @@
   is stated at its door and asked everywhere else.
 - `docs/execution/job-contracts.md` owns the file catalogue (`runfiles`), run
   files, warm files and scratch; `docs/execution/checkpointing.md` the saves;
-  `docs/execution/job-system.md` and `job-request.md` the jobs; `docs/model/`
-  the data files and structures; `docs/web/` the pages; `docs/engines/` each
-  engine and calculation kind.
+  `docs/execution/job-system.md` and `job-request.md` the jobs;
+  `docs/execution/runs-of-points.md` the run of points — the walk, the index,
+  the declaration (`jobset.points.PointsOf`), the kind's pick and what a
+  planned point's folder holds (§ 1.2); `docs/execution/run-reports.md` a
+  run's events and who sends each; `docs/model/` the data files and
+  structures; `docs/web/` the pages; `docs/engines/` each engine and
+  calculation kind.
 - `docs/archive/` is history, not rules.
+
+## Prior art
+
+None named: molbuilder settles a question from its own chapters and the
+engines' manuals (SIESTA's under its env's `Docs/`, PySCF's), read before any
+design that leans on an engine's behaviour.
 
 ## Layers
 
@@ -39,13 +51,19 @@ module's top or inside a function — apart from A7's named exceptions.
 
 Modules copied beside a job and imported there without molbuilder: the
 members of each bundle in `runwrap.BUNDLES` (`runwrap.members`) -- the
-monitor's, a SIESTA vibration's finish and the PySCF script's imports --
+monitor's, a SIESTA vibration's own steps (`plan`, `record`, `pick`,
+`finish-run`) and the PySCF script's imports --
 all gathered by one closure (`runwrap.bundle_members`) from each module's `TRAVELS_WITH`. Each imports the other members both ways
 (`try: from .x import ...` / `except ImportError: from x import ...`) and
 declares `TRAVELS_WITH` for what it imports. Check: build the bundle in
 scratch and import every member with the job env's own Python, by its path,
 `-I` and no molbuilder on the path; `tests/test_monitor_notify_policy.py::test_each_bundle_loads_on_the_packages_its_row_allows_alone`
-does every bundle on its row's packages alone.
+does every bundle on its row's packages alone. A point its job plans in a
+container holds only what is its own (`runs-of-points.md` § 1.2, *What a
+planned point's folder holds*): it runs the container's one copy of the
+programs, and every program a run script starts or checks is named through
+`_mb_programs` (`runwrap._program`; `..` for a planned point, `.` otherwise)
+-- a program named any other way in a run script is a finding.
 
 ## What runs in an env is the env's own
 
@@ -83,6 +101,15 @@ and `tests/test_launch_door_gate.py`'s job rows.
 - `identity` — labels, stage tokens, the label cap.
 - The generated run scripts and decks (`runwrap`, `script_emit`): a change
   there reaches every job a person prepares.
+- A run of points' index and its words (`runpoints`: the rows, `close`,
+  `run_state`; `_run_ending.ENDED_WORDS`, `points_state`) and the run states
+  (`parse.dirs.job.RUN_STATES`, `FINAL_STATES`) -- read on the job, by
+  status, the run door, the count, the result's frame states and the pages'
+  state maps (`lib/state-chip.js`, `lib/trajectory/core.js`).
+- The status rows every surface reads (`jobset.runstatus.StageStatus`, its
+  `points` the run's own rows as `continuation.point_rows` makes them) --
+  `jobset status`, the Results tab's ladder (`every_run`) and Task setup's;
+  a row of another shape kept in a field of its own.
 
 ## Running the project's code in isolation
 
@@ -93,10 +120,18 @@ tool itself).
 
 ## Tests
 
+- **What earns a test**: `docs/process/testing.md` § 3b (*A test earns its
+  place by the failure it would have caught*, its three kinds and what does
+  not earn a place) and § 3a (the end product, never the source); a test's
+  input is what molbuilder's own road writes, through its doors (the road's
+  helpers in `tests/support/road.py`, a real run's in
+  `tests/support/real_runs.py`); its expectation comes from the contract.
+  A changed contract re-evaluates its tests as a whole before any failing one
+  is touched.
 - Always `tools/testrun.py` under the `molbuilder` environment, from the
   repository root — never raw pytest: `run <files or nodes>` for a targeted
   set (by node id; `-k` is refused); default workers.
-- The whole fast suite is `run none2e` (about seven minutes); it is never a
+- The whole fast suite is `run none2e` (about ten minutes); it is never a
   default release step — only when a targeted set cannot bound the change,
   said why first. The slow browser and engine tests run once, last, and only
   the named files (`run tests/<file>_e2e.py ...`), never the whole `run e2e`
@@ -136,8 +171,20 @@ tool itself).
   runs write.
 - The triage question for every finding: does it break molbuilder's own
   workflow? If not, it is dropped.
-- Findings grouped by owning door; a design change goes to the person before it
-  is fixed.
+- **Is it a real case?** Three checks on every finding before it is
+  reported *(the user, 2026-12-04, 2026-12-09, 2026-12-11, 2026-12-12)*:
+  1. Would a person using molbuilder as its documents describe ever get
+     here? A problem that needs a file edited by hand, a value no page or
+     command sends, or a chain of unlikely steps (A, then B, then C) is not
+     a finding — e.g. a record edited after prep, a run begun on one release
+     and continued on another.
+  2. Is there code that exists only for such a case? Extra checks, branches
+     or saved state for it are reported as code to remove, never as a gap to
+     fill; where the case can still happen, the fix is a plain refusal and a
+     sentence in the documents, never new machinery.
+  3. Did this change touch it? A problem in code or behaviour the change did
+     not touch, and was not asked to change, is left out of the report — a
+     finding only where this change's own edit made it wrong.
 
 ## Not a finding here
 
@@ -168,5 +215,8 @@ server is started; the dev server is the person's.
   `docs/plans/plan.md`.
 - Review records: `docs/archive/audits/<date>-<name>/`, listed in
   `docs/archive/README.md`.
-- Commits only after the person's yes; the author and the other release
-  mechanics are the person's to state.
+- Commits are made as the release steps say, without a stop; a push only
+  after the person's word in the conversation, run once they give it (no
+  second prompt); the author and the other release
+  mechanics are the person's to state. The profile itself is checked against
+  the chapters each release changed, and updated in the same change.

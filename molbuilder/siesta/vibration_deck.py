@@ -90,7 +90,7 @@ def optical_block(struct: Structure, cfg, derived: dict) -> str:
             "# written to",
             f"# {compose(cfg.system_label, SIESTA_EPSIMG)}.  The run's Raman "
             "phase runs one such",
-            "# call at the equilibrium and at +/-dQ along each selected mode;",
+            "# call at the equilibrium and at +/-dQ along each mode on;",
             "# the polarizability and the Raman strength are derived from",
             "# eps2 when the result is presented, at the laser and the width",
             "# a person asks (science/vibrational-optical-response.md 3).",

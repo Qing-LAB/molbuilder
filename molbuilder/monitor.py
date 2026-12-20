@@ -587,8 +587,9 @@ class WatchedRun:
         # computed -- ran here, never one taken over (§ 4.7).
         st.units_done = sum(1 for r in same
                             if r["ran"] and not r.get("taken_from"))
-        # LEFT: what the walk will still run of this phase, by the one rule.
-        st.units_left = sum(1 for r in _rp.still_to_run(rows)
+        # LEFT: what the walk will still run of this phase, by the one rule
+        # -- in a run its kind picks, the points with a turn.
+        st.units_left = sum(1 for r in _rp.left_to_run(rows)
                             if r["phase"] == me["phase"])
         if took:
             st.unit_s = sum(took) / len(took)
@@ -2899,10 +2900,11 @@ def _deck_main(args) -> int:
 #: operations 9 and 10): the verb and its two words, as every point's run
 #: script renders them (`runwrap._point_block`) -- and the kind's steps
 #: alone, as their scripts render them (`runwrap.render_step_alone`): the
-#: run's end, every point taken over (op. 17), and a planner's step after
-#: the engine, where the walk plans its points again (§ 1.2).
+#: run's end (op. 17, and at a picking container's loop's end), a
+#: planner's step after the engine, where the walk plans its points again,
+#: and the kind's pick before each point of a picking container (§ 1.2).
 POINT_VERB, POINT_STARTED, POINT_ENDED = "point", "started", "ended"
-POINT_FINISH, POINT_PLANNED = "finish", "planned"
+POINT_FINISH, POINT_PLANNED, POINT_PICK = "finish", "planned", "pick"
 
 def _point_of(folder: Path) -> "Tuple[Optional[Path], Optional[str]]":
     """THE RUN A POINT'S FOLDER LIES IN, AND WHICH POINT IT IS -- its path
@@ -2923,28 +2925,40 @@ def _run_of(folder: Path) -> Optional[Path]:
     return _point_of(folder)[0]
 
 
+def _program_name(bundle: Optional[str]) -> str:
+    """A program as a step's words name it -- its file's name, never the
+    folder a script found it in (`runs-of-points.md` § 1.2, *What a
+    planned point's folder holds*)."""
+    return Path(bundle).name if bundle else "the job bundle"
+
+
 def _kind_step(bundle: Optional[str], verb: str, *args: str) -> int:
     """ONE OF THE KIND'S OWN STEPS, run in its place (`runs-of-points.md`
-    § 1.2): the job's bundle beside the deck, with the job's python -- this
-    one, isolated as every bundle is (:data:`BUNDLE_PYTHON_FLAGS`) -- its
-    lines in the point's session log; its exit."""
+    § 1.2): the job's bundle -- where the run script names the job's
+    programs, beside the deck or in a planned point's container -- with
+    the job's python, this one, isolated as every bundle is
+    (:data:`BUNDLE_PYTHON_FLAGS`); its lines in the point's session log;
+    its exit."""
     import subprocess
     import sys
     if not bundle or not Path(bundle).is_file():
-        say("ERROR", f"report step: {bundle or 'the job bundle'} is "
-            f"not beside the deck -- its {verb} step not run")
+        where = Path(bundle).resolve().parent if bundle else Path.cwd()
+        say("ERROR", f"report step: {_program_name(bundle)} is not in "
+            f"{where} -- its {verb} step not run")
         return 1
     return subprocess.run([sys.executable, *BUNDLE_PYTHON_FLAGS, bundle,
                            verb, *args]).returncode
 
 
 def _point_main(argv) -> int:
-    """``mb_monitor.pyz point started|ended|finish|planned --label L --stage S
-    --deck D [--exit RC --output OUT] [--bundle B --before V --after V
-    --finish V]`` -- ONE OF A POINT'S TWO REPORT STEPS, run in the point's
-    folder by its run script, or a kind's step alone, run by its script --
-    the run's end (its finish script) or a planner's step after the engine
-    (its plan script) -- the one
+    """``mb_monitor.pyz point started|ended|finish|planned|pick --label L
+    --stage S --deck D [--exit RC --output OUT] [--bundle B --before V
+    --after V --finish V --pick V]`` -- ONE OF A POINT'S TWO REPORT STEPS,
+    run in the point's folder by its run script, or a kind's step alone,
+    run by its script -- the run's end (its finish script: op. 17, or a
+    picking container's loop's end, in the container, once), a planner's
+    step after the engine (its plan script), or the kind's pick before each
+    point of a picking container (its pick script, § 1.2) -- the one
     report path of every run of points (`execution/runs-of-points.md` § 3,
     operations 9, 10 and 17; `run-reports.md`
     § 2.4, § 2.9).  The run is found by the folders' records
@@ -2968,10 +2982,20 @@ def _point_main(argv) -> int:
     `milestone`, or a `part_failed` once per reason.  Exits with the
     after-step's code after a clean engine, else 0.
 
-    ``finish``, every point of the run taken over and none run (op. 17):
-    the run's end alone, as ``ended`` ends it with no point left to run --
-    run in the run's last point's folder by its finish script.  Exits with
-    the finish step's code.
+    ``finish``, the run's end alone, as ``ended`` ends it with no point
+    left to run -- every point of the run taken over and none run (op. 17),
+    run in the run's last point's folder; a picking container's loop
+    ended, or a launch again with nothing left to pick, run in the
+    container (§ 1.2, rules 6 and 10) -- by its finish script.  Where the
+    index holds a ``finish`` already, the run's end has run: nothing done,
+    exit 0 (rule 6, once).  Else exits with the finish step's code.
+
+    ``pick``, before each point of a picking container: its kind's pick
+    (``--pick``) run in the container, naming the point to run next in its
+    ``next-point`` file, nothing where none is left -- the pick's end then
+    recorded; one that fails records ``pick_ended: failed`` and why
+    (`runpoints.pick_failed`) and exits non-zero, which ends the loop
+    (§ 1.2, rules 3, 5 and 8).
 
     ``planned``, where the walk plans a planner's points again (§ 1.2; op.
     11 alone): its kind's step after the engine (``--after``) run alone on
@@ -2987,7 +3011,8 @@ def _point_main(argv) -> int:
     import argparse
     p = argparse.ArgumentParser(prog=f"{_rf.MONITOR_BUNDLE} {POINT_VERB}")
     p.add_argument("verb", choices=(POINT_STARTED, POINT_ENDED,
-                                    POINT_FINISH, POINT_PLANNED))
+                                    POINT_FINISH, POINT_PLANNED,
+                                    POINT_PICK))
     p.add_argument("--label", required=True)
     p.add_argument("--stage", required=True)
     p.add_argument("--deck", required=True)
@@ -3001,6 +3026,7 @@ def _point_main(argv) -> int:
     p.add_argument("--before", default=None)
     p.add_argument("--after", default=None)
     p.add_argument("--finish", default=None)
+    p.add_argument("--pick", default=None)
     a = p.parse_args(argv)
     here = Path.cwd().resolve()
     names = _rf.RunNames(a.label, a.stage)
@@ -3057,10 +3083,24 @@ def _point_main(argv) -> int:
         rc = _kind_step(a.bundle, verb, *args)
         if rc != 0 and counts:
             _write(lambda index: _rp.stamp_step_error(
-                index, rel, f"{a.bundle} {verb} exited {rc}"))
+                index, rel, f"{_program_name(a.bundle)} {verb} exited {rc}"))
+        return rc
+    if a.verb == POINT_PICK:
+        # THE KIND'S PICK, before each point of a picking container
+        # (`runs-of-points.md` § 1.2, *The kind's pick*): its step stamps
+        # the index and writes the container's next-point.  Its failure is
+        # recorded (`pick_ended`), and the exit non-zero ends the loop; the
+        # run's end follows it (rules 6, 8).
+        rc = _kind_step(a.bundle, a.pick or "", a.deck)
+        if rc != 0:
+            why = f"{_program_name(a.bundle)} {a.pick} exited {rc}"
+            _write(lambda index: _rp.pick_failed(index, why))
+            say("ERROR", f"the pick failed -- {why}")
         return rc
     if a.verb == POINT_FINISH:
-        # THE RUN'S END ALONE (`runs-of-points.md` § 3, op. 17).
+        # THE RUN'S END ALONE (`runs-of-points.md` § 3, op. 17; § 1.2, rule
+        # 6, at a picking container's loop's end) -- ONCE: a run whose end
+        # ran at a point's end already says so and does nothing more.
         if said_as is None:
             return 1
         try:
@@ -3069,6 +3109,10 @@ def _point_main(argv) -> int:
         except (OSError, ValueError, KeyError) as exc:
             say("ERROR", f"report step: the run's index not read -- {exc}")
             return 1
+        if index.get("finish") is not None:
+            say("INFO", "report step: the run's end ran already, at its "
+                "last point's end")
+            return 0
         return _the_run_ends(index, rows, None)
     if a.verb == POINT_PLANNED:
         # A PLANNER TAKEN OVER, ITS STAGE PLANNING AGAIN: its step after the
@@ -3086,8 +3130,8 @@ def _point_main(argv) -> int:
             say("WARN", f"report step: the run's index not read -- {exc}")
             return rc
         if rc != 0 or not _rp.still_to_run(rows):
-            # IT FAILED, OR PLANNED NOTHING LEFT TO RUN -- a Raman for that
-            # keeps no mode: the run's end, as a point's end with none left;
+            # IT FAILED, OR PLANNED NOTHING LEFT TO RUN -- a run of no
+            # mode: the run's end, as a point's end with none left;
             # the walk runs no step that needs this one.
             _the_run_ends(index, rows, None)
         return rc
@@ -3115,7 +3159,8 @@ def _point_main(argv) -> int:
                                        verdict))
     rc = 0
     if a.after:
-        say("INFO", f"{FINISH_STARTED} {a.bundle} {a.after} {a.deck} "
+        say("INFO", f"{FINISH_STARTED} {_program_name(a.bundle)} {a.after} "
+            f"{a.deck} "
             f"{a.output or ''}")
         # AFTER A CLEAN ENGINE, the step's failure is the point's; after a
         # failed one, the engine's is, and the step's is logged

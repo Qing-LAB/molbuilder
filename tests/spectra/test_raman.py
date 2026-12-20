@@ -334,17 +334,17 @@ def test_a_cut_above_the_runs_own_cutoff_is_refused_naming_it(
         str(refused.value), refused.value
 
 
-@pytest.mark.parametrize("gap_ev,laser_nm,why,pending", [
+@pytest.mark.parametrize("gap_ev,laser_nm,why,failed", [
     (None, 633.0, "records no HOMO-LUMO gap at the equilibrium", False),
     (7.9, 633.0, "", False),
     (12.0, 633.0, "is not above the molecule's HOMO-LUMO gap, 12 eV", False),
     (7.9, 248.0, "is not above twice the laser's photon energy, 10 eV",
      False),
-    (None, 633.0, "its optical call at the equilibrium is not ended", True),
+    (None, 633.0, "its optical call at the equilibrium is failed", True),
 ], ids=["no-gap-recorded", "every-cut-above-both", "a-cut-below-the-gap",
-        "a-cut-below-twice-a-uv-laser", "the-equilibrium-not-finished"])
+        "a-cut-below-twice-a-uv-laser", "the-equilibrium-failed"])
 def test_the_three_cuts_say_how_far_a_strength_moves_only_above_the_gap_and_twice_the_laser(
-        isolated_projects_root, gap_ev, laser_nm, why, pending):
+        isolated_projects_root, gap_ev, laser_nm, why, failed):
     """`science/vibrational-optical-response.md` § 3.1a, *Where the
     estimate says something* (the person, 2026-12-09); `engines/vibration.md`
     § 5.12: the carried CO2 read again with its spectra cut at 0.45, 0.50
@@ -355,20 +355,20 @@ def test_the_three_cuts_say_how_far_a_strength_moves_only_above_the_gap_and_twic
     above.  A leftover's move means nothing (§ 3.2b there), so the bends
     and the mixed stretch get none.  The gap is set on the equilibrium
     frame for each case (the carried run's own is 8.37 eV), none where the
-    case says so.  An equilibrium whose optical call has not
-    ended -- a ``raman-order`` that puts it after the modes, the job stopped
-    once they are done -- is said so in the word a side's row says it by,
-    never as a file that records no gap."""
+    case says so.  An equilibrium whose optical call failed -- the modes'
+    calls run after it, a central difference needing none of it -- is said
+    so in the word a side's row says it by, never as a file that records no
+    gap."""
     import copy
+    from molbuilder.runpoints import FAILED
     from molbuilder.spectra.raman import cut_estimate, raman_view
-    from molbuilder.spectra.results import OPTICAL_PENDING
     result, whole = _carried_co2_optical(isolated_projects_root)
     optical = copy.deepcopy(whole)
     for f in optical["frames"]:
         if f["mode"] is None:
             f["homo_lumo_gap_ev"] = None if gap_ev is None else [gap_ev]
-            if pending:
-                f.update(state=OPTICAL_PENDING, eps2=None)
+            if failed:
+                f.update(state=FAILED, eps2=None)
     view = raman_view(result, optical, laser_nm=laser_nm)
     got = cut_estimate(result, optical, view)
     assert got.cuts_ev == pytest.approx((9.0, 10.0, 11.0))

@@ -124,6 +124,12 @@ class StageStatus:
     #: (`continuation.point_rows`, `execution/runs-of-points.md` § 4.7) --
     #: or ``[]``.
     points: List[Dict[str, Any]] = field(default_factory=list)
+    #: WHAT A STAGE NOT LAUNCHED YET WILL RUN, where its kind knows it now --
+    #: a Refine Raman stage's optical calls, each with its turn and its
+    #: kind's words (`points.PointsOf.to_come`; `engines/vibration.md`
+    #: § 5.12, part 0): rows as the declaration's ``queue`` reads them,
+    #: never a run's points, so kept apart from :attr:`points`; ``[]``.
+    to_come: List[Dict[str, Any]] = field(default_factory=list)
     #: What the run GATHERED from the rungs upstream -- ``<file> from <run>``
     #: each, the run's own ``.gathered-from`` (`runrecord.read_gathered_from`;
     #: `engines/transport.md` § 2a.11) -- or ``[]`` for a stage that gathers
@@ -633,12 +639,27 @@ def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
     from; ``columns``, the stage's own (:func:`_job_status`)."""
     base, task = calc.base, calc.task
     got = read_points(calc, job.name, run)
-    pts = got.rows
+    # NOT LAUNCHED YET -- no run of the stage launched, the one test
+    # `postprocess.raman_queue` asks too, asked of a run that reads pending
+    # alone, so a launch record that does not read keeps its own
+    # *unreadable* row (`job-system.md`, *The next step*): what its run will
+    # plan, where its
+    # kind knows it now -- a Refine Raman stage's optical calls, each with
+    # its turn (`points.PointsOf.to_come`; `engines/vibration.md` § 5.12,
+    # part 0).
+    from ..calcdirs import RunPlace
+    from .materialize import newest_launched
+    from .points import points_of
+    to_come = (points_of(task).to_come(calc, job.name)
+               if got.state == "pending"
+               and newest_launched(RunPlace.of(run).stage_dir) is None
+               else [])
     copied, unread = _copied(base, run)
     return StageStatus(
         state=got.state, detail=got.detail,
         converged=got.converged(task, job.name),
-        attempt=run.name, launch=got.launch, points=pts,
+        attempt=run.name, launch=got.launch, points=list(got.rows),
+        to_come=to_come,
         gathered=gathered_lines(run), copied_from=copied,
         start_unread=unread, **columns)
 
@@ -877,8 +898,9 @@ _ENDED_BADLY = ("failed", "unreadable")
 
 def _every_group_finished(steps: List[GroupStep]) -> bool:
     """Whether every group of the next step is *finished* -- THE RULE the
-    next step names `summarize task` by (:func:`_steps`) and the task's
-    line says it by (`JobSetStatus.stands`)."""
+    task's line says it by (`JobSetStatus.stands`), and the next step names
+    `summarize task` by where no group has something to pick
+    (:func:`_steps`)."""
     return bool(steps) and all(s.state == _DONE for s in steps)
 
 
@@ -898,9 +920,11 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     (``groups``, `ready.GroupAnswer`), the first row of the contract's table
     that applies, its lines composed by `commands`; a job prep formed then
     says what is not as prepared after its step, never in its step's place
-    (:func:`_noted`).  The first group not finished is the next step; with
-    every group finished, the last names `summarize task` where the task's
-    result gathers its stages (`summarize.task_summary`)."""
+    (:func:`_noted`).  The first group not finished is the next step -- or
+    a finished one with something to pick, its step a launch again
+    (:func:`_to_pick`; `runs-of-points.md` § 1.2, rule 10); with every
+    group finished and none to pick, the last names `summarize task` where
+    the task's result gathers its stages (`summarize.task_summary`)."""
     from ..joblist import holding
     from .commands import reason_of, said_lines
     from .ready import way_back
@@ -910,6 +934,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     by = {stage_key(s.name): s for s in rows}
     out: List[GroupStep] = []
     quiet: List[bool] = []       # a member still running, each group's
+    to_pick: List[bool] = []     # finished, with something to pick
     for g in groups:
         # ITS MEMBERS' ROWS -- a job prep formed with a stage the
         # description no longer holds has no row of it (*The states*:
@@ -1033,6 +1058,16 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                                         if opened.dir and opened.attempt
                                         else None),
                                        base=base))
+            elif odd is None and _to_pick(members) is not None:
+                # FINISHED, WITH SOMETHING TO PICK -- its kind's pick asked
+                # as a launch again would walk it (`runs-of-points.md`
+                # § 1.2, *The kind's pick*, rule 10): not finished for the
+                # next step, its step a launch again, the count in its
+                # kind's words; the summarize line waits.
+                picked = _to_pick(members)
+                step = (_DONE, f"{_DONE}: {picked.name} -- launch it "
+                        f"again: {picked.detail}",
+                        launch_lines(TASK, picked.name, base=base))
             elif odd is None:
                 # FINISHED, AND ONLY THEN: every member's newest run.
                 step = (_DONE, _DONE, [])
@@ -1043,7 +1078,10 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
         out.append(GroupStep(group=n, stages=list(g.members), state=step[0],
                              words=step[1], lines=list(step[2])))
         quiet.append(live is not None)
-    first = next((i for i, s in enumerate(out) if s.state != _DONE), None)
+        to_pick.append(g.launched and live is None and bad is None
+                       and _to_pick(members) is not None)
+    first = next((i for i, s in enumerate(out)
+                  if s.state != _DONE or to_pick[i]), None)
     if first is not None:
         out[first] = dataclasses.replace(out[first], next=True)
     elif _every_group_finished(out) and task_summary(calc) is not None:
@@ -1061,6 +1099,16 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 quiet=quiet[i])
             out[i] = dataclasses.replace(out[i], words=words, lines=lines)
     return out
+
+
+def _to_pick(members) -> "Optional[StageStatus]":
+    """THE FIRST MEMBER WHOSE NEWEST RUN HAS SOMETHING TO PICK -- a point of
+    it with a turn, composed as a launch again would walk it
+    (`continuation.points_state`; `runs-of-points.md` § 1.2, *The kind's
+    pick*, rules 4 and 10) -- or ``None``."""
+    return next((r for r in members
+                 if any(p.get("turn") is not None for p in r.points or ())),
+                None)
 
 
 def _noted(step, g, calc, *, quiet: bool):
@@ -1282,14 +1330,19 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
         rows.append(("grouped now", s.regrouped))
     # A SWEEP'S POINTS, one row each (`engines/transport.md` § 2a.11): its
     # own word (`runpoints.state_word`) and why, where it came from in the
-    # one composer's words (`runrecord.point_source`), what it alone took.
-    from ..runpoints import state_word
-    for p in s.points:
+    # one composer's words (`runrecord.point_source`), what it alone took --
+    # and, for a stage not launched, what it will run, the same way.
+    from ..runpoints import COMING, state_word
+    for p in [*s.points, *s.to_come]:
         rows.append((f"  {p['point']}",
                      _said(state_word(p), None if p["done"] else p["why"])
                      + (f"; {p['came_from']}" if p.get("came_from")
                         else f"; {p['start_unread']}" if p.get("start_unread")
                         else "")
+                     # WHAT IS TO COME OF IT, its kind's words beside its
+                     # turn (`runs-of-points.md` § 1.2, *The kind's pick*,
+                     # rule 4): a vibration's weight and place.
+                     + (f"; {p[COMING]}" if p.get(COMING) else "")
                      + (f"; took {', '.join(p['took'])}" if p.get("took")
                         else "")))
 

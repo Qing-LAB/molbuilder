@@ -128,75 +128,51 @@ def test_a_warm_launch_with_nothing_to_take_is_refused_and_status_says_cold(
 
 
 
-def test_the_loop_runs_the_point_its_next_file_names_and_else_name_order(
+def test_the_loop_runs_the_point_its_pick_names_until_it_names_none(
         tmp_path):
-    """`runs-of-points.md` § 1.2, *the next point*: the loop step runs the
-    planned point its container's ``next-point`` names when that one is still
-    to run here -- neither run nor taken over -- and else the first still to
-    run in name order; the kind's own step rewrites the file after each point
-    (here each stub writes the name it was given), so an edit counts from
-    the next pick; the shell decides nothing.  Run as bash.
+    """`runs-of-points.md` § 1.2, *The kind's pick*, rules 2, 3 and 6: in a
+    container whose kind picks, the loop step runs the pick script in the
+    container before each point, runs the point its ``next-point`` then
+    names, and ends when it names none -- no name order, no fallback, a
+    point not named never run; then the run's end, the finish script, in
+    the container, once.  A pick that fails ends the loop too, the walk
+    saying so and exiting non-zero, and the run's end still runs.  Run as
+    bash.
 
-    A STAND-IN, FOR A NAMED NEED (`process/testing.md` § 3b): the kind's
-    step writes ``next-point`` after a point its engine ran, so the order is
-    the shell's to keep only on points that ran -- the stubs record the order
-    they ran in and name the next as that step does, a name of each sort.
-    The kind's own step is `siesta.vibration_phases`' (`tests/
-    test_raman_order.py`); a real walk over a vibration's optical calls is
+    A STAND-IN, FOR A NAMED NEED (`process/testing.md` § 3b): the pick here
+    names points from a list, as the kind's pick names them from the
+    stage's weights; the kind's own pick is `tests/test_raman_order.py`'s,
+    and a real walk over a vibration's optical calls is
     `test_siesta_vibration_e2e.py`'s."""
-    import dataclasses
     from molbuilder.jobset.submit import WalkLoop, _walk_script
-    opt = tmp_path / "run-0" / "optical"
-    then = {"f002": "f004",     # named: still to run
-            "f004": "f002",     # names one that ran: name order, f000
-            "f000": "../x",     # not a folder's name: name order, f001
-            "f001": "f009",     # no such point: name order, f003
-            "f003": ""}         # names none: name order -- none left
-    for name in ("f000", "f001", "f002", "f003", "f004", "f005"):
-        (opt / name).mkdir(parents=True)
-        (opt / name / "run.sh").write_text(
-            f'echo {name} >> ../../../order.log\n'
-            f'printf "%s\\n" "{then.get(name, "")}" > ../next-point\n')
-    (opt / "next-point").write_text("f002\n")
-    told = {"next": "run-0/optical/next-point"}
-    has = {f.name for f in dataclasses.fields(WalkLoop)}
-    loop = WalkLoop(run_sh="run.sh", args="", skip=("f005",),
-                    **{k: v for k, v in told.items() if k in has})
-    script = _walk_script("walk", [("freq@optical", "run-0/optical/*/", loop,
-                                    "", ())],
-                          where="a run of points", log="walk.log",
-                          member_word="point")
-    # A TIMEOUT: a loop that ran a point again would never end.
-    r = subprocess.run(["bash", "-c", script], cwd=tmp_path,
-                       capture_output=True, text=True, timeout=60)
-    log = (tmp_path / "walk.log").read_text()
-    ran = (tmp_path / "order.log").read_text().split()
-    assert ran == ["f002", "f004", "f000", "f001", "f003"], (ran, log)
-    assert "freq@optical@f005 taken over -- not run" in log, log
-    assert r.returncode == 0 and r.stderr == "", (log, r.stderr)
-
-
-def test_with_no_next_file_the_loop_runs_its_points_in_name_order(tmp_path):
-    """The same loop with no ``next-point`` yet -- a kind that orders its
-    points before its planner wrote the first, or a file lost: name order,
-    each point once.  A guard: name order is the loop's own since it began.
-    The stand-in points of the test above, for its need."""
-    import dataclasses
-    from molbuilder.jobset.submit import WalkLoop, _walk_script
-    opt = tmp_path / "run-0" / "optical"
-    for name in ("f002", "f000", "f001"):
-        (opt / name).mkdir(parents=True)
-        (opt / name / "run.sh").write_text(
-            f"echo {name} >> ../../../order.log\n")
-    has = {f.name for f in dataclasses.fields(WalkLoop)}
-    loop = WalkLoop(run_sh="run.sh", args="",
-                    **({"next": "run-0/optical/next-point"}
-                       if "next" in has else {}))
-    script = _walk_script("walk", [("freq@optical", "run-0/optical/*/", loop,
-                                    "", ())],
-                          where="a run of points", log="walk.log",
-                          member_word="point")
-    subprocess.run(["bash", "-c", script], cwd=tmp_path, capture_output=True,
-                   text=True, timeout=60)
-    assert (tmp_path / "order.log").read_text().split() == [
-        "f000", "f001", "f002"]
+    for picks, fails in (("f003\nf000\nf004\n", False), ("", True)):
+        here = tmp_path / ("fails" if fails else "names")
+        opt = here / "run-0" / "optical"
+        for name in ("f000", "f001", "f002", "f003", "f004"):
+            (opt / name).mkdir(parents=True)
+            (opt / name / "run.sh").write_text(
+                f"echo {name} >> ../../../order.log\n")
+        (opt / "picks").write_text(picks)
+        (opt / "pick.sh").write_text(
+            "exit 3\n" if fails else
+            "head -n 1 picks > next-point\n"
+            "tail -n +2 picks > picks.left && mv picks.left picks\n")
+        (opt / "finish.sh").write_text("echo finish >> ../../order.log\n")
+        loop = WalkLoop(run_sh="run.sh", args="", home="run-0/optical",
+                        pick="pick.sh", next="run-0/optical/next-point",
+                        finish="finish.sh")
+        script = _walk_script("walk", [("freq@optical", "run-0/optical/*/",
+                                        loop, "", ())],
+                              where="a run of points", log="walk.log",
+                              member_word="point")
+        # A TIMEOUT: a loop that never ended would never return.
+        r = subprocess.run(["bash", "-c", script], cwd=here,
+                           capture_output=True, text=True, timeout=60)
+        log = (here / "walk.log").read_text()
+        ran = (here / "order.log").read_text().split()
+        if fails:
+            assert ran == ["finish"], (ran, log)
+            assert "the pick failed" in log and r.returncode != 0, log
+        else:
+            assert ran == ["f003", "f000", "f004", "finish"], (ran, log)
+            assert r.returncode == 0 and r.stderr == "", (log, r.stderr)

@@ -838,27 +838,31 @@ def vibration(tmp_path_factory, *, order: Optional[str] = None,
     (`engines/vibration.md` § 5.11): the one stage `freq`, one rank, one
     thread, its optical phase asked for the two stretches
     (:data:`CO2_OPTICAL`), prepared and launched here, waited on -- its
-    `relax` call, its `fc` call and the five optical calls, the equilibrium
-    and each stretch's two sides, each a point of the run.  ``order``, the
-    stage's ``raman-order`` as a person writes it before the launch
-    (§ 5.12, item 4); ``name``, the road's."""
+    `relax` call, its `fc` call and the nine optical calls, the equilibrium
+    and every mode's two sides, each a point of the run -- the stretches'
+    run, the bends' left out (§ 5.12, part 0).  ``order``, the stage's
+    ``raman-order`` as a person writes it before the launch (§ 5.12, part
+    0, item 2); ``name``, the road's."""
     with on_the_road(tmp_path_factory, name) as tree:
         run = RealRun(tree=tree, bundle=co2_vibration(tree, optical=True))
         prepped(run, "prep freq", 1)
         if order is not None:
             from molbuilder.jobset.naming import stage_home
             from molbuilder.task import of as task_of
-            # THE FILE BY THE NAME THE CHAPTER GIVES IT (§ 5.12, item 4).
+            # THE FILE BY THE NAME THE CHAPTER GIVES IT (§ 5.12, part 0, item 2).
             (stage_home(run.bundle, task_of(run.bundle), "freq").dir
              / "raman-order").write_text(order)
         with _result_kept_as_it_grows(run, tmp_path_factory, "freq"):
             taken(run, "launch freq", "launch", "task", "--stage", "freq",
                   "--mode", "direct", "--foreground", "--yes")
     # IT REACHED ITS END, by the one status door: every reader of the run
-    # reads a run that finished, every call of it done.
+    # reads a run that finished, every call of it done or left out -- its
+    # mode off (`engines/vibration.md` § 5.12, part 0;
+    # `runs-of-points.md` § 1.2, *The kind's pick*, rule 7).
     status = stage_status(run.bundle, "freq")
     assert status.state == "finished", (status.state, status.detail)
-    assert all(p["done"] for p in status.points), status.points
+    assert all(p["done"] or p["state"] == "left out"
+               for p in status.points), status.points
     return run
 
 

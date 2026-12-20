@@ -18,11 +18,12 @@ from pathlib import Path
 from typing import List, Tuple
 
 from ..calcdirs import RunPlace
-from ..runfiles import (COORDINATES_FILE, NEXT_POINT_FILE, ROLE_SPECTRA,
+from ..runfiles import (COORDINATES_FILE, ROLE_SPECTRA,
                         compose)
 from ..runpoints import index_at
-from ..siesta.vibration_phases import (FC, Call, calls_of, must_hold,
-                                       next_point, phase, point_entry)
+from ..siesta.vibration_phases import (FC, OPTICAL, Call, calls_of,
+                                       must_hold, phase, point_entry,
+                                       queue_of)
 from ..jobset.points import Container, PointsOf, Start
 
 
@@ -94,11 +95,10 @@ def _containers(calc, stage: str) -> Tuple[Container, ...]:
     (§ 5.11, part 2): each planned phase the stage's job runs -- its folder,
     the call whose step plans its calls, the coordinates its planning
     writes into each, which a launch again copies into one it runs
-    again, and the file naming the call the walk runs next (§ 5.12)."""
+    again; the pick walks its calls (§ 5.12, part 0)."""
     return tuple(Container(point=Call(p), planner=Call(rule.planned_by,
                                                        rule.planned_by),
-                           inputs=(COORDINATES_FILE,),
-                           next=NEXT_POINT_FILE)
+                           inputs=(COORDINATES_FILE,))
                  for p in _job_phases(calc, stage)
                  if (rule := phase(p)).planned)
 
@@ -128,6 +128,40 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
                / Path(deck).name)
         facts["vibration"] = extract_vibration_record(read_deck(own))
     return facts
+
+
+def _to_come(calc, stage: str) -> list:
+    """WHAT A *REFINE RAMAN* STAGE NOT LAUNCHED YET WILL RUN (§ 5.12, part
+    0, the queue row): its optical calls as its launch will plan them --
+    the equilibrium and both calls of every mode of the newest result of
+    the stage it takes the force constants over from -- each with its turn
+    and its mode's weight, by the stage's `raman-order` as it is now and
+    its own *Raman for*, read off its prepared force-constant deck
+    (:func:`_run_facts`).  ``[]`` for a stage that takes no force constants
+    over -- its modes are its own, to come -- and where its source holds
+    no result yet."""
+    from ..jobset.continuation import source_stage
+    from ..jobset.materialize import newest_on_label
+    from ..runpoints import with_queue
+    from ..sidecars.spectra import parse_spectra_json
+    from ..siesta.vibration_phases import optical_calls
+    if not _carried(calc, stage, Call(FC, FC)):
+        return []
+    src = source_stage(calc, stage)
+    _run, result = (newest_on_label(calc.home(src).dir, ROLE_SPECTRA)
+                    if src is not None else (None, None))
+    if result is None:
+        return []
+    calls = optical_calls([(m.index_1based, m.frequency_cm1, None)
+                           for m in parse_spectra_json(result).modes])
+    rows = [{**c.to_wire(), "rel": c.rel, "words": c.words(),
+             "phase": OPTICAL, "point": c.words(), "state": "pending",
+             "done": False, "ended": False, "picked": None, "why": None}
+            for c in calls]
+    home = calc.home(stage)
+    facts = _run_facts(calc, stage, carried=None,
+                       deck=str(calc.job(stage).script))
+    return with_queue(rows, queue_of(rows, facts, home.dir))
 
 
 def _carried(calc, stage: str, point) -> bool:
@@ -171,7 +205,8 @@ POINTS = PointsOf(rung_points=_declared_rung_points,
                   run_facts=_run_facts,
                   also_needs=_also_needs,
                   carried=_carried,
-                  # THE OPTICAL CALL TO RUN NEXT, by the stage's weights
-                  # (§ 5.12) -- the record step's own rule, asked by launch.
-                  next_point=lambda run_dir, index: next_point(
-                      run_dir, index)[0])
+                  # WHAT IS TO COME, by the stage's weights (§ 5.12, part
+                  # 0) -- the pick's own rule on the job, asked here.
+                  queue=queue_of,
+                  # WHAT A REFINE RAMAN STAGE NOT LAUNCHED YET WILL RUN.
+                  to_come=_to_come)

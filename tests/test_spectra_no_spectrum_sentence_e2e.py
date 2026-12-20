@@ -78,8 +78,10 @@ def siesta_asked_nothing(tmp_path_factory):
 
 @makes_a_real_run("module", "molbuilder-siesta")
 def siesta_range_kept_no_mode(tmp_path_factory):
-    """Compute Raman on, over a range above H2's one mode: the phase ends with
-    no optical call (`engines/vibration.md` § 5.11, part 8)."""
+    """Compute Raman on, over a range above H2's one mode: its calls are
+    planned, its one mode off -- *Raman for* keeps none, no weight given --
+    so every call is left out and the phase ends with none computed
+    (`engines/vibration.md` § 5.11, part 8; § 5.12, part 0)."""
     return _h2_with_compute_ir_off(tmp_path_factory, "kept-none",
                                    compute_raman=True, raman_modes="range",
                                    raman_freq_min_cm1=9000.0,
@@ -161,10 +163,10 @@ def test_the_sentence_names_the_case_and_the_viewer_waits_for_infrared(
     # mid-sweep the summary says what the sentence says (one reading)
     for mid in (mid_sweep, before_sweep):
         assert mid["summary"] == "being computed", mid
-    # Compute IR off, Raman over a range that kept no mode: the range, and
-    # the Methods paragraph, said -- not the log
+    # Compute IR off, Raman with no mode on -- its range keeping none: that,
+    # and the Methods paragraph, said -- not the log
     assert "no infrared was requested in this run" in kept_none["sentence"]
-    assert "no mode lay in the range Raman was asked for" \
+    assert "no mode was on, so no optical calculation ran" \
         in kept_none["sentence"], kept_none
     assert (siesta_off["done"], off["done"], kept_none["done"]) == (True,) * 3
     # THE HEADING, the chart's own rule's picture: mode positions over each

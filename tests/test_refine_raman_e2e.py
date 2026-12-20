@@ -50,9 +50,10 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
     """§ 5.12, items 2 and 3: the refinement's run takes the first stage's
     relaxation and force-constant calls over from its run -- each entry's
     `taken_from` that run's call -- runs neither, and plans its own optical
-    calls from the force constants: its own *Raman for* (the higher stretch
-    alone, three calls) at its own cutoff, each frame's HOMO-LUMO gap
-    recorded; its result states its own selection.  Its launch says the force
+    calls from the force constants -- every mode's (§ 5.12, part 0), its own
+    *Raman for* (the higher stretch alone) on and the rest left out, at its
+    own cutoff, each computed frame's HOMO-LUMO gap recorded; its result
+    states its own selection.  Its launch says the force
     constants are taken over and planned again.  THE SILENT FAILURE: the
     first stage's selection planned again, or its cutoff -- a refinement that
     refines nothing -- or the force constants computed again."""
@@ -72,18 +73,23 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
         origin = entry_of(index, phase)["taken_from"]
         assert run_folder_of(origin).as_posix() == first, (phase, origin)
     optical = [c for c in calls_of(index) if c.phase == OPTICAL]
-    assert sorted((c.mode or 0, c.side or 0) for c in optical) == \
-        [(0, 0), (4, -1), (4, 1)], optical
+    assert sorted((c.mode or 0, c.side or 0) for c in optical) == [(0, 0)] + [
+        (m, side) for m in (1, 2, 3, 4) for side in (-1, 1)], optical
     data = read_optical_data(on_label_at(run, ROLE_OPTICAL))
     assert data["settings"]["keywords"]["Optical.Energy.Maximum"].startswith(
         "25"), data["settings"]["keywords"]
+    assert {f["mode"] for f in data["frames"]
+            if f["state"] == "finished"} == {None, 4}, data["frames"]
     assert all(f["homo_lumo_gap_ev"] and f["homo_lumo_gap_ev"][0] > 0
-               for f in data["frames"]), data["frames"]
+               for f in data["frames"] if f["state"] == "finished"), \
+        data["frames"]
     result = parse_spectra_json(on_label_at(run, ROLE_SPECTRA))
-    assert result.optical["selection"]["applied"] == [4], result.optical
+    from molbuilder.spectra.results import modes_computed
+    assert (result.optical["selection"]["applied"],
+            modes_computed(result.optical)) == ([1, 2, 3, 4], [4]), \
+        result.optical
     said = refined.said["launch refine"].output
     assert "taken over, planning this stage's calls again" in said, said
-
 
 
 def test_a_refinement_finished_by_hand_states_what_its_own_finish_states(
@@ -128,7 +134,7 @@ def test_a_refinement_finished_by_hand_states_what_its_own_finish_states(
 
 def test_the_calculation_is_read_across_its_stages_from_the_finest_cutoff(
         refined, tmp_path):
-    """§ 5.12, item 5: each picked mode's strength from the merged stage
+    """§ 5.12, item 5: each computed mode's strength from the merged stage
     with the finest cutoff that computed it -- the higher stretch
     from `refine` at 25 eV, the first stage's 20 eV beside it; the lower one
     from `freq` alone -- the refinement merged, its force constants the
@@ -157,6 +163,8 @@ def test_the_calculation_is_read_across_its_stages_from_the_finest_cutoff(
     assert (modes[4].stage, modes[4].cutoff_ev) == ("refine",
                                                     pytest.approx(25.0))
     assert [o["stage"] for o in modes[4].others] == ["freq"]
+    # ...THE REFINEMENT LEFT THE LOWER ONE OUT: nothing of it beside
+    # (§ 5.12, part 0).
     assert (modes[3].stage, modes[3].others) == ("freq", ())
     written = export(refined.bundle, tmp_path / "export")
     assert any("freq's, refined by refine -- is postprocess.raman_stages "
@@ -239,3 +247,65 @@ def test_the_page_names_each_stages_width_where_the_stages_differ(
     assert "; at 633 nm, each stage broadened to its own width" in label, \
         label
     assert csv.endswith("_633nm"), csv
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def refine_prepared(real_co2_vibration, tmp_path_factory) -> RealRun:
+    """The shared CO2 vibration's copy with `refine` added and prepared, not
+    launched -- its weights file written before its launch, mode 4 put
+    ahead, as a person writes it; every other mode as its own *Raman for*
+    leaves it, off."""
+    from support.road import ladder_edited
+
+    def alter(copy: RealRun) -> None:
+        with road_at(copy.tree.parent, tmp_path_factory):
+            assert ladder_edited({"added": [{"name": "refine",
+                                             "overrides": REFINE}]},
+                                 copy.bundle)
+            prepped(copy, "prep refine", stages=("refine",))
+        stage = next(p for p in copy.bundle.iterdir()
+                     if p.name.endswith("_refine"))
+        (stage / "raman-order").write_text("4 2\n", encoding="utf-8")
+    return copy_of(real_co2_vibration, "refine-prepared", alter)
+
+
+def test_what_a_refinement_not_launched_will_run_is_its_weights_over_the_first_stages_modes(
+        refine_prepared, monkeypatch):
+    """`engines/vibration.md` § 5.12, part 0, the queue row; item 2: a
+    Refine Raman stage prepared, not launched -- what it will run is its own
+    optical calls as its launch will plan them, the equilibrium and both
+    calls of every mode of the first stage's newest result, each with its
+    turn by the stage's own weights file and its own *Raman for* (the
+    higher stretch alone): mode 4 ahead, every mode with no line off by
+    that *Raman for* -- the first stage's would put mode 3 on -- so the
+    equilibrium, then mode 4's two calls, nothing else
+    (`postprocess.raman_queue`); `jobset status refine` lists each with
+    its weight and place; and the calculation's ladder opens.  THE SILENT
+    FAILURE: weights set before the launch that nothing shows, shown on
+    the first stage's calls, or read by the first stage's *Raman for*."""
+    from conftest import point_the_one_door_at
+    from support.road import jobset
+    from molbuilder.postprocess import raman_queue
+    point_the_one_door_at(refine_prepared.tree.parent, monkeypatch.setenv)
+    stage = next(p for p in refine_prepared.bundle.iterdir()
+                 if p.name.endswith("_refine"))
+    queue = raman_queue(stage)
+    assert [(q["call"], q["mode"], q["side"]) for q in queue] == [
+        ("f000", None, 0)] + [(f"f{2 * m - 1 + (s < 0):03d}", m, s)
+                              for m in (1, 2, 3, 4) for s in (1, -1)], queue
+    assert [(q["call"], q["turn"]) for q in queue
+            if q["turn"] is not None] == [("f000", 0), ("f007", 1),
+                                          ("f008", 2)], queue
+    said = jobset("status", "refine", "--bundle", refine_prepared.bundle)
+    assert said.exit_code == 0, said.output
+    assert "weight 2 (its line), #2 to run" in said.output, said.output
+    assert "weight 0 (Raman for), off" in said.output, said.output
+    # ...AND THE CALCULATION'S LADDER STILL OPENS (`web/results.md` § 2.4),
+    # the Results tab's and Task setup's: what the stage will run is no
+    # run's points, so its prepared run lists as it is.  THE FAILURE: the
+    # ladder read the rows to come as the run's own, and failed whole.
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.runstatus import ladder_view
+    ladder = ladder_view(open_calculation(refine_prepared.bundle))
+    row = next(r for r in ladder["stages"] if r["name"] == "refine")
+    assert "runs_unread" not in row and row["runs"], row

@@ -145,8 +145,11 @@ WHOLE_MODULE_PARTS = {"describe": DESCRIBE_DOORS, "reuse": REUSE_DOORS,
 WALL_ONE, WALL_EACH = "one", "each"
 WALLS = (WALL_ONE, WALL_EACH)
 #: The moments a kind's own steps run at, around a point's engine
-#: (`runs-of-points.md` § 1.2): before it, after it, and the run's finish.
-STEP_MOMENTS = ("before", "after", "finish")
+#: (`runs-of-points.md` § 1.2): before it, after it, the run's finish, and
+#: the kind's pick before each point of a container -- a kind that names
+#: ``pick`` picks (*The kind's pick*), and names its ``finish``, the run's
+#: end its walk runs once the pick finds nothing.
+STEP_MOMENTS = ("before", "after", "finish", "pick")
 _POINTS_KEYS = ("declaration", "unit", "finished", "wall", "count",
                 "outcome", "steps")
 
@@ -556,6 +559,10 @@ def _run_of_points(where: str, body: object) -> RunOfPoints:
     if odd:
         _refuse(where, f"steps names {', '.join(odd)} -- its moments are "
                        f"{', '.join(STEP_MOMENTS)}")
+    if "pick" in steps and "finish" not in steps:
+        _refuse(where, "steps names a pick and no finish -- a kind that "
+                       "picks names the run's end its walk runs once the "
+                       "pick finds nothing")
     return RunOfPoints(declaration=str(body["declaration"]),
                        unit=str(body["unit"]), finished=body["finished"],
                        wall=body["wall"], count=str(body["count"]),

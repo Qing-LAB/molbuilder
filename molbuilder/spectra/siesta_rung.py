@@ -20,8 +20,9 @@ def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
     facts the run's finish reads and no SIESTA keyword states
     (`engines/vibration.md` § 5.3, § 5.11, part 4), built here because only
     `prep` holds all of them -- the stage, its resolved config, the
-    molbuilder rendering the deck -- and *Raman for*, the modes the optical
-    phase applies (`select_modes`), and the *Raman step*, how far each of
+    molbuilder rendering the deck -- and *Raman for*, the modes on with no
+    weight given (`select_modes`; `engines/vibration.md` § 5.12, part 0),
+    and the *Raman step*, how far each of
     its calls pushes along its mode -- the two facts of that phase no
     keyword states.  ``criterion`` is the relaxation phase's own ``relax_force_tol``
     -- the force the reference geometry is relaxed to, and judged by.
@@ -53,7 +54,7 @@ def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
         temperature_K=float(cfg.temperature_K),
         masses_amu=[atomic_mass(el) for el in struct.elements],
         molbuilder_version=str(_mb_version),
-        # RAMAN FOR AND THE RAMAN STEP, as the optical phase applies them
+        # RAMAN FOR AND THE RAMAN STEP, as the optical phase reads them
         # -- none when the stage runs no optical phase; the step's fraction
         # only where its rule takes one.
         raman=({"modes": str(cfg.raman_modes),

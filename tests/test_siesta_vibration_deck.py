@@ -357,7 +357,7 @@ def test_a_kind_step_its_finish_does_not_run_is_refused_at_prep(
         tmp_path, monkeypatch, road_structure(H2), "siesta",
         calculation="vibration", refused=True)
     assert (f"its kind's steps name {step} -- no step mb_vibration.pyz runs; "
-            f"the steps it runs are plan, record, finish-run"
+            f"the steps it runs are plan, record, finish-run, pick"
             in said), said
 
 
@@ -431,7 +431,12 @@ def test_the_run_scripts_finish_check_starts_the_bundle_isolated(
     (decoy / "__init__.py").write_text(
         "raise ImportError('a numpy from elsewhere')\n")
     done = subprocess.run(
+        # WHAT THE RUN SCRIPT SETS BEFORE IT: the job's python, the session
+        # log, the log line -- and where its programs are, the force
+        # constants' own folder (`runs-of-points.md` § 1.2, *What a planned
+        # point's folder holds*).
         ["bash", "-c", f'_mb_py="{sys.executable}"\n'
+                       '_mb_programs="."\n'
                        '_runwrap_log=/dev/null\n'
                        '_log() { echo "$2" >&2; }\n' + block],
         cwd=script.parent, capture_output=True, text=True, timeout=120,
@@ -442,7 +447,8 @@ def test_the_run_scripts_finish_check_starts_the_bundle_isolated(
 
 def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
         tmp_path, monkeypatch):
-    """`execution/runs-of-points.md` § 3, op. 17: a launch again that takes
+    """`execution/runs-of-points.md` § 3, op. 17, and § 1.2 (*The kind's
+    pick*; *What a planned point's folder holds*): a launch again that takes
     every call of the run over -- each one done, the run's finish failed --
     runs the run's finish alone, from the finish script prep wrote beside
     each call's run script (the catalogue's `.finish.sh` row): there in
@@ -472,7 +478,17 @@ def test_prep_writes_the_runs_finish_script_beside_each_calls_run_script(
                if "run-" not in p.parent.name]
     assert {p.parent.name for p in scripts} >= {FC_PART, "optical"}, scripts
     for run_script in scripts:
-        alone = [run_script.parent / "CO2_01_freq.finish.sh"]
+        # ...THE PICK, beside every phase's run script as the finish is,
+        # what the walk runs in the run's `optical/` before each optical
+        # call (`runs-of-points.md` § 1.2, *The kind's pick*, rule 2).
+        alone = [run_script.parent / "CO2_01_freq.finish.sh",
+                 run_script.parent / "CO2_01_freq.pick.sh"]
+        # WHERE ITS PROGRAMS ARE, named once: the optical phase's calls,
+        # planned in `optical/`, run its copy one folder up; every other
+        # phase its own (§ 1.2, *What a planned point's folder holds*).
+        assert ('_mb_programs=".."' if run_script.parent.name == "optical"
+                else '_mb_programs="."') in run_script.read_text().splitlines(), \
+            run_script
         # ...AND BESIDE THE FORCE CONSTANTS, THEIR STEP AFTER THE ENGINE ALONE
         # (the plan script, `runs-of-points.md` § 1.2): what a launch that
         # takes the call over runs to plan the stage's optical calls again.

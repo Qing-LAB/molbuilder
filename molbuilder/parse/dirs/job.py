@@ -420,9 +420,12 @@ def _stderr_of(run_dir: Path, path: Path, basename: str) -> Optional[Path]:
 #: and never followed.
 #: ``not run`` is a point of a run of points its ended walk never started
 #: (`_run_ending.NOT_RUN`): ended, and never ``failed`` -- it did not run.
+#: ``left out`` is a point its kind's pick never chose, its run ended on a
+#: pick that found nothing (`_run_ending.LEFT_OUT`): ended, by the kind's
+#: choice (`execution/runs-of-points.md` § 1.2, *The kind's pick*).
 RUN_STATES: "tuple[str, ...]" = ("pending", "queued", "running",
                                  "finished", "failed", _re.NOT_RUN,
-                                 "unreadable")
+                                 _re.LEFT_OUT, "unreadable")
 
 #: The states in which more can still arrive -- launched and not over.  What a
 #: Results viewer follows (`web/results.md` § 4.1): a run never launched writes
@@ -432,7 +435,8 @@ LIVE_STATES: "tuple[str, ...]" = ("queued", "running")
 NOT_ENDED_STATES: "tuple[str, ...]" = ("pending",) + LIVE_STATES
 #: The states a run has ended in -- what a loop is said *stopped* in
 #: (`model/parse.md` § 5d.5); `unreadable` is neither live nor over.
-FINAL_STATES: "tuple[str, ...]" = ("finished", "failed", _re.NOT_RUN)
+FINAL_STATES: "tuple[str, ...]" = ("finished", "failed", _re.NOT_RUN,
+                                   _re.LEFT_OUT)
 
 
 @dataclass(frozen=True)

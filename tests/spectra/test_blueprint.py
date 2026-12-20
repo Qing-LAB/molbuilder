@@ -372,7 +372,7 @@ _ROUTE_WORDS = {
                  "computed — finite-difference polarizabilities (±0.005 Å)",
                  False, False),
     "CO2": ("from the run's charges",
-            "SIESTA's optical calculation at ±δQ along each picked mode",
+            "SIESTA's optical calculation at ±δQ along each mode computed",
             True, False),
 }
 

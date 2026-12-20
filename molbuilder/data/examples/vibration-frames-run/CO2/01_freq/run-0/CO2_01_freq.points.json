@@ -1,6 +1,6 @@
 {
   "schema": "molbuilder/run-points@1",
-  "written_by": "2.111.4",
+  "written_by": "2.115.0",
   "stage": "freq",
   "unit": "call",
   "finished": "done",
@@ -12,7 +12,6 @@
       "fc",
       "optical"
     ],
-    "next": null,
     "selection": {
       "asked": {
         "modes": "all",
@@ -30,7 +29,8 @@
         "rule": "zero_point_fraction",
         "zero_point_fraction": 0.5
       }
-    }
+    },
+    "next": null
   },
   "points": [
     {
@@ -43,8 +43,8 @@
       "verdict_counts": false,
       "planned_by": null,
       "taken_from": null,
-      "started": "2026-12-18T17:22:26Z",
-      "ended": "2026-12-18T17:22:53Z",
+      "started": "2026-12-20T17:20:18Z",
+      "ended": "2026-12-20T17:20:39Z",
       "exit": 0,
       "verdict": {
         "of": "geometry",
@@ -53,13 +53,16 @@
       "step_error": null,
       "not_run": null,
       "outcome": "the relaxation converged in 5 moves: the largest force on the free atoms 0.003498 eV/Å (tol 0.01)",
+      "picked": null,
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "relax",
         "mode": null,
         "side": null,
         "frequency_cm1": null,
         "dq_amu12_ang": null,
-        "deck_sha256": "57add3dfeb03fc86884cc5b72cb4b58466f9e8fe5dc354e6767a7d4c5589f3f7",
+        "deck_sha256": "d89928a03b05fe7740d23864edd8dd38fa27a8677002dd7711c71a2b88217d03",
         "coordinates_sha256": "ca6c1a715676a5c63a0b8b83fa898110d4b1895a7bf9570d3ee674a32876d2a5",
         "coordinates_from": "the structure, as prep wrote it",
         "seed": null,
@@ -98,8 +101,8 @@
       "verdict_counts": true,
       "planned_by": null,
       "taken_from": null,
-      "started": "2026-12-18T17:23:00Z",
-      "ended": "2026-12-18T17:23:57Z",
+      "started": "2026-12-20T17:20:45Z",
+      "ended": "2026-12-20T17:21:28Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -108,13 +111,16 @@
       "step_error": null,
       "not_run": null,
       "outcome": "the force constants: 4 modes, none imaginary; at the reference geometry the largest force on the free atoms 0.003142 eV/Å (tol 0.01) -- a stationary point at this level of theory; 9 optical calls planned",
+      "picked": null,
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "fc",
         "mode": null,
         "side": null,
         "frequency_cm1": null,
         "dq_amu12_ang": null,
-        "deck_sha256": "73a9e32ee4b68103e419b70ce6f3ceb3226f5bd83e40d6f8775b5f7bf37303bb",
+        "deck_sha256": "9845a9cb9e64fdb2b325bc0a71b71aa952d7cbc42971300da1631b49e232f676",
         "coordinates_sha256": "8b130eaa8cb944243e8469da79abf40b3a1b3540ff4ae813c24e1d78bb8800fd",
         "coordinates_from": "relax/CO2_01_freq.out, its last geometry step",
         "seed": "CO2.DM",
@@ -139,8 +145,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:24:05Z",
-      "ended": "2026-12-18T17:24:14Z",
+      "started": "2026-12-20T17:21:36Z",
+      "ended": "2026-12-20T17:21:43Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -149,6 +155,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:21:32Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f000",
         "mode": null,
@@ -157,8 +166,9 @@
         "dq_amu12_ang": null,
         "coordinates_sha256": "8b130eaa8cb944243e8469da79abf40b3a1b3540ff4ae813c24e1d78bb8800fd",
         "coordinates_from": "the force-constant run's reference geometry",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "coming": "next",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -180,8 +190,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:24:22Z",
-      "ended": "2026-12-18T17:24:32Z",
+      "started": "2026-12-20T17:21:52Z",
+      "ended": "2026-12-20T17:22:00Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -190,6 +200,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:21:48Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f001",
         "mode": 1,
@@ -198,8 +211,11 @@
         "dq_amu12_ang": 0.11392666300979454,
         "coordinates_sha256": "28a21a8979581d0bb52c099307aa2c608992fe4ef399eca1c7ef181e059d6da4",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 1",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -221,8 +237,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:24:39Z",
-      "ended": "2026-12-18T17:24:50Z",
+      "started": "2026-12-20T17:22:08Z",
+      "ended": "2026-12-20T17:22:17Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -231,6 +247,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:22:04Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f002",
         "mode": 1,
@@ -239,8 +258,11 @@
         "dq_amu12_ang": 0.11392666300979454,
         "coordinates_sha256": "fa1d36c7bd3ac9c341faf360d92c0e53d75d422ecae341cc4dcaab8bb7e3a06c",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 1",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -262,8 +284,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:24:57Z",
-      "ended": "2026-12-18T17:25:08Z",
+      "started": "2026-12-20T17:22:25Z",
+      "ended": "2026-12-20T17:22:33Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -272,6 +294,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:22:21Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f003",
         "mode": 2,
@@ -280,8 +305,11 @@
         "dq_amu12_ang": 0.11392666226088335,
         "coordinates_sha256": "14f49cfc3865aed5b44dd0ddd4e8228e42057293ea702655488409e23ffd7aae",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 2",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -303,8 +331,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:25:15Z",
-      "ended": "2026-12-18T17:25:26Z",
+      "started": "2026-12-20T17:22:42Z",
+      "ended": "2026-12-20T17:22:50Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -313,6 +341,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:22:37Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f004",
         "mode": 2,
@@ -321,8 +352,11 @@
         "dq_amu12_ang": 0.11392666226088335,
         "coordinates_sha256": "94d4b9633cf24cb9941cf653180c804b5b67e3f679bfcfd36ea53260c05fc4a9",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 2",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -344,8 +378,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:25:33Z",
-      "ended": "2026-12-18T17:25:43Z",
+      "started": "2026-12-20T17:22:58Z",
+      "ended": "2026-12-20T17:23:07Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -354,6 +388,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:22:54Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f005",
         "mode": 3,
@@ -362,8 +399,11 @@
         "dq_amu12_ang": 0.05819030887388796,
         "coordinates_sha256": "113be7bf25952ed58f545538543c0cab6a2b7c9d6642ca70f092bfb8350f12d8",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 3",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -385,8 +425,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:25:51Z",
-      "ended": "2026-12-18T17:26:02Z",
+      "started": "2026-12-20T17:23:16Z",
+      "ended": "2026-12-20T17:23:25Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -395,6 +435,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:23:12Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f006",
         "mode": 3,
@@ -403,8 +446,11 @@
         "dq_amu12_ang": 0.05819030887388796,
         "coordinates_sha256": "2d69d9d4fbebd7f139449006059b2548f886852932dba82feeda5f264ea0f8cf",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 3",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -426,8 +472,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:26:09Z",
-      "ended": "2026-12-18T17:26:20Z",
+      "started": "2026-12-20T17:23:33Z",
+      "ended": "2026-12-20T17:23:42Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -436,6 +482,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:23:29Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f007",
         "mode": 4,
@@ -444,8 +493,11 @@
         "dq_amu12_ang": 0.056821395268948166,
         "coordinates_sha256": "adb9fb37c0ab174e73437e9aba94557db218431efeea1b913ac5d29672c3c0db",
         "coordinates_from": "the reference geometry displaced by +1 δQ along mode 4",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
@@ -467,8 +519,8 @@
       "verdict_counts": true,
       "planned_by": "fc",
       "taken_from": null,
-      "started": "2026-12-18T17:26:28Z",
-      "ended": "2026-12-18T17:26:39Z",
+      "started": "2026-12-20T17:23:50Z",
+      "ended": "2026-12-20T17:23:59Z",
       "exit": 0,
       "verdict": {
         "of": "SCF",
@@ -477,6 +529,9 @@
       "step_error": null,
       "not_run": null,
       "outcome": null,
+      "picked": "2026-12-20T17:23:46Z",
+      "turn": null,
+      "left_out": null,
       "facts": {
         "name": "f008",
         "mode": 4,
@@ -485,16 +540,23 @@
         "dq_amu12_ang": 0.056821395268948166,
         "coordinates_sha256": "057611967b3955e0403c5d157d9c2fcbc62ca78727c0a4e97d6e0d99daa325ea",
         "coordinates_from": "the reference geometry displaced by -1 δQ along mode 4",
-        "planned": "2026-12-18T17:23:59Z",
-        "deck_sha256": "44fa6c91684e54c6f95b392f8f4b31b88d0017eea57bd994893730f6b29364ac",
+        "planned": "2026-12-20T17:21:29Z",
+        "weight": 1.0,
+        "weight_from": "Raman for",
+        "coming": "weight 1 (Raman for)",
+        "deck_sha256": "1f9428c6b64294a166a564209d157f5abb34ca465fd513852c66987389969e38",
         "seed": "CO2.DM",
         "seed_from": "fc, copied by the walk"
       }
     }
   ],
   "finish": {
-    "started": "2026-12-18T17:26:42Z",
-    "ended": "2026-12-18T17:26:44Z",
+    "started": "2026-12-20T17:24:01Z",
+    "ended": "2026-12-20T17:24:03Z",
     "exit": 0
+  },
+  "pick_ended": {
+    "how": "empty",
+    "why": "its mode is off"
   }
 }

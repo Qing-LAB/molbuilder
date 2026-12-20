@@ -1,6 +1,6 @@
 schema      = "molbuilder/template@3"
 engines     = ["siesta"]
-written_by  = "2.111.4"
+written_by  = "2.115.0"
 
 [item.system_label]
 kind = "engine"
@@ -521,7 +521,7 @@ label = "Force-constant displacement"
 help = """
 How far each free atom is nudged, in Bohr, along x, y and z both ways, to measure the force constants by central differences -- SIESTA's own default is 0.04 Bohr (about 0.02 Å).
 Smaller nudges follow the harmonic curvature more closely but push the force difference toward the SCF's noise floor (tighten DM.Tolerance if you go below 0.02 Bohr); larger ones pick up anharmonic terms.  The run nudges the FREE atoms only: the held atoms are written into Geometry.Constraints and sit outside the FC.First..FC.Last range, so holding atoms reduces the run in proportion (6 force evaluations per free atom, each a whole-system SCF).
-The force constants land in <SystemLabel>.FC in eV/Å²; the job itself then turns them into modes (mb_vibration.pyz, run by the run script after SIESTA) through the same projection and diagonalisation the PySCF route runs, and writes <SystemLabel>.spectra.json beside the run.  With Compute IR on, every atom's Hirshfeld and Voronoi charge is recorded at every nudge, from which the spectrum viewer gives the free atoms' infrared; with Compute Raman on, the Raman of the modes Raman for picks is derived from the run's optical calls at a laser you name.
+The force constants land in <SystemLabel>.FC in eV/Å²; the job itself then turns them into modes (mb_vibration.pyz, run by the run script after SIESTA) through the same projection and diagonalisation the PySCF route runs, and writes <SystemLabel>.spectra.json beside the run.  With Compute IR on, every atom's Hirshfeld and Voronoi charge is recorded at every nudge, from which the spectrum viewer gives the free atoms' infrared; with Compute Raman on, the Raman of the modes the stage's weights put on -- with no raman-order, those Raman for picks -- is derived from the run's optical calls at a laser you name.
 """
 
 [item.optical_mesh]
@@ -624,7 +624,7 @@ How many bands, counted from the lowest, enter the optical sum.  Left unset ever
 kind = "deck"
 category = ["accuracy"]
 engine_key = "(molbuilder: how far each optical call pushes along its mode)"
-expands = ["SIESTA: the Raman step of the force-constant deck's vibration block, by which its record step pushes each picked mode's optical calls"]
+expands = ["SIESTA: the Raman step of the force-constant deck's vibration block, by which its record step pushes each mode's optical calls"]
 type = "enum"
 choices = ["force_constant_step", "zero_point_fraction"]
 value = "zero_point_fraction"
@@ -636,7 +636,7 @@ group = "stage"
 label = "Raman step"
 help = """
 How far each optical call pushes the molecule along its mode: the Raman strength is the change of the polarizability between the two pushes, forward and back.
-  The force-constant displacement -- every picked mode's most-moving atom pushed by the same length, the force-constant displacement (its own setting): the step the modes themselves were measured with.
+  The force-constant displacement -- every mode's most-moving atom pushed by the same length, the force-constant displacement (its own setting): the step the modes themselves were measured with.
   A fraction of each mode's zero-point amplitude (the default) -- every mode pushed the same share of its own zero-point motion (Zero-point fraction, below): a stiff mode less, a softer one further.  A mode with an imaginary frequency has no zero-point amplitude and takes the force-constant displacement; the Raman view's words name it.
 A smaller push brings a symmetry-forbidden mode's numerical leftover up as one over the push squared, while an allowed mode's strength stays; the result states the step, and the Raman view each mode's verdict with the widest gap among the strengths beside it, so a leftover come near the bands shows.  How far each rule pushes real modes: science/vibrational-optical-response.md section 3.2b.
 """
@@ -993,7 +993,7 @@ A structure exported from a finished relaxation at the same level of theory is t
 kind = "deck"
 category = ["procedure"]
 engine_key = "(molbuilder: PySCF's polarizability sweep; SIESTA's optical phase)"
-expands = ["PySCF: the finite-difference polarizability loop, every mode at once", "SIESTA: the optical phase -- an optical calculation at the equilibrium and at +/-dQ along each mode Raman for picks"]
+expands = ["PySCF: the finite-difference polarizability loop, every mode at once", "SIESTA: the optical phase -- an optical calculation at the equilibrium and at +/-dQ along every mode, those the stage's weights put on run"]
 type = "bool"
 value = true
 source = "person"
@@ -1005,7 +1005,7 @@ help = """
 Compute how strongly each mode scatters laser light in a Raman experiment -- from how much the molecule's polarizability changes as the mode vibrates.  Off unless you turn it on, on both engines: it is the expensive result.
 
 PySCF: the polarizability at small pushes of every free atom along x, y and z, and once at the equilibrium -- 6 extra SCFs per free atom and one more, each with a response calculation, the checks saying how many before the run -- which gives every mode at once.  It also makes the infrared free, read at the same pushes.
-SIESTA: SIESTA's optical calculation at the equilibrium and at a small push forward and back along each mode Raman for picks -- 1 + 2 x (modes) single points; prep states the count before you launch.  The strength itself is worked out when you open the result, at the laser wavelength you type.
+SIESTA: SIESTA's optical calculation at the equilibrium and at a small push forward and back along every mode -- 1 + 2 x (modes) single points planned, those of the modes the stage's weights put on run (with no raman-order, the modes Raman for picks); prep states the count before you launch.  The strength itself is worked out when you open the result, at the laser wavelength you type.
 """
 
 [item.raman_refine]
@@ -1022,7 +1022,7 @@ group = "staging"
 label = "Refine Raman"
 help = """
 Refine the Raman of the modes you pick at finer optical settings, on the force constants an earlier stage already computed -- screen every mode cheaply first, then spend the hours on the few that matter.
-  on  -- this stage takes the first stage's force constants over, and its relaxation where it ran one, from the first stage's newest finished run, and runs only its own optical calls: the modes its own Raman for picks, at its own optical spectrum cutoff, k-point grid, resolution and bands, pushed by its own Raman step.  Its first launch takes them; --from names another of the first stage's runs, --cold takes nothing and computes its own.
+  on  -- this stage takes the first stage's force constants over, and its relaxation where it ran one, from the first stage's newest finished run, and runs only its own optical calls: every mode's planned, those its own weights put on run -- its own raman-order, else the modes its own Raman for picks -- at its own optical spectrum cutoff, k-point grid, resolution and bands, pushed by its own Raman step.  Its first launch takes them; --from names another of the first stage's runs, --cold takes nothing and computes its own.
   off -- a later stage computes its own force constants: a displacement sweep.
 Each Refine Raman stage is a job of its own, so it is launched, read and stopped alone; every finished point is kept.  On the first stage there is nothing to take over, and prep says so.
 """
@@ -1031,7 +1031,7 @@ Each Refine Raman stage is a job of its own, so it is launched, read and stopped
 kind = "deck"
 category = ["procedure"]
 engine_key = "(molbuilder: which modes get Raman)"
-expands = ["SIESTA: the modes the optical phase runs for (select_modes)", "PySCF: nothing -- its sweep gives every mode"]
+expands = ["SIESTA: the modes on, with no line in the stage's raman-order (select_modes)", "PySCF: nothing -- its sweep gives every mode"]
 type = "enum"
 choices = ["all", "range"]
 value = "all"
@@ -1041,12 +1041,12 @@ tier = "basic"
 group = "profile"
 label = "Raman for"
 help = """
-Which modes get Raman, decided before the run:
+Which modes get Raman:
   All modes                   -- every mode (the default).
   Modes in a frequency range  -- only the modes whose frequency lies between Min and Max below (cm-1); either may be left blank.
 A range is the one choice that can be made before any calculation, from chemistry: C-H stretches sit at about 2800-3200 cm-1, and a lower limit of about 300 cm-1 leaves out a gold junction's many slow modes.
-SIESTA runs two optical calculations per mode picked, so a range is how to spend less.  PySCF computes every mode at once from its sweep, so there a range narrows nothing -- the checks say so.
-THE ORDER THEY RUN IN (SIESTA): a file named raman-order in the stage's folder, on the machine the job runs on -- one mode and one weight a line, the equilibrium as mode 0 -- runs the unfinished mode with the largest weight next; a mode not listed weighs 0, so with no file the modes run from low to high frequency.  It is read again after every optical calculation, so a weight changed while the run goes counts from the next pick, and a mode already computed never runs again; jobset status names the next call and its weight.
+SIESTA plans two optical calculations for every mode and runs those of the modes on, so a range is how to spend less.  PySCF computes every mode at once from its sweep, so there a range narrows nothing -- the checks say so.
+THE WEIGHTS (SIESTA): a file named raman-order in the stage's folder, on the machine the job runs on -- one mode (from 1) and its weight a line: 0 off, 1 on, above 1 on and ahead, the largest first, equal weights by mode number.  A mode with no line weighs 1 where Raman for picks it and 0 where it does not.  The file is read before every optical calculation, so a weight changed while the run goes counts from the next pick; a mode already computed never runs again.  When no unfinished mode is on, the calculations end, those of the modes off left out; raise a weight and launch again to run more.  jobset status shows each call's weight and place.
 """
 
 [item.raman_freq_min_cm1]

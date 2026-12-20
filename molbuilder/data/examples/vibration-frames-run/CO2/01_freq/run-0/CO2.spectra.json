@@ -2,8 +2,8 @@
   "schema_version": 19,
   "engine": "siesta",
   "engine_version": "5.4.2",
-  "molbuilder_version": "2.111.4",
-  "timestamp": "2026-12-18T17:26:43Z",
+  "molbuilder_version": "2.115.0",
+  "timestamp": "2026-12-20T17:24:02Z",
   "n_atoms_total": 3,
   "free_atom_idxs": [
     0,
@@ -698,7 +698,7 @@
     "stage": "freq",
     "deck": {
       "name": "CO2_01_freq.fdf",
-      "sha256": "73a9e32ee4b68103e419b70ce6f3ceb3226f5bd83e40d6f8775b5f7bf37303bb",
+      "sha256": "9845a9cb9e64fdb2b325bc0a71b71aa952d7cbc42971300da1631b49e232f676",
       "keywords": {
         "SystemName": "CO2",
         "SystemLabel": "CO2",
@@ -764,7 +764,7 @@
       ]
     }
   },
-  "methods_text": "## Methods\n\nHarmonic force constants were obtained by central finite differences of the analytic forces (SIESTA 5.4.2): each of the 2 free atoms was displaced by ±0.04 Bohr along x, y and z (`MD.TypeOfRun FC`). 1 atom(s) were held fixed and no force constant was taken with respect to them -- partial Hessian vibrational analysis [Head1997, LiJensen2002], the block taken from the forces of the full system [Besley2008]. The resulting partial Hessian was mass-weighted with isotope-averaged masses and diagonalised. The 2 whole-body motion(s) the held geometry permits were projected out before diagonalisation [Ghysels2007]. Hirshfeld [Hirshfeld1977] and Voronoi [FonsecaGuerra2004] atomic charges were recorded at every displacement, from which the free atoms' infrared is derived. Raman strengths are derived on request, at a laser the reader names, from SIESTA's optical calculation (independent states, no local field) at ±δQ along each picked mode, pushed by half of each mode's zero-point amplitude.\n",
+  "methods_text": "## Methods\n\nHarmonic force constants were obtained by central finite differences of the analytic forces (SIESTA 5.4.2): each of the 2 free atoms was displaced by ±0.04 Bohr along x, y and z (`MD.TypeOfRun FC`). 1 atom(s) were held fixed and no force constant was taken with respect to them -- partial Hessian vibrational analysis [Head1997, LiJensen2002], the block taken from the forces of the full system [Besley2008]. The resulting partial Hessian was mass-weighted with isotope-averaged masses and diagonalised. The 2 whole-body motion(s) the held geometry permits were projected out before diagonalisation [Ghysels2007]. Hirshfeld [Hirshfeld1977] and Voronoi [FonsecaGuerra2004] atomic charges were recorded at every displacement, from which the free atoms' infrared is derived. Raman strengths are derived on request, at a laser the reader names, from SIESTA's optical calculation (independent states, no local field) at ±δQ along each mode computed, pushed by half of each mode's zero-point amplitude.\n",
   "bibliography_keys": [
     "Head1997",
     "LiJensen2002",
@@ -1294,7 +1294,7 @@
   },
   "optical": {
     "data_file": "CO2.optical.nc",
-    "data_sha256": "f320c2401ae188d3126cf166463549eec364feabc2cf726ec3bb6873c4e75aae",
+    "data_sha256": "82bc15bf172c8a2dc4d1f006c6861b0704d3f349dfc1d29f61adc7b5296c9f81",
     "direction": [
       0.0,
       0.0,

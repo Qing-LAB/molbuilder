@@ -347,7 +347,8 @@ def open_scratch(base, folder, plan) -> Path:
     return folder
 
 
-def bring_files(calc, job, src_dir, run, plan) -> List[str]:
+def bring_files(calc, job, src_dir, run, plan, *,
+                planned: bool = False) -> List[str]:
     """Copy into ``run`` what it runs from -- the deck and the files that
     travel beside it (its wrappers, the bundles) from ``src_dir`` alone,
     where prep rendered them (the stage's folder, or a swept point's) or
@@ -362,7 +363,11 @@ def bring_files(calc, job, src_dir, run, plan) -> List[str]:
     ONE COPY STEP for every run folder: a stage's attempt
     (:func:`prepare_attempt`) and a swept run's point
     (:func:`open_sweep_run`) -- and for the run's copy a container keeps of
-    its planned points' files, and a planned point opened again from it."""
+    its planned points' files, and a planned point opened again from it --
+    ``planned``: what is a planned point's own alone, never the run's
+    programs, which it runs from the container's copy
+    (`runfiles.beside_the_deck`, ``planned``; `runs-of-points.md` § 1.2,
+    *What a planned point's folder holds*)."""
     base, src_dir, run = Path(calc.base), Path(src_dir), Path(run)
     from .planned import bring
     # WHAT TRAVELS BESIDE THE DECK, as its prep listed it (`Job.beside_deck`:
@@ -371,7 +376,14 @@ def bring_files(calc, job, src_dir, run, plan) -> List[str]:
     # folder holding none of one brings none.  A job an older molbuilder
     # prepared states none, and launch refuses it before a run is opened
     # (`submit`, `Job.older_prep_words`).
-    names_ = [job.script, *job.beside_deck]
+    if planned:
+        from ..runfiles import beside_the_deck
+        beside = beside_the_deck(str(calc.task.engine),
+                                 str(calc.task.calculation), None,
+                                 calc.home(job.name).names, planned=True)
+    else:
+        beside = job.beside_deck
+    names_ = [job.script, *beside]
     # THE ONE COPY STEP (`planned.bring`), in two, as a vibration call's
     # folder is filled (`spectra.siesta_vibration`): the deck and what
     # travels beside it from where prep rendered them alone -- one prep did

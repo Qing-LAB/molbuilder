@@ -968,17 +968,23 @@ def _plan_calculation(calc, stage: Optional[str], resolved: "Resolved",
     # A SCAN'S POINTS hold a deck each, so each gets the job's wrapper too.
     # EACH POINT'S FOLDER, and how its run script is rendered beyond the
     # job's own facts: A POINT OF A RUN OF POINTS -- its monitor a member,
-    # its report steps, its kind's own steps (the kind table's record) and
-    # its relaunch (the declaration) -- the same for every kind
-    # (`execution/runs-of-points.md` § 3, op. 1); and what the rung adds
+    # its report steps, its kind's own steps (the kind table's record), its
+    # relaunch and whether it is the run script of the points its run's job
+    # plans in a container (the declaration's ``containers``: they run the
+    # job's programs from the container's one copy, § 1.2, *What a planned
+    # point's folder holds*) -- the same for every kind (`execution/
+    # runs-of-points.md` § 3, op. 1); and what the rung adds
     # (`Rung.wrapper_at`: a vibration phase's `resumes`).
     from .points import points_of, record_of
     from ..runwrap import PointOfRun
     _declared, _record = points_of(calc.task), record_of(calc.task)
+    _held = ({c.point.prepared for c in _declared.containers(
+        calc.with_plan(js), pset.stage)} if rung.points else set())
     _points = [(d, {**rung.wrapper_at(pt),
                     "point": PointOfRun(
                         relaunch=_declared.relaunch_of(pt),
-                        steps=dict(_record.steps), role=rung.role_at(pt))})
+                        steps=dict(_record.steps), role=rung.role_at(pt),
+                        planned=pt is not None and pt.prepared in _held)})
                for d, pt in rung.points]
     dirs = prep_jobset(js, base, calculation=str(task.calculation),
                        env=env, emit_sbatch=emit_sbatch,

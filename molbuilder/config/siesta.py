@@ -180,16 +180,19 @@ class SiestaConfig:
     relax_max_displ: float
     # ----- The strengths, one meaning on both engines ------------------
     # (`engines/vibration.md` § 3.1): the infrared from every atom's charges
-    # at every force-constant step; Raman from the run's optical phase, for
-    # every mode or those within a frequency range -- the modes picked by
-    # the one selector in the job (`spectra.selection.select_modes`).
+    # at every force-constant step; Raman from the run's optical phase --
+    # every mode's calls planned, those of the modes on run: *Raman for*,
+    # every mode or those within a frequency range, puts a mode on where
+    # the stage's `raman-order` gives it no line (`spectra.selection.
+    # select_modes`; `engines/vibration.md` § 5.12, part 0).
     compute_ir: bool
     compute_raman: bool
     raman_modes: str
     raman_freq_min_cm1: Optional[float]
     raman_freq_max_cm1: Optional[float]
     # SIESTA'S OPTICAL CALCULATION, one single point per frame (the
-    # equilibrium, then +/-dQ along each selected mode): the light's
+    # equilibrium, then +/-dQ along every mode, those of the modes on
+    # run): the light's
     # direction, the k-point mesh the optical sum runs over (none: the
     # stage's own k-point grid), the run's resolution (the width a person
     # reads is applied when the result is presented, R-c), the energy

@@ -46,7 +46,7 @@ import { outcome } from "../validation-findings.js";
      * upload), and for the reason a stopped output states.  How the RUN is
      * doing is a different field: the STATUS state
      * ("pending"|"queued"|"running"|"failed"|"finished"|"not run"|
-     * "unreadable", the one door,
+     * "left out"|"unreadable", the one door,
      * parse/dirs/job.py), which the server sends with the file as `run` and
      * which the badge and the follow read (`fileState.run`,
      * web/results.md § 4.1). */
@@ -1782,11 +1782,14 @@ import { outcome } from "../validation-findings.js";
                 badgeLab.textContent = "Record unreadable";
                 badgeDet.replaceChildren(window.molbuilder.dom.codeWords((run && run.detail) || ""));
                 badgeDet.removeAttribute("title");
-            } else if (kind === "not run") {
-                // Over, and never started: its run's walk ended first. The
-                // run's own words beneath (`runs-of-points.md` § 1.3).
+            } else if (kind === "not run" || kind === "left out") {
+                // Over, and never started: its run's walk ended first -- or
+                // its kind's pick never chose it, the run ending on a pick
+                // that found nothing. The run's own words beneath
+                // (`runs-of-points.md` § 1.2, *The kind's pick*; § 1.3).
                 badge.classList.add("trajectory-run-state-not-run");
-                badgeLab.textContent = "Not run";
+                badgeLab.textContent = kind === "not run" ? "Not run"
+                                                          : "Left out";
                 badgeDet.replaceChildren(window.molbuilder.dom.codeWords((run && run.detail) || ""));
                 badgeDet.removeAttribute("title");
             } else if (kind === "queued" || kind === "pending") {
@@ -1811,15 +1814,15 @@ import { outcome } from "../validation-findings.js";
 
     }
 
-    /* Which badge: finished | stopped | queued | pending | not run | unreadable |
-     * running -- the
+    /* Which badge: finished | stopped | queued | pending | not run | left out |
+     * unreadable | running -- the
      * run's state when the file belongs to one, else the file's own ending
      * (`run_state`, model/parse.md § 2b). */
     function _badgeKind(run, data) {
         if (run) {
             return ({ finished: "finished", failed: "stopped",
                       queued: "queued", pending: "pending",
-                      "not run": "not run",
+                      "not run": "not run", "left out": "left out",
                       unreadable: "unreadable" })[run.state]
                 || "running";
         }

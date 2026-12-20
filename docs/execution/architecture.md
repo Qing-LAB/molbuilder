@@ -755,8 +755,8 @@ own.
   (`unit`), when its run is finished (`finished`: every point `done`, or every
   point `ran`), whether its points share one time limit (`wall`: `one` or `each`),
   its words (`count`, `outcome`), and its own steps around a point's engine
-  (`steps`: `before`, `after`, `finish` — a SIESTA vibration's `plan`,
-  `record`, `finish-run`) ([`runs-of-points.md`](?doc=execution/runs-of-points.md)
+  (`steps`: `before`, `after`, `pick`, `finish` — a SIESTA vibration's `plan`,
+  `record`, `pick`, `finish-run`) ([`runs-of-points.md`](?doc=execution/runs-of-points.md)
   § 2.1, § 2.2);
 - for a linked kind whose stages take inputs, which stage hands which file to
   which, and the gather that takes them at a first launch (parts); for one

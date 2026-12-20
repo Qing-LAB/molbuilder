@@ -1,6 +1,6 @@
 # Raman in molbuilder — what is built, what is open, and what is still to be checked
 
-**Role:** record · **Domain:** engines · **Date:** 2026-12-18
+**Role:** record · **Domain:** engines · **Date:** 2026-12-20
 **Companions:** [`engines/vibration.md`](?doc=engines/vibration.md) — § 4.6, how PySCF
 computes it; § 5.11, how SIESTA does (part 10, the Raman shown at a laser); § 5.12, Raman
 in steps; [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
@@ -16,7 +16,7 @@ spread over two engines, a dozen releases and two long chapters, and it was hard
 what is finished, what is not, and how far the numbers can be trusted. This page
 gathers it in one place, in plain words.
 
-**How to read it.** It describes the chapters and the code as they stand on 2026-12-18;
+**How to read it.** It describes the chapters and the code as they stand on 2026-12-20;
 it sets no rule of its own — the chapters do, and where this page and a chapter disagree,
 the disagreement is a finding. **§ 4 lists what the chapters claim about the numbers.
 Some claims are facts of the code, some are arguments, some come from papers, some are
@@ -56,10 +56,10 @@ grid, not physics (`science/vibrational-optical-response.md` § 7).
 | | PySCF (a molecule on its own) | SIESTA (a junction, a crystal, or a molecule in a box) |
 |---|---|---|
 | α at one geometry | computed analytically — no push — from the molecule's response to a steady field — **no laser colour** (*static*) | from SIESTA's **optical calculation**: the molecule's absorption at every photon energy up to a *cutoff*, turned into α at the laser's colour by a standard relation between absorption and response (*Kramers–Kronig*) — and at zero colour too |
-| the change along a mode | each free atom pushed ±0.005 Å along each axis | two extra SIESTA calculations per chosen mode, the atoms pushed + and − along that mode; how far is a setting (§ 2) |
+| the change along a mode | each free atom pushed ±0.005 Å along each axis | two extra SIESTA calculations per mode that runs, the atoms pushed + and − along that mode; how far is a setting (§ 2) |
 | what it stores | each mode's Raman **activity** (Å⁴/amu) — an **average over every way the molecule could be turned** — and the full change of α | the absorption of every calculation, in `<label>.optical.nc`; the number itself is computed when asked |
 | what a person reads | the activity, in the result | each mode's Raman **strength** for light along **one direction**, fixed before the run, at the laser and smoothing the person types — a new laser is a new number in a second, no new calculation |
-| which modes | all of them | the modes the *Raman for* setting picks, fixed before the run |
+| which modes | all of them | every mode's calculations planned; the modes on run — those *Raman for* picks, unless the stage's weights file turns a mode on or off, before the run or while it goes (`engines/vibration.md` § 5.12, part 0) |
 
 So the two engines' numbers are **not the same quantity**: one is an average over every
 orientation, the other one direction's share, and they come from two different levels of
@@ -80,6 +80,7 @@ theory (§ 4, R10).
 | 2.110.0 | **Raman in steps** (§ 3): a later stage recomputes chosen modes at a finer cutoff, and the page reads all stages as one table |
 | — | the Raman shown at any laser and smoothing after the run, on the page and in a script, with its Export (`engines/vibration.md` § 5.11, part 10) |
 | 2.111.4 | the Raman area audited for leftovers (§ 5): a refinement finished by hand states its own stage; the page names each stage's smoothing where the stages differ |
+| 2.115.0 | **refining selected modes, live**: every mode's calls planned, the stage's weights choosing which run and when, read before every call; the calls of modes off *left out*; `jobset status` and a script say what is to come (`engines/vibration.md` § 5.12, part 0) |
 
 ---
 
@@ -109,14 +110,15 @@ spend the hours on the few that matter, as an optimization goes from coarse to t
    modes, infrared — and Raman for every mode at the coarse tier, 5 eV: about 15 h on the
    junction above instead of 17 days.
 2. **Read the coarse table.** Say modes 12 and 7 stand out, and mode 3 reads near zero.
-3. **Stage 2, `refine`, finer.** On Task setup, add a stage and tick *Refine Raman*; set
-   its *Raman for* to the frequency range that holds modes 12 and 7 (*Modes in a frequency
-   range*, with *Raman from* and *Raman up to* — the modes picked by their numbers is
-   planned, 2.115.0) and its cutoff to 20 eV. It **takes stage 1's
-   relaxation and force constants over** — the modes are not computed again — and runs
-   only its own Raman calculations: 2 modes × 2 pushes + 1 at rest = 5 calculations,
-   about 17 h. While it runs, a weight of 1 beside mode 12 in its `raman-order` file runs
-   that mode first.
+3. **Stage 2, `refine`, finer.** On Task setup, add a stage and tick *Refine Raman*, its
+   cutoff 20 eV. It **takes stage 1's relaxation and force constants over** — the modes are
+   not computed again — and runs only its own Raman calculations. Set its *Raman for* to
+   the frequency range that holds modes 7 and 12 — modes 8 to 11 lie between them, in
+   frequency order — and in its weights file, `raman-order` in its folder, write `12 2`,
+   `7 1` and a 0 beside each of 8 to 11: mode 12 runs first, then mode 7 — 2 modes × 2
+   pushes + 1 at rest = 5 calculations, about 17 h — every other mode *left out*
+   (`engines/vibration.md` § 5.12, part 0). A weight can change while it runs, and a mode
+   turned on later runs at a launch again.
 4. **Read the calculation as one table.** Mode 12's strength now comes from `refine` at
    20 eV, its 5 eV value from `freq` kept beside it (on hover); mode 3's still from `freq`.
    Stop the job whenever the modes that matter are done: every finished calculation is
@@ -130,9 +132,10 @@ refinement refines the same quantity (`engines/vibration.md` § 5.12, item 3).
 ### 3c. Finished?
 
 **The implementation is finished and tested**: 8 tests in `tests/test_refine_raman.py`,
-and 5 end-to-end in `tests/test_refine_raman_e2e.py`, on a real CO₂ with a refinement
+and 6 end-to-end in `tests/test_refine_raman_e2e.py`, on a real CO₂ with a refinement
 stage — the force constants taken over, the table read across the stages, the page
-served the table, the refinement finished by hand, each stage's smoothing named. **What is
+served the table, the refinement finished by hand, each stage's smoothing named, and what
+a refinement not launched will run. **What is
 not done is its validation**: whether a coarse stage ranks the modes as a fine one would
 (§ 4, R8) has not been shown on any run — the junction's cutoff check, a run (§ 7).
 
@@ -165,7 +168,7 @@ from molbuilder.postprocess import raman_stages
 table = raman_stages("Junction/vibration/AuBDTAu", laser_nm=633)
 for stage in table.stages:          # each stage's run, its cutoff and smoothing
     print(stage.stage, stage.run, stage.cutoff_ev, stage.merged)
-for mode in table.modes:            # each picked mode, merged
+for mode in table.modes:            # each mode, merged
     print(mode.index_1based, mode.strength_laser_a4_amu,   # the strength, Å⁴/amu
           mode.stage, mode.cutoff_ev,                      # where it is from
           [(o["stage"], o["strength_laser_a4_amu"]) for o in mode.others])
@@ -241,9 +244,10 @@ These change what molbuilder computes or how; each is an item of
   request, on both engines (R14).
 - **I2-145, PySCF's pushed geometries started from the resting one's electrons** — faster;
   no answer changes.
-- **Raman across stages, outside the page** — a file of the merged table from the Export
-  bar (*the person's choice*), and a shipped example with a refinement stage (§ 3d).
-- **Raman's claims to investigate** — § 4, R1–R16.
+- **Refining selected modes, live: the pages (2.115.1) and the table as a file (2.115.2)**
+  — designed in `engines/vibration.md` § 5.12, part 0; a shipped example with a refinement
+  stage still none (§ 3d).
+- **Raman's claims to investigate** — § 4, R1–R17.
 
 ## 7. Not tracked here — runs that would check what is built
 

@@ -899,12 +899,18 @@ def point_rows(calc, stage: str, run, names, *, index=None):
     job's own shape too (`runpoints.rows_of`, `execution/runs-of-points.md`
     § 4.7): ``rel``, ``words``, ``phase``, ``round``, ``needs`` -- launch's,
     from the run's index (``index``, read here when not handed in) --
-    ``ended`` and ``ran``, so one rule answers both sides.  Returns
-    ``(rows, running)``, the second whether any point not done is
-    running."""
+    ``ended`` and ``ran``, so one rule answers both sides.  WHAT THE JOB
+    DECIDED of a point is the index's alone (`runs-of-points.md` § 1.2,
+    *The kind's pick*, rule 9): a point its pick left out reads *left out*,
+    the kind's reason its why; where the pick failed, the job's ``not_run``
+    reason is a point's why (*the pick failed: …*, rule 8); its ``picked``
+    stamp rides its row -- its turn is composed by :func:`points_state`,
+    never the job's last.  Returns ``(rows, running)``, the second whether
+    any point not done is running."""
     from ..parse.dirs.job import FINAL_STATES
     from ..parse.engines._run_ending import verdict_words
-    from ..runpoints import entry_of, index_at, taken_over_failed
+    from ..runpoints import (LEFT_OUT, PICK_FAILED, entry_of, index_at,
+                             taken_over_failed)
     from ..runs import concluded
     from ..runrecord import (CONTINUED_FROM, STARTED_FROM, RunRef,
                              copied_of, own_start_said, point_source,
@@ -915,6 +921,7 @@ def point_rows(calc, stage: str, run, names, *, index=None):
     gathered = gathered_lines(run)
     if index is None:
         index = index_at(run, names) or {}
+    pick_failed = (index.get("pick_ended") or {}).get("how") == PICK_FAILED
     pts, running = [], False
     for pdir, pt in declared.points_in(calc, stage, run):
         # ITS RUN'S STATE AND VERDICT, through the one door every reader of
@@ -941,6 +948,11 @@ def point_rows(calc, stage: str, run, names, *, index=None):
             # walk, and once the walk is over it is *not run*, never failed
             # (:func:`never_reached`, `execution/runs-of-points.md` § 1.3).
             state = "queued"
+        if entry.get("left_out") is not None and not ok:
+            # LEFT OUT by the job's pick (§ 1.2, *The kind's pick*, rule 5):
+            # ended, never done, never short of done -- the kind's reason
+            # beside it (§ 1.3).
+            state, why = LEFT_OUT, entry["left_out"]
         verdict = st.verdict if st is not None else None
         converged = verdict[1] if verdict is not None else None
         running = running or state == "running"
@@ -971,7 +983,13 @@ def point_rows(calc, stage: str, run, names, *, index=None):
                     "phase": entry.get("phase"), "round": entry.get("round"),
                     "needs": list(entry.get("needs") or ()),
                     "ended": state in FINAL_STATES,
-                    "ran": state == "finished", "not_run": None,
+                    "ran": state == "finished",
+                    # THE JOB'S OWN REASON where its pick failed (rule 8):
+                    # what `never_reached` says it by.
+                    "not_run": (entry.get("not_run") if pick_failed
+                                else None),
+                    "picked": entry.get("picked"),
+                    "left_out": entry.get("left_out"),
                     "point": pt.words(),
                     "folder": RunPlace.of(run).walked(pt.rel),
                     "state": state, "done": ok, "why": why,
@@ -1074,7 +1092,9 @@ def never_reached(pts) -> list:
     out = []
     for p in pts:
         if p["state"] in ("pending", "queued"):
-            why = why_not_run(pts, p["rel"])
+            # THE JOB'S OWN REASON where it stamped one (*the pick failed:
+            # …*), else the one rule's.
+            why = p.get("not_run") or why_not_run(pts, p["rel"])
             p = dict(p, state=NOT_RUN, ended=True, ran=False, why=why,
                      not_run=why)
         out.append(p)
@@ -1108,6 +1128,7 @@ def points_state(calc, stage: str, run, names, *, launch
     declared, record = points_of(task), record_of(task)
     index = index_at(run, names) or {}
     pts, running = point_rows(calc, stage, run, names, index=index)
+    pts = _with_turns(calc, run, pts, index, ended=False)
     summary = count_of(task, pts, index)
     if running:
         return "running", summary, pts
@@ -1125,7 +1146,7 @@ def points_state(calc, stage: str, run, names, *, launch
         own = _own_job_s(launch)
         if not own and not ended_before_a_point(base, run, names):
             return "queued", queued, pts
-        pts = never_reached(pts)
+        pts = _with_turns(calc, run, never_reached(pts), index, ended=True)
         state, detail = points_verdict(pts, count_of(task, pts, index),
                                        record=record, index=index)
         return state, (detail + (" -- its walk ended before any point "
@@ -1136,7 +1157,7 @@ def points_state(calc, stage: str, run, names, *, launch
             and going_of(base, run)[0] is True):
         return "running", summary + " (between two points)", pts
     # THE WALK HAS ENDED: a point it never began is *not run*.
-    pts = never_reached(pts)
+    pts = _with_turns(calc, run, never_reached(pts), index, ended=True)
     summary = count_of(task, pts, index)
     state, detail = points_verdict(pts, summary, record=record, index=index)
     # WHAT THE RUN NEEDS BEYOND ITS POINTS, by its kind (`points.PointsOf.
@@ -1155,6 +1176,33 @@ def points_state(calc, stage: str, run, names, *, launch
                 return "running", summary + " (after its last point)", pts
             return "failed", f"{detail}; {why}", pts
     return state, detail, pts
+
+
+def _with_turns(calc, run, pts, index, *, ended: bool) -> list:
+    """EACH POINT'S TURN in what is to come (`execution/runs-of-points.md`
+    § 1.2, *The kind's pick*, rule 4) -- composed here by the declaration's
+    ``queue`` part, from the stage's files as they are now, with what the
+    kind says beside each (a vibration: its mode's weight and where that
+    comes from) -- for the stage's NEWEST LAUNCHED RUN alone: while its walk
+    goes, as the walk will go on; once it has ended (``ended``), as a
+    launch again would walk it, the points done taken over and none picked.
+    Any other run's rows, and a kind that does not pick, carry none: an
+    older run reads as it ended."""
+    from ..runpoints import with_queue
+    from .materialize import newest_launched
+    from .points import points_of
+    declared = points_of(calc.task)
+    pts = [dict(p, turn=None) for p in pts]
+    if declared is None or declared.queue is None:
+        return pts
+    stage_dir = RunPlace.of(run).stage_dir
+    newest = newest_launched(stage_dir)
+    if newest is None or Path(newest).resolve() != Path(run).resolve():
+        return pts
+    asked = ([dict(p, ended=bool(p["done"]), picked=None) for p in pts]
+             if ended else pts)
+    return with_queue(pts, declared.queue(asked, (index or {}).get("facts"),
+                                          stage_dir))
 
 
 def _own_job_s(launch) -> bool:

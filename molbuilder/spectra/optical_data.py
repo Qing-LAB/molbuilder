@@ -64,7 +64,7 @@ try:                                        # inside molbuilder
     from .result_keys import REFUSED_WAY
     from .results import (DATED_STEP, OPTICAL_FINISHED, OPTICAL_PENDING,
                           dated_step_row)
-    from ..runpoints import FAILED, NOT_DONE, NOT_RUN
+    from ..runpoints import FAILED, LEFT_OUT, NOT_DONE, NOT_RUN
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from atom_permutation import AtomIndexMap  # type: ignore[no-redef]
     from ncdata import (NC_LOCK, Var, as_bytes,  # type: ignore[no-redef]
@@ -84,7 +84,8 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from result_keys import REFUSED_WAY  # type: ignore[no-redef]
     from results import (DATED_STEP,  # type: ignore[no-redef]
                          OPTICAL_FINISHED, OPTICAL_PENDING, dated_step_row)
-    from runpoints import FAILED, NOT_DONE, NOT_RUN  # type: ignore[no-redef]
+    from runpoints import (  # type: ignore[no-redef]
+        FAILED, LEFT_OUT, NOT_DONE, NOT_RUN)
 
 #: The file's schema, stated in it (`model/datafiles.md` § 2b): every
 #: version read by key (:data:`FAMILY`).
@@ -95,7 +96,8 @@ WHAT = ("SIESTA's optical calculation: the imaginary part of the dielectric "
         "function, eps2, for a field along the direction /settings states -- "
         "first-order perturbation over the self-consistent states, with no "
         "local field (independent states) -- at the force-constant run's "
-        "reference geometry and at +dQ and -dQ along each selected mode "
+        "reference geometry and at +dQ and -dQ along every mode planned, "
+        "those of the modes off left out "
         "(engines/vibration.md 5.11; science/vibrational-optical-response.md "
         "3)")
 
@@ -207,7 +209,7 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
     return (
         coordinate("frame", more=(
             "the optical calls': frame 0 the force-constant run's reference "
-            "geometry, then each selected mode's +dQ and -dQ sides, in the "
+            "geometry, then every mode's +dQ and -dQ sides, in the "
             "order the calls were planned (engines/vibration.md § 5.11, "
             "part 3)")),
         coordinate("atom"), coordinate("xyz"),
@@ -243,7 +245,9 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "6): "
             f"{OPTICAL_FINISHED}; {NOT_DONE} -- it ran to its end and is not "
             f"done; {FAILED} -- it ran and ended with an error; {NOT_RUN} -- "
-            f"its run's walk ended before starting it; {OPTICAL_PENDING} -- "
+            f"its run's walk ended before starting it; {LEFT_OUT} -- its "
+            f"mode was off, the run ended without picking it; "
+            f"{OPTICAL_PENDING} -- "
             f"no result yet, its row the fill", dtype=str),
         Var("computed_in", ("frame",), "state", "", "the run that computed it",
             "the run's folder below the calculation -- this run's, or the "

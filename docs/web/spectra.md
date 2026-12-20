@@ -228,20 +228,21 @@ asked for Raman is its `phase_raman`.
    *infrared and Raman intensities were not requested in this run*.
 2. **A strength waits for you, or the server can say why it is missing** —
    a SIESTA result's infrared from its charges or its Raman from its
-   optical calls, views worked out when the page asks; a Raman asked over a
-   range that kept no mode; or an infrared asked whose phase has ended with
+   optical calls, views worked out when the page asks; a Raman asked with no
+   mode on, every call left out; or an infrared asked whose phase has ended with
    none, the result's own facts saying why (`infrared_absent`). The
    sentence then names each channel:
    - the infrared: *no infrared was requested in this run*; *the infrared
      asked of the run's charges could not be given (why: in the bar above
      the chart)*; *the result carries no infrared (why: above the chart)*;
      or *no real mode has an infrared strength*;
-   - the Raman: *no Raman was requested in this run*; *no mode lay in the
-     range Raman was asked for (the Methods paragraph says which)*; the bar's
-     words — *type the laser's wavelength — the strength depends on it*, or
-     *not given:* and the server's reason — with *(in the bar above the
-     chart)*; or, a laser applied, *no picked mode has both of its sides done
-     yet*.
+   - the Raman: *no Raman was requested in this run*; *no mode was on, so
+     no optical calculation ran (the Methods paragraph says why)* — every
+     call left out ([`engines/vibration.md`](?doc=engines/vibration.md)
+     § 5.12, part 0); the bar's words — *type the laser's wavelength — the
+     strength depends on it*, or *not given:* and the server's reason — with
+     *(in the bar above the chart)*; or, a laser applied, *no mode on has
+     both of its sides done yet*.
 3. **They are still being computed** — a phase still to finish (§ 7); the
    spectrum is drawn the moment a strength lands.
 4. **The run asked and recorded none, and no reason is stated** — none of
@@ -254,7 +255,7 @@ flowchart TD
   Q0 -->|"no"| MP["Mode positions: one line per mode, no heights"]
   MP --> Q1{"Did the run ask for infrared or Raman?"}
   Q1 -->|"neither"| C1["1. not requested in this run"]
-  Q1 -->|"one or both"| Q2{"A SIESTA view, a range that kept no mode, or an infrared ended with its reason?"}
+  Q1 -->|"one or both"| Q2{"A SIESTA view, no mode on, or an infrared ended with its reason?"}
   Q2 -->|"yes"| C2["2. each channel: what to do, or why not, in the bar's words"]
   Q2 -->|"no"| Q3{"Is a phase still running?"}
   Q3 -->|"yes"| C3["3. still being computed"]
@@ -432,7 +433,7 @@ The **Modes table** is a table of every vibrational mode, one row each:
   number a mark stands beside is in the words the load route serves beside
   it (`<key>_words`, which [`web-api.md`](?doc=web/web-api.md)'s load row
   names — exactly three significant figures), in the cell and in the
-  filter, which matches the mark's word too, and a picked mode's state
+  filter, which matches the mark's word too, and a mode's state
   where its Raman cells show one (§ 3.3); a true mark, or none, adds no
   word. The mark is the one the load route serves for what the cell shows —
   a view's where one is shown (the infrared view's `ir_active`, § 3.2; the
@@ -902,7 +903,7 @@ and `raman_largest_move_ang`, how far each mode's frames pushed its
 most-moving atom. The chart's rug is § 2.1's, so the verdict is the table's
 and the note's.
 
-**A picked mode whose two sides are not both done** reads its state in both
+**A mode whose two sides are not both done** reads its state in both
 cells, the laser's and the static one — the word the table's filter finds
 it by (§ 3) — the reason on hover (*the +δQ side not ended*) — the state of
 a run of points' call
@@ -914,10 +915,13 @@ a run of points' call
 | `failed` | a side ran and ended with an error |
 | `not run` | a side the run stopped before reaching |
 | `not done` | a side that ran to its end but does not count: its SCF did not converge, or a file it must leave is missing |
+| `left out` | a side of a mode the stage's weights left off, its run ended without picking it ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0) |
 | `not ended` | a side with no result yet (the optical calls' file says `pending`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3) |
 
-— where the sides differ, the first of *failed*, *not run*, *not done* that
-either states, else *not ended*. A mode no call was made for reads `—`.
+— where the sides differ, the first of *left out*, *failed*, *not run*,
+*not done* that either states, else *not ended*: a mode with a side left
+out is left out wherever it is shown. A mode no call was made
+for — a run planned before every mode was — reads `—`.
 
 The table's CSV names the two columns the same way,
 `raman_strength_a4_amu_along_z_633nm_0.027eV` and
@@ -930,7 +934,7 @@ strength` — as the load route answers it for what the lane draws: the view's
 floor. The run summary's Raman line names the step in its one wording, the
 load route's `raman_step_words` (`spectra.raman.step_words_of`), a view
 shown or not: before a laser *SIESTA's optical calculation at ±δQ along each
-picked mode, pushed by the force-constant displacement, 0.02117 Å for each
+mode computed, pushed by the force-constant displacement, 0.02117 Å for each
 mode's most-moving atom — type the laser's wavelength — the strength depends
 on it*, or *…pushed by half of each mode's zero-point amplitude — …*; with a
 view *…pushed by … ; at 633 nm, broadened to … eV (the run's … eV); ⟨the
@@ -1004,7 +1008,7 @@ mode positions draws no value, and its *Data* says so.
 with *Refine Raman* stages, or a refinement's run whose force constants are
 that run's, is shown with the Raman of the whole calculation at the laser
 applied: the load door answers the table beside the result's own view
-(`raman_stages`, composed by `spectra.raman_stages`), and each picked mode's
+(`raman_stages`, composed by `spectra.raman_stages`), and each mode's
 row is the one of the stage with the finest cutoff that computed it, in the
 view's own shape — so the chart, the cells, the marks and the CSV read it as
 they read a view. Any other result — a refinement that computed its own
@@ -1835,11 +1839,14 @@ Two results are computed mode by mode, and each has its own choice of modes
 § 3.1):
 
 **Raman, on SIESTA: *Raman for*** — shared by both engines, under *Raman*,
-live while *Compute Raman* is on. Each picked mode costs SIESTA two optical
-calculations, at $\pm\delta Q$ along it — $\delta Q$ the Raman step (§ 5)
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9):
+live while *Compute Raman* is on. Every mode's two optical calculations, at
+$\pm\delta Q$ along it, are planned — $\delta Q$ the Raman step (§ 5)
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9) — and
+the modes *Raman for* picks are on, each costing SIESTA its two; the stage's
+weights file turns a mode on or off, before the run or while it goes
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0):
 
-| | picks |
+| | on, with no line in the weights file |
 |---|---|
 | `all` *(the default)* | every mode |
 | `range` | the modes whose frequency lies between *Raman from* and *Raman up to* (cm⁻¹, either may be blank) |
@@ -2140,7 +2147,7 @@ keeping every remembered choice (§ 7) — no run writes a result its reader
 refuses. **Not pinned**: what a restored value drives
 besides its readout (the chart's width, the table's filter and order), and
 a load's refit and its level diagram opened whole; the filter finding a
-picked mode by its state (§ 3.3) — a mode with a side not done is a SIESTA
+mode by its state (§ 3.3) — a mode with a side not done is a SIESTA
 run's part-way through its optical calls; the server's sentences in the
 page's own places drawn as the server's (`ui-contract.md` § 12.1) — the
 renderer's rule is `tests/test_server_words_js.py`'s; the page's places can

@@ -578,7 +578,7 @@ def test_the_raman_sentence_names_each_stages_width_where_they_differ(
 #: THE RUN'S RAMAN SENTENCE, a row per step (`engines/vibration.md` § 5.11,
 #: part 10, *The Methods paragraph*): the deck's `vibration` block's `raman`
 #: (§ 5.3) as the record step reads it,
-#: the picked modes the step's rule could not take, and the step as the
+#: the modes computed the step's rule could not take, and the step as the
 #: sentence names it.
 _RAMAN_STEP_SENTENCES = {
     "the force-constant displacement": (
@@ -599,7 +599,7 @@ def test_the_runs_raman_sentence_names_the_step_as_taken(row):
     """`engines/vibration.md` § 5.11, part 10: the Methods paragraph of a run
     whose optical calls were planned names the step they were pushed by, in
     its one wording (`vibration.raman_step_words`) -- and under the
-    zero-point step the picked modes its rule could not take, given it as
+    zero-point step the modes computed its rule could not take, given it as
     the plan step's log and the Raman view are (which modes those are is
     `vibration.modes_the_step_could_not_take`'s, pinned in
     `tests/test_vibration_mechanics.py`).  THE SILENT FAILURE: a sentence
@@ -614,7 +614,28 @@ def test_the_runs_raman_sentence_names_the_step_as_taken(row):
                                  imaginary_modes=imaginary) == (
         "Raman strengths are derived on request, at a laser the reader "
         "names, from SIESTA's optical calculation (independent states, no "
-        f"local field) at ±δQ along each picked mode, pushed by {step}.")
+        f"local field) at ±δQ along each mode computed, pushed by {step}.")
+
+
+def test_the_runs_raman_sentence_names_the_modes_left_out_or_none_on():
+    """`engines/vibration.md` § 5.12, part 0: every mode's calls are
+    planned and the stage's weights choose which run -- the Methods
+    sentence names the modes its weights left out, as a message names
+    modes, never as pushed; and a run whose every call was left out says
+    no mode was on and why -- every mode's weight was 0 -- so no optical
+    calculation ran.  THE SILENT FAILURE: a paragraph that says every
+    planned mode was computed."""
+    from molbuilder.spectra.methods import siesta_raman_sentence
+    raman = {"modes": "all", "freq_min_cm1": None, "freq_max_cm1": None,
+             "step_rule": "force_constant_step", "zero_point_fraction": None}
+    said = siesta_raman_sentence("optical", raman, imaginary_modes=(),
+                                 left_out=(1, 4))
+    assert said.endswith("pushed by the force-constant displacement. Modes "
+                         "1 and 4 were left out: their weight was 0."), said
+    assert siesta_raman_sentence("none", raman, imaginary_modes=(),
+                                 none_on=True) == (
+        "Raman strengths were asked; no mode was on -- every mode's weight "
+        "was 0 -- so no optical calculation ran.")
 
 
 # ── the HOMO rule -- ours, and it has a branch ──────────────────────────────

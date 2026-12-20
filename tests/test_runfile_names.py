@@ -549,6 +549,7 @@ _NAMES = runfiles.RunNames("h2", "01_coarse")
     ("pyscf", "vibration", (runfiles.PYSCF_BUNDLE,)),
     ("siesta", "vibration", (runfiles.MAKOV_PAYNE_SCRIPT,
                              "h2_01_coarse.finish.sh",
+                             "h2_01_coarse.pick.sh",
                              "h2_01_coarse.plan.sh",
                              runfiles.COORDINATES_FILE)),
 ], ids=["a-PySCF-deck", "a-SIESTA-relaxation", "a-PySCF-vibration",
@@ -566,3 +567,17 @@ def test_what_travels_beside_a_deck_is_its_engines_and_its_kinds(
     assert sorted(runfiles.beside_the_deck(engine, calculation, None,
                                            names)) == sorted(
         (names.run_script, names.header, runfiles.MONITOR_BUNDLE, *theirs))
+
+
+def test_a_planned_point_gets_what_is_its_own_and_none_of_the_programs():
+    """`runs-of-points.md` § 1.2, *What a planned point's folder holds*: a
+    SIESTA vibration's optical call -- planned in the run's `optical/` --
+    gets its run script and its coordinates beside its deck, never the
+    job's programs, the scripts that run in the container, the queue header
+    or the job's finish: it runs the container's one copy.  THE SILENT
+    COST: about 1 MB of programs copied into each of 601 calls."""
+    names = _NAMES
+    assert runfiles.beside_the_deck("siesta", "vibration",
+                                    runfiles.VIBRATION_BUNDLE, names,
+                                    planned=True) == (
+        names.run_script, runfiles.COORDINATES_FILE)

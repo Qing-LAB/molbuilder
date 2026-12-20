@@ -6,8 +6,9 @@ one run in phases.
 road's CO2 (`support.road.CO2`), listed O O C with the carbon held.  The one
 stage `freq` runs as ONE RUN IN PHASES (`engines/vibration.md` § 5.11): its
 `relax` call, its `fc` call nudging the two oxygens at the geometry the
-relaxation reached, and -- the two stretches picked -- its optical calls, each a
-SIESTA call in a folder of its own below the run, walked by one job; the
+relaxation reached, and its optical calls -- every mode's, the two stretches'
+run and the bends' left out -- each a SIESTA call in a folder of its own below
+the run, walked by one job; the
 modes derived BY THE JOB -- the `fc` call's record step, `mb_vibration.pyz`,
 run by each call's run script with the job's own python, which cannot import
 molbuilder -- through the one path both engines share (§ 5.5, I22, I23).
@@ -90,11 +91,18 @@ from molbuilder.structure import (FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL,
 _ZERO_POINT = 1.054571817e-34 / (4 * np.pi * 2.99792458e10
                                  * 1.66053906660e-27 * 1e-20)
 
-#: The modes the shared run's optical phase is asked for -- the two
-#: stretches, modes 3 and 4 of four, 1-based (`support.real_runs.CO2_OPTICAL`).
-_PICKED_MODES = [3, 4]
-#: Its optical calls' folders: frame 0, then each mode's two sides.
-_OPTICAL_CALLS = ("f000", "f001", "f002", "f003", "f004")
+#: The modes the shared run's *Raman for* picks -- its range, the two
+#: stretches, modes 3 and 4 of four, 1-based (`support.real_runs.CO2_OPTICAL`):
+#: on with no line in the stage's weights, the bends off
+#: (`engines/vibration.md` § 5.12, part 0).
+_ON_MODES = [3, 4]
+#: Every mode, each planned (§ 5.12, part 0).
+_EVERY_MODE = [1, 2, 3, 4]
+#: Its optical calls' folders: frame 0, then every mode's two sides.
+_OPTICAL_CALLS = tuple(f"f{k:03d}" for k in range(1 + 2 * len(_EVERY_MODE)))
+#: ...those that run: the equilibrium and the stretches' sides -- the bends'
+#: left out.
+_RUN_CALLS = ("f000", "f005", "f006", "f007", "f008")
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
@@ -205,14 +213,15 @@ def _deck_coordinates(deck):
 def _the_run(run, stage: str = "freq", n: int = 0):
     """Run ``n`` of ``stage`` as `jobset status` reads it -- the one status
     door (`support.real_runs.stage_status`), which reads the stage's newest
-    run, so ``n`` must be it: finished, every call done and its finish
-    ended; and its folder."""
+    run, so ``n`` must be it: finished, every call done or left out (rule
+    7) and its finish ended; and its folder."""
     status = stage_status(run.bundle, stage)
     folder = run.attempt(stage, n)
     assert status.attempt == folder.name, (
         f"the status door read {status.attempt}, not {folder.name}")
     assert status.state == "finished", (status.state, status.detail)
-    assert all(p["done"] for p in status.points), status.points
+    assert all(p["done"] or p["state"] == "left out"
+               for p in status.points), status.points
     return status, folder
 
 
@@ -255,8 +264,10 @@ def _the_optical_record(run, computed_in, n: int = 0):
     data file, at its root -- read by its reader
     (`spectra.optical_data.read_optical_data`) and by `xarray.load_dataset`,
     as a person's script reads it -- lists the index's optical calls in the
-    index's order, each frame finished, its mode, side and `δQ` the
-    index's, the run that computed it ``computed_in[<call>]``, and its
+    index's order, each frame of ``computed_in`` finished -- every other
+    *left out*, no result and no file, its mode off (§ 5.12, part 0) -- its
+    mode, side and `δQ` the index's, the run that computed it
+    ``computed_in[<call>]``, and its
     spectrum the call's own `.EPSIMG` as the parse registry reads it
     (`postprocess.parse`); the result (:func:`_the_result`) cites the file
     by its bytes' sha256, each frame's state, the selection, the light's
@@ -293,13 +304,21 @@ def _the_optical_record(run, computed_in, n: int = 0):
     # SILENT FAILURE (2.58.0): frames that recorded no Fermi level -- a
     # fill (NaN) where SIESTA printed one.
     assert ds["fermi_level_ev"].dims == ("frame", "spin")
-    assert np.isfinite(ds["fermi_level_ev"].values).all(), \
+    ran = [k for k, c in enumerate(calls) if c.name in computed_in]
+    assert np.isfinite(ds["fermi_level_ev"].values[ran]).all(), \
         ds["fermi_level_ev"].values
     assert all(f["fermi_level_ev"] is not None
                and len(f["fermi_level_ev"]) == len(data["spin"])
-               for f in frames), frames
+               for f, c in zip(frames, calls) if c.name in computed_in), frames
     for k, (f, c) in enumerate(zip(frames, calls)):
         row = entry_of(index, c.rel)
+        if c.name not in computed_in:
+            # LEFT OUT, its mode off: no result, and nothing ran there.
+            assert (f["state"], f["computed_in"]) == ("left out", ""), \
+                (c.rel, f)
+            assert run_of(folder / c.rel).on_label(SIESTA_EPSIMG) is None, \
+                c.rel
+            continue
         assert f["state"] == "finished", (c.rel, f["state"])
         assert (f["mode"], f["side"], f["dq_amu12_ang"]) == (
             c.mode, int(c.side or 0), row["facts"].get("dq_amu12_ang")), \
@@ -346,7 +365,7 @@ def _the_optical_record(run, computed_in, n: int = 0):
     from molbuilder.parse.engines.siesta_reader import read_output
     printed = {read_output(run_of(folder / c.rel).stdout)
                .finish()["runtime_info"]["siesta_build"]["version"]
-               for c in calls}
+               for c in calls if c.name in computed_in}
     assert len(printed) == 1 and "" not in printed, printed
     whole = xarray.load_dataset(path)
     assert [whole.attrs["engine_version"], data["engine_version"]] == [
@@ -365,10 +384,13 @@ def _the_optical_record(run, computed_in, n: int = 0):
                                settings["delta_ang"], settings["step"]), (
         cited, settings)
     assert cited["reference"] == "finished", cited
+    side_of = {f["call"]: f["state"] for f in frames}
     assert cited["modes"] == [
         {"mode": f["mode"], "frequency_cm1": f["frequency_cm1"],
-         "dq_amu12_ang": f["dq_amu12_ang"], "plus": "finished",
-         "minus": "finished"} for f in frames if f["side"] == 1], cited
+         "dq_amu12_ang": f["dq_amu12_ang"], "plus": f["state"],
+         "minus": side_of[next(g["call"] for g in frames
+                               if g["mode"] == f["mode"] and g["side"] == -1)]}
+        for f in frames if f["side"] == 1], cited
     # EVERY PUSH ALONG ITS RESULT'S OWN MODE (`engines/vibration.md` § 4.5,
     # § 5.11, part 10): its coordinate along the mode, the mass-weighted
     # projection sum_A m_A (R_A - R0_A) . L_A, is side x dQ -- so a Raman
@@ -378,7 +400,7 @@ def _the_optical_record(run, computed_in, n: int = 0):
     r0 = np.asarray(next(f for f in frames if f["mode"] is None)
                     ["position_ang"])
     for f in frames:
-        if f["mode"] is None:
+        if f["mode"] is None or f["state"] != "finished":
             continue
         L = np.asarray(d["modes"][f["mode"] - 1]["eigenvector_canonical"])
         move = (np.asarray(f["position_ang"]) - r0)[free]
@@ -556,8 +578,9 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     """The box unticked (the default `describe` writes): the one run's
     calls are the relaxation, then the force constants at the geometry it
     reached -- in the held-first order its deck states, written beside that
-    deck by the run's own plan step -- then the two picked stretches' five
-    optical calls, each planned by the `fc` call's record step; the modes come out
+    deck by the run's own plan step -- then the optical calls, every mode's,
+    each planned by the `fc` call's record step, the two stretches' run and
+    the bends' left out; the modes come out
     in the user order with the reference forces within the stage's own
     tolerance (`engines/vibration.md` § 5.11, parts 1–3, § 5.5); the index
     lists every call with how it ended, the selection as asked and applied,
@@ -581,8 +604,12 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     run = real_co2_vibration
     status, folder = _the_run(run)
     n = len(_OPTICAL_CALLS)
-    assert status.detail == \
-        f"relax done · fc done · optical {n} of {n} done", status.detail
+    left = n - len(_RUN_CALLS)
+    # EVERY MODE PLANNED, THE BENDS LEFT OUT (§ 5.12, part 0): the run
+    # finished with them, nothing to pick.
+    assert status.detail == (
+        f"relax done · fc done · optical {len(_RUN_CALLS)} of {n} done "
+        f"({left} left out)"), status.detail
     calls = {(p["phase"], p["call"]): p for p in status.points}
     assert [k[0] for k in calls] == [RELAX, FC] + [OPTICAL] * n, list(calls)
     # the ordinary relaxation deck, from the same held-first copy: Broyden
@@ -628,12 +655,26 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     f000 = run_of(folder / Call(OPTICAL, "f000").rel)
     assert f000.prepared == stage_dir / OPTICAL, f000.prepared
     assert f000.current is True, f000.current
+    # A BEND'S CALL, LEFT OUT, read alone as the Results tab reads its
+    # folder: *left out*, the kind's reason its detail (`running-a-job.md`
+    # § 4.2; `runs-of-points.md` § 1.2, rule 9).
+    from molbuilder.runs import state_of
+    bend = state_of(run_of(folder / Call(OPTICAL, "f001").rel))
+    assert (bend.state, bend.detail) == ("left out",
+                                         "left out -- its mode is off"), bend
     # THE INDEX: every call, how it ended, the selection, the finish.
     index = _index_of(run)
     assert index["facts"]["phases"] == [RELAX, FC, OPTICAL]
     assert [(c["phase"], c["exit"]) for c in index["points"]] == \
-        [(RELAX, 0), (FC, 0)] + [(OPTICAL, 0)] * n, index["points"]
-    assert index["facts"]["selection"]["applied"] == _PICKED_MODES, \
+        [(RELAX, 0), (FC, 0)] + [
+            (OPTICAL, 0 if name in _RUN_CALLS else None)
+            for name in _OPTICAL_CALLS], index["points"]
+    assert [e["left_out"] for e in index["points"][2:]] == [
+        None if name in _RUN_CALLS else "its mode is off"
+        for name in _OPTICAL_CALLS], index["points"]
+    assert index["pick_ended"] == {"how": "empty",
+                                   "why": "its mode is off"}, index
+    assert index["facts"]["selection"]["applied"] == _EVERY_MODE, \
         index["facts"]
     assert index["finish"]["exit"] == 0, index["finish"]
     # EVERY CALL'S START, its `.continued-from` as `status` reads it
@@ -652,11 +693,15 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     from molbuilder.siesta.vibration_phases import calls_of
     optical_calls = [c for c in calls_of(index) if c.phase == OPTICAL]
     assert [(c.mode, c.side) for c in optical_calls] == [(None, 0)] + [
-        (m, side) for m in _PICKED_MODES for side in (1, -1)], optical_calls
+        (m, side) for m in _EVERY_MODE for side in (1, -1)], optical_calls
     for c in optical_calls:
         optical = _deck_of(folder / c.rel)
         assert _said(optical, "OpticalCalculation") == [".true."], c
-        assert optical[2].on_label(SIESTA_EPSIMG) is not None, c
+        assert (optical[2].on_label(SIESTA_EPSIMG) is not None) == (
+            c.name in _RUN_CALLS), c
+        # ...WHAT IS ITS OWN, NEVER THE PROGRAMS: it ran `optical/`'s
+        # (`runs-of-points.md` § 1.2, *What a planned point's folder holds*).
+        assert not list((folder / c.rel).glob("mb_*.pyz")), c
     # THE RUN REPORTED AS ONE RUN (§ 5.11, part 7a, `run-reports.md` § 2.9):
     # its start; a milestone at each phase it went on after -- the relaxation,
     # the force constants; its finish.
@@ -715,10 +760,10 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
                       d["relaxation"]["converged"]]
     assert (f"-- {stationary} at this level of theory; {n} optical calls "
             f"planned)") in after_fc, after_fc
-    # ...ENDING WITH THE CALL THE PLANNING PICKED NEXT and its weight, no
-    # raman-order written: every weight 0, name order (§ 5.12, item 4).
-    assert (f"| the run: relax done · fc done · optical 0 of {n} done · "
-            f"next the equilibrium (weight 0) |") in after_fc, after_fc
+    # ...ITS COUNT BEFORE THE FIRST PICK: every call planned, none picked
+    # yet -- the pick comes before the first call (§ 5.12, part 0).
+    assert (f"| the run: relax done · fc done · optical 0 of {n} done |"
+            in after_fc), after_fc
     # HOW IT WAS COMPUTED, the force-constant deck cited (§ 6.2): by its
     # sha256, every keyword and block as the engine read them but the
     # geometry, and each species' pseudopotential SIESTA opened beside it.
@@ -772,12 +817,44 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     said = unticked.said["summarize"]
     assert said.exit_code != 0 and "a sweep compares two or more" in \
         said.output, said.output
-    # LAUNCHED AGAIN with every call done and the finish written: refused,
-    # the cold launch named, and no run opened (§ 5.11, part 6).
+    # LAUNCHED AGAIN finished, the bends left out and no mode on left:
+    # refused in the kind's words, and no run opened (§ 5.11, part 6;
+    # § 5.12, part 0; `runs-of-points.md` § 1.2, rule 10).
     said = unticked.said["launch freq again"]
-    assert said.exit_code != 0 and "--cold" in said.output, said.output
+    assert said.exit_code != 0 and (
+        "nothing to run -- no mode on is left to run: raise a weight in "
+        "01_freq/raman-order") in " ".join(said.output.split()), said.output
     assert not unticked.attempt("freq", 1).exists(), (
         "a refused launch opened a run")
+
+
+def test_a_mode_raised_after_the_run_finished_makes_its_next_step_a_launch_again(
+        real_co2_vibration, tmp_path_factory):
+    """`engines/vibration.md` § 5.12, part 0, item 5; `runs-of-points.md`
+    § 1.2, *The kind's pick*, rule 10; `job-system.md`, *The next step*:
+    the shared run finished, its bends left out -- off by its *Raman for*
+    -- and the person then writes ``1 2`` into the stage's ``raman-order``,
+    mode 1, a bend, put ahead.  `jobset status` names the stage's next step
+    a launch again, in the kind's words: the call it will run next, mode
+    1's, with its weight, and the one mode on left.  On a copy
+    (`support.real_runs.copy_of`), the file written as a person writes it.
+    THE SILENT FAILURE: a run with a mode raised read as finished, its next
+    step nothing, the raised mode never run."""
+
+    def raised(copy):
+        (copy.attempt("freq").parent / "raman-order").write_text(
+            "1 2\n", encoding="utf-8")
+        with road_at(copy.tree.parent, tmp_path_factory):
+            typed(copy, "status", "status")
+    copy = copy_of(real_co2_vibration, "mode-1-raised", raised)
+    said = copy.said["status"]
+    assert said.exit_code == 0, said.output
+    steps = said.output.split("each group, and what is next:\n", 1)[1]
+    line = next(ln for ln in steps.splitlines() if "freq" in ln)
+    assert "finished: freq -- launch it again: " in line, steps
+    assert "next mode 1 (" in line and "(weight 2)" in line \
+        and "1 mode on left" in line, line
+    assert "launch task --stage freq" in steps, steps
 
 
 def _prepared_again_by_another_release(copy, fc) -> str:
@@ -1146,9 +1223,11 @@ def test_an_optical_calls_monitor_says_where_its_run_is(real_co2_vibration):
     run = real_co2_vibration
     task = task_of(run.bundle)
     folder = run.attempt("freq")
-    # THE RUN'S OWN CALLS, from its index; the second optical call.
+    # THE RUN'S OWN CALLS, from its index; the second optical call that
+    # ran -- the first mode on's +δQ.
     index = _index_of(run)
-    optical = [c for c in vp.calls_of(index) if c.phase == vp.OPTICAL]
+    optical = [c for c in vp.calls_of(index) if c.phase == vp.OPTICAL
+               and c.name in _RUN_CALLS]
     call = folder / optical[1].rel
     (out, _rf), = find(call, task.label, role=".out")
     # THE READING PASS, fed the output as the monitor's wakes feed it: the
@@ -1178,12 +1257,13 @@ def test_an_optical_calls_monitor_says_where_its_run_is(real_co2_vibration):
     now = time.time()
     st = watched.read(now - 1.0, now)
     text = st.as_text()
-    n = len(_OPTICAL_CALLS)
-    assert st.run_words and f"optical {n} of {n} done" in st.run_words, text
+    n, ran = len(_OPTICAL_CALLS), len(_RUN_CALLS)
+    assert st.run_words and (f"optical {ran} of {n} done ({n - ran} left "
+                             f"out)") in st.run_words, text
     assert st.call_words and st.call_words.startswith(
-        f"mode {_PICKED_MODES[0]} "), text
+        f"mode {_ON_MODES[0]} "), text
     assert "SIESTA's optical calculation" not in text, text
-    assert (st.units_done, st.units_left) == (n, 0), text
+    assert (st.units_done, st.units_left) == (ran, 0), text
     assert st.unit_s is not None and st.unit_s > 0, text
     assert "each optical call takes " in text, text
     assert st.call_elapsed_s is not None and "this call" in text, text
@@ -1223,11 +1303,11 @@ def test_a_vibration_cited_as_a_junction_names_its_frame_sets(
 def test_the_optical_calls_are_one_data_file_the_result_cites(
         real_co2_vibration):
     """THE RAMAN PHASE'S RECORD (`engines/vibration.md` § 5.11, part 8, § 6.2):
-    the shared run's five optical calls -- the reference geometry, then each
-    picked mode's two sides -- in one data file at the run's root that the
-    index and the result agree with (:func:`_the_optical_record`), each
-    computed in this run; the light along the optical deck's
-    `Optical.Vector`; the selection as asked and applied; and each frame at
+    the shared run's optical calls -- the reference geometry, then each
+    mode's two sides, the bends' left out -- in one data file at the run's
+    root that the index and the result agree with
+    (:func:`_the_optical_record`), each computed in this run; the light
+    along the optical deck's `Optical.Vector`; the selection as asked and applied; and each frame at
     the geometry the displacement rule gives (§ 5.11, part 3): the reference
     the result's own, in the user order, and each side the reference moved
     by ±δQ along the mode's vector -- zero on the held carbon -- its
@@ -1241,8 +1321,8 @@ def test_the_optical_calls_are_one_data_file_the_result_cites(
     from molbuilder.parse.fdf import fdf_key
     run = real_co2_vibration
     d, data, calls = _the_optical_record(
-        run, computed_in=dict.fromkeys(_OPTICAL_CALLS, "01_freq/run-0"))
-    assert data["settings"]["selection"]["applied"] == _PICKED_MODES
+        run, computed_in=dict.fromkeys(_RUN_CALLS, "01_freq/run-0"))
+    assert data["settings"]["selection"]["applied"] == _EVERY_MODE
     optical = _deck_of(run.attempt("freq") / calls[0].rel)
     vector = optical[1][fdf_key("Optical.Vector")]
     assert data["settings"]["direction"] == [float(x) for x in vector[0][:3]]
@@ -1250,9 +1330,11 @@ def test_the_optical_calls_are_one_data_file_the_result_cites(
     r0 = np.asarray(reference["position_ang"])
     assert np.allclose(r0, d["structure"]["positions"], atol=1e-5)
     delta = d["engine_metadata"]["fc_displacement_ang"]
-    assert [f["mode"] for f in sides] == [m for m in _PICKED_MODES
+    assert [f["mode"] for f in sides] == [m for m in _EVERY_MODE
                                           for _side in (1, -1)], sides
     for f in sides:
+        if f["mode"] not in _ON_MODES:
+            continue
         mode = d["modes"][f["mode"] - 1]
         assert f["frequency_cm1"] == mode["frequency_cm1"], (f, mode)
         vec = np.zeros_like(r0)
@@ -1322,8 +1404,10 @@ def test_half_a_zero_point_amplitude_pushes_each_frame_as_stated(
     assert view["modes"][0]["largest_move_ang"] == pytest.approx(
         q_half * largest_move(mode.eigenvector_canonical), rel=1e-9), view
     # THE RUN'S METHODS PARAGRAPH says the step, in its one wording.
-    assert ("along each picked mode, pushed by half of each mode's "
-            "zero-point amplitude.") in result.methods_text, result.methods_text
+    assert ("along each mode computed, pushed by half of each mode's "
+            "zero-point amplitude.") in result.methods_text, \
+        result.methods_text
+    assert "left out" not in result.methods_text, result.methods_text
     # THE VIEW EXPORTED AT THE LASER (`jobset export`), read back by its
     # reader: the step the frames were pushed by, its rule and fraction.
     from conftest import point_the_one_door_at
@@ -1364,7 +1448,7 @@ def test_the_zero_point_runs_page_names_its_step_in_one_wording(
     def summary():
         return summary_said(page, "Raman")
 
-    route = "SIESTA's optical calculation at ±δQ along each picked mode"
+    route = "SIESTA's optical calculation at ±δQ along each mode computed"
     with serve() as base:
         results_on(page, base, attempt)
         result_picked(page, on_label_at(attempt, ROLE_SPECTRA))
@@ -1390,12 +1474,12 @@ _LASER_NM = 633.0
 
 
 def _stretches(d):
-    """The two picked stretches by how their oxygens move along z, the
+    """The two stretches on by how their oxygens move along z, the
     molecule's axis: ``(apart, together)`` -- the mode whose oxygens move in
     opposite directions, both bonds lengthening at once, and the one whose
     oxygens move the same way, one bond lengthening as the other shortens."""
     by = {}
-    for m in _PICKED_MODES:
+    for m in _ON_MODES:
         oxygens = np.asarray(d["modes"][m - 1]["eigenvector_canonical"])
         by["apart" if oxygens[0][2] * oxygens[1][2] < 0 else "together"] = m
     return by["apart"], by["together"]
@@ -1458,8 +1542,10 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     assert view["broaden_ev"] == view["run_broaden_ev"], view
     assert view["direction_name"] == "z", view
     rows = {m["index_1based"]: m for m in view["modes"]}
-    assert sorted(rows) == _PICKED_MODES, rows
-    assert {rows[m]["state"] for m in _PICKED_MODES} == {"finished"}, rows
+    # EVERY MODE CITED, THE BENDS LEFT OUT (§ 5.12, part 0).
+    assert {m: rows[m]["state"] for m in rows} == {
+        m: ("finished" if m in _ON_MODES else "left out")
+        for m in _EVERY_MODE}, rows
     apart, together = _stretches(d)
     for key in ("strength_laser_a4_amu", "strength_static_a4_amu"):
         assert rows[apart][key] > CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU, rows
@@ -1488,7 +1574,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     strong, weak = (rows[apart]["strength_laser_a4_amu"],
                     rows[together]["strength_laser_a4_amu"])
     cut = view["cut"]
-    assert (view["band"], {m: rows[m]["raman_active"] for m in rows}) == (
+    assert (view["band"], {m: rows[m]["raman_active"] for m in _ON_MODES}) == (
         {"holds_a_band": True, "found": "gap too high"},
         {apart: True, together: True}), view
     assert cut["cut_a4_amu"] == pytest.approx(1e-4 * strong), cut
@@ -1498,7 +1584,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
             f"{math.log10(strong / weak):.1f} decades" in cut["words"]
             and "above a thousandth of the strongest" in cut["words"]), cut
     delta = d["engine_metadata"]["fc_displacement_ang"]
-    assert [rows[m]["largest_move_ang"] for m in _PICKED_MODES] == \
+    assert [rows[m]["largest_move_ang"] for m in _ON_MODES] == \
         pytest.approx([delta, delta], rel=1e-9), rows
     assert view["step_words"] == (
         f"the force-constant displacement, {delta:.4g} Å for each mode's "
@@ -1512,7 +1598,7 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
                             raman={"laser_nm": _LASER_NM},
                             activity_share=1e-2)
     at = {m["index_1based"]: m for m in strict["raman"]["modes"]}
-    assert {m: at[m]["raman_active"] for m in at} == {
+    assert {m: at[m]["raman_active"] for m in _ON_MODES} == {
         apart: True, together: False}, strict["raman"]["cut"]
     assert (strict["raman"]["cut"].get("share"),
             strict.get("activity_share")) == (1e-2, 1e-2)
@@ -1548,6 +1634,9 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         said = jobset("export", "--bundle", run.bundle, "--format", fmt,
                       "--to", tmp_path, "--laser-nm", _LASER_NM)
         assert said.exit_code == 0, said.output
+        # ...NO NOTE FOR A CALL LEFT OUT (`model/datafiles.md` § 9.5): a
+        # mode off is the person's choice, never a run that gives nothing.
+        assert "gives no step" not in said.output, said.output
     assert all_written(run.bundle) == before, "nothing written in it"
     spectra_nc = result.with_name(f"{label}.spectra.nc")
     out = tmp_path / f"{label}.vibration-netcdf"
@@ -1570,8 +1659,15 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         [f"{freq}/relax", f"{freq}/fc"]
         + [f"{freq}/{f['call']}" for f in calls_of(optical)["frames"]]), ran
     energy, scf = by["steps"]["total_energy_ev"], by["steps/scf"]
+    from molbuilder.siesta.vibration_phases import FC, RELAX
+    said = dict(zip(ran, (str(w) for w in by["runs"]["said"])))
     at = 0
-    for name in ran:            # every run finished: each gives its steps
+    for name in ran:            # every run that ran gives its steps
+        if name.rsplit("/", 1)[-1] not in (RELAX, FC, *_RUN_CALLS):
+            # A CALL LEFT OUT gave none, and the file says so in the run
+            # door's words (§ 9.5; `runs-of-points.md` § 1.2, rule 9).
+            assert said[name] == "left out -- its mode is off", (name, said)
+            continue
         mine = read_steps(run.bundle / name)
         for s, cycles in enumerate(mine.scf_rows):
             i = at + s
@@ -1641,9 +1737,14 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     assert (data["direction"], data["spins"]) == (
         view["direction"], view["spins"]), data
     with xarray.open_dataset(out / f"{label}.raman.nc", group="modes") as ds:
-        assert [rows[int(m)]["strength_laser_a4_amu"]
-                for m in ds["mode"].values] == pytest.approx(
-            ds["strength_laser_ang4_per_amu"].values.tolist(), rel=1e-12)
+        # ...THE MODES ON, numbers; the bends, left out, the fill.
+        on = [k for k, m in enumerate(ds["mode"].values)
+              if int(m) in _ON_MODES]
+        assert [rows[int(ds["mode"].values[k])]["strength_laser_a4_amu"]
+                for k in on] == pytest.approx(
+            ds["strength_laser_ang4_per_amu"].values[on].tolist(), rel=1e-12)
+        assert all(np.isnan(ds["strength_laser_ang4_per_amu"].values[k])
+                   for k in range(len(ds["mode"])) if k not in on)
     tables = tmp_path / f"{label}.vibration-csv" / f"{label}.raman"
     assert (tables / "README.txt").is_file()
     with (tables / "modes" / "mode.csv").open() as fh:
@@ -1683,9 +1784,10 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
         if key in ("max_force_eh_bohr", "max_force_all_atoms_eh_bohr"):
             same(top[f"relaxation_{key.replace('eh_bohr', 'eh_per_bohr')}"],
                  value)
-    assert {int(r["mode"]): float(r[column]) for r in table} == \
+    assert {int(r["mode"]): float(r[column]) for r in table
+            if int(r["mode"]) in _ON_MODES} == \
         pytest.approx({m: rows[m]["strength_laser_a4_amu"]
-                       for m in _PICKED_MODES}, rel=1e-12)
+                       for m in _ON_MODES}, rel=1e-12)
     # ...AND AT THE SHARE NAMED (`--activity-share`): the view's file and the
     # CSV's tables state the share, the verdicts the door's at it.
     for fmt in ("netcdf", "csv"):
@@ -1696,7 +1798,8 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
     data = read_raman_data(tmp_path / "strict" / f"{label}.vibration-netcdf"
                            / f"{label}.raman.nc")
     assert (data["cut"], {r["index_1based"]: r["raman_active"]
-                          for r in data["modes"]}) == (
+                          for r in data["modes"]
+                          if r["index_1based"] in _ON_MODES}) == (
         {k: pytest.approx(v, rel=1e-12) if isinstance(v, float) else v
          for k, v in strict["raman"]["cut"].items()},
         {apart: True, together: False}), data["cut"]
@@ -1721,8 +1824,8 @@ def test_the_raman_at_a_laser_holds_co2s_symmetry_and_exports_whole(
 def test_the_methods_paragraph_says_the_step_and_the_cut(
         real_co2_vibration, web_client, monkeypatch):
     """THE METHODS PARAGRAPH (`engines/vibration.md` § 5.11, parts 8 and 10;
-    `web/spectra.md` § 3.3): the run's own says what each picked mode was
-    pushed by, in the step's words; with a view shown at 633 nm the load
+    `web/spectra.md` § 3.3): the run's own says what each mode computed
+    was pushed by, in the step's words; with a view shown at 633 nm the load
     door's adds the view's sentence, its step the view's words and its
     last clause each mode's verdict taken against the strongest real mode,
     in the cut's words as served.  THE SILENT FAILURE: a paragraph saying
@@ -1734,8 +1837,9 @@ def test_the_methods_paragraph_says_the_step_and_the_cut(
     run = real_co2_vibration
     point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
     d = _the_result(run)
-    assert ("at ±δQ along each picked mode, pushed by the force-constant "
-            "displacement.") in d["methods_text"], d["methods_text"]
+    assert ("at ±δQ along each mode computed, pushed by the force-constant "
+            "displacement. Modes 1 and 2 were left out: their weight was "
+            "0.") in d["methods_text"], d["methods_text"]
     got = spectra_served(web_client, monkeypatch,
                          on_label_at(run.attempt("freq"), ROLE_SPECTRA),
                          raman={"laser_nm": _LASER_NM})
@@ -2113,12 +2217,13 @@ def test_the_ladder_names_each_call_of_the_run_in_its_words(
     calculation's root, the Results tab lists every call of the shared run
     under its stage, each row named by its run and by the call in its one
     wording -- *the relaxation*, *the force constants*, *the equilibrium*,
-    each picked mode's two sides at its frequency
+    each mode's two sides at its frequency
     (`lib/results/point-words.js`).
 
     And a call picked off the ladder -- the relaxation's row's *open* --
     shows the file its own folder opens, the Result file menu's first row
     naming it (§ 2.4: *(showing <file>, a run picked from the ladder)*).
+    A call left out -- each bend's -- reads *left out* and its reason.
 
     THE SILENT FAILURES: every call's row reading ``run-0`` alone -- eight
     rows of one name, a person unable to tell the relaxation from an
@@ -2166,6 +2271,10 @@ def test_the_ladder_names_each_call_of_the_run_in_its_words(
         names = page.eval_on_selector_all(
             ".results-ladder-table tr.is-run",
             "rows => rows.map(r => r.children[1].textContent)")
+        cells = page.eval_on_selector_all(
+            ".results-ladder-table tr.is-run",
+            "rows => rows.map(r => Array.from(r.children,"
+            " c => c.textContent))")
         # A CALL PICKED OFF THE LADDER (`web/results.md` § 2.4: "Picking a
         # run shows its result in this panel -- the file that run's own
         # folder would open"): the relaxation's row's *open*, and the panel
@@ -2185,6 +2294,14 @@ def test_the_ladder_names_each_call_of_the_run_in_its_words(
             arg=f"(showing {opens}, a run picked from the ladder)",
             timeout=10000)
     assert sorted(names) == want, (names, want)
+    # A CALL LEFT OUT -- the bends', off by the run's *Raman for* -- reads
+    # *left out* with the kind's reason on its row (`runs-of-points.md`
+    # § 1.3; § 1.2, rule 9), never a call that failed or was never reached.
+    by_name = {r[1]: r for r in cells if len(r) > 4}
+    for c in calls:
+        if c.mode is not None and c.mode not in _ON_MODES:
+            r = by_name[f"run-0 \u00b7 {said(c)}"]
+            assert "left out" in r[2] and "its mode is off" in r[4], r
     assert errors == [], errors
 
 
@@ -2199,7 +2316,7 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
     * the laser typed, 633 nm, and *Update* (§ 2.1): the column titled
       with its note's mark, the note naming what was asked (the light's
       direction, the laser, the width -- the run's own), a number for each
-      picked mode and a dash for the others, the static strength beside it,
+      mode computed and *left out* for the others, the static strength beside it,
       the bar's line saying the run's own width, the run summary naming the
       route, the laser and the width;
     * the Raman dot complete -- the route has the phase;
@@ -2321,11 +2438,16 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
         laser = column(".raman-col:not(.raman-static-col):not(.raman-stages-col)")
         static = column(".raman-static-col")
         assert _shown(page, "#raman-static-col-head")
-        picked = [m["index_1based"] in _PICKED_MODES for m in d["modes"]]
-        assert [c != "—" for c in laser] == picked, laser
-        assert [c != "—" for c in static] == picked, static
+        # A NUMBER FOR EACH MODE ON, *left out* for the bends -- the state
+        # a cell reads for a side not done (`web/spectra.md` § 3.3).
+        expect = ["number" if m["index_1based"] in _ON_MODES else "left out"
+                  for m in d["modes"]]
+        assert [c if c in ("—", "left out") else "number"
+                for c in laser] == expect, laser
+        assert [c if c in ("—", "left out") else "number"
+                for c in static] == expect, static
         assert summary("Raman").startswith(
-            "SIESTA's optical calculation at ±δQ along each picked mode"), \
+            "SIESTA's optical calculation at ±δQ along each mode computed"), \
             summary("Raman")
         assert "; at 633 nm, broadened to " in summary("Raman"), \
             summary("Raman")
@@ -2339,10 +2461,11 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
             m["index_1based"] in inactive for m in d["modes"]], laser
         # ...EACH NUMBER IN THE WORDS THE DOOR SERVES BESIDE IT -- the one
         # wording the cut's sentence writes its numbers in -- the laser's
-        # and the static's alike.
+        # and the static's alike, for each mode computed (a mode left out
+        # reads its state, above).
         shown = {m["index_1based"]: m for m in served["modes"]}
         for m, at, still in zip(d["modes"], laser, static):
-            if m["index_1based"] in shown:
+            if m["index_1based"] in _ON_MODES:
                 row = shown[m["index_1based"]]
                 assert (at.partition(" ")[0], still) == (
                     row["strength_laser_a4_amu_words"],
@@ -2426,8 +2549,8 @@ def test_the_page_asks_the_raman_at_a_laser_and_exports_it(
             (data["broaden_ev"], width)
         assert (data["cut"].get("share"),
                 {r["index_1based"]: r["raman_active"]
-                 for r in data["modes"]}) == (
-            0.01, {m: m != together for m in _PICKED_MODES}), data["cut"]
+                 for r in data["modes"] if r["index_1based"] in _ON_MODES}) == (
+            0.01, {m: m != together for m in _ON_MODES}), data["cut"]
 
     unexpected = [e for e in errors if _PLOTLY_HIDDEN_RESIZE not in e]
     assert unexpected == [], f"the page reported JS errors: {unexpected}"
@@ -2852,7 +2975,7 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
     assert ended[RELAX]["done"] and ended[FC]["done"], run.stopped.points
     finished = {p["call"] for p in run.stopped.points
                 if p["phase"] == OPTICAL and p["done"]}
-    assert 0 < len(finished) < len(_OPTICAL_CALLS), run.stopped.points
+    assert 0 < len(finished) < len(_RUN_CALLS), run.stopped.points
     # THE STOPPED RUN, READ BACK as the stop left it (`run-reports.md`
     # § 2.4: "a walk stopped by the person, or killed, sends no `finish`,
     # and the run door reads the run failed"; `runs-of-points.md` § 4.5:
@@ -2876,14 +2999,15 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
             "equilibrium" in said.output
             and f"from {run1_said}; runs the calls planned by the force "
                 f"constants, in run-2/optical/ "
-                f"({len(_OPTICAL_CALLS) - len(finished)} to run again)"
+                f"({len(_OPTICAL_CALLS) - len(finished)} not done, its "
+                f"pick choosing which run)"
             in said.output), \
         said.output
     status, _folder = _the_run(run, n=2)
-    n = len(_OPTICAL_CALLS)
+    n, ran = len(_OPTICAL_CALLS), len(_RUN_CALLS)
     assert status.detail == (f"relax taken over · fc taken over · optical "
-                             f"{n} of {n} done ({len(finished)} taken "
-                             f"over)"), status.detail
+                             f"{ran} of {n} done ({len(finished)} taken "
+                             f"over, {n - ran} left out)"), status.detail
     run1 = run.attempt("freq", 1).relative_to(run.bundle).as_posix()
     run2 = run.attempt("freq", 2).relative_to(run.bundle).as_posix()
     # WHAT EACH RUN CONTINUES FROM (`runs-of-points.md` § 3: "only where
@@ -2908,10 +3032,10 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
         # whose `.DM` the loop step copies in -- its `.continued-from`,
         # recorded by launch as it opened the call again
         # (`runs-of-points.md` § 1.2, *start*; § 3, op. 6).
-        walked_optical = p["phase"] == OPTICAL and not taken
         assert p["taken_from"] == (rel if taken else None), p
         assert p["started_from"] == (
-            f"{run2}/{FC}" if walked_optical else None), p
+            f"{run2}/{FC}" if p["phase"] == OPTICAL and not taken
+            else None), p
         assert index[name].get("taken_from") == (rel if taken else None), \
             index[name]
         if taken:
@@ -2929,7 +3053,7 @@ def test_launched_again_warm_after_a_stop_runs_only_the_optical_calls(
     assert f"| the run: {status.detail} |" in finish, finish
     d, _data, _calls = _the_optical_record(
         run, n=2, computed_in={name: (run1 if name in finished else run2)
-                               for name in _OPTICAL_CALLS})
+                               for name in _RUN_CALLS})
     _common_assertions(d, optical=True)
 
 
@@ -3013,8 +3137,12 @@ def test_a_failed_part_is_said_at_once_and_once_per_reason(failed_parts):
     rows = rows_of(_index_of(run, n=2), run.attempt("freq", 2))
     optical = [r for r in rows if r["phase"] == OPTICAL]
     taken = [r for r in optical if r["taken_from"]]
-    ran = sorted((r for r in optical if not r["taken_from"]),
+    # THE CALLS RUN-2 RAN -- the bends' left out, never run (§ 5.12, part 0).
+    ran = sorted((r for r in optical if not r["taken_from"]
+                  and r["ended_at"] is not None),
                  key=lambda r: r["ended_at"])
+    left_out = [r for r in optical if r["state"] == "left out"]
+    assert len(left_out) == len(_OPTICAL_CALLS) - len(_RUN_CALLS), optical
     # THE PREMISE, by the one done rule: run-2 ran two calls or more, and
     # each ended not done for the one reason.
     assert len(ran) >= 2, rows
@@ -3068,18 +3196,24 @@ def test_a_failed_part_is_said_at_once_and_once_per_reason(failed_parts):
             f"run: relax taken over · fc taken over · optical {len(taken)} of "
             f"{len(optical)} done ({len(taken)} taken over, 1 failed) · next ")
     assert said.startswith(head), said
-    # ...the next call one still to run, in its own words (§ 5.12, item 4).
-    assert any(said[len(head):].startswith(f"{r['words']} (weight 0) |")
+    # ...the next call one still to run, in its own words, its mode's
+    # weight -- on with no line, *Raman for*'s 1 -- and the modes on left
+    # (§ 5.12, part 0, item 5).
+    assert any(said[len(head):].startswith(f"{r['words']} (weight 1) · ")
                for r in rows if not r["done"] and r["rel"] != first["rel"]), \
         said
-    left = [r for r in rows if not r["done"]]
+    # THE FINISH: the first short of done and how many, the calls left out
+    # never among them (`runs-of-points.md` § 1.2, rule 7), its count
+    # saying them.
+    counted = [r for r in rows if r["state"] != "left out"]
+    left = [r for r in counted if not r["done"]]
     finish, = told(run, "finish", "freq", n=2)
     assert finish.startswith(
         f"failed ({left[0]['words']}: failed -- {left[0]['why']}; "
-        f"{len(left)} of {len(rows)} calls short of done) | the run: relax "
-        f"taken over · fc taken over · optical {len(taken)} of "
+        f"{len(left)} of {len(counted)} calls short of done) | the run: "
+        f"relax taken over · fc taken over · optical {len(taken)} of "
         f"{len(optical)} done ({len(taken)} taken over, {len(ran)} "
-        f"failed) |"), finish
+        f"failed, {len(left_out)} left out) |"), finish
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
@@ -3174,11 +3308,14 @@ def finish_failed(real_co2_vibration, tmp_path_factory):
 
 def test_a_failed_finish_launched_again_runs_the_finish_alone(
         finish_failed, real_co2_vibration, tmp_path, monkeypatch, web_client):
-    """EVERY CALL DONE AND THE FINISH FAILED (`execution/runs-of-points.md`
-    § 3, op. 17; the person, 2026-12-09: "a finish of seconds never costs a
-    point again"): launched again warm, run-1 takes every call over from
-    run-0 -- its index naming run-0's folder for each, so no engine runs --
-    and its walk's one step is the run's finish script: the launch says
+    """EVERY CALL DONE OR LEFT OUT AND THE FINISH FAILED
+    (`execution/runs-of-points.md` § 3, op. 17, and § 1.2, *The kind's
+    pick*, rule 10; the person, 2026-12-09: "a finish of seconds never costs
+    a point again"): launched again warm, run-1 takes every call done over
+    from run-0 -- its index naming run-0's folder for each -- and opens the
+    bends' again, which its dry pick finds nothing to run, no mode on: no
+    engine runs, and its walk's one step is the run's end alone, in
+    `optical/`, which leaves the bends out again: the launch says
     so, the finish is stamped clean in run-1's index, the result is at
     run-1's root and states the modes run-0's own finish stated (the
     shared run's), and the run sends `finish` alone -- no point started,
@@ -3194,25 +3331,35 @@ def test_a_failed_finish_launched_again_runs_the_finish_alone(
     engine run again only to reach the finish."""
     run = finish_failed
     run0 = run.attempt("freq", 0).relative_to(run.bundle).as_posix()
-    # THE PREMISE: run-0 read failed by its finish, every call done.
+    # THE PREMISE: run-0 read failed by its finish, every call done or left
+    # out.
     assert run.before.state == "failed", (run.before.state,
                                           run.before.detail)
-    assert all(p["done"] for p in run.before.points), run.before.points
+    assert all(p["done"] or p["state"] == "left out"
+               for p in run.before.points), run.before.points
     said = run.said["launch freq warm"]
     assert said.exit_code == 0, said.output
-    # EVERY CALL TAKEN OVER, none run: each one's index entry, and its row
-    # as `jobset status` reads it, name run-0's folder.
+    # EVERY CALL DONE TAKEN OVER, none run: each one's index entry, and its
+    # row as `jobset status` reads it, name run-0's folder; the bends' none,
+    # never started, left out again.
     index1 = _index_of(run, n=1)
-    ran = [r["facts"]["name"] for r in index1["points"]
-           if not (r.get("taken_from") or "").startswith(f"{run0}/")]
-    assert not ran, f"run-1 ran {ran} again"
-    assert "runs its finish alone" in said.output, said.output
+    opened = sorted(r["facts"]["name"] for r in index1["points"]
+                    if not (r.get("taken_from") or "").startswith(f"{run0}/"))
+    bends = sorted(set(_OPTICAL_CALLS) - set(_RUN_CALLS))
+    assert opened == bends, opened
+    assert not any(r.get("started") for r in index1["points"]), index1
+    assert [r["left_out"] for r in index1["points"]
+            if r["facts"]["name"] in bends] == ["its mode is off"] * len(
+                bends), index1
+    assert ("its end alone -- nothing to pick" in " ".join(
+        said.output.split())), said.output
     # THE FINISH, alone and clean; the result whole, as run-0's finish
     # stated it.
     assert index1["finish"]["exit"] == 0, index1["finish"]
     status = stage_status(run.bundle, "freq")
     assert all((p["taken_from"] or "").startswith(f"{run0}/")
-               for p in status.points), status.points
+               for p in status.points if p["call"] not in bends), \
+        status.points
     got = _the_result(run, n=1)
     want = _the_result(real_co2_vibration)
     assert [m["frequency_cm1"] for m in got["modes"]] == pytest.approx(
@@ -3235,7 +3382,8 @@ def test_a_failed_finish_launched_again_runs_the_finish_alone(
                     runs["started_from"]["data"]))
     calls = {name: (taken, continued, started)
              for name, taken, continued, started in rows
-             if name.startswith(f"{run1}/")}
+             if name.startswith(f"{run1}/")
+             and name.rsplit("/", 1)[-1] not in bends}
     assert calls and all(
         taken == f"{run0}/{name[len(run1) + 1:]}" and not continued
         and not started
@@ -3386,27 +3534,30 @@ def test_a_script_reads_a_steps_charges_on_the_persons_atoms(real_co2_vibration)
 
 @makes_a_real_run("module", "molbuilder-siesta")
 def real_ordered_co2_vibration(tmp_path_factory):
-    """The shared run's twin with the stage's ``raman-order`` weighing the
-    symmetric stretch (mode 4) above the antisymmetric one (mode 3), the
-    equilibrium unweighted, and one line a person mistyped
-    (`engines/vibration.md` § 5.12, item 4) -- this module's alone
+    """The shared run's twin with the stage's ``raman-order`` putting mode 4
+    ahead (2), mode 3 on (1), the bend mode 1 on (1) where *Raman for* leaves
+    it off, and one line a person mistyped (`engines/vibration.md` § 5.12,
+    part 0) -- this module's alone
     (`process/testing.md`: a run one module reads is that module's)."""
     from support import real_runs
     return real_runs.vibration(tmp_path_factory, name="ordered-vibration",
-                               order="# mode weight\n4 2\n3 1\ntwelve 5\n")
+                               order="# mode weight\n4 2\n3 1\n1 1\n"
+                                     "twelve 5\n")
 
 
 def test_the_optical_calls_run_in_the_weights_order_and_read_back_the_same(
         real_ordered_co2_vibration, real_co2_vibration):
-    """`engines/vibration.md` § 5.12, item 4: with the stage's ``raman-order``
-    weighing mode 4 above mode 3, the walk runs mode 4's two calls, then mode
-    3's, then the equilibrium (weight 0) -- the record step choosing each
-    next, the walk following it; a line of the file mistyped is said in the
-    session log of the call after which it was read, the force constants'
-    first; and the result reads back by mode and side as the run in name
-    order does: the same strengths, every call done.
-    THE FAILURE IT CATCHES: weights the walk does not follow, or a result
-    that reads the calls by the order they ran in."""
+    """`engines/vibration.md` § 5.12, part 0: with the stage's
+    ``raman-order`` putting mode 4 ahead, mode 3 and mode 1 on, the walk
+    runs the equilibrium first, then mode 4's two calls, then mode 1's -- a
+    mode *Raman for* leaves off, on by its line, equal weights by mode
+    number -- then mode 3's, and mode 2,
+    off, never: its calls *left out* -- the pick choosing each next, the
+    walk following it; a line of the file mistyped is said in the walk's
+    log; and the result reads back by mode and side as the run by *Raman
+    for* alone does: the same strengths for the modes both computed.
+    THE FAILURE IT CATCHES: weights the walk does not follow, a mode off
+    that runs, or a result that reads the calls by the order they ran in."""
     from molbuilder.postprocess import raman_view
     from molbuilder.runfiles import ROLE_POINTS
     from molbuilder.runpoints import read_index
@@ -3423,16 +3574,20 @@ def test_the_optical_calls_run_in_the_weights_order_and_read_back_the_same(
         for line in log.read_text(errors="replace").splitlines():
             if "-> freq@optical@" in line and " starts" in line:
                 started.append(line.split("freq@optical@")[1].split()[0])
-    assert [mode_of.get(n, "?") for n in started] == [4, 4, 3, 3, None], (
-        started, mode_of)
-    said = " ".join(p.read_text(errors="replace")
-                    for p in (run / "fc").iterdir() if p.is_file()
-                    and p.suffix in (".log", ".txt"))
-    assert "raman-order: 'twelve 5' is not a mode and a weight" in said
+    assert [mode_of.get(n, "?") for n in started] == [
+        None, 4, 4, 1, 1, 3, 3], (started, mode_of)
+    said = " ".join(log.read_text(errors="replace")
+                    for log in (run.parent / "launch").glob("*.log"))
+    assert ("raman-order: 'twelve 5' is not a mode from 1 and a weight "
+            "from 0") in said, said[-2000:]
     ordered = raman_view(run, laser_nm=633.0)
     plain = raman_view(real_co2_vibration.attempt("freq"), laser_nm=633.0)
     got = {m.index_1based: m for m in ordered.modes}
+    assert {k: m.state for k, m in got.items()} == {
+        1: "finished", 2: "left out", 3: "finished", 4: "finished"}, got
     for m in plain.modes:
+        if m.index_1based not in _ON_MODES:
+            continue
         assert got[m.index_1based].state == "finished"
         assert got[m.index_1based].strength_laser_a4_amu == pytest.approx(
             m.strength_laser_a4_amu, rel=1e-6)

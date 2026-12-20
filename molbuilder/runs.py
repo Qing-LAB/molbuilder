@@ -1289,27 +1289,41 @@ def _as_a_point(run: "Run", st):
     no point it walks itself (the run's index, `runpoints.walk_began`), the
     walk ended before a point (:func:`ended_before_a_point`).  Why the walk
     passed it by -- *it builds on <words>, which failed* -- is its run's
-    rows' (`continuation.never_reached`).  ``st`` for any other folder and
-    state, and where its run's index does not read."""
+    rows' (`continuation.never_reached`) -- or the job's own where its
+    pick failed (*the pick failed: …*, `runs-of-points.md` § 1.2, rule 8).
+    A point its
+    kind's pick LEFT OUT, as the index records it, is *left out*, the
+    kind's reason its detail (`runs-of-points.md` § 1.2, *The kind's
+    pick*, rules 5 and 9).  ``st`` for any other folder and state, and
+    where its run's index does not read."""
     if st.state not in ("failed", "queued"):
         return st
     from molbuilder.runrecord import LaunchRecordError
     if run.place.where.what != calcdirs.POINT or st.started:
         return st
+    from molbuilder.runpoints import (LEFT_OUT, NOT_RUN, NOT_STARTED,
+                                      PICK_FAILED, entry_of, index_at)
+    try:
+        index, unread = index_at(run.launched_in, run.names) or {}, False
+    except LaunchRecordError:
+        index, unread = {}, True
+    entry = entry_of(index, str(run.place.where.point)) or {}
+    pick_failed = (index.get("pick_ended") or {}).get("how") == PICK_FAILED
+    if entry.get("left_out") is not None:
+        return replace(st, state=LEFT_OUT,
+                       detail=f"{LEFT_OUT} -- {entry['left_out']}")
     if st.state == "queued":
         from molbuilder.joblist import going_of
-        from molbuilder.runpoints import index_at, walk_began
+        from molbuilder.runpoints import walk_began
         base, walked = run.place.root, run.launched_in
-        if going_of(base, walked)[0] is True:
+        if going_of(base, walked)[0] is True or unread:
             return st
-        try:
-            began = walk_began(index_at(walked, run.names) or {})
-        except LaunchRecordError:
+        if (not walk_began(index)
+                and not ended_before_a_point(base, walked, run.names)):
             return st
-        if not began and not ended_before_a_point(base, walked, run.names):
-            return st
-    from molbuilder.runpoints import NOT_RUN, NOT_STARTED
-    return replace(st, state=NOT_RUN, detail=NOT_STARTED)
+    return replace(st, state=NOT_RUN,
+                   detail=(entry.get("not_run") if pick_failed else None)
+                   or NOT_STARTED)
 
 
 def state_of(run: "Run"):

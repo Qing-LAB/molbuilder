@@ -71,7 +71,8 @@ from .planned import Plan, found
 from ..identity import (BENCH, JOBS_PROG, TASK, checkpoint_as_typed,
                         in_double_quotes, jobs_as_typed)
 from ..runfiles import (GROUP_HEADER, GROUP_LOG, GROUP_RUN_SCRIPT,
-                        ROLE_FINISH_SCRIPT, ROLE_PLAN_SCRIPT, ROLE_RUN_SCRIPT,
+                        NEXT_POINT_FILE, ROLE_FINISH_SCRIPT, ROLE_PICK_SCRIPT,
+                        ROLE_PLAN_SCRIPT, ROLE_RUN_SCRIPT,
                         ROLE_SESSION_LOG,
                         GroupNames,
                         RunNames)
@@ -2226,21 +2227,25 @@ class WalkCommand(str):
 
 @dataclass(frozen=True)
 class WalkLoop:
-    """A walk step over the folders a glob matches WHEN THE STEP RUNS -- the
-    planned points below a container of the run, which its job plans
-    (`execution/runs-of-points.md` § 1.2, *the loop step*): each folder's
-    run script
-    ``run_sh``, run with ``args`` as a member named ``<member>@<folder>``;
-    ``skip``, the folders this launch took over, passed over by name;
+    """A walk step over the planned points below a container of the run,
+    which its job plans (`execution/runs-of-points.md` § 1.2, *the loop
+    step*), BY ITS KIND'S PICK (*The kind's pick*): before each point
+    ``pick``, the pick script, run in the container ``home``; ``next``, the
+    file there naming the point it picked -- run, its run script ``run_sh``
+    with ``args``, as a member named ``<member>@<folder>`` -- nothing ending
+    the loop; then ``finish``, the run's end, run in ``home`` once (rule
+    6).  ``skip``, the folders this launch took over, said passed over;
     ``before``, the files copied into each folder just before it runs (the
-    call's seed), from the folder the walk runs in; ``next``, the file
-    naming the folder to run next (`runs-of-points.md` § 1.2, *the next
-    point*), ``""`` for name order.  One call failing stops no other."""
+    call's seed), from the folder the walk runs in.  One call failing stops
+    no other."""
     run_sh: str
     args: str
+    home: str
+    pick: str
+    next: str
+    finish: str
     skip: Tuple[str, ...] = ()
     before: Tuple[str, ...] = ()
-    next: str = ""
 
 
 def _walk_script(name: str, steps, *, where: str, log: str,
@@ -2261,8 +2266,8 @@ def _walk_script(name: str, steps, *, where: str, log: str,
     (`job-system.md` § 6.0).  ``steps`` are ``(name, folder, run script,
     its arguments, before)``: the folder from where the walk runs -- the
     run script run with ``bash``, a :class:`WalkCommand`, shell words run
-    as they stand (a group's launch), or a :class:`WalkLoop`, the folders
-    a glob matches when the step runs -- and ``before`` the files copied
+    as they stand (a group's launch), or a :class:`WalkLoop`, a container's
+    points as its kind's pick names them -- and ``before`` the files copied
     into it just before it starts -- ``(source, folder)`` pairs, a sweep's
     start (its `along` row), a call's seed; ``()`` for every other walk.
     ``bound_s`` is a per-member bound, a member past it killed, and it
@@ -2300,8 +2305,9 @@ def _walk_script(name: str, steps, *, where: str, log: str,
     ``tag`` heads every line of its log, ``[<tag>]`` -- ``walk`` for a run
     of points' walk, whose members are its points, not a group's stages.
     ``started``: the session logs of the points a run of points' walk runs,
-    and the next-point file of each container whose planner plans again
-    (its planning is the walk begun), each by its path from the folder the
+    and the next-point file of each picking container (its first pick is
+    the walk begun, `runs-of-points.md` § 1.2, rule 3), each by its path
+    from the folder the
     walk runs in: **the walk starts
     once**, as every run does (`project-layout.md` § 1.6.1), so a walk that
     finds any of them refuses before it starts a point -- a job its
@@ -2406,83 +2412,59 @@ def _walk_script(name: str, steps, *, where: str, log: str,
                   f'builds on it is {NOT_RUN}" >> "$LOG"; }}'
                   if needs is not None else " || true")
         if isinstance(run_sh, WalkLoop):
-            # THE LOOP STEP: the folders there when it runs, each its own
-            # member; the ones taken over passed by name; each seeded just
+            # THE LOOP STEP: the points its kind's pick names, each its own
+            # member; the ones taken over said passed; each seeded just
             # before it runs; one failing stops no other.
             copies = " && ".join(f'cp -f {_shlex.quote(src)} "$_d"/'
                                  for src in run_sh.before)
-            if run_sh.next:
-                # THE NEXT POINT, named in a file the kind's own step
-                # rewrites after each point: run it when it is one still to
-                # run here, else the first still to run in name order.  The
-                # shell reads one name and decides nothing.
-                nq = _shlex.quote(run_sh.next)
-                pq = _shlex.quote(os.path.dirname(run_sh.next) or ".")
-                skip = " ".join(run_sh.skip)
-                run = ([f'for _n in {skip}; do echo "{head} {when} '
-                        f'{member}@$_n {TAKEN_OVER} -- {NOT_RUN}" >> "$LOG"; '
-                        f'done'] if run_sh.skip else [])
-                run += [
-                    '_ran=" "',
-                    "while :; do",
-                    '    _d=""',
-                    '    _want=""',
-                    f'    if [ -f {nq} ]; then IFS= read -r _want < {nq} '
-                    f'|| true; fi',
-                    '    case "${_want}" in */*|.*) _want="" ;; esac',
-                    f'    if [ -n "${{_want}}" ] && [ -d {pq}/"${{_want}}" ]; '
-                    f'then',
-                    f'        case "${{_ran}}" in *" ${{_want}} "*) ;; *) '
-                    f'case " {skip} " in *" ${{_want}} "*) ;; *) '
-                    f'_d={pq}/"${{_want}}"/ ;; esac ;; esac',
-                    "    fi",
-                    '    if [ -z "${_d}" ]; then',
-                    f"        for _c in {folder}; do",
-                    '            [ -d "${_c}" ] || continue',
-                    '            _cn="$(basename "${_c}")"',
-                    '            case "${_ran}" in *" ${_cn} "*) continue ;; '
-                    'esac',
-                    f'            case " {skip} " in *" ${{_cn}} "*) continue '
-                    f';; esac',
-                    '            _d="${_c}"; break',
-                    "        done",
-                    "    fi",
-                    '    [ -n "${_d}" ] || break',
-                    '    _n="$(basename "${_d}")"',
-                    '    _ran="${_ran}${_n} "']
-                if copies:
-                    run.append(
-                        f'    if ! {copies}; then echo "{head} {when} '
-                        f'{member}@$_n {NOT_RUN} -- its start could not be '
-                        f'copied" >> "$LOG"; fails=$((fails+1)); continue; '
-                        f'fi')
-                run += [f'    {told}run_member "{member}@$_n" "$_d" '
-                        f'bash "{run_sh.run_sh}"'
-                        + (f" {run_sh.args}" if run_sh.args else "")
-                        + " || true",
-                        "done"]
-                if needs is not None:
-                    run.append(f"_ok_{k}=1")
-            else:
-                run = [f"for _d in {folder}; do",
-                       '    [ -d "$_d" ] || continue',
-                       '    _n="$(basename "$_d")"']
-                if run_sh.skip:
-                    run.append(
-                        f'    case " {" ".join(run_sh.skip)} " in *" $_n "*) '
-                        f'echo "{head} {when} {member}@$_n {TAKEN_OVER} -- '
-                        f'{NOT_RUN}" >> "$LOG"; continue ;; esac')
-                if copies:
-                    run.append(
-                        f'    if ! {copies}; then echo "{head} {when} '
-                        f'{member}@$_n {NOT_RUN} -- its start could not be '
-                        f'copied" >> "$LOG"; fails=$((fails+1)); continue; fi')
-                run += [f'    {told}run_member "{member}@$_n" "$_d" '
-                        f'bash "{run_sh.run_sh}"'
-                        + (f" {run_sh.args}" if run_sh.args else "") + " || true",
-                        "done"]
-                if needs is not None:
-                    run.append(f"_ok_{k}=1")
+            # THE KIND'S PICK (`runs-of-points.md` § 1.2, *The kind's
+            # pick*): before each point the pick script, in the
+            # container, names the point to run next in its next-point
+            # file; nothing ends the loop -- no name order, no fallback --
+            # and so does a pick that fails.  The shell reads one name
+            # and decides nothing.  Then the run's end, in the container,
+            # once (rule 6).
+            hq = _shlex.quote(run_sh.home)
+            nq = _shlex.quote(run_sh.next)
+            skip = " ".join(run_sh.skip)
+            run = ([f'for _n in {skip}; do echo "{head} {when} '
+                    f'{member}@$_n {TAKEN_OVER} -- {NOT_RUN}" >> "$LOG"; '
+                    f'done'] if run_sh.skip else [])
+            run += [
+                "while :; do",
+                f'    if ! ( cd {hq} && bash {_shlex.quote(run_sh.pick)} '
+                f') >> "$LOG" 2>&1; then',
+                f'        echo "{head} {when} {member}: the pick failed" '
+                f'>> "$LOG"',
+                "        fails=$((fails+1)); break",
+                "    fi",
+                '    _want=""',
+                f'    if [ -f {nq} ]; then IFS= read -r _want < {nq} '
+                f'|| true; fi',
+                '    case "${_want}" in */*|.*) _want="" ;; esac',
+                '    [ -n "${_want}" ] || break',
+                f'    _d={hq}/"${{_want}}"/',
+                '    if [ ! -d "${_d}" ]; then',
+                f'        echo "{head} {when} {member}: the pick named '
+                f'${{_want}}, no folder of {run_sh.home}" >> "$LOG"',
+                "        fails=$((fails+1)); break",
+                "    fi",
+                '    _n="${_want}"']
+            if copies:
+                run.append(
+                    f'    if ! {copies}; then echo "{head} {when} '
+                    f'{member}@$_n {NOT_RUN} -- its start could not be '
+                    f'copied" >> "$LOG"; fails=$((fails+1)); continue; '
+                    f'fi')
+            run += [f'    {told}run_member "{member}@$_n" "$_d" '
+                    f'bash "{run_sh.run_sh}"'
+                    + (f" {run_sh.args}" if run_sh.args else "")
+                    + " || true",
+                    "done",
+                    f'( cd {hq} && bash {_shlex.quote(run_sh.finish)} ) '
+                    f'>> "$LOG" 2>&1 || fails=$((fails+1))']
+            if needs is not None:
+                run.append(f"_ok_{k}=1")
         else:
             what = (str(run_sh) if isinstance(run_sh, WalkCommand)
                     else f'bash "{run_sh}"')
@@ -2740,7 +2722,8 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     from ..identity import next_run_words
     from ..kind_table import WALL_ONE, description_part
     from ..runpoints import (CONTINUE, add_point, empty_index, entry_of,
-                             index_at, index_path, planned_by, write_index)
+                             index_at, index_path, pick_empty, planned_by,
+                             rows_of, write_index)
     from ..runrecord import launch_record
     from .continuation import point_done, warm_takes_nothing
     from .materialize import bring_files, open_run, take_over
@@ -2754,6 +2737,9 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     place = RunPlace.of(run)
     last = RunPlace.of(prev) if prev is not None else None
     declared, record = points_of(task), record_of(task)
+    # WHETHER ITS KIND PICKS its containers' points (`runs-of-points.md`
+    # § 1.2, *The kind's pick*): its kind table's steps name the moment.
+    picks = bool((record.steps or {}).get("pick"))
     # ITS KIND'S REUSE OF A FINISHED CALCULATION, the part its description
     # names, or ``None``: the kind reuses nothing (`kind_table.REUSE_DOORS`).
     reuse = description_part(str(task.calculation), "reuse")
@@ -2855,12 +2841,17 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     if not walked and not plans_again:
         # EVERY POINT DONE: refused, unless the run needs more than its
         # points -- then every point is taken over and the walk's one step
-        # is the run's end, its finish script in the last point's folder
-        # (:func:`_all_done`; `runs-of-points.md` § 3, op. 17) -- the
+        # is the run's end, its finish script in the last point's folder, a
+        # picking kind's in its container (:func:`_all_done`;
+        # `runs-of-points.md` § 3, op. 17; § 1.2, rule 10) -- the
         # stage's own run judged where the points come from it.
         if own:
             _all_done(calc, stage, prev, names, record, prev_launch)
-        finish_alone = taken[-1]
+        # ITS FOLDER: the last point's -- a picking kind's, its container,
+        # which holds the run's programs (§ 1.2, rule 10).
+        finish_alone = ((place.point(containers[0].point.rel),
+                         containers[0].point) if picks and containers
+                        else taken[-1])
     # WHETHER THE RUN TAKES A POINT FROM THE RUN IT CONTINUES FROM.
     takes_points = bool(taken)
     walked_rels = {pt.rel for _p, pt in walked}
@@ -2909,7 +2900,10 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         if pt.rel not in is_planned:
             continue
         open_run(base, pdir, plan.writes)
-        bring_files(calc, job, copies[pt.prepared], pdir, plan.writes)
+        # WHAT IS ITS OWN, never the run's programs: it runs the container's
+        # (`runs-of-points.md` § 1.2, *What a planned point's folder holds*).
+        bring_files(calc, job, copies[pt.prepared], pdir, plan.writes,
+                    planned=True)
         for f in inputs.get(entry_of(prev_index, pt.rel)["planned_by"], ()):
             if (last.point(pt.rel) / f).is_file():
                 plan.writes.copy(last.point(pt.rel) / f, pdir / f)
@@ -2971,10 +2965,10 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     # one is there already: a run starts once (`_walk_script`).
     started = [place.walked(pt.rel, names.name(ROLE_SESSION_LOG))
                for _p, pt in walked if pt.rel in is_planned]
-    # ...AND A PLANNER PLANNING AGAIN, its next point written: what it
-    # planned is this run's walk begun.
-    started += [place.walked(c.point.rel, c.next) for c in plans_again
-                if c.next]
+    # ...AND A PICKING CONTAINER'S NEXT-POINT: its first pick is this run's
+    # walk begun (§ 1.2, *The kind's pick*, rule 3).
+    started += [place.walked(c.point.rel, NEXT_POINT_FILE)
+                for c in containers if picks]
     step_of: Dict[str, int] = {}
     needs_of: Dict[str, List[str]] = {}
     #: Whether a walked point is given its warm files from its last run.
@@ -3032,14 +3026,8 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         # point was taken over with: what prep wrote is what runs.  A script
         # prep did not write is an earlier molbuilder's: ``refused``, its way
         # on preparing the group again.
-        mine = place.prepared(prepared) / script
-        if not mine.is_file():
-            from .commands import prep_of
-            raise SubmitError(f"{stage}: {refused} -- not among the files "
-                              f"{stage}'s prep wrote, an earlier "
-                              f"molbuilder's: prepare its group again, then "
-                              f"launch it again --\n"
-                              + block(prep_of([stage], calc=calc)))
+        mine = _prepared_script(calc, stage, place.prepared(prepared), script,
+                                refused)
         from ..runwrap import BUNDLES
         for f in (script, *sorted(BUNDLES)):
             if f == script or (mine.parent / f).is_file():
@@ -3047,8 +3035,9 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         needs.append(())
         steps.append((f"{stage}@{rel}", place.walked(rel), script, "", ()))
         said.append(words)
-    # THE RUN'S END ALONE, every point taken over: its finish script, run in
-    # the last point's folder (§ 3, op. 17).
+    # THE RUN'S END ALONE, every point taken over -- or, a picking kind's,
+    # none left to pick: its finish script, run in the last point's folder,
+    # a picking kind's in its container (§ 3, op. 17; § 1.2, rule 10).
     if finish_alone is not None:
         pdir, pt = finish_alone
         script = names.name(ROLE_FINISH_SCRIPT)
@@ -3070,9 +3059,9 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                    f"{c.planner.words()} taken over, planning this stage's "
                    f"{record.unit}s again")
     # A LOOP STEP PER CONTAINER whose planned points or planner this walk
-    # runs -- or whose planner, carried, plans them again: the folders there
-    # when it runs, each seeded just before it runs, the ones taken over
-    # passed by name (§ 3, op. 2).
+    # runs -- or whose planner, carried, plans them again: the points its
+    # kind's pick names, each seeded just before it runs, the ones taken
+    # over passed by name (§ 3, op. 2; § 1.2, *The kind's pick*).
     again_planned = {c.planner.rel for c in plans_again}
     for c in containers:
         again = [pt for _p, pt in walked if pt.rel in is_planned
@@ -3083,8 +3072,15 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         start = declared.start_of(calc, stage, c.point, every)
         needs.append(tuple(step_of[n.rel] for n in start.needs
                            if n.rel in step_of))
+        # ITS PICK SCRIPT, as its prep wrote it (§ 1.2, *The kind's pick*,
+        # rule 2): one prepared before it existed is refused, naming its
+        # prep, as op. 17 refuses one prepared before the finish script.
+        _prepared_script(calc, stage, place.prepared(c.point.prepared),
+                         names.name(ROLE_PICK_SCRIPT),
+                         f"{record.unit}s are picked by "
+                         f"{names.name(ROLE_PICK_SCRIPT)}")
         steps.append((f"{stage}@{c.point.rel}",
-                      place.walked_all(c.point.rel),
+                      place.walked(c.point.rel),
                       WalkLoop(run_sh=names.run_script,
                                args=" ".join(_counts_of(job.resources)),
                                skip=tuple(place.point(pt.rel).name
@@ -3095,12 +3091,19 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                                before=(tuple(place.walked(start.source.rel, f)
                                              for f in start.files)
                                        if start.source is not None else ()),
-                               next=(place.walked(c.point.rel, c.next)
-                                     if c.next else "")),
+                               home=place.walked(c.point.rel),
+                               pick=names.name(ROLE_PICK_SCRIPT),
+                               next=place.walked(c.point.rel,
+                                                 NEXT_POINT_FILE),
+                               finish=names.name(ROLE_FINISH_SCRIPT)),
                       "", ()))
+        # WHAT IT OPENS AGAIN -- a picking kind's not all to run: its pick
+        # chooses (§ 1.2, *The kind's pick*).
         said.append(f"the {record.unit}s planned by "
                     f"{c.planner.words()}, in {place.walked(c.point.rel)}/"
-                    + (f" ({len(again)} to run again)" if again else ""))
+                    + ((f" ({len(again)} not done, its pick choosing which "
+                        f"run)" if picks else f" ({len(again)} to run again)")
+                       if again else ""))
     # THE RUN'S INDEX (§ 3, op. 7): every point in the listing order, the
     # kind table's record copied, the kind's facts about the run -- those
     # of the run whose planner this launch took over carried.
@@ -3121,17 +3124,31 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                   planned_by=e.get("planned_by"),
                   taken_from=taken_from.get(pt.rel), facts=e["facts"],
                   outcome=e.get("outcome"))
-    # THE FIRST PLANNED POINT TO RUN, by the kind's own rule, where a
-    # container names its next-point file (§ 1.2, *the next point*) -- the
-    # rule recording its pick in the index's facts, written with it below;
-    # the kind's after-step writes each one after it.
-    firsts = {c.point.rel: declared.next_point(run, index)
-              for c in containers if c.next}
+    # THE DRY PICK (§ 1.2, *The kind's pick*, rule 10): the kind's pick
+    # asked here, as the next walk will see the run -- the done points
+    # taken over, none picked yet.  Nothing to pick and no other point to
+    # walk: NO POINT RUNS -- a finished run refused, in the kind's words of
+    # why nothing is left; any other run's end run alone, in the container,
+    # the pick's end recorded so it stamps the rest *left out*.
+    if (picks and containers and walked and not plans_again
+            and all(pt.rel in is_planned for _p, pt in walked)):
+        dry = declared.queue(rows_of(index, run), index.get("facts"),
+                             stage_dir)
+        if not dry.turns:
+            if own:
+                _all_done(calc, stage, prev, names, record, prev_launch,
+                          nothing=dry.none_left)
+            pick_empty(index, dry.why_left_out)
+            steps.clear(), needs.clear(), said.clear(), empties.clear()
+            c = containers[0]
+            script = names.name(ROLE_FINISH_SCRIPT)
+            step_alone(c.point.prepared, place.point(c.point.rel),
+                       c.point.rel, script,
+                       f"nothing is left to pick in {rel_to(base, prev)} "
+                       f"and its end is not run, which a launch runs alone "
+                       f"from {script}",
+                       f"its end alone -- nothing to pick: {dry.none_left}")
     write_index(index_path(run, names), index, plan=plan.writes)
-    for c in containers:
-        first = firsts.get(c.point.rel)
-        if first:
-            plan.writes.text(place.point(c.point.rel) / c.next, f"{first}\n")
     # WHAT IT TAKES OVER, by the one composer (`runrecord.took_over_said`),
     # each with its run.
     own_taken = [pt.words() for _p, pt in taken if pt.rel not in carried_in]
@@ -3209,13 +3226,35 @@ def _send_walk(plan: LaunchPlan, w: _Walk, calc, *, machine,
                      redo=_redo(calc, w.member.job), rides="rides the sweep")
 
 
-def _all_done(calc, stage: str, prev: Path, names, record, launch) -> None:
-    """EVERY POINT OF ``prev`` DONE, the stage launched again warm: a run
+def _prepared_script(calc, stage: str, prepared: Path, script: str,
+                     refused: str) -> Path:
+    """A SCRIPT A LAUNCH RUNS OR COPIES, as the stage's prep wrote it in
+    ``prepared`` -- the finish or plan script a step alone runs (§ 3, op.
+    17; § 1.2), the pick script a picking container's walk runs (§ 1.2,
+    *The kind's pick*, rule 2).  One prep did not write is an earlier
+    molbuilder's: refused, ``refused`` its words, its way on preparing the
+    group again."""
+    mine = Path(prepared) / script
+    if not mine.is_file():
+        from .commands import prep_of
+        raise SubmitError(f"{stage}: {refused} -- not among the files "
+                          f"{stage}'s prep wrote, an earlier "
+                          f"molbuilder's: prepare its group again, then "
+                          f"launch it again --\n"
+                          + block(prep_of([stage], calc=calc)))
+    return mine
+
+
+def _all_done(calc, stage: str, prev: Path, names, record, launch, *,
+              nothing: Optional[str] = None) -> None:
+    """NOTHING FOR A WARM LAUNCH TO RUN in ``prev`` -- every point done, or,
+    its kind picking, nothing left to pick (``nothing``, the kind's words
+    of why; `runs-of-points.md` § 1.2, *The kind's pick*, rule 10): a run
     its one state door does not call finished (`continuation.points_state`,
-    `execution/runs-of-points.md` § 4.4) -- its finish step failed, or what
-    it needs beyond its points is not there (`points.PointsOf.also_needs`,
-    a vibration's result) -- has every point taken over and its finish run
-    alone, and this returns; a finished run is refused, naming `--cold`
+    § 4.4) -- its finish step failed, a call failed, or what it needs
+    beyond its points is not there (`points.PointsOf.also_needs`, a
+    vibration's result) -- has its end run alone, and this returns; a
+    finished run is refused, in the kind's words, else naming `--cold`
     (§ 3, op. 17)."""
     from .continuation import points_state
     base = Path(calc.base)
@@ -3223,6 +3262,9 @@ def _all_done(calc, stage: str, prev: Path, names, record, launch) -> None:
                                          launch=launch)
     if state != "finished":
         return
+    if nothing is not None:
+        raise SubmitError(f"{stage}: {rel_to(base, prev)} is finished and a "
+                          f"launch again has nothing to run -- {nothing}")
     raise SubmitError(
         f"{stage}: every {record.unit} of {rel_to(base, prev)} is "
         f"done, so a warm launch has nothing to run -- to run them all "

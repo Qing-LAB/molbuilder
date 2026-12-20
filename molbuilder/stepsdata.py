@@ -229,13 +229,15 @@ def _runs_read(calc) -> List[Dict[str, Any]]:
     `job-system.md` § 5.4) -- the run it continued from, a point's start
     (*started from*), a point taken over where from (its run's index,
     `runpoints.taken_from`) -- its steps (`runs.steps_at`) -- ``None``
-    where it gives none, ``why`` then saying why, in the door's words."""
+    where it gives none, ``why`` then saying why, in the door's words: a
+    call its kind's pick left out in the run door's (`runs.state_of`;
+    `runs-of-points.md` § 1.2, rule 9), ``left_out`` then set."""
     from .jobset.runstatus import runs_of
     from .paths import run_folder_of
-    from .runpoints import point_taken_from
+    from .runpoints import LEFT_OUT, point_taken_from
     from .runrecord import (STARTED_FROM, RunRef, point_source,
                             read_continued_from)
-    from .runs import RunStepsError, steps_at
+    from .runs import RunStepsError, run_of, state_of, steps_at
     base = Path(calc.base)
     read = []
     for stage, folder in runs_of(calc):
@@ -252,11 +254,15 @@ def _runs_read(calc) -> List[Dict[str, Any]]:
                                   else str(continued)),
                "started_from": str(continued) if started else "",
                "taken_from": taken or "",
-               "steps": None, "why": ""}
+               "steps": None, "why": "", "left_out": False}
         try:
             row["steps"] = steps_at(folder, named=row["run"])
         except RunStepsError as exc:
             row["why"] = str(exc)
+            ran = run_of(folder) if point else None
+            got = state_of(ran) if ran is not None else None
+            if got is not None and got.state == LEFT_OUT:
+                row["why"], row["left_out"] = got.detail, True
         read.append(row)
     return read
 
@@ -268,7 +274,8 @@ def data_file_bytes(calc, name: str) -> Tuple[bytes, Tuple[str, ...]]:
     and which runs give no step and why, a sentence each, ``()`` when all
     do: such a run
     stands on the ``run`` axis at its fill, so a run that died is never read
-    as one that was not asked.  :class:`DataFileError` names, after the
+    as one that was not asked -- a call its kind's pick left out among none
+    of the sentences, its ``said`` saying so (§ 9.5).  :class:`DataFileError` names, after the
     file it does not make (*no <name>:*), a calculation with no step at all
     and why, and runs that are not of one structure."""
     from . import __version__
@@ -392,7 +399,8 @@ def data_file_bytes(calc, name: str) -> Tuple[bytes, Tuple[str, ...]]:
                           "each row by the columns its engine declares")
         data = as_bytes(ds)
     return data, tuple(f"{row['run']} gives no step: {row['why']}"
-                       for row in read if row["steps"] is None)
+                       for row in read
+                       if row["steps"] is None and not row["left_out"])
 
 
 def read_data_file(path) -> Dict[str, Any]:

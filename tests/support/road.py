@@ -2037,7 +2037,12 @@ def the_fence_holds(bundle, folder, listed, never) -> None:
 
     def run():
         return subprocess.run(
+            # WHAT THE RUN SCRIPT SETS BEFORE IT -- the job's python, the
+            # session log, the log line, and where its programs are: a
+            # prepared point's own folder (`runs-of-points.md` § 1.2,
+            # *What a planned point's folder holds*).
             ["bash", "-c", f'_mb_py="{sys.executable}"\n'
+                           '_mb_programs="."\n'
                            '_runwrap_log=/dev/null\n'
                            '_log() { echo "$2" >&2; }\n' + block],
             cwd=script.parent, capture_output=True, text=True,

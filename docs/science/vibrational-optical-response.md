@@ -97,7 +97,7 @@ the whole cell's (§ 3.1, § 3.4).
 | the free atoms — every atom not held, the person's choice when describing the vibration | the modes and the infrared dipole | the structure's held atoms (`frozen_atoms` and `frozen_for_spectrum`) |
 | the light's direction $\hat e$ | infrared and Raman | z, the gap's axis (below) |
 | the charge partition | infrared | Hirshfeld (§ 1a) |
-| the modes to compute Raman for — *Raman for*, fixed before the run | Raman | every mode; or those in a frequency range ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1) |
+| the modes to compute Raman for — *Raman for*, with the stage's weights | Raman | every mode; or those in a frequency range — every mode's calculations planned, those on run, a weight turning a mode on or off before the run or while it goes ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1, § 5.12 part 0) |
 | how far each Raman frame is pushed along its mode — *Raman step*, fixed before the run | Raman | the force-constant run's own step; or a fraction of each mode's zero-point amplitude (§ 3.2) |
 | the laser's wavelength, and the broadening | Raman, after the run — the polarizability is taken at the laser's frequency (§ 3.1) | no wavelength: the person enters one; the run's own broadening, never narrower |
 | the share a mode's verdict is taken at | infrared and Raman, after the run | a ten-thousandth of the strongest real mode's strength (§ 3.2b); the stored classes always at that default |
@@ -1167,11 +1167,12 @@ the range is how far the Raman derivative moves when the cutoff is raised.
   The Cartesian route would need $6\,n_{\mathrm{free}}$ optical calls before
   any mode is read; along the mode, $2N$ for the $N$ modes chosen.
 - **The modes are the person's; the equilibrium is shared.** The optical
-  phase takes the modes *Raman for* picks — fixed before the run, since a mode
-  exists only after the force-constant run: every mode, or those in a
-  frequency range ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1) —
-  and runs the undisplaced geometry once and the two displaced ones for each
-  mode: $1 + 2N$ runs (§ 5.1).
+  phase plans every mode's two displaced geometries and runs those of the
+  modes on — those *Raman for* picks, every mode or those in a frequency
+  range, unless the stage's weights turn a mode on or off, before the run or
+  while it goes ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1,
+  § 5.12 part 0) — and the undisplaced geometry once: $1 + 2N$ runs for the
+  $N$ modes on (§ 5.1).
 - **The light's direction: z by default, another chosen before the run.** One
   optical run gives one direction's entry of the polarizability's change; any
   direction after the run would need the whole table — six optical runs a
@@ -1871,8 +1872,9 @@ point — at each frame of a mode, with the optical calculation in its input.**
 **So Raman is a phase of the vibration run** — one run of points, PySCF's
 shape: the
 relaxation, the force constants, then the optical phase: one SIESTA single
-point per frame, the equilibrium once and $\pm\delta Q$ along each selected
-mode, each SIESTA call in its own folder of the run. molbuilder's preparation
+point per frame, the equilibrium once and $\pm\delta Q$ along every mode —
+those of the modes off left out — each SIESTA call in its own folder of the
+run. molbuilder's preparation
 writes every deck
 with every setting, the optical keywords among them (`OpticalCalculation`,
 `Optical.PolarizationType polarized`, `Optical.Vector`, `Optical.Mesh`,
@@ -2102,7 +2104,7 @@ same number.
 | **the widest gap** | the largest step between neighbouring strengths on a log scale, its width in decades and the two strengths it lies between — stated beside the cut, never deciding |
 | **leftover** | what a computed strength holds that is not the physics: an SCF stopped at its tolerance, rounding, the mesh — a symmetry-forbidden mode's whole strength (§ 3.2b) |
 | **view** | a number computed from the result when asked and never stored in it — the infrared and Raman strengths, their marks and the cut ([`engines/vibration.md`](?doc=engines/vibration.md) § 12) |
-| **the optical phase** | the SIESTA vibration run's phase after its force constants: one single point with the optical calculation per frame — the equilibrium and $\pm\delta Q$ along each selected mode — each a SIESTA call in its own folder of the run ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11) |
+| **the optical phase** | the SIESTA vibration run's phase after its force constants: one single point with the optical calculation per frame — the equilibrium and $\pm\delta Q$ along every mode, those of the modes off left out — each a SIESTA call in its own folder of the run ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11) |
 
 ---
 

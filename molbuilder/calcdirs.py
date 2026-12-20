@@ -466,11 +466,6 @@ class RunPlace:
         return "/".join((self.run_dir.name, *_levels(rel))
                         + ((name,) if name else ()))
 
-    def walked_all(self, rel: str) -> str:
-        """Every folder below the container ``rel``, as the walk's loop step
-        names them from the stage's folder: ``run-1/optical/*/``."""
-        return self.walked(rel) + "/*/"
-
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
 #: imports there by their bare names (`runwrap.bundle_members`).

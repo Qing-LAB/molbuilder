@@ -96,7 +96,7 @@ class StageRaman:
 
 @dataclass(frozen=True)
 class ModeAcrossStages:
-    """ONE PICKED MODE ACROSS THE MERGED STAGES: the row of the stage with
+    """ONE MODE ACROSS THE MERGED STAGES: the row of the stage with
     the finest cutoff that computed it -- its strengths, words, state and
     verdict, in the one-result view's shape (`raman.RamanView.to_wire`'s
     modes), so a reader of a view reads it alike -- that stage and its
@@ -109,7 +109,7 @@ class ModeAcrossStages:
     cutoff_ev: Optional[float]
     #: the row, as that stage's view serves it
     row: Dict[str, Any]
-    #: every other merged stage that picked it: ``{stage, cutoff_ev,
+    #: every other merged stage that did not leave it out: ``{stage, cutoff_ev,
     #: strength_laser_a4_amu, strength_laser_a4_amu_words, state, why}``
     others: Tuple[Dict[str, Any], ...] = ()
 
@@ -216,7 +216,7 @@ def raman_stages(calc, *, laser_nm: float,
     optical data file's bytes read once; a later stage merged where its
     force constants were computed in the run the first stage's shown run's
     were (`runpoints.taken_from`, one hop), else listed apart and said why;
-    each picked mode's row from the merged stage with the finest cutoff
+    each computed mode's row from the merged stage with the finest cutoff
     that computed it, the later one where two share a cutoff; the merged
     column judged once (`raman.judged_raman`), its cut and band the
     table's; then each stage's three cuts and the molecule's gap they were
@@ -224,7 +224,7 @@ def raman_stages(calc, *, laser_nm: float,
     the modes the merged column marks active (§ 5.12, item 5)."""
     from ..jobset.ledger import rel_to
     from ..paths import run_folder_of
-    from ..runpoints import taken_from
+    from ..runpoints import LEFT_OUT, taken_from
     from ..siesta.vibration_phases import FC, Call
     from .displacement_sweep import stage_results
     from .optical_data import read_optical_data
@@ -285,7 +285,7 @@ def raman_stages(calc, *, laser_nm: float,
                                 force_constants_from=origin, merged=merged,
                                 apart=apart, cutoff_ev=cutoff, view=view),
                      result, optical))
-    # EACH PICKED MODE OF THE MERGED STAGES, its row from the finest cutoff
+    # EACH MODE OF THE MERGED STAGES, its row from the finest cutoff
     # that computed it -- the later stage on a tie -- the others beside; one
     # no merged stage computed, the latest stage's row, its words why.
     order = {n: k for k, n in enumerate(names)}
@@ -307,7 +307,11 @@ def raman_stages(calc, *, laser_nm: float,
                         "strength_laser_a4_amu_words": m.get(
                             "strength_laser_a4_amu_words"),
                         "state": m.get("state"), "why": m.get("why")}
-                       for s, m in rows if s is not best[0])
+                       # A STAGE THAT LEFT THE MODE OUT says nothing of it
+                       # beside another's (`engines/vibration.md` § 5.12,
+                       # part 0): it never tried.
+                       for s, m in rows if s is not best[0]
+                       and m.get("state") != LEFT_OUT)
         chosen.append((k, best[0] if computed else None, dict(best[1]),
                        others))
     # THE MERGED COLUMN JUDGED ONCE, by the one judgement a view judges its

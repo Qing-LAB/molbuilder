@@ -288,8 +288,8 @@ def _monitor_block(names, notify_on_scf: bool,
     return head + (
         f'if [ "${{MB_MONITOR:-1}}" = "1" ] '
         f'&& command -v nice >/dev/null 2>&1 '
-        f'&& [ -f {MONITOR_BUNDLE} ]; then\n'
-        f'    nice -n 19 {_bundle_python()} {MONITOR_BUNDLE} '
+        f'&& [ -f {_program(MONITOR_BUNDLE)} ]; then\n'
+        f'    nice -n 19 {_bundle_python()} {_program(MONITOR_BUNDLE)} '
         f'--label "{names.label}" --stage "{names.stage}" '
         + f'--util --cores "{cores}" '
         + ("--gpu " if gpu else "")
@@ -322,7 +322,7 @@ def _monitor_block(names, notify_on_scf: bool,
         f'run\'s {ROLE_MONITOR_LOG} + {ROLE_UTIL_CSV}"\n'
         f'else\n'
         f'    _log INFO "monitor: not started (set MB_MONITOR=1; needs '
-        f'nice + {MONITOR_BUNDLE} beside the job)"\n'
+        f'nice + {MONITOR_BUNDLE} in {_PROGRAMS_WHERE})"\n'
         f'fi\n'
     )
 
@@ -333,8 +333,9 @@ class PointOfRun:
     § 1.1): its monitor a member of the run's, its two report steps around
     its engine -- and, where its kind works between its points, the kind's
     own steps, which the report steps run in their place: ``steps``, a verb
-    of the job's bundle (``finish``) per moment, ``before``, ``after`` and
-    ``finish`` (the kind table's record, `kind_table.RunOfPoints.steps`).
+    of the job's bundle (``finish``) per moment, ``before``, ``after``,
+    ``finish`` and ``pick`` (the kind table's record,
+    `kind_table.RunOfPoints.steps`; the pick runs alone, its own script).
     ``relaunch`` is what a launch again does with a point short of done --
     ``again`` or ``continue`` (`PointsOf.relaunch_of`): what the run
     script says after a failure (:func:`_launch_again`)."""
@@ -345,6 +346,10 @@ class PointOfRun:
     #: the engine will read lists that role's settings; ``None``, the
     #: stage's.
     role: Optional[str] = None
+    #: Whether its points are PLANNED in a container -- its run script then
+    #: runs the job's programs from the container's one copy, one folder up
+    #: (`runs-of-points.md` § 1.2, *What a planned point's folder holds*).
+    planned: bool = False
 
     def step(self, moment: str) -> Optional[str]:
         return (self.steps or {}).get(moment)
@@ -373,11 +378,12 @@ def _point_block(names, verb: str, point: Optional[PointOfRun],
     own = [(m, point.step(m)) for m in (("after", "finish") if ended
                                         else ("before",)) if point.step(m)]
     words = f"{POINT_VERB} {verb}"
-    call = (f'{_bundle_python()} {MONITOR_BUNDLE} {words} --label "{names.label}" '
+    call = (f'{_bundle_python()} {_program(MONITOR_BUNDLE)} {words} '
+            f'--label "{names.label}" '
             f'--stage "{names.stage}" --deck "{script_name}"'
             + (' --exit "$_engine_exit" --output "$_out_file"' if ended
                else "")
-            + (f' --bundle "{finish}"' if own else "")
+            + (f' --bundle {_program(finish)}' if own else "")
             + "".join(f' --{m} "{v}"' for m, v in own))
     # WHOSE FAILURE THIS IS: the kind's step's, where it runs one that
     # decides the point -- before the engine, or after a clean one.
@@ -396,13 +402,13 @@ def _point_block(names, verb: str, point: Optional[PointOfRun],
             f"logged here.\n")
     if not decides:
         return head + (
-            f"{pad}if [ -f {MONITOR_BUNDLE} ]; then\n"
+            f"{pad}if [ -f {_program(MONITOR_BUNDLE)} ]; then\n"
             f"{pad}    {call} \\\n"
             f'{pad}        || _log WARN "report step: {words} exited $? -- '
             f"the run's index or its message may lack this point\"\n"
             f"{pad}else\n"
-            f'{pad}    _log WARN "report step: {MONITOR_BUNDLE} is not beside '
-            f'the deck -- {words} not run"\n'
+            f'{pad}    _log WARN "report step: {MONITOR_BUNDLE} is not in '
+            f'{_PROGRAMS_WHERE} -- {words} not run"\n'
             f"{pad}fi\n")
     step = point.step("after" if ended else "before")
     what = f"{finish} {step}"
@@ -412,11 +418,12 @@ def _point_block(names, verb: str, point: Optional[PointOfRun],
            "the point ended.\n" if not ended else
            ": the conclusion names it.\n")
         + "set +e\n"
-        f"if [ -f {MONITOR_BUNDLE} ]; then\n"
+        f"if [ -f {_program(MONITOR_BUNDLE)} ]; then\n"
         f"    {call}\n"
         f"    _mb_point_rc=$?\n"
         f"else\n"
-        f'    _log ERROR "report step: {MONITOR_BUNDLE} is not beside the deck '
+        f'    _log ERROR "report step: {MONITOR_BUNDLE} is not in '
+        f'{_PROGRAMS_WHERE} '
         f'-- {words} not run, nor this point\'s own step ({what})"\n'
         f"    _mb_point_rc=1\n"
         f"fi\n"
@@ -452,10 +459,11 @@ def _finish_check_block(finish: Optional[str]) -> str:
         f"# The bundle's `{LOADS_VERB}` verb imports the finish on the job's own\n"
         f"# python and answers; its words are the load error itself.\n"
         f'_mb_fin_said=""\n'
-        f'if [ ! -f {finish} ] '
-        f'|| ! _mb_fin_said=$({_bundle_python()} {finish} {LOADS_VERB} 2>&1); then\n'
+        f'if [ ! -f {_program(finish)} ] '
+        f'|| ! _mb_fin_said=$({_bundle_python()} {_program(finish)} '
+        f'{LOADS_VERB} 2>&1); then\n'
         f'    _log ERROR "finish: {finish} cannot run on the job\'s python ($_mb_py) -- '
-        f'${{_mb_fin_said:-{finish} is not beside the deck}}"\n'
+        f'${{_mb_fin_said:-{finish} is not in {_PROGRAMS_WHERE}}}"\n'
         f'    echo "ERROR: this job cannot finish itself: {finish} does not '
         f'load on the job\'s python ($_mb_py) -- the engine '
         f'was not started, so no run is lost.  Its imports are '
@@ -1249,7 +1257,7 @@ def _ending_question_func(stderr_apart: bool) -> str:
     stderr = ' --stderr "$_runwrap_log"' if stderr_apart else ""
     return (
         "# How the run ended, asked of the framework: `_run_ending`, in\n"
-        f"# {MONITOR_BUNDLE} beside the job, reads the output"
+        f"# {MONITOR_BUNDLE} in the job's programs' folder, reads the output"
         + (" and the engine's\n# stderr (this run's session log)" if stderr_apart
            else "\n#")
         + " with its engine family's own table (run-reports.md 2.3).\n"
@@ -1257,8 +1265,8 @@ def _ending_question_func(stderr_apart: bool) -> str:
         "# _mb_ending advice: the advice for the cause; alone: the ending.\n"
         "_mb_ending_able() {\n"
         '    if [ -z "${_mb_ending_state:-}" ]; then\n'
-        f'        if [ -f {MONITOR_BUNDLE} ] && _mb_ending_words=$({_bundle_python()} \\\n'
-        f'               {MONITOR_BUNDLE} {ENDING_VERB} "$_out_file"{stderr}); then\n'
+        f'        if [ -f {_program(MONITOR_BUNDLE)} ] && _mb_ending_words=$({_bundle_python()} \\\n'
+        f'               {_program(MONITOR_BUNDLE)} {ENDING_VERB} "$_out_file"{stderr}); then\n'
         "            _mb_ending_state=able\n"
         "        else\n"
         "            _mb_ending_state=unable\n"
@@ -1268,7 +1276,7 @@ def _ending_question_func(stderr_apart: bool) -> str:
         "}\n"
         "_mb_ending() {\n"
         "    _mb_ending_able || return 2\n"
-        f'    {_bundle_python()} {MONITOR_BUNDLE} {ENDING_VERB} "$_out_file"{stderr} "$@"\n'
+        f'    {_bundle_python()} {_program(MONITOR_BUNDLE)} {ENDING_VERB} "$_out_file"{stderr} "$@"\n'
         "}\n"
     )
 
@@ -1558,14 +1566,14 @@ def _effective_parameters_block(script_name: str, engine: str,
                 _sc.parameter_row(item.name,
                                   default_of(item, calculation))))
     lines += [
-        f'if [ -f {MONITOR_BUNDLE} ]; then',
-        f'    {_bundle_python()} {MONITOR_BUNDLE} {DECK_VERB} "{reader}" "{script_name}" '
+        f'if [ -f {_program(MONITOR_BUNDLE)} ]; then',
+        f'    {_bundle_python()} {_program(MONITOR_BUNDLE)} {DECK_VERB} "{reader}" "{script_name}" '
         f'2>>"$_runwrap_log" | sed "s/^/#   /" \\',
         f'        || _log WARN "what the engine will read: {script_name} did '
         f'not read -- the record holds none of its lines"',
         "else",
         f'    _log WARN "what the engine will read: {MONITOR_BUNDLE} is not '
-        f'beside the deck -- the record holds none of its lines"',
+        f'in {_PROGRAMS_WHERE} -- the record holds none of its lines"',
         "fi",
         f'echo "{end_marker(BLOCK_PARAMETERS)}"',
         "",
@@ -1754,6 +1762,30 @@ def _bundle_python() -> str:
     `configuration.md` § 2.3)."""
     from .monitor import BUNDLE_PYTHON_FLAGS
     return " ".join(['"$_mb_py"', *BUNDLE_PYTHON_FLAGS])
+
+
+#: WHERE THE JOB'S PROGRAMS ARE, as a script names the folder once
+#: (`execution/runs-of-points.md` § 1.2, *What a planned point's folder
+#: holds*): its own folder, ``.``; a planned point's, its container, ``..``
+#: -- the run's one copy, which every planned point in it uses.  Every
+#: start of a program, and every check that one is there and loads, goes
+#: through it (:func:`_program`).
+PROGRAMS_VAR = "_mb_programs"
+#: ...and the folder in words, where a program is not there: the folder
+#: the script looked in, whole.
+_PROGRAMS_WHERE = f'$(cd "${PROGRAMS_VAR}" 2>/dev/null && pwd)'
+
+
+def _programs_line(point: "Optional[PointOfRun]") -> str:
+    """The one line naming where a script's programs are -- ``..`` for a
+    planned point (:attr:`PointOfRun.planned`), ``.`` for every other."""
+    where = ".." if point is not None and point.planned else "."
+    return f'{PROGRAMS_VAR}="{where}"\n'
+
+
+def _program(name: str) -> str:
+    """A program's path as a script names it, through :data:`PROGRAMS_VAR`."""
+    return f'"${PROGRAMS_VAR}/{name}"'
 
 
 #: THE JOB'S PYTHON -- the activated env's own, never the first ``python3``
@@ -2917,6 +2949,7 @@ def render_run_wrapper(script_path: Path, *,
         + _scheduler_context_block()
         + "\n"
         + env_bootstrap(machine_record, target_env)
+        + _programs_line(point)
     )
 
     # THE LAUNCH -- the same block for every engine.  The command is run,
@@ -3331,8 +3364,9 @@ from .monitor import TRAVELS_AS as _MONITOR_MODULE  # noqa: E402 -- its name bes
 #: output that stops -- the last two's reason printed once, by the one ask
 #: (`_mb_ending_able`).
 _ENDING_UNREADABLE = (f"the ending cannot be read here ({MONITOR_BUNDLE} "
-                      f"is not beside the job, does not load on its python, "
-                      f"or could not read the output): no failure hint")
+                      f"is not in the job's programs' folder, does not load "
+                      f"on its python, or could not read the output): no "
+                      f"failure hint")
 
 #: The bundle's entry: the monitor, whose exit status is the process's --
 #: `_run_ending`'s questions answer by it.  A bundle this python cannot
@@ -3760,24 +3794,31 @@ def render_step_alone(names, *, report: str, script_name: str, engine: str,
                       resources: "Resources", env: Optional[str],
                       machine_record, bundle: str,
                       after: Optional[str] = None,
-                      finish: Optional[str] = None) -> str:
+                      finish: Optional[str] = None,
+                      pick: Optional[str] = None) -> str:
     """ONE OF THE KIND'S STEPS ALONE, no engine (`execution/runs-of-points.md`
-    § 3, op. 17 and op. 11 alone): the script a run of points' walk runs in a
-    point's folder -- the job's environment entered as its run script enters
+    § 3, op. 17 and op. 11 alone; § 1.2, *The kind's pick*): the script a run
+    of points' walk runs in a point's folder, or a picking kind's in the
+    run's container -- the job's environment entered as its run script enters
     it (:func:`env_bootstrap`, :func:`job_environment`), the job's python
     checked and the run's notification policy exported as its run script
     exports it (:func:`notify_policy_exports`), then the monitor's ``point
     <report>``:
 
     * ``finish`` -- THE RUN'S END ALONE, in the run's last point's folder
-      (op. 17): the run's index closed, the kind's finish step (``bundle``
-      ``finish``) run and stamped, the run's `finish` sent;
+      (op. 17) -- a picking kind's in its container, after the loop or alone
+      (§ 1.2, rules 6, 10), once: the run's index closed, the kind's finish
+      step (``bundle`` ``finish``) run and stamped, the run's `finish` sent;
     * ``planned`` -- A PLANNER'S STEP AFTER THE ENGINE ALONE, in the
       planner's folder, where the walk plans its points again (§ 1.2): the
       kind's step after it (``bundle`` ``after``) run on the point as
       computed, told its output, which plans this stage's points; where it
       failed or planned no point left to run, the run's end, its finish step
-      (``finish``) run as a point's end with none left runs it.
+      (``finish``) run as a point's end with none left runs it;
+    * ``pick`` -- THE KIND'S PICK, in the run's container, before each of
+      its points (§ 1.2, *The kind's pick*): the kind's pick step
+      (``bundle`` ``pick``), which writes the container's next-point; its
+      failure recorded and the script's exit non-zero, which ends the loop.
 
     Its header is the script's row of the catalogue (`runfiles.row_of`),
     the one description the Results tab and the manifest give.
@@ -3785,10 +3826,12 @@ def render_step_alone(names, *, report: str, script_name: str, engine: str,
     the step's code."""
     from .engine_table import EngineTableError, engine as _engine
     from .jobset.model import GpuRequestError, gpu_request
-    from .monitor import POINT_FINISH, POINT_PLANNED, POINT_VERB
-    from .runfiles import ROLE_FINISH_SCRIPT, ROLE_PLAN_SCRIPT, row_of
-    if report not in (POINT_FINISH, POINT_PLANNED) or not (
-            finish if report == POINT_FINISH else after):
+    from .monitor import POINT_FINISH, POINT_PICK, POINT_PLANNED, POINT_VERB
+    from .runfiles import (ROLE_FINISH_SCRIPT, ROLE_PICK_SCRIPT,
+                           ROLE_PLAN_SCRIPT, row_of)
+    step = {POINT_FINISH: finish, POINT_PLANNED: after,
+            POINT_PICK: pick}.get(report)
+    if not step:
         raise WrapperError(f"`{script_name}`: no step runs alone as "
                            f"{report!r} with the steps given")
     try:
@@ -3799,14 +3842,17 @@ def render_step_alone(names, *, report: str, script_name: str, engine: str,
     _category, target_env, recipe, _caps = job_environment(engine, eng,
                                                            gpus, env)
     env_name = _env_name(target_env)
-    role, rule = ((ROLE_FINISH_SCRIPT, "3, op. 17")
-                  if report == POINT_FINISH else (ROLE_PLAN_SCRIPT, "1.2"))
+    role, rule = {POINT_FINISH: (ROLE_FINISH_SCRIPT, "3, op. 17"),
+                  POINT_PLANNED: (ROLE_PLAN_SCRIPT, "1.2"),
+                  POINT_PICK: (ROLE_PICK_SCRIPT, "1.2")}[report]
     head = _wrapped(f"{names.name(role)} -- {row_of(role).what} "
                     f"(execution/runs-of-points.md {rule}). The notification "
                     f"settings are exported below, as the run script exports "
                     f"them.", "# ", width=78)
     if report == POINT_FINISH:
         args, refused = f'--finish "{finish}"', "The finish was not run."
+    elif report == POINT_PICK:
+        args, refused = f'--pick "{pick}"', "No point was picked."
     else:
         args = (f'--after "{after}" '
                 f'--output "{names.name(_stdout_role_of(engine))}"'
@@ -3825,9 +3871,10 @@ def render_step_alone(names, *, report: str, script_name: str, engine: str,
         "fi\n"
         + notify_policy_exports(resources.notify_channels,
                                 resources.notify_report)
-        + f'exec {_bundle_python()} {MONITOR_BUNDLE} {POINT_VERB} {report} '
-        f'--label "{names.label}" --stage "{names.stage}" '
-        f'--deck "{script_name}" --bundle "{bundle}" {args}\n')
+        + _programs_line(None)
+        + f'exec {_bundle_python()} {_program(MONITOR_BUNDLE)} {POINT_VERB} '
+        f'{report} --label "{names.label}" --stage "{names.stage}" '
+        f'--deck "{script_name}" --bundle {_program(bundle)} {args}\n')
 
 
 def render_wrappers(script_path: Path, *,
@@ -3921,6 +3968,20 @@ def render_wrappers(script_path: Path, *,
         _validate_rendered_wrapper(fin, script_path)
         files.append((names.name(ROLE_FINISH_SCRIPT), fin))
         executable.append(names.name(ROLE_FINISH_SCRIPT))
+    # A POINT WHOSE KIND PICKS: beside its run script, the pick, as its
+    # finish is -- run in the run's container before each of its points
+    # (`runs-of-points.md` § 1.2, *The kind's pick*).
+    if point is not None and point.step("pick"):
+        from .monitor import POINT_PICK
+        from .runfiles import ROLE_PICK_SCRIPT
+        pick_text = render_step_alone(
+            names, report=POINT_PICK, script_name=script_path.name,
+            engine=engine, resources=r, env=env,
+            machine_record=machine_record, bundle=finish,
+            pick=point.step("pick"))
+        _validate_rendered_wrapper(pick_text, script_path)
+        files.append((names.name(ROLE_PICK_SCRIPT), pick_text))
+        executable.append(names.name(ROLE_PICK_SCRIPT))
     # A POINT WHOSE KIND HAS A STEP AFTER THE ENGINE: beside its run script,
     # that step alone, as its finish is -- run where the walk plans its
     # points again (`runs-of-points.md` § 1.2).

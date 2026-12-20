@@ -97,7 +97,7 @@ a run with no block still records its `start` and `finish` beside it.
 | `milestone` | a round ended, and the run goes on | the report step `point ended`, through the `notify` verb | the point that ends its round, while points are left to run | always, on a run of points |
 | `part_failed` | a point short of done, and the run goes on | `point ended`, through `notify` | a point short of done while its round goes on, once per reason | always, on a run of points |
 | `finish` | it ended | the run's monitor | as it stops: SIGTERM from the run script's exit trap (also what a scheduler's time limit or cancel sends), or the watched PID gone | always |
-| | — a run of points | `point ended` of the point that leaves none to run — or, every point taken over, `point finish`, the run's finish script ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17); or `point planned`, where the walk plans a planner's points again and that planning failed or left none to run (§ 1.2 there) | once its index is closed and its kind's finish step has run | always |
+| | — a run of points | `point ended` of the point that leaves none to run — or `point finish`, the run's finish script: every point taken over ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17), a picking container's loop ended with the run's end not yet run, or a launch again with nothing left to pick (§ 1.2 there, rules 6 and 10); or `point planned`, where the walk plans a planner's points again and that planning failed or left none to run (§ 1.2 there) | once its index is closed and its kind's finish step has run | always |
 
 When a run of points' events are said, and each one's words, are
 [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.6 and § 2.9 here; *short of done* is
@@ -390,9 +390,8 @@ says `pending` or `queued`: a monitor exists only while its run runs.
   ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10). They send the run's `start` once,
   a `milestone` or a `part_failed` as the run's send rule says
   ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.6), and, once no point is left to run, the run's
-  `finish` — or `point finish`, the run's finish script, sends it when a launch again took every point over
-  ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 17), and `point planned`, the plan script,
-  where that planning failed or planned none to run (§ 1.2 there). Each goes through the bundle's `notify` verb (`mb_monitor.pyz notify <event> --label <label> --stage
+  `finish` — or, in the cases § 2's table names, `point finish`, the run's finish script, and `point planned`, the
+  plan script. Each goes through the bundle's `notify` verb (`mb_monitor.pyz notify <event> --label <label> --stage
   <stage> --dir <run>`), which reads the policy from the environment the run script, or the run's finish
   or plan script, exports (`MB_NOTIFY_CHANNELS`, `MB_NOTIFY_REPORT`; `runwrap.notify_policy_exports`), skips a `start` already sent and a `part_failed` of a reason
   already reported, and writes the run's `notified.json` and its lines into the `<stem>.monitor.log` at the run's
@@ -542,7 +541,7 @@ it. Nothing else reaches stderr in a healthy run.
 |---|---|---|
 | `mb_monitor.pyz ending OUTPUT [--stderr FILE] [QUESTION]` | the run script, asking how a failed run ended — `_run_ending`'s door: the ending in words, `out-of-time` (exit 0 yes, 1 no) or `advice` (words, exit 1 for none) | answers 2, *cannot read*, for a bundle that does not load; the run script asks it once, before its first question, so that error prints once ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 | `mb_monitor.pyz deck READER DECK` | the run script's record of what the engine will read — the deck's lines as the engine parses them, by `READER`, the keyword reader the engine's record names (`keyword_reader`) | 1, saying why, for a deck that does not read ([`running-a-job.md`](?doc=execution/running-a-job.md) § 1 step 16) |
-| `point started\|ended\|finish\|planned --label --stage --deck [--exit --output] [--bundle --before --after --finish]` | a point's report steps; `finish`, the run's finish script alone; `planned`, the plan script — a planner's step after the engine alone, where the walk plans its points again | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10; `finish`, op. 17; `planned`, § 1.2 |
+| `point started\|ended\|finish\|planned\|pick --label --stage --deck [--exit --output] [--bundle --before --after --finish --pick]` | a point's report steps; `finish`, the run's finish script — the run's end alone, once; `planned`, the plan script — a planner's step after the engine alone, where the walk plans its points again; `pick`, the pick script — the kind's pick before each point of a picking container | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and 10; `finish`, op. 17 and § 1.2, rules 6 and 10; `planned` and `pick`, § 1.2 |
 | `notify <event> --label --stage --dir <run> [--state --detail --reason]` | one event for a run of points | § 2.4 |
 
 `molbuilder monitor` runs the same monitor from the package, for a job you point it at.
@@ -984,7 +983,7 @@ monitor, the listener and the Task-setup card all read; each is read by § 2.3's
 | `elapsed_s` | s — a length of time, said in words on a card (`6h`, [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4) | the run's clock: wall time since its monitor started — a member's, since its run's first point this run computed started (§ 2.8) | every run |
 | `call_elapsed_s` | s, a length of time | a member's own point's clock, since its monitor started — its card's label in the kind's word, *this call* or *this point* (`report_cards`, the report's `call_unit`) | every run of points — today `vibration` and `transport` on SIESTA |
 | `units_done` | — | the run's units of work finished: an engine's steps, or the phase underway's points a run of points computed — those its pace is the mean of (§ 2.8) | every run |
-| `units_left` | — | the phase underway's points still to run, where the run's index states how many there are ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.3) | every run of points |
+| `units_left` | — | the phase underway's points still to run, where the run's index states how many there are ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.3) — where its kind picks, those with a turn ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*) | every run of points |
 | `unit_s` | s, a length of time | the mean a finished unit took | every run |
 | `left_at_pace_s` | s, a length of time | the time the points left need at that mean | every run of points |
 | `n_iters` | — | SCF iterations so far in the current phase: SIESTA's timing rows, a PySCF run's SCF history across its finished steps — part `scf` (§ 2.8) | every run |

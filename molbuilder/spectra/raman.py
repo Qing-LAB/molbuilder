@@ -5,16 +5,18 @@ file holds, `model/datafiles.md` § 9.4).
 
 MODULE  spectra.raman (L2; numpy, the optical calls' data file, the variable
         record, the activity rule, the one reading of a number
-        (`units`), a point's words (`runpoints`) and an optical call's
-        side (`siesta.vibration_phases`), and from `vibration` the Raman
-        step in words, the picked modes its rule could not take, a mode's
+        (`units`), a point's words (`runpoints`), an optical call's
+        side (`siesta.vibration_phases`), the modes a citation computed
+        (`results.modes_computed`), the weights file's name (`runfiles`),
+        and from `vibration` the Raman
+        step in words, the modes computed its rule could not take, a mode's
         largest move and the degenerate sets with their totals)
 ROLE    :func:`raman_view` -- the one derivation: each frame's eps2, the spin
         channels summed, broadened to the width asked (:func:`spreader`),
         its real part by Kramers-Kronig at the laser and static
         (:func:`eps1_minus_one`), the polarizability -- complex at the laser,
         its imaginary part the spectrum itself there (:func:`eps2_at`) --
-        and per picked mode dalpha/dQ and R(e) = |dalpha/dQ|^2, ranked, each
+        and per mode computed dalpha/dQ and R(e) = |dalpha/dQ|^2, ranked, each
         mode's verdict by the one relative rule (`activity.channel_cut`) at
         the share asked and the cut it took, the step each mode was pushed
         by and how far it moved its most-moving atom -- of the run's whole
@@ -64,14 +66,15 @@ from ..constants import HC_EV_NM
 from ..units import (UNIT_ON_A_PAGE, energy_words, finite_number,
                      given_words)
 from ..persist import RESULT_WRITTEN_BY, Family, FileRefused, KeyChange
-from ..runpoints import FAILED, NOT_DONE, NOT_ENDED, NOT_RUN
+from ..runpoints import FAILED, LEFT_OUT, NOT_DONE, NOT_ENDED, NOT_RUN
 from ..siesta.vibration_phases import SIDE_WORDS
 from .activity import (DEFAULT_ACTIVITY_SHARE,
                        CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU, FOUND_WORDS,
                        channel_cut, read_share, share_words, words_beside)
 from .results import (OPTICAL_FINISHED, OPTICAL_PENDING, PHASE_COMPLETE,
                       PHASE_NOT_REQUESTED, ROUTE_FINITE_DIFFERENCE,
-                      ROUTE_NONE, ROUTE_OPTICAL)
+                      ROUTE_NONE, ROUTE_OPTICAL, modes_computed)
+from ..runfiles import RAMAN_ORDER_FILE
 from ..vibration import (DegenerateSet, degenerate_set_totals,
                          modes_the_step_could_not_take, outermost_move_ang,
                          raman_step_words)
@@ -119,7 +122,7 @@ UNIT_WORDS = UNIT_ON_A_PAGE["angstrom^4/amu"]
 _KERNEL_REACH = 20.0
 
 #: What the view is, in words -- the data file's title.
-WHAT = ("the Raman strengths of a SIESTA vibration's picked modes at a "
+WHAT = ("the Raman strengths of a SIESTA vibration's modes computed at a "
         "laser, derived from its optical calls' eps2 (independent states, "
         "no local field): each frame's spectrum, its spin channels summed, "
         "broadened to the width asked -- SIESTA's Optical.Broaden "
@@ -291,7 +294,7 @@ def polarizability_a3(volume_a3: float, eps1m1: float) -> float:
 
 @dataclass(frozen=True)
 class RamanMode:
-    """One picked mode's Raman, at the laser and static -- ``None`` where
+    """One mode's Raman, at the laser and static -- ``None`` where
     a side is not done, ``why`` saying which.  Keyed as the result keys its
     modes, and the infrared view its own: ``index_1based``."""
     index_1based: int
@@ -479,7 +482,8 @@ def _state_said(frame: Optional[Mapping[str, Any]]) -> str:
     """AN OPTICAL CALL'S STATE AS A READER SAYS IT: *not ended* where it has
     no result (`execution/runs-of-points.md` § 1.3) -- `pending` is the data
     file's word for it (`results.OPTICAL_PENDING`), kept there -- else the
-    frame's own, ``not done`` or ``failed``.  A view's row and its cuts
+    frame's own ended word: ``not done``, ``failed``, ``not run`` or ``left
+    out`` (`results.OPTICAL_STATES`).  A view's row and its cuts
     lower say a call's state by it."""
     said = (frame or {}).get("state")
     return NOT_ENDED if said in (None, OPTICAL_PENDING) else said
@@ -540,7 +544,9 @@ def has_optical_route(result) -> bool:
 def none_computed(result) -> bool:
     """WHETHER THE RUN ASKED FOR ITS RAMAN AND COMPUTED NONE -- its phase
     ended with no route (`engines/vibration.md` § 5.11, part 8): a SIESTA
-    *Raman for* range that kept no mode, so no optical call ran.  A PySCF
+    run with no mode on, its every optical call left out (§ 5.12, part 0),
+    or one planned before every mode was whose *Raman for* range kept no
+    mode -- either way no optical call ran.  A PySCF
     sweep still running states no route either, its phase not ended."""
     return (result.phase_raman == PHASE_COMPLETE
             and result.raman_route == ROUTE_NONE)
@@ -551,8 +557,10 @@ def _way_on_without_a_spectrum(result) -> str:
     its own facts (`engines/vibration.md` § 5.11, part 10): a run whose
     Compute Raman was off, that setting; a PySCF result its Raman
     activities, stored with its modes at no laser; a result whose optical
-    calls are not cited, the run again; a SIESTA run whose *Raman for* kept
-    no mode, that choice; a run whose Raman is still to come, that."""
+    calls are not cited, the run again; a SIESTA run with no mode on, its
+    every call left out, a weight to raise (`engines/vibration.md` § 5.12,
+    part 0); a run whose *Raman for* kept no mode, planned before every
+    mode was, that choice; a run whose Raman is still to come, that."""
     if result.phase_raman == PHASE_NOT_REQUESTED:
         from ..template import setting_label
         return (f"{setting_label('compute_raman')} was off, so the run "
@@ -563,6 +571,10 @@ def _way_on_without_a_spectrum(result) -> str:
                 "engines/vibration-postprocessing.md § 2)")
     if result.raman_route == ROUTE_OPTICAL:
         return "its optical calls are not cited -- run the vibration again"
+    if none_computed(result) and result.optical is not None:
+        return (f"no mode was on, so no optical calculation ran -- raise a "
+                f"weight in the stage's {RAMAN_ORDER_FILE} and launch it "
+                f"again")
     if none_computed(result):
         from ..template import setting_label
         modes = setting_label("raman_modes")
@@ -676,7 +688,10 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
                       for s, a in ((1, plus), (-1, minus)) if a is None}
             said = set(states.values())
             rows.append((m, None, None,
-                         next((w for w in (FAILED, NOT_RUN, NOT_DONE)
+                         # A SIDE LEFT OUT FIRST: the mode is left out
+                         # (`results.modes_computed`), whatever its other.
+                         next((w for w in (LEFT_OUT, FAILED, NOT_RUN,
+                                           NOT_DONE)
                                if w in said), NOT_ENDED),
                          "; ".join(f"the {name} side {state}"
                                    for name, state in states.items())))
@@ -747,7 +762,7 @@ class CutEstimate:
     #: the energies the spectra were cut at, eV (:data:`CUT_SHARES` of the
     #: run's cutoff)
     cuts_ev: Tuple[float, ...]
-    #: each picked mode's largest move at the laser over the cuts, relative
+    #: each computed mode's largest move at the laser over the cuts, relative
     #: to its strength uncut and signed, by its 1-based index; ``None`` for a
     #: mode the move says nothing of -- a side not done, or a leftover
     #: (§ 3.2b there), whose move means nothing.  Empty where :attr:`why`
@@ -846,14 +861,16 @@ def step_words_of(result) -> str:
     """THE RAMAN STEP A RESULT'S OPTICAL CALLS WERE PUSHED BY, in its one
     wording (`vibration.raman_step_words`) -- the view's, and the load's
     before any laser is typed (`web/spectra.md` § 3.3): the rule, ``delta``,
-    the fraction, and the picked modes the rule could not take
-    (`vibration.modes_the_step_could_not_take`)."""
+    the fraction, and the modes computed the rule could not take
+    (`vibration.modes_the_step_could_not_take`; never a mode left out,
+    `results.modes_computed`)."""
     optical = result.optical
     step = optical["step"]
     return raman_step_words(
         step["rule"], delta_ang=float(optical["displacement_ang"]),
         zero_point_fraction=step["zero_point_fraction"],
-        imaginary_modes=modes_the_step_could_not_take(optical, result.modes))
+        imaginary_modes=modes_the_step_could_not_take(
+            optical, result.modes, modes_computed(optical)))
 
 
 def optical_data_of(result_path, result) -> Path:
@@ -1088,7 +1105,8 @@ def _mode_vars():
         # (`results.OPTICAL_FINISHED`), a point's (`runpoints`).
         Var("state", ("mode",), "state", "", "the mode's state",
             f"{OPTICAL_FINISHED}; or, a side not done, that side's state -- "
-            f"{FAILED}, {NOT_RUN}, {NOT_DONE} or {NOT_ENDED} -- its numbers "
+            f"{FAILED}, {NOT_RUN}, {NOT_DONE}, {LEFT_OUT} or {NOT_ENDED} -- "
+            f"its numbers "
             f"then the fill", dtype=str),
         Var("why", ("mode",), "state", "", "why a value is missing",
             "the side not done and its state; empty when finished",
@@ -1168,7 +1186,7 @@ def raman_data_bytes(view: RamanView, *, label: str) -> Tuple[str, bytes]:
             values["mode"][k] = m.index_1based
             copy_stated(vars(m), stated, (k,), values)
         write_group(g, sizes, vars_, values,
-                    title="each picked mode's change of the polarizability "
+                    title="each mode's change of the polarizability "
                           "and its Raman strength, at the laser and static")
         data = as_bytes(ds)
     return name, data

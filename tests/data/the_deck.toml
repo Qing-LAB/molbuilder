@@ -206,7 +206,7 @@ deck = ['"frozen_atoms":[0,5]', '"left_lead":[0,1]', '"molecule":[2,3]', '"right
 [[case]]
 name = "a SIESTA run script records its effective parameters in the fence either engine's reader reads, the deck read by the bundle's one deck reader"
 run_sh = ["# === molbuilder effective-parameters BEGIN ===", "# === molbuilder effective-parameters END ===",
-          'mb_monitor.pyz deck "']
+          'mb_monitor.pyz" deck "']
 
 # BlockSize has two states: a number set or benchmarked, written verbatim,
 # or unset -- no line, and SIESTA uses its own automatic (`siesta.md` § 1.1,
@@ -286,7 +286,7 @@ deck_lacks = ["functional = 'PBE'", "cfg.grid_level = 5"]
 name = "...a PySCF deck in the same fence, its run script echoing none"
 engine = "pyscf"
 deck = ["# === molbuilder effective-parameters BEGIN ===", "# === molbuilder effective-parameters END ==="]
-run_sh_lacks = ["mb_monitor.pyz deck"]
+run_sh_lacks = ['mb_monitor.pyz" deck']
 
 # A deck is one rung (`stages.md` § 1.1a), so it relaxes through one call,
 # `relax`, which returns geomeTRIC's converged flag, carrying the rung's six

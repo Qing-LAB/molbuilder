@@ -71,38 +71,60 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 
 ## Before the finish line's proof — wrong or misleading today on molbuilder's own road (2)
 
-Each read again in the code on 2026-12-17; the source row in brackets. The first two in this order
+Each read again in the code on 2026-12-17; the source row in brackets. In this order
 *(the person, 2026-12-18)*.
 
-- **2.115.0 — refining picked modes, marked on the Results tab** *(the person, 2026-12-18: "if "refine_raman" is on, it
-  should always be after a finished Raman calculation … there should already be a list of modes that is known. why not
-  think about if we can provide a way for user to select/mark those data?"; "can we use the result tab for the marking?
-  that looks like a natural place to do it, we just need UI to provide guidance for user to know how to come back and forth
-  between result and task setup for refined calculation")* — today a *Refine Raman* stage's *Raman for* is *All modes* or
-  *a frequency range*, a choice made for before any calculation; a refinement comes after a finished one, its modes known.
-  **The modes are the calculation's**: the first stage alone computes the force constants, every refinement takes them over
-  (§ 5.12), so mode 3 is one mode in every stage's table; what a refinement builds on is its *Continue from*, a run of the
-  first stage. **The design**: (1) a third *Raman for* choice, *These modes* — a mode list, offered on a *Refine Raman* stage
-  only, a deck setting as the range is, so prep, the run, the order weights and the table across stages take it unchanged;
-  (2) **the Results tab marks**: its one table of the calculation — each mode at the finest stage that computed it, the
-  others beside it (§ 5.12 item 5) — gains a tick per mode and *"To recompute some modes at a finer cutoff: tick them, then
-  Refine on Task setup"*; **Refine on Task setup →** opens Task setup with a new stage proposed, unsaved — *Refine Raman*
-  on, *Raman for* the ticked modes, *Continue from* the run whose force constants those modes are, the cutoff a step above
-  the finest the ticked modes have (past 20 eV, the person's value) — said *proposed from the Results tab*, saved and
-  prepared there (the Results tab writes no calculation file; Task setup saves, as the Spectrum tab's hand-over does);
-  (3) **back**: a refine row reads its modes in words — *all modes of `freq` (run-0)*, *modes 3, 4 of `freq` (run-0)*,
-  *modes from 1200 to 1400 cm⁻¹ of `freq` (run-0)* — with *change them on the Results tab*; (4) **again**: a further
-  refinement is the same act — tick in the same table, modes already refined or never, one stage per step — its force
-  constants still the first stage's *(the person: "what if the user continue to add another refine stage that could either
-  go from the original coarse calculation, or a selected mode from the earlier refined stage")*. *Owner:*
-  engines/vibration.md § 5.12; web/results.md; web/task-setup.md; web/spectra.md
+- **2.115 — refining selected modes, live: the contract first** *(the person, 2026-12-19: "design at framework and
+  api leve goes first and document contract must be clear and confirmed/reviewed before full implementation. this is
+  the single source of truth")* — the design is `engines/vibration.md` § 5.12, part 0, and `execution/runs-of-points.md`
+  § 1.2, *The kind's pick* and *What a planned point's folder holds*; each build below follows it and restates none of
+  it. The person's yes on it, on three reviews' fixes and the fix readers', and on a call's folder holding only what is
+  its own (2026-12-19: "consolidate, and check again … update contract, and the implement when all contracts are in
+  order"); **its last reading, then the code.** Today's gaps, each release's (part 0.2 lists each release's texts):
+  - **2.115.0 — the run, the command line and a script.** *The framework*: the pick script and its step (none today;
+    the walk is shell alone, `submit._walk_script`, the kind table's moments `before`, `after`, `finish`); launch's
+    first pick on this machine (`submit._points_walk`, `firsts`) and the fallback to name order (`submit.WalkLoop`) go;
+    each point's `turn` on the rows, for the stage's newest run (composed in `continuation.points_state`), and the declaration's `queue` part (today `monitor`
+    counts the points still to run, and no part names a queue); *left out* (today a point the walk never ran is *not
+    run*, and the run *failed*, `runpoints.run_state`), read on the job by `runpoints.rows_of` (today a `left_out`
+    entry reads still to run, and `close` stamps it *not run*) and on this machine from the index (today
+    `continuation.point_rows` and `runs._as_a_point` read every point from its folder alone), a state word everywhere
+    one is checked (today `RunStatus` refuses it, `parse/dirs/job.py` `RUN_STATES`; `_run_ending.ENDED_WORDS` makes it
+    *pending*; the pages' `_badgeKind` shows it *running*); the index's top-level `pick_ended` (today `_INDEX_BODY`
+    reads it as an unknown key); the run's end at the loop step's end (today only a point's end, `runpoints.said`);
+    the dry pick before op. 17 (`_all_done`) and in the next step (today `runstatus._steps` gives a finished group no
+    step); a planned point's folder without the programs (today each call gets copies: the planner's through
+    `runfiles.beside_the_deck`, which appends the job's finish; a launch opening one again through
+    `materialize.bring_files` from prep's `Job.beside_deck`, `submit.py`; op. 17's end alone copying every bundle into
+    the last call's folder, `submit.py`; and the run script names `mb_monitor.pyz` in its own folder, `runwrap`). *The kind*: the weights' grammar
+    (`selection.read_order` takes a mode 0 and a negative weight today); every mode planned by the `fc` step (today
+    *Raman for*'s, `_plan_optical`); the pick over the planned calls; *left out* among the frame states (today
+    `results.OPTICAL_STATES` holds five, and `checked_optical` refuses any other); a run whose calls all ended left
+    out recorded as none computed; the words of the modes computed (today `modes_the_step_could_not_take`,
+    `raman.step_words_of` and `methods.RAMAN_ROUTE_WORDS` read the modes planned as picked); the queue composer and the
+    count from the rows' states and places; `postprocess.raman_queue`, `jobset status <stage>`, the next step; prep's
+    count; the words of a run that ended with nothing on; the Run panel's line, as served. *Owner:*
+    engines/vibration.md § 5.12; execution/runs-of-points.md
+  - **2.115.1 — the pages.** Each stage's weights in the modes table, served by the load with no laser (today the merged
+    table exists only once a laser is typed, `web/blueprints/spectra.py`, and `RamanStages.to_wire` carries no
+    weight); the door that writes them (none today; `raman-order`'s row says molbuilder only reads it); typed weights
+    kept through the follow's redraws (today `watchTick` draws the table again every 2 s); sort (today a blank sorts
+    last), CSV and filter. And § 3.3's ‡ note: the chapter says both "the ‡ note says each stage was pushed by its
+    own step and smoothed by its own width" and "where they are shared, every place on the page names the one value";
+    the code (`core.js` `_ramanStagesNote` and the ‡ note) follows the first — one sentence to settle. *Owner:*
+    engines/vibration.md § 5.12, part 0; web/results.md; web/spectra.md
+  - **2.115.2 — the table as a file** (part 0.1, item 7). Today the vibration's summary is the displacement sweep's
+    alone (`spectra/vibration_sum.SUM`, one `TaskSum` per pair), refusing a first stage with refinements in the
+    sweep's words (`displacement_sweep.why_no_sweep`), with no `--laser-nm` (`_cli.summarize_cmd`), and an option
+    refused per pair, not per calculation (`_cli.py`); its `runfiles` row (kind *record*) and reader
+    (`parse/sidecars/`). *Owner:* engines/raman.md § 3d; engines/vibration.md § 5.12; execution/project-layout.md § 5
 - **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
 
 ---
 
 ## The person's word — a choice only the person can make (17)
 
-- **Raman across stages, outside the page** (2026-12-18) — The merged table of a calculation with *Refine Raman* stages leaves only through a chart's Export, the table's CSV and a script's `postprocess.raman_stages(...).to_wire()`; the Export bar writes one stage's run. Choice: whether the Export bar writes the merged table as a file of its own. And no shipped example reads a calculation with a refinement stage (the vibration-frames notebook calls `raman_stages` on the one-stage CO₂). *Owner:* `engines/raman.md` § 3d; `engines/vibration.md` § 5.12; `web/spectra.md` § 3.3
+- **A shipped example with a refinement stage** (2026-12-18) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Choice: whether to carry one, which costs a refinement run to make. *Owner:* `engines/raman.md` § 3d; `engines/vibration-frames.md` § 6.1
 - **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1) — One jobset run of the carried CO₂ at 10 Ry, its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. Choice: whether to spend the run. *Owner:* `science/vibrational-optical-response.md` § 3.1a
 - **tests that lift a page's functions out of its source** (V1) — The choice, test by test: rewrite it to drive the page as a person does, or keep it as a named low-level check. 38 lifts remain in 7 test files plus `support/spectra_page.py` (used by 8 tests). `test_task_setup_save_bar_js.py` and `support/molview_page.py` no longer lift. *Owner:* `process/testing.md`
 - **tests importing `modify`'s own names** (V1) — `_build_ase_slab` and `_get_fcc_lattice` are still imported by 5 test files. The same choice as *tests that lift a page's functions* above: keep each as a named low-level check, or rewrite it through `modify`'s public functions. *Owner:* `process/testing.md`

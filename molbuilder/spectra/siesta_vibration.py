@@ -8,8 +8,9 @@ ROLE    the SIESTA route's FINISH (`engines/vibration.md` § 5.5): read a
         ``<label>.spectra.json`` beside the run
 USED-BY each call's report steps (`mb_monitor.pyz point`), which run the
         kind's own steps in their place -- ``plan <deck>`` before SIESTA,
-        ``record <deck> <output> --exit <rc>`` after it, ``finish-run
-        <deck>`` once no call is left (`execution/runs-of-points.md` § 1.2;
+        ``record <deck> <output> --exit <rc>`` after it, ``pick <deck>``
+        before each optical call, ``finish-run <deck>`` once no call is left
+        (`execution/runs-of-points.md` § 1.2;
         `engines/vibration.md` § 5.11, part 3; `runfiles.VIBRATION_BUNDLE`);
         the bundle's ``finish`` verb is the door, by hand, for anything holding
         a finished force-constant call (§ 5.5)
@@ -101,7 +102,7 @@ try:                                        # inside molbuilder
     from .results import (PHASE_COMPLETE, PHASE_NOT_REQUESTED,
                           PHASE_RUNNING, ROUTE_CHARGES, ROUTE_NONE,
                           ROUTE_OPTICAL, OPTICAL_FINISHED, OPTICAL_PENDING,
-                          SpectraResults)
+                          SpectraResults, modes_computed, none_on)
     from .vibrational_analysis import vibrational_analysis
     from .. import calcdirs
     from ..jobset.planned import Plan, bring
@@ -113,21 +114,21 @@ try:                                        # inside molbuilder
                             RunNames, beside_the_deck, files_in,
                             pseudo_package,
                             fixed_name, parse)
-    from ..paths import frame_token, run_folder_of
+    from ..paths import run_folder_of
     from ..runrecord import (RunRef, read_continued_from, run_output,
                              stamp, write_continued_from)
     from .. import runpoints as _rp
     from ..siesta.deck_lines import coordinates_text
     from ..siesta.vibration_phases import (FC, OPTICAL, RELAX,
                                            Call, calls_of,
-                                           force_constants_call, next_point,
-                                           phase, point_entry,
-                                           write_next_point)
+                                           force_constants_call,
+                                           optical_calls, phase,
+                                           point_entry, queue_of,
+                                           raman_for, stage_weights)
     from ..vibration import (RAMAN_STEP_FORCE_CONSTANT, displaced,
                              mode_over_atoms,
                              modes_the_step_could_not_take, raman_step_q,
                              raman_step_words)
-    from .selection import select_modes
 except ImportError:                         # beside a job, in mb_vibration.pyz
     from siesta_eig_reader import read_eig  # type: ignore[no-redef]
     from errors import FileUnreadable  # type: ignore[no-redef]
@@ -166,7 +167,8 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from results import (PHASE_COMPLETE,  # type: ignore[no-redef]
                          PHASE_NOT_REQUESTED, PHASE_RUNNING, ROUTE_CHARGES,
                          ROUTE_NONE, ROUTE_OPTICAL, OPTICAL_FINISHED,
-                         OPTICAL_PENDING, SpectraResults)
+                         OPTICAL_PENDING, SpectraResults, modes_computed,
+                         none_on)
     from vibrational_analysis import vibrational_analysis
     import calcdirs
     from planned import Plan, bring
@@ -177,7 +179,7 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                           SIESTA_EIG, VIBRATION_BUNDLE, RunNames,
                           beside_the_deck,
                           files_in, fixed_name, parse, pseudo_package)
-    from paths import frame_token, run_folder_of  # type: ignore[no-redef]
+    from paths import run_folder_of  # type: ignore[no-redef]
     from runrecord import (RunRef,  # type: ignore[no-redef]
                            read_continued_from, run_output, stamp,
                            write_continued_from)
@@ -185,12 +187,12 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
     from deck_lines import coordinates_text
     from vibration_phases import (FC, OPTICAL,  # type: ignore[no-redef]
                                   RELAX, Call, calls_of,
-                                  force_constants_call, next_point,
-                                  phase, point_entry, write_next_point)
+                                  force_constants_call, optical_calls,
+                                  phase, point_entry, queue_of,
+                                  raman_for, stage_weights)
     from vibration import (  # type: ignore[no-redef]
         RAMAN_STEP_FORCE_CONSTANT, displaced, mode_over_atoms,
         modes_the_step_could_not_take, raman_step_q, raman_step_words)
-    from mode_selection import select_modes
 
 #: A FORCE'S UNIT, as a page shows it (`units.UNIT_ON_A_PAGE`) -- every
 #: force this route's words say.
@@ -605,30 +607,42 @@ def _with_raman_phase(res, run, optical, phase: str):
     where it has calls, the route, the step of the difference where one
     serves every mode (``delta`` under the force-constant displacement, none
     under the zero-point fraction) and the Methods paragraph's sentence for
-    that route, naming the picked modes the step could not take -- one
-    composition for the force constants' record step and the finish
-    (`engines/vibration.md` § 5.11, part 8).  With no call planned, the deck's `vibration` block says why:
-    Compute Raman off (`raman` null) -- *not requested* -- or Raman asked
-    over a range that kept no mode -- *complete*, nothing left to run, the
-    Methods sentence naming the range."""
+    that route, naming the modes computed the step could not take and the
+    modes left out -- one composition for the force constants' record step
+    and the finish (`engines/vibration.md` § 5.11, part 8; § 5.12, part 0).
+    EVERY CALL LEFT OUT -- no mode was on -- no optical calculation ran:
+    the route none, the phase *complete*, the citation kept.  With no call
+    planned, the deck's `vibration` block says why: Compute Raman off
+    (`raman` null) -- *not requested* -- or, a run planned before every mode
+    was, Raman asked over a range that kept no mode -- *complete*, nothing
+    left to run, the Methods sentence naming the range."""
     raman = run.record.get("raman")
-    route = ROUTE_OPTICAL if optical is not None else ROUTE_NONE
-    # ...THE STEP AS TAKEN, the picked modes its rule could not take named,
-    # as the plan step said them and the view says them.
+    nothing = optical is not None and none_on(optical)
+    route = (ROUTE_OPTICAL if optical is not None and not nothing
+             else ROUTE_NONE)
+    computed = modes_computed(optical) if optical is not None else []
+    # ...THE STEP AS TAKEN, the modes computed its rule could not take
+    # named, as the plan step said them and the view says them; the modes
+    # left out named.
     methods = with_siesta_raman_route(
         res.methods_text, route, raman,
-        imaginary_modes=(modes_the_step_could_not_take(optical, res.modes)
-                         if optical is not None else ()))
+        imaginary_modes=(modes_the_step_could_not_take(
+            optical, res.modes, computed) if route == ROUTE_OPTICAL else ()),
+        left_out=([int(r["mode"]) for r in optical["modes"]
+                   if int(r["mode"]) not in computed]
+                  if route == ROUTE_OPTICAL else ()),
+        none_on=nothing)
     return replace(
         res, optical=optical, raman_route=route,
-        phase_raman=(phase if optical is not None
+        phase_raman=(PHASE_COMPLETE if nothing
+                     else phase if optical is not None
                      else PHASE_COMPLETE if raman is not None
                      else PHASE_NOT_REQUESTED),
         # THE STEP OF THE DIFFERENCE where one serves every mode: the
         # force-constant displacement's; under a fraction of each mode's
         # zero-point amplitude each mode's is its own δQ, in `optical`.
         raman_fd_step_ang=(float(run.fc.displacement_ang)
-                           if optical is not None
+                           if route == ROUTE_OPTICAL
                            and optical["step"]["rule"]
                            == RAMAN_STEP_FORCE_CONSTANT else None),
         methods_text=methods,
@@ -891,40 +905,39 @@ def _force_constants_outcome(res: SpectraResults, planned: int) -> str:
 def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
                   index: dict) -> int:
     """THE OPTICAL CALLS PLANNED once the force constants are known
-    (§ 5.11, part 3): the modes *Raman for* picks (`select_modes`, on the
-    deck's `vibration` block's ``raman``), each picked mode's ``δQ`` by the
-    block's Raman step (`vibration.raman_step_q`: ``δ / max_k |L_k|``, ``δ``
-    the `.FC` header's displacement, or ``f Q_zp``, an imaginary mode taking
-    the first) -- and for each
-    frame a call folder below the run's `optical/`, opened through the
-    opener's travelling core (`calcdirs.record`, `planned.bring` from
-    :func:`_optical_source` -- the run's own copy of the optical phase's
-    files, which the opener put in its `optical/` container), its
-    `coordinates.fdf` (``R₀ ± δQ·L``, the one displacement rule,
-    `vibration.displaced`) and its index entry.
-    Returns how many were planned -- 0 with Compute Raman off, the stage
-    running no optical phase, or when a range keeps no mode."""
+    (§ 5.11, part 3; § 5.12, part 0): the equilibrium and both calls of
+    EVERY MODE, so the stage's weights can turn any mode on while the run
+    goes -- they choose which run, by the pick (`runs-of-points.md` § 1.2, *The kind's
+    pick*) -- each mode's ``δQ`` by the deck's `vibration` block's Raman
+    step (`vibration.raman_step_q`: ``δ / max_k |L_k|``, ``δ`` the `.FC`
+    header's displacement, or ``f Q_zp``, an imaginary mode taking the
+    first) -- and for each frame a call folder below the run's `optical/`,
+    opened through the opener's travelling core (`calcdirs.record`,
+    `planned.bring` from :func:`_optical_source` -- the run's own copy of
+    the optical phase's files, which the opener put in its `optical/`
+    container), holding what is its own (*What a planned point's folder
+    holds*), its `coordinates.fdf` (``R₀ ± δQ·L``, the one displacement
+    rule, `vibration.displaced`) and its index entry.  Returns how many
+    were planned -- 0 with Compute Raman off, the stage running no optical
+    phase."""
     raman = run.record["raman"]
     if raman is None:
         return 0
     step = {"rule": str(raman["step_rule"]),
             "zero_point_fraction": raman.get("zero_point_fraction")}
     files_from = _optical_source(here)
-    freqs = [float(m.frequency_cm1) for m in res.modes]
-    picked = select_modes(freqs, str(raman.get("modes")),
-                          freq_min_cm1=raman.get("freq_min_cm1"),
-                          freq_max_cm1=raman.get("freq_max_cm1"))
+    planned = list(range(1, len(res.modes) + 1))
     delta = float(run.fc.displacement_ang)
-    # THE SELECTION, AS ASKED AND AS APPLIED (§ 5.11, part 7), whatever it
-    # picks -- none picked is an answer the run states.
+    # THE SELECTION, AS ASKED AND AS PLANNED (§ 5.11, part 7; § 5.12, part
+    # 0): *Raman for* as asked -- what a mode with no line in the stage's
+    # `raman-order` weighs by -- and the modes planned, every one.
     # `asked` is *Raman for* alone (`model/datafiles.md` § 9.3) -- the step
     # is stated once, as `step`, beside it.
     index.setdefault("facts", {})["selection"] = {
-        "asked": {k: raman.get(k) for k in
-                  ("modes", "freq_min_cm1", "freq_max_cm1")},
-        "applied": [int(k) for k in picked], "delta_ang": delta,
+        "asked": raman_for({"vibration": {"raman": raman}}),
+        "applied": planned, "delta_ang": delta,
         "step": step}
-    if not picked:
+    if not planned:
         return 0
     n = len(run.elements)
     r0 = np.asarray(run.positions_ang, dtype=float)
@@ -933,9 +946,9 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     order = (run.permutation.map_to_user_index(list(range(n)))
              if run.permutation is not None else list(range(n)))
     species = dict(run.species)
-    frames = [(Call(OPTICAL, frame_token(0), mode=None, side=0), r0)]
-    forced = []          # the picked modes the step's rule could not take
-    for k in picked:
+    pushed = []          # each mode, its frequency, δQ and vector
+    forced = []          # the modes the step's rule could not take
+    for k in planned:
         m = res.modes[k - 1]
         l_user = mode_over_atoms(m.eigenvector_canonical, res.free_atom_idxs, n)
         l_deck = np.asarray(l_user, dtype=float)[order]
@@ -949,31 +962,36 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
             raise FinishError(f"{run.deck.name}: {exc}") from None
         if took != step["rule"]:
             forced.append(int(k))
-        for side in (+1, -1):
-            frames.append((Call(OPTICAL, frame_token(len(frames)), mode=int(k),
-                                side=side, frequency_cm1=float(m.frequency_cm1),
-                                dq_amu12_ang=float(dq)),
-                           displaced(r0, l_deck, side * dq)))
+        pushed.append((int(k), float(m.frequency_cm1), float(dq), l_deck))
+    # EACH CALL BY THE ONE LAYOUT (`vibration_phases.optical_calls`), at
+    # R₀ ± δQ·L -- the equilibrium at R₀.
+    vector = {k: l_deck for k, _f, _dq, l_deck in pushed}
+    frames = [(c, r0 if c.mode is None
+               else displaced(r0, vector[c.mode], c.side * c.dq_amu12_ang))
+              for c in optical_calls([(k, f, dq)
+                                      for k, f, dq, _l in pushed])]
     if forced:
-        # THE STEP AS TAKEN, in its one wording (`vibration.raman_step_words`):
-        # the imaginary modes, which have no zero-point amplitude, named.
-        say("INFO", "vibration: each picked mode pushed by " + raman_step_words(
+        # THE STEP AS PLANNED, in its one wording (`vibration.raman_step_words`):
+        # the imaginary modes, which have no zero-point amplitude, named --
+        # each pushed so where it runs.
+        say("INFO", "vibration: each mode's calls planned, pushed by " + raman_step_words(
             step["rule"], delta_ang=delta,
             zero_point_fraction=step["zero_point_fraction"],
             imaginary_modes=forced))
     plan = Plan()
-    # WHAT A CALL'S FOLDER HOLDS -- the deck and what travels beside it,
-    # by the one list prep records on a run's row too
-    # (`runfiles.beside_the_deck`; a launch brings the row's,
-    # `Job.beside_deck`), and the calculation's shared package
+    # WHAT A CALL'S FOLDER HOLDS -- what is its own: the deck and the one
+    # list of a planned point's (`runfiles.beside_the_deck`, ``planned``;
+    # `runs-of-points.md` § 1.2, *What a planned point's folder holds*),
+    # which a launch opening one again brings too, never the programs its
+    # run script runs from `optical/` -- and the calculation's shared package
     # -- each species' pseudopotential, chosen and named by the rule the
     # engine seam asks too (`runfiles.pseudo_package`): SIESTA opens `<label>.psml` in the folder it runs
     # from and no other -- ALL FROM THE RUN'S OWN COPY in its `optical/`
     # (:func:`_optical_source`), never the stage's, which a prep may have
     # written again since the run was launched (`job-request.md` § 5).
     files = [here.deck.name,
-             *beside_the_deck("siesta", "vibration", VIBRATION_BUNDLE,
-                              here.names)]
+             *beside_the_deck("siesta", "vibration", None, here.names,
+                              planned=True)]
     shared = pseudo_package((p.name for p in files_in(files_from)),
                             folder=None)
     # EACH CALL'S START, recorded as every point's is (`runs-of-points.md`
@@ -1355,25 +1373,36 @@ def finish_run(deck) -> None:
     say("INFO", f"vibration: the finish wrote {out.name}")
 
 
-def _write_next(here: _CallHere, index: dict) -> None:
-    """THE OPTICAL CALL TO RUN NEXT, into ``optical/next-point`` by the
-    stage's weights (§ 5.12, item 4) -- a line of ``raman-order`` read wrong
-    said in the session log; a failure logged, never the call's: the walk
-    then goes by name order."""
-    try:
-        name, skipped = next_point(here.run_dir, index)
-        for line in skipped:
-            say("WARN", f"vibration: raman-order: {line!r} is not a mode and "
-                f"a weight -- skipped")
-        # THE PICK, recorded in the index's facts (`next_point`), written
-        # with it; the walk's line written from it.
-        _rp.write_index(here.index, index)
-        write_next_point(here.run_dir, name)
-        if name:
-            say("INFO", f"vibration: the next optical call: {name}")
-    except Exception as exc:                            # noqa: BLE001
-        say("WARN", f"vibration: the next optical call was not chosen -- "
-            f"{type(exc).__name__}: {exc}; the walk goes by name order")
+def pick_call(deck) -> None:
+    """THE PICK -- the vibration's own step ``pick``, run by the walk in the
+    run's `optical/` before each optical call (`execution/runs-of-points.md`
+    § 1.2, *The kind's pick*; § 5.12, part 0): the calls not yet picked put
+    in the order they will run by the stage's `raman-order`, read now, and
+    its *Raman for* (`vibration_phases.queue_of`); the first stamped
+    picked, every call's turn and its mode's weight written into the
+    index (`runpoints.pick`), the pick recorded in its facts (``next``)
+    and its folder named in `next-point` -- nothing when no mode on is
+    left, which ends the calls.  A line of `raman-order` read wrong is said
+    and skipped, never the pick's failure."""
+    here = _here(deck)
+    index = _rp.read_index(here.index)
+    stage_dir = here.place.stage_dir
+    for line in stage_weights(stage_dir)[1]:
+        say("WARN", f"vibration: raman-order: {line!r} is not a mode from 1 "
+            f"and a weight from 0 -- skipped")
+    queue = queue_of(_rp.rows_of(index, here.run_dir), index.get("facts"),
+                     stage_dir)
+    rel = _rp.pick(index, queue, stamp())
+    entry = _rp.entry_of(index, rel) if rel else None
+    call = Call.from_entry(entry) if entry else None
+    index.setdefault("facts", {})["next"] = (
+        {"call": call.name, "mode": call.mode,
+         "weight": (entry.get("facts") or {}).get("weight")}
+        if call else None)
+    _rp.write_index(here.index, index)
+    _rp.write_next_point(here.folder, rel)
+    say("INFO", f"vibration: the pick: {call.words()}" if call else
+        f"vibration: the pick: nothing -- {queue.none_left}")
 
 
 def record_call(deck, output, exit_code: int) -> None:
@@ -1448,8 +1477,6 @@ def record_call(deck, output, exit_code: int) -> None:
                 _rp.note(index, call.rel, modes=len(res.modes),
                          outcome=_force_constants_outcome(res, planned))
                 _rp.write_index(here.index, index)
-                if planned:
-                    _write_next(here, index)
                 say("INFO", f"vibration: {len(res.modes)} mode(s) from "
                     f"{Path(run.fc.path).name}; {planned} optical "
                     f"call(s) planned; wrote {out.name}")
@@ -1471,7 +1498,6 @@ def record_call(deck, output, exit_code: int) -> None:
             _write_optical(here, index, got[1], here.run_dir)
         except Exception as exc:                        # noqa: BLE001
             _record_failed("the optical calls' record was not written", exc)
-        _write_next(here, index)
     if failed is not None:
         raise failed
 
@@ -1481,21 +1507,22 @@ def record_call(deck, output, exit_code: int) -> None:
 #: Beside them it answers the force-constant analysis by hand,
 #: :data:`FINISH_VERB` (a deck and its output, never a step), and the
 #: bundle's entry answers ``loads`` (`runwrap.LOADS_VERB`); neither is a step.
-VERBS = PLAN_VERB, RECORD_VERB, FINISH_RUN_VERB = (
-    "plan", "record", "finish-run")
+VERBS = PLAN_VERB, RECORD_VERB, FINISH_RUN_VERB, PICK_VERB = (
+    "plan", "record", "finish-run", "pick")
 FINISH_VERB = "finish"
 
 _USAGE = (f"vibration: usage: {VIBRATION_BUNDLE} {PLAN_VERB} <deck> | "
           f"{RECORD_VERB} <deck> <output> --exit <rc> | {FINISH_RUN_VERB} "
-          f"<deck> | {FINISH_VERB} <deck> <output>")
+          f"<deck> | {PICK_VERB} <deck> | {FINISH_VERB} <deck> <output>")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """The bundle's verbs: the vibration's own steps, which a call's report
     steps run in their place (`execution/runs-of-points.md` § 1.2; the
     kind table's ``steps``) -- ``plan <deck>`` before a call's engine,
-    ``record <deck> <output> --exit <rc>`` after it, ``finish-run <deck>``
-    once no call is left -- and ``finish <deck> <output>``, the
+    ``record <deck> <output> --exit <rc>`` after it, ``pick <deck>`` in the
+    run's `optical/` before each optical call, ``finish-run <deck>`` once
+    no call is left -- and ``finish <deck> <output>``, the
     force-constant analysis alone, by hand, for anything holding a finished
     force-constant call (§ 5.5).  0 when done, 1 when it could not be (the
     reason and its traceback in the session log), 2 when asked wrongly."""
@@ -1511,6 +1538,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
         if verb == FINISH_RUN_VERB and len(args) == 2:
             finish_run(args[1])
+            return 0
+        if verb == PICK_VERB and len(args) == 2:
+            pick_call(args[1])
             return 0
         if verb != FINISH_VERB or len(args) != 3:
             say("ERROR", _USAGE)
@@ -1573,7 +1603,6 @@ TRAVELS_WITH = ("molbuilder.atom_permutation",
                 "molbuilder.spectra.methods",
                 "molbuilder.spectra.optical_data",
                 "molbuilder.spectra.results",
-                "molbuilder.spectra.selection",
                 "molbuilder.spectra.vibrational_analysis",
                 "molbuilder.structure",
                 "molbuilder.units",

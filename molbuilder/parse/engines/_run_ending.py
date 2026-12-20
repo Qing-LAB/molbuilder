@@ -392,12 +392,19 @@ def not_done_why(verdict: Optional[Tuple[str, bool]], *, counts: bool,
 #: run door's vocabulary (`job.RUN_STATES`) and the index's reader
 #: (`runpoints`) both take it from below them.
 NOT_RUN = "not run"
+#: A POINT ITS KIND'S PICK NEVER CHOSE -- its run ended on a pick that
+#: found nothing, and the point never picked (`execution/runs-of-points.md`
+#: § 1.2, *The kind's pick*, rule 5): it did not run, by the kind's choice --
+#: never *not run*, never short of done; a run whose every point is done or
+#: left out is finished.  Spelled here beside :data:`NOT_RUN`, for the same
+#: readers.
+LEFT_OUT = "left out"
 #: ...AND A POINT'S OTHER WORDS ONCE IT HAS ENDED (`runpoints.state_word`,
 #: § 1.3): *done*; *not done*, it ran to its end and is not done; *failed*,
 #: it ran and ended with an error -- every point not yet ended is said by
 #: its run's state as it stands.
 DONE, NOT_DONE, FAILED = "done", "not done", "failed"
-ENDED_WORDS = (DONE, NOT_DONE, FAILED, NOT_RUN)
+ENDED_WORDS = (DONE, NOT_DONE, FAILED, NOT_RUN, LEFT_OUT)
 
 
 def points_state(states) -> str:
@@ -407,8 +414,10 @@ def points_state(states) -> str:
     else ``failed``.  The one rule, asked over ``states``, each point's run
     state, by the status door (`jobset.continuation.points_verdict`) and by
     a run of points' report step for its finish (`runpoints.run_state`,
-    `execution/runs-of-points.md` § 4.4)."""
-    return "finished" if all(s == "finished" for s in states) else "failed"
+    `execution/runs-of-points.md` § 4.4) -- a point :data:`LEFT_OUT`
+    counting as finished: its kind chose not to run it (§ 1.2, rule 7)."""
+    return ("finished" if all(s in ("finished", LEFT_OUT) for s in states)
+            else "failed")
 
 
 def holds(folder, product) -> bool:

@@ -36,6 +36,9 @@
         /* never started by its ended walk -- not a failure of its own
          * (`execution/runs-of-points.md` § 1.3). */
         "not run":  "warn",
+        /* never chosen by its kind's pick -- the person's weights left it
+         * off, nothing wrong (`execution/runs-of-points.md` § 1.2). */
+        "left out": "idle",
     };
 
     function stateTone(state) {

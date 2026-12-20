@@ -42,7 +42,7 @@ ROLE    from what a result states of a mode -- its frequency, whether it is
           region (`engines/vibration.md` § 6.11, part 3);
         * the Raman step (`engines/vibration.md` § 5.11, parts 3 and 9): its
           two rules (:data:`RAMAN_STEPS`), each mode's ``dQ`` by the
-          rule (:func:`raman_step_q`), the picked modes the rule could not
+          rule (:func:`raman_step_q`), the modes computed the rule could not
           take (:func:`modes_the_step_could_not_take`) and the step in
           words (:func:`raman_step_words`);
         * its reduced mass and force constant by Gaussian's convention, and
@@ -315,7 +315,7 @@ def q_for_largest_move(mode_rows, move_ang: float) -> float:
 #: THE RAMAN STEP'S TWO RULES (`engines/vibration.md` § 5.11, part 9;
 #: `science/vibrational-optical-response.md` § 3.2, § 3.2b) -- the catalogue's
 #: *Raman step* choices, as the force-constant deck's `vibration` block states
-#: them: every picked mode's most-moving atom pushed by the force-constant
+#: them: every mode's most-moving atom pushed by the force-constant
 #: run's own step, or each mode pushed a fraction of its own zero-point
 #: amplitude.  ``zero_point_fraction`` is the second rule's key, a name the
 #: files and the template store; the words a person reads say *zero-point
@@ -374,20 +374,23 @@ def raman_step_q(rule: str, mode_rows, *, delta_ang: float,
 
 
 def modes_the_step_could_not_take(optical: Mapping[str, Any],
-                                  modes: Sequence[Any]) -> List[int]:
-    """THE PICKED MODES THE RAMAN STEP'S RULE COULD NOT TAKE -- an imaginary
-    mode under the zero-point fraction, which has no zero-point amplitude -- by
-    the rule's own answer (:func:`raman_step_q`, the rule each mode took, as
-    the plan step pushed it): ``optical`` a result's optical citation (its
-    ``step``, ``displacement_ang`` and picked ``modes``), ``modes`` the
+                                  modes: Sequence[Any],
+                                  computed: Sequence[int]) -> List[int]:
+    """THE MODES COMPUTED THAT THE RAMAN STEP'S RULE COULD NOT TAKE -- an
+    imaginary mode under the zero-point fraction, which has no zero-point
+    amplitude -- by the rule's own answer (:func:`raman_step_q`, the rule
+    each mode took, as the plan step pushed it): ``optical`` a result's
+    optical citation (its ``step`` and ``displacement_ang``), ``modes`` the
     result's modes (``index_1based``, ``eigenvector_canonical``,
-    ``frequency_cm1``, ``has_imag``).  The list the step's words name
-    (:func:`raman_step_words`): the Raman view's and the Methods
-    paragraph's."""
+    ``frequency_cm1``, ``has_imag``), ``computed`` the modes its calls
+    computed (`results.modes_computed`) -- never a mode left out, which was
+    never pushed (`engines/vibration.md` § 5.12, part 0).  The list the
+    step's words name (:func:`raman_step_words`): the Raman view's and the
+    Methods paragraph's."""
     step = optical["step"]
     by_index = {int(m.index_1based): m for m in modes}
-    picked = [by_index[int(row["mode"])] for row in optical["modes"]]
-    return [int(m.index_1based) for m in picked
+    computed_modes = [by_index[int(k)] for k in computed]
+    return [int(m.index_1based) for m in computed_modes
             if raman_step_q(step["rule"], m.eigenvector_canonical,
                             delta_ang=float(optical["displacement_ang"]),
                             frequency_cm1=m.frequency_cm1,

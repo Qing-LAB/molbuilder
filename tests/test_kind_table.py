@@ -413,6 +413,15 @@ _KIND_ROWS = [
      'declaration = "m:D"\nunit = "point"\nfinished = "complete"\n'
      'wall = "each"\ncount = "m:C"\noutcome = "m:O"\n',
      "finished is 'complete' -- one of done, ran"),
+    # A KIND THAT PICKS NAMES ITS RUN'S END (`runs-of-points.md` § 1.2,
+    # *The kind's pick*): the walk runs it once its pick finds nothing --
+    # without one, a run that ends on an empty pick never ends.
+    ("a run of points that picks and names no finish",
+     '[k]\nnoun = "k"\ntopic = "k"\n[k.on.siesta.points]\n'
+     'declaration = "m:D"\nunit = "point"\nfinished = "done"\n'
+     'wall = "each"\ncount = "m:C"\noutcome = "m:O"\n'
+     'steps = { pick = "pick" }\n',
+     "steps names a pick and no finish"),
     ("an export ask named as a surface's own",
      '[k]\nnoun = "k"\ntopic = "k"\nexport = "m"\nexport_doc = "d.md"\n'
      '[k.export_asks.format]\ntype = "flag"\nwords = "w"\n[k.on.siesta]\n',

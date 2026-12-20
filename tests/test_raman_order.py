@@ -1,110 +1,189 @@
-"""The order a SIESTA vibration's Raman points run in
-(`engines/vibration.md` § 5.12, item 4): the stage's ``raman-order`` weights
-the modes, and the next optical call is the unfinished one whose mode
-weighs most -- asked by launch for the first and by each call's record step
-after it, through the kind's one door (`runs-of-points.md` § 2.2,
-``next_point``).  "Unfinished" is the run's index's: a call ended, or taken
-over from an earlier run, is never picked again.
+"""The order a SIESTA vibration's Raman calls run in, and which run at all
+(`engines/vibration.md` § 5.12, part 0; `execution/runs-of-points.md` § 1.2,
+*The kind's pick*): every mode's calls are planned at the force constants,
+and the stage's ``raman-order`` weights choose -- 0 off, 1 on, above 1 on
+and ahead, a mode with no line as the stage's *Raman for* picks it.  Before
+each call the pick names the next in the container's ``next-point``;
+naming none ends the calls, those never picked *left out*, and the run is
+finished.  A launch again writes no pick of its own: it asks the same pick,
+dry, and with nothing to pick runs the run's end alone.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import pytest
+
+from molbuilder.kind_table import run_of_points
+from molbuilder.runpoints import add_point, empty_index, rows_of
+from molbuilder.siesta.vibration_phases import (OPTICAL, Call, count_words,
+                                                point_entry, stage_weights)
 from molbuilder.spectra.vibration_points import POINTS
 
-
-def _entry(name, mode, side, **stamps):
-    return {"rel": f"optical/{name}", "phase": "optical",
-            "facts": {"name": name, "mode": mode, "side": side}, **stamps}
-
-
-def _index():
-    return {"points": [
-        {"rel": "relax", "phase": "relax", "facts": {}, "ended": "t"},
-        {"rel": "fc", "phase": "fc", "facts": {}, "ended": "t"},
-        _entry("f000", None, 0),
-        _entry("f001", 1, 1, ended="t"),
-        _entry("f002", 1, -1),
-        _entry("f003", 2, 1, taken_from="run-0/optical/f003"),
-        _entry("f004", 2, -1),
-        _entry("f005", 3, 1),
-        _entry("f006", 3, -1)]}
+#: *Raman for* as a run records it: the modes between 150 and 400 cm⁻¹ --
+#: of the three below, modes 2 and 3 on with no line, mode 1 off.
+_RANGE = {"modes": "range", "freq_min_cm1": 150.0, "freq_max_cm1": 400.0}
 
 
-def _next(run_dir, index):
-    ask = getattr(POINTS, "next_point", lambda run_dir, index: None)
-    return ask(run_dir, index)
+def _index(**stamps):
+    """A run's index as launch and its force constants' planning write it
+    (`runpoints.empty_index`, `add_point`): the relaxation and the force
+    constants done, then the equilibrium and both calls of three modes at
+    100, 200 and 300 cm⁻¹ -- ``stamps`` by folder, what the run did since."""
+    index = empty_index(stage="freq",
+                        record=run_of_points("vibration", "siesta"),
+                        facts={"phases": ["relax", "fc", "optical"],
+                               "selection": {"asked": _RANGE}})
+    for rel in ("relax", "fc"):
+        add_point(index, rel=rel, words=rel, phase=rel, round=rel)
+        index["points"][-1].update(ended="t", exit=0, started="t")
+    calls = [Call(OPTICAL, "f000", mode=None, side=0)] + [
+        Call(OPTICAL, f"f{2 * m - 1 + (side < 0):03d}", mode=m, side=side,
+             frequency_cm1=100.0 * m, dq_amu12_ang=0.1)
+        for m in (1, 2, 3) for side in (+1, -1)]
+    for c in calls:
+        e = point_entry(c, "CO2")
+        add_point(index, rel=e["rel"], words=e["words"], phase=e["phase"],
+                  round=e["round"], must_hold=e["must_hold"],
+                  verdict_counts=e["verdict_counts"], needs=["fc"],
+                  planned_by="fc", facts=e["facts"])
+        index["points"][-1].update(stamps.get(c.name, {}))
+    return index
 
 
-def test_the_unfinished_call_whose_mode_weighs_most_runs_next(tmp_path):
-    run = tmp_path / "01_freq" / "run-1"
-    run.mkdir(parents=True)
-    (tmp_path / "01_freq" / "raman-order").write_text(
-        "# mode weight\n2 3\n3 1\nnot a line\n")
-    # mode 2's + side was taken over: its - side is the one left.
-    assert _next(run, _index()) == "f004"
+def _coming(stage, index):
+    """What is to come, by the declaration's ``queue`` part over the run's
+    rows as the job reads them -- the folder names in turn order."""
+    run = stage / "run-1"
+    run.mkdir(parents=True, exist_ok=True)
+    queue = POINTS.queue(rows_of(index, run), index["facts"], stage)
+    return [rel.split("/")[-1] for rel in queue.turns], queue
 
 
-def test_with_no_order_file_the_first_unfinished_call_in_the_listing_runs(
-        tmp_path):
-    run = tmp_path / "01_freq" / "run-1"
-    run.mkdir(parents=True)
+def test_the_weights_file_reads_a_mode_from_1_and_a_weight_from_0(tmp_path):
+    """Part 0, item 2: each line a mode and its weight, a mode listed twice
+    its last line, a comment after ``#`` and a blank line nothing; a line
+    for mode 0 (the equilibrium), a negative weight, one that is not a
+    number and a line short of its weight are lines read wrong, said and
+    skipped -- never a stop; no file, no line."""
+    stage = tmp_path / "01_freq"
+    stage.mkdir()
+    assert stage_weights(stage) == ({}, [])
+    (stage / "raman-order").write_text(
+        "# mode weight\n3 2\n2 5   # the bend\n\n0 1\n4 -1\n5 nan\n6\n"
+        "half a line\n3 4\n", encoding="utf-8")
+    assert stage_weights(stage) == ({3: 4.0, 2: 5.0},
+                                    ["0 1", "4 -1", "5 nan", "6",
+                                     "half a line"])
+
+
+def test_what_is_to_come_follows_the_weights_and_raman_for(tmp_path):
+    """Part 0, items 2-3: with no file, the modes *Raman for* picks run, in
+    mode order, the equilibrium first; a line sets a mode's weight -- 0 off,
+    the largest first, +δQ before −δQ; a mode whose first call the walk has
+    picked runs its other next, whatever its weight now; a call ended is
+    out; with no mode on, nothing.  Beside each call, its mode's weight,
+    where it comes from and its place, in words."""
+    stage = tmp_path / "01_freq"
+    turns, _q = _coming(stage, _index())
+    assert turns == ["f000", "f003", "f004", "f005", "f006"]
+    (stage / "raman-order").write_text("3 2\n2 0\n1 1\n", encoding="utf-8")
+    turns, queue = _coming(stage, _index())
+    assert turns == ["f000", "f005", "f006", "f001", "f002"]
+    assert queue.beside["optical/f003"]["coming"] == "weight 0 (its line), off"
+    assert queue.beside["optical/f005"]["coming"] == \
+        "weight 2 (its line), #2 to run"
+    begun = _index(f000={"ended": "t", "exit": 0},
+                   f001={"picked": "t", "started": "t"})
+    (stage / "raman-order").write_text("3 2\n2 0\n1 0\n", encoding="utf-8")
+    turns, _q = _coming(stage, begun)
+    assert turns == ["f002", "f005", "f006"]
+    (stage / "raman-order").write_text("1 0\n2 0\n3 0\n", encoding="utf-8")
+    turns, queue = _coming(stage, _index())
+    assert turns == [] and queue.why_left_out == "its mode is off"
+    assert queue.none_left == ("no mode on is left to run: raise a weight in "
+                               "01_freq/raman-order")
+
+
+def test_the_pick_ends_the_calls_left_out_and_the_run_finished(tmp_path):
+    """`runs-of-points.md` § 1.2, rules 3, 5, 7: the pick stamps the call it
+    names, each call's turn and the count says the next with its weight;
+    a pick that finds nothing records why, and the run's end then stamps
+    every call never picked *left out* -- ended, never short of done -- and
+    the run is finished."""
+    from molbuilder.runpoints import LEFT_OUT, close, pick, run_state
+    stage = tmp_path / "01_freq"
+    (stage / "run-1").mkdir(parents=True)
+    (stage / "raman-order").write_text("2 5\n", encoding="utf-8")
     index = _index()
-    assert _next(run, index) == "f000"
-    index["points"][2]["ended"] = "t"                  # the equilibrium ran
-    assert _next(run, index) == "f002"                 # mode 1's other side
+    rows = rows_of(index, stage / "run-1")
+    assert pick(index, POINTS.queue(rows, index["facts"], stage),
+                "t1") == "optical/f000"
+    said = count_words(rows_of(index, stage / "run-1"), index["facts"])
+    assert said.endswith("next the equilibrium · 2 modes on left"), said
+    for name in ("f000", "f003", "f004", "f005", "f006"):
+        e = next(p for p in index["points"] if p["rel"] == f"optical/{name}")
+        e.update(picked="t", started="t", ended="t", exit=0)
+        # ...each leaving what it must hold, as a call done leaves it.
+        for _held, words in e["must_hold"]:
+            (stage / "run-1" / e["rel"]).mkdir(parents=True, exist_ok=True)
+            (stage / "run-1" / e["rel"] / words).write_text("x\n")
+    rows = rows_of(index, stage / "run-1")
+    assert pick(index, POINTS.queue(rows, index["facts"], stage), "t2") \
+        is None
+    assert index["pick_ended"] == {"how": "empty", "why": "its mode is off"}
+    close(index, rows)
+    rows = rows_of(index, stage / "run-1")
+    assert [r["state"] for r in rows if r["rel"] in (
+        "optical/f001", "optical/f002")] == [LEFT_OUT, LEFT_OUT]
+    assert all(not r["done"] for r in rows if r["state"] == LEFT_OUT)
+    # FINISHED: every call done or left out (rule 7), the calls left out
+    # counted and never named short of done.
+    assert run_state(rows, index) == ("finished", None)
+    assert count_words(rows, index["facts"]).endswith(
+        "optical 5 of 7 done (2 left out)"), count_words(rows, index["facts"])
 
 
-def test_the_record_steps_pick_is_written_whole_where_the_walk_reads_it(
-        tmp_path):
-    from molbuilder.runfiles import NEXT_POINT_FILE
-    from molbuilder.siesta.vibration_phases import write_next_point
-    run = tmp_path / "01_freq" / "run-1"
-    (run / "optical").mkdir(parents=True)
-    there = write_next_point(run, "f004")
-    assert there == run / "optical" / NEXT_POINT_FILE
-    assert there.read_text() == "f004\n"
-    write_next_point(run, None)
-    assert there.read_text() == ""
-    assert [p.name for p in (run / "optical").iterdir()] == [NEXT_POINT_FILE]
+def test_a_pick_that_fails_leaves_every_call_not_ended_not_run(tmp_path):
+    """`runs-of-points.md` § 1.2, rule 8: a pick that fails is recorded,
+    and the run's end stamps each call not ended *not run*, its reason the
+    pick's failure -- never *left out*, which is the pick's choice -- and
+    the run is failed, its first call short of done named.  THE SILENT
+    FAILURE: a run whose pick broke read as finished, its calls left out."""
+    from molbuilder.runpoints import NOT_RUN, close, pick_failed, run_state
+    stage = tmp_path / "01_freq"
+    (stage / "run-1").mkdir(parents=True)
+    index = _index(f000={"picked": "t", "started": "t", "ended": "t",
+                         "exit": 0})
+    # ...THE EQUILIBRIUM COMPUTED: its call's own file there, done.
+    e = next(p for p in index["points"] if p["rel"] == "optical/f000")
+    for _held, name in e["must_hold"]:
+        (stage / "run-1" / e["rel"]).mkdir(parents=True, exist_ok=True)
+        (stage / "run-1" / e["rel"] / name).write_text("x\n")
+    pick_failed(index, "mb_vibration.pyz pick exited 1")
+    close(index, rows_of(index, stage / "run-1"))
+    rows = rows_of(index, stage / "run-1")
+    assert {(r["state"], r["why"]) for r in rows
+            if r["rel"].startswith("optical/") and r["rel"] != "optical/f000"
+            } == {(NOT_RUN, "the pick failed: mb_vibration.pyz pick exited 1")}
+    state, why = run_state(rows, index)
+    assert state == "failed" and why.startswith(
+        "mode 1 (100 cm⁻¹), +δQ: not run -- the pick failed: "
+        "mb_vibration.pyz pick exited 1"), why
 
 
-def test_a_weight_changed_counts_from_the_next_pick(tmp_path):
-    """§ 5.12, item 4: the file is read again at every pick, so a weight
-    written while the run goes counts from the next one."""
-    run = tmp_path / "01_freq" / "run-1"
-    run.mkdir(parents=True)
-    order = tmp_path / "01_freq" / "raman-order"
-    order.write_text("3 1\n")
-    assert _next(run, _index()) == "f005"
-    order.write_text("3 1\n1 2\n")
-    assert _next(run, _index()) == "f002"
-
-
-def test_a_launch_again_writes_the_first_pick_beside_its_index(
-        tmp_path, monkeypatch):
-    """`runs-of-points.md` § 1.2 and § 3, op. 7: a launch again of a SIESTA
-    vibration whose force constants and one optical call it takes over
-    writes, with the run's index, the call the stage's weights put first --
-    the walk it writes reads that file -- and records the pick in that
-    index, which `status` says.  The road's H2 vibration, prepared
-    with Raman on and launched once; its first run then stands as a run
-    whose force constants planned the three optical calls its one mode has
-    -- the equilibrium and the mode's two sides -- and ran the mode's +
-    side (the done door answering so); the next launch is planned, not
-    sent.  Its weights put mode 1 before the equilibrium, so the first pick
-    is mode 1's - side, where name order would run the equilibrium.  The
-    run's own record step records its pick alike, which a script reads by
-    the run's folder, or a file or folder in it."""
+def _launched_h2(tmp_path, monkeypatch):
+    """The road's H2 vibration, prepared with Raman on and launched once --
+    its first run standing as one whose force constants planned the three
+    calls of its one mode, the equilibrium and the mode's two sides.  The
+    launch is sent with an activation that fails, so no engine runs."""
     from conftest import write_machine_record
     from support.road import (SHELL_CARRIED, described, jobset, prep_groups,
                               road_tree, set_by_the_person)
-    from molbuilder import calculation as _calc
-    from molbuilder.jobset import continuation
     from molbuilder.jobset.materialize import latest_attempt
     from molbuilder.jobset.naming import stage_home
-    from molbuilder.jobset.submit import plan_launch
-    from molbuilder.runpoints import (add_point, index_path, read_index,
-                                      write_index)
-    from molbuilder.siesta.vibration_phases import Call, OPTICAL, point_entry
+    from molbuilder.runpoints import index_path, read_index, write_index
     from molbuilder.task import of as task_of
     for var in SHELL_CARRIED:
         monkeypatch.delenv(var, raising=False)
@@ -123,6 +202,9 @@ def test_a_launch_again_writes_the_first_pick_beside_its_index(
     index = read_index(path)
     for e in index["points"]:
         e.update(ended="t", exit=0, started="t")
+    index["facts"]["selection"] = {"asked": {"modes": "all",
+                                             "freq_min_cm1": None,
+                                             "freq_max_cm1": None}}
     label = task_of(bundle).label
     for name, mode, side in [("f000", None, 0), ("f001", 1, 1),
                              ("f002", 1, -1)]:
@@ -135,116 +217,213 @@ def test_a_launch_again_writes_the_first_pick_beside_its_index(
                   planned_by="fc", facts=e["facts"])
         (run0 / c.rel).mkdir(parents=True, exist_ok=True)
         (run0 / c.rel / "coordinates.fdf").write_text("x\n")
-    next(e for e in index["points"] if e["rel"] == "optical/f001").update(
-        ended="t", exit=0, started="t")
     write_index(path, index)
-    done = {"relax", "fc", "optical/f001"}
-    monkeypatch.setattr(continuation, "point_done",
-                        lambda calc, stage, prev, folder, pt, names:
-                        (pt.rel in done, None))
-    (home.dir / "raman-order").write_text("1 5\n0 -1\n")
-    plan = plan_launch(_calc.open(bundle), mode="direct", told={},
-                       record=False, only="freq")
-    first = home.dir / "run-1" / "optical" / "next-point"
-    assert plan.writes.is_file(first), [str(p) for p in plan.writes.writes()]
-    assert plan.writes.read_text(first) == "f002\n"
-    # ...THE PICK RECORDED in the index it writes, which `status` reads.
-    import json
-    written = json.loads(plan.writes.read_text(
-        index_path(home.dir / "run-1", names)))
-    assert written["facts"]["next"] == {"call": "f002", "mode": 1,
-                                        "weight": 5.0}, written["facts"]
-    # ...AND THE RECORD STEP'S PICK IN THE RUN'S OWN INDEX, which a script
-    # reads by the run's folder, or any folder or file inside it
-    # (`postprocess.next_optical_call`).
-    from molbuilder.postprocess import next_optical_call
-    from molbuilder.spectra.vibration_points import POINTS
-    assert POINTS.next_point(run0, index) == "f002"
-    write_index(path, index)
+    return bundle, home, run0, names, path
+
+
+def test_the_pick_step_names_its_call_where_the_walk_reads_it(
+        tmp_path, monkeypatch):
+    """Rule 3, the pick's step on the job (`mb_vibration.pyz pick`, run in
+    the run's `optical/`): the call it names written whole in `next-point`,
+    stamped picked, its pick recorded -- what a script reads by the run's
+    folder (`postprocess.next_optical_call`) -- and, with no mode on, the
+    file emptied and the pick's end recorded.  The stage's weights read by
+    the stage the path lies in (`postprocess.read_raman_order`), and what
+    is to come by `postprocess.raman_queue`; a path not there refused by
+    each."""
+    from molbuilder.postprocess import (next_optical_call, raman_queue,
+                                        read_raman_order)
+    from molbuilder.runpoints import read_index
+    from molbuilder.spectra.siesta_vibration import pick_call
+    bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    deck = run0 / "optical" / names.name(".fdf")
+    (home.dir / "raman-order").write_text("1 5\n0 1\n", encoding="utf-8")
+    pick_call(deck)
+    nxt = run0 / "optical" / "next-point"
+    assert nxt.read_text() == "f000\n"
+    index = read_index(path)
+    assert next(e for e in index["points"]
+                if e["rel"] == "optical/f000")["picked"] is not None
     for asked in (run0, path, run0 / "optical"):
-        assert next_optical_call(asked) == {"call": "f002", "mode": 1,
-                                            "weight": 5.0}, asked
-    # ...AND THE STAGE'S WEIGHTS, read in the stage the path lies in -- its
-    # folder, its run's, a file in the run -- as the run reads them
-    # (`postprocess.read_raman_order`); the calculation's own folder, in no
-    # stage, refused by name; a path that is not there refused by both,
-    # never answered as no file or no run.
-    import pytest
-    from molbuilder.postprocess import read_raman_order
-    for asked in (home.dir, run0, path):
-        assert read_raman_order(asked) == ({1: 5.0, 0: -1.0}, []), asked
+        assert next_optical_call(asked) == {"call": "f000", "mode": None,
+                                            "weight": None}, asked
+    assert read_raman_order(run0) == ({1: 5.0}, ["0 1"])
+    # ...ITS WALK OVER (its launch's activation failed), what is to come is
+    # what a launch again would run: no call done, none picked.
+    queue = raman_queue(home.dir)
+    assert [(q["call"], q["turn"]) for q in queue] == [
+        ("f000", 0), ("f001", 1), ("f002", 2)], queue
     with pytest.raises(ValueError, match="lies in no stage"):
         read_raman_order(bundle)
-    for door in (read_raman_order, next_optical_call):
+    # ...A PATH NOT THERE refused by each, never answered as no file or no
+    # run (`engines/vibration-postprocessing.md`, the script's table).
+    for door in (read_raman_order, raman_queue, next_optical_call):
         with pytest.raises(FileNotFoundError):
             door(run0 / "not-there")
+    (home.dir / "raman-order").write_text("1 0\n", encoding="utf-8")
+    pick_call(deck)
+    assert nxt.read_text() == ""
+    assert read_index(path)["pick_ended"] == {"how": "empty",
+                                              "why": "its mode is off"}
 
 
-def test_a_stages_weights_are_read_as_written_and_the_pick_follows_them(
-        tmp_path):
-    """`engines/vibration.md` § 5.12, item 4: the stage's ``raman-order``
-    read as the run reads it before each pick -- the weights, a mode listed
-    twice its last line, and each line read wrong as written -- and the
-    next pick follows those weights; no file, no weight and the listing
-    order."""
-    from molbuilder.siesta.vibration_phases import stage_weights
+def test_a_launch_again_writes_no_pick_and_with_none_on_runs_the_end_alone(
+        tmp_path, monkeypatch):
+    """Rules 2 and 10: a launch again writes no `next-point` -- its walk's
+    pick names each call on the job -- and, asked dry here with no mode on
+    and no other call to walk, runs no call: the run's end alone, in the
+    run's `optical/`, the pick's end recorded in the index it writes, so
+    the end stamps the calls not done *left out*.  The road's H2 run: its
+    equilibrium and mode 1's +δQ done, its −δQ failed; mode 1 then set
+    off.
+
+    A STAND-IN, FOR A NAMED NEED (`process/testing.md` § 3b): the done door
+    is answered for the calls the run computed, as their files would."""
+    from molbuilder import calculation as _calc
+    from molbuilder.jobset import continuation
+    from molbuilder.jobset.submit import plan_launch
+    from molbuilder.runpoints import index_path, read_index, write_index
+    bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    index = read_index(path)
+    for e in index["points"]:
+        if e["rel"].startswith("optical/"):
+            e.update(picked="t", started="t", ended="t",
+                     exit=1 if e["rel"] == "optical/f002" else 0)
+    write_index(path, index)
+    done = {"relax", "fc", "optical/f000", "optical/f001"}
+    monkeypatch.setattr(continuation, "point_done",
+                        lambda calc, stage, prev, folder, pt, names,
+                        st=None: (pt.rel in done, None))
+    (home.dir / "raman-order").write_text("1 2\n", encoding="utf-8")
+    plan = plan_launch(_calc.open(bundle), mode="direct", told={},
+                       record=False, only="freq")
+    run1 = home.dir / "run-1"
+    assert not plan.writes.is_file(run1 / "optical" / "next-point")
+    written = json.loads(plan.writes.read_text(index_path(run1, names)))
+    assert written["pick_ended"] is None
+    # ...THE CALL OPENED AGAIN HOLDS WHAT IS ITS OWN, never the programs:
+    # it runs `optical/`'s (`runs-of-points.md` § 1.2, *What a planned
+    # point's folder holds*; § 3, op. 6).
+    again = run1 / "optical" / "f002"
+    assert plan.writes.is_file(again / names.run_script), \
+        [str(p) for p in plan.writes.writes()]
+    assert not [p for p in plan.writes.writes()
+                if Path(p).parent == again and Path(p).suffix == ".pyz"]
+    (home.dir / "raman-order").write_text("1 0\n", encoding="utf-8")
+    plan = plan_launch(_calc.open(bundle), mode="direct", told={},
+                       record=False, only="freq")
+    written = json.loads(plan.writes.read_text(index_path(run1, names)))
+    assert written["pick_ended"] == {"how": "empty",
+                                     "why": "its mode is off"}, written
+    walk = next(plan.writes.read_text(p) for p in plan.writes.writes()
+                if str(p).endswith("-sweep.run.sh"))
+    assert names.name(".finish.sh") in walk and "pick.sh" not in walk, walk
+
+
+def test_status_says_each_calls_weight_and_place_and_why_one_was_left_out(
+        tmp_path, monkeypatch):
+    """Part 0, item 5; `runs-of-points.md` § 1.2, rules 4 and 9: the road's
+    H2 run ended -- its equilibrium and mode 1's +δQ done, its −δQ left out
+    when mode 1 was off -- and mode 1 then set to 2.  `jobset status freq`
+    says each call by its own word, a call left out with its kind's reason,
+    and beside it what is to come as a launch again would run it: *weight 2
+    (its line), next* -- the run's count too.  (A left-out call's folder read
+    alone, as the Results tab reads it, is the real run's,
+    `test_siesta_vibration_e2e.py`.)  THE SILENT FAILURE: a call left out
+    shown with no reason, or as not run, and nothing said of what a raised
+    weight will run.
+
+    A STAND-IN, FOR A NAMED NEED (`process/testing.md` § 3b): the done door
+    is answered for the calls the run computed, as their files would."""
+    from support.road import jobset
+    from molbuilder.jobset import continuation
+    from molbuilder.runpoints import read_index, write_index
+    bundle, home, _run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    index = read_index(path)
+    for e in index["points"]:
+        if e["rel"] in ("optical/f000", "optical/f001"):
+            e.update(picked="t", started="t", ended="t", exit=0)
+        elif e["rel"] == "optical/f002":
+            e.update(left_out="its mode is off")
+    index["pick_ended"] = {"how": "empty", "why": "its mode is off"}
+    write_index(path, index)
+    done = {"relax", "fc", "optical/f000", "optical/f001"}
+    monkeypatch.setattr(continuation, "point_done",
+                        lambda calc, stage, prev, folder, pt, names,
+                        st=None: (pt.rel in done, None))
+    (home.dir / "raman-order").write_text("1 2\n", encoding="utf-8")
+    said = jobset("status", "freq", "--bundle", bundle)
+    assert said.exit_code == 0, said.output
+    row = next(ln for ln in said.output.splitlines()
+               if ln.lstrip().startswith("mode 1 (100 cm⁻¹), −δQ"))
+    assert "left out -- its mode is off" in row and \
+        "weight 2 (its line), next" in row, row
+    # ...AND THE RUN'S COUNT, the next call and how many modes on are left,
+    # as a launch again would run them.
+    detail = next(ln for ln in said.output.splitlines()
+                  if ln.lstrip().startswith("detail"))
+    assert ("(1 left out) · next mode 1 (100 cm⁻¹), −δQ (weight 2) · 1 mode "
+            "on left") in detail, detail
+
+
+def test_the_pace_counts_only_the_calls_still_to_come(tmp_path):
+    """Rule 4; `runs-of-points.md` § 4.7: what is left to run, as the
+    monitor's pace and its time-limit warning count it
+    (`runpoints.left_to_run`), is the calls with a turn -- the
+    equilibrium, mode 2 put ahead and mode 3 on by *Raman for* -- never a
+    call of a mode off (mode 1).  THE SILENT FAILURE: a pace counting
+    every call planned, a time-limit warning for calls that never run."""
+    from molbuilder.runpoints import left_to_run, pick
     stage = tmp_path / "01_freq"
-    run = stage / "run-1"
-    run.mkdir(parents=True)
-    assert stage_weights(stage) == ({}, [])
-    (stage / "raman-order").write_text(
-        "# mode weight\n3 2\n2 5\nhalf a line\n3 4\n", encoding="utf-8")
-    weights, skipped = stage_weights(stage)
-    assert (weights, skipped) == ({3: 4.0, 2: 5.0}, ["half a line"])
-    assert _next(run, _index()) == "f004"
-
-
-def test_the_pick_and_its_weight_are_recorded_in_the_index_and_said(tmp_path):
-    """`engines/vibration.md` § 5.12, item 4, *what status says*: the next
-    optical call is recorded once, in the run's index -- its call, its mode
-    and the weight the stage's file gave it -- with the index the picker
-    writes; the count says it in the call's own words while that call has
-    neither started nor runs, as the job's rows and `status`'s rows each
-    say it.  THE SILENT FAILURE: status naming a pick the walk will not
-    take, or one already at work."""
-    from molbuilder.kind_table import run_of_points
-    from molbuilder.runpoints import add_point, empty_index, rows_of
-    from molbuilder.siesta.vibration_phases import (OPTICAL, Call,
-                                                    count_words, point_entry)
-    stage = tmp_path / "01_freq"
-    run = stage / "run-1"
-    run.mkdir(parents=True)
+    (stage / "run-1").mkdir(parents=True)
     (stage / "raman-order").write_text("2 5\n", encoding="utf-8")
-    # THE RUN'S INDEX AS LAUNCH WRITES IT -- its record, each call by the one
-    # writer, in its own words -- holding the calls of :func:`_index`.
-    index = empty_index(stage="freq",
-                        record=run_of_points("vibration", "siesta"),
-                        facts={"phases": ["relax", "fc", "optical"]})
-    for e in _index()["points"]:
-        f = e["facts"]
-        words = (point_entry(Call(OPTICAL, f["name"], mode=f["mode"],
-                                  side=f["side"],
-                                  frequency_cm1=100.0 * (f["mode"] or 0),
-                                  dq_amu12_ang=0.1), "CO2")["words"]
-                 if e["phase"] == "optical" else e["rel"])
-        add_point(index, rel=e["rel"], words=words, phase=e["phase"],
-                  round=e["phase"], facts=e["facts"],
-                  planned_by="fc" if e["phase"] == "optical" else None,
-                  taken_from=e.get("taken_from"))
-        index["points"][-1].update({k: e[k] for k in ("ended",) if k in e})
-    assert _next(run, index) == "f004"
-    assert index["facts"]["next"] == {"call": "f004", "mode": 2,
-                                      "weight": 5.0}
-    rows = rows_of(index, run)
-    said = count_words(rows, index["facts"])
-    assert said.endswith("next mode 2 (200 cm⁻¹), −δQ (weight 5)"), said
-    # ...NOT ONCE IT HAS STARTED, by the job's rows (its start stamped) or
-    # by `status`'s (its folder's state, running).
-    started = dict(index, points=[dict(p, started="t")
-                                  if p["rel"] == "optical/f004" else p
-                                  for p in index["points"]])
-    assert "weight" not in count_words(rows_of(started, run),
-                                       index["facts"])
-    running = [dict(r, state="running") if r["rel"] == "optical/f004"
-               else r for r in rows]
-    assert "weight" not in count_words(running, index["facts"])
+    index = _index()
+    pick(index, POINTS.queue(rows_of(index, stage / "run-1"),
+                             index["facts"], stage), "t1")
+    rows = rows_of(index, stage / "run-1")
+    assert sorted(r["rel"] for r in left_to_run(rows)) == [
+        "optical/f000", "optical/f003", "optical/f004", "optical/f005",
+        "optical/f006"]
+
+
+def test_a_pick_that_fails_on_the_job_is_recorded_and_ends_the_loop(
+        tmp_path, monkeypatch):
+    """Rule 8, on the job: `point pick` -- the report step the pick script
+    runs -- whose kind's step exits non-zero records how the pick ended,
+    failed and why, and exits non-zero, which ends the walk's loop.  The
+    road's H2 run; the kind's step stood in by a bundle that is not there,
+    which exits non-zero as a pick that fails does.  THE SILENT FAILURE: a
+    failed pick that leaves nothing in the index, its calls then read
+    *left out*."""
+    from molbuilder.monitor import _point_main
+    from molbuilder.runpoints import read_index
+    bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    monkeypatch.chdir(run0 / "optical")
+    rc = _point_main(["pick", "--label", names.label, "--stage",
+                      names.stage, "--deck", names.name(".fdf"),
+                      "--bundle", "nowhere.pyz", "--pick", "pick"])
+    assert rc != 0
+    assert read_index(path).get("pick_ended") == {
+        "how": "failed", "why": "nowhere.pyz pick exited 1"}
+
+
+def test_the_runs_end_at_the_loops_end_runs_once(tmp_path, monkeypatch):
+    """Rule 6: every mode on (the default), the last call's `point ended`
+    ran the run's end; the loop's next pick then finds nothing and the walk
+    runs the finish script in the container -- `point finish`, which does
+    nothing where the index already holds a `finish`.  The road's H2 run.
+    THE SILENT FAILURE: the finish step run twice, a second `finish`
+    sent."""
+    from molbuilder.monitor import _point_main
+    from molbuilder.runpoints import read_index, write_index
+    bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    index = read_index(path)
+    index["finish"] = {"started": "t", "ended": "t", "exit": 0}
+    write_index(path, index)
+    before = path.read_bytes()
+    monkeypatch.chdir(run0 / "optical")
+    rc = _point_main(["finish", "--label", names.label, "--stage",
+                      names.stage, "--deck", names.name(".fdf"),
+                      "--bundle", "mb_vibration.pyz", "--finish",
+                      "finish-run"])
+    assert (rc, path.read_bytes() == before) == (0, True), read_index(path)

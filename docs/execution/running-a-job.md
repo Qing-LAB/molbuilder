@@ -11,7 +11,7 @@
 - It is **self-contained**: everything about the machine is baked in at prep, and on the node it reads only what the scheduler granted and the hardware (§ 2, § 2.1).
 - In order, it reads its arguments, refuses a folder that already holds a start, checks the launch's claim, enters its environment, resolves its counts (§ 3.1, § 3.2), places GPU ranks (§ 3.3), starts the monitor, tells the engine its time limit (§ 3.6), runs the engine as its child, says how a failure ended and what a launch again will do (§ 3.5), and writes the conclusion marker as its last act. § 1 shows the whole sequence.
 - **A run is one start.** To continue, launch the stage again; it opens the next `run-<n>/` (§ 3.4).
-- How a run directory reads afterwards — `pending`, `queued`, `running`, `finished`, `failed`, `not run`, `unreadable` — and what *finished* means is § 4.2, the one home of a run's states.
+- How a run directory reads afterwards — `pending`, `queued`, `running`, `finished`, `failed`, `not run`, `left out`, `unreadable` — and what *finished* means is § 4.2, the one home of a run's states.
 
 | you want | read |
 |---|---|
@@ -779,6 +779,7 @@ run of points and a run of points as a whole are judged by
 | `finished` | it ended on its own with exit code 0, and its output states no stop (*What finished means*, below) |
 | `failed` | it ended on its own with another code, its output states a stop, or its job says it ended without concluding |
 | `not run` | a point of a run of points that its ended walk never started — never *failed*: it did not run ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5) |
+| `left out` | a point of a run of points its kind's pick never chose, the run ended on a pick that found nothing — a vibration's call of a mode off: it did not run, by the kind's choice, and the run can be finished with it ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*) |
 | `unreadable` | its launch record does not read, or its files carry a try's number as an older molbuilder named them (`runs.older_run`): its state cannot be told, the file is named, and nothing follows it |
 
 The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a person:
@@ -819,7 +820,8 @@ The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a 
     &lt;when&gt;), so the job is over; how it ended was not recorded*
 - **`not run`** — *its run ended without starting it*; why the walk passed it by is its run's rows'
   (*it builds on &lt;words&gt;, which failed*, or *the walk ended before it reached this point* —
-  [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5).
+  [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), or the job's own (*the pick failed: …*).
+- **`left out`** — *left out -- its mode is off*: the kind's reason, as its run's index records it.
 
 **Convergence never decides the state** (P-S2): an unconverged SCF is a fact beside it, in `endings`. A run
 SIESTA *stopped* because its SCF had to converge is `failed` by the stop; a capped benchmark trial that ran to
@@ -911,8 +913,9 @@ died. The detail quotes the line.
 **A run of points' point** asks all of this with its run's one launch record, from the run's folder where the
 record lies and the scheduler's file is named from (`rundir.run_state_of`, given the run's folder — the one door
 every reader of a point's state asks). So a sweep the scheduler stopped reads `failed` at the point it stopped
-while running, and `not run` at every point its walk never began
-([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5).
+while running, `not run` at every point its walk never began
+([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), and `left out` at one its kind's pick never
+chose (§ 1.2 there, *The kind's pick*).
 
 #### Which file speaks
 
@@ -994,7 +997,8 @@ yet*) from then on. A run that ends before any output reads `failed`, told by th
 3. **its monitor's closing record**;
 4. **its time limit passed** with nothing written.
 
-A point its walk never began reads `not run` instead; an engine that merely died still reaches the run script's
+A point its walk never began reads `not run` instead, one its kind's pick left out `left out`; an engine that
+merely died still reaches the run script's
 marker and reads `failed`.
 
 ```mermaid
@@ -1007,7 +1011,9 @@ stateDiagram-v2
     running --> finished: marker rc 0, no stop in its output
     running --> failed: a stop in its output, a failed step, a nonzero marker, the answer about its job, the monitor's closing record, or past its time limit
     queued --> notrun: its run's walk ended before starting it
+    queued --> leftout: its kind's pick never chose it, its run ended
     notrun: not run
+    leftout: left out
     note right of running: no clock moves a run out of here but a sent job's time limit
 ```
 
@@ -1019,7 +1025,7 @@ stateDiagram-v2
 | a run directory — `run_status` | the states above | the order of evidence |
 | the Run panel ([`web/results.md`](?doc=web/results.md) § 3a) | `run_status`'s | the same |
 | a ladder row — `jobset status`, the Results ladder ([`web/results.md`](?doc=web/results.md) § 2.4) | `run_status`'s, and the stage's own words (below) | `jobset/runstatus.py` |
-| the trajectory badge ([`web/trajectory.md`](?doc=web/trajectory.md) § 4) | Finished · Stopped · Queued · Not launched · Not run · Record unreadable · Running | the state of the run the open file belongs to (`run_status`'s): `finished` → Finished, `failed` → Stopped, `queued` → Queued, `pending` → Not launched, `not run` → Not run, `unreadable` → Record unreadable, else Running; a file that belongs to no run, by its own `run_state`: `ended` → Finished; `stopped`, `out_of_memory` → Stopped; `unknown` → no badge; else Running |
+| the trajectory badge ([`web/trajectory.md`](?doc=web/trajectory.md) § 4) | Finished · Stopped · Queued · Not launched · Not run · Left out · Record unreadable · Running | the state of the run the open file belongs to (`run_status`'s): `finished` → Finished, `failed` → Stopped, `queued` → Queued, `pending` → Not launched, `not run` → Not run, `left out` → Left out, `unreadable` → Record unreadable, else Running; a file that belongs to no run, by its own `run_state`: `ended` → Finished; `stopped`, `out_of_memory` → Stopped; `unknown` → no badge; else Running |
 | the monitor's closing line ([`run-reports.md`](?doc=execution/run-reports.md) § 2.3) | `finished` · `failed` | `run_status`, asked after it writes its closing record |
 
 A ladder row adds the stage's own words ([`job-system.md`](?doc=execution/job-system.md), *Changed since

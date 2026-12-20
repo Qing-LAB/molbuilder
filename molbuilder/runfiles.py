@@ -119,6 +119,7 @@ ROLE_OPTICAL       = ".optical.nc"         # a SIESTA vibration's optical calls,
 ROLE_RUN_SCRIPT    = ".run.sh"             # the run script
 ROLE_FINISH_SCRIPT = ".finish.sh"          # a run of points' end, alone
 ROLE_PLAN_SCRIPT   = ".plan.sh"            # a planner's after-step alone
+ROLE_PICK_SCRIPT   = ".pick.sh"            # a kind's pick, before each point
 ROLE_HEADER        = ".sbatch"             # its queue header
 ROLE_MOLWATCH      = ".molwatch.log"       # the run as it happens, every engine
 ROLE_SIESTA_OUT    = ".out"                # the SIESTA family's stdout
@@ -1101,6 +1102,13 @@ class Artifact:
     #: (`Job.finish`), not by this column; which travelling file is BUILT is
     #: the run script builder's own table (`runwrap.BUNDLES`).
     travels: bool = False
+    #: WHETHER A PLANNED POINT'S FOLDER GETS IT, of the travelling rows
+    #: (`execution/runs-of-points.md` § 1.2, *What a planned point's folder
+    #: holds*): what is the point's own -- its run script, its coordinates
+    #: -- where the job's programs and the scripts that run in the
+    #: container are the run's one copy there (:func:`beside_the_deck`,
+    #: ``planned``).
+    in_planned_point: bool = False
     #: THE CODE THAT READS IT, by the question each answers
     #: (:data:`READ_QUESTIONS`) -- ``(question, "module:NAME")`` pairs, the
     #: one declaration of which reader a file of this role gets
@@ -1211,19 +1219,24 @@ def travelling(engine: str, calculation: str) -> "tuple[Artifact, ...]":
 
 
 def beside_the_deck(engine: str, calculation: str, finish: Optional[str],
-                    names: "RunNames") -> "tuple[str, ...]":
+                    names: "RunNames", *,
+                    planned: bool = False) -> "tuple[str, ...]":
     """THE FILES THAT TRAVEL BESIDE A DECK into every folder it runs in --
     the one list, the catalogue's travelling rows (:func:`travelling`) by
     the stage's names, then the job's finish when it has one
-    (`Job.finish`): what prep renders beside the deck, what a launch brings
-    into a run (`materialize.bring_files`), and what the force constants'
-    record step brings into each optical call it opens, from the run's own
-    copy (`spectra.siesta_vibration`); the
-    calculation's shared package (`JobSet.shared`, the pseudopotentials)
-    comes beside them."""
+    (`Job.finish`): what prep renders beside the deck and what a launch
+    brings into a run (`materialize.bring_files`).  ``planned``: what a
+    PLANNED POINT's folder gets -- the rows marked
+    :attr:`Artifact.in_planned_point` alone, the job's finish not appended
+    (`execution/runs-of-points.md` § 1.2, *What a planned point's folder
+    holds*): what its planner's step brings into each point it opens and a
+    launch into one it opens again, from the run's own copy in the
+    container, whose programs it runs.  The calculation's shared package
+    (`JobSet.shared`, the pseudopotentials) comes beside them."""
     out = [names.name(a.role) if a.role else a.name
-           for a in travelling(engine, calculation)]
-    if finish is not None:
+           for a in travelling(engine, calculation)
+           if a.in_planned_point or not planned]
+    if finish is not None and not planned:
         out.append(finish)
     return tuple(out)
 
@@ -1346,25 +1359,46 @@ WRITTEN: "tuple[Artifact, ...]" = (
              kind="result",
              writer="the run's own record steps -- the force constants', every frame pending, then each optical call's -- and its finish",
              door="spectra.optical_data.read_optical_data",
-             only="Raman asked, and a mode picked for it",
+             only="Raman asked",
              listed_by="user_index"),
     # ---- the wrapper --------------------------------------------------
     Artifact(ROLE_RUN_SCRIPT, "the run script — activates the environment, "
                               "tees the output, catches a kill",
              when="prep", level="stage", kind="derived", travels=True,
+             in_planned_point=True,
              writer="prep, beside its deck; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again"),
-    # A RUN OF POINTS' END, ALONE: every point taken over, the walk runs
-    # this in place of any point (`execution/runs-of-points.md` § 3, op. 17)
-    # -- the kind's finish step, of the one pair that has one (the kind
-    # table's `steps`): SIESTA's vibration.
-    Artifact(ROLE_FINISH_SCRIPT, "the run's end alone, run by a launch "
-                                 "again that takes every call over — enters "
+    # A RUN OF POINTS' END, ALONE: run by the walk at its container's loop
+    # end, or in place of any point when every point is taken over or none
+    # is left to pick (`execution/runs-of-points.md` § 1.2, rules 6 and 10;
+    # § 3, op. 17) -- the kind's finish step, of the one pair that has one
+    # (the kind table's `steps`): SIESTA's vibration.
+    Artifact(ROLE_FINISH_SCRIPT, "the run's end, run once: by the job after "
+                                 "the last optical call, or by a launch "
+                                 "again with no call left to run — enters "
                                  "the environment, then closes the run's "
                                  "index, runs the finish step and sends "
-                                 "`finish`",
+                                 "`finish`, unless it ran already",
              engine="siesta", calculation="vibration",
              when="prep", level="stage", kind="derived", travels=True,
-             writer="prep, beside each call's run script; a copy in each call"),
+             writer="prep, beside each phase's run script; a copy in the "
+                    "run's `relax/`, `fc/` and `optical/`, where the walk "
+                    "runs it -- never in an optical call"),
+    # A RUN OF POINTS' PICK: the kind's pick step, run by the walk in the
+    # run's container before each of its points (`execution/runs-of-points.md`
+    # § 1.2, *The kind's pick*) -- of the one pair that picks: SIESTA's
+    # vibration.
+    Artifact(ROLE_PICK_SCRIPT, "the pick, run by the job in the run's "
+                               "`optical/` before each optical call — "
+                               "enters the environment, then names the call "
+                               "to run next by the stage's `raman-order` in "
+                               "`next-point`, nothing when no mode on is "
+                               "left, which ends the calls",
+             engine="siesta", calculation="vibration",
+             when="prep", level="stage", kind="derived", travels=True,
+             writer="prep, beside each phase's run script, as the finish "
+                    "script; a copy in the run's `relax/`, `fc/` and "
+                    "`optical/`, the walk running the one in `optical/` -- "
+                    "never in an optical call"),
     # A CALL'S STEP AFTER THE ENGINE, ALONE -- its description the one the
     # Results tab, the manifest and the script's own header give; when the
     # walk runs it is the shared walk's rule (`execution/runs-of-points.md`
@@ -1380,8 +1414,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
                                "fails or plans none",
              engine="siesta", calculation="vibration",
              when="prep", level="stage", kind="derived", travels=True,
-             writer="prep, beside each call's run script, as the finish "
-                    "script; a copy in each call"),
+             writer="prep, beside each phase's run script, as the finish "
+                    "script; a copy in the run's `relax/`, `fc/` and "
+                    "`optical/` -- never in an optical call"),
     # ON A MACHINE WITH A QUEUE, whether the run is then submitted or not --
     # unless prep is told `--no-sbatch`, and never for a run of points, which
     # its walk's header sends (`jobset.prep`).
@@ -1720,7 +1755,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
                   "block -- the structure's beside each phase's deck, a "
                   "call's own in its folder",
              when="prep", level="stage", kind="derived", engine="siesta",
-             calculation="vibration", travels=True,
+             calculation="vibration", travels=True, in_planned_point=True,
              writer="prep, beside each phase's deck; a copy in each call the opener opens and in the run's `optical/`; the run's own Python for each optical call",
              door="parse.fdf.read_deck"),
     # A RUN'S OWN RECORDS, in its folder: the launch record -- written at
@@ -1753,19 +1788,18 @@ WRITTEN: "tuple[Artifact, ...]" = (
                     "by `jobs notify <id> on` and *Switch on*",
              door="runrecord.notify_off", only="a person switches it off"),
     Artifact(name=NEXT_POINT_FILE,
-             what="the planned point the walk runs next -- one folder's "
-                  "name; the walk falls back to name order where it names "
-                  "none still to run",
+             what="the planned point the walk runs next, as the kind's pick "
+                  "named it -- one folder's name; empty when nothing is "
+                  "left to pick, which ends the points",
              when="run", level="run", kind="derived",
-             writer="the kind's own step after each point it plans or "
-                    "records, and launch, the first of a launch again (a "
-                    "SIESTA vibration's optical calls, in the run's "
-                    "`optical/`)",
-             only="the kind orders its planned points"),
+             writer="the kind's pick, before each point (a SIESTA "
+                    "vibration's optical calls, in the run's `optical/`)",
+             only="the kind picks its planned points"),
     Artifact(name=RAMAN_ORDER_FILE,
-             what="the order a SIESTA vibration's Raman points run in -- "
-                  "a mode and a weight a line, the unfinished mode weighing "
-                  "most next; read again after every optical call",
+             what="the weights of a SIESTA vibration stage's modes -- a "
+                  "mode and its weight a line: 0 off, 1 on, above 1 on and "
+                  "ahead, a mode with no line as the stage's Raman for picks "
+                  "it; read again before every optical call",
              when="run", level="stage", kind="source", engine="siesta",
              calculation="vibration",
              writer="the person, any time -- molbuilder only reads it",
@@ -1790,15 +1824,16 @@ WRITTEN: "tuple[Artifact, ...]" = (
     Artifact(name=MONITOR_BUNDLE,
              what="the monitor, and the readers it runs on — one file",
              when="prep", level="stage", kind="derived", travels=True,
-             writer="prep, beside each run script; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again"),
+             writer="prep, beside each run script; a copy in each run -- a run of points' container keeps the one its planned points run, none in them"),
     Artifact(name=VIBRATION_BUNDLE,
              what="the SIESTA vibration's own steps -- each call's `plan` "
-                  "and `record` and the run's `finish-run`: the coordinates, "
-                  "the index, the modes from `.FC`, the result and the "
-                  "optical calls' data file",
+                  "and `record`, the optical calls' `pick` and the run's "
+                  "`finish-run`: the coordinates, the index, the modes from "
+                  "`.FC`, the call to run next, the result and the optical "
+                  "calls' data file",
              engine="siesta", calculation="vibration",
              when="prep", level="stage", kind="derived",
-             writer="prep, in each phase's folder beside its run script; a copy in each call, and in the run's `optical/`, from which its record step copies one into each optical call, and a launch into one it opens again"),
+             writer="prep, in each phase's folder beside its run script; a copy in the run's `relax/`, `fc/` and `optical/`, the one its optical calls run -- none in them"),
     Artifact(name=PYSCF_BUNDLE,
              what="molbuilder's own code the PySCF script runs, which it "
                   "imports from here -- the core count, the progress-log "
@@ -1812,7 +1847,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
                   "person to run afterwards",
              engine="siesta", when="prep", level="stage", kind="derived",
              travels=True,
-             writer='prep; a copy in each run',
+             writer='prep; a copy in each run -- none in a call its job plans',
              only="a charged, isolated deck"),
     Artifact(name=GATHERED_FROM_FILE,
              what="what a stage took, from which upstream run -- a run of "

@@ -97,7 +97,8 @@ try:                                        # inside molbuilder
     from ..parse.engines.siesta_grammar import (CHARGE_PARTITIONS,
                                                 FC_STEP_PATTERN,
                                                 fc_step_count)
-    from ..parse.engines._run_ending import FAILED, NOT_DONE, NOT_RUN
+    from ..parse.engines._run_ending import (DONE, ENDED_WORDS, FAILED,
+                                             LEFT_OUT)
     from ..runfiles import ROLE_SPECTRA
 except ImportError:                         # beside a job, in a bundle
     from derived import (  # type: ignore[no-redef]
@@ -126,7 +127,7 @@ except ImportError:                         # beside a job, in a bundle
     from siesta_grammar import (  # type: ignore[no-redef]
         CHARGE_PARTITIONS, FC_STEP_PATTERN, fc_step_count)
     from _run_ending import (  # type: ignore[no-redef]
-        FAILED, NOT_DONE, NOT_RUN)
+        DONE, ENDED_WORDS, FAILED, LEFT_OUT)
     from runfiles import ROLE_SPECTRA  # type: ignore[no-redef]
 
 
@@ -381,12 +382,33 @@ def _no_equality(self, other):  # noqa: ARG001
 
 
 #: A FRAME'S STATE as the optical citation states it (`engines/vibration.md`
-#: § 5.11, parts 6 and 7): its point's own word (`runpoints.state_word`) -- but
-#: *finished* for done, and *pending* for a call not yet ended (queued,
-#: running), the file's own two words.
+#: § 5.11, parts 6 and 7): its point's own word once it has ended
+#: (`runpoints.state_word`, from the one list, `_run_ending.ENDED_WORDS` --
+#: *left out* among them, a call of a mode the stage's weights left off,
+#: § 5.12, part 0) -- but *finished* for done, and *pending* for a call not
+#: yet ended (queued, running), the file's own two words.
 OPTICAL_FINISHED, OPTICAL_PENDING = "finished", "pending"
-OPTICAL_STATES = (OPTICAL_FINISHED, NOT_DONE, FAILED, NOT_RUN,
-                  OPTICAL_PENDING)
+OPTICAL_STATES = (OPTICAL_FINISHED,
+                  *(w for w in ENDED_WORDS if w != DONE), OPTICAL_PENDING)
+
+def modes_computed(optical: Mapping[str, Any]) -> List[int]:
+    """THE MODES AN OPTICAL CITATION COMPUTED -- or computes, while its run
+    goes: each mode it cites neither side of which is *left out*
+    (`engines/vibration.md` § 5.12, part 0) -- a mode with a side left out
+    has no strength, and reads *left out* wherever it is shown.  Every word
+    about the modes pushed names these, never a mode left out: the step's
+    words, the Methods sentence."""
+    return [int(r["mode"]) for r in optical.get("modes") or []
+            if LEFT_OUT not in (r.get("plus"), r.get("minus"))]
+
+
+def none_on(optical: Mapping[str, Any]) -> bool:
+    """WHETHER AN OPTICAL CITATION'S EVERY CALL WAS LEFT OUT -- the
+    equilibrium and every mode's both sides, its run ended with no mode on
+    (`engines/vibration.md` § 5.12, part 0): no optical calculation ran."""
+    return (optical.get("reference") == LEFT_OUT
+            and not modes_computed(optical))
+
 
 #: THE PARTITIONS a result's charges may state (`engines/vibration.md`
 #: § 5.10 ②, `science/vibrational-optical-response.md` § 1a).
@@ -1213,12 +1235,15 @@ class SpectraResults:
     #:   "finite-difference" -- PySCF: central differences of the analytic
     #:                          CPHF polarizability over the free Cartesians;
     #:   "optical"           -- SIESTA: its optical calls' eps2 at +dQ and
-    #:                          -dQ along each picked mode, the strength
+    #:                          -dQ along each mode computed, the strength
     #:                          derived on request at a laser
     #:                          (`spectra.raman`);
     #:   "none"              -- Raman was not requested, the engine computes
-    #:                          no intensities, or on PySCF, before its sweep
-    #:                          has ended.
+    #:                          no intensities, on PySCF before its sweep
+    #:                          has ended, or on SIESTA no mode was on --
+    #:                          every optical call left out, the phase
+    #:                          complete (`engines/vibration.md` § 5.12,
+    #:                          part 0).
     raman_route:               str = ROUTE_NONE
     #: The step of that difference, in Angstrom, when the route ran.
     raman_fd_step_ang:         Optional[float] = None
@@ -2023,6 +2048,7 @@ class SpectraResults:
 
 __all__ = [
     "SCHEMA_VERSION", "FAMILY", "computed_on", "OPTICAL_STATES",
+    "modes_computed", "none_on",
     "checked_optical", "equilibrium_block", "relaxation_block",
     "JudgedForce", "judged_force", "NOT_STATIONARY_CONSEQUENCE",
     "not_stationary_words", "hessian_scope_of", "every_atom_held_words",

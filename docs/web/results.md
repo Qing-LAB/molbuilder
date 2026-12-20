@@ -486,7 +486,10 @@ table stays within the card (a stage's name is one word of any length,
 the state in the one state chip (`lib/state-chip.js`), in `jobset status`'s words
 ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) — *not run*, a
 point its ended walk never started, in the warn tone, never the bad tone
-of *failed* ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3) — whether its run
+of *failed* ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3); *left out*, a point its
+kind's pick never chose — a vibration's call of a mode off — in the plain
+tone, nothing wrong, its reason in its detail (*its mode is off*;
+[`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*) — whether its run
 converged (`SCF yes` / `NO`, `geometry yes` / `NO` for a relaxation, `—` before
 its output says or for a run that converges nothing, TBtrans's) beside it, then
 the detail — and after it, ` · ` between them, a queued stage's standing (above)
@@ -1153,8 +1156,9 @@ parser flags as in-progress are shown in the list but kept out of the plots.
 
 A viewer showing a file **follows the run the file belongs to**: it polls
 while the run is **live** — queued or running — and stops when it is not:
-finished, failed, *not run* (a point its ended walk never started), or never
-launched, when nothing more will arrive. *Live* is
+finished, failed, *not run* (a point its ended walk never started), *left
+out* (a point its run's pick never chose), or never launched, when nothing
+more will arrive. *Live* is
 the run's state, and that state has one door: `run_status`, built on how the
 run's process ended (`runrecord.ending` —
 [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2,
