@@ -27,7 +27,7 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-21)*
 
-**2.115.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.115.3** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -52,7 +52,8 @@ optical calls planned, the stage's weights choosing which run and when, the call
 `jobset status <stage>` and `postprocess.raman_queue` saying what is to come; 2.115.1 its pages — each stage's
 weights set on the Results tab, written to its `raman-order`; 2.115.2 the table as a file — the Raman across
 the stages written to `<label>.raman-stages.json` by `summarize task --laser-nm`, *Write the table* and
-`postprocess.write_raman_stages`, one writer, writing it again the refresh. The Sol validation runs are prepared in
+`postprocess.write_raman_stages`, one writer, writing it again the refresh; 2.115.3 the Results header naming the
+open file as the menu heads it. The Sol validation runs are prepared in
 `molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
 
@@ -79,7 +80,7 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 Each read again in the code on 2026-12-17; the source row in brackets. In this order
 *(the person, 2026-12-18)*.
 
-- **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
+- **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: the step count against the frame count, still to be read. *Owner:* web/trajectory.md
 
 ---
 
