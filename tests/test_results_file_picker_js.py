@@ -10,8 +10,10 @@ builds them, names and times no line here reads inside.
 
 What the picker makes of a real run folder's listing -- the files it lists,
 newest first, the path whole; a run as one entry, its master absorbing its
-parts; the heading built from the folder's answer -- is asked of runs made
-in the pass: `test_the_viewers_follow_a_real_run_e2e.py`.
+parts -- is asked of runs made in the pass:
+`test_the_viewers_follow_a_real_run_e2e.py`; the heading built from the
+folder's answer, on the live page, the header naming the file by it:
+`test_inspector_registry_e2e.py`.
 """
 from __future__ import annotations
 
@@ -66,7 +68,8 @@ def _job_set(mtime):
 
 
 class TestGroupResultFiles:
-    """Listed files bucketed by their presenter's ``resultCategory`` into
+    """Listed files bucketed by their heading (``headingOf``, the
+    presenter's ``resultCategory``) into
     ``[{label, entries}]``.  Group order = newest entry's mtime descending
     (so the group holding the user's most-recent run floats to top).
     Entries inside each group preserve input order (caller feeds newest-
@@ -88,23 +91,6 @@ class TestGroupResultFiles:
         out = _grouped([_job_set(100), _siesta_out("new.out", 999)])
         assert [g["label"] for g in out] == ["SIESTA optimization",
                                              "Benchmark sweeps"]
-
-    def test_falls_back_to_display_name(self):
-        """A presenter without ``resultCategory`` is headed by its
-        ``displayName`` (`presenters.md` § 2: it defaults so).  A STAND-IN,
-        registered through the registry's own `register`: every presenter
-        the page ships names its heading, so none of them reaches the
-        default."""
-        out = run_node([TIME_AGO, PRESENTERS[0], MODULE], """
-            const reg = window.molbuilder.inspectors;
-            reg.register({ name: "i", displayName: "Fallback label",
-                           isResult: true, match: () => true,
-                           mount: () => ({ dispose() {} }) });
-            const groups = window.molbuilder.resultsFilePicker.groupResultFiles(
-                [{path: "/p/x.foo", name: "x.foo", mtime: 100}], reg.pickResult);
-            console.log(JSON.stringify(groups.map((g) => g.label)));
-        """)
-        assert out == ["Fallback label"]
 
     def test_empty_input_returns_empty(self):
         assert _grouped([]) == []

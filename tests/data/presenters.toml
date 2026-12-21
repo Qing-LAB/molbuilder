@@ -12,8 +12,9 @@
 #   [[pick]]      -- the viewer a file opens in (`pick`); no `opens`, none;
 #   [[result]]    -- the viewer that lists it in the dropdown (`pickResult`,
 #                    a presenter marked a result); no `lists`, not listed;
-#   [[heading]]   -- the dropdown heading it sits under (`resultCategory`);
-#                    no `heading`, none.
+#   [[heading]]   -- the dropdown heading it sits under, the header's name
+#                    for it open (`resultsFilePicker.headingOf`, its
+#                    presenter's `resultCategory`); no `heading`, none.
 #
 # A row naming an `answer` is asked of a REAL file, with what the server
 # says of it: the first file of the named run's calculation the route

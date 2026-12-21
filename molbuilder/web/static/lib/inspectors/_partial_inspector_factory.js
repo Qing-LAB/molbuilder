@@ -14,7 +14,8 @@
  *      registry's ``register(inspector)`` accepts.  Opts:
  *
  *        name          string  registry key (e.g. "trajectory")
- *        displayName   string  user-facing label
+ *        displayName   string  the presenter's own name
+ *                              (presenters.md § 2)
  *        coreApiKey    string  ``window.molbuilder[coreApiKey]``
  *                              MUST expose ``mount(host, {file,
  *                              exportAsks})`` -- ``exportAsks`` the
@@ -22,8 +23,8 @@
  *        partialUrl    string  GET endpoint that returns the partial
  *                              HTML
  *        match         function(file) -> bool
- *        resultCategory function(file) -> string  (optional; used by
- *                              the /results picker's optgroup labels)
+ *        resultCategory function(file, meta) -> string  (optional; the
+ *                              file's heading, presenters.md § 2)
  *        provide       object (optional)  extra values merged into the
  *                              opts the core's mount() receives.
  *

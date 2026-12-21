@@ -67,7 +67,7 @@ The registry doesn't hard-code the file types. Each presenter is a small object
 that declares four things (and four optional ones), and calls `register` once:
 
 - `name` — a unique key.
-- `displayName` — the label a user sees.
+- `displayName` — the presenter's own name.
 - `match(file, meta)` → **does this presenter handle this file?** (checked in
   registration order — the first to say yes wins).
 - `mount(host, file, ctx)` → **draw yourself** inside the given element; return a
@@ -75,7 +75,10 @@ that declares four things (and four optional ones), and calls `register` once:
 - *(optional)* `isResult` — `true` puts this presenter's files in the Results
   dropdown.
 - *(optional)* `resultCategory(file, meta)` — the group heading the dropdown
-  files sit under. Defaults to `displayName`. A presenter matching more than one
+  files sit under, and the name the header gives the file it opens (the kind
+  beside the folder, [`results.md`](?doc=web/results.md) § 1): one name for
+  one file in the menu and the header *(the user, 2026-12-21)*. Defaults to
+  `displayName`. A presenter matching more than one
   workflow's outputs discriminates per file here — `trajectory` claims `.out`,
   `.molwatch.log` and geomeTRIC's `_geom_optim.xyz`, and names the engine that
   ran them.
@@ -268,7 +271,11 @@ holds no item converting them or renaming `inspectors`.
 - `test_inspector_registry_e2e.py` — which viewer each kind of file opens in,
   is listed by and is headed under, asked of the live page in the order it
   registered the presenters (`tests/data/presenters.toml`, § 1–§ 2, a row for
-  every presenter's answer in § 1's table); and the mount/dispose lifecycle.
+  every presenter's answer in § 1's table, the heading asked of
+  `resultsFilePicker.headingOf`); the header naming the file on screen by its
+  heading as it opens, after a tab return and after a sidebar walk, on a real
+  SIESTA relaxation (`::test_the_header_names_the_file_on_screen_as_the_menu_heads_it`);
+  and the mount/dispose lifecycle.
 - `test_results_blueprint.py` — the page and its partials as served.
 - The structure/trajectory/spectra viewers are covered by their own viewer and
   engine tests.

@@ -115,6 +115,10 @@ and `tests/test_launch_door_gate.py`'s job rows.
   `runpoints.taken_over_unplanned`) -- read by `runstatus`,
   `postprocess.raman_queue` and the Results tab's weights
   (`spectra.raman_stages.weights_of`).
+- `resultsFilePicker.headingOf` (`lib/results/file-picker.js`) -- a result
+  file's heading, its presenter's `resultCategory`: the Results file menu's
+  groups and the header's kind (`web/presenters.md` § 2); a change reaches
+  both.
 - `lib/one-stop-list.js` -- every list's keys and the stop they keep over a
   redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
   page.

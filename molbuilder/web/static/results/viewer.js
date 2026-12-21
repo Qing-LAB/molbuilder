@@ -63,6 +63,9 @@
     //: it: it says something is mounted, not which file it is showing.
     let mountedFile = "";
     let mountedName = "";
+    //: The name the header gives the file on screen: its heading in the
+    //: menu (`resultsFilePicker.headingOf`, presenters.md § 2).
+    let mountedHeading = "";
     //: The folder whose announcement last opened the report at its point
     //: -- reading that folder again (a tab re-entry, Reload) leaves the
     //: point you picked since in place, even where the folder's point moved
@@ -205,7 +208,7 @@
      * is the reason the panel is allowed to stop following it.  When the two
      * have parted it says so, and names the gesture that closes the gap.
      */
-    function _renderStatus(file, inspectorName, scope) {
+    function _renderStatus(file, heading, scope) {
         /* THE LAST SCOPE STICKS.  Callers that know nothing about the folder
          * -- `_showFallback`, and `init`'s first paint -- pass none, and the
          * readout keeps the bound folder rather than "No folder selected". */
@@ -266,10 +269,11 @@
         if (els.kindReadout) {
             // The kind readout is rendered as an accent pill by
             // results/style.css; no parens needed, the visual
-            // treatment is the separator.  Empty -> the :empty CSS
+            // treatment is the separator.  It names the file as the menu
+            // heads it (presenters.md § 2).  Empty -> the :empty CSS
             // rule hides the pill entirely (no stray chip when
             // nothing is mounted).
-            els.kindReadout.textContent = inspectorName || "";
+            els.kindReadout.textContent = heading || "";
         }
     }
 
@@ -620,6 +624,7 @@
         _putAway();
         mountedFile = "";
         mountedName = "";
+        mountedHeading = "";
     }
 
     function _onSelectionChange(sel) {
@@ -687,7 +692,7 @@
          * may have started diverging while you were away. */
         if (file && file === mountedFile && currentHandle
                  && !(sel && sel.force)) {
-            _renderStatus(file, mountedName, scope);
+            _renderStatus(file, mountedHeading, scope);
             _selectPoint(scope.point, scope.dir, true);
             // ...and what is on screen IS the answer: say so, through the
             // inspectors' one door, or the picker's "Parsing <file>..." line
@@ -724,7 +729,9 @@
         currentHandle = reg.mount(els.host, file, mountContext, meta);
         mountedFile = file;
         mountedName = inspector.displayName;
-        _renderStatus(file, inspector.displayName, scope);
+        mountedHeading = window.molbuilder.resultsFilePicker.headingOf(
+            inspector, file, meta);
+        _renderStatus(file, mountedHeading, scope);
         _selectPoint(scope.point, scope.dir, false);
     }
 
@@ -854,7 +861,7 @@
                 // a Reload re-binding elsewhere leaves the file outside the
                 // new one until its answer lands
                 const same = !!_scope && _scope.dir === (d.dir || "");
-                _renderStatus(mountedFile, mountedName,
+                _renderStatus(mountedFile, mountedHeading,
                               { dir: d.dir || "", diverged: !!d.diverged,
                                 point: same ? _scope.point : null,
                                 lies: same ? _scope.lies : "",

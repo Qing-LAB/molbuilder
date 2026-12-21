@@ -112,8 +112,9 @@ answers its own question — *which stage is next*, *which setting is fastest*,
 (`results/viewer.js`) owns one mount point (`#inspector-host`) and one live
 viewer handle; on each selection it **picks** the viewer for the file,
 **disposes** the previous one and **mounts** the new one. Beside that it draws
-the header readout — the folder, the kind, and the calculation's Export
-(§ 1.1) — the loading cover, and — at a calculation root — the
+the header readout — the folder, the kind (the file's heading in the
+dropdown, [`presenters.md`](?doc=web/presenters.md) § 2), and the
+calculation's Export (§ 1.1) — the loading cover, and — at a calculation root — the
 ladder card, a run picked off it opened in place (§ 2.4). All the file-type knowledge lives in the
 viewers (the "presenters", [`presenters.md`](?doc=web/presenters.md)), not here —
 so adding a result type is a new presenter module, never an edit to this
@@ -1499,6 +1500,10 @@ presenters pass (the same section; see [`presenters.md`](?doc=web/presenters.md)
 - `test_run_panel_messages_js.py` — the Run panel's switch on the served
   page: a run's folder selected, a run picked off its ladder, and a file of
   the same scan picked after a switch (§ 3a).
+- § 1, the header's kind:
+  `test_inspector_registry_e2e.py::test_the_header_names_the_file_on_screen_as_the_menu_heads_it`
+  — the file's heading in the menu, as it opens, after a tab return and after
+  a sidebar walk, on a real SIESTA relaxation.
 - `test_results_file_picker_e2e.py` — a tab return's rescan of the file on
   screen leaves no *Parsing…* up (§ 2.1, § 2.2). The picker's other rules — one
   scan per visit, Reload, the folder it owns — are owed a test on a real run

@@ -14,7 +14,8 @@
  *
  *   const inspector = {
  *     name:        "trajectory",          // unique registry key
- *     displayName: "Trajectory viewer",   // user-visible label
+ *     displayName: "Trajectory viewer",   // the presenter's own name
+ *                                         //   (presenters.md § 2).
  *     match:       (filepath) => boolean, // dispatch predicate
  *     mount:       (host, file, ctx) => handle,
  *     isResult:    true,                  // optional, default false.
@@ -23,11 +24,12 @@
  *                                         //   /results tab-level file
  *                                         //   picker dropdown (see
  *                                         //   ``lib/results/file-picker.js``).
- *     resultCategory: (file) => string,   // optional, used iff isResult.
- *                                         //   User-facing engine-flavoured
- *                                         //   label the picker groups
- *                                         //   files under (rendered as a
- *                                         //   ``<optgroup>`` header).  An
+ *     resultCategory: (file, meta) => string, // optional, used iff isResult.
+ *                                         //   The file's heading: the
+ *                                         //   picker's ``<optgroup>`` and
+ *                                         //   the header's name for it
+ *                                         //   open (``headingOf``,
+ *                                         //   presenters.md § 2).  An
  *                                         //   inspector that matches more
  *                                         //   than one workflow's outputs
  *                                         //   (e.g. ``trajectory`` claims

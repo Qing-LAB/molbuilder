@@ -50,8 +50,8 @@
 
 /* ===========================================================
    Status bar: persistent header above the inspector that
-   tells the user WHICH FOLDER these results came from + WHICH inspector
-   is mounted.
+   tells the user WHICH FOLDER these results came from + the open file's
+   heading in the menu (presenters.md § 2).
    =========================================================== */
 
 .results-status {
@@ -93,8 +93,8 @@
     color: var(--accent);
     font-size: var(--text-sm);
     font-weight: var(--weight-medium);
-    /* The "(Trajectory + SCF history)" parenthetical earned its own
-     * accent color: when the user picks a different file type the
+    /* The file's heading in the menu (*SIESTA optimization*) earned its
+     * own accent color: when the user picks a different file type the
      * change is more visible than the file path itself. */
     background: var(--accent-bg);
     border-radius: var(--radius-sm);

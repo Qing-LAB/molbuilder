@@ -1267,25 +1267,6 @@ def test_a_run_is_one_entry_whatever_its_label_looks_like(stage_shaped,
     assert out["kept"] == [n for n in out["listed"] if n not in parts], out
 
 
-def test_the_heading_is_built_from_the_folders_answer(followed, monkeypatch):
-    """The picker's heading for a run's files comes from what the folder's
-    answer says of it -- the engine's words and the calculation's noun --
-    through the presenter's own `resultCategory`.  THE SILENT FAILURE: the
-    entry handed to the presenter and dropped before the heading, so a
-    SIESTA directory's runs sat under the engine-less heading while the same
-    response named the engine (measured 2026-09-19)."""
-    answer = _listing(Path(followed.final["path"]).parent, monkeypatch)
-    assert answer.get("engine_words") and answer.get("noun"), answer
-    out = _picker(f"""
-        const a = {json.dumps(answer)};
-        const pick = (p, m) => (traj.match(p, m) ? traj : null);
-        const listed = P.filterToResultFiles(a.files, a, pick);
-        console.log(JSON.stringify(P.groupResultFiles(listed, pick)
-                                   .map(g => g.label)));
-    """)
-    assert out == [answer["engine_words"] + " " + answer["noun"]]
-
-
 @pytest.mark.parametrize("cut, move", [("inside the first step's SCF", 0),
                                        ("inside a later step's SCF", 1)])
 def test_the_step_still_being_computed_is_listed_and_flagged(

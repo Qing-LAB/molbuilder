@@ -55,10 +55,13 @@
  *                         the files a run's master subsumes, so one run is
  *                         one entry (results.md § 2.3).
  *   ``groupResultFiles(entries, pickResult)`` -- pure helper that
- *                         buckets pre-filtered entries by
- *                         inspector ``resultCategory(file)`` into
+ *                         buckets pre-filtered entries by their
+ *                         heading (``headingOf``) into
  *                         ``[{label, entries}]`` for ``<optgroup>``
  *                         rendering (testing).
+ *   ``headingOf(inspector, path, meta)`` -- pure: a file's heading in
+ *                         the menu, and the name the panel's header
+ *                         gives it open (presenters.md § 2).
  *   ``readAnswer(body, pickResult)`` -- pure: the one reading of a
  *                         folder's answer -- what the menu lists, what it
  *                         opens, the point, the run of points' view -- the
@@ -212,10 +215,35 @@
     }
 
     /**
-     * Bucket the filtered result entries by inspector
-     * ``resultCategory(path, entry)`` and return a sorted ``[{label,
-     * entries}]`` array suitable for rendering as a sequence of
-     * ``<optgroup>`` blocks.
+     * The heading a file sits under in the menu, and the name the panel's
+     * header gives it when it is open: its presenter's
+     * ``resultCategory(path, meta)``, else its ``displayName`` -- one name
+     * for one file in the menu and the header (`web/presenters.md` § 2,
+     * `web/results.md` § 1).  ``meta`` is the server's reading of the file
+     * (`metaOf`), the answer the presenter was picked on.
+     */
+    function headingOf(inspector, path, meta) {
+        let label;
+        try {
+            label = (typeof inspector.resultCategory === "function")
+                ? inspector.resultCategory(path, meta)
+                : inspector.displayName;
+        } catch (e) {
+            console.warn(
+                "[results-file-picker] resultCategory() threw for "
+                + inspector.name + ":", e);
+            label = inspector.displayName;
+        }
+        if (typeof label !== "string" || !label) {
+            label = inspector.displayName || "Other";
+        }
+        return label;
+    }
+
+    /**
+     * Bucket the filtered result entries by their heading (``headingOf``)
+     * and return a sorted ``[{label, entries}]`` array suitable for
+     * rendering as a sequence of ``<optgroup>`` blocks.
      *
      *   * Inside each group, entries stay in the input order
      *     (callers feed pre-sorted-by-mtime input from
@@ -225,9 +253,6 @@
      *     descending, so the group containing the most recent
      *     result floats to the top of the dropdown -- usually
      *     what the user just ran.
-     *   * If an inspector doesn't expose ``resultCategory``, we
-     *     fall back to its ``displayName`` (a sensible default
-     *     for single-purpose inspectors).
      *
      * Pure (no DOM).  Exported for unit tests.
      */
@@ -242,24 +267,10 @@
         for (const entry of entries) {
             const inspector = pickResult(entry.path, entry);
             if (!inspector) continue;  // already filtered, but defensive.
-            let label;
-            try {
-                /* THE SAME ANSWER THE PICK WAS MADE ON, one line up.
-                 * `entry` carries the server's `{role, parser, engine}`
-                 * (`filterToResultFiles`).  Two calls, one rule: both take
-                 * `meta` (`web/presenters.md` § 3). */
-                label = (typeof inspector.resultCategory === "function")
-                    ? inspector.resultCategory(entry.path, entry)
-                    : inspector.displayName;
-            } catch (e) {
-                console.warn(
-                    "[results-file-picker] resultCategory() threw for "
-                    + inspector.name + ":", e);
-                label = inspector.displayName;
-            }
-            if (typeof label !== "string" || !label) {
-                label = inspector.displayName || "Other";
-            }
+            /* THE SAME ANSWER THE PICK WAS MADE ON, one line up: `entry`
+             * carries the server's reading of the file (`metaOf`,
+             * `filterToResultFiles`). */
+            const label = headingOf(inspector, entry.path, entry);
             if (!buckets.has(label)) buckets.set(label, []);
             buckets.get(label).push(entry);
         }
@@ -1302,6 +1313,7 @@
         mount:               mount,
         filterToResultFiles: filterToResultFiles,
         groupResultFiles:    groupResultFiles,
+        headingOf:           headingOf,
         absorbSatellites:    absorbSatellites,
         readAnswer:          readAnswer,
         askFolder:           askFolder,

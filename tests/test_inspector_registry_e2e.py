@@ -3,7 +3,8 @@ page, where alone it exists -- in JavaScript, with the presenters the page
 registered, in the order it registered them:
 
   * which viewer opens a file, which lists it in the dropdown, and under
-    which heading -- each row of ``tests/data/presenters.toml``;
+    which heading -- each row of ``tests/data/presenters.toml``; the header
+    naming the file on screen by that heading;
   * opening a viewer from the Result file menu again and again leaves on
     the page what once left -- a spectrum put away while its mode box is
     still being built among them;
@@ -151,7 +152,8 @@ def registry_answers(browser, app_at, real_runs, tmp_path_factory):
             "(names) => { const reg = (window.molbuilder || {}).inspectors;"
             "  return !!reg && names.every(n =>"
             "    reg.list().some(i => i.name === n))"
-            "  && !!(window.molbuilder.resultsFilePicker || {}).metaOf; }",
+            "  && !!(window.molbuilder.resultsFilePicker || {}).metaOf"
+            "  && !!window.molbuilder.resultsFilePicker.headingOf; }",
             arg=named, timeout=10000)
         answers = {}
         asked = {}
@@ -179,9 +181,10 @@ def registry_answers(browser, app_at, real_runs, tmp_path_factory):
                 out.pick[r.name] = name(reg.pick(r.file, r.meta || null));
             for (const r of t.result)
                 out.result[r.name] = name(reg.pickResult(r.file, r.meta || null));
+            const headingOf = window.molbuilder.resultsFilePicker.headingOf;
             for (const r of t.heading) {
                 const p = reg.pickResult(r.file, r.meta || null);
-                out.heading[r.name] = p ? p.resultCategory(r.file, r.meta || null)
+                out.heading[r.name] = p ? headingOf(p, r.file, r.meta || null)
                                         : null;
             }
             return out; }""", asked)
@@ -234,6 +237,64 @@ def test_the_dropdown_files_it_under_its_heading(registry_answers, row):
     `resultCategory` reading ``meta.engine`` or a fixed noun instead of the
     served ``engine_words`` and ``noun``."""
     assert registry_answers["heading"][row["name"]] == row.get("heading")
+
+
+def test_the_header_names_the_file_on_screen_as_the_menu_heads_it(
+        page, app_at, real_h2_layered, monkeypatch):
+    """The file on screen named twice -- *SIESTA optimization* in the Result
+    file menu, the viewer's own *Trajectory + SCF history* in the header
+    beside the folder (K2695-11) -- is caught: the header's kind is the
+    heading the menu files that file under, as it opens, after a tab return
+    and after a sidebar walk (`web/presenters.md` § 2, `resultCategory`;
+    `web/results.md` § 1).  The file is the layered H2 relaxation's first
+    `coarse` run's SIESTA output, made on the road
+    (`support.real_runs.layered`); the heading is read off the page's own
+    menu, never typed here.
+
+    MUTATIONS THIS MUST FAIL AGAINST: the header given the viewer's
+    ``displayName`` as it opens; the heading asked with no ``meta``
+    (*Trajectory* in the header); the menu's heading asked with no ``meta``,
+    the entry dropped before the heading (*Trajectory* in the menu, measured
+    2026-09-19); the viewer's own name kept for the header drawn again on a
+    tab return, or on a sidebar walk."""
+    from playwright.sync_api import expect
+
+    from conftest import point_the_one_door_at
+    from molbuilder.runs import run_of
+    from support.sidebar import walk_to
+    folder = real_h2_layered.attempt("coarse")
+    out = str(run_of(folder).stdout)
+    point_the_one_door_at(real_h2_layered.tree.parent, monkeypatch.setenv)
+    _bound(page, app_at, folder)
+    _ended_kept(page)
+    _opened(page, out, "trajectory")
+    kind = page.locator("#results-current-kind")
+
+    def the_menus_heading():
+        """The heading of the menu's group holding the file on screen."""
+        shown, heading = page.eval_on_selector(_MENU, """s => {
+            const o = s.selectedOptions[0];
+            const g = o && o.parentElement;
+            return [s.value, g && g.tagName === "OPTGROUP" ? g.label : ""];
+        }""")
+        assert shown == out and heading, (shown, heading)
+        return heading
+
+    expect(kind).to_have_text(the_menus_heading())
+    # A TAB RETURN: the folder read again, the file on screen announced
+    # again, and its view kept (`web/results.md` § 2.1).
+    ended = page.evaluate("() => window.__ended.length")
+    page.evaluate(
+        "() => document.dispatchEvent(new Event('visibilitychange'))")
+    page.wait_for_function(
+        "(n) => window.__ended.slice(n).some(d => d.unchanged)",
+        arg=ended, timeout=WAIT_MS)
+    expect(kind).to_have_text(the_menus_heading())
+    # A SIDEBAR WALK: the header drawn again around the file on screen.
+    walk_to(page, real_h2_layered.bundle)
+    expect(page.locator("#results-current-file")).to_contain_text(
+        "the sidebar has moved on", timeout=WAIT_MS)
+    expect(kind).to_have_text(the_menus_heading())
 
 
 # --------------------------------------------------------------------- #
