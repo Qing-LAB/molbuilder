@@ -93,6 +93,7 @@ flowchart LR
   P -->|"open, follow, Update"| L["POST /api/spectra/load"]
   P -->|"Write frame set..."| F["POST /api/spectra/frameset"]
   P -->|"Write weights"| WW["POST /api/spectra/weights"]
+  P -->|"Write the table"| WT["POST /api/spectra/raman-stages"]
   P -.->|"the laser, width and share applied"| X
   X -->|"what the export takes"| O["GET /api/export/offer"]
   X -->|"NetCDF or CSV"| E["GET /api/export"]
@@ -979,7 +980,7 @@ Raman view, where no laser is applied ("… name one (the Laser wavelength
 (nm) box) to add CO2.raman.nc"); the steps, where no run's steps are there;
 for a calculation with *Refine Raman* stages, that it exports one stage's
 run and where the calculation's Raman across its stages is
-(`postprocess.raman_stages`, below) — or a refusal in its words. A sentence that names a box names it by its label
+(`postprocess.raman_stages`, below, or its file where it is written) — or a refusal in its words. A sentence that names a box names it by its label
 on the page (§ 2.1). On the carried CO₂ at 633 nm and a hundredth (the route
 the bar asks, § 6):
 
@@ -1044,6 +1045,22 @@ shown yet, in the sweep's words (its state said once). The page draws the server
 the server's (`dom.codeWords`) — and computes nothing. The CSV carries
 `raman_from_stage`, `raman_from_cutoff_ev`, `raman_from_broaden_ev` and
 `raman_cut_move`.
+
+**Write the table** *(the person, 2026-12-20: "add the button on the Results
+tab too")*. Beside the note under the table, *Write the table* writes the
+table as it is shown — at the laser, the width and the share applied on the
+bar, from the runs as they stand at the click — into
+`<label>.raman-stages.json` in the calculation's folder (`POST
+/api/spectra/raman-stages`, § 6): the file `jobset summarize task
+--laser-nm` and a script's `postprocess.write_raman_stages` write, through
+one writer ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12,
+part 0.1, item 7). No confirm — it is molbuilder's own summary, which no
+run reads, and writing it again is how it is brought up to date. A line
+beside the button names the file written until the table is drawn again,
+and the folder is announced so a list showing it is redrawn
+([`projects.md`](?doc=web/projects.md) § 2); a refusal is said on the bar's
+line, *Table not written: …*. The tab never reads the file back: it
+composes the table on every load.
 
 **The step and the width, once or stage by stage.** A *Refine Raman* stage may
 set its own Raman step and Optical resolution, so the table is served with
@@ -1672,7 +1689,7 @@ final — so the launch is the last step a person takes on both engines
 
 ## 6. The routes
 
-The viewer asks three spectra routes; the Results tab's Export bar and each
+The viewer asks four spectra routes; the Results tab's Export bar and each
 chart's Export button ask the export routes; the sweep page (another viewer)
 asks the last. The full request and reply of each is
 [`web-api.md`](?doc=web/web-api.md)'s row; the describe half's routes — the
@@ -1682,6 +1699,7 @@ catalogue's schema, the live checks, the hand-over — are § 5's.
 |---|---|---|---|
 | `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `activity_share` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run}`: the result whole, the page's constants and every view asked, each key as [`web-api.md`](?doc=web/web-api.md)'s load row names it; `run`, how the run the file belongs to is doing. Or a typed error with a `kind`: missing → 404, malformed → 400, a field of the file it refuses → 400 `kind` `field`, a result written before its floor, its version 9 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1), or stating no version → 400 `kind` `parse_error`, in its reader's words with its way on — one of another version is read by key, its version said in `X-Molbuilder-Said`; an ask it refuses — the temperature, a view's ask, the share, the dialog's state — 400 `kind` `ask`, each box named by its label (§ 2.1), and `ask` the key the refused value was sent as — `temperature_k`, `activity_share`, inside a view's ask the one its reader refused (`laser_nm`, `broaden_ev`, `direction`, `partition`; `raman` or `infrared` for an ask refused whole: not an object, another key), `frameset_state` for the dialog's state: the kind the page puts a remembered value back on, and the value it puts back (§ 7) |
 | `POST /api/spectra/weights` | *Write weights* (§ 3.4) | `{path, stage, weights}` — the result shown, a stage it shows a column for, the column as shown: `{"<mode>": weight or null}` | `{ok, stage, written, column}` — the file written, by its absolute path, whose folder the page announces ([`projects.md`](?doc=web/projects.md) § 2), and the stage's column read back, the shape of one of `raman_weights.stages`; 400, its words said: a stage the result shows no column for — one that lists no mode yet among them — a mode outside the column's modes, a weight not a number from 0 |
+| `POST /api/spectra/raman-stages` | *Write the table* (§ 3.3) | `{path, raman, activity_share}` — the result shown, the laser and width applied (`{laser_nm, broaden_ev?}`), the share applied | `{ok, written}` — `<label>.raman-stages.json` written, by its absolute path, whose folder the page announces ([`projects.md`](?doc=web/projects.md) § 2); 400, its words said: a result the table does not merge, an ask its reader refuses, a calculation that does not read |
 | `POST /api/spectra/frameset` | *Write frame set…* (§ 4.3) | `{path, mode, nodes, out}` and the state's value — `temperature_k` or `quanta` as the dialog names the state, or `mean_quanta` — the result shown, whose folder the server takes as its run's; the mode's number and the frame count, one of `constants.frameset_nodes` (`vibration.OFFERED_NODES`), each as sent and refused by its door where it is no whole number; the pair to write, inside the tree, where a file may be written | `{ok, path, written, frames: [{q_sigma, max_atom_displacement_ang, weight}], lines, holds, straight_line_stretch, said}` — each frame's line, what the state holds, the bond check's line (`null` for a vibration with no bond) in the words the command line prints, the pair's address in the tree and its full path, what the writer said — or the toolkit's refusal in its words (400) |
 | `GET /api/export` | the calculation's Export bar (§ 3.3; [`results.md`](?doc=web/results.md) § 1.1) | `?path=` the result shown, `format=` `netcdf` or `csv`, and the export's asks by name ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | one zip, its name the server's, and what it holds without in `X-Molbuilder-Said` ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
 | `GET /api/export/offer` | the calculation's Export bar | `?path=` | what the export takes — its forms, its asks, the document that reads it — or `null` for a path in no calculation |
@@ -2051,6 +2069,14 @@ the table's cut; the stages not shown yet in the sweep's words, on the
 carried CO₂ with a refinement not prepared
 (`tests/test_refine_raman.py`). The two columns and
 the shading drawn in a browser are untested; the page's load is checked.
+*Write the table* by clicks, at the laser, width and share applied, the file
+the load's table at the same ask
+(`tests/test_refine_raman_e2e.py::test_write_the_table_writes_the_table_as_shown`);
+a script's write read back and written again at another laser
+(`tests/test_refine_raman.py::test_a_script_writes_the_table_and_reads_it_back`);
+`summarize task`'s next step asking for the laser in words, the line run as
+printed and then with `--laser-nm`
+(`tests/test_refine_raman_e2e.py::test_summarize_writes_the_table_at_the_laser_the_next_step_asks_for`).
 
 **Each stage's weights** (§ 3.4) — on a real CO₂ with a refinement prepared,
 the refinement's column set by clicks: a weight typed, *Write weights*

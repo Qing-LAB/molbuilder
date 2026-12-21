@@ -952,9 +952,9 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     group finished and none to pick, the last names `summarize task` where
     the task's result gathers its stages (`summarize.task_summary`)."""
     from ..joblist import holding
-    from .commands import reason_of, said_lines
+    from .commands import reason_of, said_lines, summarize_line
     from .ready import way_back
-    from .summarize import task_summary
+    from .summarize import asked_of, task_summary
     base = Path(calc.base)
     from ..identity import stage_key
     by = {stage_key(s.name): s for s in rows}
@@ -1110,11 +1110,14 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                   if s.state != _DONE or to_pick[i]), None)
     if first is not None:
         out[first] = dataclasses.replace(out[first], next=True)
-    elif _every_group_finished(out) and task_summary(calc) is not None:
+    elif (_every_group_finished(out)
+          and (summary := task_summary(calc)) is not None):
+        # THE LINE AS IT RUNS, each value only the person knows asked for
+        # in words after it (`job-system.md` § 5.3; `summarize.asked_of`).
         out[-1] = dataclasses.replace(
             out[-1], next=True,
             words="finished -- every group has; gather the results",
-            lines=[command("summarize", TASK, base=base)])
+            lines=[summarize_line(base, asked_of(calc, summary))])
     # EACH JOB PREP FORMED, ITS NOTES AFTER ITS STEP -- the last group's
     # *gather the results* too: never in its step's place (`job-system.md`,
     # *The next step*).

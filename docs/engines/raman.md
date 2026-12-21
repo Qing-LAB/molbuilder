@@ -142,7 +142,7 @@ not done is its validation**: whether a coarse stage ranks the modes as a fine o
 
 ### 3d. One dataset, or one per stage?
 
-Each stage's run keeps its own result and its own data file; **nothing merges files**. The
+Each stage's run keeps its own result and its own data file; **no run's file is merged**. The
 merge is composed on demand, by one function on the server (`spectra.raman_stages`): each
 mode's strength **from the stage with the finest cutoff that computed it** (the later
 stage where two share a cutoff), that stage and its cutoff named, every other stage's
@@ -155,6 +155,7 @@ value kept beside it. Where each reader meets it:
 | **the table's *CSV*** | the merged rows, with `raman_from_stage`, `raman_from_cutoff_ev`, `raman_from_broaden_ev` (each row's smoothing) and `raman_cut_move` |
 | **the calculation's *Export* bar** (netCDF files) | **one stage's run**, not the merged table — the bar's sentence says so and names where the merged table is |
 | **a script** | **one call**, `postprocess.raman_stages(folder, laser_nm=…)` — any folder or file of the calculation — the same table the page shows |
+| **the table as a file** | `<label>.raman-stages.json` in the calculation's folder: the merged table as it stood when written — by `jobset summarize task --laser-nm <wavelength>`, the Results tab's *Write the table*, or `postprocess.write_raman_stages(folder, laser_nm=…)`, one writer for the three; written again to bring it up to date, nothing rewriting it on its own ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0.1, item 7) |
 
 Where the stages were smoothed or pushed differently, no place names one stage's for all:
 the summary says *each stage broadened to its own width*, the CSV's column name drops the
@@ -245,9 +246,8 @@ These change what molbuilder computes or how; each is an item of
   request, on both engines (R14).
 - **I2-145, PySCF's pushed geometries started from the resting one's electrons** — faster;
   no answer changes.
-- **Refining selected modes, live: the table as a file (2.115.2)**
-  — designed in `engines/vibration.md` § 5.12, part 0; a shipped example with a refinement
-  stage still none (§ 3d).
+- **A shipped example with a refinement stage** — none yet reads a calculation with a
+  *Refine Raman* stage (§ 3d).
 - **Raman's claims to investigate** — § 4, R1–R17.
 
 ## 7. Not tracked here — runs that would check what is built

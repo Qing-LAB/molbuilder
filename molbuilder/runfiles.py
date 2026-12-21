@@ -142,6 +142,7 @@ ROLE_TRANSPORT_DATA = ".transport.nc"      # the same results as data
 ROLE_TBT_DIGEST    = ".{tbt}.digest.nc"    # a transmission point's data file, read
 ROLE_TBT_DIGEST_CLAIM = ROLE_TBT_DIGEST + ".reading"   # its reading under way
 ROLE_FC_SWEEP      = ".fc-sweep.json"      # a displacement sweep, compared
+ROLE_RAMAN_STAGES  = ".raman-stages.json"  # the Raman across the stages, a table
 ROLE_CONCLUDED     = ".concluded"          # the conclusion marker
 ROLE_RUNTIME_INFO  = ".runtime_info.json"  # what `molbuilder runtime-info` read
 #: THE ONE LAYOUT'S NAME (`project-layout.md` § 1) -- what every description
@@ -1610,6 +1611,21 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='`jobset summarize task`',
              door="parse.sidecars.fc_sweep.FcSweepRecordFileParser",
              only="two or more force-constant stages"),
+    # A SIESTA VIBRATION'S RAMAN ACROSS ITS STAGES, as a file (`engines/
+    # vibration.md` § 5.12, part 0.1, item 7): the merged table as it stood
+    # when written, the runs staying the data -- a record, so no folder
+    # opens at it; written whole by its one writer, whichever asks.
+    Artifact(ROLE_RAMAN_STAGES, "the Raman across the stages at one laser, "
+                                "as it stood when written: each stage's run "
+                                "and width, each mode's strength from the "
+                                "finest cutoff that computed it, the cut, "
+                                "the stages pending or failed",
+             staged=False, engine="siesta", calculation="vibration",
+             when="summarize", level="calculation", kind="record",
+             writer="`jobset summarize task --laser-nm`, the Results tab's "
+                    "*Write the table*, `postprocess.write_raman_stages`",
+             door="parse.sidecars.raman_stages.RamanStagesRecordFileParser",
+             only="a Refine Raman stage"),
     # THE CONCLUSION MARKER -- the wrapper's last act on its main line, or
     # its exit trap's when the script fails on its own first
     # (`project-layout.md` § 1.6.3).

@@ -11,6 +11,13 @@ by ``job-set.json``'s own data, each trial parsed with the pure parsers in
 :mod:`molbuilder.bench.result`, the verdict written as a proposal of
 WHAT WAS MEASURED -- the winning configuration and its knobs.  A wall
 and a memory are NOT proposed (`execution/generator.md` § 4.3a).
+
+Serves ``molbuilder jobset summarize task`` too: a kind's summary on its
+engine (:class:`TaskSum`, the kind table's ``sum`` part), each option it
+reads declared with its rule (:class:`SumOption`), every pair's summary
+and option (:func:`summaries`, :func:`sum_options`) and the values a
+calculation is asked for in words (:func:`asked_of`;
+`engines/vibration.md` § 5.12, part 0.2).
 """
 
 from __future__ import annotations
@@ -706,6 +713,24 @@ class Summed:
 
 
 @dataclass(frozen=True)
+class SumOption:
+    """ONE OPTION A SUMMARY READS, judged per calculation
+    (`engines/vibration.md` § 5.12, part 0.2, *what `summarize task` adds
+    up*): its ``name`` -- the keyword ``run`` takes it by, its flag the name
+    with dashes by the one rule (`commands.option_flag`), its value a number
+    (`_cli._sum_options`) -- the ``help`` the verb shows beside it;
+    ``why_not``, the sentence why a
+    calculation has nothing it applies to, ``None`` where it applies; and
+    ``asks``, where a file needs it, the words the next step asks for its
+    value in, after its flag (`job-system.md` § 5.3: a value only the
+    person knows is asked for in words, never a ``<placeholder>``)."""
+    name: str
+    help: str
+    why_not: Callable[[Any], Optional[str]]
+    asks: Optional[str] = None
+
+
+@dataclass(frozen=True)
 class TaskSum:
     """WHAT ``summarize task`` ADDS UP for a kind on an engine -- the part
     its record names (``sum``, `execution/architecture.md` § 3.3), declared
@@ -714,27 +739,52 @@ class TaskSum:
     ``event`` is the ledger's word for it; ``run(calc, base, *, say,
     **options)`` reads what has landed in ``calc`` and writes its files in
     ``base``, the folder as typed, saying each reading as it goes through
-    ``say``; ``options``, the verb's options it reads; ``why_none``, why a
-    calculation of the pair has nothing to add up -- asked of the
-    calculation (its description and template) -- ``None`` when it has
-    something, which every calculation has unless the pair says."""
+    ``say``; ``options``, the options it reads, each with the rule that
+    says why a calculation has nothing it applies to (:class:`SumOption`);
+    ``why_none``, why a calculation of the pair has nothing to add up --
+    asked of the calculation (its description and template) -- ``None``
+    when it has something, which every calculation has unless the pair
+    says."""
     event: str
     run: Callable[..., Summed]
-    options: Tuple[str, ...] = ()
+    options: Tuple[SumOption, ...] = ()
     why_none: Callable[[Any], Optional[str]] = lambda calc: None
+
+    def option(self, name: str) -> Optional[SumOption]:
+        """The option it reads by ``name``, or ``None``."""
+        return next((o for o in self.options if o.name == name), None)
 
 
 def sum_of(task) -> Optional[TaskSum]:
     """THE SUMMARY THIS DESCRIPTION'S PAIR NAMES -- its kind's record on its
     engine (``sum``, `execution/architecture.md` § 3.3): a transport
     calculation's record and data file (`engines/transport.md` § 2a.12), a
-    SIESTA vibration's force-constant stages compared
-    (`engines/vibration.md` § 5.9) -- or ``None``, a pair whose stages each
-    write their own result.  The one door, asked by the verb
-    (`_cli.summarize_cmd`), which says why when the description has nothing
-    to add up, and by :func:`task_summary`."""
+    SIESTA vibration's force-constant stages compared and its Raman across
+    its stages (`engines/vibration.md` § 5.9, § 5.12) -- or ``None``, a
+    pair whose stages each write their own result.  The one door, asked by
+    the verb (`_cli.summarize_cmd`), which says why when the description
+    has nothing to add up, and by :func:`task_summary`."""
     from ..kind_table import part_of
     return part_of(task.calculation, task.engine, "sum")
+
+
+def summaries() -> Tuple[Tuple[str, str, TaskSum], ...]:
+    """EVERY PAIR THAT NAMES A SUMMARY -- ``(kind, engine, summary)``, in
+    the kind table's order: what the verb offers and says, never a list of
+    its own."""
+    from ..kind_table import kind, kinds, part_of
+    return tuple((k, e, part_of(k, e, "sum")) for k in kinds()
+                 for e in kind(k).engines if part_of(k, e, "sum") is not None)
+
+
+def sum_options() -> Tuple[SumOption, ...]:
+    """EVERY SUMMARY'S OPTIONS, each name once, in the table's order --
+    what `summarize` offers as its options (`_cli.summarize_cmd`)."""
+    seen: Dict[str, SumOption] = {}
+    for _k, _e, got in summaries():
+        for option in got.options:
+            seen.setdefault(option.name, option)
+    return tuple(seen.values())
 
 
 def task_summary(calc) -> Optional[TaskSum]:
@@ -746,11 +796,19 @@ def task_summary(calc) -> Optional[TaskSum]:
     return got if got is not None and got.why_none(calc) is None else None
 
 
+def asked_of(calc, summary: TaskSum) -> Tuple[SumOption, ...]:
+    """THE OPTIONS ``calc``'S SUMMARY NEEDS A VALUE FOR -- each that a file
+    needs (``asks``) and that applies to it: what the next step asks for in
+    words (`runstatus._steps`)."""
+    return tuple(o for o in summary.options
+                 if o.asks is not None and o.why_not(calc) is None)
+
+
 __all__ = [
     "parse_point", "discover_points_from_jobset", "run_summarize_jobset",
     "sweep_view", "swept_coordinates", "metrics_words",
     "bench_record",
     "summary_text",
-    "recommendation_text", "sum_of", "task_summary", "TaskSum", "Summed",
-    "SumError",
+    "recommendation_text", "sum_of", "summaries", "sum_options",
+    "task_summary", "asked_of", "TaskSum", "SumOption", "Summed", "SumError",
 ]

@@ -190,9 +190,11 @@ def why_no_sweep(calc) -> Optional[str]:
     to compare, in the sentence `summarize task` refuses with, or ``None``
     when it has one (`engines/vibration.md` § 5.9): fewer than two
     force-constant stages.  THE ONE RULE, asked by the sweep
-    (:func:`collect_sweep`) and,
-    as the vibration's summary's ``why_none`` (`spectra/vibration_sum.py`),
-    by the verb and the task's next step."""
+    (:func:`collect_sweep`) and by the vibration's summary
+    (`spectra/vibration_sum.py`) -- whether it composes a sweep, the rule
+    its ``--tolerance-cm1`` is refused by, and, with
+    `raman_stages.why_no_refinement`, its ``why_none`` -- and so by the verb
+    and the task's next step."""
     names = sweep_stages(calc)
     if len(names) < 2:
         return (f"this vibration has {len(names)} force-constant stage(s) "

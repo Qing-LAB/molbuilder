@@ -55,6 +55,15 @@ def bundle_flag(base) -> str:
     return f" --bundle {shlex.quote(address(base))}"
 
 
+def option_flag(name: str) -> str:
+    """AN OPTION AS IT IS TYPED -- its name with dashes (``laser_nm`` ->
+    ``--laser-nm``): the one spelling of a declared option, an export's ask
+    (`model/datafiles.md` § 5a) and a summary's option (`summarize.SumOption`)
+    alike -- the option a command offers, and how every refusal, note and
+    next step names it."""
+    return "--" + name.replace("_", "-")
+
+
 def command(verb: str, *words, base, flags=()) -> str:
     """``molbuilder jobset <verb> <words> <flags>`` and the calculation's
     ``--bundle``: one command.  ``base`` is required -- the calculation a
@@ -65,6 +74,22 @@ def command(verb: str, *words, base, flags=()) -> str:
     parts = [JOBSET_PROG, verb, *(str(w) for w in words if w is not None),
              *(str(f) for f in flags)]
     return " ".join(parts) + (bundle_flag(base) if base is not None else "")
+
+
+def summarize_line(base, asked=(), typed=()) -> str:
+    """``summarize task`` on the calculation, as a line that runs as printed,
+    each value only the person knows asked for in words after its ``#``
+    (`job-system.md` § 5.3) -- ``asked``, the summary's options that ask
+    (`summarize.asked_of`: each its ``name`` and the words it ``asks`` in);
+    ``typed``, the options the person typed, ``(name, value)`` each, kept
+    on the line as a line offered again keeps its flags (:func:`_typed_words`).
+    The next step's line and a summary's own asking line alike."""
+    flags = _typed_words([(option_flag(name), value)
+                          for name, value in typed])
+    asks = "; ".join(f"then the same with {option_flag(o.name)} and "
+                     f"{o.asks}" for o in asked)
+    return (command("summarize", TASK, base=base, flags=flags)
+            + (f"   # {asks}" if asks else ""))
 
 
 def configured_mode() -> Optional[str]:
@@ -185,7 +210,8 @@ def _typed_words(typed, mode: Optional[str] = None) -> List[str]:
     switch's value ``True`` -- as the words of a line, each value quoted;
     with ``mode``, only the flags that mode reads (:data:`LAUNCH_FLAGS`; a
     flag no row names -- `--yes` -- is every mode's).  The one shape typed
-    flags travel in, to every launch line."""
+    flags travel in, to every line offered again -- a launch line, a
+    summary's asking line (:func:`summarize_line`)."""
     read = {f.flag: f.modes for f in LAUNCH_FLAGS}
     return [x for flag, value in typed
             if mode is None or mode in read.get(flag, (mode,))
@@ -641,7 +667,8 @@ def stage_lines(kind: str, *, base, groups=(), stages=(),
     return out
 
 
-__all__ = ["TASK", "BENCH", "words_for", "bundle_flag", "command",
+__all__ = ["TASK", "BENCH", "words_for", "bundle_flag", "option_flag",
+           "command", "summarize_line",
            "configured_mode", "prep_group_lines",
            "prep_sequence_lines",
            "launch_lines", "lines", "run_first", "name_a_stage",

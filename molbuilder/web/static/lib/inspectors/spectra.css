@@ -287,6 +287,9 @@
 .modes-notes[hidden],
 .modes-notes p[hidden] { display: none; }
 .modes-notes p { margin: 0 0 var(--space-xs); }
+/* WRITE THE TABLE at the end of the Raman-from note (web/spectra.md
+ * § 3.3), the file it wrote named beside it in the note's own colour. */
+.modes-notes .raman-stages-write { font-size: var(--text-xs); }
 .ir-explain { margin: 0; }
 /* Why this result carries no infrared: a line of its own, so none of page-shell's
  * left indent (meant for a status trailing a button). */

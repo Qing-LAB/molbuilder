@@ -2,7 +2,8 @@
 § 5.12): what prep records and says of it, the job it is, the notes its
 description draws, that it is no displacement sweep's stage, that a launch
 again of its run that planned nothing plans again, the table the Spectra
-page serves while it has not run, and each stage's weight column the page
+page serves while it has not run, that table written by a script and read
+back (`postprocess.write_raman_stages`), and each stage's weight column the page
 is served and draws -- what a refinement waiting to plan will run, and
 nothing for one launched cold, the
 first stage's result followed while it runs, a stage that lists no mode
@@ -265,6 +266,41 @@ def test_the_first_stages_result_is_served_the_table_saying_the_refinement_not_r
                "over the calculation" in w for w in written.said), \
         written.said
 
+
+
+def test_a_script_writes_the_table_and_reads_it_back(isolated_projects_root):
+    """A script that writes the table across the stages and reads it back
+    must get the table as composed at that moment, and writing it again
+    must replace it -- or a script trusts a file that is not current
+    (`engines/vibration.md` § 5.12, part 0.1, item 7: *write it, then read
+    it*, *Writing it again is the refresh*; part 0.2, *the table as a
+    file*: the composer's answer as it is served).  The carried CO2 with a
+    Refine Raman stage added through Task setup's Save, not prepared: `freq`
+    merged, `refine` pending -- written at 633 nm and read back through
+    `postprocess.parse`, then written again at 785 nm."""
+    from molbuilder.postprocess import parse, raman_stages, write_raman_stages
+    from support.real_runs import carried
+    from support.road import ladder_edited
+    bundle = carried(isolated_projects_root, "CO2")
+    assert ladder_edited({"added": [{"name": "refine", "overrides": {
+        "raman_refine": True}}]}, bundle)
+
+    def composed(laser_nm):
+        # THE COMPOSER'S ANSWER AS A FILE HOLDS IT: through JSON.
+        return json.loads(json.dumps(
+            raman_stages(bundle, laser_nm=laser_nm).to_wire()))
+
+    path = write_raman_stages(bundle, laser_nm=633.0)
+    got = parse(path).payload
+    wire = composed(633.0)
+    assert [p["stage"] for p in wire["pending"]] == ["refine"], wire
+    assert {k: got.get(k) for k in wire} == wire
+    assert got["label"] == "CO2", got
+    # WRITTEN AGAIN, at another laser: the same file, now that table.
+    assert write_raman_stages(bundle, laser_nm=785.0) == path
+    got = parse(path).payload
+    wire = composed(785.0)
+    assert (got["laser_nm"], {k: got.get(k) for k in wire}) == (785.0, wire)
 
 #: HOW THE REFINEMENT IS LAUNCHED, and the calls `postprocess.raman_queue`
 #: then says are to come, each with its turn: from the first stage's run,

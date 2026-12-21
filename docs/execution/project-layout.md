@@ -774,8 +774,8 @@ a restore returns the whole folder to a saved state (row 16). In order:
 | 12 | the run runs | the engine, the run script, the monitor | ⑤ | the output, the engine's own files, the monitor's pair, the notification record |
 | 13 | the script ends on its own | the run script | ⑤ | `<base>.concluded` |
 | 14 | a job found gone with no marker | the first reader on its machine | ⑤ | `run.json`'s `ended` |
-| 15 | `jobset summarize` | `summarize` | ③, `bench/` | a transport or force-constant sweep's records; `bench-result.json` |
-| 16 | a person asks | `molbuilder runtime-info`, the Results tab, `jobset scratch --empty`, `molbuilder checkpoint restore` | anywhere | readings kept beside a file, scratch removed; with a restore, the whole folder returned to a saved state ([`checkpointing.md`](?doc=execution/checkpointing.md) § 7) |
+| 15 | `jobset summarize` | `summarize` | ③, `bench/` | a transport or force-constant sweep's records, and with `--laser-nm` a SIESTA vibration's Raman across its stages; `bench-result.json` |
+| 16 | a person asks | `molbuilder runtime-info`, the Results tab, `jobset scratch --empty`, `molbuilder checkpoint restore`, `postprocess.write_raman_stages` | anywhere | readings kept beside a file, scratch removed; the Raman across the stages in ③ (*Write the table*, or a script); with a restore, the whole folder returned to a saved state ([`checkpointing.md`](?doc=execution/checkpointing.md) § 7) |
 | 17 | every verb, as it decides | the verb (`jobset.ledger.record`) | ③ | one line per decision in `jobset-decisions.log` |
 
 Notes on the rows:
@@ -1228,6 +1228,7 @@ pair's sidecar, never in a file of its own
 | `<label>.transport.json` *(transport)* | the transport results, summarised by `summarize task` from the transmission points that ran | `jobset summarize task` | `parse.sidecars.transport.TransportRecordFileParser` | result |
 | `<label>.transport.nc` *(transport)* | the transport results as data on their grid -- every point's raw outputs beside what is derived from them, a frame set's definition beside every frame's values (NetCDF-4) | `jobset summarize task` | `transport.datafile.read_data_file` | result |
 | `<label>.fc-sweep.json` *(SIESTA, vibration)* — only: two or more force-constant stages | the force-constant stages compared, when the ladder has two or more (a displacement sweep), by `summarize task`: each stage and what it varied, every mode's frequency per stage, the force-constant changes, and where each stage's files are | `jobset summarize task` | `parse.sidecars.fc_sweep.FcSweepRecordFileParser` | result |
+| `<label>.raman-stages.json` *(SIESTA, vibration)* — only: a Refine Raman stage | the Raman across the stages at one laser, as it stood when written: each stage's run and width, each mode's strength from the finest cutoff that computed it, the cut, the stages pending or failed | `jobset summarize task --laser-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` | `parse.sidecars.raman_stages.RamanStagesRecordFileParser` | record |
 | `<base>.<engine>.hierarchical.pipeline.log` | what each step of a prep received, decided and produced | every prep, from either door, beside its `STAGE-PLAN.md` | none | record |
 | `task.json` | the description: what varies, the stages, the layout, the structure | `molbuilder describe` and the Transport tab's Describe; Task setup's Save | `task.of` | source |
 | `job-request.json` | the job request: the queue, time limit and memory asked, the run cards, each stage's group, a benchmark's plan, the reports | `molbuilder describe` and the Transport tab's Describe; Task setup's Save | `job_request.of` | source |

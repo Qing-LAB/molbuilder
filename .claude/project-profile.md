@@ -118,6 +118,15 @@ and `tests/test_launch_door_gate.py`'s job rows.
 - `lib/one-stop-list.js` -- every list's keys and the stop they keep over a
   redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
   page.
+- The lines molbuilder prints (`jobset.commands`: `command`, `launch_lines`,
+  `summarize_line`; typed flags in one shape, `_typed_words`; a declared
+  option's one spelling, `option_flag`) -- read by `jobset status`'s next
+  step, every verb's refusal, the summary's asking line and `jobset export`;
+  a line offered again keeps the flags as typed, a value only the person
+  knows asked for in words after its `#` (`job-system.md` § 5.3). A
+  summary's options are declared with their rule (`summarize.SumOption` on
+  `TaskSum.options`) -- the verb's options, its refusals and the next step's
+  asking line read them.
 
 ## Running the project's code in isolation
 

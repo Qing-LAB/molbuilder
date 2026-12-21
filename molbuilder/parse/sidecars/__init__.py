@@ -12,6 +12,7 @@ start (`calculation.register_readers`, `execution/architecture.md` § 2.1).
 
 from molbuilder.parse.registry import register
 from .fc_sweep import FcSweepRecordFileParser
+from .raman_stages import RamanStagesRecordFileParser
 from .molstruct import MolstructSidecarFileParser
 from .spectra import SpectraSidecarFileParser
 from .transport import TransportRecordFileParser
@@ -25,6 +26,9 @@ register(TransportRecordFileParser)
 # A SIESTA vibration's displacement sweep (`engines/vibration.md` § 5.9) --
 # the transport record's twin, offered at the calculation root.
 register(FcSweepRecordFileParser)
+# Its Raman across the stages (`engines/vibration.md` § 5.12, part 0.1,
+# item 7) -- the sweep record's twin, read by a script.
+register(RamanStagesRecordFileParser)
 # A run of points' index -- every point of a transport rung's run, every
 # call of a SIESTA vibration's (`execution/runs-of-points.md` § 2.3),
 # offered in the run.
@@ -34,6 +38,7 @@ register(NotifiedFileParser)
 __all__ = [
     "FcSweepRecordFileParser",
     "MolstructSidecarFileParser",
+    "RamanStagesRecordFileParser",
     "SpectraSidecarFileParser",
     "TransportRecordFileParser",
     "RunPointsFileParser",

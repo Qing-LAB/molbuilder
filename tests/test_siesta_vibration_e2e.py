@@ -812,11 +812,12 @@ def test_unticked_the_run_relaxes_first_and_measures_at_the_relaxed_geometry(
     # at -- where the relaxation ended, in the user order
     assert np.allclose(d["structure"]["positions"], relaxed, atol=1e-5)
 
-    # ...and summarize derives nothing: with one stage there is no sweep to
-    # summarize (§ 5.9, I22).
+    # ...and summarize derives nothing: with one stage there is neither a
+    # sweep to summarize nor a table across stages, the refusal naming both
+    # (§ 5.9, I22; § 5.12, part 0.1, item 7).
     said = unticked.said["summarize"]
     assert said.exit_code != 0 and "a sweep compares two or more" in \
-        said.output, said.output
+        said.output and "no Refine Raman stage" in said.output, said.output
     # LAUNCHED AGAIN finished, the bends left out and no mode on left:
     # refused in the kind's words, and no run opened (§ 5.11, part 6;
     # § 5.12, part 0; `runs-of-points.md` § 1.2, rule 10).

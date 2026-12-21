@@ -85,7 +85,7 @@ groups*).
 jobset prep task      # the groups, and which are prepared; prepare the one(s) you pick
 jobset launch task    # send the next group whose upstream has finished -- one job
 jobset status         # every stage: where it stands, and what is next
-jobset summarize task # read a result that gathers stages (a transport I-V, a sweep)
+jobset summarize task # read a result that gathers stages (a transport I-V, a sweep, Raman refined)
 jobset prep bench <stage> · launch bench <stage> · summarize bench <stage>
                       # a benchmark measures ONE stage, named (§ 7)
 ```
@@ -550,7 +550,11 @@ group says so — and, for a calculation whose result gathers its stages,
 names `summarize task`: one door, asked by the step and by the
 verb alike (`summarize.sum_of`, the summary the kind table names for the
 calculation's kind on its engine — a transport calculation's, a SIESTA
-vibration's displacement sweep). A benchmark keeps its own next step (§ 7).
+vibration's displacement sweep and Raman across its *Refine Raman* stages).
+A value only the person knows that the summary reads — the laser a Raman
+across the stages is read at — is asked for in words after the line, which
+runs as printed (§ 5.3; `summarize.asked_of`). A benchmark keeps its own
+next step (§ 7).
 
 **Shown where the next step is asked, and nowhere else:**
 
@@ -587,7 +591,12 @@ each group, and what is next:
 
 Once the transmission has finished, the last group says *finished -- every
 group has; gather the results -- next:* `molbuilder jobset summarize task
---bundle AuBDTAu/transport/lowbias_local`.
+--bundle AuBDTAu/transport/lowbias_local`. A SIESTA vibration with a
+*Refine Raman* stage asks for its laser beside the line:
+
+```text
+           molbuilder jobset summarize task --bundle P/spectrum/CO2   # then the same with --laser-nm and your laser's wavelength in nm, for the Raman across the stages
+```
 
 #### Every refusal, and its way on
 
@@ -1608,7 +1617,7 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset prep bench <stage>` | the machine's record read, the grid enumerated, the trials rendered into the stage's `bench/` | `--target`, `--domain`, `--time`, `--mem` | a saved state; the sweep's trials, their shelves' headers, its `job-set.json` and `STAGE-PLAN.md` in `bench/` | § 7 |
 | `jobset launch task` | one group; several as one job launching each in turn; or one stage again | `--group N`, `--stage NAME`, `--mode direct\|submit\|ask`, `--from`, `--cold`, `--gather`, `--foreground`, `--time`, `--yes`, `--dry-run` | at a group's first launch, a saved state; each run filled; `run.json`; the job's address; the ledger | § 6.0, § 5.4 |
 | `jobset launch bench <stage> [<trial>]` | under `submit`, the trials not yet launched as one job per resource shelf; under `direct`, each here in turn, in one walk; a named trial alone | `--mode`, `--only cpu\|gpu`, `--trial-timeout`, `--time`, `--yes`, `--dry-run` | each trial's `run.json`; the walk's script and log | § 6.0, § 7 |
-| `jobset summarize task` | a transport calculation's bias points into `<label>.transport.json` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12); a SIESTA vibration's force-constant stages into `<label>.fc-sweep.json` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9); any other calculation refused — its outputs *are* its results | `--tolerance-cm1` | that record | *The next step* |
+| `jobset summarize task` | a transport calculation's bias points into `<label>.transport.json` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12); a SIESTA vibration's force-constant stages into `<label>.fc-sweep.json` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), and with `--laser-nm` its Raman across its *Refine Raman* stages into `<label>.raman-stages.json` (§ 5.12, part 0.1, item 7); an option refused where the calculation has nothing it applies to; any other calculation refused — its outputs *are* its results | `--tolerance-cm1`, `--laser-nm` — the summary's own options (`summarize.SumOption`) | that record, or those two | *The next step* |
 | `jobset summarize bench <stage>` | the trials' measurements, the winner, and the report — printed | — | `bench/bench-result.json` | § 7.1 |
 | `jobset status [<stage>]` | every stage, where it stands, and each group's next step; with a stage, that stage in full | — | only a run's ending, once, in its launch record, when it finds the run ended (§ 6.0a) | below |
 | `jobset scratch` | an engine's scratch the runs hold, listed; with `--empty`, the files no run still going keeps, removed after one question | `--empty`, `--yes` | the ledger, when it removes | below |
@@ -1666,8 +1675,12 @@ what the verbs and their refusals print.
   want of a mode or of a header — is the whole command, its flags as typed
   that the mode reads (`commands.launch_with`), never "the same command with
   `--mode X`".
-- **A name only the person knows** (a machine's) is asked for in words, never
-  a `<placeholder>`.
+- **A name or a value only the person knows** (a machine's, a laser's
+  wavelength) is asked for in words, never a `<placeholder>`: the line runs
+  as printed, and the words after its `#` say what to add — *then the same
+  with `--laser-nm` and your laser's wavelength in nm, for the Raman across
+  the stages* (`summarize.SumOption.asks`, composed by
+  `commands.summarize_line`).
 - **A text read later** — a deck's header, a result's remedy — says a launch
   through `identity.launch_as_typed`, the same for every engine: as typed from
   the calculation's folder, naming no folder, with what the mode means beside

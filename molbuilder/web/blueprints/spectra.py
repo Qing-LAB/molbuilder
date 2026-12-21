@@ -11,6 +11,8 @@ Routes:
                                         frame set
     POST /api/spectra/weights           a stage's weights, as the result's
                                         weight column shows them, written
+    POST /api/spectra/raman-stages      the table across the stages, as the
+                                        result's view shows it, written
     GET  /api/spectra/sweep             a SIESTA vibration's displacement
                                         sweep, read through its reader
 
@@ -514,22 +516,33 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
                                           step_words_of)
     payload["raman_optical"] = has_optical_route(results)
     payload["raman_none_computed"] = none_computed(results)
-    # EACH STAGE'S WEIGHTS, with or without a laser (`web/spectra.md`
-    # § 3.4): the weight columns' one door; one that cannot be composed is
-    # said, the result still loading.
+    # THE CALCULATION THE RESULT LIES IN, opened once (A16) -- the run
+    # door's where it read one -- for the weights and the table across the
+    # stages below; one in no calculation has neither, one whose records do
+    # not read is said where each would be.
     from molbuilder.calculation import NotACalculation, at
     from molbuilder.runrecord import LaunchRecordError
     from molbuilder.spectra.raman_stages import weights_of
+    calc = calc_said = None
     try:
         calc = (reading.calc if reading is not None
                 and reading.calc is not None else at(path))
-        weights = weights_of(calc, path, reading=reading)
     except NotACalculation:
-        weights = None
+        pass
+    except (ValueError, OSError, LaunchRecordError) as exc:
+        calc_said = str(exc)
+    # EACH STAGE'S WEIGHTS, with or without a laser (`web/spectra.md`
+    # § 3.4): the weight columns' one door; one that cannot be composed is
+    # said, the result still loading.
+    try:
+        weights = (weights_of(calc, path, reading=reading)
+                   if calc is not None else None)
     except (ValueError, OSError, LaunchRecordError) as exc:
         payload["raman_weights_said"] = str(exc)
     else:
-        if weights is not None:
+        if calc_said is not None:
+            payload["raman_weights_said"] = calc_said
+        elif weights is not None:
             payload["raman_weights"] = weights
     # THE RAMAN STEP THE OPTICAL CALLS WERE PUSHED BY, in its one wording,
     # with or without a view (`spectra.raman.step_words_of`,
@@ -563,12 +576,16 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             # computes nothing; a table that cannot be composed says why
             # (`raman_stages_said`).
             try:
-                table = raman_stages_of(path, activity_share=activity_share,
-                                        **raman)
+                table = (raman_stages_of(calc, path,
+                                         activity_share=activity_share,
+                                         **raman)
+                         if calc is not None else None)
             except (ValueError, OSError) as exc:
                 payload["raman_stages_said"] = str(exc)
             else:
-                if table is not None:
+                if calc_said is not None:
+                    payload["raman_stages_said"] = calc_said
+                elif table is not None:
                     payload["raman_stages"] = table.to_wire()
             # THE RAMAN COLUMN SHOWN, chosen once: the table's where it is
             # served, else the opened run's view -- the column whose cut the
@@ -866,6 +883,58 @@ def api_spectra_weights():
     return jsonify({"ok": True, "stage": stage,
                     "written": str(Path(written).resolve()),
                     "column": column})
+
+
+# ===================================================================== #
+# /api/spectra/raman-stages                                             #
+# ===================================================================== #
+
+_TABLE_KEYS = ("path", "raman", "activity_share")
+
+
+@bp.route("/api/spectra/raman-stages", methods=["POST"])
+def api_spectra_raman_stages():
+    """THE TABLE ACROSS THE STAGES, WRITTEN -- *Write the table*
+    (`web/spectra.md` § 3.3; `engines/vibration.md` § 5.12, part 0.1, item
+    7): ``{path, raman, activity_share}`` -- the result the page shows,
+    fenced inside the tree (`web-api.md` § 2.1), and the bar's applied
+    laser, width and share, read as the load reads them -- the table
+    `raman_stages_of` composes for that result from the runs as they stand
+    now, of the calculation opened once (A16), written to
+    ``<label>.raman-stages.json`` by the one writer
+    (`spectra.raman_stages.write_raman_stages`), the file a name the files
+    layer may write (`files._writable`).  Answers ``{ok, written}``, the
+    file's absolute path -- whose folder the page announces
+    (`web/projects.md` § 2).  Refused (400), in its words: a key the door
+    does not take, a laser or share its reader refuses, a result the table
+    does not merge."""
+    from pathlib import Path
+    from molbuilder.calculation import NotACalculation, at
+    from molbuilder.persist import unknown_keys
+    from molbuilder.spectra import raman as _raman
+    from molbuilder.spectra.activity import read_share
+    from molbuilder.spectra.raman_stages import (raman_stages_of,
+                                                 raman_stages_path,
+                                                 write_raman_stages)
+    from .files import _resolve_within_roots, _writable
+    body = request.get_json(silent=True) or {}
+    said = unknown_keys(body, _TABLE_KEYS)
+    if said:
+        return err(said, 400)
+    path = _resolve_within_roots(str(body.get("path") or ""))
+    try:
+        asked = _raman.read_ask(body.get("raman") or {})
+        share = read_share(body.get("activity_share"))
+        calc = at(path)
+        table = raman_stages_of(calc, path, activity_share=share, **asked)
+    except (NotACalculation, FileNotFoundError, ValueError, OSError) as exc:
+        return err(str(exc), 400)
+    if table is None:
+        return err(f"{path.name} is read alone -- no table across the "
+                   f"stages to write", 400)
+    _writable(raman_stages_path(calc))
+    written = write_raman_stages(calc, table)
+    return jsonify({"ok": True, "written": str(Path(written).resolve())})
 
 
 # ===================================================================== #

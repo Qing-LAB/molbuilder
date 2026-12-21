@@ -605,6 +605,8 @@ molbuilder/parse/
 │
 ├── sidecars/      # molbuilder JSON sidecars → SidecarResult (FileParsers)
 │   ├── molstruct.py · spectra.py · transport.py · fc_sweep.py · notified.py
+│   ├── raman_stages.py        # registered `raman-stages-json`: a SIESTA vibration's Raman across its
+│   │                          #   stages as written (engines/vibration.md § 5.12, part 0.1, item 7)
 │   ├── run_points.py          # registered `run-points-json`: a run of points' index, read through
 │   │                          #   its one reader, `runpoints.read_index` (execution/runs-of-points.md § 2.3)
 │   └── _helpers.py

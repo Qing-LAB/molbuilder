@@ -35,6 +35,8 @@
  *   POST /api/spectra/frameset          -- Write frame set...
  *   POST /api/spectra/weights           -- Write weights (a stage's
  *                                          weight column)
+ *   POST /api/spectra/raman-stages      -- Write the table (the Raman
+ *                                          across the stages, as a file)
  *   POST /api/export/chart              -- each chart's own Export
  *                                          (lib/chart-export.js)
  *
@@ -2132,6 +2134,13 @@
         waiting.forEach((p, k) => parts.push(
             (k ? "; " : " ") + p.stage + ": ", said(p.words)));
         if (waiting.length) parts.push(".");
+        // THE TABLE AS A FILE (engines/vibration.md § 5.12, part 0.1, item
+        // 7): written at the bar's applied laser, width and share; the line
+        // beside the button names the file until the note is drawn again.
+        const write = dom.el("button", "raman-stages-write",
+                             "Write the table");
+        write.type = "button";
+        parts.push(" ", write, dom.el("span", "raman-stages-written", ""));
         return parts;
     }
     function _ramanStaticNote(r) {
@@ -3141,6 +3150,46 @@
         _renderBar(state.results);
         _showRunStatus(state.results);
         renderModesTable();
+    }
+    /* WRITE THE TABLE (web/spectra.md § 3.3): the merged table at the
+     * bar's applied laser, width and share, composed by the server from
+     * the runs as they stand at the click and written by the one writer --
+     * no confirm, the file being molbuilder's own summary no run reads.  A
+     * refusal on the bar's line; the folder written into announced
+     * (web/projects.md § 2), the file named beside the button. */
+    async function onWriteTable(button) {
+        const myPath = state.fileState.path;
+        if (!myPath || !state.results || !state.results.raman_stages) return;
+        button.disabled = true;
+        const a = await root.molbuilder.server.ask(
+            "/api/spectra/raman-stages", {
+                method: "POST",
+                body: Object.assign({ path: String(myPath) },
+                                    _ramanAsk(state.uiPrefs),
+                                    _shareAsk(state.uiPrefs)),
+            });
+        button.disabled = false;
+        if (myPath !== state.fileState.path || !state.results) return;
+        if (!a.ok) {
+            _barError = "Table not written: " + a.error;
+            _renderBar(state.results);
+            return;
+        }
+        _barError = null;
+        const paths = root.molbuilder.path;
+        const projects = window.molbuilder && window.molbuilder.projects;
+        if (projects && typeof projects.publishFolderChanged === "function") {
+            projects.publishFolderChanged(paths.dirname(a.body.written));
+        }
+        const line = button.parentNode
+            && button.parentNode.querySelector(".raman-stages-written");
+        if (line) line.textContent = " written: "
+            + paths.basename(a.body.written);
+        _renderBar(state.results);
+    }
+    function onNoteClick(ev) {
+        const write = ev.target.closest("button.raman-stages-write");
+        if (write) onWriteTable(write);
     }
     function _layWeightsColumn(results, column) {
         const stages = _weightStages(results);
@@ -5504,6 +5553,7 @@
                     els.modeTabs, { listeners: _listeners });
             }
             _on(els.modesTheadRow, "click", onTableHeaderClick);
+            _on(els.noteRamanStages, "click", onNoteClick);
             _on(els.modesTbody,    "click", onTableRowClick);
             _on(els.modesTbody,    "input", onWeightInput);
             /* THE MODES ARE A LIST OF CHOICES, the app's one

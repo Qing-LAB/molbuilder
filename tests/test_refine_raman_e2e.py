@@ -6,7 +6,9 @@ launched as a person types it.  What only the engine shows: the run takes the
 first stage's relaxation and force constants over and computes none of them,
 plans its own optical calls from them -- its own *Raman for*, its own cutoff
 -- and the calculation is read across its stages, each mode's strength from
-the stage with the finest cutoff that computed it.
+the stage with the finest cutoff that computed it; that table written as a
+file by the Results tab's *Write the table* and by `summarize task` at the
+laser its next step asks for.
 """
 from __future__ import annotations
 
@@ -258,6 +260,68 @@ def test_the_page_names_each_stages_width_where_the_stages_differ(
     assert "smoothed by each stage's own width (below)" in note, note
 
 
+def test_summarize_writes_the_table_at_the_laser_the_next_step_asks_for(
+        refined, tmp_path_factory):
+    """A finished calculation with a Refine Raman stage must name `summarize
+    task` as its next step, in a line that runs as printed and asks for the
+    laser in words, and that line with `--laser-nm` must write the table --
+    or the person never learns of the table, pastes a `<nm>` the shell
+    refuses, or types the laser and gets nothing (`engines/vibration.md`
+    § 5.12, part 0.1, item 7: *`status`'s next step prints a line you can
+    run*, *Without `--laser-nm` it writes no table and prints the line that
+    asks for one*; `execution/job-system.md` § 5.3: *a value only the
+    person knows ... is asked for in words*).  A copy of the refined CO2
+    (:func:`refined`, both stages finished): `status`; the summarize line
+    it prints, typed as printed; then with ``--laser-nm 633`` -- the
+    calculation's files listed after the line as printed."""
+    from pathlib import Path
+    from molbuilder.runfiles import ROLE_RAMAN_STAGES, compose
+    from molbuilder.task import of as task_of
+    from support.real_runs import Said, typed
+    from support.road import jobset, printed_commands
+
+    def summary_lines(output):
+        return [w for w in printed_commands(output)
+                if w[:2] == ["summarize", "task"]]
+
+    def summarized(copy: RealRun) -> None:
+        with road_at(copy.tree.parent, tmp_path_factory):
+            status = typed(copy, "status", "status")
+            for words in summary_lines(status.output):
+                r = jobset(*words)
+                copy.said["summarize as printed"] = Said(r.exit_code,
+                                                         r.output)
+                copy.files_after["summarize as printed"] = tuple(sorted(
+                    p.name for p in copy.bundle.iterdir()))
+                r = jobset(*words, "--laser-nm", "633")
+                copy.said["summarize at a laser"] = Said(r.exit_code,
+                                                         r.output)
+    run = copy_of(refined, "summarized", summarized)
+    table = compose(task_of(run.bundle).label, ROLE_RAMAN_STAGES)
+    status = run.said["status"].output
+    # THE NEXT STEP: gather the results, in a line that runs as printed,
+    # the laser asked for in words after its `#`.
+    assert "gather the results" in status, status
+    (line,) = summary_lines(status)
+    assert "--laser-nm" not in line, line
+    (printed,) = [x for x in status.splitlines()
+                  if " jobset summarize task " in x]
+    assert "--laser-nm" in printed.partition("#")[2], printed
+    # AS PRINTED: no table, and the words that ask for the laser.
+    said = run.said["summarize as printed"]
+    assert said.exit_code == 0, said.output
+    assert table not in run.files_after["summarize as printed"], \
+        run.files_after["summarize as printed"]
+    assert "--laser-nm" in said.output, said.output
+    # AT A LASER: the table written, and said.
+    said = run.said["summarize at a laser"]
+    assert said.exit_code == 0, said.output
+    written = [x[len("-> "):] for x in said.output.splitlines()
+               if x.startswith("-> ")]
+    assert [p for p in written if p.endswith(table)] and all(
+        Path(p).is_file() for p in written), \
+        said.output
+
 @makes_a_real_run("module", "molbuilder-siesta")
 def refine_prepared(real_co2_vibration, tmp_path_factory) -> RealRun:
     """The shared CO2 vibration's copy with `refine` added and prepared, not
@@ -461,4 +525,55 @@ def test_a_weight_being_typed_keeps_the_keys_when_the_table_is_drawn_again(
         shown = {name: page.input_value(cell(name))
                  for name in ("freq", "refine")}
     assert shown == {"freq": "", "refine": "315"}, shown
+    assert errors == [], errors
+
+
+def test_write_the_table_writes_the_table_as_shown(refine_prepared, page,
+                                                    web_client, monkeypatch):
+    """*Write the table* on the Results tab must write the table the page
+    shows -- at the laser, width and share applied on the bar -- or the file
+    a script reads holds other numbers than the person saw
+    (`engines/vibration.md` § 5.12, part 0.1, item 7: *writes the table at
+    the laser, the width and the share applied on the bar*; part 0.2, *the
+    page's Write the table*; `web/spectra.md` § 3.3).  A copy of the
+    prepared refinement (:func:`refine_prepared`), the first stage's result
+    opened; 633 nm, 0.054 eV and a hundredth applied on the bar, then the
+    button clicked; the file read back against what the load door serves
+    for the same ask."""
+    from conftest import point_the_one_door_at
+    from molbuilder.postprocess import parse
+    from molbuilder.runfiles import ROLE_RAMAN_STAGES, ROLE_SPECTRA, compose
+    from molbuilder.runs import on_label_at
+    from molbuilder.task import of as task_of
+    from support.live_server import serve
+    from support.sidebar import WAIT_MS, result_picked, results_on
+    run = copy_of(refine_prepared, "table-written", lambda copy: None)
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    attempt = run.attempt("freq")
+    result = on_label_at(attempt, ROLE_SPECTRA)
+    name = compose(task_of(run.bundle).label, ROLE_RAMAN_STAGES)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    with serve() as base:
+        results_on(page, base, attempt)
+        result_picked(page, result)
+        page.wait_for_selector("#modes-tbody tr", state="attached",
+                               timeout=WAIT_MS)
+        page.fill("#raman-laser", "633")
+        page.fill("#raman-broaden", "0.054")
+        page.fill("#activity-share", "0.01")
+        page.click("#view-update")
+        page.locator("#note-raman-stages button.raman-stages-write").click(
+            timeout=WAIT_MS)
+        page.wait_for_function(
+            "(name) => (document.querySelector('#note-raman-stages "
+            ".raman-stages-written') || {}).textContent?.includes(name)",
+            arg=name, timeout=WAIT_MS)
+    served = web_client.post("/api/spectra/load", json={
+        "path": str(result), "raman": {"laser_nm": 633.0, "broaden_ev": 0.054},
+        "activity_share": 0.01}).get_json()
+    assert served["ok"], served
+    wire = served["results"]["raman_stages"]
+    got = parse(run.bundle / name).payload
+    assert {k: got.get(k) for k in wire} == wire
     assert errors == [], errors

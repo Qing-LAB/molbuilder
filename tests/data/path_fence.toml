@@ -500,6 +500,14 @@ name = "path"
 request = { json = { path = "{outside_file}", stage = "freq", weights = {} } }
 
 [[route]]
+rule = "/api/spectra/raman-stages"
+method = "POST"
+[[route.path]]
+where = "json"
+name = "path"
+request = { json = { path = "{outside_file}", raman = { laser_nm = 633.0 } } }
+
+[[route]]
 rule = "/api/spectra/frameset"
 method = "POST"
 [[route.path]]

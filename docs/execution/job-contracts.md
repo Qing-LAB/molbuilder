@@ -1495,6 +1495,7 @@ to when one is (`template.why_not_items`,
 | vibration data | `<label>.spectra.nc` beside it | `molbuilder/spectra-data@15` | `spectra/datafile.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10 (part 5, *The data file*) |
 | optical data | `<label>.optical.nc` at a SIESTA vibration run's root | `molbuilder/optical-data@6` | `spectra/optical_data.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 |
 | displacement sweep | `<label>.fc-sweep.json` at the root | `molbuilder/fc-displacement-sweep@2` | `spectra/displacement_sweep.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9 |
+| Raman across the stages | `<label>.raman-stages.json` at the root | `molbuilder/raman-stages@1` | `spectra/raman_stages.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0.1, item 7 |
 | Raman view | a NetCDF file an export writes | `molbuilder/raman-view@6` | `spectra/raman.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 1 |
 | runs and their steps | `<label>.optimization.nc`, a vibration's `<label>.steps.nc`, written by an export, never into the calculation | `molbuilder/run-steps@2` | `stepsdata.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5 |
 | a chart's drawn data | `<label>.<chart>.nc`, written by a chart's own Export, never into the calculation | `molbuilder/chart-data@1` | `chartdata.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.7 |

@@ -2334,7 +2334,8 @@ This section calls the two together **the finish**.
 
 `jobset summarize` derives no vibration's result: it only summarizes
 results that exist — here, the force-constant stages of a displacement
-sweep (§ 5.9).
+sweep (§ 5.9), and the Raman across the *Refine Raman* stages at a laser
+(§ 5.12, part 0.1, item 7).
 
 **A failed finish is the job's failure** — a force-constant run without its
 spectrum has not finished:
@@ -4508,7 +4509,8 @@ the carried CO₂ is
   run, no file of the table across them, and says where that table is —
   *this exports one stage's run; the calculation's Raman across its stages
   -- freq's, refined by refine -- is postprocess.raman_stages over the
-  calculation* (§ 5.12, item 5). A run read
+  calculation, or CO2.raman-stages.json where it is written* (§ 5.12, items
+  5 and 7). A run read
   that holds no result is refused, naming it and its state — *not ended*
   (pending, queued, running): its finish writes it; ended: it ended without
   one, its session log saying why — never another run's result exported in
@@ -4933,9 +4935,12 @@ the hours on the few that matter, as an optimization goes coarse to tight.
 
 #### 0. Refining selected modes, live — the design
 
-> **Built: the run, the command line and a script** (2.115.0) **and the
-> pages** (2.115.1) — items 1–6; **designed, not built: 2.115.2, the table
-> as a file** (item 7). The person's yes on it, on
+> **Built: the run, the command line and a script** (2.115.0), **the
+> pages** (2.115.1) **and the table as a file** (2.115.2) — items 1–7; the
+> table's three writers and the summary's options judged per calculation
+> with the person's yes (2026-12-20: "yes, write it in and start the
+> review"; the laser asked for in words, "Ask in words"). The
+> person's yes on it, on
 > three reviews' fixes — the second's every mode's calls planned at the force
 > constants, the weights choosing which run — and on the fix readers' (2026-12-19:
 > "1, write them in and run the narrow fix reader"), with a call's folder
@@ -5048,18 +5053,58 @@ the weight decides, the preparation of a mode's calls is the code's.)*
    on the machine the page's server runs on — the job's, where the server
    runs there; a calculation copied to another machine runs on the copy's
    file there. The table's CSV and its filter carry each weight, state and place.
-7. **The table as a file**: `jobset summarize task --laser-nm <nm>` writes the
-   merged table, at that laser, to the calculation's folder,
-   `<label>.raman-stages.json`, as it writes `<label>.fc-sweep.json` — without
-   `--laser-nm` it writes none and says how to ask; `status`'s next step
-   reads `jobset summarize task --laser-nm <nm>`, the value yours to give.
-   Each option is refused where the calculation has nothing it applies to:
-   `--laser-nm` with no refinement, `--tolerance-cm1` with no displacement
-   sweep. A calculation with a displacement sweep and
-   refinements gets both files. It is a record for the command line and
-   scripts, as `<label>.transport.json` is: the Results tab composes the
-   table itself, lists no such file and never opens a folder at it. The runs
-   stay the data.
+7. **The table as a file** — `<label>.raman-stages.json` in the
+   calculation's folder: the merged table as it stands when written, the
+   runs staying the data. Three ways write it, all through one writer, so
+   the same table gives the same file *(the person, 2026-12-20: "add the
+   button on the Results tab too, and the api for user script")*. A
+   calculation with no *Refine Raman* stage has no table: the command line
+   and a script refuse it in one sentence (`why_no_refinement`'s); the
+   Results tab shows the button only beside the merged table, its route
+   refusing a result the table does not merge:
+   - **the command line**: `jobset summarize task --laser-nm <wavelength>`
+     writes it at that laser, each stage at its run's own width, and prints
+     it, as it writes and prints `<label>.fc-sweep.json`. Without
+     `--laser-nm` it writes no table and prints the line that asks for one —
+     a calculation with refinements and no displacement sweep then writing
+     nothing, which is no refusal. A calculation with a displacement sweep
+     and refinements gets both files, each composed before either is
+     written, so a refusal of either leaves both as the last summarize wrote
+     them. Each option is refused where the calculation has nothing it
+     applies to: `--laser-nm` with no refinement, `--tolerance-cm1` with no
+     displacement sweep. `status`'s next step prints a line you can run —
+     `jobset summarize task` and the calculation — and asks for the laser in
+     words: *then the same with `--laser-nm` and your laser's wavelength in
+     nm, for the Raman across the stages* *(the person, 2026-12-20: "Ask in
+     words": a value only the person knows, asked for in words as
+     [`execution/job-system.md`](?doc=execution/job-system.md) § 5.3 asks a
+     machine's name)*;
+   - **the Results tab**: *Write the table*, on the merged table wherever it
+     is shown, writes the table at the laser, the width and the share
+     applied on the bar, from the runs as they stand at the click; a line
+     beside the button names the file written until the table is drawn
+     again; no confirm, the file being molbuilder's own summary that no run
+     reads;
+   - **a script**: `postprocess.write_raman_stages(calculation, laser_nm=…)`
+     writes it from the runs as they are at that moment and answers the
+     file's path — the way a script makes sure the file it reads is
+     current: write it, then read it, `postprocess.parse(path).payload`. A
+     script that wants the numbers alone asks `postprocess.raman_stages(…)`,
+     which is always current and writes nothing.
+
+   **Writing it again is the refresh**: nothing rewrites it on its own. The
+   Results tab composes the table itself on every load, never reads the
+   file and lists it nowhere, as it lists no `<label>.transport.json`; its
+   catalogue row is a *record*, so no folder opens at it. The file says what
+   it was composed at and from: the laser, each stage's run and width, the
+   cut, the stages pending or failed, when it was written and by which
+   molbuilder. **No lock**: the file is written whole — a temporary file
+   renamed over it — so a reader sees the file before or after, never half
+   of one; two writes at once leave one of them whole, the one renamed
+   last, which may have been composed first; and nothing is lost that the
+   runs do not hold, the file being composed from them alone. One file a
+   calculation: a write at another laser replaces it; the file states its
+   laser.
 
 **What changes for a file written for the rule before 2.115.0**: **0 now
 means off** — before, a mode at 0 ran, in mode order; **1 now means on** —
@@ -5083,6 +5128,28 @@ refinement plans its own anew, every mode.
 [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2 — the
 one home of its rules, which this part does not restate.
 
+**The framework — what `summarize task` adds up**: a kind's summary
+on its engine, `jobset.summarize.TaskSum`, the kind table's `sum` part
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) —
+extended, never a second one beside it. **Each option it reads is declared
+with the rule that says why a calculation has nothing it applies to**
+(`summarize.SumOption`: the option's name, its help, that rule — a function
+of the calculation answering the sentence, `None` where the option
+applies — and, where a file needs the option, the words the next step asks
+for it in). The verb's options are built from the declared ones, each flag
+the option's name with dashes by the one rule the export's options follow
+(`commands.option_flag`, `laser_nm` → `--laser-nm`): the verb refuses an
+option by its rule, in its words; an option the calculation's pair's
+summary does not read is refused, naming the pairs whose summary reads
+it — a benchmark's summary among the refusers. The next step's line
+(`runstatus._steps`) stays a line you can run, `summarize task` and the
+calculation, and after its `#` asks in words for each option the
+calculation needs — one composer, `commands.summarize_line`, which a
+summary's own asking line takes too, keeping the options the person typed
+as typed — a value only the person knows asked for in words, as
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.3 says. A
+transport calculation's summary reads no option.
+
 **The kind — a SIESTA vibration** — each piece on the door that owns it:
 
 | piece | owner, extended | what it does |
@@ -5103,30 +5170,21 @@ one home of its rules, which this part does not restate.
 | prep's count | `vibration_phases.run_size_words` | 1 + 2N calls planned, N every mode the run reports; *Raman for*'s modes on unless a line says otherwise |
 | a run whose optical calls all ended left out | the finish (`_with_raman_phase`): `raman_route` none, `phase_raman` complete — what `raman.none_computed` and the view's refusal read; `raman._way_on_without_a_spectrum`, `methods.siesta_raman_sentence` | *no mode was on, so no optical calculation ran — raise a weight in the stage's `raman-order` and launch it again*. A run with some modes computed keeps the route `optical`. A run planned before 2.115.0 that planned no call says its range kept no mode |
 | the modes computed — the words | `vibration.modes_the_step_could_not_take`, `raman.step_words_of` (the load's `raman_step_words`, the view's `step_words`, the merged table's `alike`), the finish's Methods sentence, `methods.RAMAN_ROUTE_WORDS["optical"]` | every word about the modes pushed names the modes **computed**, never those planned: a mode left out — an imaginary one at 0 among them — is never said pushed or stepped; the route's words and the Methods sentence alike, *along each mode computed*, and the Methods sentence names the modes left out |
+| the summary | `spectra.vibration_sum.SUM`, the vibration's one `TaskSum`: its `run` composes the displacement sweep where the calculation has one (`displacement_sweep.why_no_sweep` none) and the merged table where it has a *Refine Raman* stage (`raman_stages.why_no_refinement` none, beside `refining` — the twin of `why_no_sweep`) and a laser is given (`raman_stages.raman_stages`; its `ValueError` and `OSError`, the ones the load door catches, said as a `SumError`), then writes each, the table through the one writer; `why_none` — neither, its sentence the two rules' sentences; its options `tolerance_cm1` (rule: `why_no_sweep`) and `laser_nm` (rule: `why_no_refinement`; the next step asks for it in words); its ledger event `vibration-summary`, naming each file written (none, where nothing was) and the laser | part 0.1, item 7 — each option refused in its rule's words; without `--laser-nm` the table not written and the line that asks for it printed, nothing written being no refusal; with both, each composed before either is written, a refusal leaving both as they were; a calculation with neither refused in one sentence naming both |
+| the table as a file | `spectra.raman_stages.write_raman_stages(calc, table)`, beside the composer (`raman_stages`), the one writer of the table its caller composed — the summary's `run` and `postprocess.write_raman_stages` with `raman_stages`, `POST /api/spectra/raman-stages` with `raman_stages_of`; each caller refusing a calculation with no refinement by `why_no_refinement` (the route: `raman_stages_of` none); through `persist.write_json` (a unique temporary file renamed over the file: no lock, part 0.1, item 7); its name `runfiles.ROLE_RAMAN_STAGES` composed by `runfiles.compose`; its record composed by one function, `raman_stages.raman_stages_record(calc, table)`, which the writer writes and the summary prints; its printed form `raman_stages.raman_stages_text(record)`, beside it as `sweep_table_text` is beside the sweep's | `<label>.raman-stages.json` at the calculation's root, `molbuilder/raman-stages@1`: `schema`, `label`, `generated_at` (`runrecord.stamp`), the writer under `written_by` (`persist.written_by()`, as the transport record states it), and the composer's answer as it is served (`RamanStages.to_wire()` — the laser, each stage's run, width and why it stands apart, each mode's row, the cut and its share, the band, the stages pending and failed) — nothing derived that the page is not served; its reader `parse/sidecars/raman_stages.py` (`RamanStagesRecordFileParser`, its `FAMILY` with `written_by_key=persist.WRITTEN_BY`, read by key — the sweep's reader's twin in how it claims and reads the file), so `postprocess.parse(path)` reads it; its catalogue row kind *record*, level *calculation*, its writer the command, the Results tab and a script, *only* a *Refine Raman* stage — so no folder opens at it; printed in the words it is served with (`cutoff_words`, `strength_laser_a4_amu_words`, `broaden_words`, `cut.words`, the pending's and failed's `words`): each stage (its run, merged or apart and why, its cutoff), then the table's cut, then each mode (its wavenumber to 0.1 cm⁻¹ as `sweep_table_text` prints one, the merged strength in its words — the mode's state where it has none — and the stage it is from, `raman.ACTIVE_WORD` where the cut marks it), then the stages pending or failed |
+| the page's *Write the table* | `POST /api/spectra/raman-stages` (`web/blueprints/spectra.py`, its row in the path fence's table): the result's path and the bar's applied laser, width and share, as the load takes them — the calculation opened once (A16) and handed to `raman_stages_of(calc, result_path, …)`, which takes the calculation its caller opened as `weights_of` does (the load door handing it the one it opened), the table it composes written by `write_raman_stages`, composed once; a result whose run the table does not merge refused (*read alone -- no table across the stages to write*); `web/static/lib/spectra/core.js` draws the button with the merged table's note ([`web/spectra.md`](?doc=web/spectra.md) § 3.3), its server door announcing the folder ([`web/projects.md`](?doc=web/projects.md) § 2) | the table at the bar's laser, width and share, from the runs as they stand at the click, as the file; the route answers `{ok, written}`, `written` the file's absolute path, as the weights route's is — the page announces its folder and a line beside the button names it until the table is drawn again; a refusal on the bar's line |
 
 **The API — what a person and a script reach:**
 
-| surface | what it is | not built yet |
-|---|---|---|
-| the file, on the machine the job runs on | `<NN>_<stage>/raman-order`, the weights of part 0.1, item 2; its catalogue row (`runfiles.RAMAN_ORDER_FILE`): written by the person — or by the Results tab once confirmed | — |
-| the pick script | `<label>_<NN>_<stage>.pick.sh`, prep's, beside the plan and finish scripts; its catalogue row | — |
-| Python | `postprocess.read_raman_order(stage)` (the lines); `postprocess.raman_queue(stage)`, the composer's answer — the one answer to *what runs next*; `postprocess.next_optical_call(run)`, the call the pick named last (`facts.next`) — while the run goes, the call running; `postprocess.raman_stages(calculation, laser_nm=…)`, `postprocess.raman_view(…)` | — |
-| command line | `jobset status <stage>`: each call's weight, state and place; `jobset status`'s next step, *launch it again* on a finished run whose weights put a mode on; `jobset summarize task --laser-nm <nm>` (part 0.1, item 7) | `summarize --laser-nm`, 2.115.2 |
-| server | `POST /api/spectra/load`, the merged table (`raman_stages`) at a laser — and each stage's weights, states and places with the modes (`raman_weights`, `raman_stages.weights_of`), whenever a stage of the calculation runs optical calls, no laser needed; `POST /api/spectra/weights`, one door writing a stage's weights through the one writer (`vibration_phases.write_stage_weights`), as `POST /api/results/notify` writes the switch through `runrecord` | — |
-| pages | Task setup: the *Refine Raman* column, *Continue from*. The Results tab: the merged table (*Raman from*, *Cut lower*), the Run panel's line from the count; the modes table: a weight column for each stage whose modes are the shown result's (part 0.1, item 5; [`web/spectra.md`](?doc=web/spectra.md) § 3.4), set there — numbers typed kept through the follow's redraws until written or discarded — and written once confirmed; sortable by wavenumber or by weight, a blank at its *Raman for* weight; the CSV and the filter carrying weights, states and places | — |
-| the summary file | `<label>.raman-stages.json`: a record (its catalogue row, kind *record*, its reader in `parse/sidecars/`), never a result role — no folder opens at it; `job-contracts.md` § 6.1's Results table gains its row | 2.115.2 |
-
-**The texts that say what a later release changes**, each changed with that
-release:
-
-- **2.115.2, the table's file:** `engines/raman.md` § 3d (*nothing merges
-  files*), `engines/vibration.md` § 5.12 (*What it does not do: merge
-  files*, the export row), § 7's file table and § 8's summarize row;
-  `spectra/export.py`'s sentence; `execution/job-system.md`'s verb table and
-  *The next step*'s summarize line; `execution/job-contracts.md` § 6.1;
-  `execution/project-layout.md` § 5 (the manifest, generated); the
-  `summarize` help (each option refused where nothing applies) and
-  `vibration_sum.py`'s header.
+| surface | what it is |
+|---|---|
+| the file, on the machine the job runs on | `<NN>_<stage>/raman-order`, the weights of part 0.1, item 2; its catalogue row (`runfiles.RAMAN_ORDER_FILE`): written by the person — or by the Results tab once confirmed |
+| the pick script | `<label>_<NN>_<stage>.pick.sh`, prep's, beside the plan and finish scripts; its catalogue row |
+| Python | `postprocess.read_raman_order(stage)` (the lines); `postprocess.raman_queue(stage)`, the composer's answer — the one answer to *what runs next*; `postprocess.next_optical_call(run)`, the call the pick named last (`facts.next`) — while the run goes, the call running; `postprocess.raman_stages(calculation, laser_nm=…)`, `postprocess.raman_view(…)`; `postprocess.write_raman_stages(calculation, laser_nm=…, broaden_ev=None, activity_share=None)` — the table composed from the runs as they are now and written, its path answered, a calculation with no refinement refused (`ValueError`, `why_no_refinement`'s words); the file read back by `postprocess.parse(path).payload` (part 0.1, item 7) |
+| command line | `jobset status <stage>`: each call's weight, state and place; `jobset status`'s next step, *launch it again* on a finished run whose weights put a mode on; `jobset summarize task --laser-nm <wavelength>` (part 0.1, item 7), each option refused where the calculation has nothing it applies to, and the next step asking for the laser in words where it has a refinement |
+| server | `POST /api/spectra/load`, the merged table (`raman_stages`) at a laser — and each stage's weights, states and places with the modes (`raman_weights`, `raman_stages.weights_of`), whenever a stage of the calculation runs optical calls, no laser needed; `POST /api/spectra/weights`, one door writing a stage's weights through the one writer (`vibration_phases.write_stage_weights`), as `POST /api/results/notify` writes the switch through `runrecord`; `POST /api/spectra/raman-stages`, the merged table at the bar's laser, width and share, from the runs as they stand at the click, written through the one writer (`raman_stages.write_raman_stages`) |
+| pages | Task setup: the *Refine Raman* column, *Continue from*. The Results tab: the merged table (*Raman from*, *Cut lower*), the Run panel's line from the count; the modes table: a weight column for each stage whose modes are the shown result's (part 0.1, item 5; [`web/spectra.md`](?doc=web/spectra.md) § 3.4), set there — numbers typed kept through the follow's redraws until written or discarded — and written once confirmed; sortable by wavenumber or by weight, a blank at its *Raman for* weight; the CSV and the filter carrying weights, states and places; *Write the table* on the merged table (part 0.1, item 7) |
+| the summary file | `<label>.raman-stages.json`, `molbuilder/raman-stages@1`: a record (its catalogue row, kind *record*, its reader in `parse/sidecars/`), never a result role — no folder opens at it; written by the command, the Results tab and a script through one writer, whole, no lock (part 0.1, item 7); its row in `job-contracts.md` § 6.1's Results table |
 
 The open work, each item with its evidence, is the plan's 2.115 items.
 
@@ -5280,8 +5338,10 @@ The open work, each item with its evidence, is the plan's 2.115 items.
    any call's `.EIG` through `postprocess.parse`. A data file written
    before 2.110.0 holds none; there the cuts on a molecule say so.
 
-**What it does not do**: merge files. Each stage's run keeps its own result,
-its own `<label>.optical.nc`; the table is a view of them.
+**What it does not do**: merge the runs' files. Each stage's run keeps its own
+result, its own `<label>.optical.nc`; the table is a view of them, and
+`<label>.raman-stages.json` that view as it stood when written (part 0.1,
+item 7), never read back by a run or the page.
 
 #### 2. For developers — how it is built, owner by owner
 
@@ -5297,12 +5357,12 @@ its own `<label>.optical.nc`; the table is a view of them.
 | no sweep stage | `spectra/displacement_sweep.sweep_stages`, the one place, asked of the calculation (`sweep_stages(calc)`, `why_no_sweep(calc)`, and so the summary's `why_none`, `jobset.summarize.TaskSum`) | the stages that compute their own force constants: the first, and every later stage that takes none over -- a prepared stage as its prep recorded on its job (`Job.carried`), one not prepared by its resolved config, through the kind table's `carried` part (`kind_table.part_of`; none on an engine that names none); `why_no_sweep` and `vibration(calc)` -- the first stage's result -- read it |
 | the weights, the pick, what is to come, the count | part 0.2's kind table, each piece on its owner, and the framework's *The kind's pick* ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2) — the one home of each | built 2.115.0: the stage's `raman-order` (`RAMAN_ORDER_FILE`, read by `spectra.selection.read_order`), the run's `optical/next-point` (`NEXT_POINT_FILE`), written by the pick alone |
 | each stage's newest result | `spectra/displacement_sweep.stage_results(calc, names)`, the one loop `collect_sweep` and the table read a calculation's stages by | each stage's newest attempt and its result, or the words for why none — through the sweep's own doors: `materialize.newest_on_label`, `ready.readiness`, `continuation.stage_run_state`, `vibration_frames.no_result_words`, the result's reader; the sweep reads its stages by it |
-| the table across stages | `spectra/raman_stages.raman_stages(calc, *, laser_nm, broaden_ev=None, activity_share=None)`, floor 6, beside `spectra/displacement_sweep` — a composition of the doors in this table, no reader of its own | each stage's result by `stage_results`; each stage's Raman by the one-result view (`raman.raman_view_of`, its laser, width and share the table's) and its cutoff (below), from its optical data file's bytes read once; a *Refine Raman* stage's run paired with the run its `fc` call was taken from, its index's `taken_from` (`runpoints.taken_from`). **Merged only where the force constants are one call**: per mode the finest cutoff's strength — the later stage where two share one — its stage, run and cutoff named, the others kept beside, a mode with one side done in the view's own words; a stage whose `fc` is not the first stage's shown run's (launched `--cold`, or taken from an older run) is listed by its own run, not merged, and said so. **The merged column judged once**, by the judgement a view judges its own by (`raman.judged_raman`): each mode's share of the column's strongest real mode and its verdict, the table's `cut` and `band`. Then each stage's three cuts (below), shown or said why by § 3.1a's rule, a merged stage's moves given for the modes the merged column marks active. A stage with no result yet, or one that failed, served with the sweep's words (`displacement_sweep.row_words`). Its answer a frozen record with `to_wire()`, as every view's; asked by the export's words and `postprocess`, and for a result on disk by `raman_stages_of(result_path, …)` -- the table where that result's run is one it merges, else none -- the Results tab's load door's |
+| the table across stages | `spectra/raman_stages.raman_stages(calc, *, laser_nm, broaden_ev=None, activity_share=None)`, floor 6, beside `spectra/displacement_sweep` — a composition of the doors in this table, no reader of its own | each stage's result by `stage_results`; each stage's Raman by the one-result view (`raman.raman_view_of`, its laser, width and share the table's) and its cutoff (below), from its optical data file's bytes read once; a *Refine Raman* stage's run paired with the run its `fc` call was taken from, its index's `taken_from` (`runpoints.taken_from`). **Merged only where the force constants are one call**: per mode the finest cutoff's strength — the later stage where two share one — its stage, run and cutoff named, the others kept beside, a mode with one side done in the view's own words; a stage whose `fc` is not the first stage's shown run's (launched `--cold`, or taken from an older run) is listed by its own run, not merged, and said so. **The merged column judged once**, by the judgement a view judges its own by (`raman.judged_raman`): each mode's share of the column's strongest real mode and its verdict, the table's `cut` and `band`. Then each stage's three cuts (below), shown or said why by § 3.1a's rule, a merged stage's moves given for the modes the merged column marks active. A stage with no result yet, or one that failed, served with the sweep's words (`displacement_sweep.row_words`). Its answer a frozen record with `to_wire()`, as every view's; asked by the export's words and `postprocess`, and for a result on disk by `raman_stages_of(calc, result_path, …)` -- the table where that result's run is one it merges, else none -- the Results tab's load door's and its *Write the table*'s; written as a file by `write_raman_stages` (part 0.2, *the table as a file*) |
 | the lower cuts | `spectra/raman.raman_view(…, cut_ev=None)`, through `raman_view_of` and `postprocess.raman_view` | the same view of the run's own spectra **cut at `cut_ev`**: each frame's ε₂ on the stored grid up to it, then the one Kramers–Kronig integral (`eps1_minus_one`) and the one strength — the science chapter's *spectrum cut at each energy* (§ 3.1a there), in the code once; refused by name above the run's own cutoff, where there is nothing to cut. The three cuts are this view at 0.45, 0.50 and 0.55 of the run's cutoff, the largest move taken, shown only where all three lie above the molecule's gap and twice the laser's photon energy, else said why — the rule's one home a function beside the view (`raman.cut_estimate`), asked by the table |
 | the run's cutoff | `parse/fdf.parse_fdf_params` (`FdfParams.optical_energy_max_ry`, beside `optical_broaden_ry`); `spectra/raman.run_cutoff_ev`, beside `run_broaden_ev` — one reading of the data file's `/settings` for both | the cutoff the run computed to, from the optical deck the data file keeps (`Optical.Energy.Maximum`), as its width is read — never the description's value since |
 | a molecule's gap | **a reader of the parse framework** ([`model/parse.md`](?doc=model/parse.md) § 4a: one reader per file): `parse/engines/siesta_eig_reader` — numpy and the standard library, travelling in `mb_vibration.pyz` as `siesta_epsimg_reader` does — its `FileParser` registered (`parse.registry`), and `runfiles.ENGINE_FILES`' `.EIG` row naming it as its `door`; each optical call's record step; `spectra/optical_data`, a variable of its frames — a key added, so no version moves (`execution/job-contracts.md` § 6.1b) | SIESTA's `<label>.EIG` read once: the Fermi level and every eigenvalue by k-point and spin; **the Kohn–Sham HOMO–LUMO gap per spin channel — the lowest eigenvalue above the call's Fermi level less the highest below, over its k-points** (a molecule's, at Γ): where the optical sum's pairs begin, since SIESTA sums independent Kohn–Sham states — never the optical onset, which can lie higher (the carried CO₂ first absorbs along $z$ at 8.4 eV); on a metal the level spacing at the Fermi level, which the cuts' rule never reads. Each optical call's record step reads it beside the Fermi level, and the data file keeps it per frame and spin (`homo_lumo_gap_ev`, beside `fermi_level_ev`, the same shape); `read_optical_data` gives it. A data file written before 2.110.0 holds none: read by key, the variable said missing (`spectra.optical_data.FAMILY`'s `added`, `execution/job-contracts.md` § 6.1b), its gaps *not recorded*, and the cuts' rule then says why. A molecule is a structure whose three axes are isolated (`cell.computes_a_molecule`). sisl reads `.EIG` too, but a job's bundle carries numpy alone |
 | what a script reads | `molbuilder.postprocess` — thin doors over the ones above, as `raman_view` is over `raman_view_of` ([`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md), its table of calls) | `raman_stages(calculation, laser_nm=, broaden_ev=, activity_share=)`, the table, the calculation named by any folder or file in it (`calculation.at`, as `export`); `raman_view(path, …, cut_ev=)`, a run's Raman with its spectra cut lower; `read_optical_data(path)`, each frame's gap beside its Fermi level; `read_raman_order(stage)`, the stage's weights as the walk reads them and the lines it skipped (`siesta.vibration_phases.stage_weights`) -- the stage a folder or file lies in (`calcdirs.where`), the calculation's own folder refused; `raman_queue(stage)`, what is to come -- each optical call's state, turn, weight and where it comes from, composed from the file as it is now; `next_optical_call(run)`, the call the pick named last -- while the run goes, the call running -- from the run's index (`facts.next`) -- the run named by its folder, or a folder or file in it; a path not there refused by each |
-| the page and the export | the Spectra page's load door (`web/blueprints/spectra.py`, where it composes `payload["raman"]`), `spectra/raman_stages.raman_stages_of` and `refining`; `spectra/export` | the load door, opened on a run the table merges -- the first stage's shown run, or a refinement's whose force constants are that run's -- where that run's own view is answered, serves the table beside it at the laser asked (`payload["raman_stages"]`; one that cannot be composed, `raman_stages_said`), each mode's marks, the lane's band and the Methods paragraph's cut the table's -- the column shown chosen once, the Methods sentence told it (`methods.with_raman_view(…, judged=)`), naming each merged stage's step and width where they differ (a refinement may set its own, item 3); the export writes each stage's run as it writes any run -- **no new file family** -- and says the table is `postprocess.raman_stages` over the calculation |
+| the page and the export | the Spectra page's load door (`web/blueprints/spectra.py`, where it composes `payload["raman"]`), `spectra/raman_stages.raman_stages_of` and `refining`; `spectra/export` | the load door, opened on a run the table merges -- the first stage's shown run, or a refinement's whose force constants are that run's -- where that run's own view is answered, serves the table beside it at the laser asked (`payload["raman_stages"]`; one that cannot be composed, `raman_stages_said`), each mode's marks, the lane's band and the Methods paragraph's cut the table's -- the column shown chosen once, the Methods sentence told it (`methods.with_raman_view(…, judged=)`), naming each merged stage's step and width where they differ (a refinement may set its own, item 3); the export writes each stage's run as it writes any run -- **no new file family** -- and says the table is `postprocess.raman_stages` over the calculation, or `<label>.raman-stages.json` where it is written (part 0.1, item 7) |
 | the shading, the columns | `web/static/lib/spectra/core.js` (`_ramanColumn`, the column shown chosen once -- the table where it is served, else the run's view -- read by `_ramanModeOf`, the one accessor, the ‡ note, the run summary and the lane; `_ramanStageOf`; `_shade`; the run summary's Raman line and the ‡ note stating the table's cut where it is served), `templates/_spectra_inspector.html`, `lib/inspectors/spectra.css`; the two channels' hues, `lib/tokens.css` (`--channel-raman`, `--channel-ir`; the chart holds the same two in its own stylesheet) | two columns where the table is served, *Raman from* (the stage and its cutoff, the others on hover) and *Cut lower* (the move, or why the cuts say nothing, on hover); a note under the table, the stages in words -- each stage's run, cutoff, step and width, the ‡ note naming the step and the width once where the stages share each, else pointing there ([`web/spectra.md`](?doc=web/spectra.md) § 3.3's table); every view's Raman and infrared cells shaded by each mode's served share of the strongest of its column, one hue each, never past 40 %; the CSV carries the stage, its cutoff and the move. The page draws the server's words and numbers; it computes nothing ([`web/spectra.md`](?doc=web/spectra.md) § 3.3) |
 
 **Tests.** **Part 0 (2.115.0)**, each failing on 2.114.2 at its check --
@@ -5378,6 +5438,20 @@ run with every call left out served its column
 keeping the keys and its cursor when the table is drawn again
 (`tests/test_refine_raman_e2e.py`), the one list keeping them on a
 control inside a row by its id (`tests/test_one_stop_list_js.py`).
+**Part 0.1, item 7, the table as a file (2.115.2):** a script's write read
+back through `postprocess.parse` and written again at another laser, the
+same file now that table
+(`tests/test_refine_raman.py::test_a_script_writes_the_table_and_reads_it_back`;
+on 2.115.1 the door is not there, and a writer that keeps a file already
+there fails it at its second write); on the real CO₂, *Write the table* by
+clicks at the laser, width and share applied, the file the load's table at
+the same ask (`tests/test_refine_raman_e2e.py::test_write_the_table_writes_the_table_as_shown`),
+and `status`'s next step naming `summarize task` in a line that runs as
+printed, the laser asked for after its `#`, that line writing no table and
+with `--laser-nm` the file
+(`…::test_summarize_writes_the_table_at_the_laser_the_next_step_asks_for`);
+a one-stage vibration's `summarize` refused naming both ways
+(`tests/test_siesta_vibration_e2e.py`).
 **Built with the rest (2.110.0)**, new doors, so each fails on 2.109.2 at
 its call or its stage's Save: on a real CO₂ vibration
 (`tests/test_refine_raman_e2e.py`) a *Refine Raman* stage added through
@@ -6207,6 +6281,7 @@ SIESTA from the label (§ 5.4).
 | `<label>.spectra.nc` | beside the `.spectra.json`, written with it at every write | **the same result as structured data** (§ 6.10, part 5): NetCDF-4 groups `/structure`, `/equilibrium`, `/modes` (`/modes/thermal`, `/modes/electronic_structure`, `/modes/degenerate_sets`), `/thermo` (`/thermo/grid`), `/partial_charges` where the result states them, every variable stating its units, long name, definition and kind, the scalar blocks' numbers as variables of no dimension and their texts, counts and flags as attributes, the structure whole as JSON text beside its arrays, the JSON's sha256 | the run itself, through the one writer (`sidecars.spectra.write_spectra_payload`) |
 | `<label>.optical.nc` | the run's root, a SIESTA run whose optical calls were planned | **the optical calls as data** (§ 5.11, part 8): every frame's $\varepsilon_2$ over the photon energies, its mode, side, $\delta Q$ and geometry, its state and the run that computed it, its SCF facts, and the settings the calls read; the result cites it by name and sha256 | the force constants' record step, every frame pending; each optical call's record step; the finish (`spectra.optical_data.write_optical_data`) |
 | `<label>.fc-sweep.json` | the calculation root | a SIESTA displacement sweep's comparison: each stage and what it varied (with units), every mode's frequency per stage matched by shape, how far the force constants moved, the paths of every stage's own files, and the stages without a result with their state (§ 5.9) | `jobset summarize task` |
+| `<label>.raman-stages.json` | the calculation root | the Raman across the *Refine Raman* stages at one laser, as it stood when written: each stage's run and width, each mode's merged row, the cut, the stages pending or failed (§ 5.12, part 0.1, item 7) | `jobset summarize task --laser-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` |
 | `<label>.FC` · `<label>.FCC` | the `fc` call's folder, `run-<n>/fc/` | **the raw force constants**: one header (atoms, the displacement in Å), then one row of three numbers in eV/Å² per displaced atom, direction, side and atom (§ 5.4); `.FCC` the same with the held atoms' rows zeroed | SIESTA |
 | `<label>_<NN>_<stage>.out` | each SIESTA call's folder — `relax/`, `fc/`, `optical/f<NNN>/` under `run-<n>/` | the engine's own account — every displacement's SCF and forces; FC step 0, in the `fc` call's, is the reference geometry and its forces (§ 5.5) | SIESTA's stdout |
 | `<label>_<NN>_<stage>.pyscf.log` · `<label>_<NN>_<stage>.log` · `<label>_<NN>_<stage>_geom_optim.xyz` | the PySCF run | the engine's own account; PySCF's own log; geomeTRIC's trajectory | PySCF |
@@ -7912,8 +7987,9 @@ each in § 1.2.
   constants' record step writes the result files at the run's root, and the
   finish step, run once no call is left, writes it final (§ 5.11, part 3); a
   failure of either is the job's. Nothing after `launch` derives a run's
-  result: `summarize` only compares the results of a displacement sweep's
-  stages (§ 5.9).
+  result: `summarize` only reads results that exist — a displacement
+  sweep's stages compared (§ 5.9), the Raman across the *Refine Raman*
+  stages at a laser (§ 5.12, part 0.1, item 7).
   - *Holds in*: `runwrap` (the finish step); `DeckSpec.finish` →
     `Job.finish`.
   - *Pinned by*: `tests/test_siesta_vibration_e2e.py` — the launch alone
@@ -7986,10 +8062,10 @@ each in § 1.2.
 | `molbuilder/spectra/datafile.py` · `molbuilder/ncdata.py` · `molbuilder/stepsdata.py` | the result's data file, `<label>.spectra.nc` — its variable table, its schema and its reader's declaration (`FAMILY`), every version from the floor read by key (§ 6.10, part 5); the data-file framework every file is written and read through (`ncdata.Var`, `write_group`, `exported`, `as_tables`, [`model/datafiles.md`](?doc=model/datafiles.md)); the runs' steps an export composes, `<label>.steps.nc` (`stepsdata`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5) |
 | `molbuilder/spectra/optical_data.py` | the optical calls' data file, `<label>.optical.nc` — its variable table, writer and reader, `read_optical_data` (§ 5.11, part 8), each frame's HOMO–LUMO gap among them (§ 5.12); the Raman step's variable and attribute, the Raman view's file's too (`RAMAN_STEP_VARS`, `step_attrs`, `step_of`) |
 | `molbuilder/spectra/raman.py` | the Raman at a laser — `raman_view` (its spectra cut lower with `cut_ev`), `raman_view_of`, `read_ask`; the run's width and cutoff (`run_broaden_ev`, `run_cutoff_ev`), a column's verdicts judged by the one relative rule (`judged_raman`, `RamanJudged` -- a view's own and the table's merged column) and the three cuts lower (`cut_estimate`, `CUT_SHARES`, § 5.12), their energies in words by `units.energy_words`; `<label>.raman.nc`'s variable table and `read_raman_data` (§ 5.11, part 10) |
-| `molbuilder/spectra/raman_stages.py` | a calculation's Raman across its *Refine Raman* stages — `raman_stages`, `refining`, and for a result on disk `raman_stages_of`, the load door's (§ 5.12, item 5); the one merge rule, `merges_of`; each stage's weights, states and places for the page, `weights_of` (§ 5.12, part 0.2): a composition of the one-result view, the sweep's stage reader and the run's index, no reader of its own |
+| `molbuilder/spectra/raman_stages.py` | a calculation's Raman across its *Refine Raman* stages — `raman_stages`, `refining` and `why_no_refinement`, and for a result on disk `raman_stages_of`, the load door's and *Write the table*'s (§ 5.12, item 5); the table as a file — `raman_stages_path`, its record `raman_stages_record`, the one writer `write_raman_stages`, its printed form `raman_stages_text` (§ 5.12, part 0.1, item 7); the one merge rule, `merges_of`; each stage's weights, states and places for the page, `weights_of` (§ 5.12, part 0.2): a composition of the one-result view, the sweep's stage reader and the run's index, no reader of its own |
 | `molbuilder/spectra/export.py` · `molbuilder/calculation_export.py` | a vibration calculation's export — `export`, `result_path`, `name_of` (§ 5.11, part 10); the one composition of an export — `asked_export` → `AskedExport` — which the command, `postprocess.export` and the Results tab's route all take; the one road to an export on disk, which the command and `postprocess.export` share — `export_into` → `WrittenExport`; the Results tab sends the composition as one attachment, writing nothing on disk |
 | `molbuilder/siesta/vibration_phases.py` · `molbuilder/spectra/vibration_points.py` · `molbuilder/runpoints.py` | the phases of a SIESTA vibration run — `PHASES`, `Call`, the optical calls' one layout (`optical_calls`), what is to come (`queue_of`, `raman_for`, `LEFT_OUT_WHY`, § 5.12, part 0), a stage's weights read and written (`stage_weights`, `write_stage_weights`), each mode's state and place (`mode_queue`, part 0.2) and its states' one order (`MODE_STATE_ORDER`, which the Raman view asks too), a call's index entry (`point_entry`), an optical call's side in words (`SIDE_WORDS`, the one spelling `Call.words` and the Raman view's side not done say it by), the count's words (`count_words`) and the run's size in words (`run_size_words`) (§ 5.11, parts 3, 7 and 9); the run of points' declaration (`POINTS`, a `jobset.points.PointsOf`, the kind table's `[vibration.on.siesta.points]`); the run's index, its stamps and its rules (`runpoints`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)) — what prep, launch's walk, `status`, the Results ladder and the run door read |
-| `molbuilder/postprocess.py` | a script's one import ([`model/parse.md`](?doc=model/parse.md) § 3): the vibration — `vibration`; its views — `infrared_view`, `raman_view`, `activity_classes`, `degenerate_set_totals`; a mode's rows — `is_imaginary`, `largest_move`, `projected_on_mode`; across *Refine Raman* stages — `raman_stages`, `read_raman_order`, `raman_queue`, `next_optical_call`; the Raman step — `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; its files — `read_spectra_data`, `read_optical_data`, `read_raman_data`, `read_steps_data`, `atom_index_map`, and `export`; the motion toolkit's — `write_frame_set`, `read_frame_set`, `outermost_move`, `frame_rows`, `weights_for_set`, `reaveraged`; and the generic tools `Oscillator`, `states`, `dist`, `oscillator`, `sampling` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1) — each handing its question to the module that owns it |
+| `molbuilder/postprocess.py` | a script's one import ([`model/parse.md`](?doc=model/parse.md) § 3): the vibration — `vibration`; its views — `infrared_view`, `raman_view`, `activity_classes`, `degenerate_set_totals`; a mode's rows — `is_imaginary`, `largest_move`, `projected_on_mode`; across *Refine Raman* stages — `raman_stages`, `write_raman_stages`, `read_raman_order`, `raman_queue`, `next_optical_call`; the Raman step — `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; its files — `read_spectra_data`, `read_optical_data`, `read_raman_data`, `read_steps_data`, `atom_index_map`, and `export`; the motion toolkit's — `write_frame_set`, `read_frame_set`, `outermost_move`, `frame_rows`, `weights_for_set`, `reaveraged`; and the generic tools `Oscillator`, `states`, `dist`, `oscillator`, `sampling` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1) — each handing its question to the module that owns it |
 | `molbuilder/spectra/vibrational_analysis.py` | the analysis, engine-neutral: `vibrational_analysis` — a free-atom block, masses, geometry, held set, frame and the structure whole → `SpectraResults`, its modes from `results.result_modes`, its forces judged by `results.judged_force` (§ 4.5, § 5.5); the one remedy for a geometry off its stationary point, `nonstationary_remedy`, which prep and the PySCF deck write too (§ 5.5) |
 | `molbuilder/spectra/siesta_vibration.py` | the SIESTA run's Python: `plan`, `record`, `pick` and `finish-run`, the vibration's own steps — `plan` and `record` run by each call's report steps around its engine, `pick` by the pick script before each optical call, `finish-run` once no call is left; `read_force_constant_run`; `main`, which the entry of `mb_vibration.pyz` runs, and `VERBS`, the steps it runs, which a kind's record may name (`finish`, the analysis by hand, is none) (§ 5.5, § 5.11, part 3) |
 | `molbuilder/parse/engines/siesta_epsimg_reader.py` · `parse/engines/siesta_epsimg.py` | an optical call's `.EPSIMG`: its one reader, travelling, and its registered parser (§ 5.11, part 7) |
@@ -7997,8 +8073,9 @@ each in § 1.2.
 | `molbuilder/parse/engines/siesta_frames.py` | a SIESTA reading made the parser's Frames — `trajectory_of`, `structure_of`, travelling: the `relax` call's record is of its trajectory, and the record step's geometry rows its structures (§ 5.11, part 3) |
 | `molbuilder/jobset/submit.py` · `jobset/materialize.py` · `monitor.py` | the one walk of a run of points (`_points_walk`, `_walk_script`, its loop step following a container's next-point, § 5.12); the run and its calls opened, a warm launch's take-over (`open_sweep_run`, `HandOver`); each call's member monitor, its report steps (`_point_main`) and the run's `notify` (§ 5.11, parts 3, 6 and 7a) |
 | `molbuilder/spectra/displacement_sweep.py` | a SIESTA displacement sweep's summary: `match_modes` (by shape), each mode's row `mode_rows` (a set's members rank for rank), `collect_sweep`, `sweep_path`, `write_sweep`, `sweep_table_text` — `<label>.fc-sweep.json` (§ 5.9); which stages take part is `sweep_stages`, each stage's newest result `stage_results` |
+| `molbuilder/parse/sidecars/raman_stages.py` | the table file's one reader, the registry's parser of `<label>.raman-stages.json`, claiming the file by its role (`runfiles.ROLE_RAMAN_STAGES`), reading it by key (`FAMILY`) and refusing a record of another schema in its words (`RamanStagesRecordFileParser`, `RamanStagesRecordError`); the record's schema, which the writer writes (`RAMAN_STAGES_SCHEMA`) — `postprocess.parse(path)` reads it (§ 5.12, part 0.1, item 7) |
 | `molbuilder/parse/sidecars/fc_sweep.py` | the sweep record's one reader, the registry's parser of `<label>.fc-sweep.json`, claiming the file by its role (`runfiles.ROLE_FC_SWEEP`), reading every version by key (`FAMILY`) and refusing a record of another schema in its words, its way on `jobset summarize task` writing it again (`FcSweepRecordFileParser`, `FcSweepRecordError`); the record's schema, which the summary writes (`SWEEP_SCHEMA`); `/api/spectra/sweep` reads the record through it for the Results tab's sweep page (§ 5.9) |
-| `molbuilder/spectra/vibration_sum.py` | the summary `jobset summarize task` adds up for a vibration, the kind table's `sum` part (`SUM`): a SIESTA displacement sweep, from `displacement_sweep`'s reader and writer (§ 5.9) |
+| `molbuilder/spectra/vibration_sum.py` | the summary `jobset summarize task` adds up for a vibration, the kind table's `sum` part (`SUM`): a SIESTA displacement sweep, from `displacement_sweep`'s reader and writer (§ 5.9), and the Raman across the *Refine Raman* stages at the laser asked, through `raman_stages`'s composer and writer (§ 5.12, part 0.1, item 7); its options, each with the rule it applies by (`jobset.summarize.SumOption`) |
 | `molbuilder/parse/fdf.py` | the reader of decks: `read_deck` inlines `%block Label < Filename` as libfdf reads it, for every reader of a deck's file (§ 5.11, part 4) |
 | `molbuilder/parse/engines/siesta_fc.py` | `read_fc`, `hessian_from_fc` — the `.FC` reader (§ 5.4) |
 | `molbuilder/sidecars/spectra.py` | `write_spectra_payload` (the one writer of the file: a payload built phase by phase, as the PySCF script does) and `dump_spectra_json` (a results object, through it), `parse_spectra_json`, `read_vibration_result` (a result from either of its files) |
@@ -8013,7 +8090,7 @@ each in § 1.2.
 | `molbuilder/spectra/siesta_rung.py` | a SIESTA vibration's stage, the kind's `rung` part prep asks (`siesta_vibration_rung_of`): the held-first copy (`transport/sort.sort_by`), its run of points in phases, and the force-constant deck's `vibration` block (§ 5.2, § 5.3, § 5.11) |
 | `molbuilder/jobset/prep.py` · `jobset/_cli.py` · `jobset/materialize.py` | prep's conductor, which asks the kind's stage for the structure the decks describe (`spectra/siesta_rung.py`, above), the phases' decks and the finish onto the stage's job; `describe`'s kind gate; the bundle brought into each attempt |
 | `molbuilder/runwrap.py` | the run wrapper — its banner names the held atoms from the deck's one spelling, and it runs each call's two report steps, which run its plan and record steps, the finish among them (`PointOfRun`, `_point_block`); `BUNDLES`, one row per bundle — `VIBRATION_BUNDLE`'s, what travels for the finish and the verbs its entry answers (§ 5.5), `PYSCF_BUNDLE`'s, what the PySCF script imports (`engines/pyscf.md` § 3) — and its doors `bundle`, `members`, `build` and `verbs`; `bundles_for`, the one list of what travels beside a deck |
-| `molbuilder/web/blueprints/spectra.py` · `build.py` · `results.py` | the tab page, `/api/spectra/load` and `_loaded`; the schema, preflight and *Send to Task setup* doors; the one export route, `/api/export` (`model/datafiles.md` § 5a) |
+| `molbuilder/web/blueprints/spectra.py` · `build.py` · `results.py` | the tab page, `/api/spectra/load` and `_loaded`; *Write the table*'s `/api/spectra/raman-stages` (§ 5.12, part 0.1, item 7); the schema, preflight and *Send to Task setup* doors; the one export route, `/api/export` (`model/datafiles.md` § 5a) |
 | `molbuilder/web/templates/_spectra_inspector.html` | the spectrum tab's page, served by `GET /partials/spectra-inspector` (`web/blueprints/results.py`) into the Results tab: the elements `lib/spectra/core.js` reads and fills; the bar's boxes labelled by the export's asks' rows, the animation's temperature box by the load route's label, and the infrared's choices the view's own ([`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3.2) |
 | `molbuilder/web/static/lib/inspectors/fc-sweep.js` | the sweep record's presenter on the Results tab (§ 5.9) |
 | `molbuilder/web/static/spectra/viewer.js` · `lib/spectra/core.js` · `lib/inspectors/spectra.js` · `lib/spectrumchart/` · `lib/vibrationview/` · `lib/task-handover.js` · `task-setup/viewer.js` | the tab, the shared engine, the presenter, the chart, the animation, the hand-over, the stage tab that prints the commands |
@@ -8079,10 +8156,11 @@ flowchart TB
 | `POST /api/spectra/load` | parse an existing `.spectra.json` into display data (`{ok, results, run}`), with what only the server computes (§ 6): each mode's classes at the share asked (`activity_share`, said back) and each number's words beside its mark; the element shares; each mode's swing (`modes[].swing`, [`web/spectra.md`](?doc=web/spectra.md) § 4.2); each probed mode's probe (`modes[].probe`, § 6.11, part 4); the frame-set readout for the state the dialog asks, the bond check's lines with it — no bond's numbers (§ 6.11, part 1); the infrared and Raman views asked (§ 5.10 ②, § 5.11, part 10), and the Raman across the stages where the result is a merged run of a calculation with *Refine Raman* stages (`raman_stages`, `raman_stages_said`, § 5.12, item 5); typed errors |
 | `POST /api/spectra/frameset` · `frameset from-mode` | a mode's own frame set in any state, written as one pair by the motion toolkit's one writer — the page's *Write frame set…* and the command ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6) |
 | `GET /api/spectra/sweep` | a SIESTA displacement sweep's record, `<label>.fc-sweep.json`, read through its parser for the Results tab's sweep page (§ 5.9) |
+| `POST /api/spectra/raman-stages` · `postprocess.write_raman_stages` | the Raman across the *Refine Raman* stages written as `<label>.raman-stages.json` — the page's *Write the table* and a script, through the one writer the summary writes it by (`raman_stages.write_raman_stages`; § 5.12, part 0.1, item 7) |
 | `GET /api/export` · `jobset export` · `postprocess.export` | a vibration calculation's data files, its runs' steps and its Raman view at a laser, one zip or a folder outside the calculation (§ 5.11, part 10) |
 | `molbuilder.postprocess` | a script's one import: the vibration it computes with (§ 6.11, part 6), the views (§ 5.10 ②, § 5.11, part 10, § 6.6), the Raman step (§ 5.11, part 9), the data files' readers (§ 6.8) |
 | `describe` · `jobset prep` · `jobset launch` | the same road from a terminal (§ 2.1); the run ends with the result |
-| `jobset summarize task [--tolerance-cm1 X]` | a SIESTA displacement sweep's comparison, `<label>.fc-sweep.json` (§ 5.9) |
+| `jobset summarize task [--tolerance-cm1 X] [--laser-nm NM]` | a SIESTA displacement sweep's comparison, `<label>.fc-sweep.json` (§ 5.9); the Raman across the *Refine Raman* stages at the laser named, `<label>.raman-stages.json` (§ 5.12, part 0.1, item 7) |
 
 ---
 

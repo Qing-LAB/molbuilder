@@ -42,6 +42,8 @@ from .model import JobSet
 from .errors import PrepError
 from .submit import SubmitError
 from .runstatus import jobset_status, render_stage_status, render_status
+# ONE SPELLING OF A DECLARED OPTION, an export's ask and a summary's alike.
+from .commands import option_flag
 
 #: A11: the name comes from the module that writes the file.
 from .model import FILENAME as _JOBSET_FILE
@@ -1388,22 +1390,31 @@ def _echo_next_step(ans, base, *, ladder_next: bool) -> None:
                + block(launch_lines(TASK, base=base)))
 
 
+def _sum_options(command):
+    """EVERY SUMMARY'S OPTIONS AS OPTIONS of ``command``
+    (`summarize.sum_options`; `engines/vibration.md` § 5.12, part 0.2) -- a
+    number each, its flag the option's name with dashes
+    (`commands.option_flag`), its help its declaration's words.  Built when
+    the verb is: the pairs' summaries are imported with it."""
+    from .summarize import sum_options
+    for option in reversed(sum_options()):
+        command = click.option(option_flag(option.name), option.name,
+                               type=float, default=None,
+                               help=option.help)(command)
+    return command
+
+
 @jobset_group.command("summarize",
                       short_help="summarize results that exist: a sweep's "
                                  "trials, a transport's bias points, a "
-                                 "vibration's displacement sweep",
+                                 "vibration's displacement sweep and its "
+                                 "Raman across the stages",
                       epilog=KIND_WORDS_EPILOG)
 @click.argument("kind", type=click.Choice(WORK_KINDS))
 @click.argument("words", nargs=-1)
 @_bundle_option()
-@click.option("--tolerance-cm1", "tolerance_cm1", type=float, default=None,
-              help="a SIESTA vibration's displacement sweep: flag every mode "
-                   "whose frequency spreads by more than this across the "
-                   "force-constant stages (cm^-1).  Without it nothing is "
-                   "flagged -- the numbers are stated and the judgement is "
-                   "yours.")
-def summarize_cmd(kind: str, words, bundle: str,
-                  tolerance_cm1: Optional[float]) -> None:
+@_sum_options
+def summarize_cmd(kind: str, words, bundle: str, **given) -> None:
     """Summarize results that exist -- never derive a run's own.  Three summaries, by what was
     described:
 
@@ -1412,18 +1423,20 @@ def summarize_cmd(kind: str, words, bundle: str,
       ``bench-result.json`` -- a recommendation, not a decision: you read it, you decide;
     * ``summarize task`` on a transport calculation reads its transmission
       points into ``<label>.transport.json``;
-    * ``summarize task`` on a SIESTA vibration with two or more
-      force-constant stages compares them into ``<label>.fc-sweep.json``, ``--tolerance-cm1`` flagging a mode
-      whose spread exceeds it.
+    * ``summarize task`` on a SIESTA vibration compares its force-constant
+      stages, where it has two or more, into ``<label>.fc-sweep.json``,
+      ``--tolerance-cm1`` flagging a mode whose spread exceeds it; and,
+      where it has Refine Raman stages, writes its Raman across the stages at
+      ``--laser-nm`` into ``<label>.raman-stages.json`` -- without it, none.
 
-    **Asynchronous by design** (user, 2026-08-12): each reads what has
+    Each option is refused where the calculation has nothing it applies
+    to.  **Asynchronous by design** (user, 2026-08-12): each reads what has
     landed.  A trial reports its run's state, the run door's
     (`runs.state_of`): ``pending`` before it is launched, ``queued`` or
     ``running`` until it ends -- never a failure of the set; a transmission
-    point or a force-constant stage without its result
-    reads as pending, and one whose run failed says so.  Discovery is keyed
-    by the description and ``job-set.json``'s own data, never by parsing
-    directory names back.
+    point or a stage without its result reads as pending, and one whose run
+    failed says so.  Discovery is keyed by the description and
+    ``job-set.json``'s own data, never by parsing directory names back.
     """
     # A TASK'S SUMMARY reads the whole calculation, and names no stage
     # (`job-system.md` § 5.3); a benchmark's, its stage.
@@ -1432,28 +1445,30 @@ def summarize_cmd(kind: str, words, bundle: str,
             "`summarize task` reads the whole calculation -- it names no "
             "stage.")
     stage, _trial, _ = _stage_words(kind, words, (), "summarize")
+    from .summarize import summaries
 
-    def _summing(option: Optional[str] = None) -> str:
+    def _summing(name: Optional[str] = None) -> str:
         # WHAT ADDS UP, AND WHAT READS AN OPTION: the pairs whose record
-        # names a summary (the kind table's `sum`, its `options`) -- never
-        # a list here.
+        # names a summary (`summarize.summaries`), never a list here.
         from ..engine_table import engine as _engine
-        from ..kind_table import kind as _kind, kinds as _kinds, part_of
+        from ..kind_table import kind as _kind
         return ", ".join(
             f"{_kind(k).with_article} on {_engine(e).words}"
-            for k in _kinds() for e in _kind(k).engines
-            if part_of(k, e, "sum") is not None
-            and (option is None or option in part_of(k, e, "sum").options))
-    def _no_tolerance() -> str:
-        # Composed when said: the words import every pair's summary.
-        return (f"--tolerance-cm1 is read by the summary of "
-                f"{_summing('tolerance_cm1')} alone -- drop it here")
+            for k, e, got in summaries()
+            if name is None or got.option(name) is not None)
+
+    def _not_read(name: str) -> str:
+        return (f"{option_flag(name)} is read by the summary of "
+                f"{_summing(name)} alone -- drop it here")
+    typed = {name: value for name, value in given.items()
+             if value is not None}
     if kind != BENCH:
         # WHAT THE CALCULATION ADDS UP: the summary its kind's record names
         # on its engine (`summarize.TaskSum`, `execution/architecture.md`
         # § 3.3) -- a transport calculation's transmission points into
         # <label>.transport.json and its data file, a SIESTA vibration's
-        # force-constant stages into <label>.fc-sweep.json.  Asynchronous
+        # force-constant stages into <label>.fc-sweep.json and its Raman
+        # across the stages into <label>.raman-stages.json.  Asynchronous
         # like the bench reader: a point or a stage that has not run yet
         # reads as pending, never a failure.
         from pathlib import Path as _P
@@ -1464,10 +1479,9 @@ def summarize_cmd(kind: str, words, bundle: str,
         _calc = _calc_of(_P(bundle))
         _tt = _calc.task
         _sum = sum_of(_tt) if _tt is not None else None
-        _options = {"tolerance_cm1": tolerance_cm1}
-        if tolerance_cm1 is not None and (
-                _sum is None or "tolerance_cm1" not in _sum.options):
-            raise click.ClickException(_no_tolerance())
+        for name in typed:
+            if _sum is None or _sum.option(name) is None:
+                raise click.ClickException(_not_read(name))
         if _sum is None:
             from ..engine_table import engine as _engine
             from ..kind_table import kind as _kind
@@ -1481,14 +1495,18 @@ def summarize_cmd(kind: str, words, bundle: str,
                 f"result, which `jobset status` and the Results tab read"
                 f".  A benchmark's sweep is "
                 f"`summarize bench`.")
-        # A DESCRIPTION WITH NOTHING TO ADD UP, said in its summary's words.
+        # A DESCRIPTION WITH NOTHING TO ADD UP, said in its summary's words;
+        # then EACH OPTION WHERE THE CALCULATION HAS NOTHING IT APPLIES TO,
+        # in its rule's words (`summarize.SumOption`).
         _why = _sum.why_none(_calc)
         if _why is not None:
             raise click.ClickException(_why)
+        for name in typed:
+            _why = _sum.option(name).why_not(_calc)
+            if _why is not None:
+                raise click.ClickException(f"{option_flag(name)}: {_why}")
         try:
-            summed = _sum.run(_calc, _P(bundle), say=click.echo,
-                              **{k: v for k, v in _options.items()
-                                 if k in _sum.options})
+            summed = _sum.run(_calc, _P(bundle), say=click.echo, **typed)
         except SumError as e:
             raise click.ClickException(str(e))
         click.echo(summed.text)
@@ -1496,8 +1514,8 @@ def summarize_cmd(kind: str, words, bundle: str,
             click.echo(f"-> {path}")
         _ledger(_P(bundle), "summarize", _sum.event, **summed.ledger)
         return
-    if tolerance_cm1 is not None:
-        raise click.ClickException(_no_tolerance())
+    for name in typed:
+        raise click.ClickException(_not_read(name))
     calc = _calc_of(bundle)
     base = calc.base
     stage = _described_stage(stage, calc)
@@ -2423,14 +2441,6 @@ def _probe_consent_merge(before, probed, *, yes: bool):
     return probed
 
 
-def _export_option(name: str) -> str:
-    """AN EXPORT'S ASK AS ITS OPTION IS TYPED -- the row's name with dashes
-    (``laser_nm`` -> ``--laser-nm``, `model/datafiles.md` § 5a): the option
-    the command offers, and how every refusal and note of `jobset export`
-    names it."""
-    return "--" + name.replace("_", "-")
-
-
 def _export_asks(command):
     """EVERY KIND'S EXPORT ASKS AS OPTIONS of ``command``
     (`kind_table.export_asks`, `model/datafiles.md` § 5a) -- a number's an
@@ -2438,7 +2448,7 @@ def _export_asks(command):
     words."""
     from ..kind_table import export_asks
     for row in reversed(export_asks()):
-        flag = _export_option(row.name)
+        flag = option_flag(row.name)
         command = (click.option(flag, row.name, is_flag=True, default=False,
                                 help=row.words)
                    if row.type == "flag" else
@@ -2479,7 +2489,7 @@ def export_cmd(bundle: str, fmt: str, to: str, **given) -> None:
     # export's own (`ExportError`) one too, in the flags' spelling.
     try:
         got = export_into(calc, to, fmt=fmt, given=given,
-                          spell=_export_option)
+                          spell=option_flag)
     except ValueError as exc:
         raise click.ClickException(str(exc)) from None
     n = len(got.files)

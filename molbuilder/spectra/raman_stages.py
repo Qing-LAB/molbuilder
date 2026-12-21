@@ -13,14 +13,18 @@ ROLE    :func:`raman_stages` -- a composition of the doors that answer each
         (`runpoints.taken_from`), and the merged column judged by the one
         judgement (`raman.judged_raman`); :func:`raman_stages_of` -- the
         table for a result on disk, where its run is one the table merges;
-        :func:`refining` -- a calculation's *Refine Raman* stages;
-        :func:`merges_of` -- the one merge rule; :func:`weights_of` -- each
-        stage's weights, states and places for the page's weight columns
-        (part 0.2)
-USED-BY the Spectra page's load door and its weights route
-        (`web/blueprints/spectra.py`),
-        `postprocess.raman_stages`, the export's sentence (`spectra.export`,
-        :func:`refining`)
+        :func:`refining` -- a calculation's *Refine Raman* stages, and
+        :func:`why_no_refinement`, why it has none; :func:`merges_of` --
+        the one merge rule; :func:`weights_of` -- each stage's weights,
+        states and places for the page's weight columns (part 0.2);
+        :func:`write_raman_stages` -- the table as a file, its one writer,
+        at :func:`raman_stages_path`, its record :func:`raman_stages_record`,
+        and :func:`raman_stages_text`, the record printed (part 0.1, item 7)
+USED-BY the Spectra page's load door, its weights route and its table
+        route (`web/blueprints/spectra.py`), `postprocess.raman_stages` and
+        `postprocess.write_raman_stages`, the vibration's summary
+        (`spectra.vibration_sum`), the export's sentence (`spectra.export`,
+        :func:`refining` and :func:`raman_stages_path`)
 
 **Merged only where the force constants are one call.**  A *Refine Raman*
 stage takes the first stage's force-constant call over, so its modes are the
@@ -206,6 +210,22 @@ def refining(calc) -> Tuple[str, ...]:
     from .displacement_sweep import sweep_stages
     own = set(sweep_stages(calc))
     return tuple(s.name for s in calc.task.stages[1:] if s.name not in own)
+
+
+def why_no_refinement(calc) -> Optional[str]:
+    """Why ``calc`` -- a vibration calculation -- has no table across its
+    stages, in the sentence a writer of the table refuses with, or ``None``
+    when it has a *Refine Raman* stage (:func:`refining`;
+    `engines/vibration.md` § 5.12, part 0.1, item 7): the twin of
+    `displacement_sweep.why_no_sweep`.  THE ONE RULE, asked by the
+    vibration's summary (its ``laser_nm`` option and its ``why_none``),
+    `postprocess.write_raman_stages` and, through :func:`raman_stages_of`,
+    the page's table route."""
+    if refining(calc):
+        return None
+    return ("this vibration has no Refine Raman stage, so no table across "
+            "its stages: describe a later stage with Refine Raman on, prep "
+            "and launch it, then write the table")
 
 
 @dataclass(frozen=True)
@@ -396,26 +416,22 @@ def raman_stages(calc, *, laser_nm: float,
         cut=j.cut, band=j.band, pending=tuple(pending), failed=tuple(failed))
 
 
-def raman_stages_of(result_path, *, laser_nm: float,
+def raman_stages_of(calc, result_path, *, laser_nm: float,
                     broaden_ev: Optional[float] = None,
                     activity_share: Optional[float] = None
                     ) -> Optional[RamanStages]:
     """THE TABLE ACROSS THE STAGES FOR THE RESULT AT ``result_path`` -- the
     Spectra page's question (`web/spectra.md` § 3.3): :func:`raman_stages`
-    of the calculation it lies in, at the laser asked, where that
-    calculation holds a *Refine Raman* stage (:func:`refining`) and the
-    result's run is one the table merges (:meth:`RamanStages.merges`); else
-    ``None`` -- a result in no calculation among them, or a run listed apart,
-    which keeps its own view.  A calculation whose records do not read, or
-    a table that cannot be composed, is refused as its door refuses it."""
+    of ``calc``, the calculation the result lies in that its caller opened
+    (A16), at the laser asked, where it holds a *Refine Raman* stage
+    (:func:`why_no_refinement`) and the result's run is one the table
+    merges (:meth:`RamanStages.merges`); else ``None`` -- a run listed
+    apart, which keeps its own view.  Asked by the load door and the
+    table route alike.  A table that cannot be composed is refused as its
+    door refuses it."""
     from ..calcdirs import where
-    from ..calculation import NotACalculation, at
     from ..jobset.ledger import rel_to
-    try:
-        calc = at(result_path)
-    except NotACalculation:
-        return None
-    if not refining(calc):
+    if why_no_refinement(calc) is not None:
         return None
     run = where(Path(result_path).resolve().parent).run_folder
     if run is None:
@@ -424,6 +440,84 @@ def raman_stages_of(result_path, *, laser_nm: float,
                          activity_share=activity_share)
     return (table if table.merges(rel_to(Path(calc.base).resolve(), run))
             else None)
+
+
+def raman_stages_path(calc) -> Path:
+    """The table's file, at ``calc``'s root -- its one spelling, composed
+    through the run-file grammar (`runfiles.compose`)."""
+    from ..runfiles import ROLE_RAMAN_STAGES, compose
+    return Path(calc.base) / compose(calc.task.label, ROLE_RAMAN_STAGES)
+
+
+def raman_stages_record(calc, table: RamanStages) -> Dict[str, Any]:
+    """THE TABLE AS ITS FILE HOLDS IT -- ``table`` as it is served
+    (:meth:`RamanStages.to_wire`) under its schema, ``calc``'s label, when
+    it was composed (`runrecord.stamp`) and by which molbuilder
+    (`persist.written_by`): the one composition of the record, which
+    :func:`write_raman_stages` writes and the summary prints
+    (:func:`raman_stages_text`; `engines/vibration.md` § 5.12, part 0.2,
+    *the table as a file*)."""
+    from ..parse.sidecars.raman_stages import RAMAN_STAGES_SCHEMA
+    from ..persist import written_by
+    from ..runrecord import stamp
+    return {"schema": RAMAN_STAGES_SCHEMA, "label": calc.task.label,
+            "generated_at": stamp(), **written_by(), **table.to_wire()}
+
+
+def write_raman_stages(calc, table: RamanStages) -> Path:
+    """THE TABLE AS A FILE -- ``table``, composed by its caller from the runs
+    of ``calc`` as they stand, written to ``<label>.raman-stages.json`` at
+    the calculation's root (`engines/vibration.md` § 5.12, part 0.1, item 7;
+    part 0.2, *the table as a file*): the one writer, asked by the
+    vibration's summary, the page's table route and
+    `postprocess.write_raman_stages` -- its record :func:`raman_stages_record`,
+    written whole -- a unique temporary file renamed over it
+    (`persist.write_json`) -- so a reader sees the file before or after,
+    never half of one.  Answers its path."""
+    from ..persist import write_json
+    out = raman_stages_path(calc)
+    write_json(out, raman_stages_record(calc, table))
+    return out
+
+
+def raman_stages_text(record: Mapping[str, Any]) -> str:
+    """The table as a file, printed -- in the words it is served with: each
+    stage (its run, merged or listed apart and why, its cutoff), the
+    table's cut, then each mode (its wavenumber to 0.1 cm⁻¹, as the sweep
+    prints one, the merged strength in its served words -- its state where
+    it has none -- and the stage it is from, *Raman-active* where the cut
+    marks it), then the stages pending or failed, in the sweep's row words
+    (`engines/vibration.md` § 5.12, part 0.2)."""
+    from ..units import UNIT_ON_A_PAGE
+    from .raman import ACTIVE_WORD, UNIT_WORDS
+    lines = [f"Raman across the stages -- {record['label']}, at "
+             f"{record['laser_nm']:g} {UNIT_ON_A_PAGE['nm']}"]
+    for s in record["stages"]:
+        lines.append(
+            f"  {s['stage']}: {s['run']}"
+            + (f", spectra to {s['cutoff_words']}"
+               if s.get("cutoff_words") else "")
+            + (f", smoothed by {s['broaden_words']} "
+               f"{UNIT_ON_A_PAGE['eV']}"
+               if s.get("broaden_words") else "")
+            + (f" -- {s['apart']}" if s.get("apart") else "")
+            + (f" -- {s['said']}" if s.get("said") else ""))
+    cut = (record.get("cut") or {}).get("words")
+    if cut:
+        lines.append(f"  {cut}")
+    lines.append(f"  {'mode':>4}  {UNIT_ON_A_PAGE['cm-1']:>8}  "
+                 f"{f'strength ({UNIT_WORDS})':>20}  from")
+    for m in record["modes"]:
+        strength = m.get("strength_laser_a4_amu_words")
+        lines.append(
+            f"  {m['index_1based']:>4}  {m['frequency_cm1']:>8.1f}  "
+            + f"{strength or m.get('state') or '':>20}"
+            + f"  {m.get('stage') or ''}"
+            + (f"  {ACTIVE_WORD}" if m.get("raman_active") else ""))
+    for p in list(record.get("pending") or ()) + list(
+            record.get("failed") or ()):
+        lines.append(f"  {p['stage']}: {p['words']}")
+    return "\n".join(lines)
 
 
 def weights_of(calc, path, *, reading=None) -> Optional[Dict[str, Any]]:
@@ -504,5 +598,7 @@ def weights_of(calc, path, *, reading=None) -> Optional[Dict[str, Any]]:
 
 
 __all__ = ["ModeAcrossStages", "RamanStages", "StageMerge", "StageRaman",
-           "merges_of", "raman_stages", "raman_stages_of", "refining",
-           "weights_of"]
+           "merges_of", "raman_stages", "raman_stages_of",
+           "raman_stages_path", "raman_stages_record", "raman_stages_text",
+           "refining", "weights_of", "why_no_refinement",
+           "write_raman_stages"]

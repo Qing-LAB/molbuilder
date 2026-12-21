@@ -32,7 +32,9 @@ ROLE    ``parse`` -- an engine's file, a run's file → its result (the
         ``raman_view`` -- a SIESTA vibration's Raman at a laser, from its
         optical calls, its spectra cut lower where asked (`spectra.raman`);
         ``raman_stages`` -- its Raman across its *Refine Raman* stages
-        (`spectra.raman_stages`); ``read_raman_order``, ``raman_queue``,
+        (`spectra.raman_stages`), and ``write_raman_stages`` -- that table
+        written now, as the command line and the Results tab write it, the
+        file read back by ``parse``; ``read_raman_order``, ``raman_queue``,
         ``next_optical_call`` -- a stage's weights, what is to come of each
         optical call, and the call its pick named last
         (`siesta.vibration_phases`); ``RAMAN_STEPS``, ``raman_step_q``,
@@ -331,6 +333,33 @@ def raman_stages(calculation, *, laser_nm: float,
     from .spectra.raman_stages import raman_stages as _stages
     return _stages(at(calculation), laser_nm=laser_nm,
                    broaden_ev=broaden_ev, activity_share=activity_share)
+
+
+def write_raman_stages(calculation, *, laser_nm: float,
+                       broaden_ev: "float | None" = None,
+                       activity_share: "float | None" = None):
+    """THE RAMAN ACROSS THE STAGES, WRITTEN NOW -- :func:`raman_stages` of
+    the calculation, composed from its runs as they are at this moment,
+    written to ``<label>.raman-stages.json`` at its root by the one writer
+    the command line and the Results tab write it through
+    (`spectra.raman_stages.write_raman_stages`; `engines/vibration.md`
+    § 5.12, part 0.1, item 7) -- answering the file's path.  Writing it
+    again is the refresh: a script that needs the file current writes it,
+    then reads it, ``parse(path).payload``; one that needs the numbers
+    alone asks :func:`raman_stages`, which writes nothing.  ``calculation``
+    and the keywords as :func:`raman_stages` takes them; a calculation with
+    no *Refine Raman* stage refused (``ValueError``, in its rule's words)."""
+    from .calculation import at
+    from .spectra.raman_stages import (raman_stages as _stages,
+                                       why_no_refinement,
+                                       write_raman_stages as _write)
+    calc = at(calculation)
+    why = why_no_refinement(calc)
+    if why is not None:
+        raise ValueError(why)
+    return _write(calc, _stages(calc, laser_nm=laser_nm,
+                                broaden_ev=broaden_ev,
+                                activity_share=activity_share))
 
 
 def raman_queue(stage):
@@ -707,6 +736,7 @@ __all__ = ["AtomIndexMap", "AtomIndexUnknown", "RunStepsError", "atom_index_map"
            "is_imaginary", "largest_move", "projected_on_mode",
            "infrared_view", "list_runs", "openable", "parse", "raman_view",
            "next_optical_call", "raman_queue", "raman_stages",
+           "write_raman_stages",
            "read_optical_data",
            "read_raman_order",
            "read_steps_data", "read_raman_data", "read_spectra_data", "read_steps",

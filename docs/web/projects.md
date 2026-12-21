@@ -117,7 +117,8 @@ button) listens to `onChange`.
   hand, and a caller that would skip its own announcement names itself
   (`opts.by`). A page whose own server door writes into a folder — a
   structure saved, a calculation described, a description saved, a state
-  restored, a frame set saved, a transmission digest read — announces that
+  restored, a frame set saved, a transmission digest read, the Raman across
+  the stages written — announces that
   folder itself, the one call. Whoever shows a folder follows it: **the sidebar
   re-lists the folder it shows** when that folder is announced — a file door
   never moves the sidebar; its caller may (*New project* and *New folder* open
@@ -384,7 +385,8 @@ editing is the Molbuilder tab's.
 **A file is placed only where a file may be.** The projects root holds
 projects, so no file is written, uploaded, moved or copied into it
 (`files._below_root`). Every name a door would write — the upload, the write,
-the structure save, the frame-set write and the weights write, an auto-renamed
+the structure save, the frame-set write, the weights write and the table's
+write (`<label>.raman-stages.json`), an auto-renamed
 name included —
 passes one check, `files._writable`: its folder below the root and there (a
 missing one is 404, the one must-exist answer, `files._existing`), its name an

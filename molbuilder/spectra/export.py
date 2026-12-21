@@ -104,7 +104,8 @@ def export(calc, fmt: str, *, folder=None, spell=str,
     (:func:`result_path`); on a SIESTA result with optical calls and no
     laser named, that the view is not in it; of a calculation with *Refine
     Raman* stages, that it exports one stage's run and where the
-    calculation's Raman across its stages is (`raman_stages.refining`);
+    calculation's Raman across its stages is (`raman_stages.refining`,
+    its file's name `raman_stages.raman_stages_path`);
     which runs give no step, and why; and, where no run's output holds a
     step, that the steps file is not in it, and why
     (`stepsdata.data_file_bytes`'s words).  The form is
@@ -220,16 +221,18 @@ def export(calc, fmt: str, *, folder=None, spell=str,
         said = list(run_read.said)
         # A CALCULATION WITH REFINE RAMAN STAGES: each stage's run is
         # exported alone, as any run is -- no file of the table across them,
-        # which a script reads over the calculation (`engines/vibration.md`
-        # § 5.12, item 5).
-        from .raman_stages import refining
+        # which a script reads over the calculation, or its file where it is
+        # written (`engines/vibration.md` § 5.12, items 5 and 7).
+        from .raman_stages import raman_stages_path, refining
         refined_by = refining(calc)
         if refined_by:
             said.append(f"this exports one stage's run; the calculation's "
                         f"Raman across its stages -- "
                         f"{calc.task.stages[0].name}'s, refined by "
                         f"{', '.join(refined_by)} -- is "
-                        f"postprocess.raman_stages over the calculation")
+                        f"postprocess.raman_stages over the calculation, or "
+                        f"{raman_stages_path(calc).name} where it is "
+                        f"written")
         if asked is not None:
             try:
                 view = raman_view_of(
