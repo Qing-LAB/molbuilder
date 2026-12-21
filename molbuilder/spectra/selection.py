@@ -182,7 +182,9 @@ def optical_queue(calls: Sequence[Mapping[str, Any]],
     mode number, its +δQ before its −δQ.  Returns their folders in that
     order -- the first the call to run now, none when nothing is on -- and
     beside each optical call its mode's weight and where that comes from
-    (:func:`mode_weight`)."""
+    (:func:`mode_weight`), and the weight *Raman for* gives it
+    (``raman_for``, what a blank weight cell shows; `web/spectra.md`
+    § 3.4)."""
     beside: Dict[str, Dict[str, Any]] = {}
     weight: Dict[int, float] = {}
     for c in calls:
@@ -191,7 +193,11 @@ def optical_queue(calls: Sequence[Mapping[str, Any]],
         w, source = mode_weight(int(c["mode"]), float(c["frequency_cm1"]),
                                 weights, asked)
         weight[int(c["mode"])] = w
-        beside[str(c["rel"])] = {"weight": w, "weight_from": source}
+        beside[str(c["rel"])] = {
+            "weight": w, "weight_from": source,
+            "raman_for": mode_weight(int(c["mode"]),
+                                     float(c["frequency_cm1"]), {},
+                                     asked)[0]}
     still = [c for c in calls
              if not c.get("ended") and c.get("picked") is None]
     begun = {int(c["mode"]) for c in calls

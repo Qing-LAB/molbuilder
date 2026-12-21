@@ -2723,6 +2723,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     from ..kind_table import WALL_ONE, description_part
     from ..runpoints import (CONTINUE, add_point, empty_index, entry_of,
                              index_at, index_path, pick_empty, planned_by,
+                             taken_over_unplanned,
                              rows_of, write_index)
     from ..runrecord import launch_record
     from .continuation import point_done, warm_takes_nothing
@@ -2832,9 +2833,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             return True
         if prev_index is None or not done.get(c.planner.rel):
             return False
-        return bool((entry_of(prev_index, c.planner.rel) or {})
-                    .get("taken_from")
-                    and not planned_by(prev_index, [c.planner.rel]))
+        return taken_over_unplanned(prev_index, [c.planner.rel])
     plans_again = [c for c in containers if _plans_again(c)]
     planned_from = (cont.source if cont is not None
                     else rel_to(base, prev) if prev is not None else None)

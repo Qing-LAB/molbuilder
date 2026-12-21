@@ -1320,3 +1320,62 @@ def read_points(calc, stage: str, run, names=None) -> PointsReading:
     except (LaunchRecordError, OSError) as exc:
         return PointsReading("unreadable", str(exc), launch=launch)
     return PointsReading(state, detail, tuple(rows), launch)
+
+
+@dataclasses.dataclass(frozen=True)
+class StageRows:
+    """A STAGE'S POINTS, read once (`engines/vibration.md` § 5.12, part 0.2,
+    *the queue*; `execution/runs-of-points.md` § 6): its newest launched
+    run (``None`` for none), that run's reading, and what is to come where
+    no run was launched or its run took its planners over and lists no
+    point they planned yet -- the declaration's ``to_come``, else
+    ``()``."""
+    run: Optional[Path]
+    reading: Optional[PointsReading]
+    to_come: Tuple[dict, ...] = ()
+
+    @property
+    def points(self) -> Tuple[dict, ...]:
+        """The points to show: what is to come where it is, else the newest
+        run's rows."""
+        return self.to_come or (self.reading.rows if self.reading else ())
+
+
+def stage_rows(calc, stage: str, *, run=None,
+               reading: Optional[PointsReading] = None) -> StageRows:
+    """THE ONE DOOR TO A STAGE'S POINTS (`engines/vibration.md` § 5.12,
+    part 0.2): its newest launched run (`materialize.newest_launched`) and
+    that run's reading -- ``reading``, handed in by a caller that read
+    ``run`` already, used only where ``run`` is that newest run, never read
+    twice -- and the declaration's ``to_come`` where no run was launched,
+    or its run took its containers' planners over and lists no point
+    they planned yet (`runpoints.taken_over_unplanned`; a job waiting to
+    plan) -- a run that computes its planners itself, a *Refine Raman* launched
+    cold, has none, its points coming with them; nor has a run that does
+    not read.  A kind that is no run of points has none: its newest run
+    alone, unread.  Asked by `status`
+    (its ``to_come``), `postprocess.raman_queue` and the weights the Spectra
+    page is served (`spectra.raman_stages.weights_of`)."""
+    from ..runpoints import index_at, taken_over_unplanned
+    from .materialize import newest_launched
+    from .points import points_of
+    home = calc.home(stage)
+    newest = newest_launched(home.dir)
+    declared = points_of(calc.task)
+    if declared is None:
+        return StageRows(newest, None)
+    if newest is None:
+        return StageRows(None, None, tuple(declared.to_come(calc, stage)))
+    if reading is None or run is None or \
+            Path(run).resolve() != Path(newest).resolve():
+        reading = read_points(calc, stage, newest, home.names)
+    planners = {c.planner.rel for c in declared.containers(calc, stage)}
+    if not planners or reading.state == "unreadable":
+        return StageRows(newest, reading)
+    # ...WHAT IS TO COME where the run took its planners over and they
+    # planned nothing yet: one that computes them itself plans its own
+    # points once they are done.
+    if not taken_over_unplanned(index_at(newest, home.names) or {},
+                                planners):
+        return StageRows(newest, reading)
+    return StageRows(newest, reading, tuple(declared.to_come(calc, stage)))

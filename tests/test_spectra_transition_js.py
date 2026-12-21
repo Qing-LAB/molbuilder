@@ -35,8 +35,8 @@ import json
 import pytest
 
 from support.node_esm import LIB, lifted, run_node, served
-from support.spectra_page import (CORE, PARTIAL, constant, function_of,
-                                  state_declared, state_started)
+from support.spectra_page import (CORE, KNOB_HANDLERS, PARTIAL, constant,
+                                  function_of, state_declared, state_started)
 
 
 LIFECYCLE = LIB / "inspectors" / "lifecycle.js"
@@ -90,6 +90,10 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
                                          results: {json.dumps(held)},
                                          run: {json.dumps(run)} }});
         state.viewState.selectedMode = 3;
+        // A WEIGHT TYPED AND NOT WRITTEN, and a write's answer kept over the
+        // follow (web/spectra.md § 3.4; results.md § 4.2): the file's.
+        state.viewState.weightsTyped = {{ freq: {{ 1: "3" }} }};
+        state.lifecycle.weightsWritten = {{ freq: {{ column: {{}}, at: 1 }} }};
         Object.assign(state.uiPrefs, {json.dumps(_PREFS)});
         Object.assign(state.lifecycle, {{
             loadAbort: _ac("load"), watchAbort: _ac("watch"),
@@ -114,6 +118,8 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
             results: state.fileState.results && state.fileState.results.from,
             run: state.fileState.run,
             selectedMode: state.viewState.selectedMode,
+            typed: Object.keys(state.viewState.weightsTyped).length,
+            written: Object.keys(state.lifecycle.weightsWritten).length,
             prefsKept: JSON.stringify(state.uiPrefs) === prefsBefore,
             polling: _polling,
             aborted: _aborted.sort(),
@@ -132,8 +138,9 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
         {"machine": "WATCHING", "run": _HELD_RUN},
         f'transition("LOADING", {{ path: "{_B}" }});',
         {"machine": "LOADING", "path": _B, "results": None, "run": None,
-         "selectedMode": None, "prefsKept": True, "polling": False,
-         "aborted": ["load", "watch"], "thermalPause": 9, "cleared": []},
+         "selectedMode": None, "typed": 0, "written": 0, "prefsKept": True,
+         "polling": False, "aborted": ["load", "watch"], "thermalPause": 9,
+         "cleared": []},
         id="a file switch releases the last file and keeps the preferences"),
     pytest.param(
         {"machine": "WATCHING", "run": _HELD_RUN},
@@ -153,7 +160,8 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
     pytest.param(
         {"machine": "LOADING", "results": None},
         f'transition("APPLY", {{ path: "{_A}", results: {{ from: "answer" }} }});',
-        {"path": _A, "results": "answer", "watchErrors": 0},
+        {"path": _A, "results": "answer", "watchErrors": 0, "typed": 1,
+         "written": 1},
         id="an answer for the file on screen is written"),
     pytest.param(
         {"machine": "LOADED"},
@@ -166,15 +174,16 @@ def _viewer(script, *, machine, path=_A, results="A", polling=True,
         f'results: {{ from: "late" }} }});',
         {"machine": "IDLE", "path": None, "results": None, "polling": False,
          "aborted": ["load", "thermal", "watch"], "thermalPause": None,
-         "cleared": [9]},
+         "cleared": [9], "typed": 0, "written": 0},
         id="after dispose a late answer for the file writes nothing"),
 ])
 def test_what_the_spectra_viewer_holds_after(start, script, holds):
     """THE SILENT FAILURES: a late answer for a file you have moved off,
     drawn under the one on screen; a disposed viewer painted; a file switch
     that keeps the last file's requests, view or run, or drops your
-    preferences; a finished run polled every two seconds for as long as the
-    tab is open, or a live one never followed; the animation temperature's
+    preferences, or keeps the weights typed for it (`spectra.md` § 3.4);
+    a finished run polled every two seconds for as long as the tab is open,
+    or a live one never followed; the animation temperature's
     pause or ask outliving the panel, writing a value nobody checked into
     the choices kept (`results.md` § 4.2); a poll's count of passing
     failures never started again by an answer laid.
@@ -290,19 +299,6 @@ class TestFlatNamesAndBuckets:
 #  The remembered choices, and what puts them back                       #
 # --------------------------------------------------------------------- #
 
-#: The page's handlers the knobs' table names -- what they do is not what
-#: these rows ask.
-_HANDLERS = """
-function onFilterInput() {}
-function onBroadeningChange() {}
-function onAnimAmplitudeChange() {}
-function onAnimSpeedChange() {}
-function onTemperatureChange() {}
-function onBarInput() {}
-function onAmplitudeModeChange() {}
-"""
-
-
 def _prefs_harness(body: str) -> str:
     """The viewer's remembered choices as the shipped module holds them on
     its page, run on the partial the app serves (`run_node(dom=...)`): its
@@ -310,7 +306,7 @@ def _prefs_harness(body: str) -> str:
     the controls, the starting values `init` reads, the knobs' table, the
     flat names wired, the defaults snapshotted -- showing a file, then
     ``body``."""
-    return (_HANDLERS + state_started()
+    return (KNOB_HANDLERS + state_started()
             + f"state.fileState.path = {json.dumps(_A)};\n"
             + "let _barError = null;\n" + body)
 
@@ -443,7 +439,7 @@ def _the_load_page(share: str) -> str:
                       else lifted(CORE, *piece)
                       for piece in _THE_LOAD)
     return (
-        _HANDLERS.replace("function onTemperatureChange() {}\n", "")
+        KNOB_HANDLERS.replace("function onTemperatureChange() {}\n", "")
         + "const said = [];\n"
         "function setStatus(el, text) {\n"
         "    said.push([el === els.viewerStatus ? 'under the box'\n"

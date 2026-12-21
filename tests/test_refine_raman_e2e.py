@@ -222,7 +222,11 @@ def test_the_page_names_each_stages_width_where_the_stages_differ(
     first stage's result at 633 nm, as a page first asks it.  THE SILENT
     FAILURE (the Raman audit, 2026-12-18): the opened run's 0.027 eV named
     over the refined mode computed at 0.054 eV -- in the summary, and in the
-    CSV a script reads."""
+    CSV a script reads.  And the strength's ‡ note, § 3.3's table, its rows
+    *the ‡ note's step* and *the ‡ note's width* -- "Where they differ, none
+    names one stage's for all": the one step both stages share named
+    (REFINE sets no Raman step of its own), the width named as each
+    stage's own."""
     import json
     from conftest import point_the_one_door_at
     from molbuilder.runfiles import ROLE_SPECTRA
@@ -239,14 +243,19 @@ def test_the_page_names_each_stages_width_where_the_stages_differ(
     assert table["each"]["broaden_ev"] == pytest.approx(
         {"freq": 0.027, "refine": 0.054}), table["each"]
     assert table["alike"]["broaden_ev"] is None, table["alike"]
-    label, csv = run_node([], readers() + f"""
+    assert table["alike"]["step_words"] is not None, table["alike"]
+    label, csv, note = run_node([], readers() + f"""
         const r = {json.dumps(results)};
         console.log(JSON.stringify([_ramanRouteLabel(r),
-                                    _ramanCsvWords(r.raman, true, r)]));
+                                    _ramanCsvWords(r.raman, true, r),
+                                    _ramanNote(r)[0]]));
     """)
     assert "; at 633 nm, each stage broadened to its own width" in label, \
         label
     assert csv.endswith("_633nm"), csv
+    assert f"pushed slightly each way — by {table['alike']['step_words']} —" \
+        in note, note
+    assert "smoothed by each stage's own width (below)" in note, note
 
 
 @makes_a_real_run("module", "molbuilder-siesta")
@@ -279,12 +288,11 @@ def test_what_a_refinement_not_launched_will_run_is_its_weights_over_the_first_s
     higher stretch alone): mode 4 ahead, every mode with no line off by
     that *Raman for* -- the first stage's would put mode 3 on -- so the
     equilibrium, then mode 4's two calls, nothing else
-    (`postprocess.raman_queue`); `jobset status refine` lists each with
-    its weight and place; and the calculation's ladder opens.  THE SILENT
+    (`postprocess.raman_queue`); and the calculation's ladder opens.  THE
+    SILENT
     FAILURE: weights set before the launch that nothing shows, shown on
     the first stage's calls, or read by the first stage's *Raman for*."""
     from conftest import point_the_one_door_at
-    from support.road import jobset
     from molbuilder.postprocess import raman_queue
     point_the_one_door_at(refine_prepared.tree.parent, monkeypatch.setenv)
     stage = next(p for p in refine_prepared.bundle.iterdir()
@@ -296,10 +304,6 @@ def test_what_a_refinement_not_launched_will_run_is_its_weights_over_the_first_s
     assert [(q["call"], q["turn"]) for q in queue
             if q["turn"] is not None] == [("f000", 0), ("f007", 1),
                                           ("f008", 2)], queue
-    said = jobset("status", "refine", "--bundle", refine_prepared.bundle)
-    assert said.exit_code == 0, said.output
-    assert "weight 2 (its line), #2 to run" in said.output, said.output
-    assert "weight 0 (Raman for), off" in said.output, said.output
     # ...AND THE CALCULATION'S LADDER STILL OPENS (`web/results.md` § 2.4),
     # the Results tab's and Task setup's: what the stage will run is no
     # run's points, so its prepared run lists as it is.  THE FAILURE: the
@@ -309,3 +313,152 @@ def test_what_a_refinement_not_launched_will_run_is_its_weights_over_the_first_s
     ladder = ladder_view(open_calculation(refine_prepared.bundle))
     row = next(r for r in ladder["stages"] if r["name"] == "refine")
     assert "runs_unread" not in row and row["runs"], row
+
+
+def test_setting_a_refinements_weights_on_the_results_tab_writes_the_column_as_shown(
+        refine_prepared, page, monkeypatch):
+    """Setting a refinement's weights on the Results tab must write the
+    column as shown -- the untyped lines kept, the typed one added -- only
+    once confirmed, and draw what the file then reads back, or the person's
+    other weights are lost or a cancelled write rewrites their file
+    (`web/spectra.md` § 3.4: "sends the column as shown, typed cells and the
+    others as written"; *Write weights* "asks once, in the app's one
+    confirm"; a blank sorting at its *Raman for* weight, ties in mode order;
+    `engines/vibration.md` § 5.12, part 0.1, item 6).  A copy of the
+    prepared refinement (:func:`refine_prepared` -- its file ``4 2``, the
+    other test reads it as it is), the first stage's result opened, no
+    laser: `freq`'s column of its run-0, the stretches on at *Raman for*'s
+    1 and done, the bends at 0 left out and off; `refine`'s, not launched,
+    mode 4 at 2 next -- its own *Raman for*'s 1 faint under it -- and every
+    other mode at that *Raman for*'s 0 off.
+    3 typed for mode 1 in `refine`'s column; Write weights cancelled, then
+    confirmed; then `freq`'s column sorted, largest first."""
+    from conftest import point_the_one_door_at
+    from molbuilder.postprocess import read_raman_order
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from support.live_server import serve
+    from support.sidebar import WAIT_MS, result_picked, results_on
+    run = copy_of(refine_prepared, "weights", lambda copy: None)
+    stage = next(p for p in run.bundle.iterdir()
+                 if p.name.endswith("_refine"))
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    attempt = run.attempt("freq")
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def cells(name):
+        # EACH MODE'S CELL IN THE STAGE'S COLUMN, as the rows stand: the
+        # mode, its text, the faint weight under a blank, its state line,
+        # and whether it is marked not written.
+        return [tuple(c) for c in page.eval_on_selector_all(
+            f"#modes-tbody input.weight-cell[data-stage='{name}']",
+            "cs => cs.map(c => [Number(c.dataset.mode), c.value,"
+            " c.placeholder, c.parentElement.querySelector('.weight-state')"
+            ".textContent, c.parentElement.classList.contains("
+            "'weight-typed')])")]
+
+    def write(answer):
+        # THE APP'S ONE CONFIRM (`warning-modal.js`): its yes is the
+        # button acting `discard`, labelled as asked (*Write weights*).
+        page.click("th.weight-col[data-col='weight:refine'] "
+                   "button.weights-write")
+        asked = page.locator("dialog.molbuilder-warning-modal[open]")
+        asked.wait_for(state="visible", timeout=WAIT_MS)
+        asked.locator(f"[data-action='{answer}']").click()
+        asked.wait_for(state="hidden", timeout=WAIT_MS)
+
+    with serve() as base:
+        results_on(page, base, attempt)
+        result_picked(page, on_label_at(attempt, ROLE_SPECTRA))
+        page.wait_for_selector(
+            "#modes-tbody input.weight-cell[data-stage='refine']",
+            state="attached", timeout=WAIT_MS)
+        heads = page.eval_on_selector_all(
+            "th.weight-col button.modes-sort", "bs => bs.map(b => "
+            "b.textContent)")
+        assert heads == ["freq · run-0", "refine · not launched"], heads
+        assert cells("freq") == [
+            (1, "", "0", "left out · off", False),
+            (2, "", "0", "left out · off", False),
+            (3, "", "1", "done", False),
+            (4, "", "1", "done", False)], cells("freq")
+        assert cells("refine") == [
+            (1, "", "0", "queued · off", False),
+            (2, "", "0", "queued · off", False),
+            (3, "", "0", "queued · off", False),
+            (4, "2", "1", "queued · next", False)], cells("refine")
+        page.fill("#modes-tbody input.weight-cell[data-stage='refine']"
+                  "[data-mode='1']", "3")
+        assert cells("refine")[0][1::3] == ("3", True), cells("refine")
+        # CANCELLED: the file as it was, the cell still marked.
+        write("cancel")
+        assert read_raman_order(stage) == ({4: 2.0}, [])
+        assert cells("refine")[0][1::3] == ("3", True), cells("refine")
+        # CONFIRMED: the column as shown, read back and drawn.
+        write("discard")
+        page.wait_for_function(
+            "() => !document.querySelector('#modes-tbody td.weight-typed')",
+            timeout=WAIT_MS)
+        assert read_raman_order(stage) == ({1: 3.0, 4: 2.0}, [])
+        assert [(c[0], c[1], c[3]) for c in cells("refine")] == [
+            (1, "3", "queued · next"), (2, "", "queued · off"),
+            (3, "", "queued · off"), (4, "2", "queued · 2")], cells("refine")
+        # SORTED BY `freq`'S WEIGHT, largest first: a blank at its Raman
+        # for weight, ties in mode order.
+        page.click("th.weight-col[data-col='weight:freq'] button.modes-sort")
+        order = page.eval_on_selector_all(
+            "#modes-tbody tr[data-mode]", "trs => trs.map(t => "
+            "Number(t.dataset.mode))")
+        assert order == [3, 4, 1, 2], order
+    assert errors == [], errors
+
+
+def test_a_weight_being_typed_keeps_the_keys_when_the_table_is_drawn_again(
+        refine_prepared, page, monkeypatch):
+    """A weight being typed must keep the keys, its cursor where it was,
+    when the follow's tick draws the table again, or the person's next
+    digits land on the row or in another stage's column (`web/spectra.md`
+    § 3.4, *Typing*; `web/ui-contract.md` § 4.1).  A copy of the prepared
+    refinement (:func:`refine_prepared`), the first stage's result opened:
+    35 typed in `refine`'s cell for mode 1, the cursor moved back one; the
+    stage's weights then written by the one writer -- mode 2 put on, an
+    answer that differs, as a followed run's next one does -- and the file
+    on screen asked again as coming back to the tab asks it, the tick a
+    follow's poll runs (`web/spectra.md` § 7; the event dispatched in the
+    page: no action makes it in a headless browser,
+    `tests/test_coming_back_to_the_tab_e2e.py`); then 1 typed."""
+    from conftest import point_the_one_door_at
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runs import on_label_at
+    from molbuilder.siesta.vibration_phases import write_stage_weights
+    from support.live_server import serve
+    from support.sidebar import WAIT_MS, result_picked, results_on
+    run = copy_of(refine_prepared, "typing", lambda copy: None)
+    stage = next(p for p in run.bundle.iterdir()
+                 if p.name.endswith("_refine"))
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    attempt = run.attempt("freq")
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    cell = ("#modes-tbody input.weight-cell[data-stage='{}']"
+            "[data-mode='1']").format
+    with serve() as base:
+        results_on(page, base, attempt)
+        result_picked(page, on_label_at(attempt, ROLE_SPECTRA))
+        page.wait_for_selector(cell("refine"), state="attached",
+                               timeout=WAIT_MS)
+        page.click(cell("refine"))
+        page.keyboard.type("35")
+        page.keyboard.press("ArrowLeft")
+        typed_in = page.query_selector(cell("refine"))
+        write_stage_weights(stage, {4: 2.0, 2: 1.0})
+        page.evaluate(
+            "() => document.dispatchEvent(new Event('visibilitychange'))")
+        page.wait_for_function("(cell) => !cell.isConnected", arg=typed_in,
+                               timeout=WAIT_MS)
+        page.keyboard.type("1")
+        shown = {name: page.input_value(cell(name))
+                 for name in ("freq", "refine")}
+    assert shown == {"freq": "", "refine": "315"}, shown
+    assert errors == [], errors

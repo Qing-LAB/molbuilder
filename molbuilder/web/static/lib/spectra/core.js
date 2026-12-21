@@ -33,6 +33,8 @@
  *   the viewing half:
  *   POST /api/spectra/load              -- the result, its views, its run
  *   POST /api/spectra/frameset          -- Write frame set...
+ *   POST /api/spectra/weights           -- Write weights (a stage's
+ *                                          weight column)
  *   POST /api/export/chart              -- each chart's own Export
  *                                          (lib/chart-export.js)
  *
@@ -188,6 +190,10 @@
             // 1-based index of the active mode, or null.  Survives
             // watchTick re-renders when the pick remains valid.
             selectedMode: null,
+            // THE WEIGHTS TYPED AND NOT WRITTEN, by stage and mode (the cell's
+            // text): kept over the follow's redraws, dropped with the file
+            // (web/spectra.md § 3.4; results.md § 4).
+            weightsTyped: {},
         },
 
         // uiPrefs: the knobs a person sets and expects to find again.
@@ -251,6 +257,10 @@
             // Consecutive transient-error counter.  After
             // WATCH_MAX_ERRORS in a row, transition to ERROR.
             watchErrors:   0,
+            // A WEIGHTS WRITE'S ANSWER, by stage -- the column read back and
+            // when it landed -- laid over a follow's answer that left
+            // before it (results.md § 4.2).
+            weightsWritten: {},
             // File-identity guard (results.md § 4.2): every fetch
             // resolution checks its own requested path against the file
             // on screen before applying, so a late response from a prior
@@ -520,12 +530,15 @@
     //                 level diagram), abort in-flight controllers, clear
     //                 timer,
     //   'LOADED'   -> {}:       stop watchTimer.  Used when the run the
-    //                 file belongs to is no longer live, and when
+    //                 file belongs to, and the newest run of each stage
+    //                 it shows a weight column for, are no longer live,
+    //                 and when
     //                 following stops -- a tick's error, or
     //                 WATCH_MAX_ERRORS consecutive network failures
     //                 (stopWatch).
-    //   'WATCHING' -> {}:       start watchTimer.  Used after a load or
-    //                 a tick when the run is still progressing.
+    //   'WATCHING' -> {}:       start watchTimer.  Used after a load, a
+    //                 tick or a weights write when the run -- or a weight
+    //                 column's stage's newest run -- is still progressing.
     //   'ERROR'    -> {}:       stop watchTimer.  Used by loadByPath
     //                 alone, when a load fails (network, missing file,
     //                 wrong schema) -- there is nothing on screen to
@@ -574,6 +587,8 @@
             // Reset viewState per matrix.  selectedMode = null
             // forces _pickDefaultMode on the next renderResults.
             state.viewState.selectedMode = null;
+            state.viewState.weightsTyped = {};
+            state.lifecycle.weightsWritten = {};
             // THE PER-FILE VIEW'S DRAWINGS GO WITH IT (results.md § 4: a
             // load is the file afresh): the mode box takes its structure
             // again at the next mode shown, its camera refitted (a box that
@@ -603,6 +618,8 @@
             state.fileState.path    = null;
             state.fileState.results = null;
             state.viewState.selectedMode = null;
+            state.viewState.weightsTyped = {};
+            state.lifecycle.weightsWritten = {};
             state.lifecycle.watchErrors = 0;
             state.machine = "IDLE";
             return;
@@ -679,14 +696,18 @@
     // _settlePostLoad: after fileState has been populated by
     // transition('APPLY'), route to the state THE RUN calls for -- the one
     // door's answer the server sends with the file (`run`,
-    // web/results.md § 4.1), for both callers, loadByPath and watchTick:
-    // live -> transition('WATCHING') (the run is FOLLOWED,
+    // web/results.md § 4.1), and each weight column's stage's (`live`,
+    // web/spectra.md § 3.4), for its callers, loadByPath, watchTick, a
+    // weights write and Update: either live -> transition('WATCHING')
+    // (FOLLOWED,
     // web/spectra.md § 7), else -> transition('LOADED') (finished, failed,
-    // never launched, or no run: nothing more will arrive).  The phase flags are the file's
-    // facts, drawn as the dots; the follow is the run's.
+    // never launched, or no run: nothing more will arrive).  The phase
+    // flags are the file's facts, drawn as the dots; the follow is the
+    // runs'.
     function _settlePostLoad() {
         const run = state.fileState.run;
-        transition(run && run.live ? "WATCHING" : "LOADED");
+        transition((run && run.live) || _weightsLive().length
+                   ? "WATCHING" : "LOADED");
     }
 
     // Poll interval for the live-watch loop.  2 s is the sweet spot:
@@ -707,8 +728,9 @@
      * the marks are taken at when none is asked
      * (`spectra.activity.DEFAULT_ACTIVITY_SHARE`), the frame counts the
      * doors offer (`vibration.OFFERED_NODES`), the frame-set dialog's box
-     * labels (`blueprints.spectra.FRAMESET_BOXES`) and each engine's name
-     * (the engine table) --
+     * labels (`blueprints.spectra.FRAMESET_BOXES`), each engine's name
+     * (the engine table) and the words a mode's weight comes from
+     * (`spectra.selection`) --
      * and `renderResults` takes it in before any panel draws
      * (`architecture.md` § 3; user: one source per fact). */
     const K = {};
@@ -1206,9 +1228,10 @@
 
     /** Load the file ``path`` names -- the file the panel was mounted on,
      *  or a restore asking with its knobs -- and FOLLOW it while
-     *  its run is live (web/spectra.md § 7): `_settlePostLoad` starts the
-     *  poll when the run the server says the file belongs to is queued or
-     *  running, and `watchTick` stops it when it no longer is. */
+     *  its run, or a weight column's stage's newest run, is live
+     *  (web/spectra.md § 3.4, § 7): `_settlePostLoad` starts the poll when
+     *  the server says one is queued or running, and `watchTick` stops it
+     *  when none is. */
     async function loadByPath(path) {
         path = String(path || "").trim();
         if (!path) return;
@@ -1342,43 +1365,66 @@
      *  flags carry, never a switch only one engine has. */
     function _showRunStatus(results) {
         const run = state.fileState.run;
-        if (state.machine === "WATCHING") {
+        if (state.machine === "WATCHING" && run && run.live) {
             // THE RUN'S OWN COUNT beside it (`runs-of-points.md` § 1.4):
             // the server's words, never counted here.
             setStatus(els.watchStatus, _watchProgressLine(results)
-                      + (run && run.detail ? " — " + run.detail : "")
-                      + " — following, every "
-                      + (WATCH_INTERVAL_MS / 1000) + " s.", "muted");
-        } else if (run && run.state === "unreadable") {
+                      + (run.detail ? " — " + run.detail : "")
+                      + _followingWords(""), "muted");
+            return;
+        }
+        const [line, kind] = _runOwnLine(results, run);
+        if (state.machine === "WATCHING") {
+            // FOLLOWING ANOTHER STAGE'S RUN -- a weight column's
+            // (web/spectra.md § 3.4): the shown run's own line kept, the
+            // run followed named after it.
+            setStatus(els.watchStatus, line.replace(/\.$/, "")
+                      + _followingWords(_weightsLive()
+                          .map(_weightColumnName).join(", ")),
+                      kind);
+        } else {
+            setStatus(els.watchStatus, line, kind);
+        }
+    }
+    /* " — following <what>, every 2 s.": the follow said, ``what`` the
+     * runs followed beside the shown one, blank for the shown run alone. */
+    function _followingWords(what) {
+        return " — following" + (what ? " " + what : "") + ", every "
+            + (WATCH_INTERVAL_MS / 1000) + " s.";
+    }
+    /* THE SHOWN RUN'S OWN LINE once it is not live: ``[words, kind]``. */
+    function _runOwnLine(results, run) {
+        if (run && run.state === "unreadable") {
             // A record that does not read, in its reader's words.
-            setStatus(els.watchStatus, "Run record unreadable — "
-                      + run.detail, "error");
-        } else if (run && run.state === "failed") {
+            return ["Run record unreadable — " + run.detail, "error"];
+        }
+        if (run && run.state === "failed") {
             // THE RUN STOPPED, in its own words -- between phases, the dot
             // for the one it was in still reads running.
-            setStatus(els.watchStatus, "Run stopped — " + run.detail + ". "
-                      + _watchProgressLine(results) + ".", "error");
-        } else if (allPhasesComplete(results)) {
-            const n = (results.modes || []).length;
-            setStatus(els.watchStatus, "Run complete ✓ — " + n + " mode"
-                      + (n === 1 ? "" : "s") + ".", "ok");
-        } else {
-            setStatus(els.watchStatus,
-                      _watchProgressLine(results) + ".", "muted");
+            return ["Run stopped — " + run.detail + ". "
+                    + _watchProgressLine(results) + ".", "error"];
         }
+        if (allPhasesComplete(results)) {
+            const n = (results.modes || []).length;
+            return ["Run complete ✓ — " + n + " mode" + (n === 1 ? "" : "s")
+                    + ".", "ok"];
+        }
+        return [_watchProgressLine(results) + ".", "muted"];
     }
 
     // ----- Live-watch poller (web/spectra.md § 7) ---------------
     //
     // Polls /api/spectra/load { path: <...> } every WATCH_INTERVAL_MS
-    // while the run the file belongs to is live -- started by
-    // `_settlePostLoad` when the server's `run` says so.  The engine
+    // while the run the file belongs to, or a weight column's stage's
+    // newest run, is live -- started by `_settlePostLoad` when the
+    // server's `run` or a column's `live` says so.  The engine
     // writes <job>.spectra.json atomically at each phase boundary, so each
     // poll gets a parsed SpectraResults and re-renders the UI with
     // whatever phases are populated so far.
     //
-    // Stops by itself when the run is no longer live (the server's `run`,
-    // web/results.md § 4.1), when the file goes away, or after
+    // Stops by itself when none is live any longer (the server's `run`,
+    // web/results.md § 4.1; each column's `live`), when the file goes
+    // away, or after
     // WATCH_MAX_ERRORS consecutive transient failures -- and with the
     // inspector, when another file is picked or it is disposed.
     function stopWatch(reason) {
@@ -1406,6 +1452,7 @@
         // A FOLLOW, or a coming back to a file not followed: what a failure
         // stops is said as what it is.
         const following = state.machine === "WATCHING";
+        const leftAt = performance.now();
         let a, asked;
         try {
             ({ answer: a, asked } = await fetchResults(myPath, signal));
@@ -1463,6 +1510,7 @@
             return;
         }
         const body = a.body;
+        _keepWrittenWeights(body.results, leftAt);
         // How the run is doing, then whatever phases are populated so far
         // -- the count of passing failures started again by the write.
         transition("APPLY", { path: myPath,
@@ -2016,7 +2064,11 @@
         // served (web/spectra.md § 3.3) -- the cut the column shown was
         // judged by, each stage's step and width in its own note where the
         // table is served.
-        const view = r.raman, stages = r.raman_stages;
+        const view = r.raman;
+        // THE ONE VALUE WHERE EVERY MERGED STAGE SHARES IT, else each
+        // stage's own (web/spectra.md § 3.3's table; the person, 2026-12-20).
+        const step = _ramanAlike(r, "step_words");
+        const width = _ramanAlike(r, "broaden_words");
         const judged = _ramanColumn(r);
         const cut = judged.cut && judged.cut.words ? judged.cut.words : "";
         // ...THE TAIL ONLY WHERE A CUT WAS DRAWN: with no real strength
@@ -2028,11 +2080,11 @@
                 + "polarizability along " + view.direction_words + " changes as "
                 + "the vibration moves it, from SIESTA's optical calculation "
                 + "with the atoms pushed slightly each way — "
-                + (stages ? "each stage by its own step (Raman from, below)"
-                   : "by " + view.step_words)
+                + (step != null ? "by " + step
+                   : "each stage by its own step (Raman from, below)")
                 + " — the absorption spectrum smoothed by "
-                + (stages ? "each stage's own width (below)"
-                   : view.broaden_words + " eV") + "."
+                + (width != null ? width + " eV"
+                   : "each stage's own width (below)") + "."
                 + (cut ? " " + cut.charAt(0).toUpperCase() + cut.slice(1)
                    + (drawn ? " — a mode below the cut reads inactive "
                       + "beside its number." : ".") : "")];
@@ -2253,8 +2305,12 @@
         const direction = (charges || source === "dipole") && !free;
         const optical = !!results && _ramanOptical(results);
         const verdicts = !!results && _servesVerdicts(results);
+        // ...SHOWN TOO WHILE ITS LINE HAS WORDS TO SAY: a refused write, or
+        // weights that could not be composed (web/spectra.md § 3.4).
         if (els.viewBar) els.viewBar.hidden = !(direction || charges || optical
-                                                || verdicts);
+                                                || verdicts || _barError
+                                                || (results && results
+                                                    .raman_weights_said));
         if (els.irDirectionRow) els.irDirectionRow.hidden = !direction;
         if (els.irVector) els.irVector.hidden = !direction
             || !els.irDirection || els.irDirection.value !== "vector";
@@ -2289,6 +2345,10 @@
         if (results && results.raman_stages_said) {
             parts.push("Raman across the stages not given: "
                        + results.raman_stages_said);
+            kind = "warn";
+        }
+        if (results && results.raman_weights_said) {
+            parts.push("Weights not given: " + results.raman_weights_said);
             kind = "warn";
         }
         setStatus(els.viewStatus, parts.join(" · "), kind);
@@ -2379,6 +2439,8 @@
             held.raman_said = body.results.raman_said || null;
             held.raman_stages = body.results.raman_stages || null;
             held.raman_stages_said = body.results.raman_stages_said || null;
+            held.raman_weights = body.results.raman_weights || null;
+            held.raman_weights_said = body.results.raman_weights_said || null;
             // EACH MODE'S MARKS AND CLASS AS SHOWN, the door's -- the rug's
             // colours -- and the share said back (web/spectra.md § 2.1).
             held.activity_share = body.results.activity_share;
@@ -2397,6 +2459,10 @@
             _renderBar(held);
             _renderStrengths(held);
             _renderMethods(held);
+            // A COLUMN'S STAGE LIVE STARTS THE FOLLOW (§ 3.4, *The
+            // follow*).
+            if (state.machine === "LOADED") _settlePostLoad();
+            _showRunStatus(held);
         };
         try {
             await root.molbuilder.pageBusy.run("Updating the spectrum…",
@@ -2777,6 +2843,14 @@
                       .join(",")
                 : "",
             results.raman_stages_said || "",
+            // ...AND EACH STAGE'S WEIGHTS, STATES AND PLACES (web/spectra.md
+            // § 3.4): a call that ran is another state, a weight written
+            // another place.
+            _weightStages(results).map(c => c.stage + ":" + c.run + ":"
+                + c.live + ":" + (c.modes || []).map(w => w.index_1based
+                    + ":" + w.weight + ":" + w.weight_from + ":" + w.state
+                    + ":" + w.place).join(",")).join(";"),
+            results.raman_weights_said || "",
             // THE SHARE THE VERDICTS WERE TAKEN AT (web/spectra.md § 2.1):
             // another share is another rug and other verdicts.
             String(results.activity_share),
@@ -2825,6 +2899,262 @@
         return (ranked[0] || pool[0]).index_1based;
     }
 
+    // ----- Each stage's weights (web/spectra.md § 3.4) ----------
+    //
+    // A weight column for each stage the load door served
+    // (`results.raman_weights`, `spectra.raman_stages.weights_of`): each
+    // mode's weight, its state and place under it, as served -- the page
+    // computes nothing but the sort.  A number typed is the page's until
+    // Write weights or Discard, kept by stage and mode
+    // (`viewState.weightsTyped`).
+    function _weightStages(r) {
+        return (r && r.raman_weights && r.raman_weights.stages) || [];
+    }
+    /* THE STAGES WHOSE NEWEST RUN IS LIVE -- what keeps the follow going
+     * while the shown run is not (web/spectra.md § 3.4, § 7). */
+    function _weightsLive() {
+        return _weightStages(state.results).filter(column => column.live);
+    }
+    /* A WEIGHT COLUMN'S SORT KEY (`uiPrefs.sortColumn`, `_modeKey`). */
+    function _weightColumnKey(stage) {
+        return "weight:" + stage;
+    }
+    /* A WEIGHT COLUMN'S NAME: its stage and its newest run (§ 3.4). */
+    function _weightColumnName(column) {
+        return column.stage + " · " + (column.run || "not launched");
+    }
+    function _weightServed(column, m) {
+        return (column.modes || [])
+            .find(w => w.index_1based === m.index_1based) || null;
+    }
+    /* WHAT IS TYPED IN A STAGE'S COLUMN, by mode -- its own map. */
+    function _typedOf(stage) {
+        return state.viewState.weightsTyped[stage] || {};
+    }
+    function _weightTyped(stage, mode) {
+        const t = _typedOf(stage);
+        return Object.prototype.hasOwnProperty.call(t, mode) ? t[mode]
+                                                            : undefined;
+    }
+    /* THE WEIGHT THE STAGE'S FILE GIVES THE MODE, as text -- blank where it
+     * gives none, its Raman for weight shown faint instead. */
+    function _weightWritten(w) {
+        return w && w.weight_from === K.weight_from_line && w.weight != null
+            ? String(w.weight) : "";
+    }
+    /* WHAT A CELL SHOWS: the text typed and not written, else written. */
+    function _weightText(column, m) {
+        const typed = _weightTyped(column.stage, m.index_1based);
+        return typed !== undefined ? typed
+            : _weightWritten(_weightServed(column, m));
+    }
+    /* A CELL'S TEXT READ AS A WEIGHT, by the page's one reading of a typed
+     * number (`_numberOf`): a number from 0, a blank, or none. */
+    function _weightRead(text) {
+        const v = _numberOf(text);
+        if (v === null) return { ok: true, value: null };
+        return Number.isFinite(v) && v >= 0 ? { ok: true, value: v }
+                                            : { ok: false, value: null };
+    }
+    /* THE WEIGHT A CELL SHOWS, AS A NUMBER -- the sort's and the CSV's: a
+     * blank its Raman for weight, a cell that is no number none. */
+    function _weightShownValue(column, m) {
+        const read = _weightRead(_weightText(column, m));
+        if (!read.ok) return null;
+        if (read.value != null) return read.value;
+        const w = _weightServed(column, m);
+        return w ? w.raman_for : null;
+    }
+    /* WHERE THE SHOWN WEIGHT COMES FROM: *typed* for a number typed and not
+     * written, *Raman for* for a blank, else the file's line. */
+    function _weightFromShown(column, m) {
+        const w = _weightServed(column, m);
+        if (!w) return "";
+        if (_weightTyped(column.stage, m.index_1based) === undefined) {
+            return w.weight_from;
+        }
+        return _weightRead(_weightText(column, m)).value != null
+            ? "typed" : K.weight_from_raman_for;
+    }
+    function _weightStageTyped(stage) {
+        return Object.keys(_typedOf(stage)).length > 0;
+    }
+    function _weightStageValid(stage) {
+        return Object.values(_typedOf(stage)).every(t => _weightRead(t).ok);
+    }
+    /* A MODE'S WEIGHT CELL: the number, typed or written, a blank its Raman
+     * for weight faint; under it the mode's state and place.  A stage that
+     * lists no mode yet has no cell: its head says why. */
+    function _weightCell(column, m) {
+        const td = dom.el("td", "weight-col");
+        if (!(column.modes || []).length) return td;
+        const w = _weightServed(column, m);
+        const input = dom.el("input", "weight-cell");
+        input.type = "text";
+        input.inputMode = "decimal";
+        // FOUND AGAIN after a redraw by its id (ui-contract.md § 4.1).
+        input.id = "mode-weight-" + column.stage + "-" + m.index_1based;
+        input.dataset.stage = column.stage;
+        input.dataset.mode = String(m.index_1based);
+        input.value = _weightText(column, m);
+        if (w && w.raman_for != null) input.placeholder = String(w.raman_for);
+        input.setAttribute("aria-label",
+                           column.stage + " weight of mode " + m.index_1based);
+        const typed = _weightTyped(column.stage, m.index_1based);
+        if (typed !== undefined) {
+            td.classList.add("weight-typed");
+            if (!_weightRead(typed).ok) td.classList.add("weight-invalid");
+        }
+        td.appendChild(input);
+        if (w) {
+            td.appendChild(dom.el("div", "weight-state",
+                w.state + (w.place ? " · " + w.place : "")));
+        }
+        return td;
+    }
+    /* THE KEYS ON A WEIGHT HEAD'S BUTTON, kept over the heads' redraw:
+     * its stage and class, found again after, else that stage's sort. */
+    function _weightHeadFocused() {
+        const a = document.activeElement;
+        const th = a && a.closest ? a.closest("th.weight-col") : null;
+        return th ? { col: th.dataset.col, cls: a.className } : null;
+    }
+    function _focusWeightHead(keep) {
+        if (!keep || !els.modesTheadRow) return;
+        const th = Array.from(els.modesTheadRow.querySelectorAll(
+            "th.weight-col")).find(h => h.dataset.col === keep.col);
+        if (!th) return;
+        const to = Array.from(th.querySelectorAll("button"))
+            .find(b => b.className === keep.cls && !b.disabled)
+            || th.querySelector("button.modes-sort");
+        if (to) to.focus({ preventScroll: true });
+    }
+    /* EACH STAGE'S HEAD, before the infrared's: its name and run, Write
+     * weights and Discard live once a cell of it is typed -- or, a stage
+     * that lists no mode yet, why, in their place. */
+    function _drawWeightHeads() {
+        const row = els.modesTheadRow;
+        if (!row) return;
+        const keep = _weightHeadFocused();
+        row.querySelectorAll("th.weight-col").forEach(th => th.remove());
+        for (const column of _weightStages(state.results)) {
+            const th = dom.el("th", "weight-col");
+            th.dataset.col = _weightColumnKey(column.stage);
+            th.dataset.numeric = "1";
+            const sort = dom.el("button", "modes-sort plain",
+                                _weightColumnName(column));
+            sort.type = "button";
+            th.appendChild(sort);
+            if (!(column.modes || []).length) {
+                th.appendChild(dom.wordsEl("div", "weight-said",
+                                           column.said || ""));
+                row.insertBefore(th, els.irColHead || null);
+                continue;
+            }
+            const typed = _weightStageTyped(column.stage);
+            const write = dom.el("button", "weights-write", "Write weights");
+            write.type = "button";
+            write.dataset.stage = column.stage;
+            write.disabled = !typed || !_weightStageValid(column.stage);
+            const discard = dom.el("button", "weights-discard", "Discard");
+            discard.type = "button";
+            discard.dataset.stage = column.stage;
+            discard.disabled = !typed;
+            const actions = dom.el("div", "weights-actions");
+            actions.append(write, discard);
+            th.appendChild(actions);
+            row.insertBefore(th, els.irColHead || null);
+        }
+        _focusWeightHead(keep);
+    }
+    function onWeightInput(ev) {
+        const input = ev.target;
+        if (!input.classList || !input.classList.contains("weight-cell")) {
+            return;
+        }
+        const typed = state.viewState.weightsTyped;
+        const stage = input.dataset.stage;
+        typed[stage] = Object.assign({}, typed[stage],
+                                     { [Number(input.dataset.mode)]:
+                                       input.value });
+        const td = input.closest("td");
+        td.classList.add("weight-typed");
+        td.classList.toggle("weight-invalid", !_weightRead(input.value).ok);
+        _drawWeightHeads();
+        _updateSortIndicators();
+    }
+    function onDiscardWeights(stage) {
+        delete state.viewState.weightsTyped[stage];
+        renderModesTable();
+    }
+    /* WRITE WEIGHTS: asked once, then the column as shown sent whole -- a
+     * blank no line -- the column read back drawn and the folder written
+     * into announced (web/spectra.md § 3.4; web/projects.md § 2); a
+     * refusal said on the bar's line, the typed cells kept. */
+    async function onWriteWeights(stage) {
+        const column = _weightStages(state.results)
+            .find(c => c.stage === stage);
+        if (!column || !(column.modes || []).length
+                || !_weightStageValid(stage)) {
+            return;
+        }
+        const weights = {};
+        for (const w of column.modes) {
+            const read = _weightRead(_weightText(column, { index_1based:
+                                                      w.index_1based }));
+            weights[String(w.index_1based)] = read.value;
+        }
+        const n = Object.values(weights).filter(v => v != null).length;
+        const yes = await window.molbuilder.warningModal.confirm({
+            title: "Write weights?",
+            body: "Write " + n + " weight" + (n === 1 ? "" : "s") + " to "
+                + column.file + "? It replaces the file whole — comments "
+                + "typed in it are not kept. The run reads it before its "
+                + "next call.",
+            confirmLabel: "Write weights",
+        });
+        if (!yes) return;
+        const myPath = state.fileState.path;
+        const a = await root.molbuilder.server.ask("/api/spectra/weights", {
+            method: "POST",
+            body: { path: String(myPath), stage: stage, weights: weights },
+        });
+        if (myPath !== state.fileState.path || !state.results) return;
+        if (!a.ok) {
+            _barError = "Weights not written: " + a.error;
+            _renderBar(state.results);
+            return;
+        }
+        _barError = null;
+        const projects = window.molbuilder && window.molbuilder.projects;
+        if (projects && typeof projects.publishFolderChanged === "function") {
+            projects.publishFolderChanged(
+                root.molbuilder.path.dirname(a.body.written));
+        }
+        const answered = a.body.column;
+        state.lifecycle.weightsWritten[stage] = { column: answered,
+                                                  at: performance.now() };
+        _layWeightsColumn(state.results, answered);
+        delete state.viewState.weightsTyped[stage];
+        // THE ANSWER'S STAGE LIVE STARTS THE FOLLOW (§ 3.4, *The follow*).
+        if (state.machine === "LOADED") _settlePostLoad();
+        _renderBar(state.results);
+        _showRunStatus(state.results);
+        renderModesTable();
+    }
+    function _layWeightsColumn(results, column) {
+        const stages = _weightStages(results);
+        const k = stages.findIndex(c => c.stage === column.stage);
+        if (k >= 0) stages[k] = column;
+    }
+    /* A WRITE'S ANSWER OVER A FOLLOW'S THAT LEFT BEFORE IT (results.md
+     * § 4.2): that answer's column dropped, the written one laid. */
+    function _keepWrittenWeights(results, leftAt) {
+        for (const got of Object.values(state.lifecycle.weightsWritten)) {
+            if (got.at > leftAt) _layWeightsColumn(results, got.column);
+        }
+    }
+
     // ----- Mode table: sort + filter + selection + CSV ----------
     //
     // The table is the tabular twin of the spectrum chart
@@ -2844,7 +3174,10 @@
         // interpolation hazard.  textContent / appendChild keeps the
         // surface trustworthy by construction.
         // DRAWN AGAIN UNDER THE KEYS (`lib/one-stop-list.js`): a filter, a
-        // sort, a run followed leave them on the mode they were on.
+        // sort, a run followed leave them on the mode they were on -- in
+        // the weight cell being typed in, on that cell (web/spectra.md
+        // § 3.4).
+        _drawWeightHeads();
         const draw = () => els.modesTbody.replaceChildren(
             ...modes.map(m => _renderModeRow(m, anyES)));
         if (state.modeRows) state.modeRows.redraw(draw);
@@ -2911,6 +3244,13 @@
             // ...AND A MODE'S STATE, where its Raman cells show it in
             // place of a number (§ 3.3).
             (_ramanStateOf(m) || {}).state ?? "",
+            // ...AND EACH STAGE'S WEIGHT, STATE AND PLACE, as the cells
+            // show them (§ 3.4).
+            ..._weightStages(state.results).flatMap(column => {
+                const w = _weightServed(column, m) || {};
+                return [_weightText(column, m), w.state || "",
+                        w.place || ""];
+            }),
             _chargeMovedOf(m) != null ? Number(_chargeMovedOf(m)).toFixed(4)
                                       : "",
             m.has_imag ? "imag" : "",
@@ -2925,6 +3265,14 @@
     }
 
     function _modeKey(m, col) {
+        // A STAGE'S WEIGHT, AS ITS CELL SHOWS IT -- a blank its Raman for
+        // weight (web/spectra.md § 3.4).
+        if (typeof col === "string"
+                && col.startsWith(_weightColumnKey(""))) {
+            const column = _weightStages(state.results)
+                .find(c => _weightColumnKey(c.stage) === col);
+            return column ? _weightShownValue(column, m) : null;
+        }
         switch (col) {
             case "index_1based":          return m.index_1based;
             case "frequency_cm1":         return m.frequency_cm1;
@@ -3032,6 +3380,11 @@
         if (across && across.move == null && across.why) {
             tr.lastChild.title = dom.wordsText(across.why);
         }
+        // EACH STAGE'S WEIGHT (web/spectra.md § 3.4), its mode's state and
+        // place under it.
+        for (const column of _weightStages(state.results)) {
+            tr.appendChild(_weightCell(column, m));
+        }
         addCell(ir, "ir-col");
         _shade(tr.lastChild, (_irModeOf(m, state.results) || {}).relative);
         addCell(moved, "charge-col");
@@ -3112,6 +3465,10 @@
     }
 
     function onTableHeaderClick(ev) {
+        const write = ev.target.closest("button.weights-write");
+        const discard = ev.target.closest("button.weights-discard");
+        if (write) { onWriteWeights(write.dataset.stage); return; }
+        if (discard) { onDiscardWeights(discard.dataset.stage); return; }
         const th = ev.target.closest("th");
         if (!th || !th.dataset.col) return;
         const col = th.dataset.col;
@@ -3130,6 +3487,15 @@
     }
 
     function onTableRowClick(ev) {
+        // A CLICK IN A WEIGHT CELL EDITS IT, never selects the row
+        // (web/spectra.md § 3.4) -- on its state or its padding too; a
+        // stage that lists no mode yet has no cell, its click the row's.
+        const cell = ev.target.closest("td.weight-col");
+        const box = cell && cell.querySelector("input.weight-cell");
+        if (box) {
+            if (ev.target !== box) box.focus();
+            return;
+        }
         const tr = ev.target.closest("tr[data-mode]");
         if (!tr) return;
         selectMode(Number(tr.dataset.mode));
@@ -3206,8 +3572,14 @@
             ? ["raman_from_stage", "raman_from_cutoff_ev",
                "raman_from_broaden_ev", "raman_cut_move"]
             : [];
+        // EACH STAGE'S WEIGHT, WHERE IT COMES FROM, ITS MODE'S STATE AND
+        // PLACE, as the cells show them (web/spectra.md § 3.4).
+        const weightStages = _weightStages(state.results);
+        const weightHeads = weightStages.flatMap(column => [
+            "weight_" + column.stage, "weight_from_" + column.stage,
+            "state_" + column.stage, "place_" + column.stage]);
         const headers = ["index_1based", "frequency_cm1"]
-            .concat(ramanHeads).concat(stagesHeads)
+            .concat(ramanHeads).concat(stagesHeads).concat(weightHeads)
             .concat(hasIr ? [irHead, irMarkHead] : [])
             .concat(hasCharge ? [view
                 ? "charge_moved_e_per_amu12_ang_" + view.partition
@@ -3241,6 +3613,13 @@
                          s && s.stage && s.stage.broaden_ev != null
                              ? String(s.stage.broaden_ev) : "",
                          s && s.move != null ? String(s.move) : "");
+            }
+            for (const column of weightStages) {
+                const w = _weightServed(column, m) || {};
+                const shown = _weightShownValue(column, m);
+                row.push(shown == null ? "" : String(shown),
+                         _weightFromShown(column, m), w.state || "",
+                         w.place || "");
             }
             if (hasIr) {
                 row.push(_irOf(m) == null ? "" : String(_irOf(m)));
@@ -5126,6 +5505,7 @@
             }
             _on(els.modesTheadRow, "click", onTableHeaderClick);
             _on(els.modesTbody,    "click", onTableRowClick);
+            _on(els.modesTbody,    "input", onWeightInput);
             /* THE MODES ARE A LIST OF CHOICES, the app's one
              * (`lib/one-stop-list.js`, ui-contract.md § 4.1): one tab stop
              * -- the mode shown, else the first -- the arrows moving, Enter

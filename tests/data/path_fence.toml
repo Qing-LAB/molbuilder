@@ -492,6 +492,14 @@ name = "path"
 request = { query = { path = "{outside_file}" } }
 
 [[route]]
+rule = "/api/spectra/weights"
+method = "POST"
+[[route.path]]
+where = "json"
+name = "path"
+request = { json = { path = "{outside_file}", stage = "freq", weights = {} } }
+
+[[route]]
 rule = "/api/spectra/frameset"
 method = "POST"
 [[route.path]]

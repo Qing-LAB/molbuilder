@@ -10,7 +10,9 @@ behaviour, named for its failure:
   of its own (a filter's ``display: none``) -- the stop moved onto it leaves
   the keys nowhere -- while a list inside a shut panel keeps its stop;
 * a control inside an item is a stop only while its item holds the list's;
-* a list redrawn under the keys keeps them on the item carrying its id;
+* a list redrawn under the keys keeps them on the item carrying its id,
+  and on a control inside it carrying its id, its text's cursor where it
+  was (a weight being typed in a modes row);
 * Enter does what a click on the item does -- the page's own click handler,
   so the mouse and the keys reach one action -- and, where choosing twice
   commits, Enter on the chosen item commits;
@@ -31,10 +33,12 @@ from support.node_esm import LIB, run_node
 MODULE = LIB / "one-stop-list.js"
 
 #: A LIST AS A PAGE WRITES IT: three items, the middle one chosen and
-#: holding a control (a row's menu button), each carrying its id.
+#: holding a control (a row's menu button), the last a box to type in
+#: carrying an id of its own (a modes row's weight cell), each item
+#: carrying its id.
 _ITEMS = ('<li class="item" id="a">a</li>',
           '<li class="item on" id="b">b <button class="menu">b\'s menu</button></li>',
-          '<li class="item" id="c">c</li>')
+          '<li class="item" id="c">c <input id="c-weight" value="12.5"></li>')
 
 #: The page's script: the list mounted, the page's own click handler on it,
 #: and what a test reads back -- each item's stop, the item focus is on.
@@ -93,6 +97,16 @@ _ROWS = [
      " api.redraw(() => drawn(3));"
      " out.again = document.activeElement === item('c');",
      {"again": True, "stops": [-1, -1, 0]}),
+    ("redrawn under the keys in a control inside an item, they stay on the"
+     " control carrying its id, its cursor where it was",
+     "const api = mount({ items: '.item', current: '.item.on' });"
+     " const cell = document.getElementById('c-weight');"
+     " cell.focus(); cell.setSelectionRange(1, 3);"
+     " api.redraw(() => drawn(3));"
+     " const again = document.getElementById('c-weight');"
+     " out.kept = [document.activeElement === again && again !== cell,"
+     "             again.selectionStart, again.selectionEnd];",
+     {"kept": [True, 1, 3]}),
     ("redrawn under the keys, their item gone, they go to the stop",
      "const api = mount({ items: '.item', current: '.item.on' });"
      " item('c').focus();"
@@ -144,7 +158,9 @@ _ROWS = [
 def test_one_tab_stop_the_arrows_and_enter_as_a_click(what, steps, leaves):
     """MUTATIONS THIS MUST FAIL AGAINST: the stop on every item; the arrows
     landing on an item not drawn; a control inside an item a stop whatever
-    its item; a redraw leaving the keys where they fell; Enter running
+    its item; a redraw leaving the keys where they fell, or on the item
+    when they were in a control inside it, or that control's cursor
+    moved; Enter running
     anything but the item's click; Enter on the chosen item clicking where a
     commit is given; a key on a control inside an item taken as the
     item's."""

@@ -271,6 +271,19 @@ def planned_by(index: Dict[str, Any], rels) -> List[Dict[str, Any]]:
             if e.get("planned_by") in rels]
 
 
+def taken_over_unplanned(index: Dict[str, Any], rels) -> bool:
+    """Whether the planners ``rels`` were each taken over (their entry's
+    ``taken_from``) and list no point they planned -- a run whose planning
+    never ran, or failed (`runs-of-points.md` § 1.2, *A planner carried
+    plans again*): its launch again plans again, and what it will run is
+    its kind's ``to_come`` (§ 2.2) meanwhile."""
+    rels = list(rels)
+    return (bool(rels)
+            and all((entry_of(index, rel) or {}).get("taken_from")
+                    for rel in rels)
+            and not planned_by(index, rels))
+
+
 def _entry(index: Dict[str, Any], rel: str) -> Dict[str, Any]:
     got = entry_of(index, rel)
     if got is None:
@@ -377,7 +390,8 @@ def with_queue(rows, queue: Queue) -> List[Dict[str, Any]]:
     each its ``turn`` in ``queue`` -- ``None`` for one it would not run --
     and what the kind says beside it.  The one way the turns reach rows:
     this machine's (`continuation.points_state`) and a stage's not
-    launched yet (`points.PointsOf.to_come`)."""
+    launched yet, or launched taking its planners over and not planned
+    yet (`points.PointsOf.to_come`)."""
     turns = queue.turn_of()
     return [dict(r, turn=turns.get(r["rel"]),
                  **(queue.beside.get(r["rel"]) or {})) for r in rows]
@@ -812,7 +826,8 @@ __all__ = ["SCHEMA", "DONE", "RAN", "FAILED", "NOT_DONE", "ENDED_WORDS",
            "index_path", "taken_from_folder",
            "index_of", "read_index", "index_at", "write_index",
            "taken_from", "point_taken_from",
-           "empty_index", "add_point", "entry_of", "planned_by", "why_not_run",
+           "empty_index", "add_point", "entry_of", "planned_by",
+           "taken_over_unplanned", "why_not_run",
            "taken_over_failed",
            "stamp_start", "stamp_end", "stamp_step_error", "stamp_finish",
            "step_error_words",

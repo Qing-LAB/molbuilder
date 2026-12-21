@@ -209,7 +209,7 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
   to run, the run's end (a SIESTA vibration's *Refine Raman* stage, [`engines/vibration.md`](?doc=engines/vibration.md)
   § 5.12). The first pick after it, its next-point written, is the walk begun (*The kind's pick*, rule 3). **So does a planner
   taken over from the stage's own run that took it over too** (its entry's `taken_from`) **and lists no point it
-  planned**: that run's planning never ran — its job stopped before it — or failed, and a launch again
+  planned** (`runpoints.taken_over_unplanned`, which `stage_rows` asks too): that run's planning never ran — its job stopped before it — or failed, and a launch again
   plans this stage's points from it, said *«planner» taken over, planning this stage's «unit»s again*.
 
 ### 1.3 How a point and the run are judged
@@ -342,7 +342,7 @@ shared code asks it and nothing else.
 | `relaunch_of(point)` | `again` or `continue` | again | its phase's (`PhaseRule.relaunch`) |
 | `containers(calc, stage)` | each container: its point (its folder and prepared folder), its planner, the inputs its planning writes into each planned point (its kind picks its points, § 1.2) | none | `optical/`, planned by `fc`, each frame's `coordinates.fdf` |
 | `queue(rows, facts, stage_dir)` | what is to come in a picking kind's containers (§ 1.2, *The kind's pick*, rule 4): a `runpoints.Queue` — the points its pick would run, in order, the kind's reason for one it leaves out, its words when none is left, and what it says beside each — from the run's rows, its facts and the stage's files as they are now; the rule its pick step runs on the job; `None` for a kind that does not pick | none | the optical calls by the stage's `raman-order` and *Raman for* (`siesta.vibration_phases.queue_of`; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0) |
-| `to_come(calc, stage)` | what a stage not launched yet will run, where its kind knows its planned points before its run plans them — rows as `queue` reads them, each with its turn; `[]` otherwise | none | a *Refine Raman* stage's optical calls, from the force constants it takes over |
+| `to_come(calc, stage)` | what a stage will run before its run plans its points — not launched yet, or launched taking its planners over and not planned yet — where its kind knows them then — rows as `queue` reads them, each with its turn; `[]` otherwise | none | a *Refine Raman* stage's optical calls, from the force constants it takes over — a run launched cold takes none, its calls coming with its own |
 | `run_facts(calc, stage, *, carried, deck)` | the kind's facts about the run, for its index — `carried`, those of the run whose planner this launch took over; `deck`, a prepared point's deck's path | what its points compute, the leads' pair, the spin, the frames' weights | the phases it walks; the selection, carried; the stage's own `vibration` block, read off its prepared force-constant deck, which a planner carried plans by (`vibration`; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
 | `also_needs(calc, stage, run, index)` | what the run needs beyond its points done to be finished — `None` when nothing; a finish step that exited non-zero is the run's state's own rule (§ 4.4) | nothing | its finish step ended, and its result at the run's root |
 | `one_point()` | the one point a run of a stage is when the stage runs once — what `point_of` answers for the run of a stage whose folder opens its calculation's report at a point ([`architecture.md`](?doc=execution/architecture.md) § 3.2) | at 0 V and no frame (`Point()`) | none |
@@ -798,14 +798,15 @@ Every file has one reader; every side asks it.
 | `calcdirs` | 1, travels | the folders (§ 2.4): `where`, `read_with`, `RunPlace`, `prepared_folder` (below) |
 | `jobset.points` | 4 | `PointsOf`, `points_of(task)`, `record_of(task)`, `rung_points_of`, `carried_of` (the points a stage takes over from the run it continues from), `walls_of`, `point_of(calc, folder)` (the point a folder is) |
 | `jobset.submit` | 5 | `_points_walk` — the one walk; `_all_done`, `_walk_script` |
-| `jobset.continuation` | 4 | the run's one reading, `read_points` → `PointsReading` (below); `point_done`, `point_rows`, `points_state`, `points_verdict`, `never_reached`; `carried_points` — what a run continuing from another stage's takes over; `warm_takes_nothing` — whether a launch again warm would take nothing (R-L17), which the walk refuses on |
-| `jobset.runstatus` | 6 | a run of points as a reader sees it: `points_view`, `every_run`, `views_of`, `run_answer` (below) |
+| `jobset.continuation` | 4 | the run's one reading, `read_points` → `PointsReading` (below); a stage's points, `stage_rows(calc, stage, run=None, reading=None)` → `(run, reading, to_come)` — its newest launched run and its reading (a caller's reading of `run` used where `run` is that run), and its declaration's `to_come` where no run was launched or its run took its planners over and lists no point they planned yet — a run computing its planners itself, or one that does not read, none — a kind that is no run of points none; `point_done`, `point_rows`, `points_state`, `points_verdict`, `never_reached`; `carried_points` — what a run continuing from another stage's takes over; `warm_takes_nothing` — whether a launch again warm would take nothing (R-L17), which the walk refuses on |
+| `jobset.runstatus` | 6 | a run of points as a reader sees it: `points_view`, `every_run`, `views_of`, `run_reading`, `run_answer` (below) |
 | `monitor` | travels | `point started`, `point ended`, `point finish` (the run's end alone, § 3, op. 17, and at a picking container's loop's end — once), `point planned` (a planner's after-step alone, § 1.2), `point pick` (the kind's pick, its failure recorded, § 1.2), `notify`; a member's line |
 | `runwrap` | 3 | each point's run script: its monitor a member, its report steps, the kind's steps as their arguments — rendered by SIESTA's launch block, the engine every run of points runs on; the finish script, the run's end alone when every point was taken over (§ 3, op. 17) and at a picking container's loop's end (§ 1.2, rule 6), the plan script, a planner's after-step alone, and the pick script (§ 1.2) — each by one renderer, `render_step_alone` — each sent with this prep's bundles beside it; every program a script starts named through one setting, `_mb_programs`, `..` for a planned point (§ 1.2, *What a planned point's folder holds*) |
 | `jobset.materialize` | 4 | `take_over` — the one copier of a point taken over: its files whole but its stamp, a launch record and the records of where it came from; what it was given kept (§ 3, op. 3) |
 
 - **`runpoints`** — the index: `index_path`, `index_of`, `read_index`, `index_at`, `write_index`, `empty_index`,
-  `add_point`, `entry_of`, `planned_by`, `taken_from` (a point's entry's, the index found by its role in the run's
+  `add_point`, `entry_of`, `planned_by`, `taken_over_unplanned` (planners taken over that planned nothing, § 1.2),
+  `taken_from` (a point's entry's, the index found by its role in the run's
   folder); the stamps: `stamp_start`, `stamp_end`,
   `stamp_step_error`, `stamp_finish`, and a kind's own step's facts and outcome, `note`; the kind's pick: `Queue`,
   `pick`, `pick_empty`, `pick_failed`, `write_next_point`, `with_queue` (a queue's turns and the kind's words beside
@@ -823,8 +824,9 @@ Every file has one reader; every side asks it.
   (`Where.of_points`); `read_with` the point a `shared/` folder is read with; `RunPlace` composes the folders —
   `point`, `prepared`, `scratch`, `walked`; `prepared_folder` at prep.
 - **`jobset.runstatus`** — `points_view` (a run's state, count, point at work and what it opens), the ladder's
-  every run (`every_run`), the views a folder is read with (`views_of`), how the run a file belongs to is doing
-  (`run_answer`) — each run's points read once per answer.
+  every run (`every_run`), the views a folder is read with (`views_of`), the one reading of the run of points a file
+  lies at the root of (`run_reading`, with the calculation it opened — which `run_answer` and the Spectra page's
+  weights share), how the run a file belongs to is doing (`run_answer`) — each run's points read once per answer.
 - **`continuation.read_points`** answers pending, unreadable, or the points' state with its rows and launch record —
   what every reader of a run of points asks: `status`, the views, the gather, the transport record and its digest,
   a reuse.

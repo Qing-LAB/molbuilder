@@ -1140,9 +1140,13 @@ Each viewer keeps a small amount of state, and it's worth knowing the shape
 because it explains how Reload behaves. A viewer holds: the **parsed file**
 (replaced whole on a file switch; the spectra viewer lays on it only the
 views a person asks of the same file, § 4.2), your **per-file view** (which
-frame or which mode you're looking at — reset when you switch files), and your
+frame or which mode you're looking at — reset when you switch files; on the
+spectra viewer, the weights typed and not written, kept over the follow's
+redraws and dropped with the file, [`spectra.md`](?doc=web/spectra.md) § 3.4), and your
 **per-session preferences** (which survive a file switch). While the run is
-live, a **poll timer** is running (§ 4.1).
+live — on the spectra viewer, or the newest run of a stage it shows a weight
+column for ([`spectra.md`](?doc=web/spectra.md) § 3.4) — a **poll timer** is
+running (§ 4.1).
 
 The one rule to remember: **"Reload = open the same file again."** Reload is
 not a special path — it runs the exact same clean reload a file-switch does
@@ -1154,7 +1158,9 @@ parser flags as in-progress are shown in the list but kept out of the plots.
 
 ### 4.1 A viewer follows the run, and the server says how the run is doing
 
-A viewer showing a file **follows the run the file belongs to**: it polls
+A viewer showing a file **follows the run the file belongs to** — the spectra
+viewer also each run its weight columns speak of ([`spectra.md`](?doc=web/spectra.md)
+§ 3.4), each stage's `live` served with them: it polls
 while the run is **live** — queued or running — and stops when it is not:
 finished, failed, *not run* (a point its ended walk never started), *left
 out* (a point its run's pick never chose), or never launched, when nothing
@@ -1202,9 +1208,9 @@ Read from `lib/trajectory/core.js`, which is the shipped implementation:
 | bucket | holds | reset |
 |---|---|---|
 | `fileState` | path, mtime, label, the parsed data | replaced **atomically** on each `LOADING → LOADED` |
-| `viewState` | per-file interaction (first fit, picks) — **not the playhead**, MolView owns that | on a file switch |
+| `viewState` | per-file interaction (first fit, picks; the spectra viewer's weights typed, `weightsTyped`) — **not the playhead**, MolView owns that | on a file switch |
 | `uiPrefs` | per-session knobs — empty on the trajectory viewer, whose playback knobs are MolView's; the spectra viewer's view preferences (`spectra.md` § 7) | never — this is the "survives a file switch" half |
-| `lifecycle` | the poll timer, the abort controllers and the poll's count of passing failures; the spectra viewer's animation temperature's pause and its ask (`thermalTimer`, `thermalAbort`) | on `LOADING` — the temperature's pause and ask aside, which run on, the temperature typed still the person's, one typed while the load is on its way asked once the load's answer is drawn — and every one on dispose (`IDLE`); the failure count again by each answer laid (`APPLY`) |
+| `lifecycle` | the poll timer, the abort controllers and the poll's count of passing failures; the spectra viewer's animation temperature's pause and its ask (`thermalTimer`, `thermalAbort`); the spectra viewer's weights written, each stage's column answered and when it landed (`weightsWritten`) | on `LOADING` — the temperature's pause and ask aside, which run on, the temperature typed still the person's, one typed while the load is on its way asked once the load's answer is drawn — and every one on dispose (`IDLE`); the failure count again by each answer laid (`APPLY`) |
 | `derived` | recomputed from `fileState` — empty on both viewers today | with `fileState` |
 
 #### What "atomically" means
@@ -1286,6 +1292,12 @@ because a frame scrub and a hide-frozen toggle are not state transitions.
 **Beside it, by name, the writes it does not make** — each the one door's
 own, so none can write another file's data:
 
+- **a weights write** (*Write weights*, [`spectra.md`](?doc=web/spectra.md) § 3.4):
+  the column it answers, kept in `lifecycle.weightsWritten` and laid on the
+  shown file's weights only while its file is the one on screen — over a
+  follow's answer that left before it too, that answer's column dropped,
+  the rest of it drawn;
+
 - **a request's own handles**: the abort controller a load, a poll, an
   *Update* or an animation temperature makes for its own request, the
   poll's in-flight mark, set as the request leaves, and the animation
@@ -1300,7 +1312,8 @@ own, so none can write another file's data:
 - **the spectra viewer's views, laid on the file on screen**: an answer to
   *Update* replaces the results' views — the infrared and the Raman, what
   each could not give, the share said back, each mode's marks and class,
-  the Methods paragraph (`spectra.md` § 2.1) — and an answer for the
+  the Methods paragraph (`spectra.md` § 2.1), the table across the stages
+  and each stage's weights (§ 3.3, § 3.4 there) — and an answer for the
   animation's temperature each mode's thermal spread and the temperature
   they are at (§ 4.1 there): the file has not changed, so the parsed file's
   other fields stay as they are; each lays its answer only while its own

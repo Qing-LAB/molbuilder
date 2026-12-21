@@ -1,8 +1,12 @@
 """A *Refine Raman* stage, before any engine runs (`engines/vibration.md`
 § 5.12): what prep records and says of it, the job it is, the notes its
 description draws, that it is no displacement sweep's stage, that a launch
-again of its run that planned nothing plans again, and the table the
-Spectra page serves while it has not run -- each on the road's CO2 (or
+again of its run that planned nothing plans again, the table the Spectra
+page serves while it has not run, and each stage's weight column the page
+is served and draws -- what a refinement waiting to plan will run, and
+nothing for one launched cold, the
+first stage's result followed while it runs, a stage that lists no mode
+yet saying why -- each on the road's CO2 (or
 the carried one) described as a SIESTA vibration with Raman on, a stage
 added through Task setup's Save as the page adds one.  What its run does --
 the force constants taken over, its own optical calls planned from them,
@@ -10,6 +14,8 @@ the table across the stages -- is the end-to-end's
 (`tests/test_refine_raman_e2e.py`).
 """
 from __future__ import annotations
+
+import json
 
 import pytest
 
@@ -258,3 +264,253 @@ def test_the_first_stages_result_is_served_the_table_saying_the_refinement_not_r
     assert any("freq's, refined by refine -- is postprocess.raman_stages "
                "over the calculation" in w for w in written.said), \
         written.said
+
+
+#: HOW THE REFINEMENT IS LAUNCHED, and the calls `postprocess.raman_queue`
+#: then says are to come, each with its turn: from the first stage's run,
+#: its force constants taken over -- the equilibrium, then mode 4's two at
+#: its line's 2, every other mode off by its own *Raman for* above
+#: 1280 cm-1 (the carried modes at 325, 325, 1245 and 1305 cm-1); cold,
+#: computing its own -- none, its calls coming with them.
+_LAUNCHED = {"warm": [("f000", 0), ("f007", 1), ("f008", 2)],
+             "cold": []}
+
+
+@pytest.mark.parametrize("how", sorted(_LAUNCHED))
+def test_a_refinement_launched_and_not_yet_planned_shows_what_it_will_run(
+        how, tmp_path, monkeypatch):
+    """A refinement launched and not yet planned must list what it will run
+    where it took the first stage's force constants over, and nothing where
+    it was launched cold, while its run's own rows stay apart -- or `jobset
+    status` and `postprocess.raman_queue` miss the calls to come while the
+    job waits, or list the first stage's modes for a run whose modes are its
+    own (`execution/runs-of-points.md` § 2.2, `to_come`; `engines/
+    vibration.md` § 5.12, item 2: "`--cold` takes nothing"; part 0.2, *the
+    queue*).  The road's CO2 with a refinement on the stretch above
+    1280 cm-1, both prepared; `freq` launched, its relaxation and force
+    constants then done (the done door answering so) and the carried CO2's
+    result laid in its run, where a finished run leaves it; `refine`
+    launched once, from it or cold, its run standing as launch wrote it --
+    nothing planned -- its `raman-order` putting mode 4 ahead.  THE SILENT
+    FAILURE: the calls to come missing while the job waits in the queue, or
+    put among the run's points -- rows of another shape, which the Results
+    ladder's every run cannot read, the ladder then no longer opening."""
+    import shutil
+    from conftest import write_machine_record
+    from support.road import SHELL_CARRIED, jobset, prep_groups
+    from molbuilder import calculation as _calc, data_dir
+    from molbuilder.jobset import continuation
+    from molbuilder.jobset.runstatus import ladder_view
+    from molbuilder.runfiles import ROLE_SPECTRA, compose
+    from molbuilder.task import of as task_of
+    for var in SHELL_CARRIED:
+        monkeypatch.delenv(var, raising=False)
+    write_machine_record(env_init={"activation": "false",
+                                   "preamble": "true"})
+    bundle = _co2_with(tmp_path, monkeypatch,
+                       ("refine", {"raman_refine": True,
+                                   "raman_modes": "range",
+                                   "raman_freq_min_cm1": 1280.0}))
+    prep_groups(bundle, stages=("freq", "refine"))
+    launch = ("launch", "task", "--bundle", bundle, "--mode", "direct",
+              "--foreground", "--yes")
+    jobset(*launch, "--stage", "freq")
+    monkeypatch.setattr(continuation, "point_done",
+                        lambda calc, stage, prev, folder, pt, names, st=None:
+                        (pt.rel in ("relax", "fc"), None))
+    first = _calc.open(bundle).home("freq").dir / "run-0"
+    shutil.copy(data_dir() / "examples" / "vibration-frames-run" / "CO2"
+                / "01_freq" / "run-0" / "CO2.spectra.json",
+                first / compose(task_of(bundle).label, ROLE_SPECTRA))
+    to_come = _LAUNCHED[how]
+    r = jobset(*launch, "--stage", "refine",
+               *(("--from", str(first.relative_to(bundle))) if how == "warm"
+                 else ("--cold",)))
+    home = _calc.open(bundle).home("refine")
+    assert (home.dir / "run-0").is_dir(), r.output
+    (home.dir / "raman-order").write_text("4 2\n", encoding="utf-8")
+    said = jobset("status", "refine", "--bundle", bundle)
+    assert said.exit_code == 0, said.output
+    if to_come:
+        assert "weight 2 (its line), #2 to run" in said.output, said.output
+        assert "weight 0 (Raman for), off" in said.output, said.output
+    # ...AND A SCRIPT READS THE SAME (`postprocess.raman_queue`).
+    from molbuilder.postprocess import raman_queue
+    assert [(q["call"], q["turn"]) for q in raman_queue(home.dir)
+            if q["turn"] is not None] == to_come
+    # ...AND THE RESULTS LADDER OPENS ON THE RUN'S OWN ROWS: run-0, then the
+    # relaxation and the force constants it took over.
+    from pathlib import Path
+    ladder = ladder_view(_calc.open(bundle))
+    row = next(s for s in ladder["stages"] if s["name"] == "refine")
+    assert "runs_unread" not in row, row
+    assert [Path(r["dir"]).name for r in row["runs"]] == [
+        "run-0", "relax", "fc"], row["runs"]
+
+
+def test_the_first_stages_result_follows_while_its_refinement_runs(
+        tmp_path, monkeypatch, web_client):
+    """The first stage's finished result must keep following while a stage
+    it shows a weight column for is live, and stop once that run has ended
+    -- or the refinement's states and places freeze on the page while it
+    runs (`web/spectra.md` § 3.4, § 7; the person, 2026-12-20: "Follow any
+    live column").  The road's CO2: `freq` launched and ended, the carried
+    CO2's result laid in its run (`test_a_refinement_launched_and_not_yet_
+    planned_shows_what_it_will_run`'s road); `refine` launched in the
+    background, its job's activation a sleep -- live; the load door asked of
+    `freq`'s result, and the page's own follow rule (`_settlePostLoad`,
+    lifted from the shipped module) run on its answer; the job then
+    stopped, and both asked again."""
+    import os
+    import shutil
+    import signal
+    import time
+    from conftest import point_the_one_door_at, write_machine_record
+    from support.node_esm import run_node
+    from support.road import SHELL_CARRIED, jobset, prep_groups
+    from support.spectra_page import function_of, state_declared
+    from molbuilder import calculation as _calc, data_dir
+    from molbuilder.jobset import continuation, ledger
+    from molbuilder.runfiles import ROLE_SPECTRA, compose
+    from molbuilder.task import of as task_of
+    for var in SHELL_CARRIED:
+        monkeypatch.delenv(var, raising=False)
+    # EVERY CALL'S JOB WAITS, then fails: its run script, written by prep,
+    # activates by a sleep -- `refine`'s first step runs the force
+    # constants' script it took over from `freq`, so one activation for
+    # both; live while it sleeps.
+    write_machine_record(env_init={"activation": "sleep 15; false",
+                                   "preamble": "true"})
+    bundle = _co2_with(tmp_path, monkeypatch,
+                       ("refine", {"raman_refine": True}))
+    prep_groups(bundle, stages=("freq", "refine"))
+    jobset("launch", "task", "--bundle", bundle, "--mode", "direct",
+           "--foreground", "--yes", "--stage", "freq")
+    monkeypatch.setattr(continuation, "point_done",
+                        lambda calc, stage, prev, folder, pt, names, st=None:
+                        (pt.rel in ("relax", "fc"), None))
+    first = _calc.open(bundle).home("freq").dir / "run-0"
+    result = first / compose(task_of(bundle).label, ROLE_SPECTRA)
+    shutil.copy(data_dir() / "examples" / "vibration-frames-run" / "CO2"
+                / "01_freq" / "run-0" / "CO2.spectra.json", result)
+    jobset("launch", "task", "--bundle", bundle, "--mode", "direct",
+           "--yes", "--stage", "refine", "--from",
+           str(first.relative_to(bundle)))
+    pid = next(e["pid"] for e in reversed(ledger.read(bundle))
+               if e["decision"] == "launched" and e.get("background"))
+    point_the_one_door_at(tmp_path, monkeypatch.setenv)
+
+    def followed() -> tuple:
+        body = web_client.post("/api/spectra/load",
+                               json={"path": str(result)}).get_json()
+        live = {s["stage"]: s["live"]
+                for s in body["results"]["raman_weights"]["stages"]}
+        out = run_node([], state_declared() + function_of("_weightStages")
+                       + function_of("_weightsLive")
+                       + function_of("_settlePostLoad") + f"""
+            let _to = null;
+            function transition(target) {{ _to = target; }}
+            state.results = {json.dumps(body["results"])};
+            state.fileState.run = {json.dumps(body["run"])};
+            _settlePostLoad();
+            console.log(JSON.stringify(_to));
+        """)
+        return live, out
+
+    try:
+        live, settled = followed()
+        assert live.get("refine") is True, live
+        assert settled == "WATCHING", (live, settled)
+    finally:
+        try:
+            os.killpg(os.getpgid(pid), signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+    for _ in range(40):
+        live, settled = followed()
+        if not live.get("refine"):
+            break
+        time.sleep(0.5)
+    assert (live.get("refine"), settled) == (False, "LOADED"), live
+
+
+def test_a_stage_with_no_modes_yet_says_why_and_offers_nothing_to_write(
+        tmp_path, monkeypatch, web_client):
+    """A stage served no modes yet must say why in its column's place and
+    offer no cell to type in and no *Write weights*, or a person setting
+    weights while the first stage's cold relaunch computes its force
+    constants writes an empty `raman-order` over their own (`web/spectra.md`
+    § 3.4, *Where*: "A stage that gives no column says why in its place").
+    The road's CO2: `freq` launched, the carried CO2's result laid in its
+    run-0, then launched again cold -- run-1, which plans its optical calls
+    only once its force constants are done; the load door asked of run-0's
+    result; the page's own weight heads and cells (lifted from the shipped
+    module) drawn on the inspector's partial as the app serves it."""
+    import shutil
+    from conftest import point_the_one_door_at, write_machine_record
+    from support.node_esm import LIB, run_node
+    from support.road import SHELL_CARRIED, jobset, prep_groups
+    from support.spectra_page import (KNOB_HANDLERS, PARTIAL, constant,
+                                      function_of, state_started)
+    from molbuilder import calculation as _calc, data_dir
+    from molbuilder.runfiles import ROLE_SPECTRA, compose
+    from molbuilder.task import of as task_of
+    for var in SHELL_CARRIED:
+        monkeypatch.delenv(var, raising=False)
+    write_machine_record(env_init={"activation": "false",
+                                   "preamble": "true"})
+    bundle = _co2_with(tmp_path, monkeypatch)
+    prep_groups(bundle, stages=("freq",))
+    launch = ("launch", "task", "--bundle", bundle, "--mode", "direct",
+              "--foreground", "--yes", "--stage", "freq")
+    jobset(*launch)
+    first = _calc.open(bundle).home("freq").dir / "run-0"
+    result = first / compose(task_of(bundle).label, ROLE_SPECTRA)
+    shutil.copy(data_dir() / "examples" / "vibration-frames-run" / "CO2"
+                / "01_freq" / "run-0" / "CO2.spectra.json", result)
+    r = jobset(*launch, "--cold")
+    assert (first.parent / "run-1").is_dir(), r.output
+    point_the_one_door_at(tmp_path, monkeypatch.setenv)
+    body = web_client.post("/api/spectra/load",
+                           json={"path": str(result)}).get_json()
+    assert body["ok"], body
+    stages = body["results"]["raman_weights"]["stages"]
+    # THE PREMISE: one column, freq's newest run, no mode yet, and why.
+    assert [(s["stage"], s["run"], s["modes"]) for s in stages] == [
+        ("freq", "run-1", [])], stages
+    assert stages[0]["said"], stages
+    partial = web_client.get(PARTIAL).get_data(as_text=True)
+    out = run_node([LIB / "dom.js", LIB / "inspectors" / "lifecycle.js"],
+                   KNOB_HANDLERS + state_started() + """
+        const dom = window.molbuilder.dom;
+    """ + constant("K") + "\n" + "\n".join(function_of(n) for n in (
+        "_weightStages", "_weightColumnKey", "_weightColumnName",
+        "_weightServed", "_typedOf", "_weightTyped",
+        "_weightWritten", "_weightText", "_weightRead", "_weightStageTyped",
+        "_weightStageValid", "_weightCell", "_weightHeadFocused",
+        "_focusWeightHead", "_drawWeightHeads")) + f"""
+        state.results = {json.dumps(body["results"])};
+        Object.assign(K, state.results.constants);
+        _drawWeightHeads();
+        for (const m of state.results.modes) {{
+            const tr = document.createElement("tr");
+            for (const x of _weightStages(state.results)) {{
+                tr.appendChild(_weightCell(x, m));
+            }}
+            els.modesTbody.appendChild(tr);
+        }}
+        const th = els.modesTheadRow.querySelector(
+            "th.weight-col[data-col='weight:freq']");
+        console.log(JSON.stringify({{
+            head: th ? th.textContent : null,
+            // the stage's words as the page draws the server's words
+            said: dom.wordsEl("div", "", state.results.raman_weights
+                                             .stages[0].said).textContent,
+            cells: els.modesTbody.querySelectorAll(
+                "input.weight-cell[data-stage='freq']").length,
+            buttons: th ? th.querySelectorAll(
+                "button.weights-write, button.weights-discard").length
+                : null }}));
+    """, dom=partial)
+    assert out["said"] in out["head"], out
+    assert (out["cells"], out["buttons"]) == (0, 0), out

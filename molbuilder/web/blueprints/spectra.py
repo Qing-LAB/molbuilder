@@ -9,6 +9,8 @@ Routes:
                                         the typed SpectraResults shape
     POST /api/spectra/frameset          a mode of the result shown, as a
                                         frame set
+    POST /api/spectra/weights           a stage's weights, as the result's
+                                        weight column shows them, written
     GET  /api/spectra/sweep             a SIESTA vibration's displacement
                                         sweep, read through its reader
 
@@ -85,10 +87,14 @@ def _page_constants():
     run summary's Engine row says a result's engine by; the share the
     marks are taken at when none is asked, from its one constant; and the
     frame counts the doors offer and the frame-set dialog's boxes by their
-    labels (:data:`FRAMESET_BOXES`), which the dialog draws."""
+    labels (:data:`FRAMESET_BOXES`), which the dialog draws; and the words
+    a mode's weight is said to come from (`spectra.selection`), which a
+    weight cell and the CSV read (`web/spectra.md` § 3.4)."""
     from molbuilder import constants as C
     from molbuilder.engine_table import engine, engines
     from molbuilder.spectra.activity import DEFAULT_ACTIVITY_SHARE
+    from molbuilder.spectra.selection import (WEIGHT_FROM_LINE,
+                                              WEIGHT_FROM_RAMAN_FOR)
     from molbuilder.vibration import OFFERED_NODES
     return {
         # EACH ENGINE'S NAME, from its one home (the engine table), as the
@@ -105,6 +111,10 @@ def _page_constants():
         # the share the marks are taken at when none is asked, which the
         # share's empty box shows greyed (`web/spectra.md` § 2.1)
         "default_activity_share": DEFAULT_ACTIVITY_SHARE,
+        # where a mode's weight comes from: its line in the stage's
+        # raman-order, or Raman for (`web/spectra.md` § 3.4)
+        "weight_from_line": WEIGHT_FROM_LINE,
+        "weight_from_raman_for": WEIGHT_FROM_RAMAN_FOR,
     }
 
 
@@ -272,7 +282,7 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             infrared: Optional[Dict[str, Any]] = None,
             framesets=None,
             raman: Optional[Dict[str, Any]] = None, *, path, vibration=None,
-            activity_share: float):
+            activity_share: float, reading=None):
     """The one success reply for /api/spectra/load — the typed results as a
     dict, plus what only the server can work out.
 
@@ -314,6 +324,15 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     item 5) -- the marks, the lane's band and the Methods paragraph's cut
     then the table's; a table that cannot be composed,
     ``results.raman_stages_said``, the result still loading.
+
+    ``results.raman_weights``, with or without a laser: each stage's weights,
+    the states and places of its newest run's modes, for the weight columns
+    (`spectra.raman_stages.weights_of`; `web/spectra.md` § 3.4) -- absent
+    for a result in no calculation or whose stages plan no optical call;
+    weights that cannot be composed, ``results.raman_weights_said``, the
+    result still loading.  ``reading`` the shown run's
+    (`runstatus.run_reading`), handed on with the calculation it opened, so
+    the run is read and the calculation opened once (A16).
 
     ``activity_share`` is the share of the strongest real mode's strength
     the tab asks its verdicts at (`engines/vibration.md` § 6.6, read by
@@ -495,6 +514,23 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
                                           step_words_of)
     payload["raman_optical"] = has_optical_route(results)
     payload["raman_none_computed"] = none_computed(results)
+    # EACH STAGE'S WEIGHTS, with or without a laser (`web/spectra.md`
+    # § 3.4): the weight columns' one door; one that cannot be composed is
+    # said, the result still loading.
+    from molbuilder.calculation import NotACalculation, at
+    from molbuilder.runrecord import LaunchRecordError
+    from molbuilder.spectra.raman_stages import weights_of
+    try:
+        calc = (reading.calc if reading is not None
+                and reading.calc is not None else at(path))
+        weights = weights_of(calc, path, reading=reading)
+    except NotACalculation:
+        weights = None
+    except (ValueError, OSError, LaunchRecordError) as exc:
+        payload["raman_weights_said"] = str(exc)
+    else:
+        if weights is not None:
+            payload["raman_weights"] = weights
     # THE RAMAN STEP THE OPTICAL CALLS WERE PUSHED BY, in its one wording,
     # with or without a view (`spectra.raman.step_words_of`,
     # `web/spectra.md` § 3.3): the run summary says it before any laser.
@@ -671,12 +707,13 @@ def api_spectra_load():
     # read, and when it is no longer live the file is read again if it
     # changed in between -- so the viewer stops on the file's last state.
     # THE FILE'S VERSION by the ending reader's rule (`_run_ending.version_of`).
-    from molbuilder.jobset.runstatus import run_answer
+    from molbuilder.jobset.runstatus import run_answer, run_reading
     from molbuilder.parse.engines._run_ending import version_of
     try:
         before = version_of(path)
         results = parse_spectra_json(path)
-        run = run_answer(path)
+        reading = run_reading(path)
+        run = run_answer(path, reading=reading)
         if not (run and run["live"]) and version_of(path) != before:
             results = parse_spectra_json(path)
     except SpectraJsonError as exc:
@@ -696,7 +733,7 @@ def api_spectra_load():
     return _loaded(results, run=run, temperature_k=temperature_k,
                    infrared=infrared, raman=raman, path=path,
                    framesets=framesets, vibration=v,
-                   activity_share=activity_share)
+                   activity_share=activity_share, reading=reading)
 
 
 # ===================================================================== #
@@ -756,6 +793,79 @@ def api_spectra_frameset():
     except FrameSetError as exc:
         return err(str(exc), 400)
     return jsonify({"ok": True, **got.to_wire(root)})
+
+
+# ===================================================================== #
+# /api/spectra/weights                                                  #
+# ===================================================================== #
+
+_WEIGHTS_KEYS = ("path", "stage", "weights")
+
+
+@bp.route("/api/spectra/weights", methods=["POST"])
+def api_spectra_weights():
+    """A STAGE'S WEIGHTS, WRITTEN -- *Write weights* (`web/spectra.md`
+    § 3.4; `engines/vibration.md` § 5.12, part 0.2, *the weights
+    written*): ``{path, stage, weights}`` -- the result the page shows,
+    fenced inside the tree (`web-api.md` § 2.1), a stage it shows a weight
+    column for, and the column as shown, ``{"<mode>": weight or null}`` --
+    written to that stage's ``raman-order`` whole through the one writer
+    (`siesta.vibration_phases.write_stage_weights`), the file a name the
+    files layer may write (`files._writable`).  Answers ``{ok, stage,
+    written, column}``: the file's absolute path -- whose folder the page
+    announces (`web/projects.md` § 2) -- and the stage's column read back
+    (`spectra.raman_stages.weights_of`).  Refused (400), in its words: a
+    key the door does not take, a stage the result shows no column for --
+    one that lists no mode yet among them -- a mode outside its column's
+    modes, a weight the writer refuses."""
+    from pathlib import Path
+    from molbuilder.calculation import NotACalculation, at
+    from molbuilder.persist import unknown_keys
+    from molbuilder.runfiles import RAMAN_ORDER_FILE
+    from molbuilder.siesta.vibration_phases import write_stage_weights
+    from molbuilder.spectra.raman_stages import weights_of
+    from .files import _resolve_within_roots, _writable
+    body = request.get_json(silent=True) or {}
+    said = unknown_keys(body, _WEIGHTS_KEYS)
+    if said:
+        return err(said, 400)
+    path = _resolve_within_roots(str(body.get("path") or ""))
+    stage = str(body.get("stage") or "")
+    sent = body.get("weights")
+    if not isinstance(sent, dict):
+        return err("weights is the column as shown: {\"<mode>\": weight "
+                   "or null}", 400)
+    # THE COLUMN THE PAGE SHOWS, the one door's (`weights_of`): its stage
+    # and its modes are what a write may name.
+    try:
+        calc = at(path)
+    except (NotACalculation, FileNotFoundError) as exc:
+        return err(str(exc), 400)
+    columns = {c["stage"]: c for c in (weights_of(calc, path) or {}).get(
+        "stages", [])}
+    if stage not in columns or not columns[stage]["modes"]:
+        return err(f"{path.name} shows no weight column for stage "
+                   f"{stage!r}" + (f": {columns[stage]['said']}"
+                                   if stage in columns else ""), 400)
+    modes = {int(m["index_1based"]) for m in columns[stage]["modes"]}
+    try:
+        weights = {int(k): v for k, v in sent.items()}
+    except (TypeError, ValueError):
+        return err("each weight is named by its mode's number", 400)
+    outside = sorted(set(weights) - modes)
+    if outside:
+        return err(f"mode {outside[0]} is no mode of {stage}'s column", 400)
+    stage_dir = calc.home(stage).dir
+    _writable(stage_dir / RAMAN_ORDER_FILE)
+    try:
+        written = write_stage_weights(stage_dir, weights)
+    except ValueError as exc:
+        return err(str(exc), 400)
+    column = next(c for c in weights_of(calc, path)["stages"]
+                  if c["stage"] == stage)
+    return jsonify({"ok": True, "stage": stage,
+                    "written": str(Path(written).resolve()),
+                    "column": column})
 
 
 # ===================================================================== #

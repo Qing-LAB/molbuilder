@@ -176,3 +176,21 @@ def test_the_sentence_names_the_case_and_the_viewer_waits_for_infrared(
         real_water_held.attempt("freq"), ROLE_SPECTRA))
     assert _headings(files + [done]) == ["Mode positions"] * 5 + [
         "Spectrum"]
+
+
+def test_a_run_with_every_call_left_out_is_still_served_its_weights(
+        siesta_range_kept_no_mode, web_client, monkeypatch):
+    """A run whose every optical call was left out must still be served its
+    stage's weight column, or the page tells the person to raise a weight
+    and offers nowhere to raise it (`web/spectra.md` § 3.4, *Where*: "when
+    every call was left out"; `web/web-api.md`, the load's
+    `raman_weights`).  The road's H2, its one mode below *Raman for*'s 9000
+    cm⁻¹, no weight given: one column, `freq`, its mode at weight 0 from
+    *Raman for*, left out, off."""
+    served = spectra_served(web_client, monkeypatch,
+                            siesta_range_kept_no_mode)
+    stages = served["raman_weights"]["stages"]
+    assert [s["stage"] for s in stages] == ["freq"], served["raman_weights"]
+    assert [(m["index_1based"], m["weight"], m["weight_from"], m["state"],
+             m["place"]) for m in stages[0]["modes"]] == [
+        (1, 0.0, "Raman for", "left out", "off")], stages[0]["modes"]

@@ -291,9 +291,10 @@ def _writable(dest: Path) -> Path:
     -- an upload's, joined to its folder -- could still be a link, the
     person's, which the writers' temp-and-replace (`persist.write_bytes`,
     the codec's pair) would replace unseen.  Asked by the upload,
-    the write, the structure save (`_shared.write_structure`) and the
-    frame-set write -- of every name they would write, an auto-renamed one
-    included.  Raises :class:`_PickerError`; returns ``dest``."""
+    the write, the structure save (`_shared.write_structure`), the
+    frame-set write and the weights write -- of every name they would
+    write, an auto-renamed one included.  Raises :class:`_PickerError`;
+    returns ``dest``."""
     _existing(_below_root(dest.parent, dest), "dir")
     # A NAME THE DOOR CREATES takes the strict rule; a file already there is
     # written under its own name -- one a rename, a move or a copy gave it,

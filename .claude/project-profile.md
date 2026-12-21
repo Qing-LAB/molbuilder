@@ -109,7 +109,15 @@ and `tests/test_launch_door_gate.py`'s job rows.
 - The status rows every surface reads (`jobset.runstatus.StageStatus`, its
   `points` the run's own rows as `continuation.point_rows` makes them) --
   `jobset status`, the Results tab's ladder (`every_run`) and Task setup's;
-  a row of another shape kept in a field of its own.
+  a row of another shape kept in a field of its own. A stage's points through
+  one door, `continuation.stage_rows` (its newest run, its reading, the
+  `to_come` where it took its planners over and planned nothing yet,
+  `runpoints.taken_over_unplanned`) -- read by `runstatus`,
+  `postprocess.raman_queue` and the Results tab's weights
+  (`spectra.raman_stages.weights_of`).
+- `lib/one-stop-list.js` -- every list's keys and the stop they keep over a
+  redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
+  page.
 
 ## Running the project's code in isolation
 

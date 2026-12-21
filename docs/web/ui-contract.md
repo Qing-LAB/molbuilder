@@ -365,7 +365,9 @@ and a key pressed on a control inside an item is that control's. A control
 inside an item — a row's menu button, a state's *Restore* — is a stop only
 while its item holds the list's, so Tab from the item reaches it and the list
 costs one stop. **A list drawn again under the keys keeps them** — on the item
-now carrying the id theirs had, else on the stop — so a list redrawn while a
+now carrying the id theirs had, and where they were on a control inside it (a
+weight being typed in a modes row), on the control there carrying that
+control's id, its text's cursor where it was; else on the stop — so a list redrawn while a
 run is followed, or a folder opened by Enter, never leaves them on the page's
 body. The projects sidebar's rows are such a list — a `listbox` of `option`s,
 Enter opening a folder or selecting a file, and Enter on the selected file

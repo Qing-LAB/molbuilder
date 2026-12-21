@@ -26,18 +26,23 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         ``own_job``); what is to come -- the optical calls the pick
         would run, in order, by the stage's ``raman-order`` and its *Raman
         for* (:func:`queue_of`, the declaration's ``queue`` part, and the
-        pick's own rule on the job; :func:`stage_weights`), its last pick
-        recorded in the run's index (:func:`recorded_next`).  The index
+        pick's own rule on the job), its last pick recorded in the run's
+        index (:func:`recorded_next`); a stage's weights read and written
+        (:func:`stage_weights`, :func:`write_stage_weights`) and each
+        mode's state and place (:func:`mode_queue`).  The index
         itself, its stamps and its rules are every run of points'
         (`runpoints`).
 USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         (`siesta.seam`: the phase a deck plays); `siesta.vibration_deck`;
         `spectra.vibration_points`; `spectra.siesta_vibration`;
-        `spectra.raman` (a side's words); `spectra.displacement_sweep`,
-        `spectra.raman_stages` and `vibration_frames` (a run's
-        force-constant call, and its relaxation call);
+        `spectra.raman` (a side's words, the states' one order);
+        `spectra.displacement_sweep`, `spectra.raman_stages` and
+        `vibration_frames` (a run's force-constant call, and its
+        relaxation call -- `spectra.raman_stages` each mode's state and
+        place too);
         `validation.spectra` (what a *Refine Raman* stage takes over);
-        `postprocess` (the stage's weights, the next pick);
+        `postprocess` (the stage's weights, the next pick); the Spectra
+        page's weights route (the writer);
         `jobset.model` (the relaxation, an older plan's reading);
         `tools/make_example_runs.py` (the calls a carried example keeps);
         the kind table's ``phases``, ``carried``, ``continues`` and
@@ -58,9 +63,12 @@ try:                                       # inside molbuilder
     from ..paths import frame_index, frame_token
     from ..runfiles import (RAMAN_ORDER_FILE, SIESTA_DM, SIESTA_EPSIMG,
                             SIESTA_FC, compose)
-    from ..runpoints import AGAIN, COMING, CONTINUE, Queue
+    from ..runpoints import (AGAIN, COMING, CONTINUE, DONE, FAILED,
+                             LEFT_OUT, NOT_DONE, NOT_RUN, TAKEN_OVER, Queue,
+                             state_word, tally)
     from ..spectra.selection import optical_queue, read_order
-    from ..units import UNIT_ON_A_PAGE, size_words
+    from ..units import (UNIT_ON_A_PAGE, finite_number, given_words,
+                         size_words, whole_number)
     from ..parse.engines.siesta_grammar import (FC_STEP_PATTERN,
                                                 fc_step_count)
 except ImportError:                        # beside a job
@@ -69,10 +77,13 @@ except ImportError:                        # beside a job
     from runfiles import (  # type: ignore[no-redef]
         RAMAN_ORDER_FILE, SIESTA_DM, SIESTA_EPSIMG, SIESTA_FC, compose)
     from runpoints import (  # type: ignore[no-redef]
-        AGAIN, COMING, CONTINUE, Queue)
+        AGAIN, COMING, CONTINUE, DONE, FAILED, LEFT_OUT, NOT_DONE, NOT_RUN,
+        TAKEN_OVER, Queue, state_word, tally)
     from mode_selection import (  # type: ignore[no-redef]
         optical_queue, read_order)
-    from units import UNIT_ON_A_PAGE, size_words  # type: ignore[no-redef]
+    from units import (  # type: ignore[no-redef]
+        UNIT_ON_A_PAGE, finite_number, given_words, size_words,
+        whole_number)
     from siesta_grammar import (  # type: ignore[no-redef]
         FC_STEP_PATTERN, fc_step_count)
 
@@ -444,6 +455,99 @@ def queue_of(rows, facts, stage_dir) -> Queue:
                  beside=beside)
 
 
+#: A MODE'S STATE, OF ITS CALLS' -- after *done* (both), the first a call of
+#: it holds, *left out* first (a mode with a side left out reads *left out*
+#: everywhere) -- the one order, which the Raman view's side not done asks
+#: too (`raman.raman_view_of`); else *queued* (`engines/vibration.md`
+#: § 5.12, part 0.2).
+MODE_STATE_ORDER = (LEFT_OUT, FAILED, NOT_RUN, NOT_DONE, "running")
+
+
+def mode_queue(calls) -> List[Dict[str, Any]]:
+    """EACH MODE'S WEIGHT, STATE AND PLACE, of its calls (`engines/
+    vibration.md` § 5.12, part 0.2, *a mode's state and place*;
+    `web/spectra.md` § 3.4) -- ``calls`` the stage's rows as the queue lays
+    it on them (`runpoints.with_queue`): each optical call's ``mode``, its
+    state (`runpoints.state_word`), ``turn``, ``weight``, ``weight_from``
+    and ``raman_for``.  Each mode, by number: its weight, where from and its
+    *Raman for* weight; its ``state`` -- *done* where both calls are, else
+    *left out* where either is, else the first of :data:`MODE_STATE_ORDER`
+    a call of it holds, else *queued*; its ``place`` -- the modes ranked by
+    the first of their calls with a turn, ``next`` then ``2``, ``3``, …;
+    else ``off`` for a mode not done at weight 0; else ``None``, a mode
+    with no call to come.  The equilibrium is no mode: its turn is not
+    counted."""
+    by_mode: Dict[int, List[Dict[str, Any]]] = {}
+    for c in calls:
+        if c.get("phase") == OPTICAL and c.get("mode") is not None:
+            by_mode.setdefault(int(c["mode"]), []).append(c)
+    first_turn = {m: min(c["turn"] for c in cs if c.get("turn") is not None)
+                  for m, cs in by_mode.items()
+                  if any(c.get("turn") is not None for c in cs)}
+    rank = {m: k for k, m in enumerate(sorted(first_turn,
+                                              key=lambda m: first_turn[m]))}
+    out = []
+    for m in sorted(by_mode):
+        cs = by_mode[m]
+        words = [state_word(c) for c in cs]
+        state = (DONE if all(w == DONE for w in words) else
+                 next((w for w in MODE_STATE_ORDER if w in words), "queued"))
+        lead = cs[0]
+        weight = lead.get("weight")
+        place = ("next" if rank.get(m) == 0 else
+                 str(rank[m] + 1) if m in rank else
+                 "off" if state != DONE and weight == 0 else None)
+        out.append({"index_1based": m, "weight": weight,
+                    "weight_from": lead.get("weight_from"),
+                    "raman_for": lead.get("raman_for"),
+                    "state": state, "place": place})
+    return out
+
+
+def write_stage_weights(stage_dir: Path, weights) -> Path:
+    """A STAGE'S WEIGHTS, WRITTEN (`engines/vibration.md` § 5.12, part
+    0.2, *the weights written*; `web/spectra.md` § 3.4): its
+    ``raman-order`` replaced whole -- a line per mode with a weight, by mode
+    number, ``weights`` ``{mode: weight or None}``, a mode with ``None`` no
+    line, so *Raman for* weighs it; comments the file held not kept (the
+    person, 2026-12-20).  The one writer beside the one reader
+    (:func:`stage_weights`), through `persist.write_bytes`, so the pick never
+    reads half a file.  Refused by name (``ValueError``), before anything is
+    written, what the file's grammar refuses: each mode read by the one
+    whole-number door (`units.whole_number`), each weight by the one
+    number door (`units.finite_number`), the text composed read back by
+    the file's one reader (`spectra.selection.read_order`) -- a line it
+    would skip, a weight not a number from 0, refused.  Returns the file
+    written."""
+    try:                                   # inside molbuilder
+        from ..persist import write_bytes
+    except ImportError:                    # beside a job
+        from persist import write_bytes  # type: ignore[no-redef]
+    meant: Dict[int, float] = {}
+    for raw_mode, raw_weight in weights.items():
+        mode = whole_number(raw_mode, "a mode", 1)
+        if raw_weight is None:
+            continue
+        weight = finite_number(raw_weight)
+        if weight is None:
+            raise ValueError(f"mode {mode}'s weight is a number from 0; "
+                             f"got {given_words(raw_weight)}")
+        meant[mode] = weight
+    lines = []
+    for mode, weight in sorted(meant.items()):
+        said = f"{weight:g}"
+        lines.append(f"{mode} {said if float(said) == weight else repr(weight)}"
+                     f"\n")
+    text = "".join(lines)
+    _weights, skipped = read_order(text)
+    if skipped:
+        raise ValueError(f"{skipped[0]!r} is no line {RAMAN_ORDER_FILE} "
+                         f"reads: a mode is a whole number from 1, its "
+                         f"weight a number from 0")
+    return write_bytes(Path(stage_dir) / RAMAN_ORDER_FILE,
+                       text.encode("utf-8"))
+
+
 def stage_weights(stage_dir: Path) -> Tuple[Dict[int, float], List[str]]:
     """THE WEIGHTS A STAGE'S ``raman-order`` GIVES ITS MODES (§ 5.12, part
     0, item 2), with the lines of it read wrong (`spectra.selection.
@@ -494,13 +598,6 @@ def count_words(rows, facts) -> str:
     (`continuation.points_state`, its turns composed from the file as it
     is now)."""
     phases = tuple((facts or {}).get("phases") or ())
-    try:                                   # inside molbuilder
-        from ..runpoints import (DONE, FAILED, LEFT_OUT, NOT_DONE, NOT_RUN,
-                                 TAKEN_OVER, state_word, tally)
-    except ImportError:                    # beside a job, the monitor's
-        from runpoints import (  # type: ignore[no-redef]
-            DONE, FAILED, LEFT_OUT, NOT_DONE, NOT_RUN, TAKEN_OVER,
-            state_word, tally)
     parts: List[str] = []
     by: Dict[str, list] = {}
     for r in rows:
@@ -676,7 +773,8 @@ __all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
            "must_hold",
            "point_entry", "count_words", "run_size_words",
            "force_constants_call", "relaxation_call", "LEFT_OUT_WHY",
-           "raman_for", "queue_of", "recorded_next", "stage_weights"]
+           "raman_for", "queue_of", "recorded_next", "stage_weights",
+           "MODE_STATE_ORDER", "mode_queue", "write_stage_weights"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it
@@ -684,6 +782,7 @@ __all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
 TRAVELS_WITH = ("molbuilder.calcdirs",
                 "molbuilder.parse.engines.siesta_grammar",
                 "molbuilder.paths",
+                "molbuilder.persist",
                 "molbuilder.runfiles",
                 "molbuilder.runpoints",
                 "molbuilder.spectra.selection",

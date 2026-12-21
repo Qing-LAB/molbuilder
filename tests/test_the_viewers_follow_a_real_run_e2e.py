@@ -742,6 +742,9 @@ def _spectra_viewer(script, *, machine, path, results, run, replies=None,
         const els = {{}};
         const root = globalThis;
         {state_declared()}
+        // ``state.results`` is the file's, as the page wires its flat names.
+        Object.defineProperty(state, "results",
+                              {{ get: () => state.fileState.results }});
         state.machine = {json.dumps(machine)};
         Object.assign(state.fileState, {{ path: {json.dumps(path)},
                                          results: {json.dumps(results)},
@@ -753,6 +756,10 @@ def _spectra_viewer(script, *, machine, path, results, run, replies=None,
         {function_of("transition")}
         {function_of("_abortViews")}
         {function_of("_settlePostLoad")}
+        {function_of("_weightStages")}
+        {function_of("_weightsLive")}
+        {function_of("_layWeightsColumn")}
+        {function_of("_keepWrittenWeights")}
         {function_of("watchTick")}
         {function_of("_askAgainIfChanged")}
         (async () => {{

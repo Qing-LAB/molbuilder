@@ -20,8 +20,9 @@ THE VIEWS A READER IS SHOWN (floor 6, `execution/architecture.md` § 2.1,
 § 3.2) are composed here over the run door (floor 2) and a run of points'
 rows (floor 4), each run's points read once per answer: the views a folder
 is read with (:func:`views_of` -- a calculation's ladder, :func:`ladder_view`;
-a run of points, :func:`points_view`; the point a folder is), and how the
-run a file belongs to is doing (:func:`run_answer`).
+a run of points, :func:`points_view`; the point a folder is), the one
+reading of the run of points a file lies at the root of (:func:`run_reading`),
+and how the run a file belongs to is doing (:func:`run_answer`).
 """
 
 from __future__ import annotations
@@ -124,7 +125,8 @@ class StageStatus:
     #: (`continuation.point_rows`, `execution/runs-of-points.md` § 4.7) --
     #: or ``[]``.
     points: List[Dict[str, Any]] = field(default_factory=list)
-    #: WHAT A STAGE NOT LAUNCHED YET WILL RUN, where its kind knows it now --
+    #: WHAT A STAGE NOT LAUNCHED YET, OR LAUNCHED AND NOT PLANNED YET, WILL
+    #: RUN, where its kind knows it now --
     #: a Refine Raman stage's optical calls, each with its turn and its
     #: kind's words (`points.PointsOf.to_come`; `engines/vibration.md`
     #: § 5.12, part 0): rows as the declaration's ``queue`` reads them,
@@ -568,7 +570,44 @@ def views_of(folder) -> Dict[str, Any]:
     return out
 
 
-def run_answer(path) -> Optional[Dict[str, Any]]:
+@dataclasses.dataclass(frozen=True)
+class RunReading:
+    """THE RUN OF POINTS A FILE AT ITS ROOT BELONGS TO, read once
+    (:func:`run_reading`): its stage's name, its folder, its reading
+    (`continuation.read_points`) and the calculation it was read in, opened
+    once (``None`` where its records do not read)."""
+    stage: str
+    run: Path
+    reading: Any
+    calc: Any = None
+
+
+def run_reading(path) -> Optional[RunReading]:
+    """THE ONE READING OF THE RUN OF POINTS THE FILE AT ``path`` LIES AT THE
+    ROOT OF -- what :func:`run_answer` composes its answer from, and what
+    the Spectra page's load hands the weights it serves
+    (`spectra.raman_stages.weights_of`), so the run is read once per answer
+    (`execution/runs-of-points.md` § 6).  ``None`` for a file that is not at
+    such a root; a calculation whose records do not read reads
+    *unreadable*, in its reader's words."""
+    from ..calculation import open as open_calculation
+    from ..identity import stage_name
+    p = Path(path)
+    folder = p if p.is_dir() else p.parent
+    at = where(folder)
+    if at.root is None or not at.of_points:
+        return None
+    stage = stage_name(at.stage)
+    try:
+        calc = open_calculation(at.root)
+    except (OSError, ValueError) as exc:
+        return RunReading(stage, folder, PointsReading("unreadable",
+                                                        str(exc)))
+    return RunReading(stage, folder, read_points(calc, stage, folder), calc)
+
+
+def run_answer(path, *, reading: Optional[RunReading] = None
+               ) -> Optional[Dict[str, Any]]:
     """``{state, detail, live, engine_elapsed_s}`` -- HOW THE RUN THE FILE
     AT ``path`` BELONGS TO IS DOING, for a viewer that follows it
     (`web/results.md` § 4.1): a run's file by the run door (`runs.state_of`,
@@ -584,26 +623,17 @@ def run_answer(path) -> Optional[Dict[str, Any]]:
     file, never a calculation: a run of points' is opened here, once,
     through its door (`calculation.open`, A16) -- one whose records do not
     read is ``unreadable``, in its reader's words, as :func:`views_of`
-    says it (`web/results.md` § 4.1)."""
-    from ..calculation import open as open_calculation
-    from ..identity import stage_name
+    says it (`web/results.md` § 4.1).  ``reading`` the run's
+    (:func:`run_reading`), where the caller read it already."""
     from ..parse.dirs.record import ENGINE_WALL
     from ..runs import record_of, run_of, state_of
     run = run_of(path)
     took = None
     if run is None:
-        p = Path(path)
-        folder = p if p.is_dir() else p.parent
-        at = where(folder)
-        if at.root is None or not at.of_points:
+        got = reading if reading is not None else run_reading(path)
+        if got is None:
             return None
-        try:
-            calc = open_calculation(at.root)
-        except (OSError, ValueError) as exc:
-            state, detail = "unreadable", str(exc)
-        else:
-            got = read_points(calc, stage_name(at.stage), folder)
-            state, detail = got.state, got.detail
+        state, detail = got.reading.state, got.reading.detail
     else:
         st = state_of(run)
         state, detail = st.state, st.detail
@@ -639,21 +669,17 @@ def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
     from; ``columns``, the stage's own (:func:`_job_status`)."""
     base, task = calc.base, calc.task
     got = read_points(calc, job.name, run)
-    # NOT LAUNCHED YET -- no run of the stage launched, the one test
-    # `postprocess.raman_queue` asks too, asked of a run that reads pending
-    # alone, so a launch record that does not read keeps its own
-    # *unreadable* row (`job-system.md`, *The next step*): what its run will
-    # plan, where its
-    # kind knows it now -- a Refine Raman stage's optical calls, each with
-    # its turn (`points.PointsOf.to_come`; `engines/vibration.md` § 5.12,
-    # part 0).
-    from ..calcdirs import RunPlace
-    from .materialize import newest_launched
-    from .points import points_of
-    to_come = (points_of(task).to_come(calc, job.name)
-               if got.state == "pending"
-               and newest_launched(RunPlace.of(run).stage_dir) is None
-               else [])
+    # WHAT IT WILL RUN, where its kind knows it before its run plans it --
+    # a Refine Raman stage not launched, or launched taking the force
+    # constants over and its job not yet planning: its optical calls, each
+    # with its turn -- by the one door to a stage's points
+    # (`continuation.stage_rows`; `engines/vibration.md`
+    # § 5.12, part 0.2), handed this reading; a run whose record does not
+    # read keeps its own *unreadable* row (`job-system.md`, *The next step*).
+    from .continuation import stage_rows
+    to_come = (list(stage_rows(calc, job.name, run=run,
+                               reading=got).to_come)
+               if got.state != "unreadable" else [])
     copied, unread = _copied(base, run)
     return StageStatus(
         state=got.state, detail=got.detail,
@@ -1331,7 +1357,7 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
     # A SWEEP'S POINTS, one row each (`engines/transport.md` § 2a.11): its
     # own word (`runpoints.state_word`) and why, where it came from in the
     # one composer's words (`runrecord.point_source`), what it alone took --
-    # and, for a stage not launched, what it will run, the same way.
+    # and, for a stage not planned yet, what it will run, the same way.
     from ..runpoints import COMING, state_word
     for p in [*s.points, *s.to_come]:
         rows.append((f"  {p['point']}",
@@ -1516,6 +1542,6 @@ __all__ = ["StageStatus", "JobSetStatus", "jobset_status", "unreadable_status",
            "JobAnswer",
            "job_members",
            "run_folders", "every_run", "points_view", "ladder_view",
-           "views_of", "run_answer",
+           "views_of", "RunReading", "run_reading", "run_answer",
            "render_status", "render_stage_status", "ScratchAnswer",
            "scratch_answer"]

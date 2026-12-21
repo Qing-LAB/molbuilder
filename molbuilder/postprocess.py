@@ -338,20 +338,20 @@ def raman_queue(stage):
     (`engines/vibration.md` § 5.12, part 0, item 5): each optical call of
     the stage's newest launched run, in its listing order, its state as the
     run's rows say it and what is to come of it -- composed from the
-    stage's `raman-order` as it is now (`continuation.read_points`); for a
-    *Refine Raman* stage not launched yet, its calls as its launch will
-    plan them (`points.PointsOf.to_come`).  Each ``{call, mode, side,
-    words, state, turn, weight, weight_from, coming}``: ``turn`` its place
-    in what is to come, 0 the next, ``None`` for a call the pick would not
-    run; ``weight`` its mode's, ``weight_from`` *its line* or *Raman for*;
+    stage's `raman-order` as it is now; for a *Refine Raman* stage not
+    launched yet, or launched taking the force constants over and whose
+    job has not planned them yet, its calls as they will be planned -- by
+    the one door to a stage's points (`continuation.stage_rows`).  Each
+    ``{call, mode, side, words, state, turn, weight, weight_from,
+    coming}``: ``turn`` its place in what is to come, 0 the next, ``None``
+    for a call the pick would not run; ``weight`` its mode's,
+    ``weight_from`` *its line* or *Raman for*;
     ``coming`` the same in words.  ``stage`` is the stage's folder, or any
     folder or file inside it, as :func:`read_raman_order` takes it; a
     stage the description no longer holds refused by name
     (``ValueError``)."""
     from .calculation import at
-    from .jobset.continuation import read_points
-    from .jobset.materialize import newest_launched
-    from .jobset.points import points_of
+    from .jobset.continuation import stage_rows
     from .runpoints import COMING, state_word
     from .siesta.vibration_phases import OPTICAL
     calc = at(stage)
@@ -360,9 +360,7 @@ def raman_queue(stage):
     if home is None:
         raise ValueError(f"{folder.name} is a stage the calculation's "
                          f"description no longer holds")
-    run = newest_launched(home.dir)
-    rows = (read_points(calc, home.name, run).rows if run is not None
-            else points_of(calc.task).to_come(calc, home.name))
+    rows = stage_rows(calc, home.name).points
     return [{"call": r.get("call"), "mode": r.get("mode"),
              "side": r.get("side"), "words": r.get("words"),
              "state": state_word(r), "turn": r.get("turn"),

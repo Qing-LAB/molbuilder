@@ -6,7 +6,7 @@ file holds, `model/datafiles.md` § 9.4).
 MODULE  spectra.raman (L2; numpy, the optical calls' data file, the variable
         record, the activity rule, the one reading of a number
         (`units`), a point's words (`runpoints`), an optical call's
-        side (`siesta.vibration_phases`), the modes a citation computed
+        side and a mode's states' one order (`siesta.vibration_phases`), the modes a citation computed
         (`results.modes_computed`), the weights file's name (`runfiles`),
         and from `vibration` the Raman
         step in words, the modes computed its rule could not take, a mode's
@@ -67,7 +67,7 @@ from ..units import (UNIT_ON_A_PAGE, energy_words, finite_number,
                      given_words)
 from ..persist import RESULT_WRITTEN_BY, Family, FileRefused, KeyChange
 from ..runpoints import FAILED, LEFT_OUT, NOT_DONE, NOT_ENDED, NOT_RUN
-from ..siesta.vibration_phases import SIDE_WORDS
+from ..siesta.vibration_phases import MODE_STATE_ORDER, SIDE_WORDS
 from .activity import (DEFAULT_ACTIVITY_SHARE,
                        CHANNEL_PRESENT_FLOOR_RAMAN_A4_AMU, FOUND_WORDS,
                        channel_cut, read_share, share_words, words_beside)
@@ -690,9 +690,8 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
             rows.append((m, None, None,
                          # A SIDE LEFT OUT FIRST: the mode is left out
                          # (`results.modes_computed`), whatever its other.
-                         next((w for w in (LEFT_OUT, FAILED, NOT_RUN,
-                                           NOT_DONE)
-                               if w in said), NOT_ENDED),
+                         next((w for w in MODE_STATE_ORDER if w in said),
+                              NOT_ENDED),
                          "; ".join(f"the {name} side {state}"
                                    for name, state in states.items())))
             continue

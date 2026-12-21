@@ -131,8 +131,10 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
 
 
 def _to_come(calc, stage: str) -> list:
-    """WHAT A *REFINE RAMAN* STAGE NOT LAUNCHED YET WILL RUN (§ 5.12, part
-    0, the queue row): its optical calls as its launch will plan them --
+    """WHAT A *REFINE RAMAN* STAGE NOT LAUNCHED YET, OR LAUNCHED TAKING
+    THE FORCE CONSTANTS OVER AND NOT PLANNED YET, WILL RUN (§ 5.12, part
+    0, the queue row): its optical
+    calls as its run will plan them --
     the equilibrium and both calls of every mode of the newest result of
     the stage it takes the force constants over from -- each with its turn
     and its mode's weight, by the stage's `raman-order` as it is now and
@@ -208,5 +210,5 @@ POINTS = PointsOf(rung_points=_declared_rung_points,
                   # WHAT IS TO COME, by the stage's weights (§ 5.12, part
                   # 0) -- the pick's own rule on the job, asked here.
                   queue=queue_of,
-                  # WHAT A REFINE RAMAN STAGE NOT LAUNCHED YET WILL RUN.
+                  # WHAT A REFINE RAMAN STAGE NOT PLANNED YET WILL RUN.
                   to_come=_to_come)

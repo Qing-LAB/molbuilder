@@ -92,6 +92,7 @@ flowchart LR
   V -->|"Send"| S4["POST /api/task-setup/handover"]
   P -->|"open, follow, Update"| L["POST /api/spectra/load"]
   P -->|"Write frame set..."| F["POST /api/spectra/frameset"]
+  P -->|"Write weights"| WW["POST /api/spectra/weights"]
   P -.->|"the laser, width and share applied"| X
   X -->|"what the export takes"| O["GET /api/export/offer"]
   X -->|"NetCDF or CSV"| E["GET /api/export"]
@@ -123,6 +124,7 @@ flowchart TD
     W["The chart, section 2: Lorentzian FWHM, Hide bands below"]
     A["The animation, section 4.1: Amplitude, Temperature, Size, Speed"]
     FS["Write frame set..., section 4.3: the state, its value, 3, 5 or 7 frames, where to save"]
+    WT["Each stage's weights, section 3.4: a weight per mode, Write weights, Discard"]
     EX["Export, section 3.3: NetCDF or CSV"]
   end
   DESCRIBE -->|"Send to Task setup"| RUN
@@ -1017,9 +1019,11 @@ merged column is judged once**, by the judgement a view judges its own by
 (`raman.judged_raman`): each mode's share of the strongest real mode across
 the stages and its mark at the share applied; the run summary's Raman line,
 the ‡ note and the Methods paragraph state the table's cut, and the lane
-draws its band; the ‡ note says each stage was pushed by its own step and
-smoothed by its own width, the note under the table naming them, and where
-the stages differ in either, the Methods paragraph names each stage's. A table that cannot be composed is said on the bar's
+draws its band; the ‡ note names the step and the width as the table below
+says — the one value where the stages share it, else each stage's own, the
+note under the table naming them — and where the stages differ in either, the
+Methods paragraph names each stage's *(the person, 2026-12-20: "one value when
+shared")*. A table that cannot be composed is said on the bar's
 line. Two columns appear beside the Raman ones, and only
 then:
 
@@ -1052,6 +1056,8 @@ differ, none names one stage's for all:
 | where | shared | different |
 |---|---|---|
 | the run summary's Raman line | *pushed by* the step; *broadened to* the width (*the run's* own beside it) | *each stage pushed by its own step*; *each stage broadened to its own width* |
+| the ‡ note's step | *pushed slightly each way — by* the step | *each stage by its own step (Raman from, below)* |
+| the ‡ note's width | *smoothed by* the width | *smoothed by each stage's own width (below)* |
 | the § note under the table | *smoothed by* the width | *by each stage's own width, below* |
 | the bar's line | *the run's own broadening:* the width | *each stage's own broadening, below* |
 | the CSV's Raman column names | the width in the name (`…_633nm_0.027eV`) | no width in the name; each row's in `raman_from_broaden_ev` |
@@ -1062,6 +1068,75 @@ stage's 0.027 eV (`tests/test_refine_raman_e2e.py`), the strength column's name
 ends at the laser, `…_633nm`, and its rows read `freq`, 20.0, 0.027 or
 `refine`, 25.0, 0.054 in `raman_from_stage`, `raman_from_cutoff_ev` and
 `raman_from_broaden_ev`.
+
+### 3.4 Each stage's weights — set on the page
+
+*(The person, 2026-12-19: weights "user can change in real time"; 2026-12-20: *Write
+weights* rewrites the file whole.)* What the weights mean, and how a run reads them, is
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0; this section is what
+the page shows and does.
+
+**Where.** On a SIESTA vibration, the modes table has one weight column for each stage
+that plans optical calls and whose modes are the shown result's: the shown result's own
+stage; and, where the shown run is one the merged table reads (§ 3.3) — the first
+stage's, or a *Refine Raman* stage's — every stage it merges, the first and each
+refinement. A displacement sweep's later stage, whose modes are its own, shows its one
+column on its own result. The columns show whether or not a laser is applied, and when
+every call was left out — the case whose words say to raise a weight. **Each column
+speaks of its stage's newest run**, on any of the stage's results, its head naming it
+(*freq · run-1*) *(the person, 2026-12-20)*; a stage not launched yet, or whose job has
+not planned its calls yet, shows what it will run, its head naming its run (*refine ·
+run-0*), or *not launched* where it has none (*refine · not launched*). A stage that gives no column says why in its place — one that lists no mode yet (the first stage launched again cold, before its force constants) says it under its head, with no cell to type in and no *Write weights*; weights that cannot be
+composed at all are said on the bar's line, as the merged table's are (§ 3.3).
+
+**Each cell** shows, for its mode and stage, what the load serves
+(`results.raman_weights`):
+
+- the **weight** — the number the stage's file gives the mode, or, where the file gives
+  it no line, blank, the weight *Raman for* gives it (1 or 0, served for every mode, so a
+  cell cleared by typing shows it too) shown faint;
+- under it, **what happened to the mode** in the stage's newest run — *done*,
+  *left out*, *failed*, *not run*, *not done*, *running* or *queued* — and **its
+  place** in what is coming — *next*, then *2*, *3*, …, *off* for a mode not done at
+  0, nothing for a mode with no call to come at a weight above 0 — done, its last
+  call running, or failed while its run goes.
+
+**Typing.** A click in a weight cell edits it and never selects the row — a stage with
+no cell to type in leaves the click in its place to the row; the follow's
+redraw (§ 7) keeps the cell being typed in focused. A cell takes a number from 0, or
+blank; anything else is marked and keeps its column's *Write weights* off. A number
+typed is the page's until you write or discard it: each redraw draws the table again
+with it, a typed cell marked as not written. A file switch or *Reload* drops what is
+not written. **Write weights** and **Discard** sit in the column's head, live once a
+cell of the column is typed.
+
+**Write weights** asks once, in the app's one confirm (`warningModal.confirm`): *Write N
+weights to `<NN>_<stage>/raman-order`? It replaces the file whole — comments typed in
+it are not kept. The run reads it before its next call.* — then sends the column as
+shown, typed cells and the others as written, a blank as no line
+(`POST /api/spectra/weights`, § 6). The server writes the file and answers the column
+as read back from it, which the page draws — over any follow's answer that left before
+the write ([`results.md`](?doc=web/results.md) § 4.2); a refusal is said on the bar's
+line, the typed cells kept. The file is written on the machine the page's server runs
+on — the job's, where the server runs there; a calculation copied to another machine
+runs on the copy's file there.
+
+**The follow.** The page follows while the shown run, or the newest run of any stage it
+shows a column for, is live (each stage's `live`, served) — the first stage's finished
+result follows its refinement while that runs *(the person, 2026-12-20)*; the status
+line then names the run it follows (*following refine · run-1*) (§ 7).
+
+**Sort, filter and CSV** read the cells as shown — typed where typed, else written. The
+table sorts by wavenumber or by a stage's weight, a blank sorting at its *Raman for*
+weight, the largest first — the order the pick runs them — ties in mode order; the
+filter matches a weight, a state and a place as the cells show them. The CSV carries,
+for each stage, `weight_<stage>`, `weight_from_<stage>` (*its line*, *Raman for* — the
+words served, `results.constants` — or *typed* for a number typed and not written), `state_<stage>` and `place_<stage>`.
+
+**What the page computes**: nothing but the sort. The weights, states and places are
+the server's (`raman_stages.weights_of`, over each stage's calls as `jobset status <stage>`
+and `postprocess.raman_queue` read them, `continuation.stage_rows`); a cell draws them as
+served.
 
 ## 4. Clicking a mode — the 3D animation
 
@@ -1597,7 +1672,7 @@ final — so the launch is the last step a person takes on both engines
 
 ## 6. The routes
 
-The viewer asks two spectra routes; the Results tab's Export bar and each
+The viewer asks three spectra routes; the Results tab's Export bar and each
 chart's Export button ask the export routes; the sweep page (another viewer)
 asks the last. The full request and reply of each is
 [`web-api.md`](?doc=web/web-api.md)'s row; the describe half's routes — the
@@ -1606,6 +1681,7 @@ catalogue's schema, the live checks, the hand-over — are § 5's.
 | route | asked by | takes | answers |
 |---|---|---|---|
 | `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `activity_share` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run}`: the result whole, the page's constants and every view asked, each key as [`web-api.md`](?doc=web/web-api.md)'s load row names it; `run`, how the run the file belongs to is doing. Or a typed error with a `kind`: missing → 404, malformed → 400, a field of the file it refuses → 400 `kind` `field`, a result written before its floor, its version 9 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1), or stating no version → 400 `kind` `parse_error`, in its reader's words with its way on — one of another version is read by key, its version said in `X-Molbuilder-Said`; an ask it refuses — the temperature, a view's ask, the share, the dialog's state — 400 `kind` `ask`, each box named by its label (§ 2.1), and `ask` the key the refused value was sent as — `temperature_k`, `activity_share`, inside a view's ask the one its reader refused (`laser_nm`, `broaden_ev`, `direction`, `partition`; `raman` or `infrared` for an ask refused whole: not an object, another key), `frameset_state` for the dialog's state: the kind the page puts a remembered value back on, and the value it puts back (§ 7) |
+| `POST /api/spectra/weights` | *Write weights* (§ 3.4) | `{path, stage, weights}` — the result shown, a stage it shows a column for, the column as shown: `{"<mode>": weight or null}` | `{ok, stage, written, column}` — the file written, by its absolute path, whose folder the page announces ([`projects.md`](?doc=web/projects.md) § 2), and the stage's column read back, the shape of one of `raman_weights.stages`; 400, its words said: a stage the result shows no column for — one that lists no mode yet among them — a mode outside the column's modes, a weight not a number from 0 |
 | `POST /api/spectra/frameset` | *Write frame set…* (§ 4.3) | `{path, mode, nodes, out}` and the state's value — `temperature_k` or `quanta` as the dialog names the state, or `mean_quanta` — the result shown, whose folder the server takes as its run's; the mode's number and the frame count, one of `constants.frameset_nodes` (`vibration.OFFERED_NODES`), each as sent and refused by its door where it is no whole number; the pair to write, inside the tree, where a file may be written | `{ok, path, written, frames: [{q_sigma, max_atom_displacement_ang, weight}], lines, holds, straight_line_stretch, said}` — each frame's line, what the state holds, the bond check's line (`null` for a vibration with no bond) in the words the command line prints, the pair's address in the tree and its full path, what the writer said — or the toolkit's refusal in its words (400) |
 | `GET /api/export` | the calculation's Export bar (§ 3.3; [`results.md`](?doc=web/results.md) § 1.1) | `?path=` the result shown, `format=` `netcdf` or `csv`, and the export's asks by name ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | one zip, its name the server's, and what it holds without in `X-Molbuilder-Said` ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
 | `GET /api/export/offer` | the calculation's Export bar | `?path=` | what the export takes — its forms, its asks, the document that reads it — or `null` for a path in no calculation |
@@ -1632,7 +1708,7 @@ sequenceDiagram
   V->>P: the level diagram from each probe, the thermochemistry tab
   V->>P: the animation, at the zero-point amplitude or the thermal spread
   V->>P: the bar's line: a view not given, and why
-  loop while run.live
+  loop while run.live, or a weight column's stage is live
     V->>S: the same ask, every 2 seconds
     S-->>V: the file as it stands now
   end
@@ -1667,13 +1743,16 @@ The file is the one picked in the Results tab's dropdown — the only route; a
 second way to name a file would be a second answer to which file is shown
 *(the user, 2026-09-28)*. If you pick a spectrum whose calculation
 is still running, the viewer **follows it by itself — it polls
-`/api/spectra/load` every 2 seconds** and redraws as new modes arrive, and the
+`/api/spectra/load` every 2 seconds** and redraws as new modes arrive — weights
+typed and not written kept over each redraw, and the follow going on while any
+weight column's stage's newest run is live (§ 3.4) — and the
 status line above the phase dots says it is following, the run's own
 detail beside it — a run of points' count (`execution/runs-of-points.md`
 § 1.4). (That's a faster
 cadence than the trajectory viewer's 15 seconds — a spectrum job produces its
-phases in quicker bursts.) The poll stops when the run is no longer live —
-finished, failed or never launched, the state the server sends with the file
+phases in quicker bursts.) The poll stops when the run is no longer live, nor
+any weight column's stage's newest run (§ 3.4) — finished, failed or never
+launched, the state the server sends with the file
 (`run`, read by the one run-status reader, [`results.md`](?doc=web/results.md)
 § 4.1) — when the file
 goes away or keeps failing to load, and with the viewer — another pick, or
@@ -1854,7 +1933,7 @@ weights file turns a mode on or off, before the run or while it goes
 PySCF's Raman is every mode at once, from its polarizability sweep, so on
 PySCF the choice narrows nothing and the settings gate says so in one line.
 No list of mode numbers is offered: before the run there are no modes to
-number. molbuilder does not pick Raman modes from a finished spectrum, nor
+number — once there are, each stage's weights are set on the modes table (§ 3.4). molbuilder does not pick Raman modes from a finished spectrum, nor
 leave out the modes symmetry forbids.
 
 **The orbital probe, on PySCF: *Mode selection*** — on PySCF's own form,
@@ -1972,6 +2051,25 @@ the table's cut; the stages not shown yet in the sweep's words, on the
 carried CO₂ with a refinement not prepared
 (`tests/test_refine_raman.py`). The two columns and
 the shading drawn in a browser are untested; the page's load is checked.
+
+**Each stage's weights** (§ 3.4) — on a real CO₂ with a refinement prepared,
+the refinement's column set by clicks: a weight typed, *Write weights*
+cancelled and the file unchanged, then confirmed and the column as shown
+written and drawn as read back, the table sorted by a stage's weight
+(`tests/test_refine_raman_e2e.py::test_setting_a_refinements_weights_on_the_results_tab_writes_the_column_as_shown`);
+the route creating the file on a stage's first write and rewriting it after
+(`tests/test_raman_order.py`); the first stage's finished result followed
+while its refinement runs, and a stage that lists no mode yet saying why
+with no cell to type in (`tests/test_refine_raman.py`); an older run's
+result showing its stage's newest run
+(`tests/test_siesta_vibration_e2e.py`); a run with every call left out
+served its column (`tests/test_spectra_no_spectrum_sentence_e2e.py`); the
+weights typed and written dropped on a file switch
+(`tests/test_spectra_transition_js.py`); a weight being typed keeping
+the keys and its cursor when the table is drawn again
+(`tests/test_refine_raman_e2e.py::test_a_weight_being_typed_keeps_the_keys_when_the_table_is_drawn_again`),
+the one list keeping them on a control inside a row by its id
+(`tests/test_one_stop_list_js.py`).
 
 **The run summary's held atoms** — `tests/test_the_run_summary_names_each_held_label_e2e.py`:
 the carried CO₂'s *Free / frozen 2 / 1 (1 frozen_atoms)*; and

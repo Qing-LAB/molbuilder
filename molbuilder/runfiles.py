@@ -1802,9 +1802,11 @@ WRITTEN: "tuple[Artifact, ...]" = (
                   "it; read again before every optical call",
              when="run", level="stage", kind="source", engine="siesta",
              calculation="vibration",
-             writer="the person, any time -- molbuilder only reads it",
+             writer="the person, any time -- by hand, or on the Results "
+                    "tab's modes table (Write weights), which replaces it "
+                    "whole (siesta.vibration_phases.write_stage_weights)",
              door="siesta.vibration_phases.stage_weights",
-             only="a person writes it"),
+             only="a person writes it -- by hand or on the Results tab"),
     Artifact(name=CONTINUED_FROM_FILE,
              what="a point's start -- the point of its run it starts from "
                   "(a walked point's, a planned point's) -- or the point "

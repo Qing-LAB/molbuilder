@@ -157,12 +157,14 @@ class PointsOf:
     #: here by launch's dry pick (rule 10), the status door and ``status
     #: <stage>``; ``None`` for a kind that does not pick.
     queue: Optional[Callable] = None
-    #: ``(calc, stage) -> [row]``: WHAT A STAGE NOT LAUNCHED YET WILL RUN,
+    #: ``(calc, stage) -> [row]``: WHAT A STAGE NOT LAUNCHED YET, OR
+    #: LAUNCHED TAKING ITS PLANNERS OVER AND NOT PLANNED YET, WILL RUN,
     #: where its kind knows its planned points before its run plans them --
     #: a *Refine Raman* stage's optical calls, from the force constants it
     #: takes over -- each row as :attr:`queue` reads it, with its turn and
     #: what the kind says beside it; ``[]`` where it cannot know them yet.
-    #: Asked by the status door for a stage not launched.
+    #: Asked through the one door to a stage's points,
+    #: `continuation.stage_rows` (`execution/runs-of-points.md` § 2.2).
     to_come: Callable = lambda calc, stage: []
 
 

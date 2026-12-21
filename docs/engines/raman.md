@@ -81,6 +81,7 @@ theory (§ 4, R10).
 | — | the Raman shown at any laser and smoothing after the run, on the page and in a script, with its Export (`engines/vibration.md` § 5.11, part 10) |
 | 2.111.4 | the Raman area audited for leftovers (§ 5): a refinement finished by hand states its own stage; the page names each stage's smoothing where the stages differ |
 | 2.115.0 | **refining selected modes, live**: every mode's calls planned, the stage's weights choosing which run and when, read before every call; the calls of modes off *left out*; `jobset status` and a script say what is to come (`engines/vibration.md` § 5.12, part 0) |
+| 2.115.1 | the same on the Results tab: each stage's weights in the modes table, typed and written, each mode's state and place under its weight; the first stage's result followed while a refinement runs (`web/spectra.md` § 3.4) |
 
 ---
 
@@ -131,11 +132,11 @@ refinement refines the same quantity (`engines/vibration.md` § 5.12, item 3).
 
 ### 3c. Finished?
 
-**The implementation is finished and tested**: 8 tests in `tests/test_refine_raman.py`,
-and 6 end-to-end in `tests/test_refine_raman_e2e.py`, on a real CO₂ with a refinement
+**The implementation is finished and tested**: 11 tests in `tests/test_refine_raman.py`,
+and 8 end-to-end in `tests/test_refine_raman_e2e.py`, on a real CO₂ with a refinement
 stage — the force constants taken over, the table read across the stages, the page
-served the table, the refinement finished by hand, each stage's smoothing named, and what
-a refinement not launched will run. **What is
+served the table, the refinement finished by hand, each stage's smoothing named, what
+a refinement not launched will run, and each stage's weights set on the Results tab. **What is
 not done is its validation**: whether a coarse stage ranks the modes as a fine one would
 (§ 4, R8) has not been shown on any run — the junction's cutoff check, a run (§ 7).
 
@@ -244,7 +245,7 @@ These change what molbuilder computes or how; each is an item of
   request, on both engines (R14).
 - **I2-145, PySCF's pushed geometries started from the resting one's electrons** — faster;
   no answer changes.
-- **Refining selected modes, live: the pages (2.115.1) and the table as a file (2.115.2)**
+- **Refining selected modes, live: the table as a file (2.115.2)**
   — designed in `engines/vibration.md` § 5.12, part 0; a shipped example with a refinement
   stage still none (§ 3d).
 - **Raman's claims to investigate** — § 4, R1–R17.

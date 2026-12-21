@@ -11,7 +11,8 @@ And the viewer's own pieces a node test runs, lifted from the shipped module
 (:data:`CORE`; `process/testing.md` § 4): its state as it declares it, every
 bucket in it (:func:`state_declared`), and as its page starts, on the
 inspector's partial as the app serves it (:data:`PARTIAL`,
-:func:`state_started`), one of its functions or constants by name
+:func:`state_started`, the handlers its knobs' table names stood in for by
+:data:`KNOB_HANDLERS`), one of its functions or constants by name
 (:func:`function_of`, :func:`constant`), and its readers of a result whole
 (:func:`readers`) -- so a bucket, a constant or a reader added to the
 shipped module reaches every harness the day it appears.
@@ -33,6 +34,19 @@ def state_declared() -> str:
     return lifted(CORE, "    const state = {", "\n    };") + "\n    };"
 
 
+#: The page's handlers the knobs' table names, stood in for in a harness
+#: started by :func:`state_started` -- what they do is not what it asks.
+KNOB_HANDLERS = """
+function onFilterInput() {}
+function onBroadeningChange() {}
+function onAnimAmplitudeChange() {}
+function onAnimSpeedChange() {}
+function onTemperatureChange() {}
+function onBarInput() {}
+function onAmplitudeModeChange() {}
+"""
+
+
 #: The inspector's partial, the markup the viewer's controls are on, as the
 #: app serves it -- the page a node harness runs on (`run_node(dom=...)`).
 PARTIAL = "/partials/spectra-inspector"
@@ -49,7 +63,8 @@ def state_started() -> str:
     buckets, and the defaults snapshotted as the module snapshots them
     (``PREFS_DEFAULTS``).  The width, size and speed are read in by their
     controls' handlers, which a harness stands in for: they stay as
-    declared.  The harness defines the handlers the knobs' table names."""
+    declared.  The harness puts the handlers the knobs' table names before
+    it (:data:`KNOB_HANDLERS`)."""
     return (
         "const root = globalThis;\n"
         "const rootEl = document;\n"

@@ -3090,6 +3090,42 @@ def test_a_call_the_stop_killed_says_it_was_stopped_in_its_session_log(
     assert call.file(ROLE_CONCLUDED) is None, call.file(ROLE_CONCLUDED)
 
 
+def test_an_older_runs_result_shows_its_stages_newest_run(
+        stopped, web_client, monkeypatch):
+    """A result of a stage's older run must show that stage's weight column
+    for its newest run, or the person reads modes done that the newest run
+    has not run (`web/spectra.md` § 3.4: "Each column speaks of its stage's
+    newest run, on any of the stage's results").  Run-0's result loaded
+    while run-1 -- launched cold, stopped after its equilibrium, one call
+    killed (:func:`stopped`) -- is the newest: one column, `freq`, of
+    run-1; no mode done, as run-1 computed none; each mode's state its
+    calls' words as `jobset status` says them (the killed call's its own),
+    the stretches placed as a launch again runs them -- *next*, then *2* --
+    and the bends, at *Raman for*'s weight 0, *off*."""
+    from molbuilder.runfiles import ROLE_SPECTRA
+    from molbuilder.runpoints import state_word
+    from molbuilder.runs import on_label_at
+    from molbuilder.siesta.vibration_phases import OPTICAL
+    from support.pages import spectra_served
+    served = spectra_served(web_client, monkeypatch,
+                            on_label_at(stopped.attempt("freq", 0),
+                                        ROLE_SPECTRA))
+    stages = served["raman_weights"]["stages"]
+    assert [(s["stage"], s["run"]) for s in stages] == [
+        ("freq", stopped.attempt("freq", 1).name)], served["raman_weights"]
+    words = {}
+    for p in stopped.stopped.points:
+        if p["phase"] == OPTICAL and p["call"] != _OPTICAL_CALLS[0]:
+            mode = _EVERY_MODE[(int(p["call"][1:]) - 1) // 2]
+            words.setdefault(mode, set()).add(state_word(p))
+    states = {m["index_1based"]: m["state"] for m in stages[0]["modes"]}
+    assert "done" not in states.values(), stages[0]["modes"]
+    for mode, said in words.items():
+        assert states[mode] in said, (mode, said, stages[0]["modes"])
+    assert {m["index_1based"]: m["place"] for m in stages[0]["modes"]} == {
+        1: "off", 2: "off", 3: "next", 4: "2"}, stages[0]["modes"]
+
+
 @makes_a_real_run("module", "molbuilder-siesta")
 def failed_parts(stopped, tmp_path_factory):
     """THE STOPPED RUN LAUNCHED AGAIN UNDER A WALL ALREADY PASSED

@@ -38,7 +38,9 @@
  *              redraw.
  *     redraw(draw) runs the page's ``draw``, which replaces the items, and
  *              keeps the keys where they were: had they an item, they are
- *              on the item now carrying its id, else on the stop -- a list
+ *              on the item now carrying its id -- on a control inside it
+ *              carrying the id theirs had, its text's cursor where it
+ *              was, where they were on one -- else on the stop -- a list
  *              drawn again under them (a run followed, a folder opened)
  *              leaves them on the page's body only when it holds no item.
  */
@@ -93,14 +95,26 @@
             var item = had && listEl.contains(had) && had.closest
                 ? had.closest(itemSel) : null;
             var key = item ? item.id : "";
+            // A CONTROL INSIDE THE ITEM the keys were on -- a weight being
+            // typed in a modes row -- found again by its id, its text's
+            // cursor where it was.
+            var inner = item && had !== item && had.id ? had.id : "";
+            var cursor = inner && typeof had.selectionStart === "number"
+                ? [had.selectionStart, had.selectionEnd] : null;
             draw();
             settle();
             if (!item) return;
             var again = key ? doc.getElementById(key) : null;
             var to = again && listEl.contains(again) && shown(again)
                 ? again : stopItem();
-            if (to) {
-                stopOn(to);
+            if (!to) return;
+            stopOn(to);
+            var control = inner && to === again
+                ? doc.getElementById(inner) : null;
+            if (control && to.contains(control)) {
+                control.focus({ preventScroll: true });
+                if (cursor) control.setSelectionRange(cursor[0], cursor[1]);
+            } else {
                 to.focus({ preventScroll: true });
             }
         }

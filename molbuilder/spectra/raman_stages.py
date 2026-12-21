@@ -13,8 +13,12 @@ ROLE    :func:`raman_stages` -- a composition of the doors that answer each
         (`runpoints.taken_from`), and the merged column judged by the one
         judgement (`raman.judged_raman`); :func:`raman_stages_of` -- the
         table for a result on disk, where its run is one the table merges;
-        :func:`refining` -- a calculation's *Refine Raman* stages
-USED-BY the Spectra page's load door (`web/blueprints/spectra.py`),
+        :func:`refining` -- a calculation's *Refine Raman* stages;
+        :func:`merges_of` -- the one merge rule; :func:`weights_of` -- each
+        stage's weights, states and places for the page's weight columns
+        (part 0.2)
+USED-BY the Spectra page's load door and its weights route
+        (`web/blueprints/spectra.py`),
         `postprocess.raman_stages`, the export's sentence (`spectra.export`,
         :func:`refining`)
 
@@ -204,6 +208,81 @@ def refining(calc) -> Tuple[str, ...]:
     return tuple(s.name for s in calc.task.stages[1:] if s.name not in own)
 
 
+@dataclass(frozen=True)
+class StageMerge:
+    """WHETHER A STAGE MERGES WITH THE FIRST -- one force-constant call --
+    by the run it is judged by (:func:`merges_of`): that run below the
+    calculation (``None`` for a stage not launched), the run its force
+    constants were taken over from (``None`` where its run computed its own,
+    or none ran), whether it merges, and why not."""
+    run: Optional[str]
+    force_constants_from: Optional[str]
+    merged: bool
+    apart: str = ""
+
+
+def merges_of(calc, runs: Optional[Mapping[str, Optional[Path]]] = None
+              ) -> Dict[str, StageMerge]:
+    """THE ONE MERGE RULE (`engines/vibration.md` § 5.12, item 5, part
+    0.2): each stage of ``calc``, in ladder order, judged by the run
+    ``runs`` gives it -- the merged table hands each stage's newest result's
+    run (:func:`raman_stages`) -- else by its newest launched run: merged
+    where its force constants are the first stage's judged run's, wherever
+    each took them from (`runpoints.taken_from`, one hop); a stage not
+    launched merged where it is a *Refine Raman* stage, whose launch takes
+    the first stage's over (:func:`refining`), else apart.  The page's
+    weight columns (:func:`weights_of`) and the table ask it alike."""
+    from ..jobset.ledger import rel_to
+    from ..jobset.materialize import newest_launched
+    from ..paths import run_folder_of
+    from ..runpoints import taken_from
+    from ..siesta.vibration_phases import FC, Call
+    base = Path(calc.base).resolve()
+    names = [st.name for st in calc.task.stages]
+    first = names[0]
+    refines = set(refining(calc))
+
+    def judged(name: str) -> Optional[Path]:
+        if runs is not None:
+            return runs.get(name)
+        return newest_launched(calc.home(name).dir)
+
+    def fc_origin(attempt: Path) -> Optional[str]:
+        # WHERE ITS FORCE CONSTANTS WERE COMPUTED, where its run took them
+        # over: the run its `fc` call was taken over from, one hop, the run
+        # that computed them (`runpoints.taken_from`, `runs-of-points.md`
+        # § 2.3) -- ``None`` where its run computed its own.
+        origin = taken_from(attempt, Call(FC, FC).rel)
+        return run_folder_of(origin).as_posix() if origin else None
+
+    attempts = {name: judged(name) for name in names}
+    run_of = {name: (rel_to(base, a) if a is not None else None)
+              for name, a in attempts.items()}
+    origin_of = {name: (fc_origin(a) if a is not None else None)
+                 for name, a in attempts.items()}
+    first_fc_run = origin_of[first] or run_of[first]
+    out: Dict[str, StageMerge] = {}
+    for name in names:
+        run, origin = run_of[name], origin_of[name]
+        # MERGED WHERE THE FORCE CONSTANTS ARE ONE CALL: the first stage's
+        # judged run's, wherever each stage's run took them from (§ 5.12).
+        if name == first or (run is not None
+                             and (origin or run) == first_fc_run) \
+                or (run is None and name in refines):
+            out[name] = StageMerge(run, origin, True)
+        elif run is None or origin is None:
+            out[name] = StageMerge(run, origin, False, (
+                f"its run computed its own force constants, so its modes "
+                f"are not `{first}`'s -- listed by its own run"))
+        else:
+            shown = (f"`{first}`'s shown here in {first_fc_run}"
+                     if first_fc_run else f"`{first}` shows no result yet")
+            out[name] = StageMerge(run, origin, False, (
+                f"its force constants were computed in {origin}, {shown} -- "
+                f"listed by its own run"))
+    return out
+
+
 def raman_stages(calc, *, laser_nm: float,
                  broaden_ev: Optional[float] = None,
                  activity_share: Optional[float] = None) -> RamanStages:
@@ -222,50 +301,27 @@ def raman_stages(calc, *, laser_nm: float,
     table's; then each stage's three cuts and the molecule's gap they were
     read against (`raman.cut_estimate`), a merged stage's moves given for
     the modes the merged column marks active (§ 5.12, item 5)."""
-    from ..jobset.ledger import rel_to
-    from ..paths import run_folder_of
-    from ..runpoints import LEFT_OUT, taken_from
-    from ..siesta.vibration_phases import FC, Call
+    from ..runpoints import LEFT_OUT
     from .displacement_sweep import stage_results
     from .optical_data import read_optical_data
     from .raman import (RamanError, cut_estimate, judged_raman,
                         optical_data_of, raman_view_of, run_cutoff_ev)
-    base = Path(calc.base).resolve()
     names = [s.name for s in calc.task.stages]
     first = names[0]
     loaded, pending, failed = stage_results(calc, names)
 
-    def fc_origin(attempt: Path) -> Optional[str]:
-        # WHERE ITS FORCE CONSTANTS WERE COMPUTED, where its run took them
-        # over: the run its `fc` call was taken over from, one hop, the run
-        # that computed them (`runpoints.taken_from`, `runs-of-points.md`
-        # § 2.3) -- ``None`` where its run computed its own.
-        origin = taken_from(attempt, Call(FC, FC).rel)
-        return run_folder_of(origin).as_posix() if origin else None
-
-    runs = {name: rel_to(base, attempt) for name, attempt, _p, _r in loaded}
-    origins = {name: fc_origin(attempt) for name, attempt, _p, _r in loaded}
+    # EACH STAGE JUDGED BY ITS NEWEST RESULT'S RUN, by the one merge rule
+    # (:func:`merges_of`): a stage with no result is no row here.
+    shown = {name: attempt for name, attempt, _p, _r in loaded}
+    merges = merges_of(calc, runs={name: shown.get(name) for name in names})
+    runs = {name: merges[name].run for name in shown}
     first_result = next((r for n, _a, _p, r in loaded if n == first), None)
-    first_fc_run = origins.get(first) or runs.get(first)
     # EACH STAGE'S RAMAN: where its modes are, its view, its cutoff, and
     # the result and optical data its cuts are read from below.
     read: List[tuple] = []
     for name, attempt, spectrum, result in loaded:
-        origin = origins[name]
-        # MERGED WHERE THE FORCE CONSTANTS ARE ONE CALL: the first stage's
-        # shown run's, wherever each stage's run took them from (§ 5.12).
-        if name == first or (origin or runs[name]) == first_fc_run:
-            merged, apart = True, ""
-        elif origin is None:
-            merged, apart = False, (
-                f"its run computed its own force constants, so its modes "
-                f"are not `{first}`'s -- listed by its own run")
-        else:
-            shown = (f"`{first}`'s shown here in {first_fc_run}"
-                     if first_fc_run else f"`{first}` shows no result yet")
-            merged, apart = False, (
-                f"its force constants were computed in {origin}, {shown} -- "
-                f"listed by its own run")
+        origin = merges[name].force_constants_from
+        merged, apart = merges[name].merged, merges[name].apart
         try:
             data = optical_data_of(spectrum, result)
             raw = data.read_bytes()
@@ -370,5 +426,83 @@ def raman_stages_of(result_path, *, laser_nm: float,
             else None)
 
 
-__all__ = ["ModeAcrossStages", "RamanStages", "StageRaman", "raman_stages",
-           "raman_stages_of", "refining"]
+def weights_of(calc, path, *, reading=None) -> Optional[Dict[str, Any]]:
+    """EACH STAGE'S WEIGHTS, FOR THE RESULT AT ``path`` -- or any folder of
+    its run, as the other weight doors take it -- in ``calc``, the
+    calculation it lies in, opened once by the caller (A16): the Spectra
+    page's weight columns (`web/spectra.md` § 3.4; `engines/vibration.md`
+    § 5.12, part 0.2, *the weights served*): ``{stages: [...]}``, one for
+    each stage that plans optical calls and whose modes are the result's --
+    its own stage, and, where the shown run is one the merged table reads
+    (its stage's newest attempt, `materialize.latest_attempt`, the run the
+    table reads a stage's result from, of a stage merged by
+    :func:`merges_of`), every stage merged, in ladder order -- each
+    ``{stage, file, run, live, modes, said}``: its `raman-order` below the
+    calculation, its newest launched run's name (``None`` for none) and
+    whether that run is live, and each mode's weight, where from, *Raman
+    for* weight, state and place (`siesta.vibration_phases.mode_queue`)
+    over the stage's points (`continuation.stage_rows`) -- what it will run
+    where its run has not planned them; a stage with none -- a refinement
+    not prepared yet among them -- ``modes: []`` and ``said`` why.
+    ``reading`` the shown run's (`runstatus.run_reading`), handed on to its
+    stage so that run is read once.  ``None`` for a result in no stage of
+    ``calc``, or whose stage plans no optical call."""
+    from ..calcdirs import where
+    from ..jobset.continuation import stage_rows
+    from ..jobset.ledger import rel_to
+    from ..jobset.materialize import latest_attempt
+    from ..parse.dirs.job import LIVE_STATES
+    from ..runfiles import RAMAN_ORDER_FILE
+    from ..siesta.vibration_phases import OPTICAL, mode_queue
+    folder = Path(path).resolve()
+    at = where(folder if folder.is_dir() else folder.parent)
+    home = next((h for h in calc.homes()
+                 if at.stage is not None and h.dir.name == at.stage), None)
+    if home is None:
+        return None
+    own = home.name
+    merges = merges_of(calc)
+    newest = latest_attempt(home.dir)
+    read_by_the_table = (
+        own in merges and merges[own].merged and at.run_folder is not None
+        and newest is not None
+        and Path(newest).resolve() == Path(at.run_folder).resolve())
+    candidates = ([st.name for st in calc.task.stages
+                   if merges[st.name].merged]
+                  if read_by_the_table else [own])
+    base = Path(calc.base).resolve()
+    stages = []
+    for name in candidates:
+        mine = reading is not None and reading.stage == name
+        got = stage_rows(calc, name, run=reading.run if mine else None,
+                         reading=reading.reading if mine else None)
+        job = calc.job(name)
+        column = {
+            "stage": name,
+            "file": rel_to(base, calc.home(name).dir / RAMAN_ORDER_FILE),
+            "run": got.run.name if got.run is not None else None,
+            "live": bool(got.reading is not None
+                         and got.reading.state in LIVE_STATES)}
+        # A REFINEMENT MERGED AND NOT PREPARED YET: its head says so.
+        if job is None and name != own:
+            stages.append({**column, "modes": [], "said": (
+                f"{name} is not prepared yet -- prepare it to see what it "
+                f"will run")})
+            continue
+        # A STAGE THAT PLANS OPTICAL CALLS: its points list them, or its
+        # job's phases name them -- the result's own stage first.
+        if not (any(r.get("phase") == OPTICAL for r in got.points)
+                or (job is not None and OPTICAL in (job.phases or ()))):
+            if name == own:
+                return None
+            continue
+        modes = mode_queue(got.points)
+        stages.append({**column, "modes": modes, "said": None if modes else (
+            f"{name} lists no optical call yet -- its modes come with its "
+            f"force constants")})
+    return {"stages": stages}
+
+
+__all__ = ["ModeAcrossStages", "RamanStages", "StageMerge", "StageRaman",
+           "merges_of", "raman_stages", "raman_stages_of", "refining",
+           "weights_of"]

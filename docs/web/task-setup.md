@@ -689,7 +689,12 @@ says what a stage builds on — `restart` whether it continues, *Refine Raman*
 whether a SIESTA vibration's later stage takes the first stage's force
 constants over ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12)
 — which is the description's, and each is a stage table's column
-([`stages.md § 6.2`](?doc=engines/stages.md); [`job-request.md`](?doc=execution/job-request.md) § 2).
+([`stages.md § 6.2`](?doc=engines/stages.md); [`job-request.md`](?doc=execution/job-request.md) § 2). Which modes a
+*Refine Raman* stage computes, and in what order, is not a column here: its
+weights are set on the Results tab's modes table once the first stage has a
+result, before the stage is launched or while it runs
+([`spectra.md`](?doc=web/spectra.md) § 3.4), or in its `raman-order` file by
+hand.
 
 **The vocabularies are the engine's.** The columns, the sweepable set, the
 tier presets and the fields a report can carry are fetched for the

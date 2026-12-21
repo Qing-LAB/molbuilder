@@ -384,7 +384,8 @@ editing is the Molbuilder tab's.
 **A file is placed only where a file may be.** The projects root holds
 projects, so no file is written, uploaded, moved or copied into it
 (`files._below_root`). Every name a door would write — the upload, the write,
-the structure save and the frame-set write, an auto-renamed name included —
+the structure save, the frame-set write and the weights write, an auto-renamed
+name included —
 passes one check, `files._writable`: its folder below the root and there (a
 missing one is 404, the one must-exist answer, `files._existing`), its name an
 upload's when the door creates the file — letters, digits, `.`, `_` and `-`,

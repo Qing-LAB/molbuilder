@@ -427,3 +427,97 @@ def test_the_runs_end_at_the_loops_end_runs_once(tmp_path, monkeypatch):
                       "--bundle", "mb_vibration.pyz", "--finish",
                       "finish-run"])
     assert (rc, path.read_bytes() == before) == (0, True), read_index(path)
+
+
+def _done_files(run: Path, index, *rels) -> None:
+    """Each call at ``rels`` stamped ended with exit 0 and its own files
+    left in its folder, as its run leaves a call done."""
+    for e in index["points"]:
+        if e["rel"] in rels:
+            e.update(started="t", ended="t", exit=0)
+            for _held, name in e["must_hold"]:
+                (run / e["rel"]).mkdir(parents=True, exist_ok=True)
+                (run / e["rel"] / name).write_text("x\n")
+
+
+@pytest.mark.parametrize("case", ["planned, nothing run",
+                                  "ended on an empty pick, a call failed"])
+def test_a_modes_state_and_place_come_from_its_two_calls(tmp_path, case):
+    """A mode's state and place must come from its two calls by § 5.12
+    part 0.2's rule -- a side failed reads *failed*, never *done*, and
+    modes are ranked *next*, 2, … by their first call to come, the
+    equilibrium's turn not counted -- or the person sets weights on a wrong
+    reading (`engines/vibration.md` § 5.12, part 0.2, *a mode's state and
+    place*; `web/spectra.md` § 3.4).  The rows as the run's own writers make
+    them (`_index`), through `rows_of` and the declaration's `queue` as
+    `continuation.points_state` composes them; once the walk has ended --
+    its empty pick and its end stamped by the run's own writers
+    (`runpoints.pick_empty`, `runpoints.close`) -- as a launch again would
+    walk them, the rows `continuation._with_turns` hands the queue (no
+    calculation here to ask it of) (`runs-of-points.md` § 1.2, rule 4)."""
+    from molbuilder.runpoints import close, pick_empty, with_queue
+    from molbuilder.siesta.vibration_phases import mode_queue
+    stage = tmp_path / "01_freq"
+    run = stage / "run-1"
+    run.mkdir(parents=True)
+    index = _index()
+    if case == "planned, nothing run":
+        (stage / "raman-order").write_text("3 2\n", encoding="utf-8")
+        rows = rows_of(index, run)
+        asked = rows
+        expect = {1: ("queued", "off"), 2: ("queued", "2"),
+                  3: ("queued", "next")}
+    else:
+        _done_files(run, index, "optical/f000", "optical/f005",
+                    "optical/f006", "optical/f003")
+        for e in index["points"]:
+            if e["rel"] == "optical/f004":
+                e.update(started="t", ended="t", exit=1)
+        pick_empty(index, "its mode is off")
+        close(index, rows_of(index, run))
+        rows = rows_of(index, run)
+        asked = [dict(r, ended=bool(r["done"]), picked=None) for r in rows]
+        expect = {1: ("left out", "off"), 2: ("failed", "next"),
+                  3: ("done", None)}
+    queue = POINTS.queue(asked, index["facts"], stage)
+    got = {m["index_1based"]: (m["state"], m["place"])
+           for m in mode_queue(with_queue(rows, queue))}
+    assert got == expect, got
+
+
+def test_write_weights_writes_the_file_the_run_reads_and_answers_it_read_back(
+        tmp_path, monkeypatch, web_client):
+    """*Write weights*' route must write the stage's `raman-order` whole --
+    creating it on the stage's first write, a mode sent blank losing its
+    line, 2.5 kept 2.5 -- and answer the column as read back, or the run
+    picks by weights the page never showed (`web/spectra.md` § 3.4, § 6;
+    `web/web-api.md`, the weights row).  The road's H2 run, launched and
+    its one mode's calls planned, no `raman-order` yet: the column sent as
+    the page sends it -- first with no file there, then over one written by
+    hand (a comment, mode 1 at 5); the file read through the layer a script
+    imports (`postprocess.read_raman_order`); the answer the file written
+    and the column the load serves (`raman_stages.weights_of`)."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.postprocess import read_raman_order
+    from molbuilder.spectra.raman_stages import weights_of
+    bundle, home, run0, names, path = _launched_h2(tmp_path, monkeypatch)
+    order = home.dir / "raman-order"
+    assert not order.exists()
+    # THE RUN'S FOLDER, the path the page's result lies in -- no engine ran
+    # here, so no result file stands in it.
+    result = run0
+    for by_hand, sent, read in ((None, {"1": 2.5}, ({1: 2.5}, [])),
+                                ("# mine\n1 5\n", {"1": None}, ({}, []))):
+        if by_hand is not None:
+            order.write_text(by_hand, encoding="utf-8")
+        r = web_client.post("/api/spectra/weights", json={
+            "path": str(result), "stage": "freq", "weights": sent})
+        assert r.status_code == 200, r.get_json()
+        answer = r.get_json()
+        assert (answer["ok"], answer["stage"], answer["written"]) == (
+            True, "freq", str(order.resolve())), answer
+        assert read_raman_order(home.dir) == read, sent
+        column = next(c for c in weights_of(open_calculation(bundle),
+                                            result)["stages"]
+                      if c["stage"] == "freq")
+        assert answer["column"] == column, (answer["column"], column)
