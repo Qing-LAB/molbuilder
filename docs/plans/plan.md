@@ -53,7 +53,9 @@ optical calls planned, the stage's weights choosing which run and when, the call
 weights set on the Results tab, written to its `raman-order`; 2.115.2 the table as a file — the Raman across
 the stages written to `<label>.raman-stages.json` by `summarize task --laser-nm`, *Write the table* and
 `postprocess.write_raman_stages`, one writer, writing it again the refresh; 2.115.3 the Results header naming the
-open file as the menu heads it. The Sol validation runs are prepared in
+open file as the menu heads it; K2695-11's step count against the frame count read — SIESTA's step
+number beside frames counted from 1 and its final geometry, said in `web/trajectory.md` § 4 — the last item
+before the proof. The Sol validation runs are prepared in
 `molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
 
@@ -66,21 +68,11 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
-1. **Before the finish line's proof** — the items of the next section, in its order.
-2. **The finish line's proof** — the full batch, and the three roads walked
+1. **The finish line's proof** — the full batch, and the three roads walked
    again in the browser on real runs.
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
-
----
-
-## Before the finish line's proof — wrong or misleading today on molbuilder's own road (1)
-
-Each read again in the code on 2026-12-17; the source row in brackets. In this order
-*(the person, 2026-12-18)*.
-
-- **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: the step count against the frame count, still to be read. *Owner:* web/trajectory.md
 
 ---
 
