@@ -216,6 +216,15 @@ step*, *Geom-opt step*) and what the panel says before the run's first energy
 — each engine's `viewer_words` in the engine table, served with the file
 (`/api/watch/load`'s `viewer_words`); a run no engine declares, the panel's
 neutral *SCF progress*. The page branches on no engine's name.
+**The step is SIESTA's number; the frames are not the steps** *(the person,
+2026-12-21: no change, said here)*. A SIESTA run's SCF line and its energy
+and force charts number a step as SIESTA does, from 0 — its `.out`'s
+*Begin CG opt. move = N* — while the frame bar counts frames from 1
+([`molview.md`](?doc=web/molview.md) § 11.5). A relaxation's frames are each step's
+geometry and, after the last, the geometry the run ends on (*Relaxed* or
+*Final (unrelaxed) atomic coordinates*), which carries no energy, forces or
+SCF of its own: the road's H2 relaxation, steps 0–6, shows *CG/MD step 6*
+beside 8 frames, its eighth the seventh's geometry.
 **Its rate is not its own.** Seconds per iteration have one source, the
 SCF-timing instrument, one phase at a time
 ([`model/parse.md`](?doc=model/parse.md) § 5c): the server reads the run's
