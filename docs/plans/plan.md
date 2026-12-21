@@ -25,9 +25,9 @@ How molbuilder got here, release by release, is
 
 ---
 
-## ▶ Where we are *(2026-12-20)*
+## ▶ Where we are *(2026-12-21)*
 
-**2.115.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.115.2** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -50,7 +50,9 @@ messages off or on while it runs (`notify-off`, `molbuilder jobs notify`); 2.114
 selected; 2.114.2 the CLI's help true to every verb; 2.115.0 refining selected modes, live — every mode's
 optical calls planned, the stage's weights choosing which run and when, the calls of modes off *left out*, and
 `jobset status <stage>` and `postprocess.raman_queue` saying what is to come; 2.115.1 its pages — each stage's
-weights set on the Results tab, written to its `raman-order`. The Sol validation runs are prepared in
+weights set on the Results tab, written to its `raman-order`; 2.115.2 the table as a file — the Raman across
+the stages written to `<label>.raman-stages.json` by `summarize task --laser-nm`, *Write the table* and
+`postprocess.write_raman_stages`, one writer, writing it again the refresh. The Sol validation runs are prepared in
 `molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
 
@@ -72,24 +74,11 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 
 ---
 
-## Before the finish line's proof — wrong or misleading today on molbuilder's own road (2)
+## Before the finish line's proof — wrong or misleading today on molbuilder's own road (1)
 
 Each read again in the code on 2026-12-17; the source row in brackets. In this order
 *(the person, 2026-12-18)*.
 
-- **2.115.2 — refining selected modes, live: the table as a file** *(the person, 2026-12-19: "design at framework and
-  api leve goes first and document contract must be clear and confirmed/reviewed before full implementation. this is
-  the single source of truth")* — the design is `engines/vibration.md` § 5.12, part 0, and `execution/runs-of-points.md`
-  § 1.2, *The kind's pick* and *What a planned point's folder holds*; each build below follows it and restates none of
-  it. The person's yes on it, on three reviews' fixes and the fix readers', and on a call's folder holding only what is
-  its own (2026-12-19: "consolidate, and check again … update contract, and the implement when all contracts are in
-  order"); 2.115.0 built the run, the command line and a script, 2.115.1 the pages. What is still to come (part 0.2
-  lists the texts it changes):
-  - **2.115.2 — the table as a file** (part 0.1, item 7). Today the vibration's summary is the displacement sweep's
-    alone (`spectra/vibration_sum.SUM`, one `TaskSum` per pair), refusing a first stage with refinements in the
-    sweep's words (`displacement_sweep.why_no_sweep`), with no `--laser-nm` (`_cli.summarize_cmd`), and an option
-    refused per pair, not per calculation (`_cli.py`); its `runfiles` row (kind *record*) and reader
-    (`parse/sidecars/`). *Owner:* engines/raman.md § 3d; engines/vibration.md § 5.12; execution/project-layout.md § 5
 - **K2695-11** (V5) — at the proof's browser walk, which comes next. The phase words were fixed in 2.110.1. Left: one viewer is named "Trajectory + SCF history" while the picker groups it as "SIESTA optimization"; the step count against the frame count, and the "-0.0000", still to be read. *Owner:* web/results.md; web/trajectory.md
 
 ---
