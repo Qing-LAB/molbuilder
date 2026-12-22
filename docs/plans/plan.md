@@ -73,7 +73,10 @@ closes*).
 
 1. **The finish line's proof** — the full batch, and the three roads walked
    again in the browser on real runs; the walk after Wednesday, 2026-12-23
-   *(the person, 2026-12-21)*.
+   *(the person, 2026-12-21)*, in a headless Chromium (the env's
+   Playwright) on the dev server the person runs, by short step scripts
+   with a screenshot kept at each step *(the person, 2026-12-22: "yes, use
+   headless chromium for the walk")*.
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
