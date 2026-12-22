@@ -27,7 +27,7 @@ How molbuilder got here, release by release, is
 
 ## ▶ Where we are *(2026-12-21)*
 
-**2.115.3** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.115.4** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -55,7 +55,10 @@ the stages written to `<label>.raman-stages.json` by `summarize task --laser-nm`
 `postprocess.write_raman_stages`, one writer, writing it again the refresh; 2.115.3 the Results header naming the
 open file as the menu heads it; K2695-11's step count against the frame count read — SIESTA's step
 number beside frames counted from 1 and its final geometry, said in `web/trajectory.md` § 4 — the last item
-before the proof. The Sol validation runs are prepared in
+before the proof; 2.115.4 the chapter from a relaxed structure to its spectrum
+(`science/relaxation-to-spectrum.md`: held atoms, the leftover force a cheaper model shows and what it does, the
+k-point settings, the two routes and their costs) with the warning that cites it, SIESTA's own k-point count in a
+lead's file size, the optical grid's help, and the Documents tab drawing a formula with a line beginning `+ `. The Sol validation runs are prepared in
 `molbuilder-proof` (the person launches them). What remains before the finish line is below, in
 order; everything after it, in its own section.
 
@@ -69,7 +72,8 @@ assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
 1. **The finish line's proof** — the full batch, and the three roads walked
-   again in the browser on real runs.
+   again in the browser on real runs; the walk after Wednesday, 2026-12-23
+   *(the person, 2026-12-21)*.
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
