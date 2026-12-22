@@ -1,16 +1,21 @@
-"""THE FIGURES OF THE THREE VIBRATION SCIENCE CHAPTERS --
-`docs/science/vibrational-averaging.md`, `docs/science/normal-modes.md` and
-`docs/science/vibrational-optical-response.md`.
+"""THE FIGURES OF THE FOUR VIBRATION SCIENCE CHAPTERS --
+`docs/science/vibrational-averaging.md`, `docs/science/normal-modes.md`,
+`docs/science/vibrational-optical-response.md` and
+`docs/science/relaxation-to-spectrum.md`.
 
 Each figure is drawn one of three ways, and its function says which:
 
 - from the science's closed forms, with numpy and scipy (the Hermite
   functions, Mehler's sum, the one-quantum distribution function, the lists
-  the events make, the Gauss-Hermite nodes) -- molbuilder's own numbers are
-  not used, but for the one figure that sets molbuilder's draws (a state's
-  distribution's ``draw``: `distribution.of_state`, `oscillator.Oscillator`,
+  the events make, the Gauss-Hermite nodes, two Morse curves drawn as a
+  schematic, a thermal spread's sensitivity to its frequency) --
+  molbuilder's own numbers are not used, but for the one figure that sets
+  molbuilder's draws (a state's distribution's ``draw``:
+  `distribution.of_state`, `oscillator.Oscillator`,
   `oscillator_state.level` and ``thermal``, `sampling.normal_stream`)
-  beside the density they must follow;
+  beside the density they must follow, and the spread's sensitivity, its
+  closed form checked against molbuilder's oscillator
+  (`oscillator.thermal_spread_amu12_ang`) before it is drawn;
 - from the two runs molbuilder carries (`molbuilder/data/examples/
   vibration-frames-run/`: the PySCF methanol and the SIESTA CO2), copied
   into a temporary folder and read through `molbuilder.postprocess` as a
@@ -56,8 +61,9 @@ from scipy import special, stats  # noqa: E402
 
 _ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 OUT = Path(_ARGS[0]) if _ARGS else Path("docs/img")
-VA, NM, VOR = ("vibrational-averaging", "normal-modes",
-               "vibrational-optical-response")      # each chapter's folder
+VA, NM, VOR, RS = ("vibrational-averaging", "normal-modes",
+                   "vibrational-optical-response",
+                   "relaxation-to-spectrum")        # each chapter's folder
 
 plt.rcParams.update({
     "font.size": 10, "axes.titlesize": 10.5, "axes.labelsize": 10,
@@ -1043,6 +1049,128 @@ def fig_nm_frequency_against_reduced_mass():
     save(fig, "frequency-against-reduced-mass.svg", chapter=NM)
 
 
+def _morse(x, depth, width, rest):
+    """A Morse curve D (1 - e^{-a (x - x0)})^2 and its slope -- the
+    schematic's two energy surfaces."""
+    e = np.exp(-width * (x - rest))
+    energy = depth * (1.0 - e) ** 2
+    slope = 2.0 * depth * width * e * (1.0 - e)
+    return energy, slope
+
+
+def fig_rs_two_surfaces():
+    """The relaxation's settings and the vibration's as two energy
+    surfaces along one contact coordinate (relaxation-to-spectrum.md § 4):
+    the carried geometry is A's rest; under B it shows a force, B's slope
+    there, and B's own rest lies elsewhere.  Two Morse curves with
+    illustrative parameters -- a schematic, not the junction's numbers,
+    and the figure says so."""
+    a_par, b_par = (1.0, 1.6, 0.0), (0.92, 1.5, 0.16)
+    x = np.linspace(-0.55, 1.35, 400)
+    ea, _ = _morse(x, *a_par)
+    eb, _ = _morse(x, *b_par)
+    e_b_here, slope_b = (v.item() for v in _morse(np.array(0.0), *b_par))
+    fig, ax = plt.subplots(figsize=(6.6, 4.0))
+    ax.plot(x, ea, color=C[0], lw=2)
+    ax.plot(x, eb, color=C[1], lw=2)
+    t = np.linspace(-0.22, 0.22, 2)
+    ax.plot(t, e_b_here + slope_b * t, color=INK, lw=1.1, ls="--")
+    ax.axvline(0.0, color=INK, lw=0.8, ls=":")
+    ax.axvline(b_par[2], color=INK, lw=0.8, ls=":")
+    ax.plot([0.0], [0.0], "o", color=C[0], ms=8, mec="white", mew=2)
+    ax.plot([0.0], [e_b_here], "o", color=C[1], ms=8, mec="white", mew=2)
+    ax.plot([b_par[2]], [0.0], "o", color=C[1], ms=8, mec=C[1], mew=1.5,
+            mfc="white")
+    arrow = dict(arrowstyle="-", color=INK, lw=0.8)
+    ax.annotate("A's rest: the carried\ngeometry, frame 0",
+                xy=(0.0, 0.0), xytext=(-0.52, -0.19), fontsize=8.4,
+                color=INK, va="center", arrowprops=arrow)
+    ax.annotate("B's rest: where relaxing under B\nwould move the geometry",
+                xy=(b_par[2], 0.0), xytext=(0.34, -0.19), fontsize=8.4,
+                color=INK, va="center", arrowprops=arrow)
+    ax.annotate("under B the carried geometry shows a force:\n"
+                "B's slope there (dashed)",
+                xy=(0.0, e_b_here), xytext=(-0.12, 1.02), fontsize=8.4,
+                color=INK, va="center", arrowprops=arrow)
+    ax.text(1.35, 0.86, "A — the relaxation's settings", color=INK,
+            fontsize=8.8, ha="right", va="bottom")
+    ax.text(1.35, 0.30, "B — the vibration's settings", color=INK,
+            fontsize=8.8, ha="right", va="top")
+    ax.set_xlim(-0.55, 1.35)
+    ax.set_ylim(-0.32, 1.15)
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_xlabel("position along one contact coordinate (schematic)")
+    ax.set_ylabel("energy (schematic)")
+    ax.set_title("One geometry, two settings — Morse curves with "
+                 "illustrative parameters, not the junction's", loc="left")
+    save(fig, "two-surfaces.svg", chapter=RS)
+
+
+def _spread_sensitivity(wavenumber_cm1, temperature_k):
+    """-d ln(sigma) / d ln(omega) of a mode's thermal spread
+    sigma = Q_zp sqrt(coth(h c nu / 2 k T)), Q_zp = sqrt(hbar / 2 omega):
+    (1 + 2x / sinh 2x) / 2 with x = h c nu / 2 k T -- 1/2 where the zero
+    point rules, 1 where the temperature does."""
+    from scipy import constants
+    x = (constants.h * constants.c * 100.0 * np.asarray(wavenumber_cm1)
+         / (2.0 * constants.k * temperature_k))
+    return 0.5 * (1.0 + 2.0 * x / np.sinh(2.0 * x))
+
+
+def fig_rs_spread_sensitivity(temperature_k: float = 300.0):
+    """How a frequency error carries into a frame set's spread along that
+    mode (relaxation-to-spectrum.md § 8): the closed form, checked here
+    against molbuilder's own oscillator (`oscillator.
+    zero_point_amplitude_amu12_ang`, ``thermal_spread_amu12_ang``) at five
+    frequencies across the axis before it is drawn."""
+    from molbuilder import oscillator
+    nu = np.geomspace(20.0, 4000.0, 400)
+    s = _spread_sensitivity(nu, temperature_k)
+
+    def spread(wavenumber):
+        q = oscillator.zero_point_amplitude_amu12_ang(wavenumber)
+        return oscillator.thermal_spread_amu12_ang(q, wavenumber,
+                                                   temperature_k)
+
+    for at in (35.0, 150.0, 327.0, 1530.0, 3100.0):
+        h = 1e-5
+        numeric = -(math.log(spread(at * (1 + h))) -
+                    math.log(spread(at * (1 - h)))) / (
+                        math.log(1 + h) - math.log(1 - h))
+        assert abs(numeric - _spread_sensitivity(at, temperature_k)) < 1e-6
+    contact, change = 327.0, 0.11
+    wider = spread(contact * (1 - change)) / spread(contact)
+    narrower = spread(contact * (1 + change)) / spread(contact)
+    fig, ax = plt.subplots(figsize=(6.6, 3.5))
+    ax.axvspan(20.0, 150.0, color="#e5e7eb", lw=0)
+    ax.axhline(1.0, color=INK, lw=0.8, ls=":")
+    ax.axhline(0.5, color=INK, lw=0.8, ls=":")
+    ax.plot(nu, s, color=C[0], lw=2)
+    s_contact = float(_spread_sensitivity(contact, temperature_k))
+    ax.plot([contact], [s_contact], "o", color=C[0], ms=8, mec="white",
+            mew=2)
+    ax.annotate(f"the contact mode, {contact:.0f} cm⁻¹: −{change * 100:.0f} % "
+                f"/ +{change * 100:.0f} % in frequency\nmoves its frames' "
+                f"spread ×{wider:.2f} / ×{narrower:.2f}",
+                xy=(contact, s_contact), xytext=(560.0, 0.86), fontsize=8.4,
+                color=INK, arrowprops=dict(arrowstyle="-", color=INK, lw=0.8))
+    ax.text(4000.0, 1.0, "classical limit: σ ∝ 1/ω", ha="right",
+            va="bottom", fontsize=8.4, color=INK)
+    ax.text(4000.0, 0.49, "zero-point limit: σ ∝ 1/√ω", ha="right",
+            va="top", fontsize=8.4, color=INK)
+    ax.text(24.0, 0.56, "below 150 cm⁻¹:\nthe estimate says\nlittle (§ 5.2)",
+            ha="left", va="bottom", fontsize=8.0, color=INK)
+    ax.set_xscale("log")
+    ax.set_xlim(20.0, 4000.0)
+    ax.set_ylim(0.4, 1.08)
+    ax.set_xlabel("the mode's frequency (cm⁻¹)")
+    ax.set_ylabel("−d ln σ / d ln ω")
+    ax.set_title(f"How a frequency error moves the frames' spread, "
+                 f"{temperature_k:.0f} K", loc="left")
+    save(fig, "spread-sensitivity.svg", chapter=RS)
+
+
 if __name__ == "__main__":
     fig_states()
     fig_mehler()
@@ -1062,5 +1190,7 @@ if __name__ == "__main__":
     fig_vor_co2_strengths()
     fig_vor_pair_weight()
     fig_vor_junction_cutoff()
+    fig_rs_two_surfaces()
+    fig_rs_spread_sensitivity()
     print("wrote", sorted(str(p.relative_to(OUT)) for p in OUT.glob("*/*.svg")
-                          if p.parent.name in (VA, NM, VOR)))
+                          if p.parent.name in (VA, NM, VOR, RS)))

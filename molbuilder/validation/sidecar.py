@@ -310,19 +310,20 @@ def _held_set_finding(struct: Structure, held: Tuple[int, int, List[int]],
 #: WHAT A DIFFERENT LEVEL OF THEORY DOES to a structure stated relaxed --
 #: said after the settings that differ, with what was measured, its numbers
 #: and the chapter that holds them (`engines/vibration.md` § 2.2;
-#: `science/normal-modes.md` § 4.2; the user, 2026-12-09: "the impact ...
-#: should be explained in more details (or refer to a document right on this
-#: topic with all the details and numbers").
+#: `science/relaxation-to-spectrum.md` § 4–§ 5; the user, 2026-12-09: "the
+#: impact ... should be explained in more details (or refer to a document
+#: right on this topic with all the details and numbers").
 LEVEL_DIFFERENCE_DOES = (
     "The force constants are the curvature at these coordinates, not where "
     "this calculation's settings would bring them to rest. Estimated from "
     "one gold-benzenedithiol-gold junction's own run (relaxed at 5×5×1 "
     "k-points, 400 Ry and an energy shift of 0.005 Ry; its vibration at "
-    "1×1×1, 300 Ry and 0.01 Ry), over the step to rest: every mode above "
-    "150 cm⁻¹ keeps its shape, and all but one contact mode (−11 %) move by "
-    "−3.9 % to +1.6 % (ring stretches under 1 %, C–H stretches +1.3 to "
-    "+1.6 %); the estimate says nothing of the two softest, and the settings' "
-    "own effect is not measured (science/normal-modes.md § 4.2).")
+    "1×1×1, 300 Ry and 0.01 Ry), over the step to rest: overall, the lower "
+    "a mode's wavenumber, the larger its relative error. Every mode above "
+    "150 cm⁻¹ but one contact mode at 327 cm⁻¹ (−11 %) moves by −3.9 % to "
+    "+1.6 % (ring stretches under 1 %, C–H stretches +1.3 to +1.6 %); "
+    "the estimate says nothing of the two softest, and the settings' own "
+    "effect is not measured (science/relaxation-to-spectrum.md § 4–§ 5).")
 
 #: The unit a force is shown in, the units door's spelling.
 _FORCE_UNIT = UNIT_ON_A_PAGE["eV/angstrom"]

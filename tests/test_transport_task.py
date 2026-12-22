@@ -80,12 +80,16 @@ def test_a_ladder_is_its_five_rungs_every_one(names):
 
 
 def test_the_k_points_are_counted_as_transiesta_places_them():
-    """`find_kgrid.F`: an even grid holds Gamma and the zone boundary unshifted
-    -- 4 x 4 x 1 is 10 points, 8 with the half-step shift.  THE SILENT FAILURE:
-    a scratch size counted on the grid's 25 where the engine holds 13."""
+    """`engines/transport.md` § 0.3, *What it costs* (`find_kgrid.F`): half
+    the grid kept, then a point dropped only where its exact negative is kept
+    -- 4 x 4 x 1 is 11 points, 8 with the half-step shift; SIESTA's own
+    reference output for graphene at 20 x 20 x 1 reads *Kpoints in: 220 .
+    Kpoints trimmed: 211*.  THE SILENT FAILURE: a scratch size counted on
+    another number of k-points than the engine computes."""
     from molbuilder.transport.gf_files import k_points_time_reversed
-    assert k_points_time_reversed([(4, 0.0), (4, 0.0), (1, 0.0)]) == 10
+    assert k_points_time_reversed([(4, 0.0), (4, 0.0), (1, 0.0)]) == 11
     assert k_points_time_reversed([(4, 0.5), (4, 0.5), (1, 0.0)]) == 8
+    assert k_points_time_reversed([(20, 0.0), (20, 0.0), (1, 0.0)]) == 211
 
 
 def test_two_points_in_one_folder_are_refused_by_the_reader():

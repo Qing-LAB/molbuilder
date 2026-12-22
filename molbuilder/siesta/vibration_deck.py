@@ -49,9 +49,10 @@ def optical_facts(cfg, mesh) -> dict:
     (`script-preparation.md` § 4.2, *The membership rule*;
     `engines/vibration.md` § 5.11, part 9): the
     light's direction as the item states it, and the k-point mesh the
-    optical sum runs over -- the item's, or the stage's own k-point grid
-    (``mesh``, `kmesh.mesh_for`) when none is set: for a molecule Γ
-    alone, which is what SIESTA takes for a cell it judges one.  The
+    optical sum runs over -- the item's, or the stage's own k-point grid's
+    counts (``mesh.counts``, `kmesh.mesh_for`) when none is set, Γ-centred,
+    its offset not carried: for a molecule Γ alone, which is what SIESTA
+    takes for a cell it judges one.  The
     light's direction is written as SIESTA's ``Optical.Vector`` block, the
     mesh as ``Optical.Mesh``; each says where it came from."""
     direction = [float(x) for x in cfg.optical_direction]

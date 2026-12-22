@@ -386,7 +386,7 @@ the record, its words among its fields.
 | ticked | absent | the plain warning of the table above, and a **warning** that no relaxation record travels with this structure, so nothing shows it was relaxed at this calculation's level of theory — *Structure is already relaxed* stands on the person's word, and the run measures the forces at the starting geometry; a structure saved from a finished relaxation on the Results tab carries its record *(the user, 2026-12-09: "if no such meta data is detected, there should be a warning")* |
 | ticked | present, for a different geometry (another frame of that run, or edited since — the fingerprint differs) | **warning**: the record does not vouch for these coordinates |
 | any | edited by hand (`edited_by_hand`, a person's change on MolView's Metadata page — [`web/molview.md`](?doc=web/molview.md) § 8.4a) | an info line first: the record's values are the person's word, not the run's — then the findings below, read from those values |
-| ticked | present, for these coordinates | the engine, the run it came from, the tolerance, the steps and the largest remaining force are shown. Each of these is a **warning** naming the number, the setting or the atoms: <br/>• a different engine; <br/>• a different level of theory — `info.calculation` against every setting a record compares (`contract_fields_of`: the catalogue's, [`model/parse.md`](?doc=model/parse.md) § 5b — the basis's reach, SIESTA's `PAO.EnergyShift`, among them; the k-point grid as this calculation's deck will write it; the charge and spin it will carry) — each that differs named, and **what the difference does** said after them (`sidecar.LEVEL_DIFFERENCE_DOES`): the force constants are the curvature at these coordinates, not where this calculation's settings would bring them to rest, with what was estimated from one gold–benzenedithiol–gold junction's own run whose settings differed in k-points, mesh cutoff and the basis's reach — its numbers, that the settings' own effect is not measured, and the chapter that holds them, [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4.2 *(the user, 2026-12-09: "the impact as you explained here should be explained in more details (or refer to a document right on this topic with all the details and numbers)")*; <br/>• a largest force above **this calculation's** tolerance; <br/>• an atom the relaxation held left free here (§ 2.3a). <br/>Within tolerance at the same level is an info line, and so is holding more atoms than the relaxation held (§ 2.3a) |
+| ticked | present, for these coordinates | the engine, the run it came from, the tolerance, the steps and the largest remaining force are shown. Each of these is a **warning** naming the number, the setting or the atoms: <br/>• a different engine; <br/>• a different level of theory — `info.calculation` against every setting a record compares (`contract_fields_of`: the catalogue's, [`model/parse.md`](?doc=model/parse.md) § 5b — the basis's reach, SIESTA's `PAO.EnergyShift`, among them; the k-point grid as this calculation's deck will write it; the charge and spin it will carry) — each that differs named, and **what the difference does** said after them (`sidecar.LEVEL_DIFFERENCE_DOES`): the force constants are the curvature at these coordinates, not where this calculation's settings would bring them to rest, with what was estimated from one gold–benzenedithiol–gold junction's own run whose settings differed in k-points, mesh cutoff and the basis's reach — its numbers, that the settings' own effect is not measured, and the chapter it names, with all its numbers, [`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md) § 4–§ 5 *(the user, 2026-12-09: "the impact as you explained here should be explained in more details (or refer to a document right on this topic with all the details and numbers)")*; <br/>• a largest force above **this calculation's** tolerance; <br/>• an atom the relaxation held left free here (§ 2.3a). <br/>Within tolerance at the same level is an info line, and so is holding more atoms than the relaxation held (§ 2.3a) |
 | unticked | present, for these coordinates, within this calculation's tolerance at the same level, holding every atom the relaxation held | an info line: the record already meets this calculation's criterion, so *Structure is already relaxed* may be ticked and the relaxation skipped |
 | unticked | anything else | the same facts as information; the calculation relaxes first regardless — the SIESTA run's `relax` call, the PySCF script's own Phase 0 |
 
@@ -406,28 +406,29 @@ tool does about it:
 - **before the run**, the checks name each setting that differs between the
   structure's relaxation record and this calculation, and say what that does,
   with the measured junction's numbers of
-  [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4.2 (§ 2.2, *a
-  different level of theory*) — a warning, never a refusal;
+  [`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md)
+  § 4–§ 5 (§ 2.2, *a different level of theory*) — a warning, never a
+  refusal;
 - **after the run**, the result states the largest force on the free atoms
   at the reference geometry, against this calculation's tolerance (§ 5.5);
 - **the force itself does not enter the force constants**: SIESTA
   subtracts the unmoved reference step's forces from every nudge's
   (`Src/ofc.f90`), and the job's last step averages the two sides of each
-  nudge (§ 5.5). What the force does change is where the curvature is taken —
-  at the given geometry, not at the one the vibration's settings would
-  bring to rest;
+  nudge (§ 5.5). What it does change, where the curvature is taken, is
+  [`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md) § 5.1–§ 5.2;
 - **a frame set for transport** — the geometries a transport calculation
   computes at, one per frame — starts from frame 0, the geometry as given
-  (§ 5.10 ③): where the transport computes under the relaxation's own
-  settings, frame 0 is at rest for it, and relaxing first under the
-  vibration's settings would move it off that point. Whether to relax is
-  the person's choice, the box of § 2.2.
+  (§ 5.10 ③). Whether to relax is the person's choice, the box of § 2.2;
+  what each choice does to frame 0 and to the transport's model is
+  [`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md) § 7.
 
 How far such a geometry is from rest, and how much that moves the
-frequencies — measured on a gold–benzenedithiol–gold junction whose
-relaxation used 5×5×1 k-points at 400 Ry and whose vibration used 1×1×1 at
-300 Ry — is the science chapter's:
-[`science/normal-modes.md`](?doc=science/normal-modes.md) § 4.2.
+frequencies — measured and estimated on a gold–benzenedithiol–gold junction
+whose relaxation used 5×5×1 k-points at 400 Ry and whose vibration used
+1×1×1 at 300 Ry — is the science chapter's:
+[`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md),
+which also weighs the choices for a geometry that must not move (§ 7) and
+what reaches the frames (§ 8).
 
 ### 2.3 Held atoms travel with the structure, never as a form field
 
@@ -4042,9 +4043,11 @@ written (§ 7, I21):
 - **Light along**, `optical_direction` — `Optical.PolarizationType
   polarized` and `Optical.Vector`; z by default.
 - **Optical k-point grid**, `optical_mesh` — `Optical.Mesh`. Unset, the
-  deck writes the stage's own k-point grid (Γ alone, `1 1 1`, for a
-  molecule — what SIESTA takes for a cell it judges one), so the optical sum
-  runs over the k-points the SCF used.
+  deck writes the stage's own k-point grid's counts (Γ alone, `1 1 1`, for a
+  molecule — what SIESTA takes for a cell it judges one), Γ-centred: no
+  `Optical.OffsetMesh` is written, SIESTA's default is no offset, so a k-point
+  grid offset is not carried and the optical sum runs over the SCF's
+  k-points only where that offset is 0.
 - **Optical resolution**, `optical_broaden` — `Optical.Broaden`, 0.027 eV
   by default, written in eV, which SIESTA reads in any energy unit. SIESTA
   spreads each transition as a Gaussian of this width, on a grid a tenth of

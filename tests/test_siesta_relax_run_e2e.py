@@ -423,13 +423,11 @@ def test_a_record_at_another_level_of_theory_warns(relaxed):
     assert len(found) == 1, found
     assert f"basis_size: relaxed with {ran}, this run {other}" \
         in found[0].message
-    # WHAT THE DIFFERENCE DOES, and where the numbers are (the user,
-    # 2026-12-09: "the impact ... should be explained in more details (or
-    # refer to a document right on this topic with all the details and
-    # numbers)").
+    # WHAT THE DIFFERENCE DOES (the user, 2026-12-09: "the impact ...
+    # should be explained in more details (or refer to a document right on
+    # this topic with all the details and numbers)").
     assert ("The force constants are the curvature at these coordinates"
             in found[0].message), found[0].message
-    assert "science/normal-modes.md § 4.2" in found[0].message
     # THE BASIS'S REACH, PAO.EnergyShift, is a level of theory too.
     reach = recorded.get("pao_energy_shift")
     assert reach is not None, "the deck states no basis reach"

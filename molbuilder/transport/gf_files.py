@@ -168,28 +168,58 @@ def _reads(deck_path: Path) -> _Deck:
 
 
 def k_points_time_reversed(grid: List[Tuple[int, float]]) -> int:
-    """How many k-points TranSIESTA keeps of a Monkhorst-Pack grid -- k and
-    -k counted once, the only symmetry its grid uses (`kpoint_t.F90`,
-    `ts_kpoint_scf.F90`): 5×5×1 → 13, 3×3×1 → 5.  ``grid`` is each axis's
-    count and its shift in grid spacings; the transport axis holds 1."""
+    """How many k-points TranSIESTA computes of a Monkhorst-Pack grid with
+    time reversal, the only symmetry its grid uses (`engines/transport.md`
+    § 0.3, *What it costs*; `find_kgrid.F`, reached through `kpoint_t.F90`,
+    `ts_kpoint_scf.F90`, handed the cell itself).
+    One half of the grid is kept -- a half-space through Gamma, both its
+    boundary planes -- and a point is then dropped only where its exact
+    negative is already kept (`trim_kpoint_list`): points that are each
+    other's negatives only across the zone's edge both stay.  5×5×1 → 13,
+    4×4×1 → 11 (8 with the half-step shift); SIESTA's own reference output,
+    20×20×1 → 211.  ``grid`` is each axis's count and its shift in grid
+    spacings; the transport axis holds 1."""
     import itertools
-    axes = []
-    for n, shift in grid:
-        n = max(int(n), 1)
-        # SIESTA's own placement (`find_kgrid.F`): (i + shift) / n for i in
-        # -(n-1)/2 .. n/2, the division truncating -- an even grid holds
-        # Gamma and the zone boundary when unshifted.
-        axes.append([((i + shift) / n) % 1.0
-                     for i in range(-((n - 1) // 2), n // 2 + 1)])
-    points = [tuple(round(k, 9) for k in p) for p in itertools.product(*axes)]
-    seen, kept = set(), 0
-    for p in points:
-        if p in seen:
-            continue
-        kept += 1
-        seen.add(p)
-        seen.add(tuple(round((-k) % 1.0, 9) for k in p))
-    return kept
+    tiny = 1e-6
+    counts = [max(int(n), 1) for n, _ in grid]
+    shifts = [float(shift) for _, shift in grid]
+    total = counts[0] * counts[1] * counts[2]
+    low = [-((n - 1) // 2) for n in counts]
+    high = [n // 2 for n in counts]
+
+    def half_holds(axis: int) -> int:
+        n, shift = counts[axis], shifts[axis]
+        if abs(shift) < tiny:
+            half = n // 2 + 1
+        elif abs(shift - 0.5) < tiny:
+            half = (n - 1) // 2 + 1
+        else:
+            half = n
+        return half * total // n
+
+    # THE AXIS HALVED: the one whose half holds the fewest points, the last
+    # of equals (`find_kgrid.F`, *Select reflection plane*).
+    halved = 2
+    for axis in (1, 0):
+        if half_holds(axis) < half_holds(halved):
+            halved = axis
+    low[halved] = 0
+    if abs(shifts[halved] - 0.5) < tiny:
+        high[halved] = (counts[halved] - 1) // 2
+    kept = set()
+    for index in itertools.product(*(range(lo, hi + 1)
+                                     for lo, hi in zip(low, high))):
+        point = []
+        for i, n, shift in zip(index, counts, shifts):
+            # SIESTA's own placement: (i + shift) / n, folded back where it
+            # passes half the zone.
+            place = i + shift
+            if place > 0.5 * n + tiny:
+                place -= n
+            point.append(round(place / n, 9))
+        if tuple(-k for k in point) not in kept:
+            kept.add(tuple(point))
+    return len(kept)
 
 
 def energy_points(deck: _Deck) -> int:

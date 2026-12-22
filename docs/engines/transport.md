@@ -355,11 +355,33 @@ time:
    below the shared grid (§ 0.3b).
 
 **What it costs.** Each stage's run time grows with the number of k-points it
-computes. Time reversal makes k and −k equivalent, so each such pair is
-computed once (on by default in both programs; `TBT.Symmetry.TimeReversal`):
-a Γ-centred $N \times N$ grid is $(N^2 + 4)/2$ points for an even $N$ and $(N^2 + 1)/2$ for
-an odd one — 4 × 4 is 10, 12 × 12 is 74, 18 × 18 is 164, 30 × 30 is 452. A
-lead's 100 k-points along z cost the lead runs alone; the device's cost is its
+computes. Time reversal makes k and −k equivalent (on by default in both
+programs; `TBT.Symmetry.TimeReversal`), and both lay the grid out with one
+routine (`find_kgrid.F`): one half of it is kept — a half-space through Γ,
+both its boundary planes — and a point is then dropped where its negative is
+already kept (`trim_kpoint_list`), the two compared component by component
+modulo 1. Every run's output says both numbers: *Kpoints in: … Kpoints
+trimmed: …*. What differs is the units the routine is handed:
+
+- **SIESTA and TranSIESTA** — the seed, the leads, the device — hand it the
+  cell itself, so the points it compares are in inverse bohr, where modulo 1
+  is the exact negative: points that are each other's negatives only across
+  the zone's edge both stay. A Γ-centred $N \times N$ grid is
+  $N^2/2 + N/2 + 1$ points for an even $N$ and $(N^2 + 1)/2$ for an odd one
+  — 4 × 4 is 11, 5 × 5 is 13, 20 × 20 is 211; with the offset ½, $N^2/2$ and
+  $N(N + 1)/2$ — 4 × 4 is 8, 5 × 5 is 15. SIESTA's own reference output for graphene at 20 × 20, Γ-centred, reads
+  *Kpoints in: 220 . Kpoints trimmed: 211*
+  (`Tests/17.Wannier90/Reference/graphene_w90.out`), as the rule gives; the
+  count is `transport.gf_files.k_points_time_reversed`, which sizes the
+  leads' Green's-function files (§ 2a.11).
+- **tbtrans** hands it the grid in reciprocal-lattice units (a cell of
+  $2\pi$ times the identity, `m_tbt_kpoint.F90`), where modulo 1 also pairs
+  the points across the zone's edge: an even $N \times N$ grid is
+  $(N^2 + 4)/2$ points Γ-centred — 12 × 12 is 74, 18 × 18 is 164, 30 × 30 is
+  452 — and $N^2/2$ with the offset ½; an odd one is $(N^2 + 1)/2$ at either
+  offset.
+
+A lead's 100 k-points along z cost the lead runs alone; the device's cost is its
 k-points in the electrode plane times its contour's energy points, every SCF
 cycle and every bias; tbtrans's is its k-points in the electrode plane times
 the energy window's points, once.
@@ -2622,7 +2644,7 @@ The Au–BDT–Au junction, from its own lead and device outputs:
 | lead orbitals | 1425 | the orbitals of the lead's `used-atoms`, which is the whole lead run (75 Au atoms, 19 orbitals each with this basis): the lead run's `initatomlists:` line |
 | one matrix | $16 \times 1425^2\ \text{bytes} = 31.0\ \mathrm{MB}$ | complex numbers |
 | spins | 1 | a restricted junction; a polarized one doubles the file |
-| k-points | 13 | the 5×5×1 grid in the electrode plane, k and −k counted once (time reversal, the only symmetry TranSIESTA's grid uses): 25 → 13 |
+| k-points | 13 | the 5×5×1 grid in the electrode plane, Γ-centred, counted as § 0.3, *What it costs*, says: 25 → 13 |
 | energy points at 0 V | 123 | the equilibrium contour: a 10 eV pole energy at 300 K gives $\mathrm{int}(10 / (\pi\, kT)) = 123$ poles |
 | per lead | $31.0\ \mathrm{MB} \times 13 \times 125 = 49.2\ \mathrm{GB}$ | what SIESTA printed: *Estimated file size: 49.170 GB* |
 
@@ -2777,7 +2799,7 @@ first. The lines, as the door prints them:
 | the device | the line |
 |---|---|
 | prepared, its leads not yet run | `tsgf/: one pair at a time; the size is known once the leads have run` |
-| prepared, its leads run | `tsgf/: one pair at a time, about 49.2 GB a lead at 0 V and 115.6 GB a lead at 0.2 V (1425 orbitals × 13 k-points × 123 and 292 energies, with the lead's H and S)`. The orbital count is read from each lead's newest run's output (the reading pass's `n_orbitals`). The rest is read from the device's prepared deck — any frame's at each voltage, the decks being the same across frames: the k-grid, counted as TranSIESTA counts it (k and −k once), the pole energy and the temperature, the cutoff and the spacing, the spin. A frames-only or low-bias device has the 0 V number alone. Two leads that differ are said each: `L 49.2 GB, R 31.0 GB a lead at 0 V` and `(L 1425, R 1100 orbitals × …)`. A lead's output that does not give its orbital count: `tsgf/: one pair at a time; the size cannot be said -- L: <its output's name> states no orbital count` (or `does not read: <why>`). With the file switched off: `tsgf/: none -- the self-energies are kept in memory` |
+| prepared, its leads run | `tsgf/: one pair at a time, about 49.2 GB a lead at 0 V and 115.6 GB a lead at 0.2 V (1425 orbitals × 13 k-points × 123 and 292 energies, with the lead's H and S)`. The orbital count is read from each lead's newest run's output (the reading pass's `n_orbitals`). The rest is read from the device's prepared deck — any frame's at each voltage, the decks being the same across frames: the k-grid, counted as TranSIESTA counts it (§ 0.3, *What it costs*), the pole energy and the temperature, the cutoff and the spacing, the spin. A frames-only or low-bias device has the 0 V number alone. Two leads that differ are said each: `L 49.2 GB, R 31.0 GB a lead at 0 V` and `(L 1425, R 1100 orbitals × …)`. A lead's output that does not give its orbital count: `tsgf/: one pair at a time; the size cannot be said -- L: <its output's name> states no orbital count` (or `does not read: <why>`). With the file switched off: `tsgf/: none -- the self-energies are kept in memory` |
 | launched, a run going or done | `tsgf/: the electrodes' Green's functions at 0.2 V, 2 files, 231.3 GB` · one file: `tsgf/: one file, AuBDT.v0.2.TSGFL, 115.6 GB -- the round's pair being written` while the run is queued or running, `tsgf/: one file, AuBDT.v0.2.TSGFL, 115.6 GB -- a walk that did not reach its end; yours to remove` once it has ended — the newest run's by its state as `status` reads it (`gf_files.status_line`'s `going`), an older run's, which has ended, always the second · `tsgf/: 4 files, 478.3 GB -- AuBDT.v0.2.TSGFL, AuBDT.v0.2.TSGFR, AuBDT.v0.4.TSGFL, AuBDT.v0.4.TSGFR; the walk leaves one pair at most, so these are an edit's` · `tsgf/: empty` · `tsgf/: none -- the self-energies are kept in memory` · `tsgf/: not there`. A file counts when the one answer names it an engine's scratch (`warmfiles.is_scratch`: `*.TSGFL`, `*.TSGFR`). A stage with several runs says each run's, newest first, each after its run's name: `run-1: tsgf/: the electrodes' Green's functions at 0.2 V, 2 files, 231.3 GB; run-0: tsgf/: empty` |
 
 **The levers** — two on the device's tab, one on the device's run card

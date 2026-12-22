@@ -194,9 +194,10 @@ class SiestaConfig:
     # equilibrium, then +/-dQ along every mode, those of the modes on
     # run): the light's
     # direction, the k-point mesh the optical sum runs over (none: the
-    # stage's own k-point grid), the run's resolution (the width a person
-    # reads is applied when the result is presented, R-c), the energy
-    # range and the bands -- each written against the manual, *Optical
+    # stage's k-point grid's counts, Γ-centred), the run's resolution
+    # (the width a person reads is applied when the result is presented,
+    # R-c), the energy range and the bands -- each written against the
+    # manual, *Optical
     # properties* (siesta/vibration_deck.py::optical_block).  The energy
     # range is a cutoff on the pairs of states the calculation couples, its
     # default the vibration's tight tier rather than SIESTA's own (the

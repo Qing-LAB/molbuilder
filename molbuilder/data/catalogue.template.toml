@@ -3153,7 +3153,7 @@ manual = "SIESTA 5.4.2 §6.20 'Optical properties' (Optical.Mesh)"
 type = "int3"
 optional = true
 null_label = "(the stage's k-point grid)"
-not_set = "the deck writes the stage's k-point grid (kgrid): SIESTA takes Γ alone for a cell it judges a molecule, and for a cell joined across its boundary the optical sum runs over the same k-points the SCF did"
+not_set = "the deck writes the stage's k-point grid's counts (kgrid), Γ-centred: SIESTA takes Γ alone for a cell it judges a molecule; for a cell joined across its boundary the optical sum runs over the SCF's k-points where the k-point grid offset is 0, and over a Γ-centred grid of the same counts where it is not"
 range = [1, 256]
 active_when = { compute_raman = [true] }
 result = { vibration = "raman" }
@@ -3161,7 +3161,7 @@ group = "stage"
 label = "Optical k-point grid"
 tier = "advanced"
 help = """
-The k-point grid the optical transitions are summed over, three counts along the cell's three axes.  Left unset, it is the stage's own k-point grid, written out -- the one choice that makes the optical sum consistent with the SCF it reads.
+The k-point grid the optical transitions are summed over, three counts along the cell's three axes, always Γ-centred.  Left unset, it takes the stage's k-point grid's counts -- the SCF's own k-points where the k-point grid offset is 0; with an offset, the same counts centred on Γ, since the offset is not carried.
 For a cell joined across its boundary the optical spectrum converges more slowly with k-points than the total energy does: a denser grid here costs only the optical step, not the SCF, so it is the knob to turn when ε₂(ω) still changes with the grid (plan 1ac's measurement, R1).
 """
 

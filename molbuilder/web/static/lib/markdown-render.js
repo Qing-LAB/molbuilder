@@ -60,7 +60,11 @@
      * `*` of a formula as emphasis, so each formula is cut out first -- never
      * inside code, where a `$` stays literal -- and left as an empty
      * placeholder holding its TeX in an attribute, which marked and DOMPurify
-     * pass through untouched; `renderMathIn` draws each with KaTeX.
+     * pass through untouched; `renderMathIn` draws each with KaTeX.  The
+     * attribute writes the formula's line breaks as `&#10;`, so the
+     * placeholder is one line and no line of a formula is read as Markdown
+     * (one beginning `+ ` would open a list); the browser gives the TeX back
+     * with its line breaks.
      *
      * `$$...$$` is display math.  `$...$` is inline math when the opening
      * `$` touches its formula and the closing one is not followed by a
@@ -73,7 +77,8 @@
 
     function _attr(tex) {
         return tex.replace(/&/g, "&amp;").replace(/"/g, "&quot;")
-                  .replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                  .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                  .replace(/\r?\n/g, "&#10;");
     }
     function _placeholder(tex, display) {
         return '<span class="mb-math" data-display="' + (display ? "1" : "0")

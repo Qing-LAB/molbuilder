@@ -944,7 +944,8 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   serves, as a person opens it, and fails on a Mermaid diagram the bundled
   Mermaid could not draw (*Diagram could not be rendered*,
   `lib/markdown-render.js`'s `renderMermaidIn`), a formula KaTeX could not
-  draw or drew without its stylesheet, or a figure that did not
+  draw, drew without its stylesheet or that shows as its source (its
+  placeholder's markup in the text), or a figure that did not
   load (`docs/img/`, through `/api/docs/img/`) *(the user, 2026-11-30:
   "Add the diagram test")* — some four minutes for the four hundred
   documents. They catch a class of bug no unit test would. The artifact is what SHIPS or what the code

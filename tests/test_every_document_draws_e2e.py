@@ -10,7 +10,10 @@ label broke `ops/deployment.md` § 0's diagram (`archive/audits`,
 fix15-review #2), and the 2.84.0 changelog says the drawing was untested;
 this test's first run (2026-11-30) found six archived documents whose
 diagrams did not draw -- a semicolon ending a sequence diagram's line early,
-a label's brackets, parentheses or braces read as the diagram's syntax.
+a label's brackets, parentheses or braces read as the diagram's syntax.  A
+display formula one of whose lines began `+ ` opened as the placeholder's
+markup and a list item, read as Markdown (`science/vibrational-averaging.md`
+§ 2e.1, found by the 2.115.4 review).
 
 THE CONTRACT: `process/testing.md` § 6, the artifact lints -- a property of
 every artifact of a class asked as it ships, here every document the server
@@ -71,11 +74,19 @@ _DRAWN = """() => {
 #: WHAT THE DOCUMENT SHOWS: whether it opened, the diagrams drawn, the notes
 #: of those that were not, a drawn figure that is Mermaid's own error
 #: picture, the formulas drawn -- in KaTeX's own face, its stylesheet
-#: loaded -- and those KaTeX could not, and each image with whether it
-#: loaded.
+#: loaded -- those KaTeX could not, and those shown as their source (the
+#: placeholder's markup in the text a person reads, outside code), and each
+#: image with whether it loaded.
 _SHOWN = """() => {
     const el = document.querySelector('#docs-render');
     const refused = el.querySelector('.docs-error');
+    const as_source = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+        if (t.parentElement.closest('code, pre')) continue;
+        const at = t.data.indexOf('class="mb-math"');
+        if (at >= 0) as_source.push(t.data.slice(at, at + 300));
+    }
     return {
         refused: refused ? refused.textContent : null,
         drawn: el.querySelectorAll('figure.mermaid-figure').length,
@@ -88,6 +99,7 @@ _SHOWN = """() => {
             !getComputedStyle(k).fontFamily.includes('KaTeX')).length,
         math_errors: [...el.querySelectorAll('.katex-error')]
             .map((n) => (n.title || n.textContent).slice(0, 300)),
+        math_as_source: as_source,
         images: [...el.querySelectorAll('img')]
             .map((i) => [i.getAttribute('src'), i.naturalWidth > 0]),
     };
@@ -98,9 +110,9 @@ def test_every_document_draws_its_diagrams_and_figures(page, app_at):
     """Each document the tab lists, opened by its address: it opens, every
     Mermaid diagram in it is drawn -- no *Diagram could not be rendered*,
     no Mermaid error picture -- every formula drawn in KaTeX's face, none
-    KaTeX could not draw, and every figure loads.  At least one diagram,
-    one formula and one figure are drawn across them, so the check cannot
-    pass on a page that drew nothing."""
+    KaTeX could not draw and none shown as its source, and every figure
+    loads.  At least one diagram, one formula and one figure are drawn
+    across them, so the check cannot pass on a page that drew nothing."""
     errors: list = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     served = _served(app_at)
@@ -121,6 +133,8 @@ def test_every_document_draws_its_diagrams_and_figures(page, app_at):
                    * shown["math_unstyled"]),
                  *(f"a formula KaTeX could not draw: {m}"
                    for m in shown["math_errors"]),
+                 *(f"a formula shown as its source: {m}"
+                   for m in shown["math_as_source"]),
                  *(f"figure did not load: {src}"
                    for src, loaded in shown["images"] if not loaded),
                  *(f"page error: {e}" for e in errors)]

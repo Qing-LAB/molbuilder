@@ -31,6 +31,7 @@ flowchart TD
     N["normal-modes.md<br/>what a vibration count counts — and what it removes"]
     A["vibrational-averaging.md<br/>the transmission averaged over a mode's motion"]
     R["vibrational-optical-response.md<br/>a SIESTA vibration's infrared and Raman"]
+    S["relaxation-to-spectrum.md<br/>a relaxed geometry carried into a vibration and its frames"]
     P["pseudopotentials.md<br/>the .psml coverage checks"]
     J["junction-cell.md<br/>how long the junction's box is along z"]
     O --> V
@@ -39,6 +40,7 @@ flowchart TD
     O --> P
     O --> A
     O --> R
+    O --> S
     O --> J
 ```
 
@@ -49,6 +51,7 @@ flowchart TD
 | [`normal-modes.md`](?doc=science/normal-modes.md) | touch anything that counts, filters, warns about or displays vibrational modes — why `3N−6` becomes `3·N_free − n_rigid(F)` when atoms are held, and why the leftover whole-body motions are removed before diagonalisation rather than detected after |
 | [`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) | want the transmission a measurement sees over a junction's vibrations — one mode's thermal or light-excited spread, why a lopsided response gives a net change, the average from a few frames, and what one mode's frame set does not answer |
 | [`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) | work on a SIESTA vibration's infrared or Raman — the two charge partitions, the dipole and polarizability change along a mode for light along a chosen direction, the displacement, and why Raman is a phase of the vibration run |
+| [`relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md) | carry a relaxed junction into a vibration that holds more atoms, under the same or cheaper settings — what holding saves, the force other settings leave at the same coordinates and what it does to the modes and the frames, which k-point settings belong to the model, and what to choose when the geometry must not move |
 | [`pseudopotentials.md`](?doc=science/pseudopotentials.md) | work on `.psml` pseudopotential checks (coverage, XC, dead KB projector, generator-version) |
 | [`junction-cell.md`](?doc=science/junction-cell.md) | set or check how long a slab's or junction's box is along z — why the atoms' extent alone is wrong, the stacking-period layer count, why the `-z` slab is translated and not flipped, and the seam verdict the Cell page shows |
 
