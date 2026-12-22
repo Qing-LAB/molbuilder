@@ -71,7 +71,8 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
-1. **The finish line's proof** — the full batch, and the three roads walked
+1. **The finish line's proof** — the full batch passed on 2.115.4's code
+   (`run all`, 9102 of 9102, 2026-12-22); left: the three roads walked
    again in the browser on real runs; the walk after Wednesday, 2026-12-23
    *(the person, 2026-12-21)*, in a headless Chromium (the env's
    Playwright) on the dev server the person runs, by short step scripts
