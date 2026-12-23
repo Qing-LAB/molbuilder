@@ -881,7 +881,14 @@ record names (`same_calculation`, [`architecture.md`](?doc=execution/architectur
   step, its thermochemistry's temperature, whether the structure is stated relaxed and
   the force its reference geometry is relaxed to
   (`engine_input.RECORD_COMPUTES`) -- each changes what the run computes
-  *(the user, 2026-11-15: "Compare the record too")*.
+  *(the user, 2026-11-15: "Compare the record too")*. **And `FC.First`
+  aside**, the atom a force-constant run starts at: launch writes it into a
+  run's copy of the deck where it continues a force-constant call
+  ([`architecture.md`](?doc=execution/architecture.md) § 2.2), and a
+  continued run computes the same force constants as the one before it
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6) —
+  so the run record's `current` and the check report read that run's deck
+  as the stage's.
 - **PySCF** — `pyscf.script_input`: the script's statements as Python reads
   them — its comments, its layout and how a value is spelled saying nothing of
   what it computes — with its run-settings block and molbuilder's stamps aside
@@ -926,7 +933,10 @@ record names (`same_calculation`, [`architecture.md`](?doc=execution/architectur
 ([`job-system.md`](?doc=execution/job-system.md) § 6.0). A deck's comments —
 PROVENANCE's `resolved-defaults`, BENCH-MARKS' rank count — record what it was
 rendered with, and nothing reads them as a launch: prep writes a deck and its
-launch together, once ([`architecture.md`](?doc=execution/architecture.md) A3).
+launch together, once ([`architecture.md`](?doc=execution/architecture.md) A3)
+— but for the one line launch writes into a run's copy of a deck, a
+continued force-constant call's first atom
+([`architecture.md`](?doc=execution/architecture.md) § 2.2).
 What `jobset/agreement` checks at a launch is a benchmark trial's cold start
 (`check_trial_starts_cold`, `job-system.md` R-L29), read from the deck's own
 restart keywords by the one reader of a deck's restart group, which the run

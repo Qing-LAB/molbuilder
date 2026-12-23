@@ -646,11 +646,15 @@ def _plan_2_100(path: Path) -> None:
 
 def _plan_2_109(path: Path) -> None:
     """A plan as molbuilder 2.109.2 prepared it: each job without the phases
-    it takes over, which a job records since Refine Raman (2.110.0)."""
+    it takes over, which a job records since Refine Raman (2.110.0), and a
+    SIESTA vibration's saying a re-run of it does not continue, as every
+    release before 2.116.0 wrote it."""
     def edit(plan):
         plan["written_by"] = "2.109.2"
         for job in plan["jobs"]:
             job.pop("carried")
+            if job.get("phases"):
+                job["resumes"] = False
     _json_edit(path, edit)
 
 

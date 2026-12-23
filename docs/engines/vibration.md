@@ -2273,13 +2273,18 @@ copies onto the stage's job (`Job.finish`).
   SIESTA reads a density it finds unless told `.false.` (`DM.UseSaveDM`
   defaults true) and a geometry only when told `.true.` (`MD.UseSaveXV`
   defaults false), so both answers are written, never left to the default.
+  A call continued from its last run (§ 5.11, part 6) starts the same way,
+  from that run's `.DM` — its reference density, converged, since a call
+  continues only where an atom was finished whole (§ 5.4).
 
 What a stage launched again carries over is `siesta/warm-files.toml`'s
 `[vibration]` section ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
-§ 4.2a): `.FC` and `.FCC` are listed but never copied, since SIESTA starts a
-force-constant run again at `FC.First` — the section says so
-(`resumes = false`), so the run's script says a run launched again starts
-from its first step rather than calling it a resume
+§ 4.2a): `[base]`'s `.DM` and `.XV` — the density read, the geometry never
+(above) — and `.FC` and `.FCC`, listed but never copied: SIESTA writes
+`.FC` afresh at its reference step, so a copy would be overwritten before it
+is read. The section states `resumes = true`: a force-constant call short of
+done continues from the atoms its last run finished, read where they lie
+(§ 5.11, part 6), and the run's script says it continues
 ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.4).
 The `relax` call reads the `[optimization]` section and carries its `.CG`;
 the optical calls read `[optical]` (§ 5.11, part 6).
@@ -2305,6 +2310,19 @@ $1 + 6\,n_{\mathrm{free}}$ force evaluations (§ 5.7 counts what they cost). Wha
 | `<label>.XV` | the **last displaced** geometry, not the input | the last free atom `FC.Displacement` off along z |
 | `<label>.DM`, the usual outputs | the reference (undisplaced) step's density (`save_density_matrix.F90` writes it at the first step only), the `.out` with the version line and, with *Compute IR* on, the charges SIESTA prints at every step (§ 5.3) | |
 | `<label>.spectra.json` | **the result**, at the run's root (`run-<n>/`), not in this call's folder: written by the step after this call and again by the job's last step (§ 5.5; § 5.11, part 3) | |
+
+**What a stopped run leaves.** SIESTA writes a displacement's rows as soon as
+its SCF ends, and closes the file (`ofc.f90`): whenever the run stops — at
+its own stop before the time limit (it checks the clock inside the SCF
+loop, `siesta_forces.F90`, and stops once less than the run card's
+time-limit slack is left, 600 s by default,
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6), or
+killed — the `.FC` holds the header and one block of $N$ rows for each
+displacement finished, in the order above. The displacement whose SCF was
+running leaves nothing. The output holds each finished step — its geometry,
+its forces and, with *Compute IR* on, its charges — and the `.DM` the
+reference density, converged once the reference step has ended. What a later
+run continues from is the stopped run's **whole atoms** (§ 5.11, part 6).
 
 The run script `prep` writes treats each call like any SIESTA run: it
 activates the environment, runs SIESTA on the ranks and cores per rank
@@ -2369,13 +2387,21 @@ works out on the host is guessed at on the compute node.
 
 | input | read from | through |
 |---|---|---|
-| `SystemLabel`; the species (atomic number per label); the atoms in the deck's order (held first, § 5.2); `FC.First` / `FC.Last`, the atoms the run nudged, read through the one function for engine numbering (`engine_atom_index`). The held atoms are the rest — in the held-first copy, exactly the set `Geometry.Constraints` names (§ 7's I6). A range that is not the trailing run of atoms is refused | the deck | the fdf reader, `parse/fdf.py` |
+| `SystemLabel`; the species (atomic number per label); the atoms in the deck's order (held first, § 5.2); `FC.First` / `FC.Last`, the atoms the run nudged, read through the one function for engine numbering (`engine_atom_index`). The held atoms are the rest — in the held-first copy, exactly the set `Geometry.Constraints` names (§ 7's I6). A range that is not the trailing run of atoms is refused | the deck — of a call continued over runs, each run's its own; the call's range is its first run's `FC.First` to `FC.Last` (§ 5.11, part 6) | the fdf reader, `parse/fdf.py` |
 | which axes of the box repeat — which whole-body turns survive (R3) — and the box the run had | the deck's engine-offset block | the block's one reader, `deck_record.extract_engine_offset`; the box it states through `deck_record.engine_box_in`, and applied to the result's structure by the structure's one rule, `Structure.in_engine_box` |
 | the tolerance the reference geometry was relaxed to (*What the finish judges*, below); the person's statement, `already_relaxed`; the thermochemistry's temperature, `temperature_K`; the stage's name; the molbuilder that prepared the deck | the deck's `vibration` block, written by `prep` | its reader beside that one, `deck_record.extract_vibration_record` |
-| the force constants | `<label>.FC` | `parse/engines/siesta_fc.py` |
-| the reference geometry and its forces (FC step 0); SIESTA's version | the run's output | SIESTA's one reading pass, `siesta_reader` |
+| the force constants | `<label>.FC` — of a call continued over runs, each run's for the atoms it gives, a stopped run's read to its whole atoms (§ 5.4) | `parse/engines/siesta_fc.py` |
+| the reference geometry and its forces (FC step 0); SIESTA's version; with *Compute IR* on, every step's charges | the run's output — of a call continued over runs, the reference from the first of its runs that gives an atom, each movement's charges from the run that gave its atom | SIESTA's one reading pass, `siesta_reader` |
 | the order back to the user order | the deck's atom-metadata block, its `atom_order` — none for a deck in the user order ([`model/overview.md`](?doc=model/overview.md) § 2.2a) | the block's reader and the structure module's read of its order record, `deck_record.extract_atom_metadata` and `structure.order_record_in` |
 | the masses: every atom's, as `prep` stated them — `chemistry.atomic_mass`, the isotope-averaged standard weights (§ 7's I3) | the deck's `vibration` block | `deck_record.extract_vibration_record`; written into the result as `equilibrium.masses_amu` (§ 6.2) |
+
+**A force-constant call continued over runs is read whole** by this
+reader, `read_force_constant_run`, which asks the call's parts (§ 5.11,
+part 6) — for every reader of the force constants: the record step after
+the call, the optical calls' record steps, this finish, the finish by hand
+and the displacement sweep alike. The deck's `vibration` block is read from
+the call's last run's deck; the result's `config.deck` cites its first
+run's, whose range is the call's.
 
 **When the finish fails**, the session log names the reason and the run
 reads failed. Then — the commands written for a calculation
@@ -2410,7 +2436,8 @@ reads failed. Then — the commands written for a calculation
    every call runs again from the deck, the force constants from `FC.First`
    ([`job-system.md`](?doc=execution/job-system.md) § 5.4, *A stage
    launched again*); launched warm, the run would take over every call its
-   last run finished (§ 5.11, part 6):
+   last run finished, and continue a force-constant call from the atoms its
+   runs finished (§ 5.11, part 6):
 
    ```bash
    molbuilder jobset launch task --bundle P/spectrum/CO2 \
@@ -2471,8 +2498,9 @@ The modules this route runs, and what each answers, are § 8.1's file map.
 ```text
 fdf      = the deck, through parse/fdf.py; its molbuilder blocks through deck_record
 perm     = order_record_in(extract_atom_metadata(deck))            # held-first, stated by the deck
-fc       = read_fc(<label>.FC)                                     # (n_free, 3, ±, N, 3), eV/Å²
-ref      = the first step of the output with forces (FC step 0)    # sorted order, as the deck
+parts    = call_parts(the call's folder)                           # one run, or the runs of a call continued (§ 5.11, part 6)
+fc       = each part's read_fc(<label>.FC), the atoms it gives     # (n_free, 3, ±, N, 3), eV/Å²
+ref      = the reference step of the first part that gives an atom  # its FC step 0; sorted order, as the deck
 H_AA     = mean over ± of fc[a, α, ·, b, β], a, b ∈ FREE           # the central difference
 H_AA     = ½ (H_AA + H_AAᵀ);  × Bohr²/Hartree_eV                   # symmetrise; → Hartree/Bohr²
 modes    = result_modes(H_AA, masses_amu, R_ref, held, axis_kind, cell, perm,
@@ -2494,7 +2522,8 @@ write <label>.spectra.json at the run's root:  engine 'siesta', the SIESTA versi
 **What it refuses** — each as the job's failure, its reason in the session
 log:
 
-- a `.FC` whose row count is not $6\,N\,n_{\mathrm{free}}$;
+- force constants whose rows are not $6\,N\,n_{\mathrm{free}}$ — of a call
+  continued over runs, its runs together not covering the free atoms;
 - a range of nudged atoms whose length disagrees with the free set;
 - an order record that cannot be read — its two directions not inverse
   one-to-one maps, or its key not a sort's;
@@ -2754,7 +2783,9 @@ a new sweep is numbered with are 1, 2, 2, …
 ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3). Each
 stage's job writes its own result in its own run (§ 5.5) — its
 `<label>.FC`, its output, its `<label>.spectra.json` — the raw data at that
-displacement, never merged or moved.
+displacement, never merged or moved; a stage's force-constant call continued
+over runs is read whole by the call's one reader (§ 5.11, part 6), the
+sweep's comparison of the force constants among its readers.
 
 ```mermaid
 flowchart LR
@@ -2885,9 +2916,9 @@ root; it adds only what the comparison derives:
 
 | the record's key | what it holds | how |
 |---|---|---|
-| `stages[]` | per stage: its name; the paths of its attempt, its spectrum and its `.FC`; what it varies (the names its description overrides of the template, each at the value its prep recorded, `prepared-with.json` — the value its runs computed, never the description's value since, [`job-system.md`](?doc=execution/job-system.md), *Changed after it ran*); the displacement SIESTA used (`fc_displacement_ang`, from the stage's spectrum, which read it from the `.FC` header) and the atoms it nudged, `fc_range_engine_1based` — `FC.First … FC.Last` in SIESTA's numbering, the deck's held-first order (§ 6.2); its asymmetry diagnostic; its stationarity verdict with the largest free-atom force and the criterion; its mode and removed-motion counts; SIESTA's version | read from the stage's spectrum; what it varies from its prep's record |
+| `stages[]` | per stage: its name; the paths of its attempt, its spectrum and its `.FC` — of a force-constant call continued over runs, its last run's, the call read whole from there (§ 5.11, part 6); what it varies (the names its description overrides of the template, each at the value its prep recorded, `prepared-with.json` — the value its runs computed, never the description's value since, [`job-system.md`](?doc=execution/job-system.md), *Changed after it ran*); the displacement SIESTA used (`fc_displacement_ang`, from the stage's spectrum, which read it from the `.FC` header) and the atoms it nudged, `fc_range_engine_1based` — `FC.First … FC.Last` in SIESTA's numbering, the deck's held-first order (§ 6.2); its asymmetry diagnostic; its stationarity verdict with the largest free-atom force and the criterion; its mode and removed-motion counts; SIESTA's version | read from the stage's spectrum; what it varies from its prep's record |
 | `modes[]` | per mode of the reference stage (the first with a result): its frequency at every stage — for a member of a degenerate set, each stage's member of the same rank within the set — the matched mode's index there, the shapes' overlap, the change from the reference, the spread across stages, and a flag when a tolerance was given | modes matched **by shape**, by the one alignment of two calculations' modes (`normal_modes.aligned_modes`, § 6.11, part 6): the mass-weighted eigenvectors over the free atoms, assigned one to one so the total is largest, a degenerate set matched as a set and turned onto the reference stage's — its overlap, after the turn, with the span of the reference mode's set (`overlap_with_set` of § 6.11, part 6), and a set's rows the least of its members', one number for the set. A mode of no set is never compared by rank: ranks swap between displacements when two modes are near-degenerate, and by rank two different motions would be compared. A member of a set is: it meets each stage's member of the same rank within the set, lowest with lowest — which member meets which is the eigensolvers' turn, the set's sorted frequencies are not, so a change of the set's split is seen (`displacement_sweep.mode_rows`) |
-| `force_constants[]` | per stage against the reference: the largest change of any force constant over the block both nudged, in eV/Å², and that change relative to the largest constant | $H(\delta)$ from each stage's raw `.FC`, through the one reader (`parse/engines/siesta_fc.py`) |
+| `force_constants[]` | per stage against the reference: the largest change of any force constant over the block both nudged, in eV/Å², and that change relative to the largest constant | $H(\delta)$ from each stage's raw `.FC`, through the force-constant call's one reader (`read_force_constant_run`, § 5.5), which reads each `.FC` by `parse/engines/siesta_fc.py` |
 | `tolerance_cm1` | the threshold a person gave (`summarize task --tolerance-cm1 X`), or `null` | a mode is flagged when its spread exceeds it; without one nothing is flagged — the numbers are stated and the judgement is the person's |
 | `pending[]` | stages whose result is still to come: the stage, its attempt, its state (described; prepared and not launched — *ready to launch* or *waits for*, the ready door's; `pending`, `queued`, `running`) and its words — a run's, the one sentence for a run holding no result; a stage with no run, the ready door's detail | the run's state read once (`continuation.stage_run_state`) |
 | `failed[]` | stages whose run ended without a readable result, or whose state does not read: the stage, its attempt, its state (`failed`, `finished` without the spectrum, `unreadable`) and its words — the one sentence, or the result's reader's refusal | as `pending[]` |
@@ -3173,7 +3204,9 @@ is the result file).
 **One stage, `freq`, on both engines: one prep, one launch, one run, one
 job.** PySCF's run is one script whose phases call PySCF inside its own
 process (§ 4.1). SIESTA's run is a list of calls, walked in order by one
-job. Prep fixes every setting in each phase's deck; the job works out only
+job. Prep fixes every setting in each phase's deck — but the force
+constants' first atom, which launch writes where a call continues over runs
+(part 6); the job works out only
 coordinates — as PySCF's script does with `mol.set_geom_` — and writes them
 into `coordinates.fdf` beside the deck, which the deck reads with libfdf's
 own include syntax, `%block AtomicCoordinatesAndAtomicSpecies <
@@ -3324,7 +3357,7 @@ optical calls.
 | who | where | makes |
 |---|---|---|
 | **prep** | this machine | the stage folder, `01_freq/`: one folder per phase the settings turn on — `relax/` unless the structure is stated relaxed, `fc/`, and `optical/` when *Compute Raman* is on — each with its deck, run script, `coordinates.fdf`, deck checks and bundles; `launch/`, with the queue's header where the job is queued; and the first run, `run-0/`, opened: its `relax/` (when on) and `fc/` calls and its `optical/` container, each filled from the stage |
-| **launch** | this machine | each later run, `run-<n>/`, opened the same way; the run's launch record, `run.json`; the walk and its log in `launch/`; the run's index, listing every call it can know; each prepared call's `.continued-from` where it starts from another call; on a launch again, the calls it takes over, copied whole (part 6), and the rest opened again with what is their own; where its dry pick finds nothing, how the pick ended (§ 5.12, part 0) |
+| **launch** | this machine | each later run, `run-<n>/`, opened the same way; the run's launch record, `run.json`; the walk and its log in `launch/`; the run's index, listing every call it can know; each prepared call's `.continued-from` where it starts from another call; on a launch again, the calls it takes over, copied whole (part 6), and the rest opened again with what is their own — a force-constant call it continues, the first atom it goes on from, written into its deck (part 6); where its dry pick finds nothing, how the pick ended (§ 5.12, part 0) |
 | **the walk** | the node | each call's run script, in order; each call's seed, copied into its folder just before it runs (part 3) |
 | **each call's run script** | the node | SIESTA's run in the call's folder — its output, its logs, its conclusion, SIESTA's own files — with the two report steps around it (part 3) |
 | **the record step after the `fc` call** | the node | the modes and the result; each optical call planned, every mode's — its folder filled from the run's `optical/` copy with what is its own, its coordinates, its `.continued-from` and its index entry (part 3's per-phase table) |
@@ -3418,8 +3451,10 @@ fi
   limit counts what is left of the whole run's (part 7a).
 - Each call is one `run_member` line: its name, its folder, its run script.
 - **Each call's seed is copied by the walk just before it runs**: `fc` gets
-  the relaxation's `.DM`, every optical call the force constants' `.DM`. No
-  Python step copies a file.
+  the relaxation's `.DM`, every optical call the force constants' `.DM`. A
+  force-constant call continued from its last run gets that run's own
+  instead, handed over by launch with the plan (part 6). No Python step
+  copies a file.
 - **The loop** walks the optical calls the force constants planned —
   folders that did not exist when launch wrote the walk — **as the pick
   names them**: before each call the pick script, in `optical/`, names the
@@ -3462,7 +3497,7 @@ them (`steps = { before = "plan", after = "record", finish = "finish-run", pick 
 
 | step | runs | does |
 |---|---|---|
-| `plan <deck>` | before SIESTA, from `point started` | writes the call's coordinates where they come from another call (the per-phase table below), and records in the call's index entry its deck's and coordinates' sha256, where the coordinates came from and its seed. **If it fails, the call fails**: SIESTA is not started, and the conclusion names the step — *finish failed (mb_vibration.pyz plan)* |
+| `plan <deck>` | before SIESTA, from `point started` | writes the call's coordinates where they come from another call (the per-phase table below), and records in the call's index entry its deck's and coordinates' sha256, where the coordinates came from and its seed — a continued call's, its last run's, handed over by launch. **If it fails, the call fails**: SIESTA is not started, and the conclusion names the step — *finish failed (mb_vibration.pyz plan)* |
 | `record <deck> <out> --exit <rc>` | after SIESTA, from `point ended`, whether SIESTA succeeded or not, once the call's end, exit code and verdict are stamped | writes what the call came to (the per-phase table below), asking the one done rule whether the call is done (part 6). After a clean SIESTA, **if it fails, the call fails** — *finish failed (mb_vibration.pyz record)*. It sends nothing: the run's events are the report step's |
 | `pick <deck>` | in the run's `optical/`, from `point pick`, before each optical call (the pick script) | names the call to run next by the stage's weights in `optical/next-point`, stamping it picked and each call's turn; nothing when no mode on is left, its end recorded (§ 5.12, part 0; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*). It sends nothing |
 | `finish-run <deck>` | once: from `point ended` of the call that leaves none to run — every call listed has ended, or builds on a call that did not run (part 5) — or, at the optical loop's end, from `point finish` in `optical/`; after the index is closed, the calls never picked stamped *left out* | writes the result and the optical data file final. The report step then stamps the finish's entry in the index (started, ended, exit code) and sends the run's `finish` (part 7a); a finish that exits non-zero makes the run failed |
@@ -3471,7 +3506,8 @@ No step knows whether it is first or last: the index and the notification
 record decide, so a launch again that runs three optical calls finishes
 after its third and sends one `finish`. **The shell runs SIESTA, always
 through a run script prep wrote; Python decides coordinates and writes
-records.** No setting is chosen in the job: each is in the deck prep wrote.
+records.** No setting is chosen in the job: each is in the deck prep wrote,
+or launch wrote — a continued force-constant call's first atom (part 6).
 
 **Each phase, step by step.** Here $R_0$ is the force-constant run's
 reference geometry, $Q$ a mode's coordinate (in amu½·Å), $\delta Q$ the
@@ -3483,7 +3519,7 @@ and writes:
 | phase | its coordinates (the plan step) | its seed (copied by the walk) | what the record step writes |
 |---|---|---|---|
 | `relax` | the structure, its held atoms listed first (§ 5.2) — prep's `coordinates.fdf`, copied with the folder | none — or, when a launch again runs a `relax` call that was not done, that call's own last files (part 6) | into its index entry, the relaxation record — its moves, its largest force, the fingerprint of the geometry reached — read from its output. The `fc` call's plan step reads the geometry itself from that output |
-| `fc` | the relaxed geometry, read from the `relax` call's output; the structure itself when it is stated relaxed | `relax`'s `.DM`; its `.continued-from` written by launch | the modes, the result and the optical calls (below) |
+| `fc` | the relaxed geometry, read from the `relax` call's output; the structure itself when it is stated relaxed | `relax`'s `.DM`; its `.continued-from` written by launch — or, when a launch again continues an `fc` call not done, that call's own last `.DM`, handed over by launch, which also writes its first atom (part 6) | the modes, the result and the optical calls (below), read from the call whole (part 6) |
 | `optical` | frame 0: $R_0$; each other frame: $R_0 \pm \delta Q\,L$, written by the `fc` call's record step as it planned the call (`vibration.displaced`, the rule a frame set is written by too) | `fc`'s `.DM` — $R_0$'s density, from which every displacement of the force-constant run started (§ 5.3; frame 0 then converges in one SCF iteration, part 12); its `.continued-from` written by the `fc` call's record step, or by launch when it opens the call again | its ε₂(ω) and its SCF facts, into `<label>.optical.nc` |
 
 **The `fc` call's record step**, in order — the result written last, so a
@@ -3527,7 +3563,7 @@ the finish use, with nothing of their own but the verb that walks the table:
 | what it does | module | who else calls it |
 |---|---|---|
 | reads the previous call's output: the relaxed geometry; the force-constant run's reference geometry, charges and version | `parse/engines/siesta_reader.py`, SIESTA's one reading pass, with `siesta_frames.py` | every reader of a SIESTA output |
-| reads `.FC` into the Hessian, and $\delta$ | `parse/engines/siesta_fc.py` | the displacement sweep (§ 5.9) |
+| reads the force-constant call whole — its parts (`call_parts`), each run's `.FC` into the Hessian, and $\delta$ | `spectra/siesta_vibration.read_force_constant_run`, each `.FC` by `parse/engines/siesta_fc.py` | the record step after the force constants, each optical call's record step, the finish, the finish by hand, the displacement sweep (§ 5.9) |
 | the modes | `spectra/vibrational_analysis.py` → `results.result_modes` → `normal_modes.vibrational_modes` | the PySCF route (§ 4.5) |
 | which modes | `spectra/selection.select_modes`, on *Raman for* as the deck's `vibration` block states it — on SIESTA, which modes are on where the stage's `raman-order` gives no line (`selection.mode_weight`, § 5.12, part 0) | the PySCF route |
 | the frames $R_0 \pm \delta Q\,L$, and $\delta Q$ | `vibration.displaced`; `vibration.raman_step_q` (part 9) | the frame-set maker (§ 5.10 ③) |
@@ -3550,7 +3586,9 @@ one structure shares is written once: the labels, the held atoms in
 `Geometry.Constraints`, the atom-order record, and the cell and placement in
 the `ATOM-METADATA` and `engine-offset` record blocks (§ 5.3). So one deck
 serves every call of a phase. What differs per call is its coordinates, in
-`coordinates.fdf`, and what the call is, in the index and the data file — as
+`coordinates.fdf`, and what the call is, in the index and the data file — a
+force-constant call continued over runs its first atom too, in its run's
+copy of the deck (part 6) — as
 PySCF records its displacements in its result, not in its script. The three
 decks share the stage's one name, `<label>_01_freq.fdf`, each in its phase's
 folder, and `part` chooses their sections:
@@ -3634,7 +3672,7 @@ call reads the decision:
 | phase | done when |
 |---|---|
 | `relax` | it finished, converged or not (part 5) |
-| `fc` | it finished, its SCF converged, and its `.FC` lies beside it — the analysis refuses an `.FC` whose row count is not 6 × (free atoms) × (all atoms) (§ 5.5) |
+| `fc` | it finished, its SCF converged, and its `.FC` lies beside it — the analysis refuses force constants whose rows are not 6 × (free atoms) × (all atoms) (§ 5.5); of a call continued over runs, its last run so, its runs together covering the free atoms (below) |
 | `optical` | it finished, its SCF converged, and its `.EPSIMG` lies beside it |
 
 In every phase, a call whose own step failed is not done: its conclusion
@@ -3658,23 +3696,195 @@ converged SCF to be done even when *Abort if the SCF hits its cycle cap*
 (`scf_must_converge`) is off**: that setting only lets SIESTA carry on past
 an SCF that did not converge; the call is still not done, in both places.
 
-**A call not done runs again in the new run**, from its phase's start, by
-its row's warm-files section; launch copies a `relax` call's files by that
-section. These are the warm files the job declares, so prep's plan of the
-stage (`STAGE-PLAN.md`, its *restart files it declares* column) and
-`status <stage>` name the relaxation's files (`.XV .DM .CG`) — and none
-where the run relaxes nothing or the stage starts clean:
+**A call not done runs again in the new run** as its phase's row below
+says — from its start, or continued from its last run, launch copying that
+run's files by the row's warm-files section. **The stage's job lists the
+files a launch again hands over, for each phase that continues**
+(`siesta_rung.job_facts`, from each phase's warm-files section): the
+relaxation's `.XV .DM .CG` where the stage relaxes, the force constants'
+`.XV .DM` in every stage — a stage stated relaxed too — and none where the
+stage starts clean. Prep's plan of the stage (`STAGE-PLAN.md`, its *restart
+files it declares* column) and `status <stage>` name them:
 
 | phase | a call not done, launched again | its warm-files section |
 |---|---|---|
 | `relax` | continues from its own last geometry, density and optimiser history, copied into the new run's `relax/` by launch — one hand-over, its `.continued-from` naming the last run's call: *continued from* — as any relaxation launched again does (`restart`, `continue` by default) | `[optimization]` |
-| `fc` | again from its first displacement: SIESTA cannot resume one | `[vibration]`, `resumes = false` |
+| `fc` | continues from the whole atoms the runs before it finished, at the atom launch writes into its deck (below) — one hand-over, its `.continued-from` naming the last run's call: *continued from*; a call with nothing to go on from walked from its start (below) | `[vibration]` (§ 5.3), `resumes = true` |
 | `optical` | again, from this run's `fc/` density, as the loop seeds it | `[optical]`: `.EPSIMG` its product; `.contrib.EPSIMG` the engine's scratch, kept beside the call ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a); `resumes = true` |
+
+**A force-constant call continued over runs** *(the person, 2026-12-22:
+"force constant is a designed step by ourselves … there is no reason why we
+cannot continue a fc calculation from one of the designed movement"; "we
+should not bump up version or change file/dir format"; "for fc calculation,
+all position and the fc calculation for each movement of atoms should show
+up in the result tab and also for the next optical calculation")*. A
+force-constant call is $1 + 6\,n_{\mathrm{free}}$ SCFs (§ 5.4): on a junction
+of 12 free atoms at about 80 min an SCF, about 97 h, past a 72 h time limit. A
+call not done continues from the **whole atoms** the runs before it
+finished:
+
+- **Why the parts join exactly.** Each block of `.FC` is one movement's
+  $(F_{\mathrm{ref}} - F)/(\pm\delta)$, and an atom's force constant along
+  an axis is the mean of its two sides, $-[F(+) - F(-)]/2\delta$ (§ 5.5): the
+  reference force cancels within each pair of sides, and an atom's six
+  movements are made in one run. Every movement's SCF starts from the
+  reference density (§ 5.3), so two runs at one geometry, of one
+  calculation but for their range, give the table one run gives, to the
+  SCF's tolerance.
+- **Where it goes on is launch's decision** — what can be known before the
+  job runs is made on this machine (part 2). SIESTA starts a force-constant
+  run at an atom (`FC.First`) and moves each atom six times, so the next run
+  starts at the first free atom the runs before it did not finish whole: its
+  last run's `FC.First` and the whole atoms that run's `.FC` holds (§ 5.4).
+  Launch, as it hands the call its last run's files, writes that atom into
+  this run's copy of the deck — the `FC.First` line as the deck writer
+  spells it (`siesta/vibration_deck`), with a comment beside it,
+  *continues 01_freq/run-0/fc: 8 of 12 free atoms done*; `FC.Last` as
+  prepared — one of its planned writes beside the files it hands over
+  (`materialize.hand_over`). It is the one line launch writes into a deck
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.2).
+  The atom, the comment and launch's words are one answer, the
+  declaration's `continues_at` (`spectra/vibration_points`, over the call's
+  parts below;
+  [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.2),
+  so they cannot disagree; launch's line says it, and the ledger keeps that
+  line. The atom is said as SIESTA's — its number in the deck, held atoms
+  first, never the person's own (`model/overview.md` § 2.2a). The movements
+  the stopped atom finished, five at most, run again;
+  launch's words count them — *the stopped atom's 1 movement runs again*,
+  *… 3 movements run again* — and say nothing of them where the run stopped
+  before its next atom's first movement ended.
+  Each run's deck says what its SIESTA ran. Nothing else is compared: a
+  launched stage's runs are one calculation — prep refuses another
+  ([`execution/job-system.md`](?doc=execution/job-system.md) R-P5, *Every
+  refusal*) — and the call's coordinates are the relaxation's, taken over
+  whole.
+- **What it starts from**: the files launch hands over — the last run's
+  `.DM`, the reference density converged (§ 5.3) — and the coordinates every
+  force-constant call has: the relaxation's, or the structure's where the
+  stage is stated relaxed (part 3).
+- **Nothing to go on from: it starts over, and says so.** A call whose
+  runs hold no free atom whole — its last run stopped in the reference SCF
+  or the first atom's movements, which run again either way — or hold every
+  one (their last SIESTA ended, its record step did not) starts over. So
+  does a call its last run left none of the files — the job ended before
+  it, or the stage is set to start clean — as any point of a run of points
+  does ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
+  § 1.2). Each is walked from its start, as in a first run: nothing handed
+  over, its range whole, its start the relaxation's density, recorded as a
+  first run's is (*started from* the relaxation's call; *from what prep
+  wrote* where the stage is stated relaxed). One question decides it,
+  `continuation.warm_left`, which asks the kind's `continues_at`, so the
+  walk, the words and the run's record agree. A call that ran is said with
+  its reason — *the force constants, not done, start over -- 01_freq/run-0
+  finished none of them*; *…, start over -- every free atom is in
+  01_freq/run-0, but the call was not recorded done*; a call that never
+  began, its relaxation having used the time, is said no more than in a
+  first run. Never a refusal.
+- **Each run keeps what its SIESTA did.** No file is copied, merged or
+  rewritten. run-0's `fc/` holds its whole atoms and the movements of the
+  atom it stopped in, and reads *failed* as it ended; run-1's holds its own
+  reference step and the atoms it moved, its `.continued-from` naming
+  run-0's call. A run whose force constants a later run continues is part
+  of that call, and is kept with it.
+- **The call's parts** are one function's, which travels with the job
+  (`siesta_vibration.call_parts`): from a call's folder back — a call taken
+  over to the call it was taken from (its index entry's `taken_from`, one
+  hop), then each run's `.continued-from` while it reads *continued from*
+  (`runrecord.point_source`), never past *started from*, the call's start
+  in its first run — the call's runs in order, **each giving its whole atoms
+  from its `FC.First`, up to the next run's `FC.First` or as far as its
+  `.FC` holds whole atoms, whichever comes first**. A run that finished no
+  whole atom gives none. A call one run gave whole — taken over or not — is
+  read where it is opened, as before: it has no parts to say, and its
+  result cites its own deck. Launch's count is read from the parts, and so
+  are the Results tab's frames of the runs before the one opened — that run
+  shows each of its own movements, the one it is in or stopped inside too
+  ([`web/trajectory.md`](?doc=web/trajectory.md) § 4).
+- **The call is read whole, by its one reader**, `read_force_constant_run`
+  (§ 5.5), which asks the parts: each run's force constants for the atoms it
+  gives; the reference geometry and forces from the reference step of the
+  first of its runs that gives an atom (the same geometry in every run, so
+  the Results tab's frames and the analysis share one reference); each
+  movement's charges from the run that gave its atom; the nudged range the
+  call's whole; the deck's `vibration` block — the masses, *Raman for*, the
+  temperature, the molbuilder that prepared it — from its last run's deck,
+  the one prepared for the run that computes now. Every reader of the force
+  constants reads through it: the record step after the call (the modes,
+  the optical calls planned), each optical call's record step, the finish
+  and the finish by hand (§ 5.5), and the displacement sweep (§ 5.9). Its
+  identity, wherever force-constant calls are compared (the merged Raman
+  table's *one call*, § 5.12), is its last run's call; its result cites its
+  first run's deck, whose range is the call's (§ 6.2, `config`).
+- **The range is the run's**: SIESTA's own reading of *the same
+  calculation* sets `FC.First` aside, as it sets the run settings aside —
+  two decks that differ only in the atom a force-constant run starts at are
+  one calculation ([`execution/job-request.md`](?doc=execution/job-request.md)
+  § 6, its owner). So a continued run's deck is still the stage's: the Run
+  panel's *Deck* row and its *check report* read as before (`runs.Run.current`,
+  [`model/parse.md`](?doc=model/parse.md) § 5d.4). Prep's check of a
+  launched stage is unchanged by it: a changed set of held atoms changes
+  `Geometry.Constraints` and the coordinates, which it still reads.
+- **Done** is the last run's, by the table above, and the runs together
+  covering the free atoms: the record step's reading refuses runs that do
+  not, its failure the call's `step_error`.
+- **On the Results tab** each run's `fc/` stays on the ladder as its own
+  call, the result at the run's root is the whole call's, and the call's
+  frames are the steps its force constants are read from in the runs
+  before — the reference, then the movements — then every movement of the
+  run opened
+  ([`web/trajectory.md`](?doc=web/trajectory.md) § 4).
+
+**An example, step by step** — the junction this was made for. Say its deck
+has 40 atoms: 28 gold atoms held, listed first, and 12 free, SIESTA's atoms
+29–40. Say each SCF takes 82 minutes; the run card's time limit is 72 hours,
+and SIESTA stops itself 10 minutes before it.
+
+1. **run-0 runs out of time.** Its force constants start with `FC.First 29`,
+   `FC.Last 40`. In its time SIESTA finishes 52 SCFs — the reference, the
+   six movements of each of the first 8 free atoms (48), and 3 movements of
+   the 9th — and stops during the 9th atom's fourth movement. `run-0/fc/`
+   holds its output, steps 0–51 (the reference and 51 movements); its
+   `JUNC.FC`, the header and 51 blocks of 40 rows — 8 whole atoms and 3
+   blocks of the 9th; and its `JUNC.DM`, the reference density. The call
+   reads *failed*, stopped at its time limit, and the run has no result.
+2. **You prepare the stage again with the same settings, and launch.** The
+   prep is needed once, because run-0 was prepared by a release before force
+   constants could continue: launched without it, launch refuses, naming
+   the prep, and `status` gives the prep as its group's step
+   ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused
+   at acting*). A stage prepared since is launched again as it is. Launch reads run-0's `fc/`: its deck starts at SIESTA's atom 29 and
+   its `.FC` holds 8 whole atoms, so the call goes on at SIESTA's atom 37.
+   Its line says *runs the force constants (from run-0/fc: JUNC.XV, JUNC.DM;
+   8 of 12 free atoms done, goes on at SIESTA's atom 37 -- the stopped
+   atom's 3 movements run again)*. It writes `FC.First 37`, with its comment, into
+   `run-1/fc/`'s copy of the deck, and hands it run-0's `JUNC.DM`.
+3. **run-1 runs.** SIESTA reads that density, so its reference SCF
+   converges in a few iterations, then moves atoms 37–40: 24 movements,
+   about 33 hours. `run-1/fc/` holds its own output (steps 0–24), its own
+   `JUNC.FC` (24 blocks) and its `.continued-from`, naming
+   `01_freq/run-0/fc`. Nothing in run-0 is changed.
+4. **The record step reads the call whole** — atoms 29–36 from run-0's
+   `.FC`, 37–40 from run-1's, the reference from run-0's step 0 — computes
+   the modes, writes the result at `run-1/` and plans the optical calls. The
+   result states `fc_range_engine_1based` `[29, 40]` and cites run-0's deck,
+   which starts at 29.
+5. **On the Results tab**, run-1's `fc` shows 73 frames, steps 0–72: steps
+   0–48 from run-0, the rest run-1's, as its status line says — *steps 0–48
+   from 01_freq/run-0/fc; the rest this run's*. Run-0's 3 movements of atom
+   37, made again in run-1, are not shown. Run-0's `fc`, opened, shows its
+   own 52 steps and the movement it stopped inside, *Stopped*. While run-1
+   works, its movements appear one by one after run-0's 49 frames. In a notebook, `read_steps(".../run-1/fc")` gives the same 73
+   steps, and `read_steps(".../run-0/fc")` run-0's 52 finished ones.
+6. **If the optical calls run out of time in run-1**, the next launch takes
+   the force constants over into run-2, and run-2's `fc` still shows the
+   whole call, its status line *steps 0–48 from 01_freq/run-0/fc, 49–72 from
+   01_freq/run-1/fc*.
 
 **Which calls a run took over** is launch's decision, recorded in the run's
 index (each entry's `taken_from`), and `status` reads it there. A `relax`
-call continued warm ran in its own run — walked here, continued from its
-last run's files — so it was not taken over. A call taken over keeps its
+call or an `fc` call continued warm ran in its own run — walked here,
+continued from its last run's files — so it was not taken over. A call taken over keeps its
 entry's facts and outcome, and no stamp: it did not run in this run — a
 *Refine Raman* stage's taken-over `fc` call runs its step after the engine
 alone, to plan the stage's optical calls: it writes its outcome anew, and
@@ -3704,6 +3914,21 @@ the calls still to run by the call that planned them, their folder and how
 many. `status` counts the calls taken over in the run's count: *relax taken
 over · fc taken over · optical 11 of 11 done (1 taken over)* once the run
 ends (`vibration_phases.count_words`; `job-system.md` § 5.4, *the count*).
+A force-constant call continued is said with how far it got, the
+declaration's `continues_at` (runs-of-points § 2.2) — on launch's own line,
+the walk's, *runs the force constants (from run-0/fc: JUNC.XV, JUNC.DM; 8
+of 12 free atoms done, goes on at SIESTA's atom 37 -- the stopped atom's 3
+movements run again)*; on `status`, prep's preview and Task setup's
+*Continues from*, as a relaxation continued is (`continuation.resumed_in`),
+the same words after it — `status`'s line for the failed group, *the force
+constants, not done, continuing from it: 8 of 12 free atoms done, goes on at
+SIESTA's atom 37 -- the stopped atom's 3 movements run again*. A call that
+starts over is said on launch's line with the start a first run's walk
+names, then its reason, *runs the force constants (from the relaxation's
+JUNC.DM; the force constants, not done, start over -- 01_freq/run-0
+finished none of them)*; on `status`,
+prep and Task setup's *Continues from*, its reason after the run's sentence
+(above).
 
 **When nothing is left to run** — every call done, or, its weights putting
 no unfinished mode on, nothing left to pick (§ 5.12, part 0;
@@ -3760,7 +3985,7 @@ this table names only what is the vibration's:
 
 | what | read by | the vibration's part |
 |---|---|---|
-| a call's folder | its folder record (`calcdirs.where`) says it is a point below the run; its state comes from its own files and the run's launch record | none: it reads as a transport point does — its own output, session log, monitor log, conclusion |
+| a call's folder | its folder record (`calcdirs.where`) says it is a point below the run; its state comes from its own files and the run's launch record | none: it reads as a transport point does — its own output, session log, monitor log, conclusion; but the frames of a force-constant call continued over runs, which the Results tab reads across the call's runs (part 6; [`web/trajectory.md`](?doc=web/trajectory.md) § 4) |
 | a call's output | the SIESTA output parser: the trajectory for `relax`, the force-constant reader for `fc`'s `.FC`, the `.EPSIMG` reader ([`model/parse.md`](?doc=model/parse.md) § 5f) | the `.EPSIMG` reader |
 | the run's state | the run of points' rule (runs-of-points § 4.4), over each call's own files | its words: the count (below), composed by `vibration_phases.count_words`, which travels beside the job, so the run's `finish` and this machine's `status` count alike |
 | a call, in words | the vibration's call type, `vibration_phases.Call`: its phase, name, mode, side and words, the same on the wire | *the relaxation*, *the force constants*, *the equilibrium*, *mode 3 (1245 cm⁻¹), +δQ* |
@@ -4886,6 +5111,35 @@ carried CO₂'s 500 Ry calculation, made again by
     hair below the run's is refused naming the width as asked and the run's
     as shown, two different numbers. Catches a script's `np.int64(532)`
     refused as no positive number, and a refusal printing two equal widths.
+20. **A force-constant call stopped and continued over runs** (part 6) —
+    the test suite's CO₂ stated relaxed, its run stopped by its line once
+    its `fc` call has eight or more movements (run-0), again after two more
+    (run-1), then once the call is done and an optical call has begun
+    (run-2), and launched once more to its end (run-3)
+    (`tests/test_siesta_vibration_e2e.py`, `continued_fc`; e2e). It checks:
+    - **where it goes on**, launched again from run-0 and from run-1: the
+      new run's deck's `FC.First` the first free atom not whole, its
+      `FC.Last` the same; launch's line and `status` saying how far the
+      call got; the run's `.continued-from` naming the call it continues;
+      the deck still *the same calculation*. Catches a call walked from its
+      start again — every atom done computed again — or going on inside an
+      atom;
+    - **the result one run gives**: run-3's result read across the runs —
+      its nudged range the call's whole, the deck it cites the first run's,
+      its Hessian and its frequencies within what the SCF tolerance allows
+      of the same call one run made. Catches a call read from its last run
+      alone, an atom's force constants missing or counted twice.
+
+    The Results tab's side of the same runs is
+    [`web/trajectory.md`](?doc=web/trajectory.md) § 8's.
+21. **A force-constant call that finished no atom** — the test suite's
+    CO₂, relaxing, its run stopped once its `fc` call has begun and before
+    a free atom is whole (`tests/test_siesta_vibration_e2e.py`,
+    `stopped_in_fc`; e2e): `status` says *the force constants, not done,
+    start over -- 01_freq/run-1 finished none of them*, and launch's dry
+    run takes the relaxation over and says the same inside the start's
+    parentheses. Catches a call said to continue from nothing, and a run
+    whose relaxation is done said to have left nothing to go on from.
 
 **No test holds a forbidden mode's residue to $1/\delta Q^2$ on a real
 run.** That law is the central difference's, for a residue of one fixed
@@ -5019,7 +5273,9 @@ the weight decides, the preparation of a mode's calls is the code's.)*
    raise a weight in `<NN>_<stage>/raman-order`; where every call is done, to
    start over with `--cold` (§ 5.11, part 6). After you raise a weight on a
    finished run, `jobset status` and the Results tab name *launch it again* as
-   the next step.
+   the next step — a stage prepared before 2.116.0, its group's prep
+   ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at
+   acting*).
    No queue allocation is held waiting.
 5. **What is coming is shown everywhere the run is.** Each mode shows its
    weight and where it comes from (its line, or *Raman for*), and two things:
@@ -5603,9 +5859,9 @@ way, by its own declaration and floor
 | `modes_thermal` | both | **derived** (§ 6.6): `{temperature_k, thermal_spread_amu12_ang, mean_quanta}` — the modes' temperatures, the file's own list (§ 6.6), and each mode's spread and mean quanta at each; an imaginary mode's row `null`; the block `null` before the modes exist, stated so from the run's first write (§ 6.5) |
 | `thermo` | both | `regime`, the headline temperature — and pressure for `rrho`, `null` for `vibrational-only` — with `zpe_eh`, `h_eh`, `s_eh_k`, `g_eh`, `n_modes`, `n_imag_excluded`, `n_rigid_removed`, `note`, and `grid` (§ 4.7) |
 | `selected_mode_idxs_1based` | PySCF | the modes that got the electronic-structure probe |
-| `config` | both | how it was computed. PySCF: what the description held, as a dict. SIESTA: the engine, the kind (`calculation`), the stage, and `deck` — the force-constant call's deck: its `name` and the file's `sha256`; its `keywords` and `blocks`, every keyword and block it states, as written — the functional, the basis, the mesh, the k-points, the species — **all except the geometry** (the coordinates and the lattice, which the result states as its structure); and its `pseudopotentials`, each species' `<label>.psml` SIESTA opened beside the deck, by name and sha256 |
+| `config` | both | how it was computed. PySCF: what the description held, as a dict. SIESTA: the engine, the kind (`calculation`), the stage, and `deck` — the force-constant call's deck, of a call continued over runs its first run's, whose range is the call's (§ 5.11, part 6): its `name` and the file's `sha256`; its `keywords` and `blocks`, every keyword and block it states, as written — the functional, the basis, the mesh, the k-points, the species — **all except the geometry** (the coordinates and the lattice, which the result states as its structure); and its `pseudopotentials`, each species' `<label>.psml` SIESTA opened beside the deck, by name and sha256 |
 | `methods_text` · `bibliography_keys` | both | the composed paragraph and the keys it cites (§ 4.10) — at load, a view shown adds its sentence (§ 5.10 ②, § 5.11, part 10), the Raman's with its citation among the keys |
-| `engine_metadata` | both | engine-specific facts; SIESTA: `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based`, `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` (§ 5.5). `fc_range_engine_1based` is `FC.First … FC.Last` in SIESTA's numbering — the deck's held-first order, 1-based — named as the engine's here and in `fc-sweep.json`'s stage rows: an engine fact, not an atom's identity ([`model/overview.md`](?doc=model/overview.md) § 2.2a) |
+| `engine_metadata` | both | engine-specific facts; SIESTA: `fc_file`, `fc_displacement_ang`, `fc_range_engine_1based`, `fc_asymmetry_max_ev_ang2`, `reference_force_criterion_ev_ang` (§ 5.5). `fc_range_engine_1based` is `FC.First … FC.Last` in SIESTA's numbering — the deck's held-first order, 1-based — named as the engine's here and in `fc-sweep.json`'s stage rows: an engine fact, not an atom's identity ([`model/overview.md`](?doc=model/overview.md) § 2.2a). Of a force-constant call continued over runs (§ 5.11, part 6), `fc_range_engine_1based` is the call's whole range — its free atoms — and `fc_file` its last run's `.FC` |
 | `optical` | SIESTA | the optical calls' citation (§ 5.11, part 8); `null` where no optical call was planned, and on PySCF: <br/>• `data_file` · `data_sha256` — the calls' data file at the run's root, and its bytes' sha256; <br/>• `direction` — the light's three components (`Optical.Vector`); <br/>• `displacement_ang` — $\delta$, the force-constant run's step; <br/>• `step` — the Raman step, `{rule, zero_point_fraction}`: `force_constant_step` with `null`, or `zero_point_fraction` with $f$ — the rule each mode's $\delta Q$ was taken by (§ 5.11, part 9); <br/>• `selection` — `{asked, applied}`; <br/>• `reference` — frame 0's state; <br/>• `modes[]` — `{mode, frequency_cm1, dq_amu12_ang, plus, minus}`, each side's state one of the six of `OPTICAL_STATES` — `finished`; `not done`, it ran to its end but does not count (its SCF not converged, or a file it must leave missing); `failed`; `not run`, the run stopped before reaching it; `left out`, its mode was off and the run ended without picking it (§ 5.12, part 0); `pending`, no result yet. <br/>A key not one of these is said and not read (§ 6.7); one missing, or a state not one of the six, is refused |
 | `partial_charges` | SIESTA | `{displacement_ang, steps, charges_e}` — the force-constant run's steps in SIESTA's order (§ 5.4): `steps[i]` is `{atom, axis, side}`, the displaced atom by user index, `x`/`y`/`z`, −1 or +1, step 0 the reference `{null, null, 0}`; `charges_e.hirshfeld[i]` and `charges_e.voronoi[i]` every atom's charge at step `i`, in e, positive where electrons left the atom, in the user order (§ 5.10 ②). `null` when the deck asked for none (*Compute IR* off), and on PySCF; a deck that asked and an output that printed none is the record step's error, the force-constant call then not done |
 | `runtime_info` | PySCF | CPU, threads, GPU — the run's set-up as it started (`runtime_info.runtime_facts`), never the machine's name: which machine a run ran on is the run's own records' — its session log, the run panel's *Host* ([`web/results.md`](?doc=web/results.md), *Computation*)  — not its result's, which is shared and kept |
@@ -6285,10 +6541,10 @@ SIESTA from the label (§ 5.4).
 | `<label>.optical.nc` | the run's root, a SIESTA run whose optical calls were planned | **the optical calls as data** (§ 5.11, part 8): every frame's $\varepsilon_2$ over the photon energies, its mode, side, $\delta Q$ and geometry, its state and the run that computed it, its SCF facts, and the settings the calls read; the result cites it by name and sha256 | the force constants' record step, every frame pending; each optical call's record step; the finish (`spectra.optical_data.write_optical_data`) |
 | `<label>.fc-sweep.json` | the calculation root | a SIESTA displacement sweep's comparison: each stage and what it varied (with units), every mode's frequency per stage matched by shape, how far the force constants moved, the paths of every stage's own files, and the stages without a result with their state (§ 5.9) | `jobset summarize task` |
 | `<label>.raman-stages.json` | the calculation root | the Raman across the *Refine Raman* stages at one laser, as it stood when written: each stage's run and width, each mode's merged row, the cut, the stages pending or failed (§ 5.12, part 0.1, item 7) | `jobset summarize task --laser-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` |
-| `<label>.FC` · `<label>.FCC` | the `fc` call's folder, `run-<n>/fc/` | **the raw force constants**: one header (atoms, the displacement in Å), then one row of three numbers in eV/Å² per displaced atom, direction, side and atom (§ 5.4); `.FCC` the same with the held atoms' rows zeroed | SIESTA |
+| `<label>.FC` · `<label>.FCC` | the `fc` call's folder, `run-<n>/fc/` | **the raw force constants**: one header (atoms, the displacement in Å), then one row of three numbers in eV/Å² per displaced atom, direction, side and atom (§ 5.4); `.FCC` the same with the held atoms' rows zeroed. Of a call continued over runs, each run's holds the atoms its SIESTA moved, the call read whole by its one reader (§ 5.11, part 6) | SIESTA |
 | `<label>_<NN>_<stage>.out` | each SIESTA call's folder — `relax/`, `fc/`, `optical/f<NNN>/` under `run-<n>/` | the engine's own account — every displacement's SCF and forces; FC step 0, in the `fc` call's, is the reference geometry and its forces (§ 5.5) | SIESTA's stdout |
 | `<label>_<NN>_<stage>.pyscf.log` · `<label>_<NN>_<stage>.log` · `<label>_<NN>_<stage>_geom_optim.xyz` | the PySCF run | the engine's own account; PySCF's own log; geomeTRIC's trajectory | PySCF |
-| `<label>_<NN>_<stage>.fdf` | the stage's call folders, copied into each call's folder and into the run's `optical/`, from which each optical call's is copied (§ 5.11, part 2) | the deck, and in its record the engine-offset and `vibration` blocks and the atom-metadata block's order record — the order the deck is written in and the way back to the user order — which the finish reads (§ 5.2, § 5.3; `model/overview.md` § 2.2a) | `prep` |
+| `<label>_<NN>_<stage>.fdf` | the stage's call folders, copied into each call's folder and into the run's `optical/`, from which each optical call's is copied (§ 5.11, part 2) | the deck, and in its record the engine-offset and `vibration` blocks and the atom-metadata block's order record — the order the deck is written in and the way back to the user order — which the finish reads (§ 5.2, § 5.3; `model/overview.md` § 2.2a) | `prep`; a continued force-constant call's `FC.First`, launch (§ 5.11, part 6) |
 | `<label>_<NN>_<stage>.runwrap.log` | each SIESTA call's folder; the run on PySCF | the session log: the wrapper's lines, the monitor's start, and the finish's (§ 5.5) | the wrapper |
 | `<label>_<NN>_<stage>.points.json` · `notified.json` · `<label>_<NN>_<stage>.monitor.log` | a SIESTA run's root, `run-<n>/` | the run's index (every call, what it is and how it ended, the finish step's entry), its notifications, its monitor log (§ 5.11, parts 2 and 7a) | launch, and the calls' report steps |
 
@@ -7890,7 +8146,8 @@ each in § 1.2.
   geometry is not, and the deck writes both answers (§ 5.3). The
   vibration's warm-file section lists
   `.FC` and `.FCC` and never carries them — inventory only, since SIESTA
-  starts a force-constant run at its first nudge every time; the optical
+  writes `.FC` afresh at its reference step, and a call continued reads each
+  run's `.FC` where it lies (§ 5.3; § 5.11, part 6); the optical
   section names `.EPSIMG`, its product, and an optical call starts from the
   `.DM` its run's `fc` call seeds.
   - *Holds in*: `siesta/vibration_deck.start_state_lines`;
@@ -8037,7 +8294,8 @@ each in § 1.2.
 - **I25 — A sweep's summary loses nothing and copies nothing.** Every
   stage's files stay in its attempt, and the record names them. The summary
   adds only the comparison — modes matched by shape, the frequency changes,
-  the force-constant changes read from the raw `.FC` — and flags only
+  the force-constant changes read from the raw `.FC` through the
+  force-constant call's one reader (§ 5.11, part 6) — and flags only
   against a tolerance the person gave (§ 5.9).
   - *Holds in*: `spectra/displacement_sweep.py`.
   - *Pinned by*: `tests/test_siesta_vibration_e2e.py` (the sweep's record).
@@ -8070,7 +8328,7 @@ each in § 1.2.
 | `molbuilder/siesta/vibration_phases.py` · `molbuilder/spectra/vibration_points.py` · `molbuilder/runpoints.py` | the phases of a SIESTA vibration run — `PHASES`, `Call`, the optical calls' one layout (`optical_calls`), what is to come (`queue_of`, `raman_for`, `LEFT_OUT_WHY`, § 5.12, part 0), a stage's weights read and written (`stage_weights`, `write_stage_weights`), each mode's state and place (`mode_queue`, part 0.2) and its states' one order (`MODE_STATE_ORDER`, which the Raman view asks too), a call's index entry (`point_entry`), an optical call's side in words (`SIDE_WORDS`, the one spelling `Call.words` and the Raman view's side not done say it by), the count's words (`count_words`) and the run's size in words (`run_size_words`) (§ 5.11, parts 3, 7 and 9); the run of points' declaration (`POINTS`, a `jobset.points.PointsOf`, the kind table's `[vibration.on.siesta.points]`); the run's index, its stamps and its rules (`runpoints`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)) — what prep, launch's walk, `status`, the Results ladder and the run door read |
 | `molbuilder/postprocess.py` | a script's one import ([`model/parse.md`](?doc=model/parse.md) § 3): the vibration — `vibration`; its views — `infrared_view`, `raman_view`, `activity_classes`, `degenerate_set_totals`; a mode's rows — `is_imaginary`, `largest_move`, `projected_on_mode`; across *Refine Raman* stages — `raman_stages`, `write_raman_stages`, `read_raman_order`, `raman_queue`, `next_optical_call`; the Raman step — `RAMAN_STEPS`, `raman_step_q`, `raman_step_words`; its files — `read_spectra_data`, `read_optical_data`, `read_raman_data`, `read_steps_data`, `atom_index_map`, and `export`; the motion toolkit's — `write_frame_set`, `read_frame_set`, `outermost_move`, `frame_rows`, `weights_for_set`, `reaveraged`; and the generic tools `Oscillator`, `states`, `dist`, `oscillator`, `sampling` ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1) — each handing its question to the module that owns it |
 | `molbuilder/spectra/vibrational_analysis.py` | the analysis, engine-neutral: `vibrational_analysis` — a free-atom block, masses, geometry, held set, frame and the structure whole → `SpectraResults`, its modes from `results.result_modes`, its forces judged by `results.judged_force` (§ 4.5, § 5.5); the one remedy for a geometry off its stationary point, `nonstationary_remedy`, which prep and the PySCF deck write too (§ 5.5) |
-| `molbuilder/spectra/siesta_vibration.py` | the SIESTA run's Python: `plan`, `record`, `pick` and `finish-run`, the vibration's own steps — `plan` and `record` run by each call's report steps around its engine, `pick` by the pick script before each optical call, `finish-run` once no call is left; `read_force_constant_run`; `main`, which the entry of `mb_vibration.pyz` runs, and `VERBS`, the steps it runs, which a kind's record may name (`finish`, the analysis by hand, is none) (§ 5.5, § 5.11, part 3) |
+| `molbuilder/spectra/siesta_vibration.py` | the SIESTA run's Python: `plan`, `record`, `pick` and `finish-run`, the vibration's own steps — `plan` and `record` run by each call's report steps around its engine, `pick` by the pick script before each optical call, `finish-run` once no call is left; `read_force_constant_run`, and a force-constant call's runs, `call_parts` (§ 5.11, part 6); `main`, which the entry of `mb_vibration.pyz` runs, and `VERBS`, the steps it runs, which a kind's record may name (`finish`, the analysis by hand, is none) (§ 5.5, § 5.11, part 3) |
 | `molbuilder/parse/engines/siesta_epsimg_reader.py` · `parse/engines/siesta_epsimg.py` | an optical call's `.EPSIMG`: its one reader, travelling, and its registered parser (§ 5.11, part 7) |
 | `molbuilder/parse/engines/siesta_eig_reader.py` · `parse/engines/siesta_eig.py` | an SCF's `.EIG`: its one reader (`read_eig`, `Eig.homo_lumo_gap_ev`), travelling, and its registered parser (§ 5.12) |
 | `molbuilder/parse/engines/siesta_frames.py` | a SIESTA reading made the parser's Frames — `trajectory_of`, `structure_of`, travelling: the `relax` call's record is of its trajectory, and the record step's geometry rows its structures (§ 5.11, part 3) |
@@ -8117,7 +8375,7 @@ flowchart TB
   subgraph JOB["launch task — one job"]
     PY["the PySCF script, its rules from mb_pyscf.pyz:<br/>relax → SCF → the Hessian over the free atoms<br/>(dipole_derivatives) → results.result_modes, the one path →<br/>thermochemistry → strengths and α → the probe"]
     SR["SIESTA's run of points, submit._points_walk:<br/>the relax call → the fc call → the optical calls"]
-    REC["mb_vibration.pyz record, after the fc call:<br/>siesta_fc.read_fc → the Hessian's free block →<br/>vibrational_analysis → results.result_modes, the user order back →<br/>the optical calls planned by the Raman step"]
+    REC["mb_vibration.pyz record, after the fc call:<br/>read_force_constant_run, the call whole<br/>(each part's siesta_fc.read_fc) → the Hessian's free block →<br/>vibrational_analysis → results.result_modes, the user order back →<br/>the optical calls planned by the Raman step"]
     FIN["mb_vibration.pyz finish-run, once no call is left"]
     W["sidecars.spectra.write_spectra_payload:<br/>.spectra.json and .spectra.nc<br/>optical_data: .optical.nc"]
   end

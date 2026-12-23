@@ -89,19 +89,27 @@ def test_a_walk_started_again_runs_no_point(tmp_path, monkeypatch):
     ("vibration", "freq"),          # a run of points
     ("optimization", "coarse"),     # a run of one
 ])
-def test_a_warm_launch_with_nothing_to_take_is_refused_and_status_says_cold(
+def test_a_warm_launch_with_nothing_to_take_starts_from_the_beginning_and_says_so(
         calculation, stage, tmp_path, monkeypatch):
-    """`job-system.md` R-L17, for a run of points as for a run of one: a
-    stage launched again warm continues from its newest launched run, so a
-    run that left nothing it takes -- no point done, no point's warm files;
-    none of the files a run of one continues from -- is refused before
-    anything is written, naming the cold launch; and `status`'s step for
-    its group (*The next step*, a failed group's line) is that cold launch,
-    line for line.  THE SILENT FAILURE: a new run recorded as continuing
-    from one it took nothing from; `status` printing the warm launch its own
-    launch refuses.  The road: H2 launched here, its run ending in its
-    activation before it wrote anything, then `status`, then launched again
-    warm."""
+    """`job-system.md` § 5.4, *a run left nothing to go on from* -- the one
+    definition, for a run of points as for a run of one (the person,
+    2026-12-22: "if run-0 did not finish anything, then say it ... what
+    matters is run-1 knows what's next"): a stage launched again warm from a
+    run that left nothing a launch again takes -- no point done and none
+    going on from what it left; none of the files a run of one continues
+    from -- is launched, never refused: the new run starts from the
+    beginning, its launch record naming no run it continued from, as a cold
+    launch's does; launch and `status` say so in one sentence, *01_freq/run-0
+    left nothing to go on from, so it starts from the beginning*, and
+    `status`'s step for its group (*The next step*, a failed group's line) is
+    the launch it says, no `--cold` in it; launch's own line, once sent,
+    says the sentence first and offers no `--cold` to start it over.  THE
+    SILENT FAILURES: the launch refused, naming `--cold` (to 2.115.4); a
+    new run recorded as continuing from one it took nothing from; a line
+    that says it starts from the beginning and then how to start it over.  The road: H2 launched here, its run
+    ending in its activation before it wrote anything, then `status`, then
+    launched again warm."""
+    from molbuilder.runrecord import read_continued_from
     from support.road import jobset, prepared_here
     bundle, run, _names = prepared_here(tmp_path, monkeypatch, "false",
                                         name="H2here",
@@ -115,16 +123,20 @@ def test_a_warm_launch_with_nothing_to_take_is_refused_and_status_says_cold(
     step = status.output.split("each group, and what is next:\n", 1)[1]
     again = jobset("launch", "task", "--stage", stage, "--bundle", bundle,
                    "--mode", "direct", "--foreground", "--yes")
-    assert again.exit_code != 0, again.output
-    assert "which is impossible here" in again.output, again.output
-    launches = lambda said: [ln.strip() for ln in said.splitlines()
-                             if "jobset launch" in ln]
-    cold = launches(again.output)
-    assert cold and all("--cold" in ln for ln in cold), again.output
-    assert launches(step) == cold, (step, again.output)
-    assert ("its latest run left nothing a warm launch takes, so `--cold` "
-            "starts it over") in " ".join(step.split()), step
-    assert not (run.parent / "run-1").exists()
+    assert "which is impossible here" not in again.output, again.output
+    assert (run.parent / "run-1").is_dir(), again.output
+    said = (f"{run.relative_to(bundle).as_posix()} left nothing to go on "
+            f"from, so it starts from the beginning")
+    flat = " ".join(again.output.split())
+    # LAUNCH'S OWN LINE, the run's sentence first, and no way offered to
+    # start over what already starts from the beginning.
+    assert f"launched again into run-1: {said}" in flat, again.output
+    assert "To start it over" not in flat, again.output
+    assert said in " ".join(step.split()), step
+    launches = [ln.strip() for ln in step.splitlines()
+                if "jobset launch" in ln]
+    assert launches and not any("--cold" in ln for ln in launches), step
+    assert read_continued_from(run.parent / "run-1") is None
 
 
 

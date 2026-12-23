@@ -7,7 +7,9 @@ MODULE  stepsdata (L2; the run door's steps, the engine table's SCF columns,
 ROLE    :func:`data_file_bytes` -- the file composed now from what the runs
         hold, each read by the one reader of a run's steps (`runs.steps_at`),
         so every row stands on the person's atom as ``read_steps`` hands it
-        back: written nowhere, an export hands it out -- an optimization's data
+        back -- each run's own steps, a force-constant call continued over
+        runs too, which ``read_steps`` reads whole: written nowhere, an export
+        hands it out -- an optimization's data
         file and a vibration's runs alike; :func:`read_data_file` -- the file
         back as data, refusing another schema by name
 USED-BY optimization.export, spectra.export, postprocess (``read_steps_data``)

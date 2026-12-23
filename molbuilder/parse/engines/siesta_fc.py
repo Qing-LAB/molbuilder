@@ -19,6 +19,13 @@ the forces computed with every atom present.
 The file does not say WHICH atoms were displaced -- only how many.  The
 caller knows: it is the range the deck wrote, the free atoms of the sorted
 copy (`model/overview.md` § 2.2).
+
+SIESTA writes the header at the run's first step and appends each
+movement's block as it ends, closing the file each time (`ofc.f90`), so a
+run stopped part way leaves whole blocks: this reader reads it to its whole
+atoms -- 51 blocks over 40 atoms, 6 for each of 8 atoms and 3 of a 9th,
+read as the 8 atoms -- and says how many blocks were written, so the
+movements past them can be counted (`engines/vibration.md` § 5.11, part 6).
 """
 from __future__ import annotations
 
@@ -49,12 +56,15 @@ class ForceConstantFile:
     n_atoms: int
     #: the nudge, in Å, as the header states it
     displacement_ang: float
-    #: how many atoms were nudged -- the length of the FC range
+    #: how many atoms were nudged whole -- six movements each; of a
+    #: finished run, the length of its FC range
     n_displaced: int
     #: ``k[p, i, side, b, j]``: displaced atom ``p`` (by position in the
     #: range), direction ``i``, side (0: minus, 1: plus), atom ``b``,
-    #: force component ``j`` -- eV/Å²
+    #: force component ``j`` -- eV/Å²; the whole atoms' blocks alone
     k: np.ndarray
+    #: the movements' blocks the file holds, past the whole atoms too
+    n_blocks: int
 
 
 def read_fc(path) -> ForceConstantFile:
@@ -87,25 +97,29 @@ def read_fc(path) -> ForceConstantFile:
         raise FileUnreadable(
             f"{p.name}: a force row is not three numbers: "
             f"{exc}") from exc
+    if rows.size == 0:
+        rows = rows.reshape(0, 3)
     if rows.ndim != 2 or rows.shape[1] != 3:
         raise FileUnreadable(
             f"{p.name}: force rows must carry three "
             f"components; got shape {rows.shape}")
+    if n_atoms <= 0 or rows.shape[0] % n_atoms:
+        raise FileUnreadable(
+            f"{p.name}: {rows.shape[0]} force rows is not a whole number "
+            f"of movements of {n_atoms} atoms -- the file is cut inside a "
+            f"movement or is not an FC file for this structure")
     # SIESTA'S ORDER (`siesta_grammar.FC_STEP_PATTERN`): each axis, each
     # side within it.
     axes = len(dict.fromkeys(axis for axis, _side in FC_STEP_PATTERN))
-    per_displaced = len(FC_STEP_PATTERN) * n_atoms
-    if rows.shape[0] == 0 or rows.shape[0] % per_displaced:
-        raise FileUnreadable(
-            f"{p.name}: {rows.shape[0]} force rows is not a multiple of "
-            f"{len(FC_STEP_PATTERN)} x {n_atoms} atoms -- the file is "
-            f"truncated or is not an FC file for this structure")
-    n_displaced = rows.shape[0] // per_displaced
-    k = rows.reshape(n_displaced, axes, len(FC_STEP_PATTERN) // axes,
-                     n_atoms, 3)
+    n_blocks = rows.shape[0] // n_atoms
+    n_displaced = n_blocks // len(FC_STEP_PATTERN)
+    whole = n_displaced * len(FC_STEP_PATTERN) * n_atoms
+    k = rows[:whole].reshape(n_displaced, axes,
+                             len(FC_STEP_PATTERN) // axes, n_atoms, 3)
     return ForceConstantFile(path=str(p), n_atoms=n_atoms,
                              displacement_ang=displacement_ang,
-                             n_displaced=n_displaced, k=k)
+                             n_displaced=n_displaced, k=k,
+                             n_blocks=n_blocks)
 
 
 def _two_sided_mean(fc: ForceConstantFile,

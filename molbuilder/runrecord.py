@@ -423,8 +423,10 @@ def run_output(where, names: "_rf.RunNames", engine: str
     beside a job as well as here, where the run door is not: by the steps
     of a run of points (a vibration call's coordinates and facts, a
     transport round's NEGF count) and a charged deck's Makov-Payne script,
-    each naming its engine.  Inside molbuilder a run's output is the run
-    door's (`runs.Run.stdout`)."""
+    each naming its engine -- and a force-constant call's runs
+    (`spectra.siesta_vibration.call_parts`), beside a job and here alike.
+    Inside molbuilder a run's output is otherwise the run door's
+    (`runs.Run.stdout`)."""
     for role in _rf.stdout_roles(engine):
         out = Path(where) / names.name(role)
         if out.is_file():

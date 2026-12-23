@@ -37,8 +37,9 @@ from ..runrecord import RunRef
 #: longer holds (:attr:`Readiness.blocked`): its prep is its way on, said
 #: with its line wherever its group's step is (`runstatus._steps`).
 SOURCE_REMOVED = "removed"
-#: The wait of a stage an older molbuilder prepared (`Job.an_older_prep`):
-#: launch refuses what that prep wrote, so its prep is its way on too.
+#: The wait of a stage an older molbuilder prepared
+#: (`Calculation.older_prep`): launch refuses what that prep wrote, so its
+#: prep is its way on too.
 PREPARED_BEFORE = "prepared before"
 #: THE WAITS ONLY A STAGE'S OWN PREP CLEARS, said with that prep's line.
 ITS_PREP_CLEARS = (SOURCE_REMOVED, PREPARED_BEFORE)
@@ -204,10 +205,11 @@ class GroupAnswer:
         prepared again).  A launched group changed since its prep is not
         among them: its way on is its next step's (`runstatus._steps`).  And a
         member whose wait only its own prep clears (:data:`ITS_PREP_CLEARS`:
-        prepared to continue from a stage since removed, or by a molbuilder
-        before 2.101.0).  The one answer `prep task` offers by
-        (:func:`prep_offer`) and a group's lines on Task setup lead with its
-        prep by."""
+        prepared to continue from a stage since removed, or by an older
+        molbuilder, `Calculation.older_prep` -- a stage never launched; a
+        launched one's way on is its next step's).  The one answer `prep
+        task` offers by (:func:`prep_offer`) and a group's lines on Task setup
+        lead with its prep by."""
         return (not self.prepared
                 or bool(self.since_prepared and not self.launched)
                 or any(a.blocked in ITS_PREP_CLEARS for a in self.answers))
@@ -898,15 +900,16 @@ def readiness(calc, stage: str) -> Readiness:
             # (`runstatus._steps`).
             return Readiness(stage, group, prepared=True, launched=True,
                              job_members=members, **since)
-        if job.an_older_prep:
-            # PREPARED BY A MOLBUILDER BEFORE 2.101.0: launch refuses what
-            # that prep wrote (`submit`), so the stage waits for its own
-            # prep, said with its line (`job-contracts.md` § 6.1b, *Refused
-            # at acting*).
+        older = calc.older_prep(stage)
+        if older is not None:
+            # PREPARED BY AN OLDER MOLBUILDER (`Calculation.older_prep`):
+            # launch refuses what that prep wrote (`submit`), so the stage
+            # waits for its own prep, said with its line (`job-contracts.md`
+            # § 6.1b, *Refused at acting*).
             from .commands import block, prep_of
             return Readiness(
                 stage, group, prepared=True, blocked=PREPARED_BEFORE,
-                why=(f"{job.older_prep_words} --\n"
+                why=(f"{older} --\n"
                      + block(prep_of([stage], calc=calc))),
                 job_members=members, **since)
         cont, gather, why = first_launch_takes(calc, stage)

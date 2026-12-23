@@ -60,9 +60,10 @@ class Continuation:
     #: records only where it takes something (`runs-of-points.md` § 3).
     unit: Optional[str] = None
     #: A run of points launched again: the calls not done in that run that
-    #: its walk continues from the warm files they left there, in their
-    #: words (:func:`resumed_in`) -- said after what it takes over.
-    resumes: Tuple[str, ...] = ()
+    #: its walk continues from the warm files they left there, or starts
+    #: over, each ``(its words, where it goes on)`` (:func:`resumed_in`) --
+    #: said after what it takes over.
+    resumes: Tuple[Tuple[str, object], ...] = ()
     #: Where the stage it continues from stands in the ladder, in words --
     #: *the stage before it*, or *the first stage* a sweep's later stage
     #: continues from (:func:`_relation`).
@@ -546,9 +547,11 @@ def continues_said(task, stage: str, *, template_text=None,
     (`runrecord.no_run_said`); then, in ``calc`` -- the calculation the
     folder holds, ``None`` for none -- a launched stage what a launch again
     continues from, :func:`relaunch`'s answer: its own latest run -- a run
-    of points, every point done there taken over -- or no run; where warm
-    would take nothing from it and it has ended, the cold sentence `status`
-    says (:func:`relaunch_said`, asked with the state :func:`relaunch` read).
+    of points, every point done there taken over -- or no run; where it
+    has ended and left nothing to go on from (:func:`left_nothing`), the
+    sentence `status` says (:func:`relaunch_said`, asked with the state
+    :func:`relaunch` read); a job an older molbuilder prepared, its one
+    sentence (`calculation.Calculation.older_prep`), as `status` says it.
     What its prep recorded is the Prep card's to compare (`prepared_with`),
     never this column's.  Raises what the records' readers raise mid-edit."""
     from ..runrecord import no_run_said, took_over_said
@@ -562,18 +565,20 @@ def continues_said(task, stage: str, *, template_text=None,
                else _stage_said(task, stage, prev)])
     job = calc.job(stage) if calc is not None else None
     ran = launched_run(calc, job) if job is not None else None
-    if ran is not None:
+    older = calc.older_prep(stage) if ran is not None else None
+    if older is not None:
+        # A JOB AN OLDER MOLBUILDER PREPARED: its launch again is refused,
+        # its group prepared again -- the sentence the Prep card's next
+        # step says (`job-contracts.md` § 6.1b, *Refused at acting*).
+        out.append(older)
+    elif ran is not None:
         again = relaunch(calc, job, ran=ran)
-        # WARM WOULD TAKE NOTHING FROM IT AND IT HAS ENDED (R-L17): the
-        # sentence `status` and prep say (:func:`relaunch_said`), the cold
-        # launch its way on.
-        cold_words, cold = (relaunch_said(calc, stage, ran,
-                                          state=again.state)
-                            if again is not None
-                            and warm_takes_nothing(calc, stage, ran)
-                            else (None, False))
+        # IT HAS ENDED AND LEFT NOTHING TO GO ON FROM: the sentence `status`
+        # and prep say (:func:`relaunch_said`, `job-system.md` § 5.4).
+        nothing = (again is not None
+                   and ended_with_nothing(calc, stage, ran, state=again.state))
         out.append("launched again: " + (
-            cold_words if cold
+            relaunch_said(calc, stage, ran, nothing=True) if nothing
             else no_run_said(bool(by)) if again is None
             else took_over_said([every_done_in(again.unit,
                                           _own_said(ran, calc.base))])
@@ -643,28 +648,57 @@ def relaunch(calc, job, *, ran, cold: bool = False
                         else ())
 
 
-def warm_left(job, folder) -> List[str]:
-    """THE WARM FILES A POINT CONTINUED FROM ITS OWN LAST RUN TAKES -- each
-    of ``job``'s own (`model.warm_carry` of the job from itself) that its
-    ``folder`` in that run holds: none for a stage set ``restart: clean``,
-    or a folder its run left nothing in (`runs-of-points.md` § 3: a run
-    continues from another only where it takes something from it).  Asked
-    by the walk that hands them over (`submit._points_walk`), by the words
-    that say it will (:func:`resumed_in`) and by whether a launch again
-    would take nothing (:func:`warm_takes_nothing`), so they cannot
-    disagree."""
+def continues_at(calc, stage: str, point, folder):
+    """WHERE ``point``, CONTINUED FROM ITS OWN LAST RUN, GOES ON -- its
+    folder there ``folder`` -- by its kind's declaration
+    (`points.PointsOf.continues_at`, `runs-of-points.md` § 2.2): a
+    `points.ContinuesAt`, or ``None`` where its handed files carry it on
+    alone."""
+    from .points import points_of
+    declared = points_of(calc.task)
+    return (declared.continues_at(calc, stage, point, Path(folder))
+            if declared is not None else None)
+
+
+def warm_files_in(job, folder) -> List[str]:
+    """The warm files of ``job``'s own (`model.warm_carry` of the job from
+    itself) that ``folder`` holds -- a point's folder in its last run: what
+    its walk would hand it, before its kind is asked whether it goes on from
+    them (:func:`warm_left`); none where it never began there."""
     from .model import warm_carry
     return [f for f in warm_carry(job, job) if (Path(folder) / f).is_file()]
 
 
-def resumed_in(calc, stage: str, ran) -> Tuple[str, ...]:
-    """THE CALLS A LAUNCH AGAIN CONTINUES -- of ``stage``'s run ``ran``,
-    each its kind continues (its relaunch *continue*, `runs-of-points.md`
-    § 1.2: a SIESTA vibration's relaxation, `engines/vibration.md` § 5.11,
-    part 6), not done there by the one done door, whose folder there holds
-    the warm files its walk continues it from (:func:`warm_left`), in their
-    words; ``()`` for a kind whose points start over, or none left to
-    continue."""
+def warm_left(calc, stage: str, job, point, folder) -> List[str]:
+    """THE WARM FILES A POINT CONTINUED FROM ITS OWN LAST RUN TAKES -- each
+    of ``job``'s own (`model.warm_carry` of the job from itself) that its
+    ``folder`` in that run holds, where its kind says it goes on from them
+    (:func:`continues_at`): none for a stage set ``restart: clean``, a
+    folder its run left nothing in, or a point that cannot go on from what
+    it left (`runs-of-points.md` § 1.2, § 3: a run continues from another
+    only where it takes something from it).  The one question the walk that
+    hands them over (`submit._points_walk`) and whether a launch again takes
+    nothing (:func:`left_nothing`) ask; the words that say it will
+    (:func:`resumed_in`) ask its two parts, the files and the kind's
+    answer, as they say each."""
+    files = warm_files_in(job, folder)
+    if not files:
+        return []
+    at = continues_at(calc, stage, point, folder)
+    return [] if at is not None and at.starts_over else files
+
+
+def resumed_in(calc, stage: str, ran) -> Tuple[Tuple[str, object], ...]:
+    """THE CALLS A LAUNCH AGAIN CONTINUES, OR STARTS OVER -- of ``stage``'s
+    run ``ran``, each its kind continues (its relaunch *continue*,
+    `runs-of-points.md` § 1.2: a SIESTA vibration's relaxation and force
+    constants, `engines/vibration.md` § 5.11, part 6), not done there by the
+    one done door, whose folder there holds files its walk would hand it:
+    ``(its words, where it goes on)`` -- the declaration's answer
+    (:func:`continues_at`), ``None`` for a call its files carry on alone, a
+    `points.ContinuesAt` saying how far it got, or that it starts over and
+    why.  A call that never began says nothing.  ``()`` for a kind whose
+    points start over, or none left to continue."""
     from ..runpoints import CONTINUE
     from .points import points_of
     declared = points_of(calc.task)
@@ -672,28 +706,27 @@ def resumed_in(calc, stage: str, ran) -> Tuple[str, ...]:
         return ()
     job = calc.job(stage)
     names = calc.home(stage).names
-    return tuple(pt.words()
+    return tuple((pt.words(), continues_at(calc, stage, pt, pdir))
                  for pdir, pt in declared.points_in(calc, stage, Path(ran))
                  if declared.relaunch_of(pt) == CONTINUE
-                 and warm_left(job, pdir)
+                 and warm_files_in(job, pdir)
                  and not point_done(calc, stage, Path(ran), pdir, pt,
                                     names)[0])
 
 
-def warm_takes_nothing(calc, stage: str, ran) -> bool:
-    """WHETHER ``stage``, LAUNCHED AGAIN WARM FROM ``ran`` -- its newest
-    launched run -- WOULD TAKE NOTHING FROM IT where it would continue from
-    it (`job-system.md` R-L17): a run of one whose run holds none of the
-    files it continues from, by the check the launch's opener asks
-    (`materialize.continuation_files`); a run of points none of whose points
-    is done there by the one done door, and none whose relaunch is
-    *continue* left its warm files there (:func:`warm_left`), though such a
-    point is -- a job that ended before its first point wrote one.  Asked by
-    a run of points' walk, which refuses that launch naming ``--cold``
-    (`submit._points_walk`), and by the sentence `status`, prep's preview
-    and Task setup's *Continues from* say of a run that has ended
-    (:func:`relaunch_said`) -- `status`'s line then the cold launch -- so
-    they cannot disagree."""
+def left_nothing(calc, stage: str, ran) -> bool:
+    """WHETHER ``stage``'s RUN ``ran`` -- its newest launched run -- LEFT
+    NOTHING TO GO ON FROM: a launch again takes nothing from it
+    (`job-system.md` § 5.4, the one definition) -- a run of one, none of
+    the files it continues from, by the check the launch's opener asks
+    (`materialize.continuation_files`); a run of points, no point done there
+    by the one done door, and no point not done that goes on from what it
+    left (:func:`warm_left`).  Such a run starts from the beginning, and the
+    launch records no run it continued from.  Asked by the sentence
+    `status`, prep's preview and Task setup's *Continues from* say
+    (:func:`relaunch_said`), and by launch for a run of one
+    (`submit._launch_again`); a run of points' walk finds it from what it
+    takes as it plans (`submit._points_walk`), by the same two questions."""
     from ..runpoints import CONTINUE
     from .materialize import continuation_files
     from .points import points_of, rung_points_of
@@ -710,49 +743,56 @@ def warm_takes_nothing(calc, stage: str, ran) -> bool:
             return True
         return False
     declared = points_of(calc.task)
-    if declared is None or not job.warm:
+    if declared is None:
         return False
     names = calc.home(stage).names
     held = list(declared.points_in(calc, stage, Path(ran)))
-    continuing = [pdir for pdir, pt in held
-                  if declared.relaunch_of(pt) == CONTINUE]
-    return (bool(continuing)
-            and not any(warm_left(job, pdir) for pdir in continuing)
-            and not any(point_done(calc, stage, Path(ran), pdir, pt, names)[0]
-                        for pdir, pt in held))
+    return (not any(point_done(calc, stage, Path(ran), pdir, pt, names)[0]
+                    for pdir, pt in held)
+            and not any(warm_left(calc, stage, job, pt, pdir)
+                        for pdir, pt in held
+                        if declared.relaunch_of(pt) == CONTINUE))
 
 
-def relaunch_said(calc, stage: str, ran, *, state: Optional[str] = None
-                  ) -> Tuple[str, bool]:
-    """``(words, cold)`` -- WHAT ``stage``'s NEXT LAUNCH TAKES, launched again
-    from ``ran`` -- its newest launched run -- in the one sentence prep's
-    preview of a launched stage and `status`'s failed group say it in
-    (`commands.relaunch_words`); Task setup's *Continues from*
-    (:func:`continues_said`) says its cold launch alone -- and whether its
-    line is the cold launch (``cold``): warm would take nothing from ``ran``
-    (:func:`warm_takes_nothing`) and ``ran`` has ended -- a run still going
-    is said in its kind's words.  ``state`` is ``ran``'s state where the
-    caller read it already, else read here by the one state door
-    (:func:`stage_run_state`).  Its facts asked here, for each: whether it
-    is a run of points (`points.rung_points_of`), whether it continues
-    (`Job.relaunch_continues`), the calls its walk continues
-    (:func:`resumed_in`), and ``cold``."""
+def ended_with_nothing(calc, stage: str, ran, *,
+                       state: Optional[str] = None) -> bool:
+    """WHETHER ``stage``'s RUN ``ran`` HAS ENDED AND LEFT NOTHING TO GO ON
+    FROM (:func:`left_nothing`) -- a run still going has not left what it
+    will leave, and is said in its kind's words.  ``state`` is ``ran``'s
+    state where the caller read it already, else read here by the one state
+    door (:func:`stage_run_state`), asked last, only where it left nothing
+    so far.  Asked by :func:`relaunch_said` and by Task setup's *Continues
+    from* (:func:`continues_said`), which says that run's sentence alone."""
     from ..parse.dirs.job import NOT_ENDED_STATES
-    from .commands import relaunch_words
-    from .points import rung_points_of
-    points = bool(rung_points_of(calc, stage))
-    # A RUN STILL GOING has not left what it will leave: cold is said of a
-    # run that has ended, its state, where not handed in, asked last, only
-    # where warm would take nothing so far.
-    cold = (warm_takes_nothing(calc, stage, ran)
+    return (left_nothing(calc, stage, ran)
             and (state if state is not None
                  else stage_run_state(calc, stage, ran)[0])
             not in NOT_ENDED_STATES)
-    return (relaunch_words(
+
+
+def relaunch_said(calc, stage: str, ran, *, state: Optional[str] = None,
+                  nothing: Optional[bool] = None) -> str:
+    """WHAT ``stage``'s NEXT LAUNCH TAKES, launched again from ``ran`` -- its
+    newest launched run -- in the one sentence prep's preview of a launched
+    stage and `status`'s failed group say it in (`commands.relaunch_words`),
+    and Task setup's *Continues from* where that run left nothing
+    (:func:`continues_said`): where ``ran`` has ended and left nothing to go
+    on from (:func:`ended_with_nothing`; ``nothing`` where the caller asked
+    it already, ``state`` its state where the caller read it), that it
+    starts from the beginning.  Its facts asked here, for each: whether it
+    is a run of points (`points.rung_points_of`), whether it continues
+    (`Job.relaunch_continues`), the calls its walk continues or starts over
+    (:func:`resumed_in`), and whether it left nothing."""
+    from .commands import relaunch_words
+    from .points import rung_points_of
+    points = bool(rung_points_of(calc, stage))
+    if nothing is None:
+        nothing = ended_with_nothing(calc, stage, ran, state=state)
+    return relaunch_words(
         calc.task, points=points,
         continues=calc.job(stage).relaunch_continues,
         resumes=resumed_in(calc, stage, ran) if points else (),
-        takes_nothing=cold), cold)
+        left_nothing_in=(str(RunRef.at(calc.base, ran)) if nothing else None))
 
 
 def state_remedy(concluded: Optional[str], state: Optional[str],
@@ -860,7 +900,7 @@ def point_done(calc, stage: str, run, pdir, pt, names, *, st=None
     its verdict counts (`execution/runs-of-points.md` § 4.2).  The one
     question status (:func:`point_rows`), launch's walk, a reuse of a
     finished calculation and what a launch again takes (:func:`resumed_in`,
-    :func:`warm_takes_nothing`) ask of a point; ``st`` the point's state
+    :func:`left_nothing`) ask of a point; ``st`` the point's state
     where the caller read it already."""
     from ..deck_record import DeckRecordUnreadable
     from .points import points_of
@@ -1226,8 +1266,8 @@ def stage_run_state(calc, stage: str, run) -> "Tuple[str, str]":
     DOOR for a run's state, whichever kind (:func:`read_run`: a run of
     points by :func:`read_points`, any other run by the run door).
     Asked wherever a run's state alone is wanted: `jobset scratch`, a reuse of
-    a finished calculation, a displacement sweep, the cold sentence
-    (:func:`relaunch_said`)."""
+    a finished calculation, a displacement sweep, the sentence of a run
+    that left nothing to go on from (:func:`relaunch_said`)."""
     _ended, state, _conv, detail = read_run(calc, stage, run)
     return state, detail
 

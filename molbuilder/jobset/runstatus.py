@@ -22,7 +22,9 @@ rows (floor 4), each run's points read once per answer: the views a folder
 is read with (:func:`views_of` -- a calculation's ladder, :func:`ladder_view`;
 a run of points, :func:`points_view`; the point a folder is), the one
 reading of the run of points a file lies at the root of (:func:`run_reading`),
-and how the run a file belongs to is doing (:func:`run_answer`).
+how the run a file belongs to is doing (:func:`run_answer`), and the steps
+of the point a file is the output of, read across the runs its steps are
+read across (:func:`point_steps`).
 """
 
 from __future__ import annotations
@@ -646,6 +648,81 @@ def run_answer(path, *, reading: Optional[RunReading] = None
             "live": state in LIVE_STATES, "engine_elapsed_s": took}
 
 
+#: EARLIER RUNS' PARSES, kept with their mtimes (`web/trajectory.md` § 7):
+#: a call continued over runs joins them at every parse of the run opened,
+#: and they no longer change.
+_PART_PARSES: Dict[str, Tuple[float, Any]] = {}
+
+
+def _part_parse(output: Path):
+    """``output``'s parse by the registry, kept while its mtime holds."""
+    from ..parse import detect
+    key, mtime = str(output), output.stat().st_mtime
+    kept = _PART_PARSES.get(key)
+    if kept is None or kept[0] != mtime:
+        kept = (mtime, detect(output).parse(str(output)))
+        _PART_PARSES[key] = kept
+    return kept[1]
+
+
+def point_steps(output, traj) -> Tuple[Any, Optional[str]]:
+    """THE STEPS OF THE POINT ``output`` IS THE OUTPUT OF, read across the
+    runs its steps are read across (`web/trajectory.md` § 4): ``(traj,
+    said)`` -- ``traj`` the file's own parse, joined, where its kind's
+    declaration says its steps are read across runs
+    (`points.PointsOf.parts_of`: a SIESTA
+    force-constant call continued over runs), with each earlier run's steps
+    it gives, then the opened run's own after its reference step -- which is
+    a frame only while it is in flight -- every step numbered as the call's;
+    the rest of the reading the opened run's own.  ``said`` the status
+    line's sentence, *steps 0–48 from 01_freq/run-0/fc; the rest this
+    run's*, or of a call taken over every run's, *steps 0–48 from
+    01_freq/run-0/fc, 49–72 from 01_freq/run-1/fc*; ``None``, and ``traj``
+    as it is, for a file read alone.  The one view the watch route and a
+    notebook's `read_steps` ask."""
+    from ..parse.errors import ParseError
+    from ..runrecord import RunRef
+    from ..runs import run_of
+    from .points import points_of
+    output = Path(output)
+    folder = output.parent.resolve()
+    run = run_of(output)
+    root = run.place.root if run is not None else None
+    declared = points_of(run.place.task) if run is not None else None
+    if declared is None or root is None:
+        return traj, None
+    frames, said, rest = [], [], None
+    try:
+        parts = declared.parts_of(folder)
+        for part in parts if len(parts) > 1 else ():
+            if part.folder == folder:
+                own = traj.frames[part.first:]
+                if not own and traj.frames and traj.frames[0].in_progress:
+                    # ITS OWN REFERENCE IN FLIGHT: the call's next step.
+                    own = traj.frames[:1]
+                frames += own
+                if own:
+                    rest = "the rest this run's"
+                continue
+            if part.output is None:
+                # A RUN OF THE CALL THAT PRINTED NOTHING: the file alone.
+                return traj, None
+            got = _part_parse(part.output).frames[part.first:part.stop]
+            said.append(("steps " if not said else "")
+                        + f"{len(frames)}–{len(frames) + len(got) - 1} "
+                        f"from {RunRef.at(Path(root).resolve(), part.folder)}")
+            frames += got
+    except (OSError, ValueError, ParseError):
+        # A RUN OF THE CALL THAT DOES NOT READ: the file alone.
+        return traj, None
+    if not (said or rest):
+        return traj, None
+    joined = [dataclasses.replace(f, step_index=k)
+              for k, f in enumerate(frames)]
+    return (dataclasses.replace(traj, frames=joined),
+            ", ".join(said) + (f"; {rest}" if rest else ""))
+
+
 def _copied(base, run: Path) -> Tuple[Optional[str], Optional[str]]:
     """``(copy, unread)`` -- what ``run`` is a copy of
     (`runrecord.copied_of`), or ``None``; and, where its record of it does
@@ -930,15 +1007,6 @@ def _every_group_finished(steps: List[GroupStep]) -> bool:
     return bool(steps) and all(s.state == _DONE for s in steps)
 
 
-def _older_prep(calc, stage: str) -> Optional[str]:
-    """The one sentence for ``stage``'s job where an older molbuilder
-    prepared it (`model.Job.older_prep_words`), which launch refuses --
-    ``None`` for any other job."""
-    job = calc.job(stage)
-    return (job.older_prep_words if job is not None and job.an_older_prep
-            else None)
-
-
 def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
     """THE NEXT STEP (`job-system.md`, *The task*, *The next step*): every
     group of ``calc``, in its order, its state read off its members' rows
@@ -1004,10 +1072,10 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             # PREPARED BY ANOTHER MOLBUILDER: said, the launch sending what
             # it wrote (`job-system.md` § 6.0).
             # A WAIT ONLY ITS OWN PREP CLEARS -- a member prepared to
-            # continue from a stage since removed, or by a molbuilder before
-            # 2.101.0 -- carries that prep's line; any other wait is the
-            # run's it builds on, whose group's step moves it
-            # (`job-system.md`, *The next step*).
+            # continue from a stage since removed, or by an older molbuilder
+            # (`Calculation.older_prep`) -- carries that prep's line; any
+            # other wait is the run's it builds on, whose group's step moves
+            # it (`job-system.md`, *The next step*).
             step = (("ready",
                      ready_words(g.prepared_by),
                      launch_lines(TASK, base=base, groups=[n]))
@@ -1040,23 +1108,22 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 # A RECORD THAT DOES NOT READ, in its reader's words.
                 step = (bad.state, f"{bad.name}: " + reason_of(bad.detail),
                         [])
-            elif bad is not None and _older_prep(calc, bad.name):
+            elif bad is not None and calc.older_prep(bad.name):
                 # LAUNCHED AGAIN IS REFUSED for a job an older molbuilder
                 # prepared (`submit`): its prep is the step, with its line
                 # (`job-contracts.md` § 6.1b, *Refused at acting*).
                 step = (bad.state, f"{bad.state}: {bad.name} -- "
-                        f"{_older_prep(calc, bad.name)}",
+                        f"{calc.older_prep(bad.name)}",
                         prep_of([bad.name], calc=calc))
             elif bad is not None:
                 # LAUNCHED AGAIN: a run of points takes over every point
                 # done in its latest run (`engines/transport.md` § 2a.11,
                 # `engines/vibration.md` § 5.11, part 6); any other stage
                 # continues from its own latest run or starts over -- its
-                # job's one fact (`Job.relaunch_continues`).
-                # WARM WOULD TAKE NOTHING FROM ITS LATEST RUN (``cold``):
-                # the cold launch, which the launch's refusal names (R-L17),
-                # asked as the launch asks it.
-                again, cold = relaunch_said(
+                # job's one fact (`Job.relaunch_continues`); a latest run
+                # that left nothing to go on from, said so (`job-system.md`
+                # § 5.4).
+                again = relaunch_said(
                     calc, bad.name, launched_run(calc, calc.job(bad.name)),
                     state=bad.state)
                 # ...OR CHANGED FIRST, its way on the one composer's, whole
@@ -1066,16 +1133,14 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 step = (bad.state,
                         f"{bad.state}: {bad.name} -- launch it again -- "
                         f"{again}; or, to change it first, as below",
-                        launch_lines(TASK, bad.name, base=base,
-                                     typed=(("--cold", True),) if cold
-                                     else ())
+                        launch_lines(TASK, bad.name, base=base)
                         + ([] if g.regrouped and back in g.regrouped
                            else said_lines(back)))
-            elif opened is not None and _older_prep(calc, opened.name):
+            elif opened is not None and calc.older_prep(opened.name):
                 # ITS SEND IS REFUSED for a job an older molbuilder
                 # prepared, as its launch again is.
                 step = ("pending", f"{opened.name}: "
-                        f"{_older_prep(calc, opened.name)}",
+                        f"{calc.older_prep(opened.name)}",
                         prep_of([opened.name], calc=calc))
             elif opened is not None:
                 step = ("pending", f"{opened.name}: {opened.detail}",
@@ -1091,9 +1156,15 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 # next step, its step a launch again, the count in its
                 # kind's words; the summarize line waits.
                 picked = _to_pick(members)
-                step = (_DONE, f"{_DONE}: {picked.name} -- launch it "
-                        f"again: {picked.detail}",
-                        launch_lines(TASK, picked.name, base=base))
+                older = calc.older_prep(picked.name)
+                # LAUNCHED AGAIN IS REFUSED for a job an older molbuilder
+                # prepared: its prep is the step, as a failed run's is.
+                step = ((_DONE, f"{_DONE}: {picked.name} -- {older}",
+                         prep_of([picked.name], calc=calc))
+                        if older is not None else
+                        (_DONE, f"{_DONE}: {picked.name} -- launch it "
+                         f"again: {picked.detail}",
+                         launch_lines(TASK, picked.name, base=base)))
             elif odd is None:
                 # FINISHED, AND ONLY THEN: every member's newest run.
                 step = (_DONE, _DONE, [])
@@ -1546,5 +1617,6 @@ __all__ = ["StageStatus", "JobSetStatus", "jobset_status", "unreadable_status",
            "job_members",
            "run_folders", "every_run", "points_view", "ladder_view",
            "views_of", "RunReading", "run_reading", "run_answer",
+           "point_steps",
            "render_status", "render_stage_status", "ScratchAnswer",
            "scratch_answer"]

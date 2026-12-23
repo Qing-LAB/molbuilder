@@ -47,7 +47,13 @@ under a wall already passed, each optical call it runs failing alike
 of another release writes the stage's optical deck again
 (`prepared_again_while_it_goes`, § 5.11, part 2, *A run keeps its files*); and
 the road's H2, one free atom, its one mode's Raman under half of its
-zero-point amplitude (`by_half_its_zero_point_amplitude`, § 5.11, part 3).
+zero-point amplitude (`by_half_its_zero_point_amplitude`, § 5.11, part 3);
+a force-constant call continued over runs (`continued_fc`, § 5.11, part 6):
+ticked's CO2 with its optical calls, stopped in its second oxygen, launched
+again and stopped before that atom was whole, launched again to the call's
+end and stopped in its optical calls, then taken over to its end; and, on
+another copy of the shared run, launched again cold and stopped in its
+force constants before an atom was whole (`stopped_in_fc`).
 The optical calls' data file is read beside the index and the result
 (§ 5.11, part 8).  The ticked road's result is then opened on the Results tab,
 in a browser.
@@ -55,10 +61,11 @@ in a browser.
 Needs the ``molbuilder-siesta`` env + conda hook on this machine; skipped
 cleanly anywhere else.  Each force-constant call is thirteen single points of
 CO2 on one rank, about a minute and a half here, each optical call some 25 s,
-and the module launches eight runs beside the shared one -- the ticked, the
+and the module launches thirteen runs beside the shared one -- the ticked, the
 sweep's second stage, the stopped, the two launched after it, warm and
-under the wall, the one prepared again while it goes, the H2 under the
-zero-point step (some 50 s), and a hydrogen wire repeating along z, its
+under the wall, the one prepared again while it goes, the four of the call
+continued over runs, the one stopped in its force constants, the H2 under
+the zero-point step (some 50 s), and a hydrogen wire repeating along z, its
 force-constant call alone (`support.real_runs.periodic_vibration`, some
 20 s), whose modes read and take other masses in the box the block was
 computed in (`process/testing.md` tier 3: each run made once a pass).
@@ -3125,6 +3132,378 @@ def test_an_older_runs_result_shows_its_stages_newest_run(
         assert states[mode] in said, (mode, said, stages[0]["modes"])
     assert {m["index_1based"]: m["place"] for m in stages[0]["modes"]} == {
         1: "off", 2: "off", 3: "next", 4: "2"}, stages[0]["modes"]
+
+
+# ---- A force-constant call continued over runs (§ 5.11, part 6) -------------
+
+def _fc_blocks(call) -> int:
+    """THE MOVEMENTS SIESTA FINISHED in the force-constant call ``call``:
+    the blocks of its own `.FC`, one row per atom each, after its header
+    line (`Src/fc`, `ofc.f90`) -- read as the engine wrote it, so a premise
+    holds on any release; 0 before the file is there."""
+    fc = next(Path(call).glob(f"*{SIESTA_FC}"), None)
+    if fc is None:
+        return 0
+    rows = [ln for ln in fc.read_text().splitlines()[1:] if ln.strip()]
+    return len(rows) // len(CO2["elements"])
+
+
+#: A free atom's movements, each a block of `.FC` (`Src/fc`): x, y, z, each
+#: side.
+_FC_MOVES = range(6)
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def continued_fc(tmp_path_factory):
+    """A FORCE-CONSTANT CALL STOPPED BEFORE ITS END AND CONTINUED OVER RUNS
+    (`engines/vibration.md` § 5.11, part 6): the road's CO2 stated relaxed at
+    350 K -- ticked's force-constant deck -- with its optical calls,
+    prepared once; run-0 left in the background and stopped by its line
+    once its `.FC` holds 8 movements -- the first oxygen whole, the second
+    begun; run-1 launched again warm, stopped once its own `.FC` holds 2 --
+    the second oxygen begun again, none whole; run-2 launched again warm,
+    stopped once its force constants are done and an optical call started;
+    run-3 launched again warm in the foreground, taking the force constants
+    over, to its end.  `jobset status` before each launch again is kept
+    (``before``), each stopped run as the status door read it after its
+    stop (``after``), and the movements its `.FC` holds (``blocks``)."""
+    from molbuilder.siesta.vibration_phases import FC, OPTICAL
+    from support.road import until
+    with on_the_road(tmp_path_factory, "continued-fc") as tree:
+        run = RealRun(tree=tree, bundle=co2_vibration(tree, optical=True,
+                                                     info=NOTES))
+        set_by_the_person(run.bundle, {"already_relaxed": True,
+                                       "temperature_K": 350.0})
+        prepped(run, "prep freq", stages=("freq",))
+        run.before, run.after, run.blocks = {}, {}, {}
+
+        def launched_and_stopped(n, holds, what):
+            if n:
+                run.before[n] = taken(run, f"status before run-{n}",
+                                      "status").output
+            launched = taken(run, f"launch run-{n}", "launch", "task",
+                             "--stage", "freq", "--mode", "direct", "--yes")
+            until(holds, within=900, what=what)
+            stopped_by_its_line(run, f"stop run-{n}", launched)
+            run.after[n] = stage_status(run.bundle, "freq")
+            run.blocks[n] = _fc_blocks(run.call("freq", FC, n))
+
+        def done_and_an_optical_call_started():
+            status = stage_status(run.bundle, "freq")
+            if status.attempt != run.attempt("freq", 2).name or not any(
+                    p["phase"] == FC and p["done"] for p in status.points):
+                return False
+            return any(r["phase"] == OPTICAL and r.get("started")
+                       for r in _index_of(run, "freq", 2)["points"])
+        launched_and_stopped(
+            0, lambda: _fc_blocks(run.call("freq", FC, 0)) >= 8,
+            "run-0's force constants 8 movements on")
+        launched_and_stopped(
+            1, lambda: _fc_blocks(run.call("freq", FC, 1)) >= 2,
+            "run-1's force constants 2 movements on")
+        launched_and_stopped(2, done_and_an_optical_call_started,
+                             "run-2's force constants done, an optical "
+                             "call started")
+        run.before[3] = taken(run, "status before run-3", "status").output
+        taken(run, "launch run-3", "launch", "task", "--stage", "freq",
+              "--mode", "direct", "--foreground", "--yes")
+    return run
+
+
+def _premise_of(run):
+    """THE STOPS LANDED WHERE THE ROAD NEEDS THEM (:func:`continued_fc`):
+    run-0 stopped in the second oxygen, after the first whole; run-1 in it
+    again, before it was whole -- ``(b0, j)``, each run's movements."""
+    b0, j = run.blocks[0], run.blocks[1]
+    assert 8 <= b0 <= 11, f"run-0 stopped after {b0} movements"
+    assert 1 <= j <= 5, f"run-1 stopped after {j} movements"
+    return b0, j
+
+
+@pytest.mark.parametrize("n", [1, 2], ids=["from run-0", "from run-1"])
+def test_a_force_constant_call_launched_again_goes_on_at_its_first_atom_not_whole(
+        continued_fc, n):
+    """`engines/vibration.md` § 5.11, part 6 (*where it goes on is launch's
+    decision*; the person, 2026-12-22: "there is no reason why we cannot
+    continue a fc calculation from one of the designed movement"): a
+    force-constant call stopped before its end, launched again warm, goes on
+    at the first free atom its runs did not finish whole -- launch writes
+    that `FC.First` into the new run's copy of the deck, `FC.Last` as
+    prepared, and hands it its last run's files -- and launch's walk line
+    and `status` before it say how far it got in one set of words: run-1
+    from run-0, which finished the first oxygen and stopped in the second;
+    run-2 from run-1, which finished none, so the first oxygen is still
+    run-0's (`execution/job-system.md` § 5.4, the words row;
+    `runs-of-points.md` § 2.2, `continues_at`).  The run's folder still
+    reads its own deck as current (`engine_input`, `FC.First` set aside).
+    THE SILENT FAILURE (to 2.115.4): the call walked from its start again,
+    every SCF of the atoms finished paid twice -- some 97 h on the
+    person's junction past a 72 h limit, never done."""
+    from molbuilder.runrecord import read_continued_from
+    from molbuilder.siesta.vibration_phases import FC
+    from molbuilder.task import of as task_of
+    run = continued_fc
+    b0, j = _premise_of(run)
+    again = {1: b0 - len(_FC_MOVES), 2: j}[n]
+    deck = _deck_of(run.call("freq", FC, n))
+    assert (_said(deck, "FC.First"), _said(deck, "FC.Last")) == (
+        ["3"], ["3"]), (_said(deck, "FC.First"), _said(deck, "FC.Last"))
+    moves = (f"{again} movement runs again" if again == 1
+             else f"{again} movements run again")
+    words = (f"1 of 2 free atoms done, goes on at SIESTA's atom 3 -- the "
+             f"stopped atom's {moves}")
+    label = task_of(run.bundle).label
+    launched = " ".join(run.said[f"launch run-{n}"].output.split())
+    assert (f"runs the force constants (from run-{n - 1}/fc: {label}.XV, "
+            f"{label}.DM; {words})") in launched, launched
+    status = " ".join(run.before[n].split())
+    assert (f"the force constants, not done, continuing from it: "
+            f"{words}") in status, status
+    freq = run.attempt("freq").parent.relative_to(run.bundle).as_posix()
+    assert str(read_continued_from(run.call("freq", FC, n))) == \
+        f"{freq}/run-{n - 1}/fc"
+    assert deck[2].current is True
+
+
+
+def test_a_force_constant_call_continued_over_runs_gives_the_result_one_run_gives(
+        continued_fc, ticked):
+    """`engines/vibration.md` § 5.11, part 6 (*why the parts join exactly*;
+    the person, 2026-12-22: "the next optical calculation would correctly
+    combine them?"): a force-constant call computed over three runs -- run-0
+    the first oxygen whole, run-1 none, run-2 the second -- and taken over
+    by run-3 gives the result one run gives: run-3's spectrum is whole, its
+    optical calls planned on it and recorded (§ 5.11, part 8), its range
+    the call's -- SIESTA's atoms 2 to 3, the deck it cites its first run's
+    -- and its force constants those of the call one run computed at the
+    same geometry and deck (ticked's), each within what the SCF's own
+    tolerance moves a force, ε_H/(a₀·δ), so each frequency within what that
+    moves an eigenvalue (Weyl's inequality).  THE SILENT FAILURES: the
+    result read from the last run's `.FC` alone, its first oxygen's rows
+    missing, refused, or another run's; the stopped atom's movements read
+    twice."""
+    from molbuilder.constants import (BOHR_ANGSTROM,
+                                      CM1_PER_SQRT_HARTREE_BOHR2_AMU,
+                                      HARTREE_EV)
+    from molbuilder.persist import sha256_of
+    from molbuilder.runrecord import read_continued_from
+    from molbuilder.siesta.vibration_phases import FC, OPTICAL
+    run = continued_fc
+    _premise_of(run)
+    freq = run.attempt("freq").parent.relative_to(run.bundle).as_posix()
+    for n in (1, 2):
+        assert str(read_continued_from(run.call("freq", FC, n))) == \
+            f"{freq}/run-{n - 1}/fc"
+    finished = {p["call"] for p in run.after[2].points
+                if p["phase"] == OPTICAL and p["done"]}
+    d, _data, _calls = _the_optical_record(run, n=3, computed_in={
+        name: f"{freq}/run-{2 if name in finished else 3}"
+        for name in _RUN_CALLS})
+    _common_assertions(d, optical=True)
+    meta = d["engine_metadata"]
+    assert meta["fc_range_engine_1based"] == [2, 3], meta
+    deck = _deck_of(run.call("freq", FC, 0))
+    assert d["config"]["deck"]["sha256"] == sha256_of(deck[2].deck)
+    assert d["config"]["deck"]["keywords"]["FC.First"] == "2", \
+        d["config"]["deck"]["keywords"]
+    one = _the_result(ticked)
+    tol_ev = float((_said(deck, "SCF.H.Tolerance") or ["1e-3"])[0])
+    delta_bohr = meta["fc_displacement_ang"] / BOHR_ANGSTROM
+    tol = tol_ev / HARTREE_EV / delta_bohr          # Eh/Bohr², a₀ = 1 Bohr
+    got = np.asarray(d["hessian_eh_per_bohr2"])
+    want = np.asarray(one["hessian_eh_per_bohr2"])
+    assert np.abs(got - want).max() <= tol, (np.abs(got - want).max(), tol)
+    masses = np.asarray(d["equilibrium"]["masses_amu"])
+    m_min = masses[d["free_atom_idxs"]].min()
+    n = 3 * len(d["free_atom_idxs"])
+    for a, b in zip(d["modes"], one["modes"]):
+        nu = b["frequency_cm1"]
+        bound = CM1_PER_SQRT_HARTREE_BOHR2_AMU ** 2 * n * tol / (m_min * 2 * nu)
+        assert abs(a["frequency_cm1"] - nu) <= bound, (a, b, bound)
+
+
+#: WHAT EACH RUN OF THE CALL SHOWS (`web/trajectory.md` § 4; `engines/
+#: vibration-postprocessing.md` § 7): (the fixture, its run, the runs
+#: before it its steps come from -- the status line's sentence, ``None``
+#: for a call read in its own run alone).
+_WHOLE_CALL = {
+    "run-0, stopped in the call": ("continued_fc", 0, None),
+    "run-1, stopped before an atom was whole": (
+        "continued_fc", 1, "steps 0–6 from {freq}/run-0/fc; the rest this "
+                           "run's"),
+    "run-2, the call done": (
+        "continued_fc", 2, "steps 0–6 from {freq}/run-0/fc; the rest this "
+                           "run's"),
+    "run-3, the call taken over": (
+        "continued_fc", 3, "steps 0–6 from {freq}/run-0/fc, 7–12 from "
+                           "{freq}/run-2/fc"),
+    "a call one run made whole, taken over": ("stopped_after_fc", 2, None),
+}
+
+
+@pytest.mark.parametrize("case", list(_WHOLE_CALL))
+def test_a_force_constant_call_continued_over_runs_is_shown_whole(
+        case, ticked, request, monkeypatch, tmp_path):
+    """`web/trajectory.md` § 4 (the person, 2026-12-22: "for fc calculation,
+    all position and the fc calculation for each movement of atoms should
+    show up in the result tab"): a force-constant call continued over runs,
+    opened in a later run, shows the whole call, numbered as one run's --
+    the steps its force constants are read from in the runs before it, then
+    every movement of the run opened, the one it stopped inside among them
+    -- the watch route's frames (`/api/watch/load`) and a notebook's
+    `read_steps` alike, the status line's sentence naming the runs they
+    came from (`parts_said`; in `read_steps`' ``said``), the run's output
+    read as its folder is; each run shows the call up to itself, run-0 its
+    own steps; a call one run made whole shows its own, with no such
+    sentence; the steps file `jobset export` writes keeps each run's own
+    steps (`engines/vibration-postprocessing.md` § 7, § 9).  On the Results
+    tab, run-1's status line says the sentence as sent.  THE SILENT FAILURE
+    (to 2.115.4): run-1 showing its own few movements alone, the call's
+    first oxygen nowhere a person looks."""
+    from molbuilder.postprocess import read_steps, read_steps_data
+    from molbuilder.runs import run_of
+    from molbuilder.siesta.vibration_phases import FC
+    from molbuilder.task import of as task_of
+    from support.road import jobset
+    which, n, parts = _WHOLE_CALL[case]
+    run = request.getfixturevalue(which)
+    folder = run.call("freq", FC, n)
+    freq = run.attempt("freq").parent.relative_to(run.bundle).as_posix()
+    said = parts.format(freq=freq) if parts else None
+    alone = _watched(ticked.call("freq", FC), ticked, monkeypatch)
+    one = (len(alone["data"]["frames"]),
+           read_steps(ticked.call("freq", FC)).positions_ang.shape[0])
+    if which == "continued_fc":
+        b0, j = _premise_of(run)
+        reference = len(_FC_MOVES) + 1      # run-0's: its reference, an atom
+        frames, steps, own = {
+            0: (b0 + 2, b0 + 1, b0 + 1),
+            1: (reference + j + 1, reference + j, 1 + j),
+            2: (*one, reference),
+            3: (*one, reference)}[n]
+    else:
+        frames, steps, own = (*one, one[1])
+    body = _watched(folder, run, monkeypatch)
+    assert len(body["data"]["frames"]) == frames, len(body["data"]["frames"])
+    assert body.get("parts_said") == said, body.get("parts_said")
+    if which == "continued_fc" and n < 2:
+        assert body["run"]["state"] == "failed", body["run"]   # *Stopped*
+    got = read_steps(folder)
+    assert got.positions_ang.shape[0] == steps, got.positions_ang.shape
+    assert (said in got.said) if said else not any(
+        w.startswith("steps 0") for w in got.said), got.said
+    assert np.array_equal(read_steps(run_of(folder).stdout).positions_ang,
+                          got.positions_ang)
+    if which == "continued_fc" and n >= 2:
+        # THE CALL ONE RUN COMPUTED AT THE SAME GEOMETRY: the same movements.
+        assert np.allclose(
+            [[a[1:] for a in f] for f in body["data"]["frames"]],
+            [[a[1:] for a in f] for f in alone["data"]["frames"]],
+            atol=1e-6)
+    exported = jobset("export", "--bundle", run.bundle, "--format", "netcdf",
+                      "--to", tmp_path)
+    assert exported.exit_code == 0, exported.output
+    label = task_of(run.bundle).label
+    data = read_steps_data(tmp_path / f"{label}.vibration-netcdf"
+                           / f"{label}.steps.nc")["groups"]["steps"][
+                               "variables"]
+    rel = folder.relative_to(run.bundle).as_posix()
+    assert [str(r) for r in data["run_of_step"]["data"]].count(rel) == own
+    if which == "continued_fc" and n == 1:
+        from conftest import point_the_one_door_at
+        from playwright.sync_api import expect
+        from support.sidebar import results_on
+        page = request.getfixturevalue("page")
+        app_at = request.getfixturevalue("app_at")
+        # THE SERVER'S TREE POINTED AGAIN at the run's: the server fixture
+        # points it at its own as it starts.
+        point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+        results_on(page, app_at, folder)
+        expect(page.locator("#trajectory-status")).to_contain_text(said)
+
+
+def _watched(folder, run, monkeypatch) -> dict:
+    """The run's output in ``folder`` loaded by the watch route
+    (`/api/watch/load`), its projects tree the one door's."""
+    from conftest import point_the_one_door_at
+    from molbuilder.runs import run_of
+    from support.road import served
+    point_the_one_door_at(run.tree.parent, monkeypatch.setenv)
+    body = served().post("/api/watch/load", json={
+        "path": str(run_of(folder).stdout)}).get_json()
+    assert body["ok"] is True, body
+    return body
+
+
+@makes_a_real_run("module", "molbuilder-siesta")
+def stopped_in_fc(real_co2_vibration, tmp_path_factory):
+    """A FORCE-CONSTANT CALL STOPPED BEFORE IT FINISHED AN ATOM: a copy of
+    the shared run's calculation, `freq` launched again cold in the
+    background, stopped by its line once run-1's force-constant call has
+    begun -- its index stamps it started and its output is there -- its
+    relaxation done; then `jobset status` and a launch again's dry run,
+    each written down, and the stopped run as the status door read it
+    (``after``), with the movements its `.FC` holds (``blocks``)."""
+    from molbuilder.siesta.vibration_phases import FC
+    from support.road import until
+
+    def stop(c):
+        with road_at(c.tree.parent, tmp_path_factory):
+            launched = taken(c, "launch freq cold", "launch", "task",
+                             "--stage", "freq", "--mode", "direct", "--yes",
+                             "--cold")
+            fc = c.call("freq", FC, 1)
+
+            def begun():
+                if not c.attempt("freq", 1).is_dir():
+                    return False
+                index = _index_of(c, "freq", 1)
+                return (any(r["phase"] == FC and r.get("started")
+                            for r in index["points"])
+                        and any(fc.glob("*.out")))
+            until(begun, within=900, what="run-1's force constants begun")
+            stopped_by_its_line(c, "stop in the force constants", launched)
+            c.after = stage_status(c.bundle, "freq")
+            c.blocks = _fc_blocks(fc)
+            taken(c, "status", "status")
+            taken(c, "launch again, dry", "launch", "task", "--stage", "freq",
+                  "--mode", "direct", "--dry-run")
+    return copy_of(real_co2_vibration, "stopped-in-fc", stop)
+
+
+def test_a_force_constant_call_that_finished_no_atom_starts_over_and_says_why(
+        stopped_in_fc):
+    """`execution/job-system.md` § 5.4 (*a run left nothing to go on from*,
+    the one definition) and `engines/vibration.md` § 5.11, part 6: a run
+    whose relaxation is done and whose force-constant call stopped before
+    it finished a free atom whole left something -- its relaxation, taken
+    over -- so a launch again is launched as it always is, the force
+    constants walked from their start, their reason said after the
+    start: *the force constants, not done, start over -- 01_freq/run-1
+    finished none of them* -- in `status` and on launch's own line, never
+    *left nothing to go on from*.  (the person, 2026-12-22: "if run-0 did
+    not finish anything, then say it ... what matters is run-1 knows what's
+    next".)  THE SILENT FAILURE: the call handed its own files and walked
+    as if it went on, or the run said to have left nothing, its relaxation
+    run again."""
+    from molbuilder.siesta.vibration_phases import FC, RELAX
+    run = stopped_in_fc
+    ended = {p["call"]: p for p in run.after.points}
+    assert ended[RELAX]["done"] and not ended[FC]["done"], run.after.points
+    assert run.blocks < len(_FC_MOVES), run.blocks
+    run1 = run.attempt("freq", 1).relative_to(run.bundle).as_posix()
+    reason = (f"the force constants, not done, start over -- {run1} "
+              f"finished none of them")
+    status = " ".join(run.said["status"].output.split())
+    assert reason in status and "left nothing" not in status, status
+    from molbuilder.task import of as task_of
+    label = task_of(run.bundle).label
+    dry = " ".join(run.said["launch again, dry"].output.split())
+    assert "takes over the relaxation" in dry and f"from {run1}" in dry, dry
+    assert (f"runs the force constants (from the relaxation's {label}.DM; "
+            f"{reason})") in dry, dry
+    assert "left nothing" not in dry, dry
+    assert not run.attempt("freq", 2).exists()
 
 
 @makes_a_real_run("module", "molbuilder-siesta")

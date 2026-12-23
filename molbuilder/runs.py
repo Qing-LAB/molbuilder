@@ -856,7 +856,9 @@ class StepsTable:
     """THE STEPS A RUN FINISHED, BY ATOM (:func:`_steps_table`), each row the
     atom ``atom_index_map`` says: **in the user order** -- its ``listed_by`` is
     ``user_index`` -- save a run of a structure of its own (an electrode cell),
-    which has no user order and says so in ``said``.
+    which has no user order and says so in ``said``.  A force-constant call
+    continued over runs, read whole (``read_steps``), holds the call's steps,
+    ``said`` saying which runs they came from; the rest is the opened run's.
 
     A step is what the engine finished: the input geometry a progress log opens
     with is none, nor is a step still being computed or one the run stopped
@@ -918,18 +920,24 @@ _NOT_A_STEP = (("in_progress",
                 "the run stopped inside a step, which is not among these"))
 
 
-def _steps_table(run: Run, output) -> StepsTable:
+def _steps_table(run: Run, output, join=None) -> StepsTable:
     """THE STEPS ``run`` FINISHED, IN THE USER ORDER (`model/overview.md`
     § 2.2b): every finished step of ``output``, a file the run writes its steps
     into (`runfiles.run_output_roles`), each row crossed by the run's one map
     (:func:`deck_atom_index_map`), and the first and last geometry by
-    :func:`steps_of`.  Raises what :func:`steps_of` raises, and
-    :class:`RunStepsError` for a file with no finished step or a step that does
-    not hold the deck's atoms."""
+    :func:`steps_of`.  ``join``, where the asker passes it, is the view that
+    reads a point's steps across the runs they are read across
+    (`jobset.runstatus.point_steps`, a floor above this one): ``(output,
+    traj) -> (traj, said)``, its sentence added to ``said``.  Raises what
+    :func:`steps_of` raises, and :class:`RunStepsError` for a file with no
+    finished step or a step that does not hold the deck's atoms."""
     import numpy as np
     from molbuilder.parse.contract import force_figures
     output = Path(output)
     traj = _steps_read(output)
+    joined = None
+    if join is not None:
+        traj, joined = join(output, traj)
     done = [fr for fr in traj.frames
             if not (fr.preview or fr.in_progress or fr.cut_short)]
     if not done:
@@ -991,7 +999,7 @@ def _steps_table(run: Run, output) -> StepsTable:
                             else tuple(float(v) for v in offset)),
         run_state=traj.run_state, scf_converged=traj.scf_converged,
         said=tuple(w for w in (
-            atoms.said, info.get("forces_not_computed"),
+            atoms.said, joined, info.get("forces_not_computed"),
             *(words for flag, words in _NOT_A_STEP
               if any(getattr(fr, flag) for fr in traj.frames))) if w),
         output_file=output.name,
@@ -999,10 +1007,14 @@ def _steps_table(run: Run, output) -> StepsTable:
         scf_criteria=info.get("scf_criteria"))
 
 
-def steps_at(path, *, named: Optional[str] = None) -> StepsTable:
+def steps_at(path, *, named: Optional[str] = None,
+             join=None) -> StepsTable:
     """THE STEPS A RUN FINISHED, from a path a person names (`postprocess.
     read_steps`, a calculation's steps file): a run's folder, by the file it
-    holds to read (:func:`openable`), or its output.  :class:`RunStepsError`
+    holds to read (:func:`openable`), or its output -- a force-constant call
+    continued over runs read whole where the asker passes ``join``
+    (:func:`_steps_table`), as `read_steps` does and a steps file, which
+    keeps each run's own, does not.  :class:`RunStepsError`
     for a path that is not there or no run of ours holds, a run's folder
     holding none of its output files -- a run not started, or a copy that
     kept its results alone -- a file the run does not write its steps into,
@@ -1060,7 +1072,7 @@ def steps_at(path, *, named: Optional[str] = None) -> StepsTable:
             if p.is_file() else
             f"{shown} holds no run's steps: what it holds to read is "
             f"{chosen.name}")
-    return _steps_table(run, chosen)
+    return _steps_table(run, chosen, join)
 
 
 def _saved_pair_row(path) -> Optional["tuple[str, str]"]:

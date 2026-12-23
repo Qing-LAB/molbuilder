@@ -1251,7 +1251,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
     Artifact(".fdf", "the SIESTA deck — every keyword this stage runs with",
              engine="siesta",
              when="prep", level="stage", kind="derived",
-             writer="prep, in the stage's folder; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again",
+             writer="prep, in the stage's folder; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again; a force-constant call continued from its last run, its copy in the new run with its own `FC.First`",
              door="runfiles.find_by_role",
              listed_by="engine_index", counted_by=("siesta",),
              reads=(("contract", "molbuilder.parse.engines.siesta_contract:"

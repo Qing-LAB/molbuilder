@@ -35,7 +35,7 @@ from ..engine_atom_index import siesta_numbering
 from ..runfiles import ROLE_SPECTRA, SIESTA_EPSIMG, SIESTA_FC, compose
 from ..structure import Structure
 from ..parse.engines.siesta_grammar import CHARGE_PARTITIONS
-from .vibration_phases import PHASES
+from .vibration_phases import FC_FIRST, FC_LAST, PHASES
 
 #: THE PARTS A VIBRATION DECK IS, one per phase of the run
 #: (`vibration_phases.PHASES`, `engines/vibration.md` § 5.11, part 4) -- what
@@ -161,6 +161,15 @@ def fc_facts(struct: Structure, cfg) -> Optional[dict]:
     }
 
 
+def fc_first_line(atom: int, comment: Optional[str] = None) -> str:
+    """THE ``FC.First`` LINE -- the atom, in SIESTA's numbering, a
+    force-constant run starts at, as the deck states it: the deck this
+    module writes, and a run's copy where launch continues a force-constant
+    call over runs, with ``comment`` beside it (`engines/vibration.md`
+    § 5.11, part 6) -- libfdf reads a ``#`` anywhere on a line as a comment."""
+    return f"{FC_FIRST:<18}{atom}" + (f"  # {comment}" if comment else "")
+
+
 def fc_block(struct: Structure, cfg, derived: dict) -> str:
     """The run type, the range and -- when Compute IR is on -- every atom's
     partial charges at every step (`siesta_grammar.CHARGE_PARTITIONS`):
@@ -199,8 +208,8 @@ def fc_block(struct: Structure, cfg, derived: dict) -> str:
         ]
     out += [
         "MD.TypeOfRun      FC",
-        f"FC.First          {f['fc_first']}",
-        f"FC.Last           {f['fc_last']}",
+        fc_first_line(f['fc_first']),
+        f"{FC_LAST:<18}{f['fc_last']}",
     ]
     if bool(cfg.compute_ir):
         if v:
@@ -277,5 +286,6 @@ def stage_science(cfg, derived: dict, part: Optional[str]) -> Optional[str]:
 
 
 __all__ = ["RELAX_PART", "FC_PART", "OPTICAL_PART", "PARTS", "optical_facts",
-           "optical_block", "fc_facts", "fc_block", "start_state_lines",
+           "optical_block", "fc_facts", "fc_first_line", "fc_block",
+           "start_state_lines",
            "stage_science"]

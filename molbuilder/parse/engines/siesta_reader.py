@@ -303,9 +303,11 @@ class SiestaReader:
         is written even earlier).
 
         ``in_progress`` is set by :meth:`finish` when the output ends
-        mid-step (a structure echo and SCF cycles, but no step-end yet), so
-        the flushed step is not mistaken for a completed one; ``cut_short``
-        when it ends so for good, the run no longer going.
+        mid-step, the run still going (a structure echo, with or without SCF
+        cycles, but no step-end yet), so the flushed step is not mistaken
+        for a completed one; ``cut_short`` when it ends inside a step for
+        good -- a structure echo and SCF cycles, no step-end, the run no
+        longer going.
 
         THE STEP'S ENERGY, strongest signal first -- each a number SIESTA
         wrote:
@@ -1508,12 +1510,16 @@ class SiestaReader:
         # cannot be materialized -- drop it with the coordinates.
         if self._active is not None and self._active.name == "coords":
             self._step_frame = None
-        # The step in flight: coordinates and SCF cycles but no E_KS yet.
-        # SIESTA 5.4.2 writes the input-coordinate echo as an ``outcoor:``
-        # block BEFORE the first SCF, so this is the exact in-progress
-        # signature.
-        unfinished = (bool(self._step_frame) and bool(self._current_scf)
-                      and self._step_energy is None)
+        # The step in flight: coordinates, SCF cycles or none yet, but no
+        # E_KS.  SIESTA 5.4.2 writes the input-coordinate echo as an ``outcoor:``
+        # block BEFORE the first SCF -- and sets the step's mesh up between
+        # the two, so an output with no ending whose last step states its
+        # coordinates alone is in that step too: a run killed there stopped
+        # inside it, never finished it (`engines/optimization-
+        # postprocessing.md` § 3, *A step is what the engine finished*).
+        unfinished = (bool(self._step_frame) and self._step_energy is None
+                      and (bool(self._current_scf)
+                           or self.run_state == "running"))
         in_progress = self.run_state == "running" and unfinished
         # WHERE IT IS, read before the step in flight is committed (which
         # empties the rows): the ending's `doing` (`model/parse.md` § 2b).

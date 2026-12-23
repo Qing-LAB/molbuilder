@@ -675,6 +675,27 @@ def hand_over(base, h: HandOver, plan=None) -> List[str]:
     return copied
 
 
+def write_deck_line(deck, line: str, plan) -> None:
+    """THE ONE LINE LAUNCH WRITES INTO A DECK (`architecture.md` § 2.2;
+    `runs-of-points.md` § 3, op. 4): ``line`` -- a point's, where its kind
+    says it goes on (`points.PointsOf.continues_at`) -- in place of the line
+    of the run's copy ``deck`` that states the same keyword, its first word,
+    as the deck's reader matches keywords (`parse.fdf.fdf_key`); read
+    through ``plan`` (`jobset.planned.Plan`), which planned the copy, and
+    written into it.  Prep's deck is unchanged."""
+    from ..parse.fdf import fdf_key
+    deck = Path(deck)
+    key = line.split()[0]
+    lines = plan.read_text(deck).splitlines(keepends=True)
+    hits = [i for i, row in enumerate(lines)
+            if [fdf_key(w) for w in row.split()[:1]] == [fdf_key(key)]]
+    if len(hits) != 1:
+        raise ValueError(f"{deck.name} states {key} {len(hits)} times: the "
+                         f"line launch writes replaces one")
+    lines[hits[0]] = line + "\n"
+    plan.text(deck, "".join(lines))
+
+
 def take_over(base, pdir, src, plan, *, restage=None,
               leave=()) -> List[str]:
     """A POINT DONE ELSEWHERE, TAKEN OVER into ``pdir`` -- THE ONE COPIER
@@ -848,10 +869,12 @@ def continuation_files(calc, stage_name: str, continue_from: str, *,
     (`job-system.md` § 5.4).
 
     ONE CHECK, asked by :func:`prepare_attempt` before it writes anything
-    and by `launch` before it shows what it will send -- so a run that
-    cannot be continued is refused before the question, not after the yes
-    -- and by `continuation.warm_takes_nothing`, so `status`'s line and
-    prep's preview say the cold launch that refusal names.
+    and by `launch` before it shows what it will send -- so a run named by
+    ``--from``, or a first launch's, that cannot be continued is refused
+    before the question, not after the yes -- and by
+    `continuation.left_nothing`: a launch again's own latest run that
+    holds none of them left nothing to go on from, and starts from the
+    beginning, said alike by launch, `status` and prep's preview.
     ``calc`` is the calculation as the verb read it (A16): the stage's row
     and the one the run came from are both its plan's.
     """
@@ -906,7 +929,7 @@ def _source_job(jobset: JobSet, dir_of: Dict[str, str], continue_from):
 
 __all__ = [
     "Attempt", "CONTINUED", "GATHERED", "HandOver", "hand_over",
-    "gather_into", "take_over",
+    "write_deck_line", "gather_into", "take_over",
     "bench_owner", "bench_stage_of", "scratch_in", "ScratchFile",
     "materialize", "latest_attempt", "newest_launched", "runs_launched",
     "job_folder", "launched_run",

@@ -288,6 +288,34 @@ def test_a_relaxation_cut_short_is_said_as_it_stands(relaxed, tmp_path):
     assert "relaxed on SIESTA to" not in said, said
 
 
+def test_a_run_stopped_as_a_step_began_never_finished_that_step(relaxed,
+                                                               tmp_path):
+    """`engines/optimization-postprocessing.md` § 3 (*a step is what the
+    engine finished* -- never one the run stopped inside): SIESTA writes a
+    step's coordinates, sets its mesh up, then begins its SCF, so an output
+    that ends between the two -- a run killed at its time limit as it set
+    its next step up -- holds a step it never finished: the reading's last
+    frame is that step, in flight, with no energy, its run still *running*
+    as the file says (no ending).  THE SILENT FAILURE (to 2.115.4): the step
+    read as finished, with no energy -- one more step than SIESTA finished,
+    a row of NaN among them, a force-constant call's stopped movement
+    counted with its done ones.  The input: this relaxation's own output,
+    cut where a kill as its third step began leaves it."""
+    from molbuilder.parse.registry import parse
+    out = _out(relaxed)
+    text = out.read_text(errors="replace")
+    begun = [m.start() for m in re.finditer(r"^\s+iscf\s", text, re.M)][2]
+    cut = tmp_path / out.name
+    cut.write_text(text[:begun])
+    traj = parse(cut)
+    assert traj.run_state == "running", traj.run_state
+    last = traj.frames[-1]
+    assert last.in_progress and last.energy is None, (last.in_progress,
+                                                      last.energy)
+    assert not any(fr.in_progress for fr in traj.frames[:-1]), [
+        fr.in_progress for fr in traj.frames]
+
+
 def test_a_force_block_still_being_written_states_no_figure(relaxed, tmp_path):
     """`model/parse.md` § 5b.1: a force block the engine has only begun to write
     states nothing: the figures are the last whole block's.  The input: this

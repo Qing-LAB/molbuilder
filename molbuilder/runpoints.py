@@ -180,7 +180,8 @@ def point_taken_from(base, folder) -> Optional[str]:
     run's index found by role; ``None`` for a run's own folder, a point its
     run walked, a run with no index.  The door of a reader holding a
     folder alone: the Run panel's record, `reuse.origin`, the steps data
-    file, a record naming the point (`runs.Run.record_name`).  Where it lies
+    file, a record naming the point (`runs.Run.record_name`), a
+    force-constant call's runs (`spectra.siesta_vibration.call_parts`).  Where it lies
     is :func:`taken_from_folder`'s."""
     base, folder = Path(base).resolve(), Path(folder).resolve()
     rel = folder.relative_to(base)
@@ -197,7 +198,8 @@ def taken_from_folder(base, taken: str) -> Optional[Path]:
     point of a finished calculation a reuse takes from, its folder from the
     projects tree, which the record holds as it is.  Asked by every reader
     that follows a point taken over: `transport.reuse.origin`,
-    `runs.Run.record_name`."""
+    `runs.Run.record_name`, `spectra.siesta_vibration.call_parts` (a
+    force-constant call's runs)."""
     here = Path(base) / taken
     return here if here.exists() else None
 

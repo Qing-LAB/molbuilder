@@ -1409,14 +1409,16 @@ def _launch_again(resumes: bool, continues: bool,
     `execution/runs-of-points.md` § 1.2): said after its engine failed --
     the point *failed* (§ 1.3) -- a launch again takes the run's points
     done over and runs this one ``again`` from its start or ``continue``s
-    it from its own last state."""
+    it from what it left, from its start where it left nothing to go on
+    from (§ 3, *Plan the walk*)."""
     back = "to change a setting, " + way_back_words(True)
     if trial:
         return _TRIAL_ONCE
     if relaunch is not None:
         return ("this point failed: a launch again takes the run's "
                 "points done over and "
-                + ("continues this one from its own last state"
+                + ("continues this one from what it left, or from its "
+                   "start where it left nothing to go on from"
                    if relaunch == CONTINUE else
                    "runs this one again from its start")
                 + " -- " + back)

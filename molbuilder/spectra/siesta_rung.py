@@ -182,20 +182,26 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
     def job_facts(job):
         # THE RUN'S PHASES, on its job (`Job.phases`): what launch opens and
         # walks, what the run's own python follows.  AND WHAT A LAUNCH AGAIN
-        # CARRIES (§ 5.11, part 6): the relaxation call's files, by its row's
-        # section (`warm_kind`) -- none without a relaxation, nor where the
-        # stage starts clean (`_job_for` gave it none).
+        # HANDS OVER (§ 5.11, part 6): the files of each phase on that
+        # continues, by its row's section (`warm_kind`) -- the relaxation's
+        # where the stage relaxes, the force constants' in every stage --
+        # each named once; none where the stage starts clean (`_job_for`
+        # gave it none).
         from ..jobset.model import warm_declaration
-        relaxes = any(p.name == RELAX for p in on)
+        from ..runpoints import CONTINUE
+        warm = {}
+        for p in (on if job.warm else ()):
+            if p.relaunch == CONTINUE:
+                for f in warm_declaration(task.engine, task.label,
+                                          p.warm_kind, base):
+                    warm.setdefault(f.name, f)
         # AND WHAT IT TAKES OVER from the stage it continues from (§ 5.9,
         # § 5.12; `Job.carried`): the relaxation, and a Refine Raman stage's
         # force constants -- what launch asks of each point it would take.
         return dataclasses.replace(
             job, phases=list(phase_names(cfg0)),
             carried=list(carried_phases(cfg0)),
-            warm=(warm_declaration(task.engine, task.label,
-                                   phase(RELAX).warm_kind, base)
-                  if relaxes and job.warm else []))
+            warm=list(warm.values()))
     # A LATER STAGE OF A DISPLACEMENT SWEEP takes its relaxation over from
     # the first (§ 5.9): said so, not counted as run (the ladder's rule) --
     # never of a bench's trial, which starts cold (`sweep`, R-L29).

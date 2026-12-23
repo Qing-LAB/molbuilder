@@ -20,6 +20,7 @@ from ..parse.fdf import (GEOMETRY_KEYS, deck_atoms, fdf_key, fdf_logical,
                          parse_fdf_params, read_fdf)
 from ..engine_atom_index import siesta_numbering
 from ..structure import SAME_PLACE_ANG, farthest_apart
+from .vibration_phases import FC_FIRST
 
 
 #: THE ENGINE'S SCRATCH: where TranSIESTA keeps an electrode's surface
@@ -37,6 +38,14 @@ SCRATCH_KEYWORDS = frozenset({fdf_key("TS.Elecs.GF.ReUse"),
 ELECTRODE_BLOCK = fdf_key("TS.Elec.")
 SCRATCH_ROWS = frozenset(fdf_key(w) for w in ("GF", "GF-file", "GF.ReUse",
                                                "out-of-core"))
+
+#: WHERE A FORCE-CONSTANT RUN STARTS -- the atom ``FC.First`` names.
+#: Launch writes it into a run's copy of the deck where it continues a
+#: force-constant call over runs (`engines/vibration.md` § 5.11, part 6),
+#: and that run computes the same force constants as the one before it, so
+#: the two decks are one calculation (`execution/job-request.md` § 6).
+#: Left out of the comparison.
+FORCE_CONSTANT_START_KEYWORDS = frozenset({fdf_key(FC_FIRST)})
 
 #: READ UNDER BIAS ALONE: TranSIESTA reads its non-equilibrium contours --
 #: every `TS.Contours.nEq...` keyword and block, every `TS.Contour.nEq.`
@@ -74,13 +83,14 @@ def engine_input_differences(ran: str, now: str) -> List[str]:
     SIESTA places it, in Å (:func:`_geometry_difference`).  A RUN SETTING'S
     KEYWORD is no part of it (:func:`run_setting_keywords`): it says how
     fast and where a run computes, never what (`execution/job-request.md`
-    § 2)."""
+    § 2); nor is the atom a force-constant run starts at
+    (:data:`FORCE_CONSTANT_START_KEYWORDS`)."""
     spelled: Dict[str, str] = {}
     ran_keys, ran_blocks = _as_siesta_reads(*read_fdf(ran, spelled_out=spelled),
                                             spelled)
     now_keys, now_blocks = _as_siesta_reads(*read_fdf(now, spelled_out=spelled),
                                             spelled)
-    aside = run_setting_keywords()
+    aside = run_setting_keywords() | FORCE_CONSTANT_START_KEYWORDS
     ran_keys = {k: v for k, v in ran_keys.items() if k not in aside}
     now_keys = {k: v for k, v in now_keys.items() if k not in aside}
     defaults = engine_defaults()

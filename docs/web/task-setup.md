@@ -495,11 +495,17 @@ again: takes over every call done in its own latest run, 02_freq/run-0*, in
 its kind's unit, taking none where none is done, and each call not done
 there that its walk continues from the warm files it left, named after it —
 *; the relaxation, not done, continues from it* (`continuation.resumed_in`) *(the person,
-2026-12-09)*; or *no run* where its kind does not resume; where warm would take
-nothing from that run — a job that ended before it wrote a file a launch again
-takes (R-L17) — the sentence the Prep card's next step says, *launched again:
-its latest run left nothing a warm launch takes, so `--cold` starts it over*
-(`continuation.relaunch_said`). The sentences
+2026-12-09)*, and each call that ran and starts over, its kind's reason after
+it — *; the force constants, not done, start over -- 01_freq/run-0 finished
+none of them* (the declaration's `continues_at`); or *no run* where its kind
+does not resume; where that run left nothing to go on from — a launch again
+takes nothing from it ([`execution/job-system.md`](?doc=execution/job-system.md)
+§ 5.4) — the sentence the Prep card's next step says, *launched again: 01_coarse/run-0 left nothing to go
+on from, so it starts from the beginning* (`continuation.relaunch_said`;
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.4); a job an older molbuilder prepared, whose launch
+again is refused, its one sentence, which says to prepare it again — its group's prep line the Prep
+card's next step's (`calculation.Calculation.older_prep`;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*). The sentences
 are the server's, of the records as edited (§ 2.3; `continuation.
 continues_said`, each row's `continues` in the group answer); the page
 composes none. Which run a launch takes is chosen on the stage's *Continue
@@ -1423,7 +1429,9 @@ to user that what could broken")*. A calculation's three records each mean
 one thing: the description — `task.json`, the template, `job-request.json` —
 is what you want computed next, and you write it; prep's records —
 `job-set.json`'s rows, `prepared-with.json`, the decks — are what each stage
-is prepared to compute, and only prep writes them; the runs are what was
+is prepared to compute, and only prep writes them — launch writes one line
+into a run's copy of a deck, a continued force-constant call's first atom
+([`architecture.md`](?doc=execution/architecture.md) § 2.2); the runs are what was
 computed, and nothing rewrites them
 ([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*).
 So Save writes any description its readers read, whatever has run, and for
@@ -1780,7 +1788,9 @@ relaxation, not done, would continue from it* — a run named, its launch's own 
 *continues from no run -- the calculation's structure* (`runrecord.no_run_said`),
 or, while a first launch, or a launch naming a run, would refuse it, why, whole,
 with the commands it names; a launch again refused warm says so itself, naming
-`--cold`, before anything is sent (R-L17, R-L18) *(the person, 2026-12-09)*. It is the launch's own answer — `ready.first_launch_takes` before the
+`--cold`, before anything is sent (R-L18) *(the person, 2026-12-09)*; a run that left
+nothing to go on from is no refusal: it starts from the beginning, said so (*the person,
+2026-12-22*). It is the launch's own answer — `ready.first_launch_takes` before the
 first launch and for a run named, `continuation.relaunch` after — served as the folder's
 `continue_from` each time the folder is opened; the command line follows the
 choice (`--from <run>`, `--cold`). A transport stage, a vibration's first stage and a stage that starts

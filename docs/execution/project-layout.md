@@ -1257,7 +1257,7 @@ pair's sidecar, never in a file of its own
 <!-- manifest:stage -->
 | file | what it is for | written by | the door | kind |
 |---|---|---|---|---|
-| `<base>.fdf` *(SIESTA)* | the SIESTA deck — every keyword this stage runs with | prep, in the stage's folder; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again | `runfiles.find_by_role` | derived |
+| `<base>.fdf` *(SIESTA)* | the SIESTA deck — every keyword this stage runs with | prep, in the stage's folder; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again; a force-constant call continued from its last run, its copy in the new run with its own `FC.First` | `runfiles.find_by_role` | derived |
 | `<base>.py` *(PySCF)* | the PySCF script this stage runs | prep, in the stage's folder; a copy in each run | `runfiles.find_by_role` | derived |
 | `<base>.validation.txt` | what the generator checked before it wrote the deck | prep, beside the deck | `runs.Run.report` | record |
 | `<base>.run.sh` | the run script — activates the environment, tees the output, catches a kill | prep, beside its deck; a copy in each run -- a run of points' container keeps one for the points its job plans, and its planner's step copies it into each, and a launch into one it opens again | none | derived |

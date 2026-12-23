@@ -163,7 +163,8 @@ badge, above the convergence targets). It carries what nothing else on the panel
 refused and why, a viewer that could not mount, a poll that failed (until the
 next poll is answered) — and, on
 an ordinary load, only where the unit cell came from when the run supplied
-it. It is otherwise empty. It does not repeat the file's modification time or a
+it, and, for a force-constant call continued over runs, which runs its
+steps came from, the server's sentence as sent (below). It is otherwise empty. It does not repeat the file's modification time or a
 frame count — the badge above carries the run's time, and the frame bar its
 frames.
 
@@ -224,7 +225,55 @@ and force charts number a step as SIESTA does, from 0 — its `.out`'s
 geometry and, after the last, the geometry the run ends on (*Relaxed* or
 *Final (unrelaxed) atomic coordinates*), which carries no energy, forces or
 SCF of its own: the road's H2 relaxation, steps 0–6, shows *CG/MD step 6*
-beside 8 frames, its eighth the seventh's geometry.
+beside 8 frames, its eighth the seventh's geometry. A force-constant call
+continued over runs numbers its steps as the call's (below).
+
+**A force-constant call continued over runs shows the whole call** *(the
+person, 2026-12-22: "for fc calculation, all position and the fc
+calculation for each movement of atoms should show up in the result tab")*.
+When a force-constant call stopped at its time limit and a later run
+continued it ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
+part 6, and its example), opening that later run's `fc` shows the whole
+call, numbered 0, 1, 2, … as if one run had made it all: from the runs
+before it, the steps its force constants are read from — the reference, then
+each atom's six movements, up to where the next run took over — and then
+every movement of the run opened, as it made them: each as it finishes, the
+one in flight, or the one it stopped inside; its own reference step is a
+frame only while it is in flight, as the call's next step (below), and none
+once it ends. In the example, run-1's `fc` shows 73 frames, steps
+0–72, and the status line says *steps 0–48 from 01_freq/run-0/fc; the rest
+this run's* — while run-1's own `.out` numbers its movements from 1 again.
+A relaxation continued is not joined: each run shows its own steps, its
+last geometry what the next run takes.
+
+- **Movements made twice are shown once.** Run-0's movements of the atom
+  it stopped in are not frames; run-1's, which made that atom again whole,
+  are.
+- **The step in progress is numbered as the call's next step.** While
+  run-1 converges its own first SCF, that step is the call's step 49, in
+  flight — listed as a step in progress is, kept out of the plots, the SCF
+  line and its charts showing it; once it ends it is no frame — the
+  reference shown is run-0's, the same geometry — and run-1's first movement
+  is step 49.
+- **Each run shows the call up to itself.** Run-0's `fc`, opened, shows its
+  own 52 steps and the movement it stopped inside, *Stopped*. While run-1
+  works, its movements appear one by one after run-0's 49 frames. A later run that took the call over — run-2, after the optical
+  calls ran out of time — shows the call it took over, its status line
+  *steps 0–48 from 01_freq/run-0/fc, 49–72 from 01_freq/run-1/fc*. A call
+  one run made whole, or a call that started over, shows its own steps and
+  no such line, as does a run whose earlier run's output no longer reads.
+- **The rest of the panel is the opened run's own**: the badge, its times,
+  the rate, the stop reason and the notes.
+- **How it is read.** Each run's output is read by its own parser, and one
+  view joins them, `runstatus.point_steps` — floor 6, over the run door,
+  beside `run_answer`. The watch route asks it each time it parses, and a
+  notebook's `read_steps` asks it too, so the tab and the notebook give one
+  answer
+  ([`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
+  § 7). The view composes the status line's sentence once: the watch
+  answer carries it as `parts_said`, and the page shows it as sent
+  ([`web-api.md`](?doc=web/web-api.md), `/api/watch/load`).
+
 **Its rate is not its own.** Seconds per iteration have one source, the
 SCF-timing instrument, one phase at a time
 ([`model/parse.md`](?doc=model/parse.md) § 5c): the server reads the run's
@@ -333,6 +382,9 @@ steps on one grid and each step's SCF rows, as NetCDF or as tables
 — the energy, the largest force, the SCF energy and residuals — carries its
 own Export besides: its picture, and the numbers it draws, as it draws them
 ([`web/results.md`](?doc=web/results.md) § 1.2).
+The calculation's Export keeps each run's own steps — a force-constant call continued over
+runs is exported run by run, as its runs made it, where the viewer (§ 4)
+shows the call whole.
 
 ## 7. Under the hood, briefly
 
@@ -348,7 +400,11 @@ own Export besides: its picture, and the numbers it draws, as it draws them
 - **One file is watched at a time, its parse kept with its mtime.** The server
   holds the current file's parse and the mtime it was read at
   (`blueprints/watch.py`, `_state`); a poll whose file has the same mtime is
-  answered from it, and a file whose mtime advanced is parsed again whole.
+  answered from it, and a file whose mtime advanced is parsed again whole — a
+  force-constant call continued over runs with its earlier runs' outputs, which
+  have ended, joined to it by floor 6's view over the run door,
+  `runstatus.point_steps` (§ 4) — their parses kept with their mtimes as the
+  current file's is, so only the growing file is parsed again.
 - The viewer is a small **state machine** (idle → loading → loaded / watching →
   error). All the "which state resets what" rules — why a file-switch clears the
   view but keeps your preferences, why Refresh is a full reload — live in that
@@ -400,3 +456,9 @@ own Export besides: its picture, and the numbers it draws, as it draws them
   and the two clocks, on real answers: the badge's "when" reads the timestamp
   series and a running run's "total" the duration series, neither standing in
   for the other, an ended run's "total" its answer's engine wall time.
+- `test_siesta_vibration_e2e.py` — § 4's whole call, on a force-constant
+  call the road stops and a later run continues: the later run's frames are
+  the call's, `parts_said` names the runs they came from and the status line
+  shows it, the
+  stopped run shows its own steps, and a notebook's `read_steps` gives the
+  same steps.

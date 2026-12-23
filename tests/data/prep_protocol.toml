@@ -189,17 +189,17 @@ template = { net_charge = 2 }
 made = ["01_freq/relax/makov_payne_correction.py", "01_freq/fc/makov_payne_correction.py", "01_freq/run-0/relax/makov_payne_correction.py", "01_freq/run-0/fc/makov_payne_correction.py"]
 
 [[case]]
-name = "...its job carries the relaxation's warm files -- what a launch again continues the run's relaxation from (engines/vibration.md § 5.11, part 6)"
+name = "...its job carries the warm files of each call that continues -- the relaxation's and the force constants', each named once -- what a launch again continues them from (engines/vibration.md § 5.11, part 6)"
 calculation = "vibration"
 stage = "freq"
 plan_carries = { freq = ["H2.XV", "H2.DM", "H2.CG"] }
 
 [[case]]
-name = "...and a structure already relaxed, which runs no relaxation, carries none"
+name = "...and a structure already relaxed, which runs no relaxation, carries the force constants' -- what a launch again continues a force-constant call stopped before its end from (engines/vibration.md § 5.11, part 6)"
 calculation = "vibration"
 stage = "freq"
 template = { already_relaxed = true }
-plan_carries = { freq = [] }
+plan_carries = { freq = ["H2.XV", "H2.DM"] }
 
 # ---- A DISPLACEMENT SWEEP: its later stage continues from the first, whose
 # relaxation it takes over (engines/vibration.md 5.9; job-system.md 5.4) --

@@ -10,12 +10,14 @@ MODULE  spectra.vibration_points (floor 4, the declaration
         answered here, from the phases table (`PHASES`) and the stage's job
         (`Job.carried`, what it takes over) -- one phase named: the force
         constants, whose deck's `vibration` block a stage taking them over
-        reads its own (:func:`_run_facts`).
+        reads its own (:func:`_run_facts`), which go on over runs where a
+        run stopped them (:func:`_continues_at`), and whose result is read
+        across those runs (:func:`_parts_of`).
 """
 from __future__ import annotations
 
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from ..calcdirs import RunPlace
 from ..runfiles import (COORDINATES_FILE, ROLE_SPECTRA,
@@ -24,7 +26,8 @@ from ..runpoints import index_at
 from ..siesta.vibration_phases import (FC, OPTICAL, Call, calls_of,
                                        must_hold, phase, point_entry,
                                        queue_of)
-from ..jobset.points import Container, PointsOf, Start
+from ..jobset.points import (Container, ContinuesAt, PartRead, PointsOf,
+                             Start)
 
 
 def _job_phases(calc, stage: str) -> Tuple[str, ...]:
@@ -188,6 +191,78 @@ def _also_needs(calc, stage: str, run, index: dict):
     return None
 
 
+def _continues_at(calc, stage: str, point: Call, last
+                  ) -> Optional[ContinuesAt]:
+    """WHERE A FORCE-CONSTANT CALL GOES ON, continued from its last run --
+    ``last``, its folder there (`engines/vibration.md` § 5.11, part 6): the
+    first free atom its runs did not finish whole, counted over the call's
+    parts (`siesta_vibration.call_parts`), written as the deck's
+    ``FC.First`` line (`siesta.vibration_deck.fc_first_line`) with its
+    comment, *continues 01_freq/run-0/fc: 8 of 12 free atoms done*, and said
+    *8 of 12 free atoms done, goes on at SIESTA's atom 37 -- the stopped
+    atom's 3 movements run again*.  Its runs holding no free atom whole, or
+    every one, it cannot go on: it starts over, said with its reason.  The
+    relaxation carries on from its files alone (``None``); an optical call,
+    run again from its start, is never asked."""
+    if point.phase != FC:
+        return None
+    from ..runrecord import RunRef
+    from ..siesta.vibration_deck import fc_first_line
+    from .siesta_vibration import call_parts
+    parts = call_parts(Path(last) / Path(calc.job(stage).script).name)
+    n_free = parts[-1].last - parts[0].first + 1
+    done = sum(p.atoms for p in parts)
+    call = RunRef.at(Path(calc.base).resolve(), Path(last).resolve())
+    run = call.run_folder()
+    over = f"{point.words()}, not done, start over -- "
+    if done == 0:
+        return ContinuesAt(f"{over}{run} finished none of them")
+    if done >= n_free:
+        return ContinuesAt(f"{over}every free atom is in {run}, but the call "
+                           f"was not recorded done")
+    at = parts[0].first + done
+    how_far = f"{done} of {n_free} free atoms done"
+    again = parts[-1].movements_after
+    return ContinuesAt(
+        f"{how_far}, goes on at SIESTA's atom {at}"
+        + (f" -- the stopped atom's {again} movement"
+           + (" runs" if again == 1 else "s run") + " again"
+           if again else ""),
+        line=fc_first_line(at, f"continues {call}: {how_far}"))
+
+
+def _parts_of(folder) -> Tuple[PartRead, ...]:
+    """THE RUNS A FORCE-CONSTANT CALL'S STEPS ARE READ ACROSS
+    (`engines/vibration.md` § 5.11, part 6; `web/trajectory.md` § 4): of a
+    call continued over runs, from each run before the one opened the steps
+    its force constants are read from, as its part gives them
+    (`siesta_vibration.CallPart.gives_steps`) -- then every step of the run
+    opened after the call's reference; of one taken over, every run's.  A
+    call one run computed, taken over or not, and every other call, its
+    folder alone."""
+    from ..calcdirs import where
+    from ..runs import run_of
+    from .siesta_vibration import call_parts
+    folder = Path(folder).resolve()
+    alone = (PartRead(folder),)
+    run = run_of(folder)
+    if (str(where(folder).point or "") != Call(FC, FC).rel or run is None
+            or run.deck is None):
+        return alone
+    parts = call_parts(run.deck)
+    if len(parts) == 1:
+        return alone
+    own = parts[-1].folder == folder
+    out: List[PartRead] = []
+    for p in (parts[:-1] if own else parts):
+        if p.gives_steps is not None:
+            out.append(PartRead(p.folder, first=p.gives_steps[0],
+                                stop=p.gives_steps[1], output=p.output))
+    if own:
+        out.append(PartRead(folder, first=1 if out else 0))
+    return tuple(out)
+
+
 #: THE DECLARATION, named by the kind table's record (the pair's
 #: ``points.declaration``): a SIESTA vibration run's points are its SIESTA
 #: calls -- the relaxation's and the force constants' prepared, the optical
@@ -211,4 +286,8 @@ POINTS = PointsOf(rung_points=_declared_rung_points,
                   # 0) -- the pick's own rule on the job, asked here.
                   queue=queue_of,
                   # WHAT A REFINE RAMAN STAGE NOT PLANNED YET WILL RUN.
-                  to_come=_to_come)
+                  to_come=_to_come,
+                  # WHERE THE FORCE CONSTANTS GO ON, and the runs they are
+                  # read across (§ 5.11, part 6).
+                  continues_at=_continues_at,
+                  parts_of=_parts_of)

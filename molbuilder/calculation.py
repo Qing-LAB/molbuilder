@@ -105,6 +105,33 @@ class Calculation:
         (`job-system.md` § 5.0): the one door every reader asks."""
         return self.jobset.job(stage) if self.jobset is not None else None
 
+    def older_prep(self, stage: str) -> Optional[str]:
+        """THE ONE SENTENCE FOR ``stage``'s JOB WHERE AN OLDER MOLBUILDER
+        PREPARED IT -- launch refuses it, first or again, warm or cold, and
+        `status` gives its group's prep as its step (`job-contracts.md`
+        § 6.1b, *Refused at acting*): a plan that states no files beside its
+        deck (`Job.an_older_prep`, before 2.101.0); or one that says a
+        re-run of its kind does not continue where the kind's warm-file
+        list now says it does (`Job.resumes`, `job-contracts.md` § 4.2a) --
+        a SIESTA vibration prepared before 2.116.0, whose job code, copied
+        from its prep into every run, cannot read a force-constant deck
+        continued over runs (`engines/vibration.md` § 5.11, part 6).  Asked
+        by launch (`submit`), by `status`'s step and wait (`runstatus._steps`,
+        `ready.readiness`) and by Task setup's *Continues from*
+        (`continuation.continues_said`).  ``None`` for any other job, and for
+        no job."""
+        job = self.job(stage)
+        if job is None:
+            return None
+        if job.an_older_prep:
+            return job.older_prep_words
+        if not job.resumes:
+            from .warmfiles import warm_list
+            if warm_list(str(self.task.engine), str(self.task.calculation),
+                         self.base).resumes:
+                return job.not_continuing_words
+        return None
+
     def group_of(self, stage: str) -> Optional[int]:
         """THE GROUP ``stage`` IS IN: once prepared, the job prep formed it
         in (`Job.group`) -- what launch sends and `status` shows, never the

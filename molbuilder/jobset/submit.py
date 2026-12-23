@@ -65,7 +65,8 @@ from ..scheduler.quantities import slurm_time as _slurm_time
 
 from .agreement import TrialNotCold, check_trial_starts_cold
 from .model import KIND_LADDER, KIND_SWEEP, Job, JobSet, Resources
-from .continuation import Continuation, relaunch, warm_left
+from .continuation import Continuation, left_nothing, relaunch, warm_left
+from .commands import left_nothing_said
 from .ledger import rel_to
 from .planned import Plan, found
 from ..identity import (BENCH, JOBS_PROG, TASK, checkpoint_as_typed,
@@ -521,6 +522,12 @@ class _Member:
     walk: Optional[str] = None
     #: The calculation's folder, so what the plan says names it.
     base: Optional[Path] = None
+    #: Launched again warm: its newest launched run, named from the
+    #: calculation, where that run left nothing to go on from -- a run of
+    #: one as launch opens it, a run of points as its walk finds it; it
+    #: starts from the beginning, said in the one sentence
+    #: (`job-system.md` § 5.4).
+    left_nothing_in: Optional[str] = None
 
     @property
     def name(self) -> str:
@@ -576,10 +583,36 @@ class _Member:
         it follows, how that run ended and what is copied from it."""
         line = f"{self.name}: runs in {rel_to(self.base, self.run_dir)}"
         if self.walk is not None:
-            line += "; " + self.walk
+            line += "; " + self.walk_said
         elif self.again:
-            line += "; it " + self._takes(would=True)
+            line += "; " + self._says(would=True)
         return line
+
+    @property
+    def _left_said(self) -> str:
+        """Where its newest run LEFT NOTHING TO GO ON FROM, that run's one
+        sentence, said first (`job-system.md` § 5.4); else nothing."""
+        return (f"{left_nothing_said(self.left_nothing_in)}; "
+                if self.left_nothing_in is not None else "")
+
+    @property
+    def walk_said(self) -> Optional[str]:
+        """A run of points' walk as the plan's line and the ledger hold it,
+        after :attr:`_left_said`."""
+        if self.walk is None:
+            return None
+        return self._left_said + self.walk
+
+    def _says(self, *, would: bool) -> str:
+        """What it follows, after where it runs: *it* and what it takes
+        (:meth:`_takes`) -- a launch again whose newest run LEFT NOTHING TO
+        GO ON FROM, that run's one sentence first (`job-system.md` § 5.4),
+        then a run of points' walk."""
+        if self.left_nothing_in is None:
+            return "it " + self._takes(would=would)
+        if self.walk is not None:
+            return f"{self._left_said}it {self.walk}"
+        return self._takes(would=would)
 
     def _takes(self, *, would: bool) -> str:
         """What it takes, warm or cold."""
@@ -610,6 +643,8 @@ class _Member:
                     + "nothing taken from another run")
         gathered = (f", with the inputs its kind gathered "
                     f"({', '.join(self.gathered)})" if self.gathered else "")
+        if self.left_nothing_in is not None:
+            return left_nothing_said(self.left_nothing_in) + gathered
         if self.cold:
             return (f"{start} cold -- from its deck alone, nothing taken "
                     f"from a run of its own{gathered}")
@@ -619,7 +654,7 @@ class _Member:
     def would(self) -> str:
         """What it follows, said before anything is sent."""
         return (f"WOULD launch it{' again' if self.again else ''} "
-                f"{self._where()}: it " + self._takes(would=True))
+                f"{self._where()}: " + self._says(would=True))
 
     def note(self) -> Optional[str]:
         """The line that says what this launch follows, once it is sent, or
@@ -629,10 +664,10 @@ class _Member:
         # THE WAY TO START OVER, beside a launch again that took from a run
         # -- a run continued, a run of points' done points taken over; a
         # cold one, or one that took nothing, already did.
-        warm = not self.cold and (self.continuation is not None
-                                  or self.walk is not None)
+        warm = (not self.cold and self.left_nothing_in is None
+                and (self.continuation is not None or self.walk is not None))
         return (f"launched{' again' if self.again else ''} {self._where()}: "
-                f"it " + self._takes(would=False)
+                + self._says(would=False)
                 + (".  To start it over, launch it again with --cold" if self.again and warm else ""))
 
 
@@ -998,15 +1033,16 @@ def _plan_member(calc, job, *, writes: Plan,
     names = run_names(jobset, job)
     member = functools.partial(_Member, base=base, names=names)
     container = job_folder(calc, job)
-    if job.an_older_prep:
-        # A JOB AN OLDER MOLBUILDER PREPARED (`Job.an_older_prep`), launched
-        # before or not: launch acts on what prep wrote, so its group is
-        # prepared again -- said once, before any run is opened, in the words
-        # `status` gives its group's step (`ready.readiness` for a stage never
-        # launched, `runstatus._steps` for one launched; `job-contracts.md`
-        # § 6.1b, *Refused at acting*).
+    older = calc.older_prep(job.name)
+    if older is not None:
+        # A JOB AN OLDER MOLBUILDER PREPARED (`Calculation.older_prep`),
+        # launched before or not: launch acts on what prep wrote, so its
+        # group is prepared again -- said once, before any run is opened, in
+        # the words `status` gives its group's step (`ready.readiness` for a
+        # stage never launched, `runstatus._steps` for one launched;
+        # `job-contracts.md` § 6.1b, *Refused at acting*).
         from .commands import prep_of
-        raise SubmitError(f"{job.older_prep_words} --\n"
+        raise SubmitError(f"{older} --\n"
                           + block(prep_of([job.name], calc=calc)))
     if latest_attempt(container) is None:
         raise _no_run_open(f"stage {job.name!r}", container, base,
@@ -1112,9 +1148,9 @@ def _took(inputs, point=None) -> List[dict]:
 
 
 def _warm_impossible(stage: str, source, why, *, base) -> "SubmitError":
-    """A STAGE LAUNCHED AGAIN WARM WHOSE LATEST RUN LEFT NOTHING IT TAKES
-    (`job-system.md` R-L17) -- a run of one or a run of points: said, with
-    the cold launch that is possible."""
+    """A STAGE LAUNCHED AGAIN WARM WHOSE LATEST RUN'S INDEX DOES NOT READ
+    (`job-system.md` R-L21) -- a run of points: said in the record's own
+    words, with the cold launch, which reads none."""
     return SubmitError(
         f"{stage}: launched again warm, it continues from {source} -- which "
         f"is impossible here:\n  {why}\n  Launch it again cold instead:\n"
@@ -1131,7 +1167,8 @@ def _launch_again(calc, job, *, member, container: Path,
     opened is filled anew), a run of points taking over
     each point done there -- or ``cold``, taking nothing from a run of its
     own: the next run opened empty but for the stage's files and the inputs
-    its kind gathered.  It takes its inputs anew when
+    its kind gathered.  A newest run that left nothing to go on from starts
+    it from the beginning, said so.  It takes its inputs anew when
     asked -- ``--from`` a run of the stage it builds on, ``--gather`` a
     rung's upstream -- checked against the description as a first launch
     is."""
@@ -1197,6 +1234,11 @@ def _launch_again(calc, job, *, member, container: Path,
         # newest runs, under the gather's gates.
         got = _gathered_now(calc, stage)
         inputs = [(src, fn) for _pt, ins in got for src, fn in ins]
+    nothing = None
+    if source is not None and not named_by and left_nothing(calc, stage, ran):
+        # ITS LATEST RUN LEFT NOTHING TO GO ON FROM: it starts from the
+        # beginning, said so (`job-system.md` § 5.4, the one definition).
+        nothing, source, cont = source, None, None
     try:
         # THE ONE OPENER, planned (`project-layout.md` § 1.6.2): the next
         # run, the stage's files and what it carries from ``source`` --
@@ -1205,11 +1247,7 @@ def _launch_again(calc, job, *, member, container: Path,
                                  continue_from=source, cold=source is None,
                                  named=named_by, carry=carry, plan=writes)
     except ValueError as e:
-        if named_by:
-            raise SubmitError(f"{stage}: {e}") from e
-        # WARM IS IMPOSSIBLE -- its latest run left nothing the stage
-        # takes.  Said, with the cold launch that is possible.
-        raise _warm_impossible(stage, source, e, base=base) from e
+        raise SubmitError(f"{stage}: {e}") from e
     # WARM, THE STAGE'S OWN FILES STAND: what it carries from its own run
     # is not taken from the gather too (a device's `.DM`).
     own = set(opened.copied)
@@ -1226,7 +1264,8 @@ def _launch_again(calc, job, *, member, container: Path,
     # shown and the line sent are one.
     return member(job, container, opened.dir, container,
                   again=True, cold=cold, continuation=cont, ran=ran,
-                  hands=_hands(opened.hand, gathered), took=took)
+                  hands=_hands(opened.hand, gathered), took=took,
+                  left_nothing_in=nothing)
 
 
 def _carry_the_gather(source: Path, target: Path, writes: Plan, *,
@@ -2693,8 +2732,15 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     the rest are walked -- a planned point opened again from its
     container's copy of its prepared folder with the inputs its planning
     wrote, a point whose relaunch is
-    *continue* given its job's warm files, every walked point its START,
-    one hand-over recorded now and copied by the walk just before it runs.
+    *continue* given its job's warm files and, where its kind says so, the
+    line of its deck it goes on from (`points.PointsOf.continues_at`,
+    written by `materialize.write_deck_line`), every other walked point its
+    START, one hand-over recorded now and copied by the walk just before it
+    runs -- a *continue* point its last run left none of its warm files, or
+    one its kind says cannot go on from what it left, among them, its
+    kind's reason said.  A run that took nothing -- no point done, no point
+    going on from what it left -- LEFT NOTHING TO GO ON FROM: its sentence
+    said first (``_Member.left_nothing_in``, `job-system.md` § 5.4).
     Cold, or at a first launch, nothing is taken over; a first launch of a
     calculation that reuses a finished one takes that one's points over by
     the reuse's own rule (`engines/transport.md` § 2a.16).  A run
@@ -2726,8 +2772,9 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                              taken_over_unplanned,
                              rows_of, write_index)
     from ..runrecord import launch_record
-    from .continuation import point_done, warm_takes_nothing
-    from .materialize import bring_files, open_run, take_over
+    from .continuation import continues_at, point_done, warm_files_in
+    from .materialize import (bring_files, open_run, take_over,
+                              write_deck_line)
     from .points import points_of, record_of
     base, task = Path(calc.base), calc.task
     job, names, stage = m.job, m.names, m.job.name
@@ -2851,8 +2898,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         finish_alone = ((place.point(containers[0].point.rel),
                          containers[0].point) if picks and containers
                         else taken[-1])
-    # WHETHER THE RUN TAKES A POINT FROM THE RUN IT CONTINUES FROM.
-    takes_points = bool(taken)
     walked_rels = {pt.rel for _p, pt in walked}
     every = [pt for _p, pt in calls]
     # THE POINTS TAKEN OVER, each copied by the one copier
@@ -2980,24 +3025,39 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         start = declared.start_of(calc, stage, pt, every)
         before: tuple = ()
         words = ""
-        if (declared.relaunch_of(pt) == CONTINUE and own
-                and last.point(pt.rel).is_dir()):
+        # A POINT CONTINUED FROM ITS OWN LAST RUN, where it ran there
+        # (§ 3, op. 4): its warm files handed over where its kind says it
+        # goes on from them (`continuation.warm_left`, the one question),
+        # and the line of its deck it goes on from; else walked from its
+        # start, as a first run walks it, its kind's reason said after.
+        ran_there = (warm_files_in(job, last.point(pt.rel))
+                     if declared.relaunch_of(pt) == CONTINUE and own
+                     else [])
+        goes = (continues_at(calc, stage, pt, last.point(pt.rel))
+                if ran_there else None)
+        files = ()
+        if ran_there:
             at = RunRef.at(base, last.point(pt.rel))
-            files = tuple((at, f) for f in warm_left(job, last.point(pt.rel)))
-            if files:
-                warmed = True
-                h = HandOver(pdir, CONTINUED, source=at, files=files)
-                hand_over(base, h, plan.writes)
-                # A FILE WRITTEN AS ITS RUN ENDED carries the WARNING in
-                # the walk's words and the ledger (`job-system.md` § 5.4).
-                warned = h.written_as_ended(base, names.label)
-                words = (f" (from {last.walked(pt.rel)}: "
-                         + ", ".join(f + (f" -- WARNING: {warned[f]}"
-                                          if f in warned else "")
-                                     for _a, f in files) + ")")
-            elif job.warm:
-                words = (f" (from its prepared files: {last.walked(pt.rel)} "
-                         f"left none of its warm files)")
+            files = tuple((at, f) for f in warm_left(calc, stage, job, pt,
+                                                     last.point(pt.rel)))
+        if files:
+            warmed = True
+            h = HandOver(pdir, CONTINUED, source=at, files=files)
+            hand_over(base, h, plan.writes)
+            if goes is not None:
+                # THE ONE LINE LAUNCH WRITES INTO A DECK (`architecture.md`
+                # § 2.2): where its kind says it goes on.
+                write_deck_line(pdir / Path(job.script).name, goes.line,
+                                plan.writes)
+            # A FILE WRITTEN AS ITS RUN ENDED carries the WARNING in
+            # the walk's words and the ledger (`job-system.md` § 5.4).
+            warned = h.written_as_ended(base, names.label)
+            words = (f" (from {last.walked(pt.rel)}: "
+                     + ", ".join(f + (f" -- WARNING: {warned[f]}"
+                                      if f in warned else "")
+                                 for _a, f in files)
+                     + (f"; {goes.words}" if goes is not None else "")
+                     + ")")
         elif start.source is not None and start.files:
             h = _walked_start(base, place, pdir, start)
             hand_over(base, h, plan.writes)
@@ -3007,6 +3067,12 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                             place.walked(pt.rel)) for f in start.files)
             words = (f" (from {start.source.words()}'s "
                      f"{', '.join(start.files)})")
+        if not files and goes is not None and goes.starts_over:
+            # IT RAN AND CANNOT GO ON FROM WHAT IT LEFT: its kind's reason,
+            # after the start its walk names (`continues_at`), within it as
+            # how far a call went on is.
+            words = (f"{words[:-1]}; {goes.words})" if words
+                     else f" ({goes.words})")
         walked_needs = [n.rel for n in start.needs if n.rel in step_of]
         needs.append(tuple(step_of[r] for r in walked_needs))
         needs_of[pt.rel] = [n.rel for n in start.needs
@@ -3148,6 +3214,12 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
                        f"from {script}",
                        f"its end alone -- nothing to pick: {dry.none_left}")
     write_index(index_path(run, names), index, plan=plan.writes)
+    # WHAT THE RUN TAKES FROM THE RUN IT CONTINUES FROM: a point taken
+    # over, or a walked point's warm files -- warm from its own newest
+    # launched run, nothing of it is a run that LEFT NOTHING TO GO ON FROM
+    # (`job-system.md` § 5.4, the one definition), said so, and walked as
+    # its first run was.
+    takes = bool(taken) or warmed
     # WHAT IT TAKES OVER, by the one composer (`runrecord.took_over_said`),
     # each with its run.
     own_taken = [pt.words() for _p, pt in taken if pt.rel not in carried_in]
@@ -3163,26 +3235,19 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             + f"runs {', '.join(said)}")
     # WHAT THE RUN CONTINUES FROM -- the run named or carried from, or warm
     # its own newest launched run -- said once, by the run's launch record,
-    # where it takes something from it: a point taken over, or a walked
-    # point's warm files (`project-layout.md` § 1.6.3).  Warm, a stage that takes files
-    # from a run and would take nothing is refused naming --cold, as a run
-    # of one is (R-L17).
+    # where it takes something from it (`project-layout.md` § 1.6.3).
     source = (RunRef.read(cont.source) if cont is not None
               else RunRef.at(base, prev) if own else None)
-    takes = takes_points or warmed
-    # WARM, AND NOTHING TO TAKE FROM ITS OWN NEWEST RUN while a point would
-    # continue from it (R-L17) -- the one question `status` asks too, so its
-    # line is this refusal's way on.
-    if own and warm_takes_nothing(calc, stage, prev):
-        raise _warm_impossible(
-            stage, source, f"no {record.unit} of it is done, and none left "
-                           f"a file a {record.unit} takes", base=base)
     read_from = place.prepared(order[0][1].prepared if order
                                else finish_alone[1].prepared
                                if finish_alone is not None
                                else containers[0].point.prepared)
     member = dataclasses.replace(
         m, read_from=read_from, walk=walk,
+        # A RUN THAT LEFT NOTHING TO GO ON FROM, said as a run of one's is
+        # (`runs-of-points.md` § 3).
+        left_nothing_in=(str(RunRef.at(base, prev)) if own and not takes
+                      else None),
         # THE RUN IT CONTINUES FROM, said by its launch record alone
         # (`job-system.md` § 5.4, *One hand-over*): a hand-over of no file.
         hands=tuple(m.hands) + ((HandOver(run, CONTINUED, source=source),)
@@ -3372,10 +3437,10 @@ def _member_facts(s: "Submission") -> Dict[str, object]:
     """What the ledger records of each member beyond its name
     (`feedback_decision_ledger`): the run it goes into, and a walked
     member's plan -- which points are taken over and which walked, from
-    what (`_points_walk`'s ``walk``) -- so a sweep's history reads from the
+    what (:attr:`_Member.walk_said`) -- so a sweep's history reads from the
     ledger, not the terminal alone."""
     runs = {m.name: rel_to(m.base, m.run_dir) for m in s.members}
-    walks = {m.name: m.walk for m in s.members if m.walk}
+    walks = {m.name: m.walk_said for m in s.members if m.walk}
     return {"runs": runs, **({"walks": walks} if walks else {})}
 
 

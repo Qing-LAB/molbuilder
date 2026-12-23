@@ -560,45 +560,66 @@ def every_done_in(unit: str, where: str) -> str:
 
 
 def resumed_from_it(resumes, *, verb: str = "continues") -> str:
-    """*the relaxation, not done, continues from it* -- the calls of a run
+    """*the relaxation, not done, continues from it* -- each call of a run
     of points not done in its own latest run that its walk continues from
-    the warm files they left there (``resumes``, their words,
-    `continuation.resumed_in`),
-    said after what it takes over: :func:`relaunch_words` (*continuing*),
-    Task setup's (*continues*; *would continue* before the launch)."""
-    return f"{', '.join(resumes)}, not done, {verb} from it"
+    the warm files it left there, how far it got after it where its kind
+    says (*: 8 of 12 free atoms done, goes on at SIESTA's atom 37 -- …*),
+    or its kind's sentence for one that starts over (*the force constants,
+    not done, start over -- 01_freq/run-0 finished none of them*) --
+    ``resumes`` each ``(its words, where it goes on)``,
+    `continuation.resumed_in` -- said after what it takes over:
+    :func:`relaunch_words` (*continuing*), Task setup's (*continues*;
+    *would continue* before the launch)."""
+    return "; ".join(
+        at.words if at is not None and at.starts_over
+        else f"{words}, not done, {verb} from it"
+        + (f": {at.words}" if at is not None else "")
+        for words, at in resumes)
 
 
 def relaunch_words(task, *, points: bool, continues: bool,
-                   resumes=(), takes_nothing: bool) -> str:
+                   resumes=(), left_nothing_in: Optional[str] = None) -> str:
     """What a launched stage's next launch takes (`job-system.md` § 5.4), in
-    the one sentence prep and `status` say it in -- Task setup's *Continues
-    from* says its cold launch alone (`continuation.continues_said`): where
-    warm would take nothing from its latest run and that run has ended
-    (``takes_nothing``, `continuation.relaunch_said`, R-L17), the cold
-    launch; a run of
-    points (``points``) takes over each of its points done, in the unit of
-    ``task``'s (`task.Task`) pair (*point*, *call*: the kind table's record,
-    `kind_table.run_of_points`), each call not done there that its walk
-    continues from the warm files it left (``resumes``,
-    `continuation.resumed_in`) said after it (:func:`resumed_from_it`); any
-    other stage continues or starts over, its job's one fact
-    (`Job.relaunch_continues`)."""
+    the one sentence prep and `status` say it in, and Task setup's
+    *Continues from* where its latest run left nothing
+    (`continuation.continues_said`): where its latest run ended
+    and left nothing to go on from (``left_nothing_in``, that run's folder,
+    `continuation.left_nothing`), that it starts from the beginning, in
+    :func:`left_nothing_said`'s words, which launch's own line says too; a
+    run of points (``points``) takes over each of its points
+    done, in the unit of ``task``'s (`task.Task`) pair (*point*, *call*:
+    the kind table's record, `kind_table.run_of_points`), each call not
+    done there that its walk continues from the warm files it left
+    (``resumes``, `continuation.resumed_in`) said after it
+    (:func:`resumed_from_it`); any other stage continues or starts over,
+    its job's one fact (`Job.relaunch_continues`).  A call that ran and
+    starts over is said after the run's sentence, its kind's reason."""
     from ..kind_table import run_of_points
     from ..runrecord import took_over_said
-    if takes_nothing:
-        return ("its latest run left nothing a warm launch takes, so "
-                "`--cold` starts it over")
+    over = [(w, at) for w, at in resumes if at is not None and at.starts_over]
+    going = [(w, at) for w, at in resumes
+             if at is None or not at.starts_over]
+    reasons = "".join(f"; {at.words}" for _w, at in over)
+    if left_nothing_in:
+        return left_nothing_said(left_nothing_in) + reasons
     if points:
         unit = run_of_points(str(task.calculation), str(task.engine)).unit
         said = took_over_said([every_done_in(unit, "its own latest run")])
-        also = (f", {resumed_from_it(resumes, verb='continuing')}"
-                if resumes else "")
-        return f"it {said}{also}, or `--cold` runs them all again"
+        also = (f", {resumed_from_it(going, verb='continuing')}"
+                if going else "")
+        return f"it {said}{also}, or `--cold` runs them all again{reasons}"
     if continues:
         return ("it continues from its own latest run, or `--cold` starts it "
                 "over")
     return "it starts over, nothing handed on from a run of its own"
+
+
+def left_nothing_said(run) -> str:
+    """*01_coarse/run-0 left nothing to go on from, so it starts from the
+    beginning* -- a launch again that takes nothing from ``run``, its latest
+    run (`job-system.md` § 5.4, the one definition): the one sentence
+    :func:`relaunch_words` and launch's own line say it in."""
+    return f"{run} left nothing to go on from, so it starts from the beginning"
 
 
 def launch_pending(stage: str, group: Optional[int], attempt,

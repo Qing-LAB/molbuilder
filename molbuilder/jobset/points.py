@@ -31,6 +31,7 @@ the run holding that point's deck, run script, output and records.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Optional, Tuple
 
 from ..kind_table import WALL_ONE
@@ -61,6 +62,36 @@ class Container:
     point: object
     planner: object
     inputs: Tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class ContinuesAt:
+    """WHERE A POINT CONTINUED FROM ITS OWN LAST RUN GOES ON
+    (`runs-of-points.md` § 2.2, ``continues_at``): ``line``, the line launch
+    writes into the run's copy of its deck in place of the line stating the
+    same keyword -- its first word -- and ``words``, how far it got, its
+    kind's one set of words; or, with no ``line``, that it cannot go on from
+    what it left -- ``words`` the sentence that says so, with its reason --
+    and is walked from its start (§ 1.2)."""
+    words: str
+    line: Optional[str] = None
+
+    @property
+    def starts_over(self) -> bool:
+        return self.line is None
+
+
+@dataclass(frozen=True)
+class PartRead:
+    """ONE RUN A POINT'S STEPS ARE READ ACROSS (`runs-of-points.md` § 2.2,
+    ``parts_of``): the point's folder in that run, the steps of its output
+    it gives -- from ``first`` up to ``stop``, ``None`` to its end -- and
+    that output, as its run's stage names it: ``None`` for the run opened,
+    whose file the asker holds, and for a run that printed none."""
+    folder: Path
+    first: int = 0
+    stop: Optional[int] = None
+    output: Optional[Path] = None
 
 
 @dataclass(frozen=True)
@@ -166,6 +197,17 @@ class PointsOf:
     #: Asked through the one door to a stage's points,
     #: `continuation.stage_rows` (`execution/runs-of-points.md` § 2.2).
     to_come: Callable = lambda calc, stage: []
+    #: ``(calc, stage, point, last) -> Optional[ContinuesAt]``: WHERE A
+    #: POINT CONTINUED FROM ITS OWN LAST RUN GOES ON -- ``last`` its folder
+    #: in that run, which holds the warm files it would be handed: the line
+    #: launch writes into its deck and how far it got, or that it cannot go
+    #: on from what it left and why (:class:`ContinuesAt`); ``None`` for a
+    #: point its handed files carry on alone.
+    continues_at: Callable = lambda calc, stage, point, last: None
+    #: ``(folder) -> (PartRead, ...)``: THE RUNS A POINT'S STEPS ARE READ
+    #: ACROSS, in order, each with the steps it gives (:class:`PartRead`) --
+    #: a point read in its own run, its folder alone.
+    parts_of: Callable = lambda folder: (PartRead(Path(folder)),)
 
 
 def record_of(task):
@@ -265,6 +307,6 @@ def runs_points(calc, stage: str) -> bool:
     return bool(pts.rung_points(calc, stage)) if said is None else bool(said)
 
 
-__all__ = ["Start", "Container", "PointsOf", "record_of", "points_of",
-           "walls_of", "carried_of", "point_of", "rung_points_of",
-           "runs_points"]
+__all__ = ["Start", "Container", "ContinuesAt", "PartRead", "PointsOf",
+           "record_of", "points_of", "walls_of", "carried_of", "point_of",
+           "rung_points_of", "runs_points"]

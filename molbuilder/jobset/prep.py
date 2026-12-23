@@ -1480,7 +1480,8 @@ def _merge_run_jobset(old: Optional[JobSet], new: JobSet,
                 else {stage_key(n) for n in ladder})
     # A ROW AN OLDER MOLBUILDER PREPARED is kept as it was -- its stage
     # launched, or waiting for its own prep: launch refuses to launch it
-    # (`Job.an_older_prep`, `job-contracts.md` § 6.1b, *Refused at acting*).
+    # (`Calculation.older_prep`, `job-contracts.md` § 6.1b, *Refused at
+    # acting*).
     kept = [j for j in old.jobs if stage_key(j.name) not in fresh
             and (standing is None or stage_key(j.name) in standing)]
     # THE SHARED PACKAGE IS THE ENGINE'S ANSWER for the folder as this prep
@@ -2483,7 +2484,7 @@ def _planned_stage(described: Described, kind: str, stage: str, *,
     out.takes = ([{"from": stage, "files": [],
                    "line": "at its next launch: launched again, "
                            + relaunch_said(pcalc, stage,
-                                           launched_run(pcalc, job))[0]}]
+                                           launched_run(pcalc, job))}]
                  if out.launched
                  else at_launch(pcalc, stage))
     if job is not None and run_dir is not None:

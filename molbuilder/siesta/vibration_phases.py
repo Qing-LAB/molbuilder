@@ -34,6 +34,8 @@ ROLE    the one table of the phases (:data:`PHASES`): what each phase's
         (`runpoints`).
 USED-BY prep, through the rung (`spectra.siesta_rung`) and the engine's seam
         (`siesta.seam`: the phase a deck plays); `siesta.vibration_deck`;
+        `siesta.engine_input` (``FC.First``, set aside from the same
+        calculation);
         `spectra.vibration_points`; `spectra.siesta_vibration`;
         `spectra.raman` (a side's words, the states' one order);
         `spectra.displacement_sweep`, `spectra.raman_stages` and
@@ -91,6 +93,19 @@ except ImportError:                        # beside a job
 #: below a run that holds the phase's deck, and a call's.
 RELAX, FC, OPTICAL = "relax", "fc", "optical"
 
+#: WHERE A CALL'S COORDINATES COME FROM where no call gives them: prep's
+#: structure file (:attr:`PhaseRule.coordinates`, the relaxation's).
+FROM_STRUCTURE = "structure"
+
+#: THE ATOMS A FORCE-CONSTANT CALL MOVES, first and last -- SIESTA's deck
+#: keywords (`read_options.F90`), one spelling for the deck's writer
+#: (`siesta.vibration_deck`), its reader (`spectra.siesta_vibration`),
+#: launch's line where a call continues over runs
+#: (`siesta.vibration_deck.fc_first_line`) and SIESTA's reading of the same
+#: calculation, which sets the first aside (`siesta.engine_input`;
+#: `engines/vibration.md` § 5.11, part 6).
+FC_FIRST, FC_LAST = "FC.First", "FC.Last"
+
 #: AN OPTICAL CALL'S SIDE OF ITS MODE, by its sign, in words -- the one
 #: spelling a call's words (:meth:`Call.words`) and the Raman view's side
 #: not done (`spectra.raman`) say it by.
@@ -141,7 +156,9 @@ class PhaseRule:
     needs: Tuple[str, ...]
     #: What a launch again does with a call not done (`runs-of-points.md`
     #: § 1.2): runs it ``again`` from its start, or ``continue``s it from
-    #: its own last state, its job's warm files handed over (§ 5.11, part 6).
+    #: its own last state, its job's warm files handed over and, where its
+    #: kind says it goes on, the line launch writes into its deck (§ 5.11,
+    #: part 6).
     relaunch: str = AGAIN
     #: The phase whose call's step PLANS this phase's calls in the job,
     #: each in a folder below a container named after the phase (§ 5.11,
@@ -171,13 +188,15 @@ class PhaseRule:
 PHASES: Tuple[PhaseRule, ...] = (
     PhaseRule(RELAX, part="relax", role="relaxation",
               switch=("already_relaxed", True),
-              coordinates="structure", seed=None, energy_step=-1, products=(),
+              coordinates=FROM_STRUCTURE, seed=None, energy_step=-1,
+              products=(),
               verdict_counts=False, warm_kind="optimization", needs=(),
               relaunch=CONTINUE, carried=True),
     PhaseRule(FC, part="fc", role="force_constants", switch=None,
               coordinates=RELAX, seed=(RELAX, SIESTA_DM), energy_step=0,
               products=(SIESTA_FC,),
               verdict_counts=True, warm_kind="vibration", needs=(RELAX,),
+              relaunch=CONTINUE,
               carried=True, carried_when=("raman_refine", True)),
     PhaseRule(OPTICAL, part="optical", role="optical",
               switch=("compute_raman", False),
@@ -765,7 +784,8 @@ def relaxation_call(run_dir) -> Path:
     return RunPlace.of(run_dir).point(Call(RELAX, RELAX).rel)
 
 
-__all__ = ["RELAX", "FC", "OPTICAL", "SIDE_WORDS", "PhaseRule", "PHASES",
+__all__ = ["RELAX", "FC", "OPTICAL", "FROM_STRUCTURE", "FC_FIRST", "FC_LAST",
+           "SIDE_WORDS", "PhaseRule", "PHASES",
            "phase",
            "phases_on", "phase_names", "carried_phases", "own_job_words",
            "continues_from",

@@ -249,14 +249,15 @@ def test_a_vibration_launched_says_a_launch_again_takes_its_latest_run(
     and continues its relaxation, not done, from the files it left there:
     the column says what its walk takes, in the kind's unit.  A job that
     ended before the relaxation left a file -- failed at its start,
-    cancelled in the queue -- left nothing a warm launch takes: the column
-    says so, the sentence the Prep card's next step says, `--cold` its way
-    on (R-L17).  A job still going that has written nothing yet has not
-    ended: the column says what its walk takes.  Prepared on the road and
-    its launch left going, asked while it goes or once it ended (no engine
-    runs).  THE SILENT FAILURES: the column saying *no run* while the launch
-    takes over every call done; a warm launch again promised from a run
-    that left it nothing; or a run still going told to start over cold."""
+    cancelled in the queue -- left nothing to go on from: the column says
+    so, the sentence the Prep card's next step says, the run starting from
+    the beginning (§ 5.4, the one definition).  A job still going that has
+    written nothing yet has not ended: the column says what its walk takes.
+    Prepared on the road and its launch left going, asked while it goes or
+    once it ended (no engine runs).  THE SILENT FAILURES: the column saying
+    *no run* while the launch takes over every call done; a launch again
+    promised to take something from a run that left it nothing; or a run
+    still going said to have left nothing."""
     from support.road import until
     calc, run, _names = prepared_here(
         tmp_path, monkeypatch,
@@ -281,8 +282,8 @@ def test_a_vibration_launched_says_a_launch_again_takes_its_latest_run(
         "no run -- the calculation's structure",
         took + "; the relaxation, not done, continues from it" if left
         else took if going else
-        "launched again: its latest run left nothing a warm launch takes, "
-        "so `--cold` starts it over"], rows
+        f"launched again: {run.relative_to(calc).as_posix()} left nothing "
+        f"to go on from, so it starts from the beginning"], rows
 
 
 def test_a_vibration_launched_prepared_again_says_its_relaxation_continues(
@@ -312,19 +313,18 @@ def test_a_vibration_launched_prepared_again_says_its_relaxation_continues(
 
 
 #: WHAT PREP'S PREVIEW SAYS A LAUNCH AGAIN TAKES (`job-system.md` § 5.4, the
-#: words row; R-L17): (calculation, stage, its run, the sentence after *at its
-#: next launch: launched again,*).  A run that failed at its start left
-#: nothing a warm launch takes; one still going has left nothing yet, and is
-#: said as its kind's launch again; a stage set `restart: clean` starts over.
+#: words row): (calculation, stage, its run, the sentence after *at its next
+#: launch: launched again,*, ``{run}`` the run it was launched as).  A run
+#: that failed at its start left nothing to go on from; one still going has
+#: left nothing yet, and is said as its kind's launch again; a stage set
+#: `restart: clean` starts over.
 _PREP_AGAIN = {
     "a run of points that failed at its start": (
         "vibration", "freq", "failed",
-        "its latest run left nothing a warm launch takes, so `--cold` "
-        "starts it over"),
+        "{run} left nothing to go on from, so it starts from the beginning"),
     "a run of one that failed at its start": (
         "optimization", "coarse", "failed",
-        "its latest run left nothing a warm launch takes, so `--cold` "
-        "starts it over"),
+        "{run} left nothing to go on from, so it starts from the beginning"),
     "a run of points still going": (
         "vibration", "freq", "going",
         "it takes over every call done in its own latest run, or `--cold` "
@@ -342,19 +342,21 @@ _PREP_AGAIN = {
 def test_prep_again_says_what_a_launch_again_takes(case, tmp_path,
                                                    monkeypatch):
     """`job-system.md` § 5.4 (*what a launched stage's next launch will
-    take*, `commands.relaunch_words`; R-L17): a launched stage's group
-    prepared again -- prep's preview says what its launch again takes, the
-    sentence `status` says: nothing warm from a run that failed at its start,
-    so `--cold` starts it over; its kind's launch again for a run still going,
-    which has left nothing yet; a stage set `restart: clean`, it starts over.
-    On the road, no engine runs (a run's activation `false`, or `sleep 60;`
-    left going).  THE SILENT FAILURES: prep promising a warm launch its
-    launch refuses; prep telling a person to throw away a run still going."""
+    take*, `commands.relaunch_words`; *a run left nothing to go on from*): a
+    launched stage's group prepared again -- prep's preview says what its
+    launch again takes, the sentence `status` says: from a run that failed
+    at its start, that it left nothing to go on from and starts from the
+    beginning; its kind's launch again for a run still going, which has left
+    nothing yet; a stage set `restart: clean`, it starts over.  On the road,
+    no engine runs (a run's activation `false`, or `sleep 60;` left going).
+    THE SILENT FAILURES: prep promising to take something from a run that
+    left nothing; prep telling a person to throw away a run still going."""
     from support.road import jobset, prep_groups, save_both
     calculation, stage, run_is, said = _PREP_AGAIN[case]
-    calc, _run, _names = prepared_here(
+    calc, run, _names = prepared_here(
         tmp_path, monkeypatch, "sleep 60;" if run_is == "going" else "false",
         name="H2here", calculation=calculation, stage=stage)
+    said = said.format(run=run.relative_to(calc).as_posix())
     if run_is == "clean":
         task, request = _records(calc)
         task["varies"] = sorted({*task.get("varies", []), "restart"})

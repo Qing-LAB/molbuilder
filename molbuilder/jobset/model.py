@@ -470,7 +470,9 @@ class Job:
     #: (`job-contracts.md` § 4.2a), read by `prep` and baked into the
     #: wrapper, which says a launch again of a run that cannot resume
     #: repeats it from its first step (`running-a-job.md` § 3.5).  False for
-    #: a SIESTA force-constant rung and a PySCF vibration.
+    #: a PySCF vibration; a SIESTA vibration prepared before 2.116.0 states
+    #: false too, which launch refuses (`calculation.Calculation.
+    #: older_prep`, :attr:`not_continuing_words`).
     resumes:    bool            = True
     #: THE FOLDER OF THE RUN'S OWN the engine's scratch lives in -- a device
     #: run's ``tsgf/`` (`engines/transport.md` § 2a.11), the vocabulary's
@@ -593,18 +595,33 @@ class Job:
         (:attr:`beside_deck`, ``null`` in a plan prep wrote since): a prep
         of another group keeps it as it was, and launch refuses to launch
         it in :attr:`older_prep_words` (`job-contracts.md` § 6.1b,
-        *Refused at acting*)."""
+        *Refused at acting*) -- one of the two cases the one door says
+        (`calculation.Calculation.older_prep`)."""
         return self.beside_deck is None
 
     @property
     def older_prep_words(self) -> str:
-        """THE ONE SENTENCE FOR A JOB AN OLDER MOLBUILDER PREPARED
-        (:attr:`an_older_prep`) -- said by launch's refusal and by status,
-        as a stage's wait never launched and as a launched group's failed or
-        pending step, each with its prep's line after it."""
+        """THE SENTENCE FOR A JOB A MOLBUILDER BEFORE 2.101.0 PREPARED
+        (:attr:`an_older_prep`), given by the one door
+        (`calculation.Calculation.older_prep`) -- said by launch's refusal,
+        by status, as a stage's wait never launched and as a launched
+        group's failed, pending or finished-with-something-to-pick step,
+        each with its prep's line after it, and by Task setup's *Continues
+        from*."""
         return (f"`{self.name}` was prepared by a molbuilder before 2.101.0, "
                 f"whose plan states no files beside its deck: "
                 f"{PREPARE_AGAIN}")
+
+    @property
+    def not_continuing_words(self) -> str:
+        """THE SENTENCE FOR A JOB AN OLDER MOLBUILDER PREPARED SAYING A RE-RUN
+        OF IT DOES NOT CONTINUE where its kind now does (:attr:`resumes`; a
+        SIESTA vibration before 2.116.0), given by the one door
+        (`calculation.Calculation.older_prep`) and said where
+        :attr:`older_prep_words` is."""
+        return (f"`{self.name}` was prepared by an older molbuilder, whose job "
+                f"does not continue a stopped run of it as this molbuilder "
+                f"does: {PREPARE_AGAIN}")
 
     @classmethod
     def from_dict(cls, d: Dict[str, Any], *, label: str = "") -> "Job":

@@ -576,7 +576,7 @@ starts the engine a second time.
    | its deck reads no prior state (`restart: clean`) | a launch again starts over from its own coordinates |
    | its kind does not resume (a PySCF vibration) | a launch again starts this run over from its deck, nothing of it copied in — this kind of run does not resume |
    | its stage takes nothing from a run | the same, *this stage carries nothing from one run to the next* |
-   | a point of a run of points | *this point failed: a launch again takes the run's points done over and* continues this one from its own last state, or runs it again from its start — its relaunch ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2) |
+   | a point of a run of points | *this point failed: a launch again takes the run's points done over and* continues this one from what it left, or from its start where it left nothing to go on from, or runs it again from its start — its relaunch ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, § 3) |
    | a benchmark trial | a trial measures its point once, and its benchmark's launch does not start it again (`submit._plan_trial`) |
 
    A stop at the time limit — asked as such, `_mb_ending out-of-time`, never by the engine's own words for it, and
@@ -681,10 +681,11 @@ stops before it — `… PySCF stops 600s before it …`. A run told no time lim
 `Time limit : none stated -- runs until done`. The clause after *stopped at its time limit:* is § 3.5's
 line for that run: a single run whose kind
 resumes continues warm from the files it saved; a point of a run of points — a vibration's call, a transport
-point — is run again as its run's relaunch says (a vibration's relaxation continues warm from its own last run;
-its other calls and a transport point start over — [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
-part 6, [`engines/transport.md`](?doc=engines/transport.md) § 2a.11); a kind whose runs do not resume starts over
-from its first step.
+point — is run again as its run's relaunch says (a vibration's relaxation continues warm from its own last run,
+its force constants from the atoms the runs before finished; its optical calls and a transport point start over —
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6,
+[`engines/transport.md`](?doc=engines/transport.md) § 2a.11); a kind whose runs do not resume starts over from its
+first step.
 
 **Why this is mandatory.** A scheduler's kill lands at a second of its own choosing, and SIESTA writes its
 density in place after every iteration (`m_iodm.F90`: open, write, close, no rename): a kill inside that write

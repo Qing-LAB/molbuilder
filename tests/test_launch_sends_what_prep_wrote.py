@@ -289,7 +289,7 @@ def test_a_run_of_points_launched_again_is_said_by_what_its_walk_takes():
     c = Continuation(stage="freq", source="01_freq/run-0", by_default=True,
                      concluded=None, state="stopped", converged=None,
                      points=True, own=True, unit="call",
-                     resumes=("the relaxation",))
+                     resumes=(("the relaxation", None),))
     assert c.line(would=True) == (
         "would take over every call done in 01_freq/run-0 (its own latest "
         "run; NOT concluded -- stopped without its conclusion marker); the "

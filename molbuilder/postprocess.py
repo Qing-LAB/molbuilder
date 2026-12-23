@@ -141,7 +141,11 @@ def read_steps(path):
     § 2.2b; `runs.StepsTable`), whatever order its engine ran them in: ``path``
     a run's folder -- an optimization's, a transport seed's or device point's,
     a SIESTA vibration's ``relax`` or ``fc`` call -- or a file of it holding its
-    steps.
+    steps.  A force-constant call continued over runs is read whole, as the
+    Results tab shows it (`jobset.runstatus.point_steps`): the steps its force
+    constants are read from in the runs before, then the run's own, numbered
+    as the call's, ``said`` saying which runs they came from -- *steps 0–48
+    from 01_freq/run-0/fc; the rest this run's*.
 
     ::
 
@@ -163,8 +167,9 @@ def read_steps(path):
     steps into -- its ``.XV``, a pair saved beside it, read by :func:`parse` --
     a run whose result holds none -- a transmission point's, a vibration's --
     and a run that has finished no step yet."""
+    from .jobset.runstatus import point_steps
     from .runs import steps_at
-    return steps_at(path)
+    return steps_at(path, join=point_steps)
 
 
 def list_runs(calculation) -> list:

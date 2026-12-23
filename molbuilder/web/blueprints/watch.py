@@ -45,7 +45,7 @@ from molbuilder.parse import (
     ParseError,
     detect as detect_parser,
 )
-from molbuilder.jobset.runstatus import run_answer
+from molbuilder.jobset.runstatus import point_steps, run_answer
 from molbuilder.runs import engine_at, openable, run_of, view_of
 from molbuilder.parse.engines._helpers import (
     trajectory_payload,
@@ -65,6 +65,8 @@ _state: Dict[str, Any] = {
     "parser":   None,    # the TrajectoryParser class chosen for this file
     "uploaded": False,   # True when the active file was uploaded via
                          # the file-picker (one-shot, no live watching)
+    "parts_said": None,  # which runs its steps came from, where they are
+                         # read across runs (`runstatus.point_steps`)
 }
 
 # Track the last temp file we created from a file-picker upload so
@@ -174,7 +176,12 @@ def _answer(state, search_dir) -> Dict[str, Any]:
             "label":    parser_cls.label,
             "data":     state["data"],
             "targets":  _targets_of(state["data"]),
-            "uploaded": bool(state.get("uploaded"))}
+            "uploaded": bool(state.get("uploaded")),
+            # WHICH RUNS ITS STEPS CAME FROM, where they are read across
+            # runs -- a force-constant call continued over runs -- composed
+            # once by the view (`runstatus.point_steps`), `None` for a file
+            # read alone (`web/trajectory.md` § 4).
+            "parts_said": state.get("parts_said")}
 
 
 def _viewer_words(engine) -> Optional[Dict[str, str]]:
@@ -332,8 +339,15 @@ def _refresh_if_changed() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     # ---- Parse OUTSIDE the lock ---------------------------------
     # Parsers return a TrajectoryResult; the trajectory page reads its own
     # payload (`trajectory_payload`), so we adapt at the boundary.
+    with _lock:
+        uploaded = bool(_state.get("uploaded"))
     try:
         traj = parser_cls.parse(path)
+        # A POINT'S STEPS READ ACROSS RUNS, joined by the one view
+        # (`runstatus.point_steps`, `web/trajectory.md` § 4); an upload
+        # belongs to no run.
+        traj, parts_said = ((traj, None) if uploaded
+                            else point_steps(path, traj))
         new_data = trajectory_payload(traj)
     except Exception as exc:  # pragma: no cover - defensive
         return None, f"Parse error: {exc}"
@@ -369,6 +383,7 @@ def _refresh_if_changed() -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
                 and _parser_name(_state["parser"]) == parser_cls.name):
             _state["data"]  = new_data
             _state["mtime"] = mtime
+            _state["parts_said"] = parts_said
         # THE PARSE ITSELF rides the answer, not the state: a load hands it
         # to the run's view so the same file is not parsed again for it
         # (`_load_view`), and nothing holds it past the request.
@@ -456,6 +471,7 @@ def _watch_file(path: str, raw_path: Optional[str] = None,
         _state["data"]     = None
         _state["parser"]   = parser_cls
         _state["uploaded"] = False
+        _state["parts_said"] = None
     return None
 
 
@@ -614,6 +630,7 @@ def _api_load_multipart(uploaded_file):
         _state["data"]     = None
         _state["parser"]   = parser_cls
         _state["uploaded"] = True
+        _state["parts_said"] = None
 
     state, fault = _refresh_if_changed()
     if fault:

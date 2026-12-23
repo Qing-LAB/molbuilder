@@ -13,7 +13,10 @@ USED-BY each call's report steps (`mb_monitor.pyz point`), which run the
         (`execution/runs-of-points.md` § 1.2;
         `engines/vibration.md` § 5.11, part 3; `runfiles.VIBRATION_BUNDLE`);
         the bundle's ``finish`` verb is the door, by hand, for anything holding
-        a finished force-constant call (§ 5.5)
+        a finished force-constant call (§ 5.5); on the host, a call's runs
+        (`call_parts`) for `spectra.vibration_points` (where a call goes on,
+        the runs its steps are read across) and the call read whole
+        (`read_force_constant_run`) for `spectra.displacement_sweep`
 TRAVELS in ``mb_vibration.pyz`` (`runwrap.members`)
 
 SIESTA takes no second derivative.  Its force-constant run nudges the free
@@ -53,6 +56,12 @@ the run was told, which the ``.FC``'s own row count must agree with -- and
 the held atoms are the rest: in the held-first copy (`engines/vibration.md`
 § 5.2) the free atoms are exactly that trailing range, and a deck that is
 not so shaped is refused rather than read.
+
+A FORCE-CONSTANT CALL CONTINUED OVER RUNS is read whole (§ 5.11, part 6):
+its runs are :func:`call_parts`'s, each giving the whole atoms it finished,
+and :func:`read_force_constant_run` joins them -- the range from the first
+run's ``FC.First``, each atom's force constants and charges from the run
+that gave it, the reference from the first run that gives an atom.
 """
 from __future__ import annotations
 
@@ -115,11 +124,13 @@ try:                                        # inside molbuilder
                             pseudo_package,
                             fixed_name, parse)
     from ..paths import run_folder_of
-    from ..runrecord import (RunRef, read_continued_from, run_output,
-                             stamp, write_continued_from)
+    from ..runrecord import (CONTINUED_FROM, RunRef, point_source,
+                             read_continued_from, run_output, stamp,
+                             write_continued_from)
     from .. import runpoints as _rp
     from ..siesta.deck_lines import coordinates_text
-    from ..siesta.vibration_phases import (FC, OPTICAL, RELAX,
+    from ..siesta.vibration_phases import (FC, FC_FIRST, FC_LAST,
+                                           FROM_STRUCTURE, OPTICAL, RELAX,
                                            Call, calls_of,
                                            force_constants_call,
                                            optical_calls, phase,
@@ -180,13 +191,14 @@ except ImportError:                         # beside a job, in mb_vibration.pyz
                           beside_the_deck,
                           files_in, fixed_name, parse, pseudo_package)
     from paths import run_folder_of  # type: ignore[no-redef]
-    from runrecord import (RunRef,  # type: ignore[no-redef]
-                           read_continued_from, run_output, stamp,
-                           write_continued_from)
+    from runrecord import (CONTINUED_FROM,  # type: ignore[no-redef]
+                           RunRef, point_source, read_continued_from,
+                           run_output, stamp, write_continued_from)
     import runpoints as _rp  # type: ignore[no-redef]
     from deck_lines import coordinates_text
-    from vibration_phases import (FC, OPTICAL,  # type: ignore[no-redef]
-                                  RELAX, Call, calls_of,
+    from vibration_phases import (FC, FC_FIRST,  # type: ignore[no-redef]
+                                  FC_LAST, FROM_STRUCTURE, OPTICAL, RELAX,
+                                  Call, calls_of,
                                   force_constants_call, optical_calls,
                                   phase, point_entry, queue_of,
                                   raman_for, stage_weights)
@@ -265,10 +277,117 @@ class FinishError(ValueError):
 
 
 @dataclass(frozen=True)
+class CallPart:
+    """ONE RUN OF A FORCE-CONSTANT CALL, as the call is read
+    (`engines/vibration.md` § 5.11, part 6): the call's folder in that run,
+    its deck there, the atoms the run started and ended at (its ``FC.First``
+    and ``FC.Last``, SIESTA's numbering), the whole atoms it gives the call
+    -- from ``first`` on -- its ``.FC`` read (``None`` where it wrote
+    none), and its output (``None`` where it printed none) -- its deck and
+    output named as that run's stage names them; ``gives_steps``, the steps
+    of that output the call is read from, ``(start, stop)``: the reference
+    from the first run that gives an atom, then each given atom's six
+    movements -- ``None`` for a run that gives none.  The call's science
+    (:func:`read_force_constant_run`) and the Results tab's frames of the
+    runs before the one opened (`spectra.vibration_points`' ``parts_of``)
+    read these, so the two share one reference and one set of steps."""
+    folder: Path
+    deck: Path
+    first: int
+    last: int
+    atoms: int
+    fc: Optional[ForceConstantFile]
+    output: Optional[Path]
+    gives_steps: Optional[Tuple[int, int]]
+
+    @property
+    def movements_after(self) -> int:
+        """The movements its ``.FC`` holds past the atoms it gives -- of a
+        call's last run, the stopped atom's finished movements, which run
+        again."""
+        return ((self.fc.n_blocks if self.fc is not None else 0)
+                - len(FC_STEP_PATTERN) * self.atoms)
+
+
+def call_parts(deck) -> Tuple[CallPart, ...]:
+    """THE RUNS OF THE FORCE-CONSTANT CALL whose deck is ``deck``, in order
+    (`engines/vibration.md` § 5.11, part 6): from the call's folder back --
+    a call taken over to the call it was taken from (its index entry's
+    ``taken_from``, one hop), then each run's ``.continued-from`` while it
+    reads *continued from* (`runrecord.point_source`), never past *started
+    from*, the call's start in its first run.  Each gives its whole atoms
+    from its ``FC.First``, up to the next run's ``FC.First`` or as far as its
+    ``.FC`` holds whole atoms, whichever comes first; a run that finished
+    no whole atom gives none.  A call one run computed is one part.  A
+    folder no calculation holds is read alone.  Each run's files are read
+    under the names its own stage gives them: a call taken over from
+    another stage's run lies in it under this stage's names
+    (`runfiles.RunNames.restaged`, `runs-of-points.md` § 1.2)."""
+    deck = Path(deck).resolve()
+    folder = deck.parent
+    label = system_label(read_deck(deck)) or ""
+    named = parse(deck.name, label)
+    opened = (RunNames(label, named.stage)
+              if named is not None and named.stage is not None else None)
+    base = calcdirs.where(folder).root
+    chain = [folder]
+    if base is not None:
+        base = Path(base).resolve()
+        taken = _rp.point_taken_from(base, folder)
+        there = _rp.taken_from_folder(base, taken) if taken else None
+        chain = [there.resolve() if there is not None else folder]
+        while True:
+            source = point_source(RunRef.at(base, chain[0]),
+                                  read_continued_from(chain[0]), None)
+            if source is None or source[0] != CONTINUED_FROM:
+                break
+            chain.insert(0, RunRef.read(source[1]).path(base).resolve())
+    read = []
+    for where in chain:
+        stage = calcdirs.where(where).stage if opened is not None else None
+        names = RunNames(label, stage) if stage is not None else None
+        here = where / (names.restaged(deck.name, opened)
+                        if names is not None else deck.name)
+        if not here.is_file():
+            raise FinishError(f"no {here.name} in {where}: a run of the "
+                              f"force-constant call is not there")
+        text = read_deck(here)
+        scalars = read_fdf(text)[0]
+        try:
+            first = int(scalars[fdf_key(FC_FIRST)][0])
+            last = int(scalars[fdf_key(FC_LAST)][0])
+        except (KeyError, IndexError, ValueError):
+            raise FinishError(f"{here.name} in {where} states no "
+                              f"{FC_FIRST} / {FC_LAST}: it is not a "
+                              f"force-constant deck") from None
+        fc_path = where / compose(system_label(text) or "",
+                                  phase(FC).products[0])
+        read.append((where, here, first, last,
+                     read_fc(fc_path) if fc_path.is_file() else None,
+                     run_output(where, names, "siesta")
+                     if names is not None else None))
+    parts = []
+    for i, (where, here, first, last, fc, output) in enumerate(read):
+        atoms = fc.n_displaced if fc is not None else 0
+        if i + 1 < len(read):
+            atoms = max(0, min(atoms, read[i + 1][2] - first))
+        # THE STEPS IT GIVES: the call's reference from the first run that
+        # gives an atom, its own skipped in every later one.
+        start = 1 if any(p.atoms for p in parts) else 0
+        parts.append(CallPart(folder=where, deck=here, first=first,
+                              last=last, atoms=atoms, fc=fc, output=output,
+                              gives_steps=((start, fc_step_count(atoms))
+                                           if atoms else None)))
+    return tuple(parts)
+
+
+@dataclass(frozen=True)
 class ForceConstantRun:
-    """What a finished SIESTA force-constant run holds, every field read from
-    the call's folder through the reader that owns it.  Per-atom fields are in the
-    deck's order -- the sorted copy's (`engines/vibration.md` § 5.2)."""
+    """What a finished SIESTA force-constant call holds, every field read
+    through the reader that owns it -- from the call's folder, or, of a call
+    continued over runs, from its runs (:func:`call_parts`), its ``deck``
+    the first run's.  Per-atom fields are in the deck's order -- the sorted
+    copy's (`engines/vibration.md` § 5.2)."""
     deck: Path
     output: Path
     label: str
@@ -283,7 +402,8 @@ class ForceConstantRun:
     #: FC step 0 -- the undisplaced geometry and the forces there
     positions_ang: np.ndarray
     reference_forces_ev_ang: np.ndarray
-    #: 0-based, in range order: ``FC.First - 1`` .. ``FC.Last - 1``
+    #: 0-based, in range order: ``FC.First - 1`` .. ``FC.Last - 1`` -- of a
+    #: call continued over runs, its first run's ``FC.First``
     displaced: Tuple[int, ...]
     cell: Optional[np.ndarray]
     axis_kind: Tuple[str, str, str]
@@ -322,10 +442,19 @@ class ForceConstantRun:
 
 def read_force_constant_run(deck, output) -> ForceConstantRun:
     """Every input the finish needs, read from the folder ``deck`` sits in
-    and from ``output``, the run's own account.  Raises :class:`FinishError`
-    naming the file when a record is missing or two of them disagree."""
+    and from ``output``, the run's own account -- THE CALL WHOLE, its one
+    reader for every reader of its force constants (`engines/vibration.md`
+    § 5.5; § 5.11, part 6).  A call continued over runs is read from its
+    parts (:func:`call_parts`): each run's force constants for the atoms it
+    gives, and each of their movements' charges; the reference geometry and
+    forces from the first run that gives an atom; the range the call's
+    whole, from its first run's ``FC.First``, whose deck the result cites;
+    the ``vibration`` block and the atoms from ``deck``, its last run's.
+    Raises :class:`FinishError` naming the file when a record is missing,
+    two of them disagree, or the runs do not cover the free atoms."""
     deck, output = Path(deck), Path(output)
     folder = deck.parent
+    parts = call_parts(deck)
     # THE DECK WHOLE, its coordinates read from the file beside it
     # (`parse.fdf.read_deck`, `engines/vibration.md` § 5.11, part 4).
     text = read_deck(deck)
@@ -344,24 +473,21 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
     atomic_numbers, elements = atoms.atomic_numbers, atoms.labels
     n = len(elements)
 
-    # WHICH ATOMS WERE NUDGED: the range the run was told.
-    try:
-        first = int(scalars[fdf_key("FC.First")][0])
-        last = int(scalars[fdf_key("FC.Last")][0])
-    except (KeyError, IndexError, ValueError):
-        raise FinishError(f"{deck.name} states no FC.First / FC.Last: it is "
-                          f"not a force-constant deck") from None
+    # WHICH ATOMS WERE NUDGED: the range the call was told -- from its
+    # first run's FC.First to its FC.Last, as its parts read them (§ 5.11,
+    # part 6).
+    first, last = parts[0].first, parts[-1].last
     # SIESTA's atom numbers to the deck's 0-based positions, through the one
     # door for engine numbering (`model/overview.md` § 2); every check below
     # is on positions.
     lo, hi = convert_from_engine_numbering(first, "siesta"), convert_from_engine_numbering(last, "siesta")
     if not 0 <= lo <= hi < n:
-        raise FinishError(f"{deck.name}: FC.First {first} .. FC.Last {last} "
-                          f"is not a range over its {n} atoms")
+        raise FinishError(f"{deck.name}: {FC_FIRST} {first} .. {FC_LAST} "
+                          f"{last} is not a range over its {n} atoms")
     displaced = tuple(range(lo, hi + 1))
     if displaced[-1] != n - 1:
         raise FinishError(
-            f"{deck.name}: the nudged atoms FC.First {first} .. FC.Last "
+            f"{deck.name}: the nudged atoms {FC_FIRST} {first} .. {FC_LAST} "
             f"{last} are not the trailing run of its {n} atoms, so the deck "
             f"was not written from the held-first copy")
 
@@ -394,22 +520,33 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
 
     # THE RUN'S OWN ACCOUNT: FC step 0, and the version SIESTA states.
     reading = read_output(output).finish()
-    step = reference_frame_of(reading, name=output.name)
+    # THE ENGINE'S NAME ON THE LABEL, composed by the one grammar
+    # (`runfiles.compose`), which travels beside the job too.
+    fc_path = folder / compose(label, phase(FC).products[0])
+    if len(parts) == 1:
+        # ONE RUN COMPUTED IT -- taken over or not -- read where it is
+        # opened.
+        if not fc_path.is_file():
+            raise FinishError(f"no {fc_path.name} in {folder}: the "
+                              f"force-constant run left no force constants")
+        fc = read_fc(fc_path)
+        reference_reading, reference_name = reading, output.name
+        step_charges = tuple(s.get("charges") for s in reading["steps"])
+        cited = deck
+    else:
+        fc, reference_reading, reference_name, step_charges = _joined(
+            parts, fc_path.name, len(displaced))
+        cited = parts[0].deck
+    step = reference_frame_of(reference_reading, name=reference_name)
     reference = structure_of(step["coords"])
     said = tuple(reference.elements)
     if said != elements:
         raise FinishError(
-            f"{output.name} describes {len(said)} atoms in an order that is "
-            f"not {deck.name}'s: the run and the deck disagree about the "
+            f"{reference_name} describes {len(said)} atoms in an order that "
+            f"is not {deck.name}'s: the run and the deck disagree about the "
             f"atoms")
-    # THE ENGINE'S NAME ON THE LABEL, composed by the one grammar
-    # (`runfiles.compose`), which travels beside the job too.
-    fc_path = folder / compose(label, phase(FC).products[0])
-    if not fc_path.is_file():
-        raise FinishError(f"no {fc_path.name} in {folder}: the "
-                          f"force-constant run left no force constants")
     return ForceConstantRun(
-        deck=deck, output=output, label=label,
+        deck=cited, output=output, label=label,
         elements=elements, atomic_numbers=atomic_numbers,
         species=atoms.species,
         positions_ang=reference.positions,
@@ -422,15 +559,64 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
         title=str(record.get("title") or ""),
         identity=dict(record.get("identity") or {}),
         info=dict(record.get("info") or {}),
-        fc=read_fc(fc_path),
+        fc=fc,
         engine_version=engine_version(reading.get("runtime_info")) or "",
         record=record,
-        step_charges=tuple(s.get("charges") for s in reading["steps"]),
+        step_charges=step_charges,
         # WHAT THE DECK ASKED, from its own lines -- the one statement of
         # it (`engines/vibration.md` § 5.3).
         charges_asked=tuple(p.name for p in CHARGE_PARTITIONS
                             if (scalars.get(fdf_key(p.keyword))
                                 or [None])[0] == p.value))
+
+
+def _joined(parts: Sequence[CallPart], fc_name: str, n_free: int):
+    """A CALL CONTINUED OVER RUNS, joined (`engines/vibration.md` § 5.11,
+    part 6): ``(fc, reference reading, its output's name, step charges)`` --
+    the force constants of the atoms each run gives, in the call's order,
+    as one table named as its last run's ``.FC``; the reading of the first
+    run that gives an atom, whose step 0 is the call's reference; and the
+    steps' charges, that reference's, then each given atom's six movements'
+    from the run that gave it, each run's own output read
+    (:attr:`CallPart.output`).  Refused where the runs do not cover the
+    ``n_free`` free atoms, or their ``.FC`` files disagree on the atoms or
+    the displacement."""
+    giving = [p for p in parts if p.atoms]
+    held = sum(p.atoms for p in parts)
+    if held != n_free or not giving:
+        raise FinishError(
+            f"the force-constant call's runs hold {held} of its {n_free} free "
+            f"atoms whole: " + ", ".join(f"{p.folder.parent.name}/"
+                                         f"{p.folder.name} {p.atoms}"
+                                         for p in parts))
+    first = giving[0].fc
+    for p in giving[1:]:
+        if (p.fc.n_atoms, p.fc.displacement_ang) != (
+                first.n_atoms, first.displacement_ang):
+            raise FinishError(
+                f"{fc_name} in {p.folder} states {p.fc.n_atoms} atoms "
+                f"nudged by {p.fc.displacement_ang} Å, and in "
+                f"{giving[0].folder} {first.n_atoms} by "
+                f"{first.displacement_ang} Å: the runs are not one "
+                f"calculation")
+    charges: list = []
+    reference_reading = None
+    for p in giving:
+        if p.output is None:
+            raise FinishError(f"no output in {p.folder}: the run that gave "
+                              f"atoms of the force constants left none")
+        reading = read_output(p.output).finish()
+        if reference_reading is None:
+            reference_reading = reading
+        start, stop = p.gives_steps
+        charges += [s.get("charges") for s in reading["steps"][start:stop]]
+    k = np.concatenate([p.fc.k[:p.atoms] for p in giving])
+    fc = ForceConstantFile(path=str(parts[-1].folder / fc_name),
+                           n_atoms=first.n_atoms,
+                           displacement_ang=first.displacement_ang,
+                           n_displaced=n_free, k=k,
+                           n_blocks=len(FC_STEP_PATTERN) * n_free)
+    return fc, reference_reading, giving[0].output.name, tuple(charges)
 
 
 def equilibrium_structure(run: ForceConstantRun) -> dict:
@@ -459,7 +645,7 @@ def equilibrium_structure(run: ForceConstantRun) -> dict:
         raise FinishError(
             f"{run.deck.name} states two held sets: its labels hold "
             f"{struct.atoms_named(held_label) or 'no atom'}, and its "
-            f"FC.First .. FC.Last leaves {struct.atoms_named(run.held) or 'no atom'} "
+            f"{FC_FIRST} .. {FC_LAST} leaves {struct.atoms_named(run.held) or 'no atom'} "
             f"unnudged")
     return struct.restored().to_dict(view=False)
 
@@ -768,11 +954,19 @@ def plan_call(deck) -> None:
     coords = here.folder / COORDINATES_FILE
     came_from = "the structure, as prep wrote it"
     # A CALL CONTINUED from its own last run's warm files -- the hand-over
-    # launch makes of a call whose relaunch is `continue` (§ 5.11, part 6): the
-    # run it continues, said.
-    continued = (read_continued_from(here.folder)
-                 if rule.relaunch == "continue" else None)
-    if continued is not None:
+    # launch makes of a call whose relaunch is `continue`, its record
+    # reading *continued from* (`runrecord.point_source`; § 5.11, part 6),
+    # never a call *started from* one of its own run's: the run it
+    # continues, said -- its geometry its own last where it starts from the
+    # structure (the relaxation's); a force-constant call's is its
+    # reference, as below, its deck reading no geometry it saved (§ 5.3).
+    started = (read_continued_from(here.folder)
+               if rule.relaunch == _rp.CONTINUE else None)
+    relation = (point_source(RunRef.at(here.root, here.folder), started,
+                             None) if started is not None else None)
+    continued = (relation[1] if relation is not None
+                 and relation[0] == CONTINUED_FROM else None)
+    if continued is not None and rule.coordinates == FROM_STRUCTURE:
         came_from = f"its own last geometry, continued from {continued}"
     # ITS COORDINATES, where its phase's row says they come from
     # (`PhaseRule.coordinates`): planned by the step of the call that plans
@@ -811,9 +1005,10 @@ def plan_call(deck) -> None:
              coordinates_sha256=sha256_of(coords),
              coordinates_from=came_from,
              seed=(seed.name if seeded else None),
-             seed_from=(f"{rule.seed[0]}, copied by the walk" if seeded
-                        else f"its own warm files, from {continued}"
-                        if continued is not None else None))
+             seed_from=(f"its own warm files, from {continued}"
+                        if continued is not None
+                        else f"{rule.seed[0]}, copied by the walk" if seeded
+                        else None))
     _rp.write_index(here.index, index)
     say("INFO", f"vibration: {call.words()} planned -- coordinates from "
         f"{came_from}")

@@ -122,6 +122,20 @@ and `tests/test_launch_door_gate.py`'s job rows.
 - `lib/one-stop-list.js` -- every list's keys and the stop they keep over a
   redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
   page.
+- A launch again's facts, one answer each, read by launch, `jobset status`,
+  prep's preview and Task setup's *Continues from* alike: whether a run left
+  nothing to go on from (`continuation.left_nothing`, `ended_with_nothing`),
+  its sentence (`continuation.relaunch_said`, worded by
+  `commands.relaunch_words`, `left_nothing_said`), and a job an older
+  molbuilder prepared (`calculation.Calculation.older_prep`, the one door,
+  launch's refusal among its readers) (`job-system.md` § 5.4,
+  `job-contracts.md` § 6.1b).
+- A force-constant call's runs (`spectra.siesta_vibration.call_parts`, the
+  steps each gives, `CallPart.gives_steps`) -- read by
+  `read_force_constant_run`, the declaration's `continues_at` and `parts_of`,
+  and the Results tab's joined steps (`runstatus.point_steps`); it travels in
+  the SIESTA vibration's bundle, so a change is checked there too
+  (`engines/vibration.md` § 5.11, part 6).
 - The lines molbuilder prints (`jobset.commands`: `command`, `launch_lines`,
   `summarize_line`; typed flags in one shape, `_typed_words`; a declared
   option's one spelling, `option_flag`) -- read by `jobset status`'s next
@@ -198,7 +212,9 @@ tool itself).
      here? A problem that needs a file edited by hand, a value no page or
      command sends, or a chain of unlikely steps (A, then B, then C) is not
      a finding — e.g. a record edited after prep, a run begun on one release
-     and continued on another.
+     and continued on another (launch refuses such a run's job at one door,
+     `calculation.Calculation.older_prep`, the person's choice of
+     2026-12-23; nothing beyond that refusal is a finding).
   2. Is there code that exists only for such a case? Extra checks, branches
      or saved state for it are reported as code to remove, never as a gap to
      fill; where the case can still happen, the fix is a plain refusal and a

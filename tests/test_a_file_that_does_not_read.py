@@ -185,6 +185,18 @@ def _plan_before_2_101(path: Path) -> None:
     path.write_text(json.dumps(plan, indent=2))
 
 
+def _plan_2_115_4(path: Path) -> None:
+    """A plan as molbuilder 2.115.4 prepared a SIESTA vibration: its job
+    saying a re-run of it does not continue (`resumes` false), before its
+    force constants could continue over runs (2.116.0,
+    `engines/vibration.md` § 5.11, part 6) -- its other keys as today's."""
+    plan = json.loads(path.read_text())
+    plan["written_by"] = "2.115.4"
+    for job in plan["jobs"]:
+        job["resumes"] = False
+    path.write_text(json.dumps(plan, indent=2))
+
+
 def _composed_before_2_10(path: Path) -> None:
     """A composition record as molbuilder 2.9 wrote it
     (`slot-provenance@1`): its keys the same, its writer not stated."""
@@ -449,38 +461,72 @@ def test_a_prep_of_another_group_keeps_a_job_an_older_molbuilder_prepared(
         assert w in said, (w, said)
 
 
-def test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep(
-        tmp_path, monkeypatch):
-    """§ 6.1b, *Refused at acting*: a job an older molbuilder prepared --
-    kept as it was by a prep of another group, ``beside_deck`` null -- at
-    its launch: its group prepared again.  A stage launched before is no
-    other: launched again, warm or ``--cold``, it is refused once, before
-    any run is opened, with its prep's line; and where its group's next
-    step is that launch, ``jobset status`` gives the prep instead.  The
-    road's H2: ``coarse`` prepared and launched here, its run stopped; its
-    plan then as molbuilder 2.100.0 prepared it, and ``medium``'s group
-    prepared now, which keeps ``coarse``'s row as it was.  THE SILENT
-    FAILURE (2.108.0): the launch again offered a cold launch, and the
-    cold launch offered itself again."""
+def _launched_2_100(tmp_path, monkeypatch):
+    """The road's H2: ``coarse`` prepared and launched here, its run left
+    going; its plan then as molbuilder 2.100.0 prepared it, and
+    ``medium``'s group prepared now, which keeps ``coarse``'s row as it
+    was."""
     calc, _run, _names = prepared_here(tmp_path, monkeypatch, "sleep 60;")
     with left_in_the_background("task", "--stage", "coarse", "--bundle",
                                 calc):
         pass
     _plan_before_2_101(calc / "job-set.json")
     prep_groups(calc, 2)
+    return calc, "coarse", "was prepared by a molbuilder before 2.101.0"
+
+
+def _launched_2_115_4(tmp_path, monkeypatch):
+    """The road's H2 vibration: ``freq`` prepared and launched here, its
+    run failed at its activation; its plan then as molbuilder 2.115.4
+    prepared it -- the person's stopped force constants, launched again on
+    2.116.0 (`engines/vibration.md` § 5.11, part 6, step 2)."""
+    calc, _run, _names = prepared_here(tmp_path, monkeypatch, "false",
+                                       name="H2vib",
+                                       calculation="vibration", stage="freq")
+    r = jobset("launch", "task", "--stage", "freq", "--bundle", calc,
+               "--mode", "direct", "--foreground", "--yes")
+    assert r.exit_code == 1, r.output
+    _plan_2_115_4(calc / "job-set.json")
+    return calc, "freq", "was prepared by an older molbuilder"
+
+
+@pytest.mark.parametrize("launched", [_launched_2_100, _launched_2_115_4],
+                         ids=["no-files-beside-its-deck",
+                              "vibration-not-continuing"])
+def test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep(
+        tmp_path, monkeypatch, launched):
+    """§ 6.1b, *Refused at acting*: a launched stage whose job an older
+    molbuilder prepared -- its plan stating no files beside its deck
+    (2.100.0, kept as it was by a prep of another group), or a SIESTA
+    vibration's stating a re-run of it does not continue (2.115.4,
+    `engines/vibration.md` § 5.11, part 6) -- launched again, warm or
+    ``--cold``, is refused once, before any run is opened, with its group's
+    prep line; where its group's next step is that launch, ``jobset
+    status`` gives the prep instead; and Task setup's *Continues from* says
+    the same sentence (`web/task-setup.md` § 5).  THE SILENT FAILURES: the launch again
+    offering a cold launch that offered itself again (2.108.0); a SIESTA
+    vibration 2.115.4 prepared, launched again on 2.116.0, its force
+    constants continued into a deck its run's job code cannot read -- the
+    finish refusing it after the hours it ran -- or started over from its
+    first atom, Task setup saying its run left nothing."""
+    from molbuilder.calculation import open as open_calculation
+    from molbuilder.jobset.continuation import continues_said
+    calc, stage, older = launched(tmp_path, monkeypatch)
     for cold in ((), ("--cold",)):
-        r = jobset("launch", "task", "--stage", "coarse", *cold, "--mode",
+        r = jobset("launch", "task", "--stage", stage, *cold, "--mode",
                    "direct", "--dry-run", "--bundle", calc)
         said = _said(r)
         assert r.exit_code != 0, said
         assert "launched again warm" not in said, said
-        for w in ("was prepared by a molbuilder before 2.101.0",
-                  "molbuilder jobset prep task --group 1"):
+        for w in (older, "molbuilder jobset prep task --group 1"):
             assert w in said, (w, said)
     said = _said(jobset("status", "--bundle", calc))
-    for w in ("was prepared by a molbuilder before 2.101.0",
-              "molbuilder jobset prep task --group 1"):
+    for w in (older, "molbuilder jobset prep task --group 1"):
         assert w in said, (w, said)
+    opened = open_calculation(calc)
+    column = " ".join(continues_said(opened.task, stage, calc=opened,
+                                     template_text=opened.template_text))
+    assert older in column and "left nothing" not in column, column
 
 
 def test_a_template_is_met_at_prep_never_at_the_launch_of_what_prep_wrote(

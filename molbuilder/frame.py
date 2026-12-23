@@ -119,8 +119,9 @@ class Frame:
       stress_voigt_kbar -- The step's stress as printed,
                       ``Voigt[x,y,z,yz,xz,xy]`` in kbar; None where none.
       in_progress  -- True for the step still being computed: the output
-                      ends inside it -- a geometry and SCF rows, no step
-                      end -- the run still going; or the reader's stand-in
+                      ends inside it -- a geometry, with or without SCF
+                      rows, no step end -- the run still going; or the
+                      reader's stand-in
                       for an SCF with no geometry yet.  Its energy is its
                       last SCF row's, no result of the step's: a viewer
                       lists it and keeps it out of the plots

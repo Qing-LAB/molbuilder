@@ -1262,10 +1262,13 @@ vocabulary cannot say belongs in the one interpreter,
 | `scratch` | the engine's scratch at a run, by suffix: files a run writes for itself and the next run writes again — never carried, never taken over into a new run, never saved |
 | `scratch_dir` | the folder of the run's own that scratch lives in (`tsgf`); stated only with `scratch` |
 
-- **`resumes`.** SIESTA's force-constant run does not resume: SIESTA restarts
-  it at its reference step (`siesta_init.F`) and reloads the density saved at
-  that step before every displacement (`m_new_dm.F90`), so `[vibration]`
-  states `resumes = false`. `prep` asks it of the section each run script's
+- **`resumes`.** SIESTA starts a force-constant run at its reference step
+  (`siesta_init.F`) and an atom, `FC.First`, but a force-constant call
+  continues: its next run starts at the first free atom the runs before it
+  did not finish whole, which launch writes into its deck, the atoms
+  finished read where they lie
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6), so
+  `[vibration]` states `resumes = true`. `prep` asks it of the section each run script's
   work reads — a SIESTA vibration's `relax` phase reads `[optimization]`, its
   force-constant phase `[vibration]`, its optical calls `[optical]` — and
   bakes the answer into that run script (`Job.resumes`), so the script can say
@@ -1299,7 +1302,9 @@ views: **what carries** (the `carry` rows) and **every restart file**. Its
 readers, each asking with the calculation's folder:
 
 - the declaration builder — `Job.warm` (a kind's carry rows, declared only for
-  a stage whose `restart` is `continue`) and `Job.resumes`;
+  a stage whose `restart` is `continue`; a SIESTA vibration's, for each phase
+  that continues, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
+  part 6) and `Job.resumes`;
 - `jobset status`'s warm-files column;
 - the run script — its banner's list of restart files, written in at prep;
 - a run of points' hand-forward — what each point takes from the one before,
@@ -1396,7 +1401,7 @@ restart files of the list in effect (§ 4.2a) that lie in the run, each named
 | MODE line | means |
 |---|---|
 | `a clean start (no restart file here)` | the run holds none — a first launch with nothing to take, or a cold one |
-| `continues (engine will load <files>)` | launch copied restart files in, and the deck reads them; the run it continued from is its `run.json`'s `continued_from` |
+| `continues (engine will load <files>)` | launch copied restart files in — or, a point of a run of points, the walk copied its start's in (a SIESTA vibration's `fc` and optical calls, the density they start from, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.3) — and the deck reads them; the run it continued from is its `run.json`'s `continued_from`, a point's start its `.continued-from` (`runrecord.point_source`) |
 | `clean (this deck reads no prior state; the files here are not read)` | restart files lie here, but the deck's `restart` is `clean` ([`run-identity.md`](?doc=execution/run-identity.md) § 4) |
 | `from the first step (this kind of run does not resume)` | restart files lie here, on a kind that does not resume (`resumes = false`): it runs from its first step, reading back only what that step saved |
 
@@ -1979,6 +1984,14 @@ meant:
   molbuilder prepared (no `beside_deck`, 2.101.0) — kept as it was by a prep
   of another group, `beside_deck` `null` — at its launch: its group prepared
   again;
+- a job whose plan says a re-run of its kind does not continue where its
+  kind's warm-file list now says it does (`resumes` false, the list's true,
+  § 4.2a) — a SIESTA vibration prepared before 2.116.0, whose job code,
+  copied from its prep into every run, cannot read a force-constant deck
+  continued over runs ([`engines/vibration.md`](?doc=engines/vibration.md)
+  § 5.11, part 6) — at its launch, first or again, warm or `--cold`: its
+  group prepared again, said as the job above is, by launch's refusal and
+  `status`'s step (`calculation.Calculation.older_prep`);
 - the rows above that say so: the structure pair's `vacuum` before v5
   holding a padding; the composition record @1.
 

@@ -1875,7 +1875,12 @@ it; a benchmark trial's record states none, its deck
 rendered into its run. That deck is read with the files beside the run's own,
 so what a deck reads from a file beside it — a vibration call's coordinates,
 which its job writes by design ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11, part 1) — is the run's, and only what prep fixes is compared: one
+§ 5.11, part 1) — is the run's, and only what
+prep fixes is compared. `FC.First` is a line of the deck itself: launch
+writes it into the run's copy of a force-constant call continued over runs
+(vibration.md § 5.11, part 6), and SIESTA's reading of the same calculation
+sets it aside ([`job-request.md`](?doc=execution/job-request.md) § 6), so
+that deck is still the calculation prep wrote: one
 answer, `runs.Run.current`, which the record and the run's check report
 (`Run.report`) both give · for a gathered stage, what was taken from which run,
 read from `.gathered-from` — a point of a run of points, its run's at
@@ -1904,7 +1909,7 @@ case-blind throughout (user, 2026-05-28).
 | criteria: `redata: Require … convergence for SCF`, `redata: … tolerance for SCF`, TranSIESTA's echoed tolerances (`read_options.F90`, `m_ts_options.F90`) | `SCF_REQUIRE`, `SCF_TOLERANCE`, `SCF_CRITERION_OF`, `TS_CRITERIA` | `read_criterion_line`, `negf_criteria` | `{phase: {column: {tolerance, unit, required}}}` |
 | limits: `redata: Force tolerance`, `Max. number of SCF Iter`, … | `TARGET_LINES` | `read_target_line` | `convergence_targets` |
 | a step: `Begin Broyden opt. move = N` (or CG, FIRE), `Begin FC step = N`, `Begin MD step = N` (`state_init.F`); a single point prints none — and which of those kinds move the geometry | `STEP_BEGIN`, `MOVES_GEOMETRY` | the reading pass | `step_kind`, `step`, `step_moves` |
-| a force-constant run's steps after its reference: each displaced atom along x, y, z, side −1 before +1 (`Src/fc`) | `FC_STEP_PATTERN`; `fc_step_count(n)`, the run's steps over n atoms | the `.FC` reader (`siesta_fc`), the vibration's finish and its result's charges check, the run's size words ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.4) | — |
+| a force-constant run's steps after its reference: each displaced atom along x, y, z, side −1 before +1 (`Src/fc`) | `FC_STEP_PATTERN`; `fc_step_count(n)`, the run's steps over n atoms | the `.FC` reader (`siesta_fc`) — a stopped run's file read to its whole atoms: 51 blocks, 6 for each of 8 atoms and 3 of a 9th, read as the 8 atoms —, the vibration's finish and its result's charges check, the run's size words ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.4; a call continued over runs, § 5.11, part 6) | — |
 | a step's forces, `Atomic forces (eV/Ang):` and its rows — and again, after the step's `Max` lines, each row prefixed `siesta:`, the same forces (`write_subs.F`) | `FORCES_BEGIN` | the reading pass | the step's `forces` |
 | a step's partial charges, `Hirshfeld Atomic Populations:` / `Voronoi Atomic Populations:` and one row per atom — its number, its charge in e, its electrons, [its spin,] its species — then a dashed rule and the total (`partial_charges.F90`), printed after the step's SCF when the deck asks (`Charge.Hirshfeld` / `Charge.Voronoi`) | `PARTIAL_CHARGES_BEGIN`, built from `CHARGE_PARTITIONS` — each partition's record word, the deck line that asks for it, the word SIESTA prints and its citation; `charge_partition(word)` its row for either word | the reading pass (its `partial_charges` section); the vibration deck, its result, the Methods paragraph ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ②) | the step's `charges`, each partition by its record word |
 | the forces' closing `Max` / `Max … constrained` (`write_subs.F`, printed both, always: every atom's largest component, then the free atoms') | `MAX_FORCE` | the reading pass | `max_force_all`, `max_force` |

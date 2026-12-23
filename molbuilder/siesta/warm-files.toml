@@ -132,9 +132,12 @@ suffix = ".TSDE"                # the NEGF density -- THE warm state of a
 carry  = "when-continuing"
 
 # ---- vibration: the force-constant run --------------------------------
-# The run nudges the free atoms and writes the force constants; nothing it
-# leaves is a state a later attempt resumes from -- SIESTA restarts an FC
-# run at FC.First every time -- so both rows are inventory-only.
+# The run nudges the free atoms and writes the force constants.  A call not
+# done CONTINUES: its next run starts at the first free atom the runs before
+# it did not finish whole, the FC.First launch writes into its deck, from
+# the reference density the last run saved (its .DM); the atoms finished
+# are read where they lie, so the .FC rows are inventory-only
+# (engines/vibration.md 5.11, part 6).
 #
 # THE BASE `.XV` ROW DOES NOT MEAN HERE WHAT IT MEANS FOR A RELAXATION.  An
 # FC run writes its LAST DISPLACEMENT to <SystemLabel>.XV (measured: the
@@ -146,18 +149,14 @@ carry  = "when-continuing"
 # is a copied file the engine is told not to read.
 
 [vibration]
-resumes = false                 # A RE-RUN DOES NOT CONTINUE: SIESTA starts
-                                # an FC run at its reference step
-                                # (siesta_init.F, idyn 6) and reloads the
+resumes = true                  # A RE-RUN CONTINUES: SIESTA starts an FC
+                                # run at its reference step (siesta_init.F,
+                                # idyn 6) and FC.First, and reloads the
                                 # density it saved there before every
-                                # displacement (m_new_dm.F90) -- so a retry
-                                # continues an SCF that stopped the
-                                # reference step, and meets the same SCF
-                                # again after one that stopped at a
-                                # displacement; the wrapper says so rather
-                                # than calling it a resume
-                                # (running-a-job.md 3.5; job-contracts.md
-                                # 4.2a's one section-level fact)
+                                # displacement (m_new_dm.F90); launch
+                                # writes FC.First where the call goes on
+                                # (engines/vibration.md 5.11, part 6;
+                                # job-contracts.md 4.2a)
 
 [[vibration.file]]
 suffix = ".FC"                  # the force constants, eV/A^2: the PRODUCT

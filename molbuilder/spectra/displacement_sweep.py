@@ -303,9 +303,10 @@ def collect_sweep(calc, *,
     from ..jobset.commands import block, launch_lines, rollback
     from ..constants import (EV_PER_ANG2_TO_HARTREE_PER_BOHR2,
                              HARTREE_BOHR_EV_ANGSTROM_ASE)
-    from ..parse.engines.siesta_fc import hessian_from_fc, read_fc
+    from ..parse.engines.siesta_fc import hessian_from_fc
     from ..parse.errors import ParseError
-    from ..runs import on_label_at
+    from ..runs import on_label_at, run_of
+    from .siesta_vibration import read_force_constant_run
     from ..siesta.vibration_phases import FC, force_constants_call, phase
     from ..template import catalogue, setting_label, one
 
@@ -439,21 +440,34 @@ def collect_sweep(calc, *,
                       masses, tolerance_cm1)
 
     # THE FORCE CONSTANTS THEMSELVES, H(δ) against the reference's, over the
-    # block both runs nudged -- read from the raw files, in eV/Å².
+    # block both runs nudged -- in eV/Å².
     constants: List[Dict[str, Any]] = []
     rng = ref_meta.get("fc_range_engine_1based") or []
     # SIESTA's atom numbers through the one door (`engine_atom_index`).
     displaced = (list(range(convert_from_engine_numbering(int(rng[0]), "siesta"),
                             convert_from_engine_numbering(int(rng[1]), "siesta") + 1))
                  if len(rng) == 2 else [])
+
+    def _hessian(fc_file: Path):
+        """``(H, None)`` of the force-constant call ``fc_file`` lies in,
+        read whole by the call's one reader -- a call continued over runs
+        from each of its runs (`engines/vibration.md` § 5.11, part 6) --
+        or ``(None, why)``."""
+        call = run_of(fc_file.parent)
+        if call is None or call.deck is None or call.stdout is None:
+            return None, (f"{rel_to(base, fc_file.parent)} holds no "
+                          f"force-constant deck and output beside its "
+                          f"{fc_file.name}")
+        try:
+            fc = read_force_constant_run(call.deck, call.stdout).fc
+            return (hessian_from_fc(fc, displaced)
+                    / EV_PER_ANG2_TO_HARTREE_PER_BOHR2), None
+        except (ParseError, OSError, ValueError) as exc:
+            return None, f"{rel_to(base, fc_file)} could not be read: {exc}"
+
     H_ref, ref_why = None, "a force-constant file is missing"
     if ref_fc_file is not None and displaced:
-        try:
-            H_ref = (hessian_from_fc(read_fc(ref_fc_file), displaced)
-                     / EV_PER_ANG2_TO_HARTREE_PER_BOHR2)
-        except (ParseError, OSError) as exc:
-            ref_why = (f"{rel_to(base, ref_fc_file)} could not be read: "
-                       f"{exc}")
+        H_ref, ref_why = _hessian(ref_fc_file)
     for name, res, fc_file, meta in loaded[1:]:
         entry: Dict[str, Any] = {"stage": name, "against": ref_name,
                                  "max_abs_change_ev_ang2": None,
@@ -465,12 +479,9 @@ def collect_sweep(calc, *,
         elif (meta.get("fc_range_engine_1based") or []) != rng:
             entry["why"] = "the two runs nudged different atoms"
         else:
-            try:
-                H = (hessian_from_fc(read_fc(fc_file), displaced)
-                     / EV_PER_ANG2_TO_HARTREE_PER_BOHR2)
-            except (ParseError, OSError) as exc:
-                entry["why"] = (f"{rel_to(base, fc_file)} could not be "
-                                f"read: {exc}")
+            H, why = _hessian(fc_file)
+            if H is None:
+                entry["why"] = why
                 constants.append(entry)
                 continue
             ix = np.ix_(displaced, displaced)

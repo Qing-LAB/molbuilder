@@ -188,6 +188,11 @@ import { outcome } from "../validation-findings.js";
             // -- the engine table's, served with the file (`viewer_words`);
             // null for a run no engine of the table declares.
             viewerWords: null,
+            // WHICH RUNS A FORCE-CONSTANT CALL'S STEPS CAME FROM, where they
+            // are read across runs -- the server's sentence (`parts_said`,
+            // `trajectory.md` § 4), shown as sent on every summary line;
+            // null for a file read alone.
+            partsSaid: null,
         },
 
         viewState: {
@@ -418,6 +423,8 @@ import { outcome } from "../validation-findings.js";
                 state.fileState.targets = payload.targets;
             if (payload.viewer_words !== undefined)
                 state.fileState.viewerWords = payload.viewer_words;
+            if (payload.parts_said !== undefined)
+                state.fileState.partsSaid = payload.parts_said;
             return true;
         }
         // Unknown target: silent no-op.  Future targets (the
@@ -558,7 +565,10 @@ import { outcome } from "../validation-findings.js";
             ? [{ severity: "error",
                  message: NO_VIEWER + "; the run is drawn without it." }]
             : [];
-        const said = outcome(msg || "", viewer.concat(state.notices || []),
+        // ...AND WHICH RUNS THE STEPS CAME FROM, the server's sentence.
+        const sentence = [msg, state.fileState.partsSaid]
+            .filter(Boolean).join("  ");
+        const said = outcome(sentence, viewer.concat(state.notices || []),
                              kind);
         setStatus(said.text.trim(), said.tone);
     }
@@ -1887,7 +1897,11 @@ import { outcome } from "../validation-findings.js";
         const sameLength      = oldLen > 0 && newLen === oldLen;
         const sameLatticeNow  = _latticeEqual(
             oldData && oldData.lattice, r.data && r.data.lattice);
-        const noNewContent    = sameAtomCount && sameLength && sameLatticeNow;
+        // ...and the same last frame: a force-constant call read across
+        // runs (`trajectory.md` § 4) swaps its own reference, once done,
+        // for its first movement, at one frame count.
+        const noNewContent    = sameAtomCount && sameLength && sameLatticeNow
+                                && boundaryOk;
         if (noNewContent) {
             // Update mtime + run-state markers + parse-warnings list
             // (these can flip from "running" → "ended" / "stopped"
@@ -2030,8 +2044,10 @@ import { outcome } from "../validation-findings.js";
 
         _renderBadge();
 
-        /* WHERE THE BOX CAME FROM, when there is one -- and nothing else on
-         * an ordinary load.  A cell drawn round a structure is a claim about
+        /* WHERE THE BOX CAME FROM, when there is one -- and, of a
+         * force-constant call read across runs, the runs its steps came
+         * from (`partsSaid`) -- nothing else on an ordinary load.  A cell
+         * drawn round a structure is a claim about
          * its physics, and this one was not made by the person reading it --
          * the run reported it and molbuilder applied it, which for a molecule
          * in a large SIESTA box means a box appears round something isolated.
@@ -2052,7 +2068,8 @@ import { outcome } from "../validation-findings.js";
     }
 
     /* THE STATUS LINE ON AN ORDINARY LOAD: where the unit cell came from,
-     * when the run supplied it, and nothing else (`web/trajectory.md` § 4)
+     * when the run supplied it, and the runs a call's steps came from
+     * (`_withRunNotes`), nothing else (`web/trajectory.md` § 4)
      * -- said once frame 0 is in, and again once a poll is answered after
      * one that failed, whose fault has passed. */
     function _sayTheBox() {

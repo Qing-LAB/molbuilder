@@ -194,7 +194,7 @@ launch again a new run, `run-1`, `run-2`, …
 | `m.bind(state)`, `v.motion(state)`, `outermost_move(path, mode=, chain_or_distribution=, nodes=None)` | a mode and a state — `outermost_move`'s path the run's own folder or a result file, since a number cannot say which run it read | frames, draws and snapshots; how far a set moves its most-moving atom (§ 2b) |
 | `write_frame_set(path, frames)`, `read_frame_set(path)`, `weights_for_set(rows, state)` | a set and a file name | a frame set written and read back; its weights for another state (§ 2b) |
 | `read_optical_data(path)` | `<label>.optical.nc` | the optical calls, each frame's ε₂ and its Kohn–Sham HOMO–LUMO gap beside its Fermi level (§ 6) |
-| `read_steps(path)` | a run's folder (`relax`, `fc`, or a PySCF run) | its steps, in your atoms' order (§ 7) |
+| `read_steps(path)` | a run's folder (`relax`, `fc`, or a PySCF run) | its steps, in your atoms' order — a force-constant call continued over runs, the whole call (§ 7) |
 | `atom_index_map(path)` | any file of a run | which index its atoms are listed by, and both indices of each (§ 8) |
 | `export(calculation, to, *, fmt="netcdf", **asks)` | the calculation, a folder outside it, and the export's asks — each as [`model/datafiles.md`](?doc=model/datafiles.md) § 5a says | the files the Results tab's Export writes (§ 9) |
 | `read_raman_data(path)`, `read_steps_data(path)` | an exported `.raman.nc`, `.steps.nc` | the exported Raman view, the runs' steps (§ 9) |
@@ -1076,6 +1076,28 @@ steps.positions_ang.shape, round(steps.final_energy_ev, 4)
   the held carbon (your atom 2) last — though SIESTA ran it carbon first.
 - The force constants' run has 13 steps: the reference and each free
   atom's six moves (±x, ±y, ±z).
+- A force-constant call that stopped at its time limit and was continued by
+  a later run is read whole from that later run, as the Results tab shows
+  it *(the person, 2026-12-22)*: the reference, then each atom's six moves
+  from the run that did that atom. Its `said` says which runs the steps came
+  from, in the status line's words; everything else — `output_file`,
+  `run_state` — is the opened run's own, and the run's output file read
+  directly gives the same answer as its folder. In the junction example of
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6, these
+  lines would print:
+
+  ```python
+  freq = structure_dir("mine", "spectrum", "JUNC") / "01_freq"
+  whole = read_steps(freq / "run-1" / "fc")
+  whole.positions_ang.shape[0]
+  # 73
+  "steps 0–48 from 01_freq/run-0/fc; the rest this run's" in whole.said
+  # True
+  read_steps(freq / "run-0" / "fc").positions_ang.shape[0]
+  # 52 -- run-0's own finished steps; the movement it stopped inside is no step
+  ```
+
+  The steps file `jobset export` writes keeps each run's own steps (§ 9).
 - A PySCF vibration is one run; its folder gives the relaxation's steps from
   the log beside it.
 
