@@ -62,7 +62,9 @@ lead's file size, the optical grid's help, and the Documents tab drawing a formu
 continuing — launched again, a SIESTA vibration's force constants go on at the first free atom its runs did not finish
 whole, the Results tab and the spectrum reading every movement of every run — one sentence when a run left nothing to
 go on from, for every kind of run, and a stage prepared before 2.116.0 whose force constants would continue refused at
-launch, its group's prep named. The Sol validation runs are prepared in `molbuilder-proof` (the person launches them);
+launch, its group's prep named; 2.116.1 the proof walk's five findings fixed at their roots — the Molbuilder tab's
+two lines with one job each, the structure's conditions the viewer's, the ruler saying it is on in the viewer, axis
+titles fitted to their panels, the app's icon. The Sol validation runs are prepared in `molbuilder-proof` (the person launches them);
 the person's Sol junction run is prepared again on 2.116.0, then launched. What remains before the finish line is below, in
 order; everything after it, in its own section.
 
@@ -76,12 +78,14 @@ assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
 1. **The finish line's proof** — the full batch passed on 2.115.4's code
-   (`run all`, 9102 of 9102, 2026-12-22); left: the three roads walked
-   again in the browser on real runs; the walk after Wednesday, 2026-12-23
-   *(the person, 2026-12-21)*, in a headless Chromium (the env's
-   Playwright) on the dev server the person runs, by short step scripts
-   with a screenshot kept at each step *(the person, 2026-12-22: "yes, use
-   headless chromium for the walk")*.
+   (`run all`, 9102 of 9102, 2026-12-22); the three roads walked in the
+   browser on real runs, in a headless Chromium (the env's Playwright) on
+   the dev server the person runs, by short step scripts with a screenshot
+   kept at each step *(the person, 2026-12-22: "yes, use headless chromium
+   for the walk")*, on 2.116.0, 2026-12-23: they passed (H₂ optimized;
+   water's vibration by SIESTA and by PySCF; a hydrogen chain's transport,
+   G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
+   2.116.1. Left: the person's word on the finish line.
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
