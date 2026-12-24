@@ -4,6 +4,7 @@
 - destructive commands: refuse
 - busy lock: `.test-progress/*.lock`
 - python: conda env molbuilder
+- src: .
 - package: molbuilder
 - env: MOLBUILDER_CONFIG_DIR={run}/config, MOLBUILDER_PROJECTS={run}/projects
 - plan: `docs/plans/plan.md`
@@ -12,21 +13,22 @@
 
 ## Where the rules live
 
-- The chapters under `docs/` are the rules; `docs/toc.json` is their index,
-  regenerated only by `GET /api/docs/toc`, never by hand.
-- `docs/execution/architecture.md` names each module's floor and the door
-  (the one function) other code asks for each fact; "one home" means a fact
+- The contracts under `docs/` are the rules, grouped by domain
+  (`docs/README.md`, *Structure*); each chapter's header names its role and
+  domain (R2) — a guide explains, a reference is never binding — and the
+  index's *Owns* column says what each chapter owns; the owner of a rule is
+  the contract that states it. `docs/toc.json` is their index, regenerated
+  only by `GET /api/docs/toc`, never by hand. `docs/archive/` is history, not rules.
+- `docs/architecture.md` § 3 indexes the modules by layer and object;
+  `docs/execution/architecture.md` names each module's floor and the door
+  (the one function) other code asks for each fact — "one home" means a fact
   is stated at its door and asked everywhere else.
-- `docs/execution/job-contracts.md` owns the file catalogue (`runfiles`), run
-  files, warm files and scratch; `docs/execution/checkpointing.md` the saves;
-  `docs/execution/job-system.md` and `job-request.md` the jobs;
-  `docs/execution/runs-of-points.md` the run of points — the walk, the index,
-  the declaration (`jobset.points.PointsOf`), the kind's pick and what a
-  planned point's folder holds (§ 1.2); `docs/execution/run-reports.md` a
-  run's events and who sends each; `docs/model/` the data files and
-  structures; `docs/web/` the pages; `docs/engines/` each engine and
-  calculation kind.
-- `docs/archive/` is history, not rules.
+- In `docs/execution/`: `job-contracts.md` owns the file catalogue
+  (`runfiles`), run files, warm files and scratch; `checkpointing.md` the
+  saves; `job-system.md` and `job-request.md` the jobs; `runs-of-points.md`
+  the run of points — the walk, the index, the declaration
+  (`jobset.points.PointsOf`), the kind's pick and what a planned point's
+  folder holds (§ 1.2); `run-reports.md` a run's events and who sends each.
 
 ## Prior art
 
@@ -50,20 +52,21 @@ module's top or inside a function — apart from A7's named exceptions.
 ## Code that runs elsewhere
 
 Modules copied beside a job and imported there without molbuilder: the
-members of each bundle in `runwrap.BUNDLES` (`runwrap.members`) -- the
+members of each bundle in `runwrap.BUNDLES` (`runwrap.members`) — the
 monitor's, a SIESTA vibration's own steps (`plan`, `record`, `pick`,
-`finish-run`) and the PySCF script's imports --
-all gathered by one closure (`runwrap.bundle_members`) from each module's `TRAVELS_WITH`. Each imports the other members both ways
-(`try: from .x import ...` / `except ImportError: from x import ...`) and
-declares `TRAVELS_WITH` for what it imports. Check: build the bundle in
-scratch and import every member with the job env's own Python, by its path,
-`-I` and no molbuilder on the path; `tests/test_monitor_notify_policy.py::test_each_bundle_loads_on_the_packages_its_row_allows_alone`
+`finish-run`) and the PySCF script's imports — all gathered by one closure
+(`runwrap.bundle_members`) from each module's `TRAVELS_WITH`. Each imports
+the other members both ways (`try: from .x import ...` / `except
+ImportError: from x import ...`) and declares `TRAVELS_WITH` for what it
+imports. Check: build the bundle in scratch and import every member with the
+job env's own Python, by its path, `-I` and no molbuilder on the path;
+`tests/test_monitor_notify_policy.py::test_each_bundle_loads_on_the_packages_its_row_allows_alone`
 does every bundle on its row's packages alone. A point its job plans in a
 container holds only what is its own (`runs-of-points.md` § 1.2, *What a
 planned point's folder holds*): it runs the container's one copy of the
 programs, and every program a run script starts or checks is named through
-`_mb_programs` (`runwrap._program`; `..` for a planned point, `.` otherwise)
--- a program named any other way in a run script is a finding.
+`_mb_programs` (`runwrap.PROGRAMS_VAR`, `runwrap._program`; `..` for a planned point, `.` otherwise)
+— a program named any other way in a run script is a finding.
 
 ## What runs in an env is the env's own
 
@@ -86,56 +89,51 @@ first. A printed molbuilder command is `identity.as_typed`'s, `molbuilder
 <verb>`, the command `bootstrap` puts in `~/.local/bin` (`job-system.md` § 5.3,
 `installation.md` § 4); a job's line is `identity.run_as("$_mb_py", …)`. A
 molbuilder command printed through a Python path, or a job's line through the
-`molbuilder` command, is a finding.
-Check: `tests/test_envs_enters_the_env_through_the_manager.py`'s M6
-rows (decoys first on `PATH` in a shell with an env active, the real manager)
-and `tests/test_launch_door_gate.py`'s job rows.
+`molbuilder` command, is a finding. Check:
+`tests/test_envs_enters_the_env_through_the_manager.py`'s M6 rows (decoys
+first on `PATH` in a shell with an env active, the real manager) and
+`tests/test_launch_door_gate.py`'s job rows.
 
 ## Shared answers to check first
 
-- `molbuilder/runfiles.py` — every file name, role, field and glob (`family`,
+A change to one of these reaches every reader named; each is read whole with
+its readers.
+
+### Files, names and the text molbuilder writes
+
+- `runfiles` — every file name, role, field and glob (`family`,
   `transient_families`); `warmfiles` — warm lists and the engines' scratch
-  (`scratch_families`, `never_carried`) — read by the checkpoint, the
+  (`scratch_families`, `never_carried`): read by the checkpoint, the
   generated `.gitignore`, the walk's shell lines, downloads and copies.
 - `template` / `resolve` — catalogue items, the run card, the grid.
 - `identity` — labels, stage tokens, the label cap.
 - The generated run scripts and decks (`runwrap`, `script_emit`): a change
   there reaches every job a person prepares.
+- The lines molbuilder prints (`jobset.commands`: `command`, `launch_lines`,
+  `summarize_line`; typed flags in one shape, `_typed_words`; a declared
+  option's one spelling, `option_flag`): read by `jobset status`'s next step,
+  every verb's refusal, the summary's asking line and `jobset export`; a line
+  offered again keeps the flags as typed, a value only the person knows asked
+  for in words after its `#` (`job-system.md` § 5.3). A summary's options are
+  declared with their rule (`summarize.SumOption` on `TaskSum.options`): the
+  verb's options, its refusals and the next step's asking line read them.
+
+### Runs and their state
+
 - A run of points' index and its words (`runpoints`: the rows, `close`,
   `run_state`; `_run_ending.ENDED_WORDS`, `points_state`) and the run states
-  (`parse.dirs.job.RUN_STATES`, `FINAL_STATES`) -- read on the job, by
-  status, the run door, the count, the result's frame states and the pages'
-  state maps (`lib/state-chip.js`, `lib/trajectory/core.js`).
+  (`parse.dirs.job.RUN_STATES`, `FINAL_STATES`): read on the job, by status,
+  the run door, the count, the result's frame states and the pages' state maps
+  (`lib/state-chip.js`, `lib/trajectory/core.js`).
 - The status rows every surface reads (`jobset.runstatus.StageStatus`, its
-  `points` the run's own rows as `continuation.point_rows` makes them) --
-  `jobset status`, the Results tab's ladder (`every_run`) and Task setup's;
-  a row of another shape kept in a field of its own. A stage's points through
+  `points` the run's own rows as `continuation.point_rows` makes them):
+  `jobset status`, the Results tab's ladder (`every_run`) and Task setup's; a
+  row of another shape kept in a field of its own. A stage's points through
   one door, `continuation.stage_rows` (its newest run, its reading, the
   `to_come` where it took its planners over and planned nothing yet,
-  `runpoints.taken_over_unplanned`) -- read by `runstatus`,
+  `runpoints.taken_over_unplanned`): read by `runstatus`,
   `postprocess.raman_queue` and the Results tab's weights
   (`spectra.raman_stages.weights_of`).
-- `resultsFilePicker.headingOf` (`lib/results/file-picker.js`) -- a result
-  file's heading, its presenter's `resultCategory`: the Results file menu's
-  groups and the header's kind (`web/presenters.md` § 2); a change reaches
-  both.
-- A notice row's `condition: true` -- the structure check's rows, the box's
-  (`cell.*`) and the geometry's, marked where the answer is composed
-  (`_shared.ok_structure_response`, `periodicity_gate.validate_periodicity`)
-  -- and the one filter and composer an action's line asks
-  (`withoutConditions`, `outcome`, `lib/validation-findings.js`): read by
-  the Molbuilder tab's lines, MolView's Export line and label write, an
-  upload's line, the Results tab's trajectory line (`outcome`,
-  `lib/trajectory/core.js` `_withRunNotes`) and the hand-over (`toneOf`)
-  (`science/validation.md` R2a, `web/molview.md` § 6.8); a change reaches
-  every one.
-- `lib/plot-box.js` `draw` -- every Results chart but the spectrum's: its
-  box, its toolbar, each y-axis title fitted to its panel
-  (`web/results.md` § 2.5); the spectrum chart's sealed copy keeps the same
-  rule (`web/spectrumchart.md` § 6.2), so a change to one is made to both.
-- `lib/one-stop-list.js` -- every list's keys and the stop they keep over a
-  redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
-  page.
 - A launch again's facts, one answer each, read by launch, `jobset status`,
   prep's preview and Task setup's *Continues from* alike: whether a run left
   nothing to go on from (`continuation.left_nothing`, `ended_with_nothing`),
@@ -145,20 +143,34 @@ and `tests/test_launch_door_gate.py`'s job rows.
   launch's refusal among its readers) (`job-system.md` § 5.4,
   `job-contracts.md` § 6.1b).
 - A force-constant call's runs (`spectra.siesta_vibration.call_parts`, the
-  steps each gives, `CallPart.gives_steps`) -- read by
+  steps each gives, `CallPart.gives_steps`): read by
   `read_force_constant_run`, the declaration's `continues_at` and `parts_of`,
   and the Results tab's joined steps (`runstatus.point_steps`); it travels in
   the SIESTA vibration's bundle, so a change is checked there too
   (`engines/vibration.md` § 5.11, part 6).
-- The lines molbuilder prints (`jobset.commands`: `command`, `launch_lines`,
-  `summarize_line`; typed flags in one shape, `_typed_words`; a declared
-  option's one spelling, `option_flag`) -- read by `jobset status`'s next
-  step, every verb's refusal, the summary's asking line and `jobset export`;
-  a line offered again keeps the flags as typed, a value only the person
-  knows asked for in words after its `#` (`job-system.md` § 5.3). A
-  summary's options are declared with their rule (`summarize.SumOption` on
-  `TaskSum.options`) -- the verb's options, its refusals and the next step's
-  asking line read them.
+
+### The pages
+
+- `lib/one-stop-list.js` — every list's keys and the stop they keep over a
+  redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
+  page.
+- `resultsFilePicker.headingOf` (`lib/results/file-picker.js`) — a result
+  file's heading, its presenter's `resultCategory`: the Results file menu's
+  groups and the header's kind (`web/presenters.md` § 2).
+- A notice row's `condition: true` — the structure check's rows, the box's
+  (`cell.*`) and the geometry's, marked where the answer is composed
+  (`_shared.ok_structure_response`, `periodicity_gate.validate_periodicity`)
+  — and the one filter and composer an action's line asks
+  (`withoutConditions`, `outcome`, `lib/validation-findings.js`): read by the
+  Molbuilder tab's lines, MolView's Export line and label write, an upload's
+  line, the Results tab's trajectory line (`outcome`, `lib/trajectory/core.js`
+  `_withRunNotes`) and the hand-over (`toneOf`) (`science/validation.md` R2a,
+  `web/molview.md` § 6.8).
+- `lib/plot-box.js` `draw` — every Results chart but the spectrum's: its box,
+  its toolbar, each y-axis title fitted to its panel (`web/results.md`
+  § 2.5); the spectrum chart's sealed copy keeps the same rule
+  (`web/spectrumchart.md` § 6.2), so a change to one is made to both, and
+  asked at each (the Load card's test and the spectrum's).
 
 ## Running the project's code in isolation
 
@@ -174,23 +186,29 @@ tool itself).
   not earn a place) and § 3a (the end product, never the source); a test's
   input is what molbuilder's own road writes, through its doors (the road's
   helpers in `tests/support/road.py`, a real run's in
-  `tests/support/real_runs.py`); its expectation comes from the contract.
-  A changed contract re-evaluates its tests as a whole before any failing one
-  is touched.
+  `tests/support/real_runs.py`, a page's measures in `tests/support/pages.py`);
+  its expectation comes from the contract. A changed contract re-evaluates
+  its tests as a whole before any failing one is touched.
 - Always `tools/testrun.py` under the `molbuilder` environment, from the
   repository root — never raw pytest: `run <files or nodes>` for a targeted
-  set (by node id; `-k` is refused); default workers.
-- The whole fast suite is `run none2e` (about ten minutes); it is never a
-  default release step — only when a targeted set cannot bound the change,
-  said why first. The slow browser and engine tests run once, last, and only
-  the named files (`run tests/<file>_e2e.py ...`), never the whole `run e2e`
-  batch unless the person asks. A batch holds `.test-progress/<batch>.lock`.
+  set (by node id; never `-k`, not even after `--`); pytest's own options
+  after `--`
+  (`run tests/x.py -- --tb=short`); default workers.
+- The whole fast suite is `run none2e` (8072 tests, about ten and a half
+  minutes at 2.116.1); it is never a default release step — only when a
+  targeted set cannot bound the change, said why first. The slow browser and
+  engine tests run once, last, and only the named files
+  (`run tests/<file>_e2e.py`), one file at a time, never the whole `run e2e`
+  batch unless the person asks: the slowest, `test_siesta_vibration_e2e` and
+  `test_transport_on_a_real_junction_e2e`, take about 30 and 25 minutes, the
+  others under ten each. A batch holds `.test-progress/<batch>.lock`.
 - `tests/support/` (the road helpers) is imported only under pytest, never by
   a bare script. A test writes only to its temp folders.
 - One test on the old release: `compare_head.py --ref <tag> --unpack-to
-  <scratch>/past`, copy the new test file and any case-table row it reads
-  (`tests/data/*.toml`) into `<scratch>/past`, then from `<scratch>/past` run
-  `<python> tools/testrun.py run tests/<file>::<test>`.
+  <scratch>/past`; copy into `<scratch>/past` the new test file and what it
+  reads that the change added — a case table's row (`tests/data/*.toml`), a
+  fixture (`tests/conftest.py`), a helper (`tests/support/`); then from
+  `<scratch>/past` run `<python> tools/testrun.py run tests/<file>::<test>`.
 
 ## Pages
 
@@ -207,10 +225,13 @@ tool itself).
 
 ## Review
 
-- Two rounds of new reviewers (round 2 never the round-1 ones), then two new
-  independent reviewers each reading every touched module and chapter section
-  whole; every round reads the involved files whole, including the round after
-  the last fixes. A discipline reader at every release with code.
+- **The rounds** (the plan's *How a release closes*, step 3): round 1 and
+  round 2 by new readers each — a correctness and a one-home reader for each
+  part of the change, a sweep of the whole repository where the rule is
+  repository-wide, a notes-and-tests reader, a pages reader where a page
+  changed; then two new independent readers of every touched module and
+  chapter section, one of them the discipline reader; then a reader of the
+  last fixes. Every reader reads its files whole.
 - **The layer a person imports to read results** — `molbuilder.postprocess`
   (`docs/model/parse.md` § 3, *One layer a notebook imports*) — is read at
   every review whose change touches a result file, its writer or its reader
@@ -237,14 +258,41 @@ tool itself).
      not touch, and was not asked to change, is left out of the report — a
      finding only where this change's own edit made it wrong.
 
+## Parts
+
+For a whole-system round: the domains of `docs/README.md`'s *Structure*,
+`docs/model/` split in two and the root chapters, `process/` and `plans/`
+read together as the spine, each with its chapters and its code. A module
+sits in the part whose chapter its own docstring names as its contract. Every
+test is the notes-and-tests reader's alone. The project's own list each
+reviewer asks of its part: `docs/process/code-audit.md` § 1c (what review
+carries because a test cannot) and `docs/process/conventions.md`.
+`docs/archive/` is history, read by no part.
+
+| part | chapters | code |
+|---|---|---|
+| **structures** | `docs/model/` but `parse.md` and `datafiles.md` | `sidecars/`; `structure`, `structure_pair`, `cell`, `selection`, `periodicity_gate`, `chemistry`, `residues`, `engine_atom_index`, `atom_index`, `atom_permutation`, `annotations_fdf`, `workingcopy_structure`, `frameset` |
+| **reading results** | `docs/model/parse.md`, `docs/model/datafiles.md` | `parse/`; `stepsdata`, `ncdata`, `chartdata`, `frame`, `postprocess`, `task_reader`, `calculation_export` |
+| **science** | `docs/science/` | `validation/`; `issues`, `pseudos`, `references`, `electronic_state` |
+| **engines and kinds** | `docs/engines/` | `builders/`, `siesta/`, `pyscf/`, `transport/`, `spectra/`, `optimization/`, `trajectory_log/`, `config/`, `data/`; `smiles`, `peptide`, `nucleic`, `pubchem`, `vibration`, `vibration_frames`, `distribution`, `oscillator`, `oscillator_state`, `sampling`, `template`, `template_file`, `kmesh`, `frame_average`, `runtime_info`, `task` |
+| **execution** | `docs/execution/` | `jobset/`, `bench/`, `scheduler/`; `runwrap`, `script_emit`, `runpoints`, `runfiles`, `warmfiles`, `runrecord`, `runs`, `report_cards`, `report_fields`, `calcdirs`, `calculation`, `checkpoint`, `monitor`, `monitor_log`, `wrapper_log`, `pipeline_log`, `identity`, `job_request`, `joblist`, `jobs_cli`, `describe`, `paths`, `persist`, `projects`, `resolve`, `deck_record`, `catalogue_tables`, `engine_table`, `kind_table` |
+| **pages** | `docs/web/` | `web/`; `jupyter`, `modify` |
+| **installing and serving** | `docs/ops/` | `envs/`, `scripts/install-env.sh`; `serve_daemon`, `auth_setup`, `reload_protocol`, `diagnostics` |
+| **the spine** | `docs/README.md`, `docs/toc.json`, `docs/architecture.md`, `docs/design.md`, `docs/workflow.md`, `docs/configuration.md`, `docs/backend-architecture.md`, `docs/process/`, `docs/plans/`, `docs/img/`, `README.md` | `cli`, `cli_edge`, `__main__`, `__init__`, `constants`, `units`, `placement`, `config_dir`, `runtime_config`; `tools/`, `scripts/` but `install-env.sh`; `tests/`, the notes-and-tests reader's alone; the repository's own files (`pyproject.toml`, `Makefile`, `package-lock.json`, `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `LICENSE`, this profile) |
+
+## Milestones
+
+- **The finish line** (plan, *What runs next*): a whole-system round is due
+  before the person calls the finish line reached. It is proposed with its
+  cost and starts only on the person's confirmation.
+
 ## Not a finding here
 
 - Nothing stops a calculation the person set: a scientific concern is said
   and the run goes as set; an engine's own stop is said as information.
 - The run script's two zones are the person's to type in; nothing is checked
   or reported about what they write there.
-- "The person could change X by hand" is no defect; foreign input gets a
-  warning, not a refusal.
+- Foreign input gets a warning, not a refusal.
 - A file an older release wrote is read by declaration, never by hand
   (`execution/job-contracts.md` § 6.1b): a finding about an older file is one
   when the release it names wrote that file — its version, the keys it held,
@@ -264,10 +312,12 @@ server is started; the dev server is the person's.
 - Version: `molbuilder/__init__.py` `__version__`; changelog:
   `docs/process/changelog.md` (one row per release, newest first); plan:
   `docs/plans/plan.md`.
-- Review records: `docs/archive/audits/<date>-<name>/`, listed in
+- Review records: `docs/archive/audits/<date>-<name>.md` (a folder of that
+  name where a review keeps several files), each listed in
   `docs/archive/README.md`.
-- Commits are made as the release steps say, without a stop; a push only
-  after the person's word in the conversation, run once they give it (no
-  second prompt); the author and the other release
-  mechanics are the person's to state. The profile itself is checked against
-  the chapters each release changed, and updated in the same change.
+- The steps are the plan's *How a release closes*. Commits are made as those
+  steps say, without a stop; a push only after the person's word in the
+  conversation, run once they give it (no second prompt); the author and the
+  other release mechanics are the person's to state. The profile itself
+  is checked against the chapters each release changed, and updated in the
+  same change.

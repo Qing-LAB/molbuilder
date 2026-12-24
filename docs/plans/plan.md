@@ -85,7 +85,10 @@ closes*).
    for the walk")*, on 2.116.0, 2026-12-23: they passed (H₂ optimized;
    water's vibration by SIESTA and by PySCF; a hydrogen chain's transport,
    G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
-   2.116.1. Left: the person's word on the finish line.
+   2.116.1. Left: a whole-system round, due before the person calls the
+   finish line reached — proposed with its cost, started only on the
+   person's confirmation *(the person, 2026-12-24)* — then the person's word
+   on the finish line.
 2. **2.116.2 — the person's word settled** *(the person, 2026-12-24:
    "accept all")*, each as
    [the check](?doc=archive/audits/2026-12-24-person-word-check.md)
@@ -299,15 +302,15 @@ and what only the user's Sol runs can show, come after it.
    to read results — `molbuilder.postprocess` — where a result file, its
    writer or its reader changed); then two new
    independent readers of every touched module and chapter section in full
-   text, and a discipline reader; then a reader of the fixes. Every finding
-   judged against the chapters — *does it break molbuilder's own workflow?* —
+   text, one of them the discipline reader; then a reader of the fixes.
+   Every finding judged against the chapters — *does it break molbuilder's own workflow?* —
    and re-read in the code before it is fixed; a design change goes to the
    user first.
 4. One e2e run, last: the e2e files whose roads the code touches.
 5. The deletions listed for the user before the commit; the plan, the
-   changelog row and the review record (`fix<N>-review.md`, listed in
-   `archive/README.md`) brought current; a secret scan of the staged lines;
-   the user's yes; the release tagged `v<version>` and pushed; the dev server
+   changelog row and the review record (`archive/audits/<date>-<name>.md`,
+   listed in `archive/README.md`) brought current; a secret scan of the
+   staged lines; the user's yes; the release tagged `v<version>` and pushed; the dev server
    restarted.
 
 ---
