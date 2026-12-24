@@ -86,35 +86,45 @@ closes*).
    water's vibration by SIESTA and by PySCF; a hydrogen chain's transport,
    G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
    2.116.1. Left: the person's word on the finish line.
+2. **2.116.2 — the person's word settled** *(the person, 2026-12-24:
+   "accept all")*, each as
+   [the check](?doc=archive/audits/2026-12-24-person-word-check.md)
+   recommends:
+   - `envs doctor` and `envs bootstrap`, when an env's check fails, also
+     say what the machine has to provide, through the one function
+     install's summary uses (`ops/installation.md`; `ops/env-framework.md`
+     § 4.4);
+   - Task setup's *Restart files carried between runs* reads *Restart
+     files copied between runs* (`web/task-setup.md` § 7.2;
+     `execution/job-system.md` *Four words*);
+   - the bond-check sentence says how many frames or snapshots leave the
+     harmonic picture (*in 4 of 512 snapshots*)
+     (`engines/vibration-frames.md` § 3.3);
+   - `envs/recipes.py`'s comment that ASE serves the monitor corrected;
+   - the catalogue's `required` key, its reader and its row deleted
+     (`engines/template.md`);
+   - a selection filter that fails says why, on the filter panel's line,
+     in the server's words (`web/molview.md` § 6.9);
+   - MolView's corner badge reads *Not on the timeline yet*; *Unsaved*
+     keeps the file's meaning (`web/molview.md` § 11.2; `web/tabs.md` § 6);
+   - pasted XYZ text read past its leading blank lines, the rule that
+     judged it XYZ (`model/structure.md` § 2.3);
+   - the bibliography's TeX marks — dashes, quotes, accents, a subscript —
+     shown as typeset text in a help reference, through the one reader,
+     every entry checked (`web/form-schema.md`, the help references).
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
 
 ---
 
-## The person's word — a choice only the person can make (17)
+## The person's word — a choice only the person can make (0)
 
-- **A shipped example with a refinement stage** (2026-12-18) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Choice: whether to carry one, which costs a refinement run to make. *Owner:* `engines/raman.md` § 3d; `engines/vibration-frames.md` § 6.1
-- **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1) — One jobset run of the carried CO₂ at 10 Ry, its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. Choice: whether to spend the run. *Owner:* `science/vibrational-optical-response.md` § 3.1a
-- **tests that lift a page's functions out of its source** (V1) — The choice, test by test: rewrite it to drive the page as a person does, or keep it as a named low-level check. 38 lifts remain in 7 test files plus `support/spectra_page.py` (used by 8 tests). `test_task_setup_save_bar_js.py` and `support/molview_page.py` no longer lift. *Owner:* `process/testing.md`
-- **tests importing `modify`'s own names** (V1) — `_build_ase_slab` and `_get_fcc_lattice` are still imported by 5 test files. The same choice as *tests that lift a page's functions* above: keep each as a named low-level check, or rewrite it through `modify`'s public functions. *Owner:* `process/testing.md`
-- **a host missing Chromium's libraries** (V1) — When the notebook env's check still fails, `doctor` and `bootstrap` print only its first 8 lines. Choice: whether they should also name the recipe's "This machine has to provide" lines (libnss3, libgbm …), which today only `install`'s summary prints. *Owner:* `ops/installation.md`; `ops/env-framework.md` § 4.4
-- **Task setup § 7.2's *Restart files carried between runs*** (V1) — The heading still says "carried", a word outside the four continuation words, which say *copied* of files. Choice: the heading's words. *Owner:* `web/task-setup.md` § 7.2; `execution/job-system.md` *four words*
-- **W3a the contract-discipline plugin made public once proven** (V2) — The person's word: whether to make `Qing-LAB/claude-plugins` public now. *Owner:* (tooling, not molbuilder)
-- **I1-012 D-h, the polarizability table** (V3) — Raman along any light direction chosen after the run needs the whole table, six optical calls a geometry. Today one direction is fixed before the run. The decision waited on a measured cost, and the cost is now known: ~2 h a call on AuBDTAu (2026-10-28), 8.1 h at 3 Ry on 16 ranks, ~18 min at 5 eV. Choice: build the whole table now that the cost is known, or keep one direction fixed before the run. *Owner:* `science/vibrational-optical-response.md` § 3.2; `engines/vibration.md` § 5.11
-- **I1-037 skip the modes symmetry forbids (§ 1ah item 2)** (V3) — No point group or symmetry species is found; a forbidden mode runs its two optical calls. The design itself says it "saves nothing on a junction", and since 2.110.0 a cheap coarse Raman stage shows the near-zero modes on a molecule. Choice: keep it as after-the-finish-line science, or drop it. *Owner:* `engines/vibration.md` § 5.11
-- **VA3 the snapshot set's bond-check wording (design report Q4: "in 4 of 512 snapshots")** (V3) — A snapshot set's sentence names its farthest snapshot and says "the snapshots leave the harmonic picture there" even when 1 of 512 does. The share is computed only in the chapter's example. The same item as V1 26a, *the snapshot line's wording*. Choice: whether the sentence says how many snapshots pass the width (*in 4 of 512 snapshots*). *Owner:* `engines/vibration-frames.md` § 3.3; VA § 2b.6
-- **I1-003 `envs/recipes.py`'s comment calls ASE a monitor reader** (V4) — The person's word on their recipe file: correct the comment (ASE is there for a job's own file IO; the monitor uses only the standard library), or leave it. *Owner:* ops/installation.md (the recipes)
-- **K2698-9** (V5) — The catalogue's `required` key is still read, validated and served, but no item declares it. The citation's asks set `required` through their own path. Choice: delete the `required` key and its reader, or keep it for the next item that needs one. *Owner:* engines/template.md
-- **K2690-10** (V5) — When the server cannot answer a selection filter, MolView changes nothing and says nothing (the code says so on purpose). Choice: whether `molview.md` § 6.9 covers a read's failure, so a failed filter is said. *Owner:* web/molview.md § 6.9
-- **K2682-7** (V5) — Two meanings of "Unsaved changes" sit on one page: MolView's corner badge (work not yet on its timeline) and the Save readout (the file). The optimization tab and the parser's discard prompt read the badge's flag. Choice: the badge's words, or each page's own note. *Owner:* web/molview.md § 11.2; web/tabs.md § 6
-- **K27611-9 L5** (V6) — Pasted XYZ text whose first line is blank is judged XYZ (`format_of_text` skips the blank line) and then refused with *"XYZ holds no frames"*, which is false for a text that holds one. The choice is to read it, skipping the blank line, or to refuse it naming the blank line. *Owner:* model/structure.md § 2.3
-- **K2672-16** (V6) — A form's help shows a reference title with the bibliography's TeX markup: *A ``Level-Shifting'' method … Hartree--Fock*. The choice: render the quotes and dashes in the help, or keep the title as the .bib spells it (the 2.67.2 call, not the person's). *Owner:* web/form-schema.md (help references)
-- **K2660-18** (V6) — The same figure, the largest force on the free atoms, has two names: `max_force_free_ev_per_ang` on the steps table and `max_force_free_ev_ang` in the relaxation record, both visible in `molbuilder.postprocess`. One name is the person's call, together with the `largest_move` / `largest_move_ang` name stem (V1 26b; `molbuilder/vibration.py` l. 267, 290, 306), which the notebook uses. *Owner:* engines/optimization-postprocessing.md; model/parse.md
+None open.
 
 ---
 
-## Only the person's Sol runs can show (10)
+## Only the person's Sol runs can show (12)
 
 **The validation runs of 2026-12-18** (`molbuilder-proof`, prepared from the browser at 2.112.0, run on Sol): every one
 finished. The benchmark's own queue and time limit (2.112.0) on real headers — its trials `-p htc -q debug -t 0-00:15:00`, the
@@ -128,6 +138,8 @@ CO₂'s *Refine Raman* at 20 eV (Raman in steps' first real run), then the H-cha
 
 One pass on Sol: the field tier (`tests/field/`, last run 2026-10-17, here — one failed then, `test_ask_the_target.py::test_ask_reads_the_targets_answer_and_submits_nothing`, the `sbatch` path) and the checks below.
 
+- **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1; the person, 2026-12-24: run it with the Sol batch) — One jobset run of the carried CO₂ at 10 Ry, its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. *Owner:* `science/vibrational-optical-response.md` § 3.1a
+- **A shipped example with a refinement stage** (2026-12-18; the person, 2026-12-24) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Decided after CO₂'s *Refine Raman* at 20 eV: if its files are small enough to ship, that run is the example; no run of its own. *Owner:* `engines/raman.md` § 3d; `engines/vibration-frames.md` § 6.1
 - **the junction's check of the ladder** (V1) — Read the AuBDTAu run's (`spectrum/siesta-vib-updated`) modes as they finish, their spectra cut at 5/10/20 eV against 3 Ry. The scratch script `order/cutcheck.py` no longer needs a home: molbuilder now cuts the spectra itself (`postprocess.raman_view(cut_ev=)`, `spectra.raman.cut_estimate`, 2.110.0). *Owner:* `science/vibrational-optical-response.md` § 3.1a; `engines/vibration.md` § 5.12
 - **I1-007 BENCH-SHELF (I) — a later trial reports the shelf's memory peak** (V4) — On a bench card, every trial after a shelf's first may show the shelf's running memory peak, labelled *kernel counter*, as its own. The monitor reads the peak of its own cgroup, and all trials of a shelf share that cgroup. First confirm on one 2-trial shelf, then fix. *Owner:* web/bench-summary.md § 3; execution/run-reports.md § 2.1a
 - **I1-013 Sol's PySCF env and `netcdf4`** (V4) — Before a PySCF vibration runs on Sol, the person runs `molbuilder envs doctor`, then `envs bootstrap` there. Since 2.105.0 a plain bootstrap brings an existing env up to its recipe. A developer has nothing left to do. *Owner:* ops/installation.md; ops/env-framework.md § 4.4
@@ -192,8 +204,9 @@ Each new piece of science comes to the person as a design with its science first
 - **K26910-8** (V5) — A multi-model `.pdb` upload keeps only the first model and says nothing about the rest. It needs a note saying what was not read. *Owner:* model/structure.md § 2.4
 - **K2684-11** (V5) — The sidebar's rows are still `option`s that each hold a menu button, which assistive technology reads poorly. *Owner:* web/ui-contract.md § 4.1; web/projects.md
 
-### Inside — code and tests no one sees change (15)
+### Inside — code and tests no one sees change (16)
 
+- **tests that reach inside a page or a module** (V1; moved from *The person's word*, 2026-12-24: which tests exist is the developer's call) — 38 lifts of a page's functions out of its source remain, in 7 test files and `support/spectra_page.py` (used by 8 tests); `modify`'s own `_build_ase_slab` and `_get_fcc_lattice` are imported by 5 test files (`test_cell`, `test_modify`, `test_seam`, `test_fcc_cell_shapes`, `test_add_slab`). Each rewritten to drive the page, or through `modify`'s public functions, or kept as a named low-level check, said in the chapter. *Owner:* `process/testing.md`
 - **page tests on the page's own DOM** (V1) — 13 `*_js.py` tests still give the module a hand-made `document` (MolView's DOM stand-in among them); move each to `run_node(dom=)` or `served_page`; with them go `page-busy.js`'s `_canPaint` and the findings renderer's plain-text branch (K2694-7), which exist only for the hand-made documents, and `test_results_file_picker_js.py`'s server rows built by hand (F4-R2-F9). No effect a person sees; the chapter states the count. *Owner:* `process/testing.md` § 4
 - **the spectra page imports a parser class** (V1) — The spectra web route still uses the parse layer's `FcSweepRecordFileParser` (and `_run_ending.version_of`) directly, where postprocess or the result's reader should be the way in. No effect a person sees. *Owner:* `architecture.md` (layers); `web/spectra.md`
 - **public-looking names no standard caller needs** (V1) — Of the reader's candidates, about 14 still have no caller outside their own file: `script_emit` `decl_line`, `USER_ZONES`, `molbuilder_git_sha`, `merge_user_custom`, `validation_report_text`; `transport/compose` `PROVENANCE_SCHEMA`, `CITATION_KINDS`, `record_files`; `siesta/input` `BENCH_ITEMS`, `ORBITALS_PER_ATOM_EST`, `orbital_estimate`; `pyscf/input` `PYSCF_STDOUT_ROLE`, `run_settings_block_names`, `emit_bundle_path`; called only by tests, `bench.result.BenchResult.from_dict` and `template.with_values_set` (V1 10; three tests, `test_refine_raman.py` twice and `test_siesta_vibration_deck.py` l. 276, call `with_values_set` with the config class built by hand, F0a-R2d-7); and, with no caller at all, annotations_fdf's `register_fdf_strategy`, `registered_strategies`, `unregistered_channels`, `select(category=)`, `/api/modify/meta`'s `lattice_error`, `Frame`'s list coercion (K2674-9). The rest of the codebase has not been screened. No effect a person sees. *Owner:* `process/conventions.md`
