@@ -237,7 +237,9 @@ class TestTheWarningReachesTheUser:
         receipt, `cell.edit`), then what is now true of the box (its
         conditions), then what the boundary does to the crystal (the seam
         verdict, `science/junction-cell.md` § 6.1), then the geometry's
-        advice (`science/overview.md` § 3).
+        advice (`science/overview.md` § 3).  Only the box's and the
+        geometry's rows are marked conditions (`web-api.md` § 1): the receipt
+        and the seam verdict never are.
 
         The road's structure: the six-layer slab the Slab panel builds over
         its seed atom, committed whole on the Cell page with a vacuum typed
@@ -257,6 +259,9 @@ class TestTheWarningReachesTheUser:
         assert [n["where"] for n in r.get_json()["notices"]] == [
             "cell.edit", "cell.vacuum_ignored", "slab.seam_collision",
             "geometry.min_distance"], r.get_json()["notices"]
+        assert [n.get("condition") is True
+                for n in r.get_json()["notices"]] == [
+            False, True, False, True], r.get_json()["notices"]
 
     def test_the_cell_page_says_no_seam_with_no_fcc_metal(self, web_client):
         """A box committed around no metal the slab builder makes has no

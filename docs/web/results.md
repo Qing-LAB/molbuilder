@@ -799,8 +799,14 @@ which the record route answers beside the record.
   sidebar folding, a tab shown, a grid reflowing — never on the window's
   resize alone, and a box with no size, in a hidden tab, is fitted when it is
   shown: a chart drawn in a hidden tab at the library's default width never
-  shrinks back, and pushes what follows past the card's edge. SpectrumChart keeps its own sealed door to the same rules
-  ([`spectrumchart.md`](?doc=web/spectrumchart.md) § 11).
+  shrinks back, and pushes what follows past the card's edge. **Each y-axis
+  title is fitted to its panel** by
+  [`spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2's rule *(the person,
+  2026-12-23)* — the Load card's three stacked lanes, the bench chart's
+  panels, the thermochemistry pair, a chart of one panel — at every draw and
+  every redraw for the box, the caller's own words kept and broken again each
+  time. SpectrumChart keeps its own sealed door to the same rules
+  ([`spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2, § 11).
 * **MolView unchanged**: mounted read-only, the frame through its own API. It
   does not colour atoms by label in the scene today; the labels are on its
   Selection page, and `by label` selects a region. Colouring the regions in
@@ -1517,8 +1523,8 @@ presenters pass (the same section; see [`presenters.md`](?doc=web/presenters.md)
   under a rebind whose scan fails.
 - `test_siesta_optimization_run_e2e.py::test_the_run_panel_says_when_the_job_started_and_draws_its_load`
   — the closed line's start and *no time limit* for a run told no time limit; the
-  Load card's three lanes, its reference line, its basis words and its
-  Export, its time drawn in hours, a file picked from the same scan keeping it,
+  Load card's three lanes, each title within its lane (§ 2.5), its reference
+  line, its basis words and its Export, its time drawn in hours, a file picked from the same scan keeping it,
   on the road's H2 relaxation;
   `::test_the_runs_load_is_its_samples_and_the_iterations_its_mean_is_taken_over`
   — the route's answer against the run's own files; and

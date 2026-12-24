@@ -337,7 +337,6 @@ export async function mount(hostEl, workspace, opts) {
             setActive:      (on) => model.measurement.setActive(on),
             clear:          () => model.measurement.clear(),
             positions:      () => model.measurementPositions(),
-            requestPicking: () => model.requestPicking(),
         } },
     });
 

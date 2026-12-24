@@ -10,12 +10,14 @@ THE FAILURE IS A REAL ONE: the workspace's state folder
 (`workspace_storage._state_dir`) made unwritable, a structure loaded on the
 Molbuilder tab, and every save the tab sends after it answered 500 by the real
 route; the folder writable again and the next save lands.  The second message
-is the tab's own: the Transform tab turning the ruler on says so
-(`modify/viewer.js`, `_rulerForTransform`).
+is a read note: a structure pair an older molbuilder wrote, added to the
+view, is read with a note of its version (`persist._say_version`), which the
+load's answer carries and `lib/server.js` shows as an info row.
 """
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -94,9 +96,45 @@ def _load_failing(page, base, xyz):
     return writes
 
 
-#: THE TWO ROWS, by their words: the save warning's and the ruler's.
+#: THE TWO ROWS, by their words: the save warning's, and the note an older
+#: molbuilder's pair is read with (`persist._say_version`).
 _SAVE_WORDS = "Couldn't save state to disk"
-_RULER_WORDS = "Measuring is on"
+_NOTE_WORDS = "this molbuilder writes version"
+
+
+@pytest.fixture
+def older(unwritable) -> Path:
+    """A pair as an older molbuilder wrote it, beside the structure -- a
+    person's file from before an upgrade, there before the page lists the
+    folder: written by this molbuilder's codec, its sidecar then stating the
+    sidecar version before this one's and no writer, as a pair of that
+    version states none (`job-contracts.md` § 6.1b;
+    `support.road.pair_of_version`)."""
+    from molbuilder.sidecars import molstruct as msj
+    from molbuilder.structure import Structure
+    from support.road import pair_of_version
+    return pair_of_version(unwritable[0].parent / "older.xyz",
+                           Structure.from_xyz("2\nH2\nH 0 0 3\nH 0 0 3.74\n"),
+                           msj.SCHEMA_VERSION - 1)
+
+
+def _add_older(page, older: Path) -> None:
+    """The ``older`` pair added to the view by Load -- *add*, the focused
+    default, by Enter (`tabs.md` § 2) -- and the view's save it ends with
+    answered: the read note's row is up beside the save warning."""
+    walk_to(page, older)
+    page.wait_for_function(
+        "() => !document.getElementById('load-candidate-btn').disabled",
+        timeout=WAIT_MS)
+
+    def load_and_add():
+        page.locator("#load-candidate-btn").click()
+        page.locator("dialog.molbuilder-warning-modal[open]").wait_for(
+            state="visible", timeout=WAIT_MS)
+        page.keyboard.press("Enter")
+
+    _ending_with(page, _VIEW_LANE, load_and_add)
+    _rows_are(page, 2)
 
 #: The rows as drawn, each its words (`lib/app-notifications.js`).
 _ROWS = ("() => Array.from(document.querySelectorAll('.app-notification "
@@ -182,7 +220,8 @@ def test_failed_saves_are_one_error_row_counting_each(
     assert f"×{n}" in rows.first.inner_text()
 
 
-def test_stack_of_two_and_individual_clearance(page, app_at, unwritable):
+def test_stack_of_two_and_individual_clearance(page, app_at, unwritable,
+                                               older):
     """Two messages are a stack the person clears one at a time: a row's
     × removes that row alone, *Clear all* takes every row, and the bar
     hides once it is empty (`notifications.md` § 1-§ 2).
@@ -192,10 +231,8 @@ def test_stack_of_two_and_individual_clearance(page, app_at, unwritable):
     xyz, _ = unwritable
     writes = _load_failing(page, app_at, xyz)
     _counted(page, writes)
-    # The ruler turned on is the view's to save, and that save fails too.
-    _ending_with(page, _VIEW_LANE,
-                 page.locator("#optab-btn-transform").click)
-    _rows_are(page, 2)
+    # The added pair is the view's to save, and that save fails too.
+    _add_older(page, older)
     _counted(page, writes)
     assert page.locator(".app-notification").count() == 2
 
@@ -205,11 +242,11 @@ def test_stack_of_two_and_individual_clearance(page, app_at, unwritable):
     _rows_are(page, 1)
     dismissed = len(_failed(writes["answered"]))
     remaining = _rows(page)
-    assert len(remaining) == 1 and _RULER_WORDS in remaining[0], remaining
+    assert len(remaining) == 1 and _NOTE_WORDS in remaining[0], remaining
     assert page.locator(".app-notification--error").count() == 0
 
     # Another save, still refused, raises the warning again beside the
-    # tab's message -- and the bar's *Clear all (2)* takes both: the bar
+    # note -- and the bar's *Clear all (2)* takes both: the bar
     # hides again.
     _ending_with(page, _DRAFT, page.locator("#save-state").click)
     _rows_are(page, 2)
@@ -220,7 +257,7 @@ def test_stack_of_two_and_individual_clearance(page, app_at, unwritable):
 
 
 def test_a_save_that_lands_lowers_the_warning_and_only_it(
-        page, app_at, unwritable):
+        page, app_at, unwritable, older):
     """Saving recovered -- the warning must come down, and only it
     (`notifications.md` § 3: *a save that succeeds lowers it*, *only that
     row, the others stay*).
@@ -237,9 +274,7 @@ def test_a_save_that_lands_lowers_the_warning_and_only_it(
     xyz, give_back = unwritable
     writes = _load_failing(page, app_at, xyz)
     _counted(page, writes)
-    _ending_with(page, _VIEW_LANE,
-                 page.locator("#optab-btn-transform").click)
-    _rows_are(page, 2)
+    _add_older(page, older)
 
     give_back()
     with page.expect_response(
@@ -251,5 +286,5 @@ def test_a_save_that_lands_lowers_the_warning_and_only_it(
         "() => document.querySelectorAll('.app-notification--error')"
         "  .length === 0", timeout=WAIT_MS)
     rows = _rows(page)
-    assert len(rows) == 1 and _RULER_WORDS in rows[0], (
+    assert len(rows) == 1 and _NOTE_WORDS in rows[0], (
         f"recovery took an unrelated notification with it: {rows}")

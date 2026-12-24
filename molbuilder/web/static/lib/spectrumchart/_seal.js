@@ -136,17 +136,21 @@ const TOOLBAR_PX = 28;
 const LINE_PX = 16;
 const GAP_PX = 2;
 
-/* A LANE'S REASON, BROKEN AT ITS WORDS to the width it is drawn across: the
- * library draws a note on one line however long, and a narrow chart would
- * cut the end of the sentence off.  A character of WORDS_PX type is taken
- * as 0.6 of its size wide, the widest the library's fonts set. */
-const wrappedTo = (text, px) => {
-    const most = Math.max(24, Math.floor((px * 0.9) / (WORDS_PX * 0.6)));
+/* WORDS BROKEN TO A LENGTH, MEASURED AS DRAWN (§ 6.2) -- the one breaker of
+ * this surface, a lane's reason across its panel and an axis title along it:
+ * as many words to a line as fit `px`, each line measured by `widthOf` in
+ * the words' own font and size, never estimated from their letters.  A
+ * parenthesised group -- an axis title's unit -- is one word.  A word longer
+ * than `px` stands whole on a line of its own.  Answers the lines joined as
+ * the library breaks them. */
+const brokenTo = (text, px, widthOf) => {
+    const words = String(text).match(/(?:[^\s(]|\([^)]*\))+/g) || [];
     const lines = [];
     let line = "";
-    String(text).split(/\s+/).forEach((word) => {
-        if (line && (line + " " + word).length > most) { lines.push(line); line = word; }
-        else line = line ? line + " " + word : word;
+    words.forEach((word) => {
+        const longer = line ? line + " " + word : word;
+        if (line && widthOf(longer) > px) { lines.push(line); line = word; }
+        else line = longer;
     });
     if (line) lines.push(line);
     return lines.join("<br>");
@@ -175,6 +179,20 @@ export async function openSurface(host) {
 
     const palette = paletteOf(win, frame);
 
+    /* THE RULER the breaker measures with: a canvas's own text metrics, in
+     * the font the library drew the words in.  Where there is no canvas to
+     * measure with, nothing is broken. */
+    const ruler = (() => {
+        const canvas = doc.createElement("canvas");
+        return (canvas && typeof canvas.getContext === "function")
+            ? canvas.getContext("2d") : null;
+    })();
+    const widthIn = (font) => (text) => {
+        if (!ruler || !font) return 0;
+        ruler.font = `${font.size}px ${font.family}`;
+        return ruler.measureText(text).width;
+    };
+
     /* Everything the user reads is drawn ON THE SURFACE (§ 6.2): the
      * pointer's readout at the right on the plot's top edge, the pending
      * note at the left on its own line above it, a lane's reason across
@@ -185,7 +203,7 @@ export async function openSurface(host) {
      *
      * The ORDER is fixed -- the note when there is one, then the readout, then
      * the lanes' words and notes -- because `recolour` reaches the readout by
-     * index, and `resize` each lane's words. */
+     * index, and `brokenTexts` each lane's words. */
     const annotationsFor = (picture) => {
         // `line` rows up from the plot's top edge -- see `t` in layoutFor.
         const at = (text, x, anchor, colour, line) => ({
@@ -200,7 +218,7 @@ export async function openSurface(host) {
         (picture.lanes || []).forEach((lane, i) => {
             if (lane.words) {
                 out.push({
-                    text: wrappedTo(lane.words, surface.clientWidth || 640), showarrow: false,
+                    text: lane.words, showarrow: false,
                     xref: "paper", x: 0.5, xanchor: "center",
                     yref: `${axisRefFor(i)} domain`, y: 0.5, yanchor: "middle",
                     font: { color: lane.wordsTone === "attention"
@@ -356,6 +374,9 @@ export async function openSurface(host) {
             out[axisKeyFor(i)] = {
                 title: { text: lane.title,
                          font: { color: laneColourFor(lane.direction, palette) } },
+                // THE MARGIN BESIDE THE AXIS WIDENS by the lines its title
+                // takes (§ 6.2): the library's own measure of what it drew.
+                automargin: true,
                 domain: domains[i],
                 gridcolor: palette.grid,
                 zeroline: false,
@@ -544,8 +565,63 @@ export async function openSurface(host) {
     let lastReadout = null;
     let readoutIndex = 0;   // where the readout sits: after the note, when there is one
     let lastPicture = null; // what `draw` put on the surface, which `resize` ranges again
+    let drawnWords = {};    // each broken text's key -> the text the surface holds
     let ownRanges = [];     // each lane's range as the chart set it last
     let disposed = false;
+
+    /* EACH BROKEN TEXT OF A PICTURE, under the key the library holds it by:
+     * a lane's reason, reached by the order `annotationsFor` keeps (the
+     * note, the readout, then each lane's words and note), and its title. */
+    const brokenTexts = (picture) => {
+        const out = [];
+        let at = (picture.note ? 1 : 0) + 1;
+        (picture.lanes || []).forEach((lane, i) => {
+            if (lane.words) {
+                out.push({ key: `annotations[${at}].text`, text: lane.words,
+                           reason: true, lane: i });
+                at += 1;
+            }
+            if (lane.note) at += 1;
+            out.push({ key: `${axisKeyFor(i)}.title.text`, text: lane.title,
+                       reason: false, lane: i });
+        });
+        return out;
+    };
+
+    /* THE WORDS FITTED TO WHAT WAS DRAWN (§ 6.2), at every draw and every
+     * resize: a lane's reason broken to its plot's width, each axis title to
+     * its panel's height -- both as the library drew them, in the font it
+     * drew the words in -- and sent again only where the lines changed; the
+     * title's margin follows by itself (`automargin`), and the reasons are
+     * fitted once more to the plot that left.  A surface with no height yet
+     * -- a hidden tab -- keeps every title on one line until the resize that
+     * gives it one. */
+    const fitWords = () => {
+        if (disposed || !lastPicture) return;
+        const full = surface._fullLayout;
+        const plot = full && full._size;
+        if (!plot || !(surface.clientHeight > 0)) return;
+        const patch = {};
+        const send = (key, text) => {
+            if (drawnWords[key] === text) return;
+            drawnWords[key] = text;
+            patch[key] = text;
+        };
+        const wordsFont = { size: WORDS_PX, family: full.font && full.font.family };
+        brokenTexts(lastPicture).forEach((w) => {
+            if (w.reason) {
+                send(w.key, brokenTo(w.text, plot.w * 0.9, widthIn(wordsFont)));
+                return;
+            }
+            const axis = full[axisKeyFor(w.lane)];
+            if (axis && axis._length > 0 && axis.title && axis.title.font) {
+                send(w.key, brokenTo(w.text, axis._length, widthIn(axis.title.font)));
+            }
+        });
+        if (Object.keys(patch).length) {
+            Promise.resolve(Plotly.relayout(surface, patch)).then(fitWords, () => {});
+        }
+    };
 
     /* THE RANGE A RESET RETURNS TO is the chart's own (§ 5.3).  The
      * library's reset -- its toolbar's, a double-click's -- returns an axis
@@ -650,7 +726,11 @@ export async function openSurface(host) {
             readoutIndex = picture.note ? 1 : 0;
             lastReadout = picture.readout || "";
             lastPicture = picture;
-            Plotly.react(surface, traces, layoutFor(picture), {
+            // WHAT THE DRAW SENDS: each lane's words and title as the caller
+            // wrote them, fitted below once the library has drawn them.
+            drawnWords = {};
+            brokenTexts(picture).forEach((w) => { drawnWords[w.key] = w.text; });
+            const drawn = Plotly.react(surface, traces, layoutFor(picture), {
                 // THE LIBRARY'S TOOLBAR, LESS WHAT IS NOT THIS CHART'S
                 // (§ 5.3), shown on hover: its picture is the page's Export,
                 // in the wrap around the module; a selection picks nothing
@@ -667,6 +747,7 @@ export async function openSurface(host) {
             });
             ownRanges = [];
             (picture.lanes || []).forEach((_, i) => resetTo(i, rangeFor(picture, i)));
+            Promise.resolve(drawn).then(fitWords, () => {});
         },
 
         /** The cheap door: what the pointer changed, and nothing else (§ 5.1).
@@ -701,7 +782,7 @@ export async function openSurface(host) {
 
         resize() {
             if (disposed) return;
-            Plotly.Plots.resize(surface);
+            const resized = Plotly.Plots.resize(surface);
             /* A LANE'S NOTE KEEPS ITS ROW CLEAR at the new height (§ 6.2):
              * that lane's range again -- unless the person zoomed it, the
              * zoom theirs (§ 5.3); a reset returns to the new range either
@@ -710,18 +791,6 @@ export async function openSurface(host) {
              * tab, ranged again when shown) change nothing. */
             const lanes = (lastPicture && lastPicture.lanes) || [];
             const patch = {};
-            /* A LANE'S REASON BROKEN AGAIN at the new width (§ 6.2), reached
-             * by the order `annotationsFor` keeps: the note, the readout,
-             * then each lane's words and note. */
-            let at = (lastPicture && lastPicture.note ? 1 : 0) + 1;
-            lanes.forEach((lane) => {
-                if (lane.words) {
-                    patch[`annotations[${at}].text`] =
-                        wrappedTo(lane.words, surface.clientWidth || 640);
-                    at += 1;
-                }
-                if (lane.note) at += 1;
-            });
             lanes.forEach((lane, i) => {
                 if (!lane.note || !(panelPxFor(lastPicture, i) > LINE_PX)) return;
                 const range = rangeFor(lastPicture, i);
@@ -734,6 +803,9 @@ export async function openSurface(host) {
                 resetTo(i, range);
             });
             if (Object.keys(patch).length) Plotly.relayout(surface, patch);
+            /* EACH LANE'S REASON AND TITLE FITTED AGAIN (§ 6.2), once the
+             * library has drawn at the new size. */
+            Promise.resolve(resized).then(fitWords, () => {});
         },
 
         /** The drawing as an image, at the size it stands at -- the data

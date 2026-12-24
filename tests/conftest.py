@@ -339,6 +339,25 @@ def isolated_projects_root(tmp_path, monkeypatch):
 
 
 @pytest.fixture
+def recorded_pair(tmp_path, monkeypatch):
+    """THE ROAD'S H2 CARRYING THE RECORD A RUN OF IT LEAVES (`web/molview.md`
+    § 8.4a): the calculation described on the road and its first stage
+    prepped, and the record a run of that deck answers for itself
+    (`run_info`, `info.calculation`: the contract the deck states, and its
+    `source`) put on the structure by the run's own view, the pair saved in
+    the calculation's tree (`support.road.carried_into_runs`), which the app
+    serves for this test (`live_server.serve`: the root is read at call
+    time).  NOT RUN: a basic test reaches no engine (the suite's tripwire),
+    and the record is the deck's, which prep writes -- a run's output would
+    add the `relaxation` block, which these tests do not read.  Its path."""
+    from support.road import carried_into_runs, road_tree
+    tree = road_tree(tmp_path, monkeypatch)
+    (_, _, s, saved), = carried_into_runs(tree, runs=1)
+    assert s.info["calculation"]["contract"], s.info
+    return str(saved)
+
+
+@pytest.fixture
 def prepared(tmp_path, monkeypatch):
     """`support.road.described_and_prepared` in this test's own tree:
     ``prepared(structure, engine, ...)``."""

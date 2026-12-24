@@ -45,9 +45,10 @@ Nothing here derives a corner and nothing is materialised: what is stored is
 exactly what the person set, and absent means the rule.
 
 Notices (the machine-readable half of the contract).  Every entry is
-the finding's own wire object (``Issue.to_json``: ``severity``,
-``message``, ``where``, and ``stage`` where it has one) and ``about``.
-``where`` is the stable id ``Issue`` carries, because the conditions come
+the wire row ``web/web-api.md`` § 1 defines (:func:`_wire`): the finding's
+own wire object, ``about``, and ``condition: true`` on a row the structure
+check gave -- every verdict :func:`validate_periodicity` returns among them
+(``web/molview.md`` § 6.8).  ``where`` is the stable id ``Issue`` carries, because the conditions come
 from ``cell.check`` and a finding has to be identifiable without reading its
 prose; ``about`` is the subject, which is what decides where it is shown.
 Callers surface notices; they never parse the message text.
@@ -193,9 +194,13 @@ def _refuse_first_error(issues, lead: str = "") -> None:
             raise ValueError(lead + i.message)
 
 
-def notices_for_report(issues) -> List[Dict[str, str]]:
+def notices_for_report(issues, *, condition: bool = False
+                       ) -> List[Dict[str, Any]]:
     """Findings as wire notices (:func:`_wire`), for a door that REPORTS
     rather than refuses -- the box's, a read's, a build's, a title's.
+    ``condition``: the findings are the structure check's -- the box's or the
+    geometry's -- so each row is marked one (``web/molview.md`` § 6.8); the
+    door composing the answer knows where they came from, and says so here.
 
     **Error becomes warn here, deliberately.**  § 8.2: a request that is
     *loading or modifying* reports a bad box, with the structure, so the user
@@ -205,17 +210,22 @@ def notices_for_report(issues) -> List[Dict[str, str]]:
     door.  What changes is who is being answered.
     """
     return [_wire(replace(i, severity="warn") if i.severity == "error"
-                  else i)
+                  else i, condition=condition)
             for i in issues]
 
 
-def _wire(i: "Issue") -> Dict[str, Any]:
-    """One `Issue` as the wire notice the browser reads: the finding's own
-    wire object (`Issue.to_json`, THE key set) and ``about``, DERIVED from
-    `where` so the two cannot drift.  `molview/ui.js` filters notices by it
-    (`n.about === subject`), which is why it is emitted rather than dropped.
+def _wire(i: "Issue", *, condition: bool = False) -> Dict[str, Any]:
+    """One `Issue` as the wire notice the browser reads (`web/web-api.md`
+    § 1): the finding's own wire object (`Issue.to_json`), ``about``, DERIVED
+    from `where` so the two cannot drift -- `molview/ui.js` places notices by
+    it (`n.about === subject`) -- and ``condition: true`` when the row is a
+    condition of the structure, which an editable viewer draws and an
+    action's line leaves to it (`validationFindings.withoutConditions`).  A
+    condition is known by where the row came from, never by its id: a
+    receipt carries a ``cell.`` id too (``cell.edit``).
     """
-    return {**i.to_json(), "about": i.where.split(".")[0]}
+    return {**i.to_json(), "about": i.where.split(".")[0],
+            **({"condition": True} if condition else {})}
 
 
 def validate_periodicity(struct: Structure, engine: Optional[str] = None
@@ -260,7 +270,7 @@ def validate_periodicity(struct: Structure, engine: Optional[str] = None
     if engine is not None:
         from .cell import box_findings_for
         issues = box_findings_for(engine, issues)
-    return struct, [_wire(i) for i in issues]
+    return struct, [_wire(i, condition=True) for i in issues]
 
 
 def _derived_box(s: Structure, what: str,

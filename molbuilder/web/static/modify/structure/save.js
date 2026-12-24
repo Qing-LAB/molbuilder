@@ -238,12 +238,16 @@
             save().then(function (r) {
                 _inFlight = false;
                 if (r && r.ok) {
-                    /* WHAT THE SERVER SAID OF IT, beside the outcome
-                     * (`tabs.md` § 6 step 4): the gate's notices, verbatim,
-                     * in the tone of the most severe -- the one composer
-                     * (`validationFindings.outcome`). */
-                    var said = root.molbuilder.validationFindings.outcome(
-                        "Saved " + _basename(r.path) + ".", r.notices, null);
+                    /* WHAT THE SAVE DID, beside the outcome (`tabs.md` § 6
+                     * step 4): the answer's notices -- a title folded, the
+                     * user order put back, the records it carries -- verbatim
+                     * but the box's conditions, which the viewer draws
+                     * (`withoutConditions`, `tabs.md` § 2), in the tone of the
+                     * most severe, by the one composer (`outcome`). */
+                    var findings = root.molbuilder.validationFindings;
+                    var said = findings.outcome(
+                        "Saved " + _basename(r.path) + ".",
+                        findings.withoutConditions(r.notices), null);
                     setStatus(said.text, said.tone);
                 } else if (r && r.cancelled) {
                     setStatus("");

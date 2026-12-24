@@ -750,25 +750,15 @@ def _environment_2_10(path: Path) -> None:
     _json_edit(path, edit)
 
 
-#: A PAIR'S KEYS ADDED SINCE A VERSION (`model/structure-molstruct.md` § 2,
-#: its history): what a pair of an older version does not state.
-_PAIR_KEYS_SINCE = {"engine_offset": 10, "offset_by": 12, "customized": 11,
-                    "n_frames_total": 11, "geometry_hash": 13,
-                    "atom_order": 14, "atom_index_map": 15,
-                    "species_labels": 16}
-
-
 def _pair_of(version: int, **more):
-    """A pair's sidecar as the release writing ``version`` wrote it: the
-    keys added since left out, no writer stated (`written_by`, written
-    since 2.108.0), ``more`` set (``None`` takes one away)."""
+    """A pair's sidecar as the release writing ``version`` wrote it
+    (`support.road.as_version_wrote`), ``more`` set (``None`` takes one
+    away)."""
+    from support.road import as_version_wrote
+
     def made(path: Path) -> None:
         def edit(d):
-            d["schema_version"] = version
-            d.pop("written_by", None)
-            for key, since in _PAIR_KEYS_SINCE.items():
-                if version < since:
-                    d.pop(key, None)
+            as_version_wrote(d, version)
             for k, v in more.items():
                 if v is None:
                     d.pop(k, None)

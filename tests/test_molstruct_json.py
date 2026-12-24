@@ -408,22 +408,11 @@ class TestSchemaVersioning:
 
     @staticmethod
     def _pair_of_version(tmp_path, version: int) -> Path:
-        """A pair as its writer writes it, its sidecar then stating
-        ``version`` -- every key as this molbuilder wrote it, its writer
-        stated only where a pair of that version states one: none before
-        the current version (`job-contracts.md` § 6.1b, a test row's
-        older file)."""
-        from molbuilder.persist import WRITTEN_BY
-        from molbuilder.workingcopy_structure import StructureCodec
-        pair = tmp_path / "pair.xyz"
-        StructureCodec().write(Structure.from_xyz(_toy_xyz_text(3)), pair)
-        side = msj.sidecar_path_for(pair)
-        payload = _json.loads(side.read_text(encoding="utf-8"))
-        payload["schema_version"] = version
-        if version < msj.SCHEMA_VERSION:
-            payload.pop(WRITTEN_BY, None)
-        side.write_text(_json.dumps(payload), encoding="utf-8")
-        return pair
+        """A pair of three atoms its sidecar stating ``version``
+        (`support.road.pair_of_version`)."""
+        from support.road import pair_of_version
+        return pair_of_version(tmp_path / "pair.xyz",
+                               Structure.from_xyz(_toy_xyz_text(3)), version)
 
     @staticmethod
     def _typed(capsys, *words):

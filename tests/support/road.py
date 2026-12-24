@@ -303,6 +303,47 @@ def structure_saved(tree: Path, structure=None, *, frames: int = 1,
     return at
 
 
+#: A PAIR'S KEYS ADDED SINCE A VERSION (`model/structure-molstruct.md` § 2,
+#: its history): what a pair of an older version does not state.
+PAIR_KEYS_SINCE = {"engine_offset": 10, "offset_by": 12, "customized": 11,
+                   "n_frames_total": 11, "geometry_hash": 13,
+                   "atom_order": 14, "atom_index_map": 15,
+                   "species_labels": 16}
+
+
+def as_version_wrote(sidecar: dict, version: int) -> dict:
+    """A pair's sidecar, as this molbuilder wrote it, made the one the
+    release writing ``version`` wrote: its version stated, the keys added
+    since left out (:data:`PAIR_KEYS_SINCE`), and its writer stated only
+    where a pair of that version states one -- none before the current
+    version (`job-contracts.md` § 6.1b).  Edited in place, and returned."""
+    from molbuilder.persist import WRITTEN_BY
+    from molbuilder.sidecars import molstruct as msj
+    sidecar["schema_version"] = version
+    if version < msj.SCHEMA_VERSION:
+        sidecar.pop(WRITTEN_BY, None)
+    for key, since in PAIR_KEYS_SINCE.items():
+        if version < since:
+            sidecar.pop(key, None)
+    return sidecar
+
+
+def pair_of_version(pair: Path, structure, version: int) -> Path:
+    """``structure`` written at ``pair`` by this molbuilder's codec, its
+    sidecar then the one the release writing ``version`` wrote
+    (:func:`as_version_wrote`) -- a person's file from before an upgrade,
+    or after a downgrade.  ``pair``, returned."""
+    import json
+    from molbuilder.sidecars import molstruct as msj
+    from molbuilder.workingcopy_structure import StructureCodec
+    StructureCodec().write(structure, pair)
+    side = msj.sidecar_path_for(pair)
+    side.write_text(json.dumps(as_version_wrote(
+        json.loads(side.read_text(encoding="utf-8")), version)),
+        encoding="utf-8")
+    return pair
+
+
 def saved_by_name(tree: Path, structures: dict) -> dict:
     """``structures`` -- a name to a road row or a ``Structure`` -- each
     saved as :func:`structure_saved` saves one, at ``P/structure/<name>.xyz``

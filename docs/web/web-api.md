@@ -79,7 +79,8 @@ molecule — the load, the builds, every edit and the cell door — is built by
   "labels": [ { "name": "L-electrode", "description": "…what it is for…" },
               { "name": "frozen_atoms", "description": "…what it does…", "held": true } ],
   "contact_distances": [ { "metal": "Au", "anchor": "S", "d": 2.4 } ],
-  "notices": [ { "severity": "info|warn", "message": "…", "about": "cell" } ],
+  "notices": [ { "severity": "info|warn", "message": "…", "where": "cell.vacuum_defaulted",
+                 "about": "cell", "condition": true } ],
   "…": "a fact of the call no structure holds: n_frames (the load), backend_used (a build)" }
 ```
 
@@ -88,16 +89,16 @@ about it that the dict cannot carry (`Structure.to_wire`): the box as it will
 be used, `resolved_box` — with `outside`, the box's own findings that atoms
 lie outside the cell or past a face, `[]` when every atom is inside
 (`cell.outside_said`): a standing fact of this structure, where a notice is
-one exchange's and goes with the next edit (`molview.md` § 6.8) — the
+one exchange's and lasts as `molview.md` § 6.8's lifetime rule says — the
 order the atoms are in, in words, `atom_order_said`, and the keys of its
 metadata that make its box, `box_fields` (`_BOX_FIELDS`), which MolView composes
 the box from and writes it back under. Nothing about the structure is said twice: no per-atom
 rows, box block, channels or identity columns beside it, and no file text, PDB
 copy or format name — a copy beside the structure is a second source of it.
 MolView's translator reads the structure (`molview.md` § 6.2). `notices` carry
-what the server says of it: the box's conditions and the geometry's advice
-(two atoms closer than they should be, an unusual hydrogen count — shown while
-editing, never blocking; `science/overview.md` § 3).
+what the server says of it: the box's conditions and the geometry's advice —
+what each is, `molview.md` § 6.8 — shown while editing, never blocking
+(`science/overview.md` § 3).
 
 `labels` are the labels a calculation kind reads on a structure's atoms, each
 with what it is for, read from the kind table (`kind_table.labels`,
@@ -267,7 +268,7 @@ cases the current designs need, and the answer for each is part of the contract:
 | **part of a structure** — a partial translate or rotate, where the edit routes act on the whole structure they are given | an envelope may describe a **subset**, with `source_index` giving each atom's number in the structure it came from. The receiver answers about the subset; the caller maps the coordinates back. Without this the caller sends a bare document and re-checks element-by-element that nothing was reordered |
 | **one frame, or many** | ONE KEY OR THE OTHER, as `Structure.to_dict` writes it (`model/structure.md` § 2.1, § 2.2e): `positions` for one frame, `frames` for a frame set — every frame inside the envelope, each frame's rows in `metadata.customized.frames`, never a `frames` list beside it. `/api/build/load` answers frame 0 unless asked, one frame with `frame`, the whole set with `frames: true`, and always the file's `n_frames`; a structure put back (`{structure}`) is answered whole. An export carries the range the viewer asked for (`molview.md` § 11.7). A run's own trajectory is the one thing that arrives outside the envelope: its frames are parsed from a run file the tab owns (`/api/watch/*`) and handed to the viewer by that tab |
 | **where a structure lives** | **not in the envelope.** A path is an argument to the call — `save` takes one, `load` takes one — because the envelope describes a *structure*, never a location. A structure that carries its own path is one that can be saved to the wrong place by being copied |
-| **what the server wants to say** | `notices` beside `ok` — `{severity, message, where, stage?, about}` rows (the finding's own wire object, `Issue.to_json`, and its subject) (`where` is the stable finding id; `about` is the subject that decides where it is shown) the door produces about the structure it is answering with: a box that no longer contains its atoms, a vacuum a typed cell has made inert (the full set is `model/structure-periodicity.md` § 6.1a, table B). Nothing is corrected, so a notice never reports a repair. They belong to the *call*, not to the structure, so they never ride inside it |
+| **what the server wants to say** | `notices` beside `ok` — `{severity, message, where, stage?, about, condition?}` rows (the finding's own wire object, `Issue.to_json`, its subject and its kind) the door produces about the structure it is answering with: a box that no longer contains its atoms, a vacuum a typed cell has made inert (the full set is `model/structure-periodicity.md` § 6.1a, table B). `where` is the stable finding id; `about` is the subject that decides where it is shown; `condition: true` marks a condition of the structure — a row the structure check gave, as `molview.md` § 6.8 defines it — set where the answer is composed, and on no other row. Nothing is corrected, so a notice never reports a repair. They belong to the *call*, not to the structure, so they never ride inside it |
 
 ### A file is versioned; the wire is not
 
@@ -697,7 +698,7 @@ behind the same 404 and 403, **502** when no notebook answers
 |---|---|
 | POST `/api/build/preflight` | `{ structure, params, engine, calculation, dest? }` → the pre-run validation report (pseudos + config gates), the kind's own science composed in; `dest`, the sidebar's folder a Send would write into, is what SIESTA's pseudopotentials are checked against, the files there first, as the hand-over checks them (`handover-procedure.md` § 2.2) |
 | POST `/api/structure/analyze` | **In:** the envelope `{structure}` the page would hand over — the one its viewer holds, the preflight and the hand-over send — with `kind` (`optimization` · `vibration` · `transport`, stated by every tab; a request with none is refused) and `forms`, `{<engine>: {net_charge, spin_treatment, unpaired_electrons, method}}` as each form says them. **Out:** the facts — `n_atoms`, `metals`, `metal_hints` — `engine_words`, each engine's name as the card heads its state (the engine table's `words`), and `state.<engine>`, the `ElectronicState` the one class resolves for that form's own items (`science/chemistry-correctness.md` § 2a): each item `{value, source, why, said}`, with `n_electrons`, `finite` and `recommended` — a method the form leaves blank (as the config door reads a blank, `stated_params`) is the catalogue's, its source `default`, said *not chosen* (`template.SOURCE_WORDS`), never `stated` (`form-schema.md` § 1.1). With no `forms`, every engine the kind has a part on in the kind table is answered with every item blank; a form for an engine that does not run the kind is a 400 naming who does. The chemistry card (`lib/chemistry.js`) and each form's chip (`lib/detection-chip.js`) read `state.<engine>`. |
-| POST `/api/structure/periodicity` | `{structure, op, payload}` → the structure answer (§ 1) and its `notices`. The unified periodicity door (`?doc=model/structure-periodicity.md` § 6.2): **four** ops — `vacuum` · `axis_kind` · `cell` · `box_corner` (the origin the person assigns, on a typed cell; `null` is *Automatic*) — plus `block`, the whole cell at once, through the frame-contract gate. The answer is the structure in the one shape `/api/build/load` answers with — the box the edit set in its `metadata`, the box resolved beside it (`resolved_box`), its `info` with the mark the edit set — read by the one translator, which takes the cell block from it through the path a load already takes, and `notices` carries `{severity, message, where, stage?, about}` rows — first what the edit did (RECEIPTS, `where: "cell.edit"`, and `structure.record_outdated` where the edit first outdates a run's record), then what is now true of the result (CONDITIONS, each with its own `cell.*` id) |
+| POST `/api/structure/periodicity` | `{structure, op, payload}` → the structure answer (§ 1) and its `notices`. The unified periodicity door (`?doc=model/structure-periodicity.md` § 6.2): **four** ops — `vacuum` · `axis_kind` · `cell` · `box_corner` (the origin the person assigns, on a typed cell; `null` is *Automatic*) — plus `block`, the whole cell at once, through the frame-contract gate. The answer is the structure in the one shape `/api/build/load` answers with — the box the edit set in its `metadata`, the box resolved beside it (`resolved_box`), its `info` with the mark the edit set — read by the one translator, which takes the cell block from it through the path a load already takes, and `notices` carries § 1's rows — first what the edit did (RECEIPTS, `where: "cell.edit"`, and `structure.record_outdated` where the edit first outdates a run's record), then the box's conditions, the seam's verdict where a slab's crystal meets the boundary (`slab.seam_*`, not a condition), then the geometry's advice; only the box's and the geometry's rows carry `condition: true` |
 
 **Checkpoint** — the run-history panel's six routes
 (`blueprints/checkpoint.py`). What the panel does with them is

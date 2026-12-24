@@ -22,6 +22,7 @@
  */
 import { formula as mvFormula, toDisplay as displayNumber }
     from "/static/lib/molview/index.js";
+import { NO_STRUCTURE_WORDS, landedWords } from "/static/lib/structure-card.js";
 
 /**
  * Start the Modify tab's op controls against a viewer.
@@ -66,10 +67,6 @@ export function init(viewer) {
     // The reload-restore, so `init` can hand it to the owner (see the bottom of
     // this file).  Set once, at the end of the wiring block.
     let _restored = null;
-    /* True while `#status` is showing the "Restored N-atom structure"
-     * sentence.  A restore ANNOUNCES WHAT CAME BACK, so the first change to
-     * the structure afterwards makes it history -- see `_retireRestoreNotice`. */
-    let _restoreNoticeUp = false;
 
     // ----- Unified data model + persistence accessors ---------------- //
     //
@@ -211,18 +208,27 @@ export function init(viewer) {
         window.molbuilder.status.set("status", msg, kind);
     }
 
-    // Update the section header's #title-readout from the LIVE structure (unified API).
-    // The Hill formula() belongs to MolView and comes through its one door -- we
-    // `import` it (as mvFormula, top of file) rather than re-implement it.  It is a
-    // pure stateless helper, so it is a direct ES import (no global lookup, no load-order dance).
-    function _refreshTitleReadout() {
-        const el = $("title-readout");
-        if (!el) return;
+    /* THE HEADER NAMES WHAT THE CANVAS HOLDS (tabs.md § 2), read off the live
+     * structure at every change the viewer announces: its title and formula,
+     * the formula alone when it has no title -- and, while the canvas holds
+     * no atoms, the words the other tabs' structure card says
+     * (`NO_STRUCTURE_WORDS`, kept where that card is). */
+    function _headerWords() {
+        if (!_elements().length) return NO_STRUCTURE_WORDS;
+        const { title, formula } = _named();
+        return title ? `${title} (${formula})` : formula;
+    }
+    /* WHAT THE STRUCTURE IS CALLED, read once for the header and the
+     * *Restored …* line: its title, "" when it has none, and its Hill
+     * formula -- MolView's, through its one door. */
+    function _named() {
         const d = _data();
         const s = d ? d.getStructure() : null;
-        const title = (s && s.title) || "";
-        const f = mvFormula(_elements());
-        el.textContent = title ? `${title} (${f})` : (s ? f : "");
+        return { title: (s && s.title) || "", formula: mvFormula(_elements()) };
+    }
+    function _refreshTitleReadout() {
+        const el = $("title-readout");
+        if (el) el.textContent = _headerWords();
     }
 
     // ----- State timeline: Save state / Retract ---------------------- //
@@ -371,27 +377,24 @@ export function init(viewer) {
         window.molbuilder.status.set("edit-status", msg, kind);
     }
 
-    /* NO ADVISORY REGION HERE. What the server says about a structure is shown
+    /* NO ADVISORY REGION HERE. What the server says of the structure an op
+     * made -- its box's conditions and the geometry's advice, every
+     * `/api/modify/*` answer composed by `ok_structure_response` -- is shown
      * BY MOLVIEW, in its own panel (molview.md § 6.8): a cell notice under the
      * Cell rows it is about, everything else on one line above the tabs. This
-     * tab drawing them too would put one fact in two places, which is exactly
-     * what the plan's carve-out row for `commitPeriodicityOp` forbids.
-     *
-     * What reaches nobody is a
-     * `validate_geometry` finding — a coincident-atom warning, say — because no
-     * `/api/modify/*` route runs that validator at all. That is a hole in the
-     * findings-delivery contract (task #37), not something a display fixes. */
+     * tab drawing them too would put one fact in two places. */
 
-    /* What an operation did, said from the atoms it held before and holds now:
-     * deleting one atom of nineteen is *Deleted 1 atom: 18 left*, never a count
-     * that reads as how many went. */
+    /* WHAT AN OPERATION DID (tabs.md § 2): the atoms it removed or added,
+     * from what the canvas held before and holds now -- *Deleted 1 atom.*,
+     * *Added a slab: 36 atoms.*, *Translated by (1, 0, 0) Å.* -- never the
+     * canvas's count after it, which a later build or load would leave this
+     * line still stating; the count is the viewer's (*N of M selected*). */
     function _opSaid(done, before, now) {
-        const label = done;
         const change = before === null ? 0 : now - before;
         const atoms = (n) => `${n} atom${n === 1 ? "" : "s"}`;
-        if (change < 0) return `${label} ${atoms(-change)}: ${now} left.`;
-        if (change > 0) return `${label}: ${atoms(change)} added, ${now} now.`;
-        return `${label}: ${atoms(now)}.`;
+        if (change < 0) return `${done} ${atoms(-change)}.`;
+        if (change > 0) return `${done}: ${atoms(change)}.`;
+        return `${done}.`;
     }
 
     /* ``words``: what the edit is doing as it runs and what it did --
@@ -497,7 +500,7 @@ export function init(viewer) {
         if (page && typeof page.markLoadedFrom === "function") {
             page.markLoadedFrom(null);
         }
-        setEditStatus("Cleared — empty canvas, timeline back to #0.", "ok");
+        setEditStatus("Cleared; the timeline starts again at #0.", "ok");
         refreshSelectionUI();
         refreshUndoButton();
     }
@@ -679,7 +682,6 @@ export function init(viewer) {
         const _d = _data();
         if (_d && typeof _d.subscribe === "function") {
             _d.subscribe(() => {
-                _retireRestoreNotice();
                 refreshSelectionUI();
                 refreshUndoButton();
                 _refreshTitleReadout();
@@ -688,21 +690,14 @@ export function init(viewer) {
         _refreshTitleReadout();   // initial paint (in case a structure is already loaded)
         // State timeline: "Retract" (undo) -> load(-1),
         // "Save state" -> save(1).  #undo-op is the Retract button.
-        /* THE TRANSFORM TAB NEEDS ORDERED PICKS, so it does what the Cell
-         * page does: turns the ruler on when reached, and says so (§ 11.6).
-         * On the TAB CLICK, never at module load. */
-        function _rulerForTransform() {
+        /* THE TRANSFORM AND CELL TABS NEED ORDERED PICKS, so each turns the
+         * ruler on when reached (molview.md § 11.6) -- by click or key, through
+         * the op strip's one change hook below, never at module load.  The
+         * viewer's own readout says the ruler is on, for as long as it is --
+         * this page posts nothing about it. */
+        function _rulerForPicks() {
             const d = _data();
-            if (d && d.measurement && d.measurement.requestPicking()) {
-                const notify = (window.molbuilder || {}).notify;
-                if (notify && notify.show) {
-                    notify.show({ id: "ruler-on-transform-tab",
-                        level: "info", message: "Measuring is on: the "
-                        + "Transform tab picks atoms with the ruler, in "
-                        + "the order you click them. Turn it off when you "
-                        + "are done here." });
-                }
-            }
+            if (d && d.measurement) d.measurement.setActive(true);
         }
 
         const undoBtn = $("undo-op");
@@ -756,13 +751,14 @@ export function init(viewer) {
         // Modify tab wires nothing here; see docs/web/notifications.md.)
 
         // THE TWO STRIPS, through the one tab strip (`lib/tab-strip.js`,
-        // ui-contract.md § 4.1): the operations, and the init sources.  The
-        // Transform tab, reached by click or key, turns the ruler on.
+        // ui-contract.md § 4.1): the operations, and the init sources.
         const strips = window.molbuilder.tabStrip;
         const opStrip = document.querySelector(".modify-op-tabs");
         if (opStrip) {
             strips.mount(opStrip, { onChange: (name, meta) => {
-                if (name === "transform" && meta.byUser) _rulerForTransform();
+                if ((name === "transform" || name === "cell") && meta.byUser) {
+                    _rulerForPicks();
+                }
             } });
         }
         const initStrip = document.querySelector(".modify-init-tabs");
@@ -819,28 +815,22 @@ export function init(viewer) {
         }
         refreshUndoButton();
         _refreshTitleReadout();
-        /* SAY NOTHING WHEN NOTHING CAME BACK. `load(0)` answers the point it put
-         * back, or null when this tag has no saved point at all (§ 11.2). */
-        if (at === null || at === undefined) return;
-        // Read the restored structure LIVE from molview.data (the single source).
-        const s = (d.getStructure && d.getStructure()) || null;
-        const title = (s && s.title) ? s.title : "unnamed";
-        setStatus(
-            `Restored ${_nAtoms()}-atom structure (${title}).`,
-            "ok");
-        _restoreNoticeUp = true;
-    }
-
-    /** Clear the restore banner once the structure it describes is gone.
-     *
-     * A restore announces what came back.  Once you change anything, that
-     * is history, so the first data change retires it -- and only the
-     * first, because a later status (a save, an error) is not ours to clear.
-     */
-    function _retireRestoreNotice() {
-        if (!_restoreNoticeUp) return;
-        _restoreNoticeUp = false;
-        setStatus("", null);
+        /* SAY NOTHING WHEN NOTHING CAME BACK -- `load(0)` answers the point it
+         * put back, or null when this tag has no saved point at all (§ 11.2)
+         * -- NOR WHEN AN EMPTY CANVAS DID, as a Clear leaves it: the line stays
+         * empty, as it starts (tabs.md § 2). */
+        if (at === null || at === undefined || _nAtoms() === 0) return;
+        /* WHAT CAME BACK, in the one wording of a structure that landed
+         * (`landedWords`), named as the header names it.  A restore announces
+         * what came back, so the next change the viewer announces makes it
+         * history -- retired by the page's one watch, which runs once, so
+         * what this line says after that change is not cleared by it. */
+        const { title, formula } = _named();
+        setStatus(landedWords("Restored", title || formula, _nAtoms()), "ok");
+        const page = window.molbuilder && window.molbuilder.structurePage;
+        if (page && typeof page.retireAtNextChange === "function") {
+            page.retireAtNextChange(() => setStatus("", null));
+        }
     }
 
     window.molbuilder = window.molbuilder || {};

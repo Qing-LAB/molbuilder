@@ -119,6 +119,20 @@ and `tests/test_launch_door_gate.py`'s job rows.
   file's heading, its presenter's `resultCategory`: the Results file menu's
   groups and the header's kind (`web/presenters.md` § 2); a change reaches
   both.
+- A notice row's `condition: true` -- the structure check's rows, the box's
+  (`cell.*`) and the geometry's, marked where the answer is composed
+  (`_shared.ok_structure_response`, `periodicity_gate.validate_periodicity`)
+  -- and the one filter and composer an action's line asks
+  (`withoutConditions`, `outcome`, `lib/validation-findings.js`): read by
+  the Molbuilder tab's lines, MolView's Export line and label write, an
+  upload's line, the Results tab's trajectory line (`outcome`,
+  `lib/trajectory/core.js` `_withRunNotes`) and the hand-over (`toneOf`)
+  (`science/validation.md` R2a, `web/molview.md` § 6.8); a change reaches
+  every one.
+- `lib/plot-box.js` `draw` -- every Results chart but the spectrum's: its
+  box, its toolbar, each y-axis title fitted to its panel
+  (`web/results.md` § 2.5); the spectrum chart's sealed copy keeps the same
+  rule (`web/spectrumchart.md` § 6.2), so a change to one is made to both.
 - `lib/one-stop-list.js` -- every list's keys and the stop they keep over a
   redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
   page.

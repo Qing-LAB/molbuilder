@@ -108,13 +108,16 @@ class TestTheStateTable:
         assert not _problems(notes), notes
         assert cellmod.resolve(checked).contains_atoms, (
             "the box is not drawn round the atoms")
-        # A notice says how loud it is, what it says, and WHAT IT IS ABOUT --
-        # the subject is what decides where it is shown. What it must never
-        # carry is a key saying "and I changed something", because nothing
-        # here changes anything: that is the whole of clause 1.
-        assert all(set(n) == {"severity", "message", "where", "about"}
+        # A notice says how loud it is, what it says, WHAT IT IS ABOUT -- the
+        # subject is what decides where it is shown -- and, the box check's
+        # own verdict, that it is a condition of the structure (molview.md
+        # § 6.8). What it must never carry is a key saying "and I changed
+        # something", because nothing here changes anything: that is the
+        # whole of clause 1.
+        assert all(set(n) == {"severity", "message", "where", "about",
+                              "condition"} for n in notes), notes
+        assert all(n["about"] == "cell" and n["condition"] is True
                    for n in notes), notes
-        assert all(n["about"] == "cell" for n in notes), notes
 
 
     def test_too_small_cell_is_kept_and_said_naming_the_axis(self):
@@ -1083,9 +1086,11 @@ class TestTheLoadAnswerIsNotSilent:
         notices = j.get("notices") or []
         # The load REPORTS what is wrong and changes nothing -- and the
         # shape says so: no key claiming a correction, hence no phantom
-        # dirty state.
+        # dirty state; each the box's, so each a condition of the structure
+        # (web-api.md § 1, molview.md § 6.8).
         assert _said(notices, "cell.atoms_outside"), _wheres(notices)
-        assert all(set(n) == {"severity", "message", "where", "about"}
+        assert all(set(n) == {"severity", "message", "where", "about",
+                              "condition"} and n["condition"] is True
                    for n in notices), notices
         # ...and `about` is the SUBJECT, which is what puts the sentence on
         # the Cell page rather than above the atom list (molview.md § 6.8).

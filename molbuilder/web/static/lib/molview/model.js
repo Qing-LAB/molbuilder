@@ -321,17 +321,18 @@ export function createModel(opts) {
      */
     /* WHAT THE SERVER SAID ABOUT THE LAST ANSWER (§ 6.8).
      *
-     * A flat list of notices `{severity, message, where, stage?, about}` --
-     * the server's, and the label write's one
-     * -- `about` decides where MolView draws one (under a Cell-page row, or at
-     * the top of the panel, § 6.8), `where` is the finding's own id. Verbatim:
-     * MolView rewords none, and writes one -- the label write's, which makes
-     * no request (`labelsOutdatedNotice`, § 8.4a).
+     * A flat list of the wire rows `web-api.md` § 1 defines -- the server's,
+     * and the label write's one -- `about` decides where MolView draws one
+     * (under a Cell-page row, or at the top of the panel, § 6.8), `where` is
+     * the finding's own id, `condition: true` marks a condition of the
+     * structure. Verbatim: MolView rewords none, and writes one -- the label
+     * write's, which makes no request (`labelsOutdatedNotice`, § 8.4a).
      *
-     * NOT STORED, not saved, not restored: they describe one exchange. Any
-     * change to the structure clears them, because a condition is a fact about
-     * the box AND the atoms, and MolView cannot know whether it still holds
-     * once either has moved. */
+     * NOT STORED, not saved, not restored: they describe one exchange. Every
+     * change that moves the box or the atoms clears them, because a condition
+     * is a fact about the box AND the atoms, and MolView cannot know whether
+     * it still holds once either has moved; a label write moves neither, so
+     * it keeps the conditions (`writeLabel`). */
     let notices = null;
 
     function settle(change, options) {
@@ -480,7 +481,15 @@ export function createModel(opts) {
     const writeLabel = changes(function (name, atoms, verb) {
         if (!structure || !name) return false;
         const wanted = new Set(atoms);
-        const said = labelsOutdatedNotice();
+        /* THE CONDITIONS STAY (§ 6.8): a label moves neither the box nor the
+         * atoms, and neither half of the structure check reads one, so what
+         * was true of the structure before the write is true after it -- and
+         * no answer could say it again, since the write makes no request.
+         * Only the receipts go, replaced by the write's own when it first
+         * outdates a run's record (§ 8.4a) -- receipts first, then the
+         * conditions, as every answer orders them. */
+        const kept = [].concat(labelsOutdatedNotice() || [],
+            (notices || []).filter((n) => n && n.condition === true));
         // A label changes what an atom IS, not what is drawn (§ 6.6): the panel
         // redraws because the structure changed, and the drawing has nothing to
         // do.
@@ -500,7 +509,7 @@ export function createModel(opts) {
                 facts.labels = labels;
             });
             markLabelsModified();
-        }, { redraw: "none", notices: said });
+        }, { redraw: "none", notices: kept.length ? kept : null });
         // A LABEL IS WORTH COMING BACK FROM.  It changes what an atom IS
         // (§ 6.6), and a region written onto the wrong atoms is exactly the
         // kind of mistake Retract exists for -- so this gate checkpoints like
@@ -529,7 +538,7 @@ export function createModel(opts) {
 
     /* THE LABEL WRITE THAT FIRST MARKS IT SAYS SO (§ 8.4a; the user,
      * 2026-12-09: "the user should be notified"): the notice of that one
-     * change, cleared at the next (§ 6.8) -- the one notice MolView words
+     * change, lasting as § 6.8's lifetime rule says -- the one notice MolView words
      * itself, here, where `labels_modified` is decided, since a label write
      * makes no request; every other edit's is the server's
      * (`Structure.outdated_since`).  `null` when the store holds no
@@ -862,8 +871,9 @@ export function createModel(opts) {
         },
         // "Which atoms are the electrodes" is a real question, and this is a CUT
         // OF THE LABELS — not a second place where groups of atoms are stored.
-        /* WHAT THE SERVER SAID about the answer now showing -- or the label
-         * write's own notice (§ 6.8) -- or null.
+        /* WHAT THE SERVER SAID about the answer now showing -- after a label
+         * write, the conditions it kept and its own notice (§ 6.8) -- or
+         * null.
          *
          * A flat list. Each notice carries its own subject in `about`, which is
          * what decides where it is drawn -- a message about the box belongs
@@ -1358,14 +1368,6 @@ export function createModel(opts) {
             return out;
         },
 
-        /* A gesture that needs ordered picks asks for the ruler, and is told
-         * whether it had to be turned on -- so the caller says so and nothing
-         * announces a mode that did not change (§ 11.6). */
-        requestPicking() {
-            if (measurement.getState().active) return false;
-            measurement.setActive(true);
-            return true;
-        },
 
         /* ══ A click picks an atom — WHICH TRACK it lands in is decided here ══
          *

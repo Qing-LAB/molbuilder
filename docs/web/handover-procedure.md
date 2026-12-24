@@ -104,12 +104,13 @@ verdicts split two ways.** A box the calculation cannot use — a cell with
 no volume, a periodic axis with no lattice — is a **refusal**: the door answers 400 and nothing is
 written. A box the gate accepted but wants read — an axis it could not tell
 was periodic, vacuum thinner than it expects — comes back as **notices**
-(each the finding's own wire object and its `about` —
-`periodicity_gate.py`), and a notice **never holds back the write**: the
+(the row [`web-api.md`](?doc=web/web-api.md) § 1 defines), and a notice **never holds back the write**: the
 files are the person's own parameters and refusing to save them helps nobody;
 the page does not navigate, so the notice is read where the person is. The
 sender (`lib/task-handover.js`) hands every notice to the tab's
-findings panel — the one renderer, `lib/validation-findings.js`
+findings panel — the box's conditions among them, since the panel shows what
+the engine hears beside the tab's live check — through the one renderer,
+`lib/validation-findings.js`
 ([`science/validation.md`](?doc=science/validation.md) § 4.1 R2, R2a: a notice
 is a finding) — beside the findings the tab's live check already shows, which
 are still true of the form it sent: a Send adds its notices and clears nothing,

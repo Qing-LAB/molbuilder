@@ -978,6 +978,11 @@ def test_each_write_costs_what_the_cost_table_says_it_costs(app_at, pairs):
     )
 
 
+#: The readout's head line while the ruler is on (molview.md § 11.6).
+MEASURING_ON = ("Measuring is on: clicks pick atoms for the ruler, not the "
+                "selection. ∡ turns it off.")
+
+
 def test_the_readout_measures_from_the_truth_in_pick_order(app_at, pairs):
     """§ 11.6: the readout's atoms come from the MEASUREMENT TRACK in pick order
     — "which is why the vertex of a three-atom angle is the atom picked second,
@@ -1008,13 +1013,20 @@ def test_the_readout_measures_from_the_truth_in_pick_order(app_at, pairs):
         const result = () => Array.from(
             readout.querySelectorAll(".molviewer-measure-result"))
             .map((n) => n.textContent);
+        // What the readout says while the ruler is on, picks or none, and
+        // whether its Clear shows.
+        const state = () => {
+            const on = readout.querySelector(".molviewer-measure-on");
+            return { hidden: readout.hidden, on: on ? on.textContent : null,
+                     clear: !readout.querySelector(".molviewer-measure-clear").hidden };
+        };
 
         // Off, it says nothing at all — even with atoms selected.
         for (const i of [0, 1, 2]) viewer.data.pickAtom(i);
         const whileOff = readout.hidden;
 
         viewer.data.measurement.setActive(true);
-        const emptyTrack = readout.hidden;
+        const emptyTrack = state();
 
         // Picks go in through `pickAtom`, the one router -- writing them
         // straight into the store would skip the rule that decides whether a
@@ -1058,7 +1070,8 @@ def test_the_readout_measures_from_the_truth_in_pick_order(app_at, pairs):
         console.log(JSON.stringify({
             whileOff, emptyTrack, one, two, picked, afterBulk, trackAfterBulk,
             laterFrame, laterLines, isolated,
-            afterClear: readout.hidden,
+            afterClear: Object.assign(state(),
+                { picks: viewer.data.measurement.getState().picks }),
             selectionAfterClear: viewer.data.selection.get(),
         }));
         """
@@ -1066,7 +1079,12 @@ def test_the_readout_measures_from_the_truth_in_pick_order(app_at, pairs):
     assert out["whileOff"] is True, (
         "the chip showed with the ruler off — it was reading the selection"
     )
-    assert out["emptyTrack"] is True, "nothing picked is nothing to say"
+    # THE RULER ON, SAID BY THE VIEWER before any atom is picked, with no
+    # Clear while there is nothing to clear (§ 11.6): the walk left the Cell
+    # tab with the ruler on and nothing saying so, an atom row's click then
+    # picking for the ruler with no word of why the box did not tick.
+    assert out["emptyTrack"] == {"hidden": False, "on": MEASURING_ON,
+                                 "clear": False}, out["emptyTrack"]
 
     # § 1.1's formats, WORD FOR WORD -- each atom named by its own element.
     e1, e2, e3 = CO2["elements"]
@@ -1102,7 +1120,10 @@ def test_the_readout_measures_from_the_truth_in_pick_order(app_at, pairs):
         "isolate changed the measurement — it is reading the drawing's numbering "
         "instead of the master copy (§ 6.5)"
     )
-    assert out["afterClear"] is True, "the chip's Clear did not empty the track"
+    assert out["afterClear"] == {"hidden": False, "on": MEASURING_ON,
+                                 "clear": False, "picks": []}, (
+        "the chip's Clear did not empty the track, or the readout stopped "
+        f"saying the ruler is on: {out['afterClear']}")
     assert out["selectionAfterClear"] == [0, 1, 2], (
         "the chip's Clear emptied the SELECTION — the two Clears in this card "
         "are exactly the confusion § 11.6 separates them to avoid"
@@ -2608,7 +2629,7 @@ def test_the_handle_hands_out_surfaces_not_the_stores(app_at, pairs):
     assert out["measToggle"] == "undefined"
     assert out["measAdopt"] == "undefined"
     assert out["measure"] == ["clear", "getState", "positions",
-                              "requestPicking", "setActive", "subscribe"]
+                              "setActive", "subscribe"]
     for door in ("hasGet", "hasSwitch", "hasViewSet", "hasApplyOp",
                  "hasInstall", "hasPick"):
         assert out[door] == "function", f"{door} stopped passing through"

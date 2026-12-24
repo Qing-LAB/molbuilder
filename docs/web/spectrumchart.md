@@ -442,6 +442,20 @@ if it were written along the axis. Written across the empty panel, the
 reason has the panel's width, and the axis title is the label and the unit
 the caller declared.
 
+**And the axis title is fitted to its panel** *(the person, 2026-12-23)*. The
+label and the unit stand on one line along the axis when the panel is tall
+enough for them as drawn — measured in the title's own font and size, never
+estimated from its letters; when it is not — two or three lanes stacked in a
+short chart — the title is broken at its spaces into as few lines as fit, the
+words in its parentheses kept on one line, and the margin beside the axis
+widened by the lines it took, at every draw and every resize, a title sent
+again only when its lines change. So no caller shortens its words for a
+chart's height: *IR absorption (arb. units)* under *Raman (Å⁴/amu)* reads as
+two titles, never one run into the other. A single word, or the words in
+parentheses, longer than its panel are drawn whole. A surface with no height
+yet — a chart in a hidden tab — keeps each title on one line until the resize
+that gives it one.
+
 **Words that ask the person for something are drawn to be seen.** The caller
 says which: words the lane waits on the person for — the spectrum page's
 *type the laser's wavelength …*, or the server's reason it gave no value for
@@ -788,7 +802,9 @@ recolour(marks, words)          change the colours already drawn, and the line
 resize()                        the box changed; fill it -- and a lane with a
                                 note, its range again where its height moved
                                 it (§ 6.2), a zoom the person set kept (§ 5.3);
-                                a lane's reason broken again at its width (§ 6.2)
+                                a lane's reason broken again at its width, and
+                                each lane's axis title fitted again to its
+                                panel's height, the margin with it (§ 6.2)
 onClick(cb)                     the user clicked: hand up where it landed on
                                 the frequency axis, and what a pixel is worth there
 onHover(cb)                     the pointer moved: the same, continuously, or
@@ -1127,6 +1143,7 @@ the difference, because § 8.4 is the whole of what it asks of that library.
 | § 6.2 — the picture is derived | a result with no activities anywhere draws one lane of equal lines at the modes' frequencies, an imaginary one among them marked apart, no curve and no height scale — and the same chart draws its lanes with heights and a curve once activities land; one with some activities draws the rest as pending — and neither picture is reachable by a setting |
 | § 6.2 — the markings are in the plot | the pending marks and the "not computed" wording are drawn on the surface: the module's markup carries no label, banner or text node beside the chart |
 | § 6.2 — a lane's reason is across its panel | a lane with no value, given the caller's words, says them inside its own panel, broken at its words to the width it is drawn across, so a narrow chart cuts none off; its axis titled with its label and unit alone; given `null`, it says *not computed* there |
+| § 6.2 — the axis title fits its panel | in a real page, the Raman and infrared lanes at the frame's least height, no `×` note: each title broken at its spaces, the words in its parentheses on one line, every line within its own panel but a word or the parenthesised words longer than it, which are drawn whole; neither title meets the other, none cut at the frame's left edge; the window grown until the infrared panel is taller than its title as drawn, each title on one line again |
 | § 6.2 — a band is the caller's to say | a lane with values, given the caller's words, draws no stick and no curve and says them inside its panel; given `null`, it draws its values again (`test_a_lane_whose_values_hold_no_band_draws_none_and_says_why`) |
 | § 6.2 — words that ask are drawn to be seen | a lane's words given the tone `attention` are drawn in the attention colour, the same words with none in the colour of what is not computed; a tone other than `attention` changes nothing |
 | § 6.2 — a lane names what it is drawn at | a lane's note stands in its own panel's top-right corner, in the ink, on the ground, with values and without; `null` removes it; while it stands, the lane's tallest band ends below the note's row, and again after a resize; a resize ranges no lane without a note |

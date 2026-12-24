@@ -374,11 +374,24 @@ const _module = (function (root) {
         return worst || tone || null;
     }
 
+    /** WHAT AN ACTION'S LINE SAYS OF ITS ANSWER: the notices but the
+     *  structure's conditions -- the rows the server marked
+     *  ``condition: true`` where it composed the answer (`web/molview.md`
+     *  § 6.8).  An editable viewer draws those, and drops them at the edit
+     *  that ends them; a line that said them too would go on saying them
+     *  after (`web/tabs.md` § 2, R2a).  Read by the mark, never by the
+     *  words or the id. */
+    function withoutConditions(notices) {
+        return (Array.isArray(notices) ? notices : []).filter(
+            function (n) { return n && n.condition !== true; });
+    }
+
     return { render: render, clear: clear, outcome: outcome,
-             toneOf: toneOf };
+             toneOf: toneOf, withoutConditions: withoutConditions };
 })(typeof window !== "undefined" ? window : globalThis);
 
 export const render = _module.render;
 export const clear = _module.clear;
 export const outcome = _module.outcome;
 export const toneOf = _module.toneOf;
+export const withoutConditions = _module.withoutConditions;

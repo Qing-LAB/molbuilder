@@ -48,6 +48,24 @@ export function pickWords(path, loaded) {
     return (loaded ? "Loaded: " : "Selected: ") + basename(path);
 }
 
+/** WHAT A READOUT SAYS WHILE THE CANVAS HOLDS NO ATOMS -- this card's title,
+ *  and the Molbuilder tab's *Structure & selection* header (`web/tabs.md`
+ *  § 2, § 3): kept here once, painted by the card when it is attached, so
+ *  no template holds a copy. */
+export const NO_STRUCTURE_WORDS = "no structure loaded";
+
+/** THE LINE FOR A STRUCTURE THAT LANDED, the one wording of the Molbuilder
+ *  tab's Init line and the structure card's (`web/tabs.md` § 2, § 3):
+ *  ``verb`` *Loaded*, *Added* or
+ *  *Restored*, ``name`` the file's or the structure's, ``atoms`` what landed
+ *  as the viewer counts it, ``frame`` (*frame 3 of 10*) when the file holds
+ *  several -- *Loaded traj.xyz (frame 3 of 10) — 30 atoms.*  What landed,
+ *  never the canvas's count after it. */
+export function landedWords(verb, name, atoms, frame) {
+    return verb + " " + name + (frame ? " (" + frame + ")" : "") + " — "
+        + atoms + (atoms === 1 ? " atom." : " atoms.");
+}
+
 export function attachStructureCard(opts) {
     const $ = (id) => document.getElementById(id);
     const tag = opts.tag;
@@ -111,7 +129,7 @@ export function attachStructureCard(opts) {
     function readInfo(title) {
         const elements = data() ? (data().getElements() || []) : [];
         const n = elements.length;
-        $("info-title").textContent = n ? title : "no structure loaded";
+        $("info-title").textContent = n ? title : NO_STRUCTURE_WORDS;
         $("info-atoms").textContent = n ? String(n) : "—";
         $("info-formula").textContent = n ? mvFormula(elements) : "—";
     }
@@ -192,8 +210,8 @@ export function attachStructureCard(opts) {
         if (put === null) return false;    // the viewer took nothing
         shown = saved.loadedFrom || "";
         const name = shownName();
-        landed(name, `Restored ${name} — `
-                     + `${(viewer.data.getElements() || []).length} atoms.`);
+        landed(name, landedWords("Restored", name,
+                                 (viewer.data.getElements() || []).length));
         return true;
     }
 
@@ -239,9 +257,13 @@ export function attachStructureCard(opts) {
         }
         shown = f;
         keep();
-        landed(name, `Loaded ${name} — `
-                     + `${(data().getElements() || []).length} atoms.`);
+        landed(name, landedWords("Loaded", name,
+                                 (data().getElements() || []).length));
     }
+
+    // THE READOUT AS ATTACHED: nothing on screen yet, in the words kept here
+    // (the template holds no copy of them).
+    readInfo("");
 
     window.molbuilder.runtime.whenReady("projects").then(async (proj) => {
         candidate = proj.getCurrentFile() || "";

@@ -89,7 +89,9 @@ def pairs(isolated_projects_root_module):
     and opened by path: its H2 (its first atom held), its water, its CO2
     labelled with its origin assigned (:data:`LABELLED`), water as a
     molecule that states no box (`water_in_vacuum` -- the box the server's
-    own), and H2 as frame sets of two and five frames
+    own), its water stating neither a cell nor a vacuum, as a PySCF result
+    comes -- the box the server's default -- and H2 as frame sets of two and
+    five frames
     (`Structure.with_frames`, the door the road's frame sets go through;
     a frame set opens read-only, § 9.4); its CO2 as a SIESTA vibration's
     decks hold it, its order record on it (`co2_in_engine_order`); and a
@@ -98,7 +100,7 @@ def pairs(isolated_projects_root_module):
     carrying the two kinds of per-atom channel a script sets through the
     Structure API (`Structure.set_channel`, :data:`CHANNELS`)."""
     from molbuilder.builders import build
-    from molbuilder.structure import AtomChannel
+    from molbuilder.structure import AtomChannel, Structure
     from support.road import co2_in_engine_order, road_structure, water_in_vacuum
     root = isolated_projects_root_module
 
@@ -110,6 +112,9 @@ def pairs(isolated_projects_root_module):
     named = saved_by_name(root, {
         "H2": H2, "water": WATER, "CO2 labelled": _labelled_assigned(),
         "no box stated": water_in_vacuum(),
+        "water, nothing stated": Structure(
+            elements=WATER["elements"],
+            positions=np.asarray(WATER["positions"], dtype=float)),
         "H2, 2 frames": framed(H2, 2), "H2, 5 frames": framed(H2, 5),
         "peptide": peptide})
     # AN ENGINE'S RECORD IN ITS OWN ORDER has one door, the codec's
@@ -127,25 +132,6 @@ def pairs(isolated_projects_root_module):
 #: channel's own facts).
 CHANNELS = {"spin_up": ("tag", [0, 2], {"color": "#f00"}),
             "charge": ("value", {1: -0.4, 2: 0.1}, {"fdf": "some-strategy"})}
-
-
-@pytest.fixture
-def recorded(tmp_path, monkeypatch):
-    """THE ROAD'S H2 CARRYING THE RECORD A RUN OF IT LEAVES (`web/molview.md`
-    § 8.4a): the calculation described on the road and its first stage
-    prepped, and the record a run of that deck answers for itself
-    (`run_info`, `info.calculation`: the contract the deck states, and its
-    `source`) put on the structure by the run's own view, the pair saved in
-    the calculation's tree (`support.road.carried_into_runs`), which the app
-    serves for this test (`live_server.serve`: the root is read at call
-    time).  NOT RUN: a basic test reaches no engine (the suite's tripwire),
-    and the record is the deck's, which prep writes -- a run's output would
-    add the `relaxation` block, which these tests do not read.  Its path."""
-    from support.road import carried_into_runs, road_tree
-    tree = road_tree(tmp_path, monkeypatch)
-    (_, _, s, saved), = carried_into_runs(tree, runs=1)
-    assert s.info["calculation"]["contract"], s.info
-    return str(saved)
 
 
 #: This file's own page script, after MolView's page (`support.
@@ -2423,7 +2409,7 @@ def test_deleting_every_atom_is_an_ORDINARY_EDIT(app_at, pairs):
 
 
 def test_a_persons_metadata_edit_is_an_edit_and_a_hosts_write_is_not(
-        app_at, pairs, recorded):
+        app_at, pairs, recorded_pair):
     """`web/molview.md` § 8.4a *(user, 2026-10-03: "we need to allow user to
     edit it too"; "a: yes, b: yes")*: the person's doors -- `info.edit`,
     `info.drop`, the Metadata page's -- are gated and recorded: a point on
@@ -2433,7 +2419,7 @@ def test_a_persons_metadata_edit_is_an_edit_and_a_hosts_write_is_not(
     person changes it; a value with no source is not; an edit that changes
     nothing records nothing.
 
-    The road's H2 carrying the record its run leaves (:func:`recorded`),
+    The road's H2 carrying the record its run leaves (`conftest.recorded_pair`),
     open for editing on the real workspace: the run's mesh cutoff changed
     on the Metadata page, an entry of the person's own added, retyped as
     it was, removed, and the removal undone; and the same pair in a
@@ -2442,7 +2428,7 @@ def test_a_persons_metadata_edit_is_an_edit_and_a_hosts_write_is_not(
     MUTATIONS THIS MUST FAIL AGAINST: the person's doors ungated; an edit
     not recorded; no stamp on a sourced block; a host's write recorded; a
     stamp on a block that names no source."""
-    out = _run(app_at, dict(pairs, recorded=recorded), """
+    out = _run(app_at, dict(pairs, recorded=recorded_pair), """
         const m = createModel({ owner: "s", workspace: ws });
         await opened(m, "recorded");
         const run = m.info.get().calculation;
@@ -2528,8 +2514,36 @@ def test_a_state_put_back_says_what_the_server_says_of_it(app_at, pairs):
         f"the state put back says nothing of what the server says of it: {out}")
 
 
+def test_a_label_written_keeps_what_the_structure_check_found(app_at, pairs):
+    """§ 6.8: a label write *replaces the receipts and keeps the conditions*
+    -- a label moves neither the box nor the atoms, so what the structure
+    check found of them is as true after the write as before, and the write
+    asks nothing that could say it again.  The road's water stating neither
+    a cell nor a vacuum, as a PySCF result comes, opened for editing -- the
+    box's half (*No vacuum set …*) and the geometry's (the H/heavy ratio)
+    said of it -- then a label written on its first atom.  THE SILENT
+    FAILURE: the label write emptying the panel, the box's and the
+    geometry's findings gone until the next edit while the structure is the
+    one they describe."""
+    out = _run(app_at, pairs, """
+        const m = await loaded("water, nothing stated");
+        const said = () => (m.getNotices() || [])
+            .map((n) => [n.about, n.severity, n.message]);
+        const atOpen = said();
+        m.selection.writeLabel("device", "replace", [0]);
+        console.log(JSON.stringify({
+            atOpen, labelled: said(),
+            on: m.getAtoms()[0].labels }));
+        """)
+    assert out["on"] == ["device"], f"the label did not land: {out}"
+    assert {about for about, _, _ in out["atOpen"]} == {"cell", "geometry"}, (
+        f"the water did not open with both halves of the check to keep: {out}")
+    assert out["labelled"] == out["atOpen"], (
+        f"the label write changed what the structure check found: {out}")
+
+
 def test_the_edit_that_first_outdates_a_run_record_says_so(
-        app_at, pairs, recorded):
+        app_at, pairs, recorded_pair):
     """`web/molview.md` § 8.4a *(the user, 2026-12-09: "the user should be
     notified")*: the edit that first marks the run's record outdated says
     so -- a geometry edit in its answer's notice (`structure.record_outdated`,
@@ -2538,7 +2552,7 @@ def test_the_edit_that_first_outdates_a_run_record_says_so(
     it.  The road's H2 carrying its run's record, open for editing: a
     translate, a second, a label written, a second.  THE SILENT FAILURE: the
     record outdated by an edit and the person never told."""
-    out = _run(app_at, dict(pairs, recorded=recorded), """
+    out = _run(app_at, dict(pairs, recorded=recorded_pair), """
         const m = await loaded("recorded");
         // The notices as the panel reads them (§ 6.8), the one about the
         // run's record by the record it names.
@@ -2733,7 +2747,7 @@ def test_reopening_a_cleared_page_still_shows_the_triad(app_at, pairs):
 # ---------------------------------------------------------------------------
 
 def _with_a_recorded_contract(extra=""):
-    """The pair that carries the record its run leaves (:func:`recorded`),
+    """The pair that carries the record its run leaves (`conftest.recorded_pair`),
     opened for editing on the real workspace -- the record arrives the way it
     really does, in the structure the load door answers (`structure.info`) --
     then ``extra``, then the two flags as the store holds them."""
@@ -2763,7 +2777,8 @@ LABEL_FLAG_ROWS = [
 @pytest.mark.parametrize("when, done", LABEL_FLAG_ROWS,
                          ids=[r[0] for r in LABEL_FLAG_ROWS])
 def test_a_label_write_flags_labels_and_not_the_structure(app_at, pairs,
-                                                         recorded, when, done):
+                                                         recorded_pair, when,
+                                                         done):
     """A rename moves the regions, not the convergence.
 
     `molview.md` § 8.4a. The settings a later calculation inherits are the
@@ -2779,7 +2794,7 @@ def test_a_label_write_flags_labels_and_not_the_structure(app_at, pairs,
 
     The Label box writing ``device`` onto the first atom.
     """
-    out = _run(app_at, dict(pairs, recorded=recorded),
+    out = _run(app_at, dict(pairs, recorded=recorded_pair),
                _with_a_recorded_contract(done))
     assert out["had"] is True, "the pair opened without its record"
     assert out["labels"] is True, "a label write set no flag at all"
@@ -2790,7 +2805,7 @@ def test_a_label_write_flags_labels_and_not_the_structure(app_at, pairs,
 
 
 def test_a_cell_edit_flags_the_structure_and_not_the_labels(app_at, pairs,
-                                                           recorded):
+                                                           recorded_pair):
     """The other half, and it has to be checked separately.
 
     Mesh cutoff is a grid density over the CELL and the transverse k-mesh
@@ -2807,7 +2822,7 @@ def test_a_cell_edit_flags_the_structure_and_not_the_labels(app_at, pairs,
     `test_an_edit_on_a_recorded_structure_e2e.py`
     ::test_a_box_edit_marks_the_record_outdated.
     """
-    out = _run(app_at, dict(pairs, recorded=recorded), _with_a_recorded_contract("""
+    out = _run(app_at, dict(pairs, recorded=recorded_pair), _with_a_recorded_contract("""
         await m.commitPeriodicityOp("block", {
             axis_kind: ["periodic", "periodic", "periodic"], vacuum: null,
             cell: [[9,0,0],[0,9,0],[0,0,9]], box_corner: null });

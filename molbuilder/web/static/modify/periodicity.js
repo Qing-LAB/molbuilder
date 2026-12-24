@@ -216,33 +216,6 @@ export function init(viewer) {
     }
     /* Both "Use picked…" buttons say what they need and why they cannot run,
      * because a disabled button with no reason is a dead end. */
-    /* THE CELL PAGE TURNS THE RULER ON, AND SAYS SO (molview.md § 11.6).
-     *
-     * The gesture needs ordered picks and the ruler is where they come from,
-     * so reaching for it against a ruler the person left off would fail
-     * quietly -- and it could not be fixed from here either, because the pick
-     * buttons stay disabled until two atoms are picked and no atom can be
-     * picked with the ruler off.  So opening this page turns it on.
-     *
-     * IT SAYS SO, and that is not politeness.  A mode that switches itself on
-     * silently is exactly what § 11.2b's lane exists to prevent; announcing it
-     * is what makes the same act support rather than surprise (user,
-     * 2026-08-31: "lock measurement toggle to be on with a message to user
-     * saying so").  Leaving the page releases the lock and LEAVES THE RULER
-     * ON -- turning it off again is the person's to do, not ours to undo
-     * behind them. */
-    /* The MODULE decides whether the ruler needed turning on; this page only
-       says so, because only it knows which panel is asking and the notice is
-       the app's own component (MolView reads no global, § 4). */
-    function sayRulerIsOn(where) {
-        var notify = (window.molbuilder || {}).notify;
-        if (!notify || !notify.show) return;
-        notify.show({ id: "ruler-on-" + where.toLowerCase().replace(/\s+/g, "-"),
-            level: "info", message: "Measuring is on: the " + where
-            + " picks atoms with the ruler, in the order you click them. "
-            + "Turn it off when you are done here." });
-    }
-
     function rulerIsOn() {
         var w = data();
         return !!(w && w.measurement && w.measurement.getState().active);
@@ -789,21 +762,8 @@ export function init(viewer) {
             w.measurement.subscribe(refreshPickButtons);
         }
 
-        /* Opening this page is what "reaching for the gesture" IS -- there is
-         * no earlier moment, because every pick control here is disabled until
-         * atoms are picked and none can be picked with the ruler off.  Wired
-         * to the tab button rather than a panel-visibility watcher, because
-         * the button press is the intent and the panel is only its effect. */
-        var cellTab = $("optab-btn-cell");
-        if (cellTab) cellTab.addEventListener("click", function () {
-            var w = data();
-            if (w && w.measurement && w.measurement.requestPicking()) {
-                sayRulerIsOn("Cell page");
-            }
-        });
-        /* NOT ON STARTUP: running here when the panel happened to be visible
-         * would turn measuring on, and announce it, before the person had
-         * touched anything.  Opening the tab is the act; module load is not. */
+        // The ruler this tab's picks come from is turned on when the tab is
+        // reached: `viewer.js` `_rulerForPicks` (molview.md § 11.6).
     }
 
     start();

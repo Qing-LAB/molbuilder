@@ -23,10 +23,10 @@ import { init as startSlabPanel }  from "./slab-panel.js";
 import { molviewDoors, molviewFiles } from "/static/lib/projects/molview-doors.js";
 import { isStructureFile } from "/static/lib/projects/state.js";
 import { basename } from "/static/lib/path-utils.js";
-import { pickWords } from "/static/lib/structure-card.js";
+import { pickWords, landedWords } from "/static/lib/structure-card.js";
 import { chooseFrame } from "/static/lib/projects/dialogs.js";
 import { ask } from "../lib/server.js";
-import { outcome } from "/static/lib/validation-findings.js";
+import { outcome, withoutConditions } from "/static/lib/validation-findings.js";
 
 /* THIS FILE IS THE MOLBUILDER TAB'S OWNER. It mounts the one viewer this page
  * has and hands it to everything else on the page.
@@ -363,30 +363,26 @@ import { outcome } from "/static/lib/validation-findings.js";
                 return;
             }
             _refreshLoadUI();
-            /* SAY WHAT LANDED, and say which of the two things happened. The
-             * count comes from the viewer, which is the thing that holds it. */
+            /* SAY WHAT LANDED, and which of the two things happened -- the
+             * atoms the gate put on the canvas, as the viewer counts them,
+             * never the canvas's count after it (tabs.md § 2), in the one
+             * wording of a structure that landed (`landedWords`). */
             const n = (_mounted.data.getElements() || []).length;
             const added = gate.added;
-            const which = body.n_frames > 1
-                ? ` (frame ${chosen} of ${body.n_frames})` : "";
+            const frame = body.n_frames > 1
+                ? `frame ${chosen} of ${body.n_frames}` : "";
             /* AND WHAT THE READ SAID about the file -- a lone .xyz read as
              * atoms and coordinates, its comment line quoted
-             * (model/structure.md § 2.3); a retired corner it did not apply.
-             * The answer installed above is the envelope put back, which knows
-             * nothing of the file, so what only the read said is said here;
-             * what the viewer already shows is not said twice. */
-            const shown = new Set((_mounted.data.getNotices() || [])
-                .map((x) => x.message));
-            const notes = (Array.isArray(body.notices) ? body.notices : [])
-                .filter((x) => !shown.has(x.message));
-            // IN THE TONE OF THE MOST SEVERE, by the one composer
-            // (`validationFindings.outcome`, R4) -- a warning never in the
-            // all-fine colour.
+             * (model/structure.md § 2.3); a retired corner it did not apply --
+             * but the structure's conditions, which the viewer draws: the
+             * canvas's came with the gate's own answer, and an added piece's
+             * are not the canvas's (`withoutConditions`, tabs.md § 2).  In
+             * the tone of the most severe, by the one composer
+             * (`validationFindings.outcome`, R4). */
             const said = outcome(
-                n > added
-                    ? `Added ${basename(path)}${which} — ${added} atoms, ${n} in total.`
-                    : `Loaded ${basename(path)}${which} — ${n} atoms.`,
-                notes, "ok");
+                landedWords(n > added ? "Added" : "Loaded", basename(path),
+                            added, frame),
+                withoutConditions(body.notices), "ok");
             say(said.text, said.tone);
         }
         if (_loadBtn) {

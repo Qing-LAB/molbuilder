@@ -4,8 +4,10 @@
     by `molbuilder.typed`) -- and the two scripts every page's own read
     before they run: the
     runtime (`molbuilder-runtime.js` before any other molbuilder script) and
-    the one status writer (`lib/status.js`).  A page's head includes this
-    after its title, then adds its own sheets and scripts. -#}
+    the one status writer (`lib/status.js`) -- and the app's icon, declared
+    once here, so a browser asks for no `/favicon.ico`.  A page's head
+    includes this after its title, then adds its own sheets and scripts. -#}
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='lib/icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/page-shell.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/dialog.css') }}">

@@ -345,21 +345,16 @@ def test_the_readout_follows_the_model_whichever_arrives_first(
         f"an edit: {out!r} -- the panel is wired to nothing")
 
 
-@pytest.mark.parametrize("which, tone", [
-    (_A_PDB, None),                          # no box: the default vacuum's notes
-    ("water, its origin assigned", "warn"),  # atoms outside the stated box
-], ids=["notes-only", "a-warning"])
-def test_a_save_says_what_the_server_said_of_it(app_at, pairs, which, tone):
-    """`tabs.md` § 6 step 4: on success the periodicity gate's `notices` come
-    back verbatim -- and the panel's line says them after the outcome, in the
-    tone of the most severe (`science/validation.md` R4: severity means the
-    same everywhere -- a note never raised to a warning, a warning never
-    lowered).  The notices are the save route's answer, its periodicity gate
-    (`periodicity_gate.validate_periodicity`) asked of what the viewer sent.
+#: THE STRUCTURE CHECK'S ROWS in a save's answer -- the box's and the
+#: geometry's, what `web/molview.md` § 6.8 calls the conditions -- by the
+#: ids the documents give them (`science/validation.md` § 4.1 R1).
+_CONDITION_IDS = ("cell.", "geometry.")
 
-    THE SILENT FAILURES: through 2.69.8 the line said only *Saved water.xyz.*
-    and dropped what the server said of the box; through 2.69.68 it said any
-    notice in the warning's tone, a note as loud as a box the atoms leave."""
+
+def _a_save_said(app_at, pairs, which, folder):
+    """``which`` loaded on the page, the panel's Save pressed as a person
+    presses it, the save-where question answered ``folder``: the line the
+    panel's status got last, and the save's answer."""
     out = _run(app_at, pairs, """
         const said = [];
         molbuilder.status = { set: (el, msg, kind) => said.push({ msg, kind }) };
@@ -379,14 +374,61 @@ def test_a_save_says_what_the_server_said_of_it(app_at, pairs, which, tone):
         await __quiet();
         console.log(JSON.stringify({ last: said[said.length - 1],
                                      answered: __answered }));
-    """, WHICH=which, FINDINGS=FINDINGS.as_uri(),
+    """, WHICH=which, FINDINGS=FINDINGS.as_uri(), FOLDER=folder)
+    answer, = out["answered"]           # the one request: the save
+    return out["last"], answer
+
+
+def test_a_save_leaves_the_boxs_conditions_to_the_viewer(app_at, pairs):
+    """`tabs.md` § 6 step 4 and § 2: on success the panel's line says what the
+    save did and none of the box's conditions, which the viewer draws and
+    drops at the edit that ends them.  A pair whose stated origin leaves the
+    atoms outside its box: its save answers that condition, a warning
+    (`periodicity_gate.validate_periodicity`), and says nothing else of it --
+    no title folded, no order put back, no records -- so its line is the
+    outcome alone, in no tone.
+
+    THE SILENT FAILURE: through 2.116.0 the line said the box's conditions
+    too, beside the viewer's and in their tone -- a line that went on saying
+    them after the edit that ended them."""
+    which = "water, its origin assigned"
+    last, answer = _a_save_said(
+        app_at, pairs, which,
         # the project's own topic for a person's files, where nothing of
         # this file's other saves lands
-        FOLDER=str(Path(pairs["water"]).parent.parent / "user"))
-    answer, = out["answered"]           # the one request: the save
-    notices = answer["notices"]
-    assert notices, "this row must reach the branch where the gate speaks"
-    said = out["last"]
-    assert said["msg"].startswith(f"Saved {Path(pairs[which]).stem}.xyz."), out
-    assert all(n["message"] in said["msg"] for n in notices), out
-    assert said["kind"] == tone, (out, [n["severity"] for n in notices])
+        str(Path(pairs["water"]).parent.parent / "user"))
+    assert last == {"msg": f"Saved {Path(pairs[which]).stem}.xyz.",
+                    "kind": None}, last
+    assert "cell.atoms_outside" in [n["where"] for n in answer["notices"]], (
+        f"the save's answer did not carry the box's condition: {answer}")
+
+
+def test_a_save_says_what_it_did(app_at, pairs, recorded_pair):
+    """`tabs.md` § 6 step 4: the panel's line says what the save did after
+    *Saved <name>.xyz.* -- here the records the pair carries -- each of the
+    answer's notices verbatim but the box's and the geometry's conditions,
+    in the tone of the most severe of what it says, an info notice the
+    line's own (`science/validation.md` R2a, R4).  The road's H2 carrying
+    the record its run leaves, saved in its own project; its box the deck's,
+    so its save answers no condition (the other half is
+    :func:`test_a_save_leaves_the_boxs_conditions_to_the_viewer`'s).
+
+    THE SILENT FAILURE: through 2.69.8 the line dropped what the server
+    said."""
+    project = Path(recorded_pair).parent.parent
+    last, answer = _a_save_said(app_at, dict(pairs, recorded=recorded_pair),
+                                "recorded", str(project / "user"))
+    own = [n for n in answer["notices"]
+           if not n["where"].startswith(_CONDITION_IDS)]
+    assert "structure.records" in [n["where"] for n in own], (
+        f"the save of a pair carrying its run's record did not say it: "
+        f"{answer}")
+    severities = {n["severity"] for n in own}
+    tone = ("error" if "error" in severities
+            else "warn" if "warn" in severities else None)
+    assert last == {"msg": "  ".join(
+                        [f"Saved {Path(recorded_pair).stem}.xyz."]
+                        + [n["message"] for n in own]),
+                    "kind": tone}, (
+        f"the line does not say what the save did, and only that: {last} "
+        f"for the answer {answer}")

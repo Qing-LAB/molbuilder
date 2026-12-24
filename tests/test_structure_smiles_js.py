@@ -8,8 +8,9 @@ canvas-state gate.
 The panel runs under node (`support.node_esm.run_node`), loaded after the shared
 wiring as the page loads it; its request is answered by the app's own
 `/api/build/molecule` (`support.node_esm.served`) -- the real RDKit and 3DNA builds.
-The page's load gate and findings renderer are registered where the page
-registers them (``window.molbuilder.structurePage``, ``validationFindings``),
+The page's findings module is published as the page publishes it
+(`validation-findings-global.js`, ``validationFindings``), and its load gate
+registered where the page registers it (``window.molbuilder.structurePage``),
 which the panel reads at each call: the gate a recorder of what it was handed,
 its answer the gate's (`web/tabs.md` § 2) -- the gate itself is pinned on the
 real page by `test_structure_page_js.py`.  The DOM wiring (``wirePanel`` against actual
@@ -39,6 +40,11 @@ from support.node_esm import LIB, STATIC, run_node, served
 #: skips either is testing a module the browser never runs.
 PANEL_DEPS = STATIC / "modify" / "structure" / "panel-deps.js"
 SERVER = LIB / "server.js"
+#: The page's findings module, published as the page publishes it (its
+#: global's file) -- where a test records what is drawn, its renderer
+#: recorded and its `withoutConditions` the real one.
+FINDINGS = LIB / "validation-findings.js"
+FINDINGS_GLOBAL = LIB / "validation-findings-global.js"
 
 #: THE BOUND OF A RUN WHOSE REQUEST THE SERVER REALLY BUILDS, in seconds --
 #: a DNA duplex with its clashes relieved, a minimized build: a ceiling for
@@ -59,7 +65,7 @@ def _run(snippet: str, app_at: "str | None" = None, *,
     asks_the_server = ({"globals_js": served(app_at), "timeout": A_BUILD}
                        if app_at else {})
     return run_node(
-        [SERVER, PANEL_DEPS],
+        [SERVER, FINDINGS_GLOBAL, PANEL_DEPS],
         f"const {panel} = (await import({json.dumps(module)})).default;\n"
         f"{snippet}", **asks_the_server)
 
@@ -88,11 +94,11 @@ class TestLazyResolve:
             globalThis.molbuilder.structurePage = {
                 loadIntoCanvas: async (s) => ({ ok: true,
                     added: s.structure.elements.length }) };
-            globalThis.molbuilder.validationFindings = {
-                render: (rows) => drawn.push(rows) };
+            globalThis.molbuilder.validationFindings = Object.assign(
+                {}, await import(FINDINGS), { render: (rows) => drawn.push(rows) });
             const r = await smiles.generate("C");
             console.log(JSON.stringify({ r, drawn, answer: __answered[0] }));
-        ''', app_at)
+        '''.replace("FINDINGS", json.dumps(FINDINGS.as_uri())), app_at)
         answer = out["answer"]
         assert answer["ok"] is True, answer
         # Without the lazy-resolve fix generate() answers "smiles: the
@@ -100,7 +106,13 @@ class TestLazyResolve:
         assert out["r"] == {"ok": True,
                             "n_atoms": len(answer["structure"]["elements"]),
                             "backend_used": answer["backend_used"]}
-        assert out["drawn"] == [[], answer["notices"]]
+        # What the build found, drawn under the panel: methane finds nothing
+        # of its own (tabs.md § 2's list -- an aldehyde end, a steric clash,
+        # molecules overlapping, an unsupported form), so nothing -- the
+        # structure's conditions its answer carries are the viewer's.
+        assert out["drawn"] == [[], []], out["drawn"]
+        assert any(n.get("condition") is True
+                   for n in answer.get("notices") or []), answer.get("notices")
 
 
 class TestHappyPath:
@@ -125,8 +137,9 @@ class TestHappyPath:
             const list = { id: "smiles-findings" };
             smiles.wirePanel({ doc: { getElementById: (id) =>
                 (id === "smiles-findings" ? list : null) } });
-            globalThis.molbuilder.validationFindings = { render: (rows, opts) => drawn.push(
-                    { rows, under: opts.panel === list }) };
+            globalThis.molbuilder.validationFindings = Object.assign(
+                {}, await import(FINDINGS), { render: (rows, opts) => drawn.push(
+                    { rows, under: opts.panel === list }) });
             globalThis.molbuilder.structurePage = {
                     loadIntoCanvas: async (struct, src) => {
                         loadCalls++;
@@ -145,16 +158,19 @@ class TestHappyPath:
                 canvas:    canvasArgs,
                 loadCalls: loadCalls,
             }));
-        ''', app_at)
+        '''.replace("FINDINGS", json.dumps(FINDINGS.as_uri())), app_at)
         answer = out["answer"]
         assert answer["ok"] is True, answer
         assert out["envelope"] == {"ok": True,
                                    "n_atoms": len(answer["structure"]["elements"]),
                                    "backend_used": answer["backend_used"]}
         # the panel's earlier findings cleared as the build starts, then what
-        # the build said of what it built, drawn in the panel's own list
+        # the build found of what it built -- its answer's notices but the
+        # structure's conditions, the viewer's (tabs.md § 2) -- drawn in the
+        # panel's own list
+        # ethanol finds nothing of its own: nothing drawn but the clearing.
         assert out["drawn"] == [{"rows": [], "under": True},
-                                {"rows": answer["notices"], "under": True}]
+                                {"rows": [], "under": True}], out["drawn"]
         assert out["call"]["url"] == "/api/build/molecule"
         assert out["call"]["body"] == {"kind": "smiles", "input": "CCO"}
         # The load door receives the ENVELOPE, whole, as the server sent it

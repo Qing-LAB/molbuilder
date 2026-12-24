@@ -218,8 +218,9 @@ async function _doUpload() {
   }
   /* SAID WHERE IT LANDED (`projects.md` § 5, `upload`): the path the server
    * wrote -- a `.pdb` imported as its `.xyz` -- and what the server said of
-   * it, the gate's notices verbatim, in the tone of the most severe, as the
-   * Molbuilder save says them -- the one composer (`tabs.md` § 6 step 4). */
+   * it, every notice, the box's conditions among them, since no viewer holds
+   * an uploaded structure, in the tone of the most severe -- the one
+   * composer (`science/validation.md` R2a). */
   const said = outcome("Uploaded " + file.name + " as "
                        + projects.relativeToProjects(r.path) + ".",
                        r.notices, "info");

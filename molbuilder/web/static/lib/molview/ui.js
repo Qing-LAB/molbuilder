@@ -26,7 +26,8 @@
  * a global", and mounting must publish nothing; an import breaks neither. */
 import { dialogActions, dialogField, dialogTitle, newDialog, openDialog,
          settleDialog } from "../dialog.js";
-import { render as renderFindings } from "../validation-findings.js";
+import { render as renderFindings, outcome, withoutConditions }
+    from "../validation-findings.js";
 import { fromDisplay, toDisplay } from "./_atom.js";
 import { clone, offeredLabels, RECORD_HISTORY, historyCleared,
          recordHistoryOf } from "./model-jobs.js";
@@ -97,6 +98,9 @@ export function mountControls(card, model, handle, files) {
     const menus = mountMenus(doc, card, model, handle, files);
     off.push(menus.dispose);
 
+    // THE BADGE BEFORE THE READOUT, in this order: the sheet stands the
+    // readout above the badge's row by the sibling that precedes it
+    // (`molview.css`, `.molviewer-overlay--unsaved ~ .molviewer-overlay--measure`).
     const badge = mountBadge(doc, card, model);
     off.push(badge.dispose);
 
@@ -836,31 +840,34 @@ function buildExportMenu(doc, card, model, handle, files) {
     status.className = "molviewer-export-status";
     status.hidden = true;
     body.appendChild(status);
-    function say(text, isError) {
+    /* THE SEVERITY IN THE APP'S ONE VOCABULARY, `tone <kind>`
+     * (ui-contract.md § 5), whose look is page-shell.css's -- set here on the
+     * viewer's own line, since a viewer takes no global (§ 4); this sheet
+     * owns nothing about the severity. */
+    function say(text, tone) {
         status.textContent = text;
         status.hidden = !text;
-        // State rides a data attribute -- the stylesheet's own idiom; a bare
-        // modifier class here would collide with any page defining one too.
-        if (isError) status.setAttribute("data-error", "");
-        else status.removeAttribute("data-error");
+        status.className = "molviewer-export-status"
+            + (text && tone ? " tone " + tone : "");
     }
+    /* WHAT THE SAVE OR THE EXPORT DID, then the notices its answer carried
+     * (§ 6.8): in the editable viewer none of the structure's conditions,
+     * which this viewer draws and ends at the edit that ends them; in a
+     * read-only one all of them, which nothing here can end.  Composed by
+     * the findings module's one composer, in the tone of the most severe. */
     function report(out, did) {
-        if (!out) { say("", false); return; }
+        if (!out) { say("", null); return; }
         if (out.ok) {
-            let line = did + (out.path ? " " + out.path
-                : (out.files ? " " + out.files.join(", ") : ""));
-            // The gate's verdicts, on the same line the outcome uses
-            // (2026-08-20): the save stood, so this is not painted as an
-            // error -- but the sentence the server attached is said.
-            if (Array.isArray(out.notices) && out.notices.length) {
-                line += " \u2014 " + out.notices
-                    .map((n) => n && n.message).filter(Boolean).join("; ");
-            }
-            say(line, false);
+            const sentence = did + (out.path ? " " + out.path
+                : (out.files ? " " + out.files.join(", ") : "")) + ".";
+            const heard = model.mode === "readonly"
+                ? out.notices : withoutConditions(out.notices);
+            const said = outcome(sentence, heard, null);
+            say(said.text, said.tone);
         } else if (out.cancelled) {
-            say("", false);
+            say("", null);
         } else {
-            say(out.error || "the export failed", true);
+            say(out.error || "the export failed", "error");
         }
     }
 
@@ -870,7 +877,7 @@ function buildExportMenu(doc, card, model, handle, files) {
      * and a download cannot produce different bytes (§ 11.3, § 11.7). */
     async function sendData(destination) {
         if (!files || typeof files.save !== "function") {
-            say("no file door was handed to this viewer", true);
+            say("no file door was handed to this viewer", "error");
             return;
         }
         let range = null;
@@ -884,8 +891,8 @@ function buildExportMenu(doc, card, model, handle, files) {
         // It REFUSES rather than exporting a structure it cannot vouch for
         // (§ 9.3), and a refusal is not something to paper over with an empty
         // file.
-        if (!file) { say("the structure cannot be exported", true); return; }
-        say("exporting\u2026", false);
+        if (!file) { say("the structure cannot be exported", "error"); return; }
+        say("exporting\u2026", null);
         const out = await files.save(
             destination,
             exportStem(model, file.name, range),
@@ -899,11 +906,11 @@ function buildExportMenu(doc, card, model, handle, files) {
      * uses and captured through the handle's one window-asking (§ 9.7). */
     async function sendImage(destination) {
         if (!files || typeof files.saveBinary !== "function") {
-            say("no file door was handed to this viewer", true);
+            say("no file door was handed to this viewer", "error");
             return;
         }
         if (!handle || typeof handle.capture !== "function") {
-            say("this viewer cannot capture its window", true);
+            say("this viewer cannot capture its window", "error");
             return;
         }
         const ask = await askExportDialog(model, { kind: "image" });
@@ -919,7 +926,7 @@ function buildExportMenu(doc, card, model, handle, files) {
         try {
             if (single) {
                 if (ask.range) model.setCurrentFrame(ask.range.from);
-                say("rendering\u2026", false);
+                say("rendering\u2026", null);
                 const blob = await handle.capture({ width, height });
                 report(await files.saveBinary(destination, stem + ".png",
                                               blob),
@@ -939,18 +946,18 @@ function buildExportMenu(doc, card, model, handle, files) {
             for (let n = lo; n <= hi; n += 1) {
                 model.setCurrentFrame(n);
                 say("rendering frame " + (n - lo + 1) + "/" + (hi - lo + 1)
-                    + "\u2026", false);
+                    + "\u2026", null);
                 const blob = await handle.capture({ width, height });
                 await encoder.addFrame(blob);
             }
             model.setCurrentFrame(original);
-            say("encoding\u2026", false);
+            say("encoding\u2026", null);
             const out = await encoder.finish();
             report(await files.saveBinary(destination,
                                           stem + "." + ask.format, out),
                    destination === "project" ? "saved" : "downloaded");
         } catch (e) {
-            say(String((e && e.message) || e), true);
+            say(String((e && e.message) || e), "error");
         }
     }
 
@@ -1104,7 +1111,8 @@ function mountBadge(doc, card, model) {
      * two corner overlays take the bottom — the measurement on the left, this on
      * the right — so the two bands never contend. § 11.2 asks for "the corner of
      * the 3D window" and does not say which. */
-    badge.className = "molviewer-overlay molviewer-overlay--bottom-right molviewer-overlay--warn";
+    badge.className = "molviewer-overlay molviewer-overlay--bottom-right "
+                    + "molviewer-overlay--warn molviewer-overlay--unsaved";
     badge.textContent = "Unsaved changes";
     badge.hidden = true;
     card.canvas.appendChild(badge);
@@ -1157,6 +1165,12 @@ export function contactReference(a, b, table) {
  * THE VERTEX OF AN ANGLE IS THE ATOM PICKED SECOND, not the middle one by
  * number.  The track is only ever built by clicks, so that order always exists.
  *
+ * WHILE THE RULER IS ON, IT SAYS SO FIRST (§ 11.6), picks or none, in every
+ * viewer: the ruler's state outlives the tab that turned it on, so the only
+ * place that can say it for as long as it holds is the viewer, read off the
+ * ruler's own state -- else a click on an atom row picks for the ruler with
+ * nothing saying why the box did not tick.
+ *
  * The chip carries a CLEAR of its own, and it is the reason it may be clicked
  * at all (§ 8.5).  The selection panel's Clear is three inches away and empties
  * something else; two buttons with one word meaning two things, in one card, is
@@ -1164,6 +1178,9 @@ export function contactReference(a, b, table) {
  * clears by sitting on the thing it clears, and appears only while there is
  * something to clear.
  */
+const MEASURING_ON_WORDS = "Measuring is on: clicks pick atoms for the ruler, "
+    + "not the selection. ∡ turns it off.";
+
 function mountReadout(doc, card, model) {
     const readout = doc.createElement("div");
     readout.className = "molviewer-overlay molviewer-overlay--bottom-left "
@@ -1189,16 +1206,22 @@ function mountReadout(doc, card, model) {
 
     function show() {
         const track = model.measurement.getState();
-        const frame = model.getFrameAllAtoms(model.currentFrame());
-        const picked = track.picks;
         lines.textContent = "";
-        // Off, or nothing picked yet, or the picks point past the structure
-        // that is loaded now — in every case there is nothing to say.
-        if (!track.active || !frame || !picked.length
-                || picked.some((i) => !frame[i])) {
+        if (!track.active) {
             readout.hidden = true;
             return;
         }
+        const on = doc.createElement("div");
+        on.className = "molviewer-measure-on";
+        on.textContent = MEASURING_ON_WORDS;
+        lines.appendChild(on);
+        const frame = model.getFrameAllAtoms(model.currentFrame());
+        const picked = track.picks;
+        clear.hidden = !picked.length;
+        readout.hidden = false;
+        // Nothing picked yet, or the picks point past the structure that is
+        // loaded now — nothing to measure, the ruler's state said alone.
+        if (!frame || !picked.length || picked.some((i) => !frame[i])) return;
         /* WHICH ATOM, not just which number (§ 1.1).  A bare `#5` makes the
          * reader look away from the answer to find out what it is about, and on
          * a mixed structure the number alone does not say whether the 0.96 Å is
@@ -1254,7 +1277,6 @@ function mountReadout(doc, card, model) {
                  + name(picked[2]) + " = " + angle(a, v, c).toFixed(1) + "°",
                  "molviewer-measure-result");
         }
-        readout.hidden = false;
     }
 
     const offTrack = model.measurement.subscribe(show);
@@ -2694,11 +2716,11 @@ function mountPanel(doc, card, model) {
          * what the last apply found, and clears it the moment a row or the
          * combinator changes, so this can never show a stale answer to a
          * question the user has since edited. */
-        const outcome = state.filterOutcome;
-        const matchedNothing = !!outcome && outcome.matched === 0;
+        const filterOutcome = state.filterOutcome;
+        const matchedNothing = !!filterOutcome && filterOutcome.matched === 0;
         drawNotices(filterNote, matchedNothing ? [{
             severity: "warn",
-            message: outcome.isolateNotInEffect
+            message: filterOutcome.isolateNotInEffect
                 ? "No atoms matched this filter, so nothing is selected. "
                   + "“Show selected only” is still on, and the whole "
                   + "structure is shown while nothing is selected."
@@ -2709,9 +2731,9 @@ function mountPanel(doc, card, model) {
         drawRows(state);
         drawTargets();
         /* Read back from where it lives, like every other control here (§ 8.5).
-         * The model clears the set on any change to the structure, so a line
-         * that is gone is gone because the fact is, not because something here
-         * remembered to remove it. */
+         * The model owns the set's lifetime (§ 6.8), so a line that is gone is
+         * gone because the fact is, not because something here remembered to
+         * remove it. */
         /* EACH NOTICE GOES WHERE ITS SUBJECT IS, and it says its own subject
          * (§ 6.8). A message about the box is drawn beside the box, on the page
          * a user would go to in order to change it; everything else is drawn

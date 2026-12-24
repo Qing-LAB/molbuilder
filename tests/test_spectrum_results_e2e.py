@@ -804,6 +804,45 @@ def test_the_animation_stays_in_view_beside_the_views(real_water_vibration,
         f"the tabs: {chart}, {mode}, {tabs}")
 
 
+def test_each_axis_title_fits_its_panel(real_co2_vibration, page,
+                                        monkeypatch):
+    """`web/spectrumchart.md` § 6.2 *(the person, 2026-12-23)*: each lane's
+    axis title is fitted to its panel as drawn -- broken at its spaces into
+    as few lines as fit, a parenthesised group kept whole -- and the margin
+    follows, so a short chart's titles stay beside their own lanes; a chart
+    tall enough holds each title on one line.  The SIESTA CO2 vibration,
+    Raman and infrared stacked, in a window 700 high -- the frame at its
+    least height -- then 1400.  (The Results tab's other charts follow the
+    same rule through their one door, `web/results.md` § 2.5: the Load
+    card's is asked in `test_siesta_optimization_run_e2e.py`.)
+
+    THE SILENT FAILURE: the walk's (2026-12-23): two stacked lanes' titles
+    each longer than its panel, running past it into the other's and past
+    the chart's left edge."""
+    from support.pages import TITLES_FIT, axis_titles_fitted, titles_out
+    from support.sidebar import WAIT_MS
+    from support.spectra_page import spectrum_opened
+    spectrum = "#spectrum-chart .js-plotly-plot"
+    one_line = "d.titles.every((t) => !t.words.includes('<br>'))"
+
+    page.set_viewport_size({"width": 1400, "height": 700})
+    with spectrum_opened(page, real_co2_vibration, monkeypatch.setenv):
+        page.locator("#spectrum-chart text.y2title").wait_for(
+            state="attached", timeout=WAIT_MS)
+        short = axis_titles_fitted(page, spectrum, lanes=2)
+        page.set_viewport_size({"width": 1400, "height": 1400})
+        tall = axis_titles_fitted(page, spectrum, lanes=2,
+                                  test=f"{TITLES_FIT} && {one_line}")
+    assert len(short["titles"]) == 2, (
+        f"the run's Raman and infrared are not two stacked lanes: {short}")
+    assert titles_out(short) == [], (
+        f"a title leaves its panel, meets the next, starts left of the chart "
+        f"or breaks its unit: {short}")
+    assert titles_out(tall) == [] and all(
+        "<br>" not in t["words"] for t in tall["titles"]), (
+        f"a chart tall enough does not hold each title on one line: {tall}")
+
+
 def test_remembered_settings_show_in_their_controls(real_water_vibration, page,
                                                     monkeypatch, web_client):
     """`web/spectra.md` § 7: the view preferences "survive a page reload ...

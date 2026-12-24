@@ -772,6 +772,25 @@
     white-space: nowrap;
     color: var(--molviewer-color-text-dim);
 }
+/* THE RULER IS ON (molview.md § 11.6): the readout's head line, the one line
+ * that breaks at its spaces within the readout -- the measurement lines below
+ * it stay one line each. */
+.molviewer-measure-on {
+    white-space: normal;
+    color: var(--molviewer-color-text);
+}
+/* WHILE THE BADGE SHOWS, THE READOUT STANDS ABOVE ITS ROW (§ 11.6): the head
+ * line can make the readout as wide as the window, and the badge holds the
+ * other bottom corner -- so the readout's bottom clears the badge's height (one
+ * line of its type, its padding, its border) and a gap, and neither covers the
+ * other at any width.  The badge comes first among the window's overlays
+ * (ui.js), which is what lets the readout read its state. */
+.molviewer-overlay--unsaved:not([hidden]) ~ .molviewer-overlay--measure {
+    bottom: calc(var(--molviewer-space-sm)
+                 + var(--molviewer-text-2xs) * var(--molviewer-line-snug)
+                 + 2 * var(--molviewer-space-xs) + 2px
+                 + var(--molviewer-space-xs));
+}
 /* The derived answer -- the distance, the delta, the angle -- against the
  * positions it was worked out from.  It is what the user asked the question
  * for, so it is the line that reads first. */
@@ -2107,6 +2126,8 @@
  * movie format.  Everything below speaks the card's own token system --
  * the overlay is the busy cover's pattern (ground washed over the surface,
  * a layer token, never a literal), the fields are the control tokens. */
+/* Its severity is `tone <kind>`, page-shell.css's look (ui.js `say`;
+ * ui-contract.md § 5): this sheet owns none. */
 .molviewer-export-status {
     margin-top:     var(--molviewer-space-xs);
     font:           var(--molviewer-text-2xs)/var(--molviewer-line-snug)
@@ -2114,9 +2135,6 @@
     color:          var(--molviewer-color-text-dim);
     max-width:      18rem;              /* the menu-body's own min/max band */
     overflow-wrap:  anywhere;
-}
-.molviewer-export-status[data-error] {
-    color:          var(--molviewer-color-danger-text);
 }
 
 /* ── The Metadata page (§ 8.4a) ──────────────────────────────────────────

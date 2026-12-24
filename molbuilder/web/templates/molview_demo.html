@@ -11,6 +11,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MolView component demo</title>
+{#- The app's icon, as the shell's head declares it (`ui-contract.md` § 1):
+    this page does not include that partial (`_page_head.html`). -#}
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='lib/icon.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/page-shell.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lib/dialog.css') }}">

@@ -74,7 +74,11 @@
   <section class="modify-init-card card">
     <header class="modify-card-header">
       <h2>Init structure</h2>
-      <span id="status" class="status">No structure loaded.</span>
+      {#- What an action did -- a Load, an add, a structure put back, a
+          failure -- and nothing about the canvas, so it starts empty: the
+          *Structure & selection* header names what the canvas holds
+          (`web/tabs.md` § 2). -#}
+      <span id="status" class="status"></span>
     </header>
 
     <nav class="modify-init-tabs" role="tablist" aria-label="Init structure source">
@@ -137,10 +141,10 @@
           <button id="smiles-generate-btn" class="modify-ghost">Generate</button>
           <span id="smiles-status" class="status" role="status"></span>
         </div>
-        {#- THE BUILD'S NOTICES -- what the build found and what the
-            structure check says of what was built -- drawn by the one
-            findings renderer (`science/validation.md` § 4.1 R5, R3: nothing
-            dropped): cleared at every build. -#}
+        {#- WHAT THE BUILD FOUND -- drawn by the one findings renderer
+            (`science/validation.md` § 4.1 R5); the structure's conditions are
+            the viewer's (`web/tabs.md` § 2).  Retired at the next change to
+            the canvas and at the next build. -#}
         <ul id="smiles-findings" class="issues-panel" hidden
             aria-label="Findings on the built structure"></ul>
       </div>
@@ -162,10 +166,10 @@
           <button id="name-generate-btn" class="modify-ghost">Generate</button>
           <span id="name-status" class="status" role="status"></span>
         </div>
-        {#- THE BUILD'S NOTICES -- what the build found and what the
-            structure check says of what was built -- drawn by the one
-            findings renderer (`science/validation.md` § 4.1 R5, R3: nothing
-            dropped): cleared at every build. -#}
+        {#- WHAT THE BUILD FOUND -- drawn by the one findings renderer
+            (`science/validation.md` § 4.1 R5); the structure's conditions are
+            the viewer's (`web/tabs.md` § 2).  Retired at the next change to
+            the canvas and at the next build. -#}
         <ul id="name-findings" class="issues-panel" hidden
             aria-label="Findings on the built structure"></ul>
       </div>
@@ -203,10 +207,10 @@
           <button id="dna-generate-btn" class="modify-ghost">Generate</button>
           <span id="dna-status" class="status" role="status"></span>
         </div>
-        {#- THE BUILD'S NOTICES -- what the build found and what the
-            structure check says of what was built -- drawn by the one
-            findings renderer (`science/validation.md` § 4.1 R5, R3: nothing
-            dropped): cleared at every build. -#}
+        {#- WHAT THE BUILD FOUND -- drawn by the one findings renderer
+            (`science/validation.md` § 4.1 R5); the structure's conditions are
+            the viewer's (`web/tabs.md` § 2).  Retired at the next change to
+            the canvas and at the next build. -#}
         <ul id="dna-findings" class="issues-panel" hidden
             aria-label="Findings on the built structure"></ul>
       </div>
@@ -230,10 +234,10 @@
           <button id="rna-generate-btn" class="modify-ghost">Generate</button>
           <span id="rna-status" class="status" role="status"></span>
         </div>
-        {#- THE BUILD'S NOTICES -- what the build found and what the
-            structure check says of what was built -- drawn by the one
-            findings renderer (`science/validation.md` § 4.1 R5, R3: nothing
-            dropped): cleared at every build. -#}
+        {#- WHAT THE BUILD FOUND -- drawn by the one findings renderer
+            (`science/validation.md` § 4.1 R5); the structure's conditions are
+            the viewer's (`web/tabs.md` § 2).  Retired at the next change to
+            the canvas and at the next build. -#}
         <ul id="rna-findings" class="issues-panel" hidden
             aria-label="Findings on the built structure"></ul>
       </div>
@@ -261,10 +265,10 @@
           <button id="peptide-generate-btn" class="modify-ghost">Generate</button>
           <span id="peptide-status" class="status" role="status"></span>
         </div>
-        {#- THE BUILD'S NOTICES -- what the build found and what the
-            structure check says of what was built -- drawn by the one
-            findings renderer (`science/validation.md` § 4.1 R5, R3: nothing
-            dropped): cleared at every build. -#}
+        {#- WHAT THE BUILD FOUND -- drawn by the one findings renderer
+            (`science/validation.md` § 4.1 R5); the structure's conditions are
+            the viewer's (`web/tabs.md` § 2).  Retired at the next change to
+            the canvas and at the next build. -#}
         <ul id="peptide-findings" class="issues-panel" hidden
             aria-label="Findings on the built structure"></ul>
       </div>

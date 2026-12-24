@@ -6,10 +6,14 @@ server sentence as a page draws it (:func:`drawn`), the words on a box
 (:func:`label_of`), what a chart's own
 Export hands over (:func:`chart_exported`), where it stands beside the
 chart's toolbar (:func:`export_clear_of_the_chart`), the one save-where
-question answered (:func:`where_and_name_answered`), and a line of a
-result's run summary as shown (:func:`summary_said`)."""
+question answered (:func:`where_and_name_answered`), a line of a
+result's run summary as shown (:func:`summary_said`), and each axis title
+of a chart as drawn against its panel (:func:`axis_titles_fitted`,
+:func:`titles_out`)."""
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 
@@ -54,6 +58,79 @@ def export_clear_of_the_chart(box) -> None:
     drawing = box.locator(".svg-container").first.bounding_box()
     assert export["y"] + export["height"] <= drawing["y"] + 0.5, (
         export, drawing)
+
+
+def axis_titles_drawn(plot: str) -> str:
+    """EACH Y-AXIS TITLE AS DRAWN on the chart ``plot`` names (a selector of
+    the library's own surface): the title's words as the surface holds them,
+    its panel -- the top and the height the library drew its axis at, in
+    the coordinates of the picture it drew (its first ``svg``) -- and the
+    box its text takes, in the page's pixels, the top panel first; and the
+    chart's left edge.  A page script, for `page.evaluate`."""
+    return """() => {
+    const el = document.querySelector(%s);
+    const L = el && el._fullLayout;
+    const svg = el && el.querySelector('svg.main-svg');
+    if (!L || !svg) return null;
+    const box = el.getBoundingClientRect();
+    const drawn = svg.getBoundingClientRect();
+    return { left: box.left, titles: Object.keys(L)
+        .filter((k) => /^yaxis[0-9]*$/.test(k)).sort().map((k) => {
+            const t = el.querySelector('text.y' + k.slice(5) + 'title');
+            const r = t && t.getBoundingClientRect();
+            return { words: L[k].title.text, top: drawn.top + L[k]._offset,
+                     height: L[k]._length,
+                     text: r && { left: r.left, top: r.top,
+                                  bottom: r.bottom } };
+        }).sort((a, b) => a.top - b.top) };
+}""" % json.dumps(plot)
+
+
+#: THE TITLES FIT, as a page script's test of what :func:`axis_titles_drawn`
+#: measured, ``d``: each within its panel, past the chart's left edge, and
+#: below the one above it -- by a pixel, the drawing's rounding.
+TITLES_FIT = ("d.titles.every((t, i) => t.text.top >= t.top - 1 && "
+              "t.text.bottom <= t.top + t.height + 1 && "
+              "t.text.left >= d.left - 1 && "
+              "(i === 0 || t.text.top >= d.titles[i - 1].text.bottom - 1))")
+
+
+def axis_titles_fitted(page, plot: str, *, lanes: int = 1,
+                       test: str = TITLES_FIT) -> dict:
+    """The titles of the chart ``plot`` names as drawn
+    (:func:`axis_titles_drawn`), measured once ``lanes`` of them are drawn
+    and ``test`` -- a page script's test of the measures ``d`` -- holds, or
+    at the bound: the fitting follows the drawing, and the assertion says
+    what was drawn."""
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+    from support.sidebar import WAIT_MS
+    measured = axis_titles_drawn(plot)
+    settled = ("() => { const d = (" + measured + ")(); return !!d"
+               " && d.titles.length >= " + str(lanes)
+               + " && d.titles.every((t) => t.text) && " + test + "; }")
+    try:
+        page.wait_for_function(settled, timeout=WAIT_MS)
+    except PlaywrightTimeout:
+        pass
+    return page.evaluate(measured)
+
+
+def titles_out(drawn) -> list:
+    """The titles of ``drawn`` (:func:`axis_titles_drawn`) that leave their
+    panel, meet the next title down, start left of the chart's edge, or
+    break a parenthesised group -- the unit, kept whole
+    (`web/spectrumchart.md` § 6.2, `web/results.md` § 2.5)."""
+    out, above = [], None
+    for t in drawn["titles"]:
+        r = t["text"]
+        if (r is None or r["top"] < t["top"] - 1
+                or r["bottom"] > t["top"] + t["height"] + 1
+                or r["left"] < drawn["left"] - 1
+                or (above is not None and r["top"] < above - 1)
+                or re.search(r"\([^)]*<br>[^)]*\)", t["words"])):
+            out.append(t)
+        above = r and r["bottom"]
+    return out
 
 
 def drawn(said: str) -> str:

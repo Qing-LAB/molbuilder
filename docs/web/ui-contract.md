@@ -22,8 +22,12 @@ its title: the tokens, the shell, and two components every page has — the one
 dialog and the page links' sheet, which name only their own classes, so they
 sit with the shell ahead of `form-components.css` — then the command a person
 types, a `molbuilder-typed` meta the runtime's `typed` reads
-([`runtime.md`](?doc=web/runtime.md) § 3), the runtime and the status writer.
-A page
+([`runtime.md`](?doc=web/runtime.md) § 3), the runtime and the status writer —
+and the app's icon, `lib/icon.svg`, declared once there, so a browser that
+takes a declared icon asks the server for no `/favicon.ico`, which it does not
+have; the sign-in page and MolView's demo page, which stand outside the app
+and do not include that partial, declare the same file *(the person,
+2026-12-23)*. A page
 adds its own sheets and scripts after it; the rest every page uses (the
 element builder, the page's kept values, the tab strip, the one list, the
 server's reader, the path door, the notifications, the one confirm) the shared
@@ -118,7 +122,9 @@ Most of them sit in `molview.css` — a WebGL scene's palette is its own, not
 the page's. One more is data, not
 palette: a colour the data carries, painted inline — a run report's state colour
 on its card's bar (`this-machine.md` § 4.1), a MolView background swatch in the
-colour it sets. Outside those documented exceptions, a component never writes a
+colour it sets. And the app's icon (`lib/icon.svg`, § 1) writes its colours as
+they are: an image the browser draws apart from the page, where no token
+reaches. Outside those documented exceptions, a component never writes a
 raw palette color.
 
 ## 3. Responsive — content decides, not the viewport
@@ -406,7 +412,8 @@ monitor's GPU notice, the benchmark's mismatch head, the projects sidebar's
 error lines: each keeps its own classes
 and takes the severity as `tone <kind>`, set through `status.tone(el, kind)`
 (`lib/status.js`), or written in the markup when the line is never anything
-else, and styled beside `.status.<kind>` in `page-shell.css` — so a page keeps
+else, or — in MolView, which takes no global — set by the viewer on its own
+line ([`molview.md`](?doc=web/molview.md) § 6.8), and styled beside `.status.<kind>` in `page-shell.css` — so a page keeps
 no severity vocabulary of its own. A box whose words take the tone draws its
 edge in `currentColor`, the tone's. A box whose words stay plain and only its
 edge carries the severity — a notification's stripe, the trajectory's parse
@@ -448,7 +455,7 @@ travels, and what the UI must do with it — is
 [`science/validation.md` § 4.1](?doc=science/validation.md).
 
 > **And a NOTICE is a finding** *(2026-09-11)*. The `notices` array beside `ok`
-> is the same `{severity, message, where}` row under a different word, so it is
+> is the same row ([`web-api.md`](?doc=web/web-api.md) § 1) under a different word, so it is
 > drawn by the same module — including inside MolView, which reaches down to it
 > by `import` rather than carrying a renderer of its own. **A module with its
 > own design system composes, it does not re-implement**: MolView's sheet sets

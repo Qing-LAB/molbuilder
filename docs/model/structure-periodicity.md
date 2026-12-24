@@ -854,8 +854,9 @@ thin. On a typed box `cell.image_distance` is the check that means anything.
    pins it.
 
    **Notices are part of the contract, not decoration.** Every notice is
-   the finding's own wire object (`Issue.to_json`: `severity`, `message`,
-   `where`, and `stage` where it has one) and `about` — and no other key.
+   the wire row [`web/web-api.md`](?doc=web/web-api.md) § 1 defines, the
+   gate's own verdicts marked as conditions
+   ([`web/molview.md`](?doc=web/molview.md) § 6.8).
    `where` is the stable id (the same one `Issue` carries), because the
    conditions come from `cell.check` and a finding must be identifiable without
    reading its prose; `about` is the subject, which decides where it is shown.
@@ -879,8 +880,9 @@ thin. On a typed box `cell.image_distance` is the check that means anything.
    computed), fed by the parser, never by the pair. A structure made from them
    carries that stated 0 back into the authoring workflow, and *Automatic* on
    the Cell page returns it to the rule.
-6. **UI reads views, edits truth** — the § 7 split, plus: every gate notice
-   surfaces in the editing page *and* through `molbuilder.notify`.
+6. **UI reads views, edits truth** — the § 7 split, plus: a gate notice is shown as
+   [`science/validation.md`](?doc=science/validation.md) R2a and
+   [`web/molview.md`](?doc=web/molview.md) § 6.8 say.
 
 ## 6.2 The unified periodicity door (v3 — the regime model)
 

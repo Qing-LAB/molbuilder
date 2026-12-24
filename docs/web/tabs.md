@@ -146,6 +146,33 @@ below. The controller code is deliberately thin glue:
   the unit cell, the cell origin — and commits through
   `molview.data.commitPeriodicityOp`, the cell's one door (`POST /api/structure/periodicity`; the server re-resolves the effective cell).
 
+**Two lines head the workbench, and each has one job** *(the person,
+2026-12-23)*. The *Structure & selection* header names what the canvas holds,
+read off the live structure at every change it announces: its title and
+formula — *no structure loaded* while the canvas holds no atoms, the words the
+other tabs' structure card says, kept once where that card is
+(`lib/structure-card.js`, `NO_STRUCTURE_WORDS`, § 3) — the card's template
+holds no copy, and the card paints them when it is attached. The *Init
+structure* card's status line says what an action did — a Load's *Loaded
+water.xyz — 3 atoms.*, an add's *Added water.xyz — 3 atoms.*, each naming
+the frame when the file holds several (*Loaded traj.xyz (frame 3 of 10) — 30
+atoms.*), a structure put back *Restored water — 3 atoms.* (its title, or its formula
+when it has none, as the header names it), retired at the viewer's first
+announced change after it, a *Save state* and a metadata edit among them; an
+empty canvas put back, as a Clear leaves it, is not announced, the line
+staying empty as it starts —
+the three composed once beside the card's pick wording (`structure-card.js`,
+`landedWords`, which the card's own load and restore lines say too, the
+person, 2026-12-23), a failure in its words — and starts empty: it states nothing about the canvas, not even
+its count after an add, because a sentence written once goes on stating it
+after the canvas has changed. **So does every action line on the workbench**
+— the Modify card's op line (`#edit-status`) among them: what the op did,
+*Deleted 1 atom.*, *Added a slab: 36 atoms.*, *Translated by (1, 0, 0) Å.*,
+*Cleared; the timeline starts again at #0.* — the atoms it removed or added,
+never the canvas's count after it, which a later build or load does not
+rewrite *(the person, 2026-12-23: "Say what the op did")*; the canvas's count
+is the viewer's (*N of M selected*).
+
 ### Creating a structure — the in-gate
 
 The "Init structure" bar is how a molecule reaches the canvas. Every source in
@@ -242,16 +269,40 @@ what made it), **under the page's fence** with a Cancel that aborts the
 request ([`ui-contract.md`](?doc=web/ui-contract.md) § 10 — a build is real
 server work, and a tab or folder taken meanwhile would lose or misplace the
 result), and **one answer for every panel**: `{ok: true, n_atoms,
-backend_used}` — the backend that built it when the server names it — the
-answer's notices drawn under the panel's status through the one renderer, all
-of them ([`science/validation.md`](?doc=science/validation.md) § 4.1 R5, R3:
-what the build found — a peptide's aldehyde end, a steric clash, a
-SMILES's or a name's molecules overlapping, a form or terminal the backend does not build — and what the structure check says
-of what was built, a defaulted cell's vacuum), the panel's earlier findings
-cleared at every build —
+backend_used}` — the backend that built it when the server names it — what
+the build found drawn under the panel's status through the one renderer
+([`science/validation.md`](?doc=science/validation.md) § 4.1 R5: a peptide's
+aldehyde end, a steric clash, a SMILES's or a name's molecules overlapping, a
+form or terminal the backend does not build), retired as *Restored …* is —
+they describe the structure as built — and at the next build *(the person,
+2026-12-23)*, the build's findings and *Restored …* retired by one watch of
+the viewer's change, never each its own; what the structure check says of the structure — a
+defaulted cell's vacuum, two atoms too close — is the viewer's, not the
+panel's (below) —
 `{ok: false, cancelled: true}` when the gate declines or the fence's Cancel is
 pressed — nothing was put on the canvas, and no error is said — else `{ok:
 false, error}`.
+
+**An action's line says what the action did; the structure's conditions are
+the viewer's** *(the person, 2026-12-23)*. Every answer that carries a
+structure carries what the structure check says of it — its *conditions*, the
+box's and the geometry's ([`molview.md`](?doc=web/molview.md) § 6.8 defines
+them) — and this tab's viewer, an editable one, draws the conditions of the
+structure it holds where their subject is, for as long as
+[`molview.md`](?doc=web/molview.md) § 6.8's lifetime rule says. So every line on this page that reports an
+action on that structure — the five build panels, the Load's line, the
+Save's (§ 6), and the viewer's own Export → Data line
+([`molview.md`](?doc=web/molview.md) § 6.8) — says what the action itself
+found or did, and none of the conditions: the server marks each one
+(`condition: true`, [`web-api.md`](?doc=web/web-api.md) § 1), and the line
+takes the rest of the answer through one function
+(`validationFindings.withoutConditions`), never by matching words. A condition written into an action's line would go on saying
+itself after the edit that ended it — the build's *No vacuum set …* under the
+SMILES panel once a vacuum is applied — and a structure added to an open one
+answers with its own box's conditions, which are not the canvas's; the
+canvas's come with the add's own answer, to the viewer. The Modify card's box
+check and the Save's reminder are not such lines: they read the viewer's own
+box live (`getUnitCellInfo().outside`) and redraw at every change.
 
 The tabs that show one file at a time — Structure optimization, Spectrum, the
 Results inspector — open a file through `projects.parser.openMolecule`, which
@@ -680,9 +731,13 @@ things and no more: **what** (the viewer's export) and **a suggested stem**.
    records it carries, which of them are marked outdated, and how many
    earlier records its record history holds (`Structure.records_said`, info;
    [`model/structure.md`](?doc=model/structure.md) § 2.2a) *(the user,
-   2026-12-09: "the user should be notified")* — and the panel's line says them after *Saved water.xyz.*, in the
-   tone of the most severe — a warning's amber, a note the outcome's own
-   ([`science/validation.md`](?doc=science/validation.md) R4) — composed by the
+   2026-12-09: "the user should be notified")* — and the panel's line says
+   what the save did after *Saved water.xyz.* — a title folded onto one line,
+   a structure put back in the user order, the records the pair carries —
+   and none of the box's conditions, which the viewer already holds for the
+   structure saved (§ 2, *An action's line says what the action did*), in the
+   tone of the most severe
+   ([`science/validation.md`](?doc=science/validation.md) R4), composed by the
    one composer every save, load and upload line asks
    (`validationFindings.outcome`).
 

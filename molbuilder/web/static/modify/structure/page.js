@@ -48,6 +48,13 @@
  *     from the viewer's model and the page's own note; null before the
  *     page has its viewer.
  *
+ *   retireAtNextChange(retire)
+ *     -> void.  ``retire`` runs once, at the next change the viewer
+ *     announces -- a *Save state* and a metadata edit among them: the one
+ *     watch for a line that describes the structure as an action left it,
+ *     the Init card's *Restored …* and a build panel's findings
+ *     (tabs.md § 2), so no line keeps a watch of its own.
+ *
  * Used by:
  *   - The Sources panels (Load, Generate, ...).
  *   - The Save-to-project handler.
@@ -313,11 +320,31 @@
         return _asText(file && file.structure);
     }
 
+    /* THE LINES THAT DESCRIBE THE STRUCTURE AS AN ACTION LEFT IT -- the Init
+     * card's *Restored …*, a build panel's findings -- go at the next change
+     * the viewer announces (tabs.md § 2), each handed in by its line
+     * (`retireAtNextChange`) and run once, here, the one watch. */
+    var _retiring = [];
+
+    function retireAtNextChange(retire) {
+        if (typeof retire === "function") _retiring.push(retire);
+    }
+
+    function _retireLines() {
+        var due = _retiring;
+        _retiring = [];
+        due.forEach(function (retire) {
+            try { retire(); }
+            catch (_) { /* one bad line cannot keep the rest on screen */ }
+        });
+    }
+
     /* THE PAGE FOLLOWS THE CANVAS for its own note: at every change the viewer
      * announces, what it holds is compared with what was last written or
      * loaded (tabs.md § 6) -- an announcement that changed nothing (a timeline
      * save) is no edit, and a Retract back to the written state reads saved. */
     function _onCanvasChanged() {
+        _retireLines();
         if (!_noteReady) return;
         var now = (_writtenAs === null) || (_heldNow() !== _writtenAs);
         if (now === _edited) return;
@@ -419,6 +446,7 @@
         restorePanelNote:           restorePanelNote,
         onPanelChange:              onPanelChange,
         getCanvasSnapshot:          getCanvasSnapshot,
+        retireAtNextChange:         retireAtNextChange,
     };
 
     if (typeof module !== "undefined" && module.exports) {

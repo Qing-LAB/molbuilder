@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- The app's icon (ui-contract.md § 1): a water molecule on the app's
+       dark ground.  Its colours are written as they are: an image the
+       browser draws apart from the page, where no token reaches (§ 2). -->
+  <rect width="32" height="32" rx="6" fill="#1c2430"/>
+  <g stroke="#8fa3b8" stroke-width="2.5" stroke-linecap="round">
+    <line x1="16" y1="13" x2="8.5" y2="21.5"/>
+    <line x1="16" y1="13" x2="23.5" y2="21.5"/>
+  </g>
+  <circle cx="16" cy="12.5" r="5.5" fill="#e5484d"/>
+  <circle cx="8.5" cy="21.5" r="3.5" fill="#eef1f5"/>
+  <circle cx="23.5" cy="21.5" r="3.5" fill="#eef1f5"/>
+</svg>

@@ -41,7 +41,7 @@
          *  the list.  False when there are findings and nowhere to draw
          *  them: R3, nothing dropped without a word. */
         function draw(rows) {
-            if (deps.panel && deps.findings) {
+            if (deps.panel) {
                 deps.findings.render(rows, { panel: deps.panel });
                 return true;
             }
@@ -55,18 +55,24 @@
          *  is real server work, and a tab switch or a sidebar click while it
          *  runs would abandon or retarget the result; Cancel aborts the
          *  request, and the fence releases on every path.  What the build
-         *  says of what it built -- its notices -- is drawn under the panel
-         *  (its ``<kind>-findings`` list), the panel's earlier findings
-         *  cleared at every build.  Resolves the panel's envelope: ``{ok: true, n_atoms,
-         *  backend_used}``,
+         *  found of what it built is drawn under the panel (its
+         *  ``<kind>-findings`` list) -- its answer's notices but the
+         *  structure's conditions, which the viewer draws
+         *  (`validationFindings.withoutConditions`, `web/tabs.md` § 2) --
+         *  and retired at the next change the viewer announces, through the
+         *  page's one watch (`structurePage.retireAtNextChange`), and at the
+         *  next build: they describe the structure as built.  Resolves the
+         *  panel's envelope: ``{ok: true, n_atoms, backend_used}``,
          *  ``{ok: false, cancelled: true}`` when the gate declines or Cancel
          *  is pressed, ``{ok: false, error}`` otherwise. */
         function generate(request, generator, reason) {
             // THE SLOTS, read at the call: a panel may load before the page
-            // that fills them; one still empty -- the load door, or the
-            // page's one reader -- is said, naming the panel.
+            // that fills them; one still empty -- the load door, the
+            // findings module, or the page's one reader -- is said, naming
+            // the panel.
             resolve();
-            if (!deps.structurePage || !host.molbuilder.server) {
+            if (!deps.structurePage || !deps.findings
+                    || !host.molbuilder.server) {
                 return Promise.resolve({ ok: false, error: generator.kind
                     + ": the Molbuilder page did not load; reload it" });
             }
@@ -94,15 +100,20 @@
                     ).then(function (gate) {
                         // THE GATE'S ANSWER, its envelope this one's.
                         if (!gate.ok) return gate;
-                        // WHAT THE BUILD FOUND, under the panel; ONE ANSWER
-                        // for every panel: the atoms and the backend that
-                        // built them.
-                        if (!draw(Array.isArray(body.notices)
-                                  ? body.notices : [])) {
+                        // WHAT THE BUILD FOUND, under the panel, until the
+                        // canvas changes; ONE ANSWER for every panel: the
+                        // atoms and the backend that built them.
+                        var found = deps.findings.withoutConditions(
+                            body.notices);
+                        if (!draw(found)) {
                             return { ok: false, error: generator.kind
                                 + ": built, but its findings have nowhere "
                                 + "to be drawn -- the panel's findings list "
-                                + "or the renderer is missing" };
+                                + "is missing" };
+                        }
+                        if (found.length) {
+                            deps.structurePage.retireAtNextChange(
+                                function () { draw([]); });
                         }
                         // The count is the canvas's, as the gate counted
                         // what it put there (`model/structure.md` § 0.1).

@@ -203,12 +203,15 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
     lanes on one time axis -- use, memory, seconds per SCF iteration -- the memory
     read against the node's (a run here, whose monitor states no limit),
     under it what each percentage is a fraction of in the monitor's own
-    words, through the page's one chart door, with the chart's own Export,
-    its curves the chart table's `run-load`.
+    words, through the page's one chart door -- each lane's title fitted to
+    its lane (§ 2.5) -- with the chart's own Export, its curves the chart
+    table's `run-load`.
 
     THE SILENT FAILURE (the person, 2026-12-17): when the job started and
     the wall it had, read hard in the detail list; the run's load over its
-    time in no picture, to see whether its parameters were set well."""
+    time in no picture, to see whether its parameters were set well.  And
+    through 2.116.0, the third lane's title, longer than its lane, ran past
+    it."""
     import re
 
     from conftest import point_the_one_door_at
@@ -245,10 +248,13 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
             "() => { const el = document.querySelector('#results-load-panel .rp-load-chart');"
             " const L = el.layout;"
             " return {lanes: Object.keys(L).filter(k => /^yaxis[0-9]*$/.test(k)).sort()"
-            "          .map(k => L[k].title.text),"
+            "          .map(k => L[k].title.text.replace(/<br>/g, ' ')),"
             "         x: el.data[0].x.slice(0, 4),"
             "         tags: [...new Set(el.data.map(t => t.tag))],"
             "         marks: (L.shapes || []).map(s => [s.tag, s.yref])}; }")
+        from support.pages import axis_titles_fitted, titles_out
+        fitted = axis_titles_fitted(page, "#results-load-panel .rp-load-chart",
+                                    lanes=3)
         basis = card.locator(".rp-load-basis").inner_text()
         from support.pages import chart_exported
         saved = chart_exported(page, box, "NetCDF", tmp_path)
@@ -287,7 +293,12 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
         cpu["cpu_percent"]["data"][0],
         [float(c) if c.strip() else float("nan")
          for c in (r[header.index(ML.CSV_CPU)] for r in rows)], equal_nan=True)
+    # Each lane's title in its words, a line break where it is fitted to its
+    # lane read as the space it stands for (`results.md` § 2.5).
     assert drawn["lanes"] == ["use, %", "memory, GB", "seconds per SCF iteration"], drawn
+    assert titles_out(fitted) == [], (
+        f"a lane's title leaves its lane, meets the next or starts left of "
+        f"the chart: {fitted}")
     assert {"load_cpu", "load_memory", "load_scf_iteration"} <= set(drawn["tags"]), drawn
     assert drawn["marks"] == [["load_node_memory", "y2"]], drawn
     # THE CARD'S BAR: the samples the run's file holds.

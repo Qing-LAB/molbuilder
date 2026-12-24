@@ -256,13 +256,16 @@ def ok_structure_response(
     # conditions, what the door found beyond them (``found``), then THE
     # GEOMETRY'S ADVICE, WHILE EDITING (`science/overview.md` § 3; the user,
     # 2026-11-10: "show them while editing") -- atoms closer than they should
-    # be, an unusual hydrogen count -- said beside every structure a person
+    # be, the H/heavy ratio for reference -- said beside every structure a person
     # loads, builds or edits, never blocking (`web/molview.md` § 6.8: the
     # receipts, the box, the seam, the geometry).
+    # The box's and the geometry's rows are the structure's CONDITIONS, so
+    # each is marked one here, where it is known where they came from
+    # (`web/molview.md` § 6.8); the receipts and the seam's verdict are not.
     box, geometry = box_and_geometry(struct)
-    said.extend(notices_for_report(box))
+    said.extend(notices_for_report(box, condition=True))
     said.extend(found)
-    said.extend(notices_for_report(geometry))
+    said.extend(notices_for_report(geometry, condition=True))
     merged = dict(extra or {})
     merged.pop("notices", None)
     return jsonify({"ok": True, **structure_answer(struct), **merged,

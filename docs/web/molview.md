@@ -165,7 +165,8 @@ two editors (§ 9.5). Inside the atom list it would vanish on the Filter page,
 which is where you most want to know how many a rule just picked.
 
 **Measuring.** Turn on `∡` Measure and click up to three atoms — picking does
-not change the selection:
+not change the selection, and while it is on the readout's first line says so
+(§ 11.6):
 
 - each picked atom → its coordinates, `Au #3 — (0.000, 0.000, 0.000) Å`
 - two atoms → also the distance, `|H #5 – O #1| = 0.957 Å`, the signed Δ from
@@ -1063,16 +1064,16 @@ page would go on believing the file it had just discarded is still open.
 ### 6.8 Notices — what the server warns about, and how long it stays true
 
 *([`model/overview.md`](?doc=model/overview.md) § 2.2a: the engine's order is
-**not** a notice. A notice is cleared at every
-change to the structure (`settle`), a label edit and a Results poll among
-them; a viewer holding a remapped structure shows its order from the
+**not** a notice. How long a notice lasts is *The lifetime rule*
+below; a viewer holding a remapped structure shows its order from the
 structure's own `atom_order`, read at every settle, so the mark lasts exactly
 as long as the state — one line above the tabs, `.molviewer-order`, in the
 words the server sends beside the structure (`orderSaid`, § 6.2). The Molbuilder tab's open of a remapped file says once,
 as a notice of that load — `structure.restored`, info, naming the order in its words — that it
 restored it: true of the load, and the editor then holds the user order.)*
 
-Some answers come back with **notices**: `{severity, message, where, stage?, about}`, in plain language,
+Some answers come back with **notices** — the wire row
+[`web-api.md`](?doc=web/web-api.md) § 1 defines — in plain language,
 about the structure the answer describes. They are not errors — an error fails
 the request. A notice is the server saying "this worked, and here is something
 you should know about the result".
@@ -1099,8 +1100,9 @@ drawn one way everywhere — an error never in the tone of a remark.
 > MolView's sheet sets the row's type scale
 > for this panel's density and owns nothing about the severity.
 
-Every one but one is worded by the server — the conditions by `cell.check`, the
-receipts by `periodicity_gate` and the structure module (`Structure.outdated_since`),
+Every one but one is worded by the server — the conditions by the structure
+check (the box's by `cell.check`, the geometry's advice by
+`validate_geometry`), the receipts by `periodicity_gate` and the structure module (`Structure.outdated_since`),
 and what a read says about the file by the load
 door: a lone `.xyz` read as atoms and coordinates, its comment line quoted
 (`structure.lone_file`, `model/structure.md` § 2.3), a receipt of the read — MolView rewords
@@ -1139,9 +1141,14 @@ so it says in the browser that it first outdated the run's record (§ 8.4a).
 | **A condition** | *"Some atoms are outside the box -- … Room to spare at each end, in Å — a negative number means atoms stick out that side: …"* | a fact about the structure **right now**. Stays true until the cell or the atoms change |
 | **A receipt** | *"explicit cell cleared; the box is derived again"* | what the edit just **did**. True about that moment, meaningless afterwards |
 
-The conditions are `cell.check`'s — the full set is
-`model/structure-periodicity.md` § 6.1a, table B — and the receipts are the
-periodicity gate's, one per Cell-page edit plus the regime-change line. That line reads like a condition and is not one: it says
+The conditions are the structure check's — the box's, `cell.check`'s (the full
+set is `model/structure-periodicity.md` § 6.1a, table B), and the geometry's
+advice (`validate_geometry`: two atoms too close, the H/heavy ratio for
+reference) — and
+the server marks each one as it composes the answer, `condition: true`
+([`web-api.md`](?doc=web/web-api.md) § 1): by where the row came from, never by
+its id, since a receipt may carry a `cell.` id too (`cell.edit`). The receipts are the
+periodicity gate's, one per edit on the Modify card's Cell tab plus the regime-change line. That line reads like a condition and is not one: it says
 what the edit did to the box, which is the definition of a receipt. One more
 receipt is the structure module's: the one every edit's exit adds when it
 first outdates a run's record (`Structure.outdated_since`, § 8.4a).
@@ -1156,7 +1163,11 @@ Generate.
 #### The lifetime rule
 
 > **A notice lives until the thing it describes changes.** An answer that carries
-> notices replaces the set. **Any edit to the structure clears it.**
+> notices replaces the set. **Every change that moves the box or the atoms
+> clears it** — an edit, a load, a Retract, a Results poll; a label write
+> replaces the receipts and keeps the conditions (below); an edit to the
+> metadata or to a named value (§ 8.4a), which moves neither, leaves the set
+> as it is.
 
 Receipts clear because the next action makes them stale by definition. Conditions
 clear because MolView **cannot know whether they still hold**: a condition is a
@@ -1165,6 +1176,34 @@ which lives on the server and only there. So MolView never re-derives a
 condition — it drops the old one and shows what the next answer says. Every door
 that can move the box or the atoms now reports, so the next answer always has
 one.
+
+**A label write keeps the conditions** *(the person, 2026-12-23)*. It moves
+neither the box nor the atoms, and neither half of the structure check reads a
+label — so what was true of the structure before it is true after it. It makes
+no request, so no answer could say them again: the label write's settle keeps
+the rows marked `condition: true` and replaces only the rest, with its own
+receipt when it first outdates a run's record (§ 8.4a).
+
+**An action's line leaves the conditions to the viewer** *(the person,
+2026-12-23)*. In an editable viewer — the Molbuilder tab's, one frame, every
+change answered — what this viewer holds are the conditions of the structure
+it holds, kept true by the lifetime rule. So a host's own line about an action
+on that structure — the lines [`tabs.md`](?doc=web/tabs.md) § 2 names — says
+what the action did and leaves the conditions here; drawn a second time, they would outlive the edit that ended
+them. The viewer's own Export → Data line says *saved* and the file's path,
+or *downloaded* and the files' names, then the notices the answer carried —
+in the editable viewer none of the conditions (`withoutConditions`); in a
+read-only viewer — the Results tab's frames, a describe tab's structure card
+— all of them, because nothing in a read-only viewer can end them, and what
+it shows may be another frame than the one checked, or none (a run's poll
+clears the set). Either way the line is composed by the
+findings module's one composer (`outcome`,
+[`science/validation.md`](?doc=science/validation.md) R2a), taken by name
+from the module this viewer already depends on (above), and wears the tone of
+the most severe as `tone <kind>` ([`ui-contract.md`](?doc=web/ui-contract.md)
+§ 5), a failed save or export `tone error`, the class set by the viewer on
+its own line (it takes no global, § 4) and its look `page-shell.css`'s — so
+this viewer's sheet owns nothing about the severity.
 
 Notices are never stored, never saved, and never survive a reload. They describe
 one exchange.
@@ -1314,7 +1353,7 @@ MolView's own.
 **Nothing is stored, so there is no lifetime to get wrong.** A refusal is thrown,
 caught and shown; it is never kept anywhere. That is what keeps it away from the
 notices of § 6.8, which are a different thing — those describe a change that
-*happened*, and are cleared by the next one. A failed change clears nothing:
+*happened*, and last as § 6.8's lifetime rule says. A failed change clears nothing:
 nothing moved, so every condition that held a moment before still holds. Had the
 reason been kept beside them, a refusal would have wiped warnings that were still
 true, on the strength of an edit that never took place.
@@ -1823,8 +1862,8 @@ sets a flag says so** *(the user, 2026-12-09: "the user should be
 notified")*: its answer carries the notice `structure.record_outdated`
 (info), naming the record and its run — the one answer every edit leaves
 through asks the structure the edit made whether it marks a record the
-structure it was given did not (`Structure.outdated_since`; § 6.8: cleared
-at the next change, so it is said once).  A label write, which makes no
+structure it was given did not (`Structure.outdated_since`; § 6.8: it lasts
+as *The lifetime rule* says, so it is said once).  A label write, which makes no
 request, says it in the browser, where `labels_modified` is decided.
 
 **WHO DECIDES IT, IN ONE LANGUAGE** *(2026-09-21)*.  The edit itself
@@ -1875,7 +1914,7 @@ a fact of its own, and none reaches the drawing directly.
 | **the rail** — atom numbers, forces, cell, axes, isolate, **measure**, Reset (§ 1.1) | each switch's lit state **from the store that owns it** — five from `selection`, measure from `measurement` (§ 11.6) | the five switches to `selection`, measure to `measurement`; **Reset** writes nothing — it re-fits the camera through the handle, the one thing on this card that is neither data nor a switch (§ 9.6) |
 | **the View menu** — style, radius, background, projection | `view` | all four to `view` |
 | **the panel** | one snapshot of `selection` (§ 8.4) | the selection, the filter rows and labels; on the Metadata page the `info` store and the named values (§ 8.4a); a row click while measuring goes to `measurement` through `pickAtom` (§ 11.6) |
-| **the measurement readout** | which atoms are picked **and in what order**, from `measurement` (§ 11.6) — **not** from `selection`; their coordinates from the **master copy** at the current frame | the track's **Clear**, to `measurement`, and nothing else |
+| **the measurement readout** | whether the ruler is on — its *Measuring is on* line, shown while it is, picks or none (§ 11.6) — and which atoms are picked **and in what order**, from `measurement` (§ 11.6) — **not** from `selection`; their coordinates from the **master copy** at the current frame | the track's **Clear**, to `measurement`, and nothing else |
 | **the Export menu** | what to export, over which frames, and where it goes (§ 11.4); the frame range's default from the model (§ 6.4) | nothing in the viewer |
 
 > **Speed is the handle's**, in milliseconds per frame; the box sets it and shows
@@ -2099,7 +2138,7 @@ read answers `null`** — "there is nothing here", which is a different answer f
 | `getRegions()` | — | `{label: [atom…]}` |
 | `getLabelsOffered()` | — | the labels the structure arrived with, as the server served them: the kind's, then the held ones marked `held`, `[{name, description, held?}]` (§ 6.6; *The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
 | `getContactDistances()` | — | the measured metal-to-anchor contact distances the structure arrived with, `[{metal, anchor, d}]`, as the server served them (§ 11.6) — `[]` with nothing loaded |
-| `getNotices()` | — | what the server said about the answer now showing — or the label write's own notice (§ 6.8) — `[{severity, message, about}]`, or `null` |
+| `getNotices()` | — | what the server said about the answer now showing — after a label write, the conditions it kept and its own receipt (§ 6.8) — `[{severity, message, about}]`, or `null` |
 | `getFrameAllAtoms(i)` | `i` — frame index, 0-based | every atom of that frame, original order |
 | `getUnitCellInfo()` | — | the cell **as it will be used** — `{cell, box_corner, axis_kind, vacuum, outside}`, each `null` where there is nothing; `box_corner` is the server's, where the box is drawn (`structure-periodicity.md` § 6.0), never worked out here; `outside`, the box's own findings that atoms lie outside the cell or past a face, `[]` when every atom is inside — the server's, for this structure as it stands (`web-api.md` § 1). **Never `null` itself** |
 | `getUnitCell()` · `getUnitCellOrigin()` · `getAxisKind()` · `getVacuum()` | — | what the structure itself states, `null` where it states nothing — `getUnitCellOrigin()` is the STATED origin — the person's, or an engine's — `null` for *Automatic* |
@@ -2538,7 +2577,7 @@ order** or a **count limit** is a different kind of thing and belongs to the pic
 track (§ 11.6), which has both by construction.
 
 **The selection carries no click order beside it.** An order is the pick
-track's (§ 11.6): the angle vertex is a *measurement*, and the Cell page's axis
+track's (§ 11.6): the angle vertex is a *measurement*, and the Modify card's Cell tab's axis
 gesture, which needs `second − first`, reads the pick track. A click-order
 shadow kept in lock-step on a set could never be shown correct either: `toggle`
 appends without sorting, so a click-built `selection` is *already* in click
@@ -4300,18 +4339,31 @@ that instead. Measuring has no such circularity — the picks change nothing —
 § 6.5's `measured` list is already exempted from isolate on the way *out*, so
 this makes the two directions agree.
 
-**The Cell page turns it on, and says so** *(user, 2026-08-31)*. Reaching for
-the axis gesture **locks the ruler on** with a message naming why — the gesture
-needs ordered picks and this is where they come from — rather than failing
-quietly against a ruler the person left off. The lock is released when the
-gesture is done, and toggling the ruler off again is theirs to do. A mode that
-turns itself on without saying so is the thing § 11.2b's lane exists to prevent;
-saying it is what makes the same act support rather than surprise.
+**The Modify card's Cell tab turns it on, and the viewer says so** *(user,
+2026-08-31; the person, 2026-12-23)*. Opening that tab turns the ruler on
+(`measurement.setActive(true)`) — the axis gesture needs ordered picks and
+this is where they come from — rather than failing quietly against a ruler the
+person left off; turning it off again is theirs to do. A mode that turns
+itself on without saying so is the thing § 11.2b's lane exists to prevent, and
+**saying so is the viewer's, read off the ruler's own state**: while the ruler
+is on, the measurement readout (§ 8.5) — a corner is for state that persists
+(§ 6.8) — heads its lines with *Measuring is on: clicks pick atoms for the
+ruler, not the selection. ∡ turns it off.*, shown before any atom is picked,
+on every page and in every tab that shows this viewer, and gone when the ruler
+is off. The ruler's state outlives the tab that turned it on — it is kept with
+the viewer, across a tab change and a reload — so a sentence a page posted
+once would be gone while the ruler stays on, and a click on an atom row would
+pick for it with nothing saying why the box did not tick. The line breaks at
+its spaces within the readout, each measurement line below it stays one line,
+and while the *Unsaved changes* badge shows, the readout stands above the
+badge's row rather than beside it, so neither covers the other at any width;
+the readout's Clear shows only while there are picks to clear. No page posts a
+sentence of its own about it.
 
 **It is the ordered-pick track, and the ruler is its first reader — not its
 owner** *(user, 2026-08-31: "this feels cleaner")*. Order and a small count limit
-are what it promises; measuring is one use of that promise. The **Cell page's
-axis gesture is the second**: two picks are a row of the cell matrix, one is the
+are what it promises; measuring is one use of that promise. The **Modify card's
+Cell tab's axis gesture is the second**: two picks are a row of the cell matrix, one is the
 origin (§ 4 of `archive/2026-09-01-modify-redesign-plan.md`), and both need exactly what this
 store has and `selection` refuses to give — a first and a second.
 
@@ -4338,12 +4390,11 @@ the ruler on there would take Delete's clicks away to serve an op that had no
 order problem. Unifying it would have cost a working gesture and bought
 nothing.
 
-The Transform tab turns the ruler on when reached and says so, exactly as the
-Cell page does — the same act, through the one door MolView offers for it
-(`measurement.requestPicking()`, which decides whether the ruler needed turning
-on), each page then saying so in the app's notice (`modify/viewer.js`,
-`modify/periodicity.js`), because two panels doing one thing from two copies
-is how they come to say different things about one mode.
+The Transform tab turns the ruler on when reached, exactly as the Modify
+card's Cell tab does — the same act, through the one door MolView offers for it
+(`measurement.setActive(true)`), and the viewer's readout says so for both,
+because two panels doing one thing from two copies is how they come to say
+different things about one mode.
 
 The fit is closer than borrowing. At two atoms this track **already shows the
 signed `Δ = (Δx, Δy, Δz)`, second minus first** — which *is* the axis vector, so
@@ -4353,7 +4404,7 @@ gesture's own rule for free: an axis takes two atoms and an origin one, and a
 fourth pick meaning *now measure from here* is the same thing an axis wants.
 
 **Reading it is still looking, not changing** (§ 11.2b). The picks stage a value;
-the commit is a separate, deliberate press on the Cell page, landing on the one
+the commit is a separate, deliberate press on the Modify card's Cell tab, landing on the one
 cell door, `commitPeriodicityOp` (§ 9.3). Nothing about turning the ruler on edits anything, which is the
 property that let this track be shared at all.
 
@@ -4468,17 +4519,16 @@ onto the wrong one would quote a bond length for atoms nobody picked.
 **What a consumer may reach, and what it may not** *(user, 2026-08-31: "the
 internal selection states should not be accessible from outside the module …
 this is the only way to guarantee that you're not misusing any of those
-states")*. The model hands out a **surface**, not the store. It carries six
+states")*. The model hands out a **surface**, not the store. It carries five
 things:
 
 | door | why it is open |
 |---|---|
 | `getState()` | the settled snapshot — the picks and whether the ruler is on, handed over whole (§ 8.4) |
 | `subscribe(fn)` | a reader repaints when the track changes |
-| `setActive(on)` | turning measuring on or off is a thing a **person** does |
+| `setActive(on)` | turning measuring on or off is a thing a **person** does — and a tab whose gesture needs ordered picks does it for them, `setActive(true)`, which the readout then says (§ 11.6) |
 | `clear()` | so is emptying it — that is the chip's Clear |
-| `positions()` | where the picked atoms are at the displayed frame, in pick order, `null` if any pick names no atom — the Cell page reads it |
-| `requestPicking()` | a gesture that needs ordered picks turns the ruler on, and is told whether it had to |
+| `positions()` | where the picked atoms are at the displayed frame, in pick order, `null` if any pick names no atom — the Modify card's Cell tab reads it |
 
 **`toggle` is not on it.** Writing a pick goes through `pickAtom` and nowhere
 else, because that is the one place that decides whether a click means
@@ -4524,7 +4574,7 @@ the session, so leaving it ends the session — and so does the chip's **Clear**
 which empties the track *without* leaving the mode.
 
 **Off means nothing is being measured — one state, not two.** With picks kept
-under Off, the Cell page's pick buttons, which read the COUNT, would stay
+under Off, the Modify card's Cell tab's pick buttons, which read the COUNT, would stay
 enabled and stage a cell row from picks nothing on screen shows.
 
 **WHAT DOES NOT CLEAR THEM, each for its own reason:**
@@ -4876,7 +4926,10 @@ This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 | § 6.6 — a reserved label is stored, filtered and drawn like any other | it arrives in the same list, groups through the same walk, filters through the same rule and leaves in the same field; no atom carries the fact twice, and no boundary renames or moves it |
 | § 6.8 — a notice reaches the user | a load, a cell edit, or any of the seven modify ops that answers with notices shows them: a cell notice under the Cell-page row it is about, everything else at the top of the panel |
 | § 6.8 — every op is checked | each `/api/modify/*` route validates the structure it returns, because the check is in the shared return path; the op list is read from the app's route table so a new op is covered on arrival |
-| § 6.8 — a notice lives until what it describes changes | an edit to the structure clears the set, and an answer carrying notices replaces it; nothing is stored, saved, or survives a reload |
+| § 6.8 — a notice lives until what it describes changes | an edit that moves the box or the atoms clears the set, and an answer carrying notices replaces it; nothing is stored, saved, or survives a reload |
+| § 6.8 — a label write keeps the conditions | a water pair that states no cell, as a PySCF result does, loaded, a label written onto one atom: the viewer's notices are still the ones the load gave — *No vacuum set …* and the H/heavy ratio |
+| § 6.8 — an action's line leaves the conditions to the viewer | on the Molbuilder tab, a SMILES build of two benzenes: the build panel draws only the overlap the build found, never *No vacuum set …*; a vacuum applied, the panel draws nothing. A Load's and an add's line say only what was loaded or added; a Save's line holds none of the conditions |
+| § 11.6 — the viewer says the ruler is on | the Modify card's Cell tab reached by key, then another tab opened: the readout says *Measuring is on …* with no atom picked and no Clear, and a click on an atom row picks for the ruler, not the selection; ∡ off, the line is gone |
 | § 6.9 — a refused change throws, carrying the server's own sentence | the caller of a door the server refused receives the *text the server sent*, not a status code and not `null`; asserting it means asserting that text |
 | § 6.9 — `null` and a refusal are different answers | the cell door with nothing loaded, a read-only viewer and a wrongly-sized selection all answer `null` and say nothing; only a refusal throws — so a caller cannot mistake one for the other |
 | § 6.9 — a failed change leaves the notices alone | after a refused edit every condition that held before it still stands, because nothing is stored and nothing was cleared |

@@ -457,19 +457,3 @@ def test_the_router_is_what_a_pick_goes_through(app_at, pairs):
     assert out["selection"] == [3], "...it selects instead"
 
 
-def test_asking_for_the_ruler_is_the_modules_decision_not_the_pages(app_at, pairs):
-    """`requestPicking` answers whether it turned the ruler ON, so a caller
-    never has to read `active` and set it itself."""
-    out = _model(app_at, pairs, """
-        const m = await loaded("peptide");
-        const first  = m.requestPicking();   // was off -> turns on
-        const second = m.requestPicking();   // already on
-        const active = m.measurement.getState().active;
-        console.log(JSON.stringify({ first, second, active }));
-    """)
-    assert out["first"] is True, "asking with the ruler off turns it on and says so"
-    assert out["second"] is False, (
-        "already on is not an event — announcing it would greet every tab "
-        "opening with a notice about a mode nobody touched"
-    )
-    assert out["active"] is True

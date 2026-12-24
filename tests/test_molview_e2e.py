@@ -342,6 +342,9 @@ def test_measuring_reads_one_two_and_three_atoms(demo):
     """
     rows = demo.locator(".molviewer-atoms-table tr")
     readout = demo.locator(".molviewer-overlay--measure")
+    # The readout's lines of what is measured, below the line saying the
+    # ruler is on (§ 11.6).
+    measured = demo.locator(".molviewer-measure-line")
     result = demo.locator(".molviewer-measure-result")
     count = demo.locator(".molviewer-selection-count")
 
@@ -362,7 +365,7 @@ def test_measuring_reads_one_two_and_three_atoms(demo):
     rows.nth(0).click()
     _settle(demo)
     assert readout.is_visible()
-    text = readout.inner_text()
+    text = measured.first.inner_text()
     assert text.startswith("C #1 — ("), text          # the atom, then its place
     assert result.count() == 0, "one atom has a position, not a result"
 
@@ -402,10 +405,12 @@ def test_measuring_reads_one_two_and_three_atoms(demo):
     assert count.inner_text().startswith("1 of "), (
         f"measuring changed the selection: {count.inner_text()}")
 
-    # Clear is on the chip, and it clears the ruler alone.
+    # Clear is on the chip, and it clears the ruler's picks alone: the
+    # ruler still on, the readout says so and nothing more (§ 11.6).
     demo.locator(".molviewer-measure-clear").click()
     _settle(demo)
-    assert not readout.is_visible()
+    assert measured.count() == 0 and readout.is_visible()
+    assert not demo.locator(".molviewer-measure-clear").is_visible()
     assert count.inner_text().startswith("1 of "), (
         f"the chip's Clear emptied the selection: {count.inner_text()}")
 

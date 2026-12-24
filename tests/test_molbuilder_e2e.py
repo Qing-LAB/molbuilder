@@ -14,16 +14,18 @@ the seal.  The walk is the tab's own: a file loads, and a second one is added
 surfaces and changes through its one door (molview § 9.3;
 `model/structure-periodicity.md` § 7); an edit lays down its own point and
 Retract steps back (molview § 1.1, § 11.2, § 11.2a); the structure is saved
-to the project (`tabs.md` § 6).
+to the project (`tabs.md` § 6); the header names what the canvas holds, and
+a build's findings go at the first change to it (`tabs.md` § 2).
 
 WHAT IS DELIBERATELY NOT HERE
 -----------------------------
 Coverage NOT reproduced here, recorded so its
 absence is a known hole rather than a silent one: the transform sub-tab's
 translate and centre, the by-residue and by-label filters' selections,
-the measurement readout, the DNA/RNA/peptide generators and the findings their
-panels draw (`science/validation.md` § 4.1 R5), and the narrow-viewport
-layout.  Each needs writing from the contract the same way.
+the readout's measuring lines (`test_molview_mount.py`'s), the
+DNA/RNA/peptide generators and the findings those panels draw
+(`science/validation.md` § 4.1 R5), and the narrow-viewport layout.  Each
+needs writing from the contract the same way.
 """
 from __future__ import annotations
 
@@ -245,11 +247,13 @@ def test_the_status_line_says_a_load_was_added(
     water, pair = two_files
     _open(page, app_at)
     _load(page, water)
-    assert "Loaded" in page.locator("#status").inner_text()
+    assert page.locator("#status").inner_text() == "Loaded water.xyz — 3 atoms."
 
+    # WHAT THE ADD DID: the atoms it put there, never the canvas's count after
+    # it, nor the added piece's own box -- the canvas's is the viewer's
+    # (tabs.md § 2).
     _load(page, pair, answer="add")
-    status = page.locator("#status").inner_text()
-    assert "Added" in status and "— 2 atoms, 5 in total" in status, status
+    assert page.locator("#status").inner_text() == "Added pair.xyz — 2 atoms."
 
 
 def test_a_file_loaded_is_the_saves_target(page, app_at, two_files):
@@ -467,16 +471,80 @@ def test_loading_a_project_file_shows_its_atoms_and_its_labels(
     assert _offered(page, by_label) == want, _offered(page, by_label)
 
 
-def test_the_status_line_says_what_landed(page, app_at, labelled_xyz):
-    """After a load the page says which file, and how many atoms.
+def _build_smiles(page, smiles: str) -> dict:
+    """Build ``smiles`` from the SMILES panel, as a person does, and answer
+    the build's answer as the page received it."""
+    page.locator(".modify-init-tab", has_text=re.compile("SMILES", re.I)
+                 ).click()
+    page.fill("#smiles-input", smiles)
+    with page.expect_response("**/api/build/molecule") as built:
+        page.locator("#smiles-generate-btn").click()
+    return built.value.json()
 
-    It used to speak only on FAILURE, so a successful load left the template's
-    opening words — "No structure loaded." — sitting beside a drawn molecule.
-    """
+
+def test_the_header_names_what_the_canvas_holds_and_the_init_line_starts_empty(
+        page, app_at):
+    """After a SMILES build the Init card still said *No structure loaded.*
+    beside the molecule on the canvas (`tabs.md` § 2, *Two lines head the
+    workbench*): the header names what the canvas holds -- *no structure
+    loaded* while it holds no atoms -- and the Init card's line says only what
+    an action of its own did, a build reporting on its panel's line."""
     _open(page, app_at)
-    _load(page, labelled_xyz)
-    status = page.locator("#status").inner_text()
-    assert "water.xyz" in status and "3" in status, status
+    header = page.locator("#title-readout")
+    assert header.inner_text() == "no structure loaded", (
+        "the header does not say the canvas holds nothing before anything "
+        f"landed: {header.inner_text()!r}")
+    _build_smiles(page, "O")
+    page.wait_for_function(
+        "() => /of 3 selected/.test(document.querySelector("
+        "  '.molviewer-selection-count')?.textContent || '')",
+        timeout=WAIT_MS)
+    page.wait_for_function(
+        "() => /H2O/.test(document.getElementById('title-readout').textContent)",
+        timeout=WAIT_MS)
+    assert "no structure loaded" not in header.inner_text(), header.inner_text()
+    assert page.locator("#status").inner_text() == "", (
+        "the Init card's line says something about the canvas after a build: "
+        f"{page.locator('#status').inner_text()!r}")
+
+
+def test_a_builds_findings_go_at_the_first_change_to_the_canvas(page, app_at):
+    """A build's findings stayed under its panel after the structure changed
+    -- the overlap and *No vacuum set …* still said once a vacuum was applied
+    (`tabs.md` § 2, the build panel's answer).  The panel draws what the build
+    found -- its answer's notices but the structure's conditions, which the
+    viewer draws -- and they stay while the person only looks (another tab
+    opened) and go at the next change to the canvas.  Two benzenes from one
+    SMILES overlap where the embedding put them; the build's own finding is
+    the overlap (`build.molecules_overlap`), the rest of its answer the
+    structure's conditions."""
+    from support.findings import assert_every_finding_drawn
+    _open(page, app_at)
+    body = _build_smiles(page, "c1ccccc1.c1ccccc1")
+    page.wait_for_function(
+        "() => /of 24 selected/.test(document.querySelector("
+        "  '.molviewer-selection-count')?.textContent || '')",
+        timeout=WAIT_MS)
+    found = [n for n in body.get("notices") or []
+             if n["where"] == "build.molecules_overlap"]
+    assert len(found) == 1, (
+        f"the two benzenes' build did not find them overlapping: {body}")
+    # The panel draws the build's own finding and nothing of the structure's.
+    assert_every_finding_drawn(page, ["#smiles-findings"], found)
+
+    page.locator("#optab-btn-cell").click()
+    page.wait_for_selector("#pv-vac-a", state="visible", timeout=WAIT_MS)
+    # Opening a tab changes nothing on the canvas: the finding stays.
+    assert_every_finding_drawn(page, ["#smiles-findings"], found)
+    before = page.locator(f"{_CARD} .molviewer-cell-readout").inner_text()
+    for box in ("#pv-vac-a", "#pv-vac-b", "#pv-vac-c"):
+        page.fill(box, "5")
+    page.locator("#pv-apply").click()
+    page.wait_for_function(
+        "(prev) => (document.querySelector("
+        "  '.molviewer-cell-readout')?.innerText || '') !== prev",
+        arg=before, timeout=WAIT_MS)
+    assert_every_finding_drawn(page, ["#smiles-findings"], [])
 
 
 def test_the_loader_readout_tells_picked_from_loaded(
@@ -691,6 +759,54 @@ def test_the_click_order_is_the_axis_direction(page, app_at, labelled_xyz):
     assert all(abs(f + b) < 1e-6 for f, b in zip(forward, back)), (
         f"picking the pair the other way round did not negate the axis: "
         f"{forward} vs {back}")
+
+
+def test_the_cell_tab_reached_by_key_turns_the_ruler_on_and_the_viewer_says_so(
+        page, app_at, labelled_xyz):
+    """`molview.md` § 11.6 and its § 13.3 row: the Modify card's Cell tab
+    turns the ruler on when reached -- by key as by click (`ui-contract.md`
+    § 4.1), the same act as the Transform tab's -- and the viewer's readout
+    says so, *Measuring is on …* with no atom picked and no Clear, for as long
+    as the ruler stays on: another tab opened, the line stays, and a click on
+    an atom row picks for the ruler, not the selection; ∡ off, the line is
+    gone.  THE SILENT FAILURES: the walk's (2026-12-23) -- the Cell tab left,
+    the ruler still on and nothing saying so, an atom row's click going to
+    the ruler unseen; and the Cell tab reached by key leaving the ruler off."""
+    from playwright.sync_api import expect
+    _open(page, app_at)
+    _load(page, labelled_xyz)
+    readout = page.locator(f"{_CARD} .molviewer-overlay--measure")
+    said = page.locator(f"{_CARD} .molviewer-measure-on")
+    picks = page.locator(f"{_CARD} .molviewer-measure-line")
+    clear = page.locator(f"{_CARD} .molviewer-measure-clear")
+    assert not readout.is_visible(), "the ruler was on before the Cell tab"
+
+    # A tab of the strip focused; End opens the Cell tab, the strip's last
+    # -- by key alone, the Transform tab never opened.
+    page.locator("#optab-btn-atom").focus()
+    page.keyboard.press("End")
+    expect(page.locator("#optab-btn-cell")).to_have_attribute(
+        "aria-selected", "true")
+    expect(said, "the Cell tab reached by key: the viewer does not say the "
+           "ruler is on").to_be_visible(timeout=WAIT_MS)
+    expect(said).to_contain_text("Measuring is on")
+    assert picks.count() == 0 and not clear.is_visible()
+
+    page.locator("#optab-btn-atom").click()
+    expect(said, "another tab opened: the viewer no longer says the ruler is "
+           "on").to_be_visible()
+    assert picks.count() == 0 and not clear.is_visible(), (
+        "another tab opened, no atom picked: a pick line or Clear is shown")
+    selected = page.locator(_COUNT).inner_text()
+    _pick_atom(page, 1)
+    expect(picks).to_have_count(1, timeout=WAIT_MS)
+    expect(said).to_be_visible()
+    expect(clear).to_be_visible()
+    assert page.locator(_COUNT).inner_text() == selected, (
+        "an atom row's click selected, with the ruler on")
+
+    page.locator(f"{_CARD} button[aria-label='Measure']").click()
+    expect(readout).to_be_hidden(timeout=WAIT_MS)
 
 
 @pytest.fixture
@@ -1013,6 +1129,7 @@ def test_the_edit_survives_a_page_reload(
     the sequence, which a fresh viewer starting at 0 cannot work out.  (The
     delete laid its own point, § 1.1, so on this walk no work sits above #1:
     the draft and point #1 hold the same atoms, and the unsaved flag is down.)
+    The Init line says what came back, *Restored …*, until the next change.
     """
     _open(page, app_at)
     _load(page, labelled_xyz)
@@ -1050,6 +1167,83 @@ def test_the_edit_survives_a_page_reload(
         "the reopened page does not know where on the sequence it is: the "
         "position is one of the three fields that must travel WITH the draft, "
         "because a fresh viewer starts at 0 and cannot work it out")
+    # WHAT CAME BACK, SAID ON THE INIT LINE (tabs.md § 2): *Restored …* in
+    # the one wording of a structure that landed, named by its title -- the
+    # pair's, as the codec reads it -- until the next change the viewer
+    # announces, a Save state among them.
+    from playwright.sync_api import expect
+    from molbuilder.workingcopy_structure import StructureCodec
+    name = StructureCodec().load(labelled_xyz).title
+    assert name, "the pair states no title: the line would name its formula"
+    expect(page.locator("#status")).to_have_text(
+        f"Restored {name} — {before - 1} atoms.", timeout=WAIT_MS)
+    page.locator("#save-state").click()
+    expect(page.locator("#status")).to_have_text("", timeout=WAIT_MS)
+
+
+def test_an_empty_canvas_put_back_says_nothing(page, app_at):
+    """`tabs.md` § 2: the Init line says only what an action did, and an
+    empty canvas put back -- a Clear's, the page reloaded -- is not
+    announced: the line stays empty, as it starts, and the header says *no
+    structure loaded*.  A molecule built from SMILES, so no file is picked
+    in the sidebar to be loaded onto the empty canvas instead.
+
+    THE SILENT FAILURE: 2.116.0 announced the empty canvas it put back as a
+    structure that landed, *Restored 0-atom structure (unnamed).*"""
+    _open(page, app_at)
+    _build_smiles(page, "O")
+    page.wait_for_function(
+        "() => /of 3 selected/.test(document.querySelector("
+        "  '.molviewer-selection-count')?.textContent || '')",
+        timeout=WAIT_MS)
+    page.locator("#clear-apply").click()
+    page.locator("button:has-text('Clear structure')").last.click()
+    page.wait_for_function(
+        "() => (document.getElementById('edit-status')?.textContent || '')"
+        ".includes('Cleared')", timeout=WAIT_MS)
+
+    page.reload()
+    page.wait_for_selector(f"{_CARD} canvas", timeout=WAIT_MS)
+    # The restore reads the tab's stored state from the server: it has
+    # landed once the page's requests are done.
+    page.wait_for_load_state("networkidle")
+    assert page.locator("#status").inner_text() == "", (
+        "the Init line announces the empty canvas the reload put back: "
+        f"{page.locator('#status').inner_text()!r}")
+    assert page.locator("#title-readout").inner_text() == "no structure loaded", (
+        "the header does not say the canvas put back holds nothing: "
+        f"{page.locator('#title-readout').inner_text()!r}")
+
+
+def test_the_export_line_leaves_the_conditions_to_the_viewer(
+        page, app_at, labelled_xyz, isolated_projects_root):
+    """`molview.md` § 6.8, *An action's line leaves the conditions to the
+    viewer*: in the Molbuilder tab's editable viewer, Export → Data → Save
+    to project says *saved* and the file's path, and none of the box's
+    conditions, which the viewer draws -- the water states no box, so the
+    save's answer carries one (`cell.*`).
+
+    THE SILENT FAILURE: 2.116.0's line repeating the box's conditions after
+    the path -- a line that went on saying them after the edit that ended
+    them."""
+    from molbuilder.projects import populate_project_skeleton
+    from support.results_export import save_to_project
+    populate_project_skeleton(isolated_projects_root / "P", project_name="P")
+    _open(page, app_at)
+    _load(page, labelled_xyz)
+    with page.expect_response("**/api/structure/save") as answered:
+        save_to_project(page, "water-export", frames=1,
+                        tree=isolated_projects_root, folder="P/user")
+    answer = answered.value.json()
+    assert [n for n in answer.get("notices") or []
+            if n["where"].startswith("cell.")], (
+        f"the save's answer carried none of the box's conditions: {answer}")
+    # Its text, as `save_to_project` waits for it: the line sits in the
+    # Export menu, which may close before it is read.
+    said = page.locator(f"{_CARD} .molviewer-export-status").text_content()
+    saved = isolated_projects_root / "P" / "user" / "water-export.xyz"
+    assert said == f"saved {saved}.", (
+        f"the Export line says more than what the save did: {said!r}")
 
 
 def test_an_edit_changes_the_structure_and_records_itself(
@@ -1086,12 +1280,13 @@ def test_an_edit_changes_the_structure_and_records_itself(
         "() => /saved #1/.test("
         "  document.getElementById('timeline-status').textContent)",
         timeout=WAIT_MS)
-    # THE OP LINE SAYS WHAT IS LEFT, off the structure the door handed back:
-    # the measured defect U1-4 (closed 2.67.1,
-    # `docs/archive/2026-10-31-finish-line-review.md`) -- one atom deleted,
-    # and the line said "Deleted: 18 atoms.", the count it held after.
-    assert ": 2 left." in page.locator("#edit-status").inner_text(), \
-        "the op line reports the count off the structure the door handed back"
+    # THE OP LINE SAYS WHAT THE OP DID (tabs.md § 2): the atoms it removed,
+    # from the structure the door handed back against what it held -- the
+    # measured defect U1-4 (closed 2.67.1,
+    # `docs/archive/2026-10-31-finish-line-review.md`) was one atom deleted
+    # and the line saying "Deleted: 18 atoms.", the count it held after.
+    assert page.locator("#edit-status").inner_text() == "Deleted 1 atom.", \
+        page.locator("#edit-status").inner_text()
 
 
 # --------------------------------------------------------------------- #
@@ -1167,7 +1362,7 @@ def test_add_atom_lands_where_its_sliders_say_from_the_picked_atom(
     made = _applied(page, "add_atom", "add-apply")
     assert made["elements"] == ["O", "H", "H", "F"]
     assert made["positions"][3] == pytest.approx([1.457, 0.0, 1.5], abs=1e-3)
-    _said(page, "4 now")
+    _said(page, "Added F: 1 atom.")
     assert _atom_count(page) == 4
 
 
