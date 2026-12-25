@@ -178,7 +178,7 @@ The split is `projects.md`'s, not this document's invention:
 
 | | who | why |
 |---|---|---|
-| the structure's pair, the template, the hand-over | **the server**, the hand-over door, every file or none (`describe.publish`) — the pair through the codec; a transport calculation's template is its describe door's, with its `task.json` (row 3) | a structure file reaches disk only through the codec (`model/structure.md` § 2.4), and the three are one act. |
+| the structure's pair, the template, the hand-over | **the server**, the hand-over door, every file or none (`describe.publish`) — the pair through the codec; a transport calculation's template is its describe door's, with its `task.json` (row 3) | molbuilder writes a structure file only through the codec (`model/structure.md` § 2.4), and the three are one act. |
 | removing the hand-over | **the browser**, via `deleteEntry` | raw bytes, the content-blind layer — and **only after** the save succeeded: the reverse order loses the parameters if the save fails |
 | `task.json` and `job-request.json` | **the server**, via `/api/task-setup/save` (`task.from_text`, `job_request.from_text`) — or, for a transport calculation, `/api/transport/describe`, which writes the whole description and its job request in one act (§ 6) | a **content-aware door**, for the reason § 3 of `projects.md` gives about the sidecar: *"a browser-written sidecar had no schema stamp, so the load door rejected it — a save-then-reload trap"*. A description is validated through `task.from_text`, the same door `prep` uses, so the browser cannot become a second drifting writer |
 

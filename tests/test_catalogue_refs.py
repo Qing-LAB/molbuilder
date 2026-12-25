@@ -36,6 +36,40 @@ def test_a_resolved_citation_carries_what_a_person_needs():
     assert c and c["title"] and c["doi"], c
 
 
+#: THE RULE'S OWN MARKS, each on a real entry that carries it, and what a
+#: person reads in its place (`engines/template.md` § 5, `refs`): an accent
+#: on its letter, `--` and `---` as dashes, a TeX quote as one, a math
+#: subscript as one.
+_TYPESET = [
+    ("Forst2011", "text", "startswith", "Först, M."),
+    ("Bacskay1981", "title", "in", "Hartree–Fock"),
+    ("ASE2017", "title", "in", "environment — a Python library"),
+    ("Saunders1973", "title", "in", "“Level-Shifting”"),
+    ("Aikens2006", "title", "endswith", "Au₂₀"),
+]
+
+
+def test_every_citation_reads_as_typeset_text():
+    """Every entry of the bibliography reads as typeset text in a setting's
+    help and the References index -- no TeX mark left, and each mark the
+    rule names shown as what it stands for (`engines/template.md` § 5,
+    `refs`; the person, 2026-12-24).  THE SILENT FAILURE: a help reference
+    reading ``Canc{\\`e}s`` or ``{Au}$_{20}$`` -- 18 of 110 entries."""
+    marks = re.compile(r"[\\{}$]|--|``|''")
+    left = {}
+    for key in sorted(known_keys()):
+        c = citation_for(key)
+        for field in ("title", "text"):
+            if marks.search(c[field]):
+                left[f"{key}.{field}"] = c[field]
+    assert not left, left
+    holds = {"in": lambda value, shown: shown in value,
+             "startswith": str.startswith, "endswith": str.endswith}
+    for key, field, how, shown in _TYPESET:
+        value = citation_for(key)[field]
+        assert holds[how](value, shown), (key, field, value)
+
+
 def test_a_web_page_source_carries_its_address():
     """`engines/template.md`'s `refs` row: each citation is resolved with
     a link to follow -- its DOI, or, for a web page, its address.  THE

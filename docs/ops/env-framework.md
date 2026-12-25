@@ -591,7 +591,9 @@ those steps run as `install` runs them, and, where every step went
 through, it is checked again. A step
 that fails is said as its own, its reason with it, and the others still run
 (the WebPDF page needs no network when Chromium's download fails). An env not
-done — a step failed, or its check still failing — is named with
+done — a step failed, or its check still failing, what the machine has to
+provide said once, in the closing `doctor` report (§ 6) *(the person,
+2026-12-24)* — is named with
 `install <env> --yes` first, as `doctor` names it: it runs the steps again,
 resumes a source build and removes nothing; then its rebuild line. A healthy
 env is still untouched: the check reads, it installs nothing. The host env's one
@@ -835,6 +837,16 @@ installer does — built by `verify_step_for`, dispatched by `run_step`, judged 
 just said. It trims its excerpt tighter (2 KB against the installer's 4) because
 it prints one block per env, six at most; that is a display choice,
 not a second rule.
+
+**Where the check fails, what the machine has to provide is said with it**
+*(the person, 2026-12-24)*. A check can fail for something no package
+delivers — the notebook env's Chromium without the system libraries it
+loads. So under a failed check's lines `doctor` prints the recipe's *This
+machine has to provide* (`Recipe.system_preconditions`) above its `next:`
+line — the block a source build's `install --dry-run` prints, by the one
+function both ask (`envs._cli._machine_has_to_provide`). `bootstrap` says it
+in its closing `doctor` report (§ 4.4). A recipe that names nothing prints
+nothing.
 
 ### 6.1 What each env was built with *(the user, 2026-12-10)*
 

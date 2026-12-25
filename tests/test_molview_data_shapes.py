@@ -4,7 +4,6 @@
 The rows of ``docs/web/molview.md`` § 13.3 guarded here:
 
     § 11.5 one translation, one place
-    § 9.5  by atom number crosses the numbering boundary once
     § 10.3 the two steps, in that order
     § 10.3 a label carries the original number
     § 10.3 frame f's arrows come from frame f
@@ -112,32 +111,6 @@ def test_the_first_atom_reads_as_one_and_the_translation_round_trips():
     assert out["typed"] == 0, "a user typing 1 means the atom the code calls 0"
     assert out["fortySeventh"] == 47
     assert out["roundTrip"] is True
-
-
-def test_a_typed_range_shifts_once_at_any_size():
-    """§ 9.5: "a typed range like 1-4, 6 selects the atoms a user would count off
-    on screen, at any structure size, without drifting by one — and the shift
-    happens at one point, not at each row."
-    """
-    out = _run(
-        """
-        console.log(JSON.stringify({
-            example:  ATOM.shiftExpression("1-4, 6, 10-11", -1),
-            spacey:   ATOM.shiftExpression("  1 - 4 ,6", -1),
-            big:      ATOM.shiftExpression("2000-4000", -1),
-            back:     ATOM.shiftExpression(ATOM.shiftExpression("1-4, 6", -1), +1),
-            unknown:  ATOM.shiftExpression("1-4, all", -1),
-        }));
-        """
-    )
-    assert out["example"] == "0-3, 5, 9-10"
-    assert out["spacey"] == "0-3, 5", "whitespace must not change what is matched"
-    assert out["big"] == "1999-3999", "the shift must not drift at any size"
-    assert out["back"] == "1-4, 6", "the translation must be reversible"
-    assert out["unknown"] == "0-3, all", (
-        "a token this does not recognise passes through — the server validates "
-        "the rule, and dropping it silently would hide a typo"
-    )
 
 
 # ---------------------------------------------------------------------------

@@ -62,6 +62,19 @@ import numpy as np
 # --------------------------------------------------------------------- #
 
 
+def xyz_document(text: str) -> str:
+    """An XYZ text from its first line that is not blank -- the line the
+    format's own rule judges (`StructureCodec.format_of_text`), so a text
+    pasted with blank lines above its atom count reads as the XYZ it was
+    judged (`model/structure.md` § 2.3; the person, 2026-12-24).  The one
+    place: :meth:`Structure.from_xyz` and the lone file's notice
+    (`workingcopy_structure.lone_xyz_said`) read the same lines."""
+    lines = text.splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if line.strip()),
+                 len(lines))
+    return "".join(lines[start:])
+
+
 def _require_text(source: object, fmt: str) -> str:
     """The readers take a DOCUMENT, never a path.
 
@@ -2370,7 +2383,7 @@ class Structure:
 
         :param title: overrides the comment line.
         """
-        text = _require_text(text, "xyz")
+        text = xyz_document(_require_text(text, "xyz"))
         # THE TITLE IS OURS, and it is the one thing read here rather than
         # parsed by ASE.  ASE's extended-XYZ reader treats the comment line as
         # `key=value` pairs, so a human comment -- "water molecule" -- comes

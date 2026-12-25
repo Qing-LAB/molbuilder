@@ -2504,7 +2504,8 @@ def test_the_probes_outer_nodes_state_each_bonds_straight_line_stretch():
                             f"beyond its first-order change at node 2 of 3, "
                             f"{stretch / width:.2f} times that bond's zero-point "
                             f"width ({width:.4f} Å)")
-               and s.endswith("leave the harmonic picture there")
+               and s.endswith("leave the harmonic picture there, "
+                              "in 2 of 3 nodes")
                for s in p.said), p.said
 
 

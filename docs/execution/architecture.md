@@ -619,7 +619,7 @@ the settings a release renamed or retired its item history
 tables are the lists of kinds and engines**: every other declaration that names
 one — a file catalogue row's engine, a shipped warm-file vocabulary's sections,
 the parameter catalogue's engines and each item's kinds (`calculations`,
-`citation`, `role`, `shared`, `required`) — is checked against them when it
+`citation`, `role`, `shared`) — is checked against them when it
 loads, and a name with no record is refused naming the file and the key; a file
 catalogue row's kinds are held to the kind table by a test over the shipped two
 (`test_kind_table.py`), since the kind table's own tests load tables of their

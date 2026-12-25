@@ -342,7 +342,10 @@ def family() -> "_persist.Family":
                                "set",
             "item.*.run_card": "an item's mark as a run card's row, the "
                                "catalogue's own (a template written before "
-                               "2.28.0 copied it)"},
+                               "2.28.0 copied it)",
+            "item.*.required": "an item's mark as required on some kinds' "
+                               "forms, the catalogue's own (a template "
+                               "written by 2.0.0 to 2.69.7 copied it)"},
         changes=(
             _persist.KeyChange(
                 path=f"item.{SIESTA_RAMAN_SELECTOR}", since=None,
@@ -1004,14 +1007,6 @@ class Item:
     #: `shared`'s own rules (:func:`why_shared`).  Catalogue-only.
     why_shared: Optional[str] = None
 
-    #: **WHICH KINDS' FORMS DRAW THIS OPTIONAL ITEM AS REQUIRED** (plan § 5w
-    #: K20).  Unset stays a state the item has; on these kinds the Send
-    #: refuses until the question is answered, so the form marks the control
-    #: required and red while it is empty -- the pseudopotential folder on a
-    #: SIESTA optimization or vibration.  A list of CALCULATION KINDS, like
-    #: `shared`; absence means *not required*.  It refuses nothing itself.
-    required: Tuple[str, ...] = ()
-
     #: **WHICH RUNGS may carry their own value for this item.**
     #:
     #: `calculations` one level down: that says which KINDS have this
@@ -1285,7 +1280,7 @@ def _toml_key(k: Any) -> str:
 #: what it is, then what it is worth, then what bounds it, then the prose.
 _ITEM_KEY_ORDER = ("kind", "category", "engines", "calculations", "refs", "anchor", "engine_key",
                    "manual", "expands", "launch", "limit_applied_by", "type",
-                   "choices", "value", "source", "default", "engine_default", "recommended", "offered", "not_offered", "result", "active_when", "choice_labels", "optional", "required",
+                   "choices", "value", "source", "default", "engine_default", "recommended", "offered", "not_offered", "result", "active_when", "choice_labels", "optional",
                    "allocation",
                    "citation", "shared", "why_shared", "role", "role_values",
                    "why_fixed", "per_point_from", "stages",
@@ -1363,8 +1358,6 @@ def _item_payload(it: Item) -> Dict[str, Any]:
         out["role"] = list(it.role)
     if it.shared:
         out["shared"] = list(it.shared)
-    if it.required:
-        out["required"] = list(it.required)
     if it.stages:
         out["stages"] = list(it.stages)
     if it.label:
@@ -1455,8 +1448,7 @@ def catalogue() -> "Template":
                 _refuse(f"offered to {', '.join(alone)}, whose engine record "
                         f"says it runs one process (one_process) -- a rank "
                         f"count names nothing it runs", where=it.name)
-        for key in ("calculations", "citation", "role", "shared",
-                    "required"):
+        for key in ("calculations", "citation", "role", "shared"):
             stray = [k for k in getattr(it, key) if k not in _kinds.kinds()]
             if stray:
                 _refuse(f"{key} names {', '.join(map(repr, stray))}, which "
@@ -2432,7 +2424,6 @@ def _item_from(name: str, body: Any) -> Item:
         why_fixed=_sentence_from(name, "why_fixed", body.get("why_fixed")),
         per_point_from=_sentence_from(name, "per_point_from",
                                       body.get("per_point_from")),
-        required=tuple(body.get("required", ()) or ()),
         stages=_stages_from(name, body.get("stages")),
         null_label=str(body.get("null_label", "") or ""),
         not_set=str(body.get("not_set", "") or ""),

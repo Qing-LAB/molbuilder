@@ -9,8 +9,8 @@
  * carries.  The hand-over door is this library's (`HANDOVER`).  EVERY DOOR
  * WRITES ON THE SERVER, every file or none, into the folder (`dest`), and
  * names what it wrote (`written`; `handover-procedure.md` § 2,
- * `transport.md` § 3.8.2a) -- a structure file reaches disk only through
- * the codec (`model/structure.md` § 2.4).  What differs between doors is
+ * `transport.md` § 3.8.2a) -- molbuilder writes a structure file only
+ * through the codec (`model/structure.md` § 2.4).  What differs between doors is
  * their words, which each door carries.
  *
  * Classic script on the `window.molbuilder` namespace (same loading

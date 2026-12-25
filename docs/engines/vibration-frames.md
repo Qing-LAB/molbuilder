@@ -796,9 +796,11 @@ a larger set of one seed beginning with the smaller's snapshots (`start`,
 above) — while the typical snapshot stays where it was. How much it grows,
 with the torsion among the modes and without it, is
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
-§ 2b.6. What to make of it is the person's: the arrays —
+§ 2b.6. Its sentence, where the farthest passes a width, says how many
+snapshots do — *in 4 of 512 snapshots*, the reference left out (§ 4.1). What
+to make of it is the person's: the arrays —
 `snaps.bond_stretches.straight_line_stretch_ang` over
-`zero_point_width_ang`, frame by frame — give the share of snapshots beyond.
+`zero_point_width_ang`, frame by frame — give each snapshot's.
 
 ### 3.4 A person's own model
 
@@ -989,7 +991,7 @@ flowchart TD
     W --> BS
     BS --> OUT["the numbers, always, and one line<br/>(BondStretches)"]
     OUT --> T{"a straight-line stretch<br/>beyond its bond's width?"}
-    T -->|"yes"| SENT["the sentence: the frames<br/>leave the harmonic picture there"]
+    T -->|"yes"| SENT["the sentence: the frames<br/>leave the harmonic picture there,<br/>in how many of them"]
     T -->|"no"| LINE["the line alone"]
     SENT --> WHERE["said in f.said, snaps.said, p.said,<br/>Written.said, the command line's note,<br/>the page's readout and probe panel"]
     LINE --> WHERE
@@ -1025,7 +1027,10 @@ result, temperature-independent — the formula derived in
 section shows why), so it is always said as a stretch. **The
 sentence**: where a straight-line stretch exceeds its bond's width
 ($1\times$), one sentence — the bond, the stretch, the width, the frame —
-that the frames leave the harmonic picture there.
+that the frames leave the harmonic picture there, and in how many of the
+set's frames a stretch exceeds its bond's width — a snapshot set's counted
+over its snapshots, its reference left out (§ 3.3): *in 2 of 3 frames*, *in 4
+of 512 snapshots*, *in 1 of 1 frame* *(the person, 2026-12-24)*.
 
 **The bonds** are the vibration's bond rule, `chemistry.bonds_of` — two
 atoms bonded when closer than $(r_a + r_b)\times 1.2$, ASE's covalent radii
@@ -1066,7 +1071,8 @@ for each bond a-b:  sep ← R_a - R_b - t_ab;  r ← |sep|;  e ← sep / r
 the largest ← the frame and bond whose stretch / width is largest (a bond of no width and a stretch, first)
 the line   ← "the straight-line move of <whose> stretches <bond> by <stretch> beyond its first-order
               change at <frame or node>, <stretch / width> times that bond's zero-point width (<width>)"
-said       ← (the line + ": more than that width, so the <frames or nodes> leave the harmonic picture there")
+said       ← (the line + ": more than that width, so the <frames or nodes> leave the harmonic picture there,
+              in <how many pass a width> of <the frames; a snapshot set's snapshots> <frame(s), node(s) or snapshot(s)>")
               where stretch > width at the largest; () else
 ```
 
@@ -1126,7 +1132,7 @@ array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> bs.straight_line_stretch_ang[2], bs.first_order_ang[2]       # frame 3 of 3, q = −0.4725, its mirror: O–H alike
 (array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([ 0.    ,  0.    ,  0.0019, -0.0019,  0.    ]))
 >>> print(bs.said[0])
-the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 2 of 3 frames
 >>> v.mode(3).bond_change_per_q_per_amu12         # the C–O stretch: each bond's change per unit Q
 array([ 0.3352, -0.0044, -0.0118, -0.0118,  0.0084])
 >>> v.mode(3).bond_stretches([0.2147, -0.2147]).first_order_ang
@@ -1626,7 +1632,7 @@ wrote …/projects/P/structure/methanol-m1-300K.xyz -- mode 1, 3 frames (and its
   frame 3 of 3: q/σ -1.7321, largest atom move 0.4044 Å, weight 0.166667
   the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å)
 note: methanol's run does not record the settings it relaxed the structure with (a PySCF run's input records none), so a frame set made from it carries none, and a transport calculation, which takes its settings from that relaxation, cannot cite the set
-note: the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+note: the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 2 of 3 frames
 ```
 
 The C–O stretch, `--mode 3`, prints its state as *thermal at 300 K

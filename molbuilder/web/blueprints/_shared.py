@@ -617,10 +617,10 @@ def catalogue_to_form_schema(engine: Optional[str], id_prefix: str,
     for it in items:
         panel = it.category[0] if it.category else "procedure"
         field = _item_to_field(it, id_prefix, calculation, engine=engine)
-        # WHAT THE CITATION ASKS OF THE PERSON is drawn required, as the
-        # kinds that declare an item are: shown and required by one answer
-        # (`citation_defaults.asked_of_the_person`; `engines/transport.md`
-        # § 3.1, "required for a pair").
+        # WHAT THE CITATION ASKS OF THE PERSON is drawn required: shown and
+        # required by one answer (`citation_defaults.asked_of_the_person`;
+        # `engines/transport.md` § 3.1, "required for a pair";
+        # `web/form-schema.md` § 1.1).
         if it.name in asks:
             field["required"] = True
         # THE TEMPLATE'S VALUE, AND WHOSE IT IS (form-schema.md § 1.1): a
@@ -772,11 +772,6 @@ def _item_to_field(item, id_prefix: str, calculation: str, *,
         if held:
             out["fixed"] = {AXES[i]: {"value": v, "why": why}
                             for i, (v, why) in held.items()}
-    # DRAWN REQUIRED ON THE KINDS THAT DECLARE IT (`template.Item.required`,
-    # plan § 5w K20): the value may still be blank, and the Send refuses
-    # until it is answered -- the pseudopotential folder on SIESTA.
-    if calculation in item.required:
-        out["required"] = True
     if item.refs:
         # RESOLVED here, server-side, from the one bibliography
         # (molbuilder/references.py) -- the form shows a real title and
@@ -893,61 +888,6 @@ def periodicity_checked_for_emit(struct):
     return checked
 
 
-def structure_from_text(text: str, filename: str = ""):
-    """A STRUCTURE READ FROM A FILE'S TEXT, as an import reads it
-    (`model/structure.md` § 2.3) -- the load door's pasted or picked text and
-    the files layer's upload: its format by the codec's rule, the name's
-    else the text's own (`StructureCodec.format_of_text`), read by the
-    codec's one text read
-    (`StructureCodec.read_document`: every frame, the title the file's own,
-    never an engine record's words); atoms only, an XYZ text a lone file,
-    said (`structure.lone_file`).  Returns ``(whole, said)``; a text that
-    does not read raises ``ValueError`` in the reader's words."""
-    from molbuilder.workingcopy_structure import (LONE_FILE, StructureCodec,
-                                                  lone_xyz_said, read_notice)
-    fmt = StructureCodec.format_of_text(text, filename)
-    try:
-        whole = StructureCodec.read_document(text, fmt)
-    except Exception as exc:                      # noqa: BLE001 -- the reader's words
-        raise ValueError(f"could not parse {fmt}: {exc}") from exc
-    said = (notices_for_report([read_notice(
-                LONE_FILE, lone_xyz_said(filename or "The pasted text", text))])
-            if fmt == "xyz" else [])
-    return whole, said
-
-
-def write_structure(struct: Structure, path, *, overwrite: bool, said=()):
-    """THE ONE WAY A WEB DOOR PUTS A STRUCTURE ON DISK (`model/structure.md`
-    § 2.4) -- the save, and the upload of a structure file: written as the
-    export writes it (:func:`for_writing`: the user order, the box judged; a
-    refusal is the door's 400, before anyone is asked to overwrite -- the
-    codec's name rule among them, `StructureCodec.refused_name`), then the
-    one "already here" answer (`files.exists_answer`), then the codec's pair,
-    both or neither.  ``said``: what the read said of a structure read from
-    a file's text, answered before the gate's verdicts.  Returns the
-    response, ``{ok, path, notices}``."""
-    from pathlib import Path
-    from molbuilder.workingcopy_structure import StructureCodec
-    from .files import _writable, exists_answer
-    # THE ONE WRITE-PATH CHECK first: below the root, its folder there, an
-    # upload's name, not a folder, not a symlink.
-    path = _writable(Path(path))
-    refused = StructureCodec.refused_name(path)
-    if refused is not None:
-        return err(refused, 400)
-    struct, notices = for_writing(struct)
-    taken = exists_answer(path, overwrite)
-    if taken is not None:
-        return taken
-    try:
-        StructureCodec().write(struct, path)
-    except ValueError as exc:          # the codec's refusal, in its words
-        return err(str(exc), 400)
-    except Exception as exc:  # noqa: BLE001 -- disk / permission -> 500
-        return err(f"could not write {path.name}: {exc}", 500)
-    return jsonify({"ok": True, "path": str(path),
-                    "notices": list(said) + list(notices)})
-
 __all__ = [
     "cited_pair_said", "card_of_finding", "issues_to_json", "struct_from_body",
     "structure_answer", "ok_structure_response", "err", "sent_export",
@@ -955,5 +895,4 @@ __all__ = [
     "item_record", "catalogue_to_form_schema", "engine_key_for",
     "stated_params", "PeriodicityRefused", "for_writing",
     "checked_periodicity", "periodicity_checked_for_emit",
-    "structure_from_text", "write_structure",
 ]

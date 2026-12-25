@@ -237,33 +237,45 @@ export function init(viewer) {
     // push-only state timeline: the user takes
     // an explicit checkpoint with "Save state" (``save(1)``), and
     // "Retract" (``load(-1)``) rolls the WHOLE model back to the
-    // previous checkpoint.  ``state_index`` (0 = the loaded anchor)
-    // and ``uncommitted`` (in-memory changes since the last checkpoint)
-    // are LIVE reads off ``molview.data``.
+    // previous checkpoint.  ``state_index`` (0 = the loaded anchor),
+    // ``uncommitted`` (in-memory changes since the last checkpoint) and
+    // ``retract_to`` (the point Retract goes to) are LIVE reads off
+    // ``molview.data``.
+
+    // THE ONE SENTENCE saying what Retract discards, read by the status
+    // line's hover and the Retract question alike (tabs.md § 2: the
+    // question asks in the same words).
+    function discardSaid(to) {
+        return "Retract discards the edits not on the timeline and returns "
+            + `to point #${to}.`;
+    }
 
     // Enable/disable the timeline controls off the model's LIVE reads.
-    // Retract is meaningful when there is something to undo: an earlier
-    // checkpoint (``state_index`` > 0) OR uncommitted edits since the last
-    // checkpoint (``uncommitted``) -- the first Retract reverts uncommitted
-    // edits to the current checkpoint (load(-1)), so it must be
-    // enabled while dirty even at the index-0 anchor.  Save state whenever a
-    // structure is loaded.  Named refreshUndoButton for continuity with the
-    // render-hook callers.
+    // Retract is meaningful when it has somewhere to go: the model's own
+    // ``retract_to`` (molview.md § 11.2), the point ``load(-1)`` would put
+    // back -- the one the edits not on the timeline followed, else the
+    // point before, a point the server refused stepped past -- or null.
+    // Save state whenever a structure is loaded.  Named refreshUndoButton for
+    // continuity with the render-hook callers.
     function refreshUndoButton() {
         const d = _data();
         const idx = (d && typeof d.state_index === "number") ? d.state_index : 0;
         const dirty = !!(d && d.uncommitted);
+        const to = (d && typeof d.retract_to === "number") ? d.retract_to : null;
         const retractBtn = $("undo-op");
-        if (retractBtn) retractBtn.disabled = state.inFlight || !(idx > 0 || dirty);
+        if (retractBtn) retractBtn.disabled = state.inFlight || to === null;
         const saveBtn = $("save-state");
         if (saveBtn) saveBtn.disabled = state.inFlight || _nAtoms() === 0;
 
         // Dirty/target indicator next to Retract: tell the user whether the
-        // model has unsaved edits and WHICH state Retract will restore.
-        //   * dirty  -> Retract discards the unsaved edits and returns to the
-        //              LAST SAVED state (#idx);
-        //   * clean & idx>0 -> Retract steps back a checkpoint (#idx -> #idx-1);
-        //   * clean & idx==0 -> nothing to retract.
+        // model holds work no point holds and WHICH state Retract will
+        // restore, the model's ``retract_to`` -- in the timeline's words,
+        // never *Unsaved*, which the Save readout keeps for the file
+        // (tabs.md § 2):
+        //   * dirty  -> Retract discards the edits not on the timeline and
+        //              returns to #to;
+        //   * clean, somewhere to go -> Retract steps back (#idx -> #to);
+        //   * nowhere to go -> nothing to retract to.
         const statusEl = $("timeline-status");
         if (statusEl) {
             /* AN EMPTY CANVAS STILL HAS A TIMELINE, and it stands at #0.
@@ -278,20 +290,24 @@ export function init(viewer) {
              * exactly what Retract does there, in both the cleared case and
              * on a page where nothing has ever been loaded. */
             if (dirty) {
-                statusEl.textContent = `● unsaved — Retract → #${idx}`;
+                statusEl.textContent = to === null
+                    ? "● not on the timeline"
+                    : `● not on the timeline — Retract → #${to}`;
                 window.molbuilder.status.tone(statusEl, "warn");
-                statusEl.title =
-                    `Unsaved edits since checkpoint #${idx}. `
-                    + `Retract discards them and returns to #${idx}.`;
-            } else if (idx > 0) {
-                statusEl.textContent = `✓ saved #${idx} — Retract → #${idx - 1}`;
+                statusEl.title = to === null
+                    ? "Edits not on the timeline, and no stored point "
+                      + "before them to retract to."
+                    : discardSaid(to);
+            } else if (to !== null) {
+                statusEl.textContent = `✓ saved #${idx} — Retract → #${to}`;
                 window.molbuilder.status.tone(statusEl, null);
                 statusEl.title =
-                    `At saved checkpoint #${idx}. Retract steps back to #${idx - 1}.`;
+                    `At saved checkpoint #${idx}. Retract steps back to #${to}.`;
             } else {
-                statusEl.textContent = `✓ saved #0`;
+                statusEl.textContent = `✓ saved #${idx}`;
                 window.molbuilder.status.tone(statusEl, null);
-                statusEl.title = "At the initial state (#0). Nothing to retract.";
+                statusEl.title =
+                    `At saved checkpoint #${idx}. Nothing to retract to.`;
             }
         }
     }
@@ -318,16 +334,20 @@ export function init(viewer) {
     }
 
     // "Retract": roll back to the previous checkpoint (``load(-1)``).
-    // Gate on ``uncommitted`` -- if there are in-memory changes since
-    // the last Save state, warn (they will be discarded) before
-    // popping.  Reuses the shared discard-unsaved warning modal.
+    // Gate on ``uncommitted`` -- work no point holds is discarded, so it
+    // asks first, in the timeline's words (tabs.md § 2), through the one
+    // confirm.
     async function retractState() {
         const d = _data();
         if (!d || typeof d.load !== "function") return;
-        if (d.uncommitted) {
+        if (d.uncommitted && typeof d.retract_to === "number") {
             const modal = window.molbuilder && window.molbuilder.warningModal;
-            if (modal && typeof modal.confirmDiscardUnsaved === "function") {
-                const proceed = await modal.confirmDiscardUnsaved();
+            if (modal && typeof modal.confirm === "function") {
+                const proceed = await modal.confirm({
+                    title: "Discard edits not on the timeline?",
+                    body: discardSaid(d.retract_to),
+                    confirmLabel: "Retract",
+                });
                 if (!proceed) return;
             }
         }
@@ -480,8 +500,8 @@ export function init(viewer) {
          * dialog blocks the page's event loop, and this app's other
          * destructive steps all go through this one door. */
         const modal = window.molbuilder && window.molbuilder.warningModal;
-        if (modal && typeof modal.confirmDiscardUnsaved === "function") {
-            const go = await modal.confirmDiscardUnsaved({
+        if (modal && typeof modal.confirm === "function") {
+            const go = await modal.confirm({
                 title: "Clear structure?",
                 body: "This removes the structure, its metadata and its "
                     + "cell, and restarts the timeline at #0 — the saved "
@@ -671,8 +691,8 @@ export function init(viewer) {
         }
         // Composite model subscriber — the "Save to project" button's enable
         // rule depends on isDirty() + a saved target, and the Save-state /
-        // Retract controls depend on the LIVE state_index / uncommitted timeline
-        // reads; none of those fire through the selection store alone.
+        // Retract controls depend on the LIVE state_index / uncommitted /
+        // retract_to timeline reads; none of those fire through the selection store alone.
         // ``molview.data.subscribe`` fires on EVERY model change (canvas data +
         // selection + timeline), so both button groups stay in lockstep with
         // Save / Load /

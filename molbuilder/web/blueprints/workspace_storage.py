@@ -57,7 +57,7 @@ _STATE_SUFFIX = ".wc.json"
 #: own reason (`pruneStatesAbove`, molview.md § 11.2).  Two ends, two owners --
 #: see workspace.md § 9.2, which is the one place both are stated together.
 #:
-#: Unsaved work is outside this: a draft is its own workspace id holding a single
+#: Work not on the timeline is outside this: a draft is its own workspace id holding a single
 #: file at index 0, and a one-entry history has nothing to trim.
 _STATE_WINDOW = 30
 

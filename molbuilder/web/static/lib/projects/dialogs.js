@@ -88,25 +88,27 @@ export async function chooseFrame(opts) {
   return got ? Number(String(got.frame).trim()) : null;
 }
 
-// ─── chooseUploadFile ────────────────────────────────────────────── //
+// ─── chooseUploadFiles ───────────────────────────────────────────── //
 
 /**
- * A file from disk to upload into the current directory -- resolves to the
- * File, or null.
+ * Files from disk to upload into the current directory, several at once --
+ * a structure with its sidecar (`projects.md` § 5, `upload`) -- resolves to
+ * the Files picked, or null.
  *
  * @param {object} opts
  * @param {string} opts.contextDir — the destination's name, for the hint
  */
-export async function chooseUploadFile(opts) {
+export async function chooseUploadFiles(opts) {
   opts = opts || {};
   const got = await askFields({
-    title: "Upload file",
+    title: "Upload files",
     hint: opts.contextDir ? "Uploaded into " + opts.contextDir + "." : null,
-    fields: [{ name: "file", label: "Pick a file", type: "file" }],
-    validate: (v) => (v.file ? null : ""),
+    fields: [{ name: "files", label: "Pick files", type: "file",
+               multiple: true }],
+    validate: (v) => (v.files.length ? null : ""),
     confirmLabel: "Upload",
   });
-  return got ? got.file : null;
+  return got ? got.files : null;
 }
 
 // ─── confirmByTyping ─────────────────────────────────────────────── //
@@ -168,12 +170,7 @@ export async function chooseDestinationDir(opts) {
  * and focused.  Resolves true on confirm, false otherwise.
  */
 export function confirmDestructive(opts) {
-  opts = opts || {};
-  return window.molbuilder.warningModal.confirm({
-    title: opts.title || "Confirm",
-    body: opts.body || "",
-    confirmLabel: opts.confirmLabel || "Proceed",
-  });
+  return window.molbuilder.warningModal.confirm(opts);
 }
 
 /**

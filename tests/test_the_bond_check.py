@@ -113,9 +113,29 @@ def test_frameset_from_mode_prints_the_bond_check(case, methanol):
     if row["said"]:
         assert "O–H (atom indices 1 (O), 5 (H)) by 0.09" in numbers[0]
         assert len(notes) == 1 and notes[0].endswith(
-            "leave the harmonic picture there"), r.output
+            "leave the harmonic picture there, in 2 of 3 frames"), r.output
     else:
         assert notes == [], r.output
+
+
+def test_a_snapshot_sets_sentence_counts_its_snapshots(methanol):
+    """A snapshot set's sentence counts the snapshots that pass a bond's
+    width over its snapshots alone -- 644 of 4000 on the carried methanol,
+    science § 2b.6's measured share -- never its reference frame or its
+    bonds (`engines/vibration-frames.md` § 4.1, § 3.3; the person,
+    2026-12-24).  THE SILENT FAILURE: the sentence named the farthest
+    snapshot alone, and a person read one snapshot past the harmonic picture
+    where 644 were; a count over the reference (*of 4001*) or over the bonds
+    (647) misstates the share.  Every mode thermal at 300 K, seed 20261127,
+    in mirrored pairs, as science § 2b.6 draws them."""
+    from molbuilder.postprocess import vibration
+    v = vibration(methanol)
+    snaps = v.motion(states.thermal(temperature_k=300.0)).sample(
+        4000, seed=20261127, antithetic=True)
+    said = [s for s in snaps.said if s.startswith("the straight-line move")]
+    assert len(said) == 1, snaps.said
+    assert said[0].endswith(
+        "leave the harmonic picture there, in 644 of 4000 snapshots"), said
 
 
 @pytest.mark.parametrize("case", list(_METHANOL))

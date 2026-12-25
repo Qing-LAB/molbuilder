@@ -100,7 +100,7 @@ export function mountControls(card, model, handle, files) {
 
     // THE BADGE BEFORE THE READOUT, in this order: the sheet stands the
     // readout above the badge's row by the sibling that precedes it
-    // (`molview.css`, `.molviewer-overlay--unsaved ~ .molviewer-overlay--measure`).
+    // (`molview.css`, `.molviewer-overlay--timeline ~ .molviewer-overlay--measure`).
     const badge = mountBadge(doc, card, model);
     off.push(badge.dispose);
 
@@ -1097,10 +1097,12 @@ function exportStem(model, source, range) {
 }
 
 
-/* ══ The unsaved-changes badge (§ 11.2) ══════════════════════════════════════
+/* ══ The timeline badge (§ 11.2) ═════════════════════════════════════════════
  *
- * "Not bookkeeping": it shows in the corner of the 3D window so "there is work
- * here that is not on the sequence yet" is visible without opening a menu.
+ * "Not bookkeeping": it shows in the corner of the 3D window, *Not on the
+ * timeline yet*, so "there is work here that is not on the sequence yet" is
+ * visible without opening a menu -- the timeline's words, never *Unsaved*,
+ * which the Molbuilder tab keeps for the file.
  * Without it, work no point holds — an operation that declares none — would
  * be spent silently by the next Retract.
  */
@@ -1112,8 +1114,8 @@ function mountBadge(doc, card, model) {
      * the right — so the two bands never contend. § 11.2 asks for "the corner of
      * the 3D window" and does not say which. */
     badge.className = "molviewer-overlay molviewer-overlay--bottom-right "
-                    + "molviewer-overlay--warn molviewer-overlay--unsaved";
-    badge.textContent = "Unsaved changes";
+                    + "molviewer-overlay--warn molviewer-overlay--timeline";
+    badge.textContent = "Not on the timeline yet";
     badge.hidden = true;
     card.canvas.appendChild(badge);
 
@@ -2718,7 +2720,12 @@ function mountPanel(doc, card, model) {
          * question the user has since edited. */
         const filterOutcome = state.filterOutcome;
         const matchedNothing = !!filterOutcome && filterOutcome.matched === 0;
-        drawNotices(filterNote, matchedNothing ? [{
+        /* A REFUSED FILTER SAYS WHY, in the server's words (§ 6.9): a failed
+         * filter and one that matched nothing must not look alike. */
+        drawNotices(filterNote, filterOutcome && filterOutcome.refused ? [{
+            severity: "warn",
+            message: filterOutcome.refused,
+        }] : matchedNothing ? [{
             severity: "warn",
             message: filterOutcome.isolateNotInEffect
                 ? "No atoms matched this filter, so nothing is selected. "

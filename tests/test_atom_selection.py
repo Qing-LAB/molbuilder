@@ -177,8 +177,9 @@ class TestPrimitives:
         Both conventions this could drift to are silent: a half-open upper bound
         drops the last atom of every electrode, and 1-based parsing shifts the whole
         selection by one atom. `model/overview.md` § 2 fixes the internal base
-        at 0; the JS filter does the 1-based-to-0-based shift before the rule gets
-        here (`structure-annotations.md` § 6).
+        at 0; a range typed on the filter panel comes as typed, with ``first``
+        1, and is counted from there (`ByIndexRange.first`, `web/molview.md`
+        § 9.5).
         """
         sel = evaluate(ByIndexRange("0-3"), junction_struct)
         assert sel == frozenset([0, 1, 2, 3])
@@ -193,6 +194,14 @@ class TestPrimitives:
         """
         sel = evaluate(ByIndexRange("0-3, 7, 9-10"), junction_struct)
         assert sel == frozenset([0, 1, 2, 3, 7, 9, 10])
+
+    def test_a_typed_range_reads_full_width_digits(self, junction_struct):
+        """Atom numbers typed on a CJK keyboard (`１-３`) came to the filter
+        refused, though they are the numbers a person reads.  The one reader
+        of a number list reads them as the digits they are (NFKC,
+        `model/overview.md` § 2; `web/molview.md` § 9.5)."""
+        sel = evaluate(ByIndexRange("１-３", first=1), junction_struct)
+        assert sel == frozenset([0, 1, 2])
 
     def test_by_index_range_empty(self, junction_struct):
         """An empty expression selects nothing, and is NOT an error.
@@ -481,16 +490,16 @@ class TestRoundTrip:
         ({"op": "by_element", "elements": ["Au", "C"]}, ByElement(("Au", "C"))),
         ({"op": "by_residue_name", "names": ["ALA", "GLY"]},
          ByResidueName(("ALA", "GLY"))),
-        ({"op": "by_index_range", "expression": "0-35, 100"},
-         ByIndexRange("0-35, 100")),
+        ({"op": "by_index_range", "expression": "1-36, 101", "first": 1},
+         ByIndexRange("1-36, 101", first=1)),
         ({"op": "by_region", "name": "L-electrode"}, ByRegion("L-electrode")),
         ({"op": "or", "operands": [{"op": "by_element", "elements": ["Au"]},
                                    {"op": "by_region", "name": "bridge"}]},
          Or((ByElement(("Au",)), ByRegion("bridge")))),
         ({"op": "and", "operands": [{"op": "by_element", "elements": ["Au"]},
                                     {"op": "by_index_range",
-                                     "expression": "0-5"}]},
-         And((ByElement(("Au",)), ByIndexRange("0-5")))),
+                                     "expression": "1-6", "first": 1}]},
+         And((ByElement(("Au",)), ByIndexRange("1-6", first=1)))),
         ({"op": "not", "rule": {"op": "by_element", "elements": ["Au"]}},
          Not(ByElement(("Au",)))),
     ])

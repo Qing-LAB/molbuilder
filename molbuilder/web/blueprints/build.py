@@ -79,7 +79,7 @@ from molbuilder.structure import Structure
 from molbuilder.template import stated_config
 from molbuilder.validation import validate
 from molbuilder.validation.task import PreflightRefused, refuse_on_error
-from .files import _existing, _resolve_within_roots
+from .files import _existing, _resolve_within_roots, _writable, exists_answer
 
 
 bp = Blueprint("build", __name__)
@@ -350,6 +350,38 @@ def api_periodicity():
                                  found=seam)
 
 
+def _write_structure(struct: Structure, path, *, overwrite: bool):
+    """THE ONE WAY A WEB DOOR PUTS A STRUCTURE ON DISK (`model/structure.md`
+    § 2.4) -- the save: written as the export writes it
+    (`_shared.for_writing`: the user order, the box judged; a refusal is the
+    door's 400, before anyone is asked to overwrite -- the codec's name rule
+    among them, `StructureCodec.refused_name`), then the one "already here"
+    answer of the pair it puts down (`files.exists_answer`), then the
+    codec's pair, both or neither.  Returns the response, ``{ok, path,
+    notices}``."""
+    from molbuilder.sidecars.molstruct import sidecar_path_for
+    from molbuilder.workingcopy_structure import StructureCodec
+    from ._shared import for_writing
+    # THE ONE WRITE-PATH CHECK first: below the root, its folder there, a
+    # created name's rule, not a folder, not a symlink.
+    path = _writable(pathlib.Path(path))
+    refused = StructureCodec.refused_name(path)
+    if refused is not None:
+        return err(refused, 400)
+    struct, notices = for_writing(struct)
+    taken = exists_answer([path, sidecar_path_for(path)], overwrite)
+    if taken is not None:
+        return taken
+    try:
+        StructureCodec().write(struct, path)
+    except ValueError as exc:          # the codec's refusal, in its words
+        return err(str(exc), 400)
+    except Exception as exc:  # noqa: BLE001 -- disk / permission -> 500
+        return err(f"could not write {path.name}: {exc}", 500)
+    return jsonify({"ok": True, "path": str(path),
+                    "notices": list(notices)})
+
+
 @bp.route("/api/structure/save", methods=["POST"])
 def api_structure_save():
     """FILE-ONLY save through the ONE authority (``model/structure.md`` § 2.4), the
@@ -377,12 +409,11 @@ def api_structure_save():
     except ValueError as exc:
         return err(str(exc), 400)
     # THE ONE WRITER a web door puts a structure on disk through
-    # (`_shared.write_structure`): written as the export writes it -- a save
+    # (:func:`_write_structure`): written as the export writes it -- a save
     # and a download cannot produce different bytes, nor disagree about a
     # refusal -- the one "already here" answer, then the codec's pair.
-    from ._shared import write_structure
-    return write_structure(struct, _resolve_within_roots(path),
-                           overwrite=overwrite)
+    return _write_structure(struct, _resolve_within_roots(path),
+                            overwrite=overwrite)
 
 
 @bp.route("/api/structure/export", methods=["POST"])
@@ -489,6 +520,29 @@ def _chosen_frame(whole: Structure, body: Dict[str, Any]) -> Structure:
     return StructureCodec.frame_choice(whole, frame=frame, frames=frames)
 
 
+def _structure_from_text(text: str, filename: str = ""):
+    """A STRUCTURE READ FROM A TEXT -- the load door's pasted text, or one
+    sent with a name (`model/structure.md` § 2.3): its format by the codec's
+    rule, the name's else the text's own (`StructureCodec.format_of_text`),
+    read by the codec's one text read (`StructureCodec.read_document`: every
+    frame, the title the file's own, never an engine record's words); atoms
+    only, an XYZ text a lone file, said (`structure.lone_file`).  Returns
+    ``(whole, said)``; a text that does not read raises ``ValueError`` in
+    the reader's words."""
+    from molbuilder.periodicity_gate import notices_for_report
+    from molbuilder.workingcopy_structure import (LONE_FILE, StructureCodec,
+                                                  lone_xyz_said, read_notice)
+    fmt = StructureCodec.format_of_text(text, filename)
+    try:
+        whole = StructureCodec.read_document(text, fmt)
+    except Exception as exc:                      # noqa: BLE001 -- the reader's words
+        raise ValueError(f"could not parse {fmt}: {exc}") from exc
+    said = (notices_for_report([read_notice(
+                LONE_FILE, lone_xyz_said(filename or "The pasted text", text))])
+            if fmt == "xyz" else [])
+    return whole, said
+
+
 @bp.route("/api/build/load", methods=["POST"])
 def api_build_load():
     """Accept one of three JSON bodies:
@@ -502,7 +556,7 @@ def api_build_load():
       * {"structure": <envelope>} -- a tab PUTTING BACK the structure it
         was showing; answered whole, no frame chosen.
       * {"text": "...", "filename": "<optional>"} -- raw-geometry IMPORT
-        (a paste / upload with no persisted file yet); atoms only, the
+        (a paste, or the demo's samples, with no file); atoms only, the
         format read off the filename's suffix or sniffed.  An XYZ text is a
         lone file, and says so in the same ``structure.lone_file`` notice.
     A path or a text load answers frame 0, or ``frame`` (0-based), or the
@@ -595,13 +649,11 @@ def api_build_load():
     if not text.strip():
         return err("empty input", 400)
 
-    # A STRUCTURE'S TEXT, READ AS THE UPLOAD READS IT
-    # (`_shared.structure_from_text`): the codec's format rule and its one
-    # text read; an XYZ text a lone file, said as the path branch says it
-    # (`model/structure.md` § 2.3).
-    from ._shared import structure_from_text
+    # A TEXT, READ BY THE CODEC'S ONE TEXT READ (:func:`_structure_from_text`):
+    # the codec's format rule; an XYZ text a lone file, said as the path
+    # branch says it (`model/structure.md` § 2.3).
     try:
-        whole, said = structure_from_text(text, filename)
+        whole, said = _structure_from_text(text, filename)
     except ValueError as exc:
         return err(str(exc), 400)
     try:
@@ -875,8 +927,8 @@ def api_task_setup_handover():
     """RENDER AND WRITE the parameter tab's work into the folder it names
     (`dest`), every file or none (`describe.publish`, the transaction
     `molbuilder describe` and the transport describe door write through), and
-    answer what it wrote (`written`) -- `web/handover-procedure.md` § 2.  A
-    structure file reaches disk only through the codec
+    answer what it wrote (`written`) -- `web/handover-procedure.md` § 2.
+    Molbuilder writes a structure file only through the codec
     (`model/structure.md` § 2.4), so the pair is never handed to the browser
     to write as bytes.  Only Python can turn a config into
     `<label>.template.toml`, because `template_with_values` narrows the

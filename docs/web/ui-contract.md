@@ -423,8 +423,8 @@ the benchmark's mismatch box, the recommended-values panel — keeps that edge
 on the severity token the tone itself reads: an edge is not a message. A
 component's state mark is the component's own vocabulary, on the same tokens:
 a run-state chip, a run's state stripe, a field that will not read, a winning
-trial, the load monitor's fault marker. A save's,
-a load's or an upload's line that carries the server's notices takes the tone
+trial, the load monitor's fault marker. A save's
+or a load's line that carries the server's notices takes the tone
 of the most severe of them, by the one composer
 (`validationFindings.outcome`, [`science/validation.md`](?doc=science/validation.md) R2a).
 
@@ -732,8 +732,10 @@ first with its cancel value), and Esc, the native close and a click off the
 surface all cancel; `settleDialog` answers it; the parts (`newDialog`,
 `dialogTitle`, `dialogHint`, `dialogField`, `dialogError`, `dialogActions`)
 build it in the one vocabulary — a field a text or number box, a choice
-among a few values (`options`, a `<select>`), or a tick beside its label
-(`type: "checkbox"`, read as true or false); `askFields` is the form dialog —
+among a few values (`options`, a `<select>`), a tick beside its label
+(`type: "checkbox"`, read as true or false), or a file picked (`type:
+"file"`, read as the File, or as every File picked for one marked
+`multiple`); `askFields` is the form dialog —
 labelled fields checked as typed, the answer's button enabled only while the
 answer can stand, its refusal on a line that is reserved so nothing moves
 under the pointer; a caller whose hint or note follows a field is told every
@@ -753,10 +755,21 @@ and the tree picker (`lib/tree-picker.js`) are built on it.
 
 **One confirm.** A yes/no question is `warningModal.confirm({title, body,
 confirmLabel})` (`lib/warning-modal.js`), loaded by the page header on every
-page: its costly answer marked `.danger`, Cancel focused, so the key that
-closes it keeps what you had. It is built on the component, so it keeps its
-rules: one dialog at a time, a dialog opened over it answering it no, and Esc
-or a click off it answering no. The costliest questions — deleting a project or a topic folder with everything in
+page. **Its shape is a contract**: every question reads the same way,
+whoever asks — a title and its paragraphs in the caller's words, **Cancel**
+first and holding the focus, so Enter, or the key that closes it, keeps what
+you had, and the costly answer last, marked `.danger`. A question that
+discards work says which work, in its own words — the Molbuilder tab's
+Retract ([`tabs.md`](?doc=web/tabs.md) § 2) — so no wording is shared across two meanings *(the person,
+2026-12-24)*; `tests/test_structure_warning_modal_js.py` pins the shape. It
+is built on the component, so it keeps its rules: one dialog at a time, a
+dialog opened over it answering it no, and Esc or a click off it answering
+no. A tab whose viewer is read-only — Structure optimization, Spectrum — has
+no canvas to lose: loading a structure replaces it without asking, and the
+parameters stay as typed *(user, 2026-10-12)*. No page asks before the
+browser tab closes — no `beforeunload` guard, on any page: the confirm
+guards the actions that discard work inside the app, which is where the work
+is. The costliest questions — deleting a project or a topic folder with everything in
 it — are answered by **typing the thing's name** (`confirmByTyping`), so a
 stray Enter cannot answer them. A control that arms on its first click and acts
 on its second — Task setup's column removal, This machine's channel removal and its clean-up of old reports —

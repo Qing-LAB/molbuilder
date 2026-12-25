@@ -1041,7 +1041,7 @@ a structure put in, and `settle` is where every one lands.
 #### `Clear` is where the sequence starts again
 
 `Clear` does not only empty the window. It re-anchors the timeline
-(§ 11.2) — position and high-water mark back to **#0**, the unsaved badge
+(§ 11.2) — position and high-water mark back to **#0**, the timeline badge
 down, and **the empty canvas written as point 0 and as the draft**, so a
 reload finds the empty canvas rather than the structure that was discarded.
 *(User, 2026-09-02: "timeline state should be #0, persistent data should be
@@ -1350,8 +1350,20 @@ answered without saying why — the sentence is the reader's, the one handed in
 at mount (§ 4; [`ui-contract.md`](?doc=web/ui-contract.md) § 12), never
 MolView's own.
 
+**A read that fails is said where it was asked, too** *(the person,
+2026-12-24)*. The filter is the read MolView asks of the server
+(`/api/selection/eval`, § 9.5): it changes nothing, but a filter that failed
+and one that matched nothing would otherwise leave the panel alike — nothing
+selected. So `resolveFilter` throws the reason as an edit door does, and
+the filter panel, MolView's own control, says it on its line — in the
+server's words, else the reader's — where *No atoms matched this filter*
+stands for a rule that ran; the selection stays as it was. The reason is the
+filter's verdict, kept as *No atoms matched* is and for as long — until a
+row, the combinator or the selection changes — never among § 6.8's notices.
+
 **Nothing is stored, so there is no lifetime to get wrong.** A refusal is thrown,
-caught and shown; it is never kept anywhere. That is what keeps it away from the
+caught and shown; it is never kept anywhere — the filter's alone kept as its
+verdict, above. That is what keeps it away from the
 notices of § 6.8, which are a different thing — those describe a change that
 *happened*, and last as § 6.8's lifetime rule says. A failed change clears nothing:
 nothing moved, so every condition that held a moment before still holds. Had the
@@ -1387,7 +1399,8 @@ So it answers, and never throws:
 
 **A failure turns up afterwards, not here.** The workspace is non-blocking but
 *error-explicit*: a write that does not arrive reaches its own error channel, and
-the app-wide notification bar shows it — *"Couldn't save state to disk (the reason). Your edits are kept in this page and marked unsaved; Retract goes back to the last state that was saved, and a reload of this tab brings back only what was."* — and the badge
+the app-wide notification bar shows it, in the one sentence
+[`notifications.md`](?doc=web/notifications.md) § 3 gives — and the badge
 goes up for the point it was (§ 11.2).
 
 **And the app-wide bar is the right place for it**, which is worth saying because
@@ -1405,10 +1418,9 @@ is how a failed draft write comes to look handled.
 > **The reason reaches the caller whole.** `postJson` throws the one reader's
 > sentence — the server's own, *"Fix it by swapping any two of the three rows,
 > or by flipping the sign of one"* — and the periodicity door catches nothing
-> (`model-jobs.js`), so a refusal never reads as having nothing to do. One read
-> answers `null` on failure, the selection filter (`/api/selection/eval`): a
-> filter changes nothing, so this section does not govern it, and a failed
-> filter selecting nothing silently is a gap the code names as its own.
+> (`model-jobs.js`), so a refusal never reads as having nothing to do. The
+> selection filter's read (`/api/selection/eval`) throws the same way, and its
+> panel says the reason (above).
 
 
 ## 7. The layers
@@ -1590,7 +1602,7 @@ card's own width includes it rather than the drawing losing space to it (§ 8.2)
 Along the window's top edge, MolView's own **chrome row**: the **View** and
 **Export** menus (§ 11.4), and the **frame bar** beside them once a structure has
 more than one frame. Over the window's remaining corners, the **overlays** —
-the unsaved badge and the measurement readout, and, hung just under the
+the timeline badge and the measurement readout, and, hung just under the
 chrome row at the window's right while the cell is shown, the **cell-origin
 chip** (§ 10.3).
 
@@ -1804,7 +1816,7 @@ the structure the calculation ran on?* — answers no: `info` describes
 the structure, it is not the structure.  So the host's `info` doors are
 **ungated on a read-only viewer** (that is precisely what lets the
 read-only Results viewer attach the contract before an export), they
-never raise the unsaved badge, and the store never enters
+never raise the timeline badge, and the store never enters
 `geometry_hash` (`model/structure-molstruct.md` § 3).  It rides
 `installMolecule` in and `exportFile` out, so what the pane shows is
 exactly what the `.xyz + .molstruct.json` pair will carry — and the
@@ -2102,7 +2114,7 @@ rather than maintained separately.
 | Write a named value about the structure, or about its frame | `data.customized.set` · `data.customized.remove` (§ 8.4a) | `data.customized.list` — the read; `data.customized.made` — the row as the server makes it, which changes nothing | **yes** |
 | Tag the selected atoms | the label door on `selection` (§ 9.5) — the atoms it applies to are the selection, but what it writes is the structure | | **yes** |
 | Save a point, and move through the sequence | `save(step)` · `load(step)` (§ 11.2) | `undo`, which is exactly `load(-1)`. `load(0)` is not a move — it puts back the point you were on | **yes** |
-| Know where you are in the history | `state_index` · `uncommitted` | | — |
+| Know where you are in the history | `state_index` · `uncommitted` · `retract_to` | | — |
 | Make several changes land as one | `beginChange` · `endChange` — the bracket of § 11.2: writes asked for inside are held, and one lands at the end carrying the settled state | | — |
 | Ask which kind of viewer this is | `mode` — so MolView can hide the controls the gate would swallow (§ 9.4). Configuration, not data: the gate is still what makes the guarantee true | | — |
 
@@ -2147,7 +2159,7 @@ read answers `null`** — "there is nothing here", which is a different answer f
 | `onFrameChange(fn)` · `subscribe(fn)` | `fn` | an unsubscribe function |
 | `exportFile(range)` | `range` — `{from, to}`, inclusive, 0-based, clamped to what exists. Omitted means the displayed frame alone | `{name, structure}` — ONE envelope, the range's frames and their rows inside it: `positions` and the frame's rows as the structure's frame 0 for one frame, `frames` and `metadata.customized.frames` for several (`model/structure.md` § 2.2e). `null` if the geometry and the per-atom facts disagree |
 | `mode` | — | **`"editable"` or `"readonly"`**, never `null` |
-| `state_index` · `uncommitted` | — | the position; whether there is unsaved work |
+| `state_index` · `uncommitted` · `retract_to` | — | the position; whether there is work not on the sequence yet; the point `load(-1)` would put back — `load`'s own target, a point the server refused stepped past (§ 11.2) — or `null` when there is none |
 | `installMolecule(input)` | `{path}` **or** `{structure}` **or** `{text, filename}`; `frame?` — one frame of a file of several, 0-based; without it the whole file arrives, which a read-only viewer takes and an editable one refuses when it holds several frames (§ 9.4, *"pick a frame"*); plus `frames?` + `forces?` for a run's own trajectory (§ 9.3a, § 11.7's one exception) and `enforce?` (§ 9.4); `restore?` — with `{path}`, the file read in the user order (`model/overview.md` § 2.2a) | the structure · `null` if there was nothing to do · **throws** if it was refused (§ 6.9) |
 | `clear()` | — | `true` — back to EMPTY, the cell and the metadata gone with the structure (§ 6.7a) · `false` when read-only |
 | `applyOp(name, args)` | `name` — a row of § 11.1's table, and the route segment. `args` — that operation's own arguments, flat | the structure · `null` if there was nothing to do · **throws** if it was refused (§ 6.9) |
@@ -2541,7 +2553,7 @@ needs a moment's thought: saving does not itself change the master copy, it
 records it. But a history exists to get back to a state you left, and in a
 read-only viewer nothing can leave one — there is nothing to record and nowhere to
 go back to. So `save`, `load` and `undo` are no-ops here too, and the
-unsaved-changes badge (§ 11.2) never appears.
+timeline badge (§ 11.2) never appears.
 
 **A control that would do nothing should not be offered.** The rule above is what
 the *API* does; a button that silently does nothing is a bad answer for a *user*.
@@ -2650,9 +2662,13 @@ from the snapshot.
 - **By atom number is the one row that crosses the numbering boundary.** An atom's
   index is not something it *has* — it is *where it sits* — so it is the one rule
   matched against positions rather than names. The user types 1-based, matching
-  what is on screen; the rule sent is 0-based; the shift happens exactly once, at
-  the point the row becomes a rule, through the one translation that owns it
-  (§ 11.5). Every other row compares names to names and never touches a number.
+  what is on screen, and the rule is sent as typed, its numbering stated
+  (`by_index_range`'s `first`, 1); the server's one reader of a number list
+  reads it (`selection.parse_index_list`, which reads the vibration's 1-based
+  mode list too), and the numbers are made indices where the rule is evaluated,
+  so a refusal quotes what was typed — *range
+  2-5 out of [1, 3)* on two atoms *(the person, 2026-12-24)*. Every other row
+  compares names to names and never touches a number.
 
 - **The four kinds are always offered; what a by-label row offers is read from
   the structure.** The label names in the by-label list are the names offered
@@ -3446,7 +3462,7 @@ before I deleted those atoms" still works after a reload.
 MolView.
 
 It owns the position in the sequence (0 is the state the structure opened at), a
-flag saying whether there are unsaved changes, and the save/restore chain itself.
+flag saying whether there is work not on the sequence yet, and the save/restore chain itself.
 Both `save` and `load` take a **step**, and the step is what tells them apart:
 
 | The call | What it does | The user calls it |
@@ -3468,7 +3484,8 @@ edit — a delete, a rotate, a new slab, a label written, a cell committed —
 records a point when it lands (`save(1)`), so Retract steps back exactly one
 edit. Which operations lay one is declared, not decided per call: an operation
 says so in its own entry (`checkpoint` in `OPERATIONS`), and one that declares
-none leaves its work on top of the current point, unsaved, the badge saying so.
+none leaves its work on top of the current point, on no point yet, the badge
+saying so.
 **Save state** is still there for a point no edit produced — a selection you
 want to come back to.
 
@@ -3479,8 +3496,8 @@ land.
 Three consequences follow, and they are the whole user-facing shape of this:
 
 - **Undo returns to the point before the last edit.** Three edits are three
-  points, and three Retracts undo them one at a time. **A Retract spends unsaved
-  work first:** with work no point holds sitting on the current point (an
+  points, and three Retracts undo them one at a time. **A Retract spends work
+  not on the sequence first:** with work no point holds sitting on the current point (an
   operation that declares no point), the first Retract discards that
   work and leaves you *on* the point; only the next one steps to the point before
   it. The first press undoes what you just did, not what you had already kept.
@@ -3489,9 +3506,12 @@ Three consequences follow, and they are the whole user-facing shape of this:
   save ends that: a new point is written and everything above it is dropped. The moment a user commits to a
   different path, the abandoned one stops existing — which is the same rule as
   *opening a new structure prunes the old sequence* below, one scale smaller.
-- **The badge is what makes that honest.** The unsaved-changes flag is not
-  bookkeeping: it shows as a small badge in the corner of the 3D window, so "there
-  is work here that is not on the sequence yet" is visible without opening a menu.
+- **The badge is what makes that honest.** The flag for work no point holds
+  is not bookkeeping: it shows as a small badge in the corner of the 3D window,
+  *Not on the timeline yet*, so "there is work here that is not on the
+  sequence yet" is visible without opening a menu. Its words are the
+  timeline's, never *Unsaved*, which the Molbuilder tab's readout keeps for
+  the file ([`tabs.md`](?doc=web/tabs.md) § 6) *(the person, 2026-12-24)*.
   Without it, work no point holds would be lost silently by the next Retract.
 
 **State is the truth. What you are looking at is not state.**
@@ -3612,7 +3632,7 @@ reopened page uses — asked while a save is still on its way. Which point that
 before it: you ask to be put where you are and are given where you were.
 
 > A Retract does **not** show it, and the difference is worth knowing before
-> anyone writes a test: `load(-1)` from an unsaved edit spends that edit and
+> anyone writes a test: `load(-1)` from an edit not on the sequence spends that edit and
 > lands on the current point, and after the save it steps back one from a
 > position one higher. Both routes arrive at the same point, so a test built on
 > that case passes whether the rule is honoured or not; the rule is pinned with
@@ -3756,7 +3776,7 @@ calculation produced at all — which is the same kind of act as `applyOp`, not 
 same kind as an append. A read-only viewer refuses it unless the caller says it
 means to, with the same `enforce` that a replacement of the structure takes.
 
-**Arriving frames do not raise the unsaved badge**, in either mode. The badge
+**Arriving frames do not raise the timeline badge**, in either mode. The badge
 means "there is work here that is not on the sequence yet" (§ 11.2), and a run's
 own output is not the user's work — it is reproducible from the run, and a poll
 arriving every few seconds would otherwise flicker the badge continuously. Only
@@ -3778,11 +3798,12 @@ value in the last column — it never throws, so no caller has to wrap it (§ 9.
 | `selection.writeLabel(name, verb, atoms?)` | tag atoms (§ 9.5) | yes | no-op → `false` |
 | `save(1)` | write a new point one on, dropping everything above | → landed? | no-op → `false` |
 | `save(0)` | re-write the point you are on, without moving, and drop every point above it, as `save(1)` does | → landed? | no-op → `false` |
-| `load(-1)` · `undo()` | step back — spends unsaved work first (§ 11.2) | → the point, or `null` | no-op → `null` |
+| `load(-1)` · `undo()` | step back — spends work not on the sequence first (§ 11.2) | → the point, or `null` | no-op → `null` |
 | `load(+1)` | step forward into a point a Retract left | → the point, or `null` | no-op → `null` |
 | `load(0)` | **not a move** — put back the point you are on; from EMPTY, adopt the stored sequence and put back the draft (§ 11.2a) | → the point, or `null` | no-op → `null` |
 | `state_index` | where you are on the sequence | reads it | always `0` |
 | `uncommitted` | is there work not on the sequence yet | reads it | always `false` |
+| `retract_to` | where `load(-1)` would go | reads it | always `null` |
 | `beginChange()` · `endChange()` | the bracket: writes asked for inside land once, at the end, carrying the settled state | holds them | nothing to hold |
 
 **The workspace is the bottom of this stack, and it knows about the session** —
@@ -3854,7 +3875,7 @@ them out and nothing else knows them:
 |---|---|
 | the **position** on the sequence | a fresh viewer starts at 0; without this, Retract from a session that was on point 3 steps to −1 and answers nothing |
 | the **highest** point that exists | `load(+1)` has nowhere to go, and a save would drop a tail it never knew about |
-| whether there was **unsaved work** | the badge says there is work no point holds (§ 11.2); coming back with it down would say the work was on the sequence when it is not |
+| whether there was **work not on the sequence** | the badge says there is work no point holds (§ 11.2); coming back with it down would say the work was on the sequence when it is not |
 
 They ride in the draft's own envelope. MolView already decides "what goes in the
 bytes" — the workspace holds no opinion about content — so this needs nothing new
@@ -3897,9 +3918,8 @@ clears it. The workspace drops the **past**: a session's history is bounded at t
 So MolView decides *where you are* in the sequence and *what a step means*; it
 does not decide *how long the sequence may be*. Retract therefore reaches back 30
 saves and no further, and at that floor `load` answers `null` — which the host
-must report as *there is nothing further back*, not as a move that happened. Your
-unsaved work is outside this entirely: the draft is a separate one-entry
-workspace, so nothing trims it.
+must report as *there is nothing further back*, not as a move that happened. Work
+not on the timeline is outside it ([`workspace.md`](?doc=web/workspace.md) § 9.1).
 
 **Save state and Retract are calls, not controls.** MolView offers the doors and
 draws no button for them. That is deliberate, and it is the opposite of the Export
@@ -4263,14 +4283,15 @@ chose, added by MolView.
 An atom's **index counts from 0 in code**, its **number from 1 on screen**, and
 MolView never writes a bare `+1` of its own anywhere.
 
-One shared piece of code owns the translation in both directions: the number a
-user reads, and the reverse — turning a typed 1-based input like `1-4, 6` in the
-"by atom number" filter row back into the 0-based numbers the server expects
-(§ 9.5).
+One shared piece of code owns the translation in both directions — `toDisplay`,
+the number a user reads, and `fromDisplay`, a typed number back to its index (a
+frame number, below). A typed 1-based input like `1-4, 6` in the "by atom
+number" filter row is not translated here: it goes to the server as typed, its numbering stated —
+`first`, the number the first atom reads as, from this same code (§ 9.5).
 
-**Every** surface that shows or accepts an atom number goes through it: the
+**Every** surface that shows an atom number goes through it: the
 measurement readout, the atom-list column, the atom-number labels in the 3D
-window (§ 10.3 step 2), the filter panel. That is why they cannot drift apart,
+window (§ 10.3 step 2). That is why they cannot drift apart,
 and why the first atom reads as `#1` everywhere even though the code sees `0`.
 
 **A frame number crosses the same way** (`model/structure.md` § 2.2e): the
@@ -4280,7 +4301,8 @@ functions — exported for that page (§ 4) — while an export's file name keep
 the index (§ 11.4).
 
 This is the browser end of a rule that spans the whole application: the server
-never translates — its messages name the index, said as one
+translates only a number list sent with its numbering stated, read by the one
+reader of such lists (§ 9.5) — its messages name the index, said as one
 (`structure.atom_words`) — and the number a user reads here is index + 1 of
 the structure this view holds: the deck's own number for the same atom where
 the deck lists the atoms as the view does, and not where the calculation
@@ -4355,7 +4377,7 @@ the viewer, across a tab change and a reload — so a sentence a page posted
 once would be gone while the ruler stays on, and a click on an atom row would
 pick for it with nothing saying why the box did not tick. The line breaks at
 its spaces within the readout, each measurement line below it stays one line,
-and while the *Unsaved changes* badge shows, the readout stands above the
+and while the timeline badge (§ 11.2) shows, the readout stands above the
 badge's row rather than beside it, so neither covers the other at any width;
 the readout's Clear shows only while there are picks to clear. No page posts a
 sentence of its own about it.
@@ -4933,6 +4955,7 @@ This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 | § 6.9 — a refused change throws, carrying the server's own sentence | the caller of a door the server refused receives the *text the server sent*, not a status code and not `null`; asserting it means asserting that text |
 | § 6.9 — `null` and a refusal are different answers | the cell door with nothing loaded, a read-only viewer and a wrongly-sized selection all answer `null` and say nothing; only a refusal throws — so a caller cannot mistake one for the other |
 | § 6.9 — a failed change leaves the notices alone | after a refused edit every condition that held before it still stands, because nothing is stored and nothing was cleared |
+| § 6.9 — a filter the server refuses says why | the filter panel's line says the server's reason, quoting the atom numbers as typed, the selection stays as it was, and the line goes when the row changes |
 | § 11.3 — the draft and a saved point are separate files | a change rewrites the draft and never a point already laid, so Retract returns you to a point exactly as it was laid; and the badge answers only whether work is on the sequence |
 | § 6.7 — a viewer holds no file path | nothing a viewer answers, saves or restores names a file it was read from; a structure built with no file behaves exactly like one read from disk, and the only name kept is what an export gets called |
 | § 11.2 — a read waits for a write that has not finished | "put me back where I am", asked while a save is on its way, answers about the point that save creates and returns its bytes — not the point before it; and a write that failed ends the wait too, rather than leaving the read hanging |
@@ -4966,10 +4989,10 @@ This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 | § 9.4 — read-only freezes the core data and nothing else | every change to the structure or its metadata is a no-op **and does not throw**, while select, isolate, scrub, camera and export all work normally |
 | § 9.4 — one write into an empty viewer, and delivery stays open | a read-only viewer takes its structure once, then refuses a second; and it still receives that structure's frames and forces, so it can follow a running optimization and scrub a finished one |
 | § 9.4 — a replacement is refused by default, never impossible | a read-only viewer ignores a casual second install and takes an enforced one, so no state it can reach is a dead end — while `applyOp`, the cell door and the label door stay shut either way |
-| § 9.4 — a read-only viewer has no history | `save`, `load` and `undo` do nothing, and the unsaved-changes badge never appears |
+| § 9.4 — a read-only viewer has no history | `save`, `load` and `undo` do nothing, and the timeline badge never appears |
 | § 9.5 — the selection survives an editor switch | moving between click and filter mode leaves the selection exactly as it was |
 | § 9.5 — a half-typed row constrains nothing | a blank row combined under *and* leaves the other rows' result intact rather than emptying it |
-| § 9.5 — by atom number crosses the numbering boundary once | a typed range like `1-4, 6` selects the atoms a user would count off on screen, at any structure size, without drifting by one — and the shift happens at one point, not at each row |
+| § 9.5 — by atom number crosses the numbering boundary once | a typed range like `1-4, 6` selects the atoms a user would count off on screen, at any structure size, without drifting by one — sent as typed, its numbering stated, read by the server's one reader and made indices where the rule is evaluated, not at each row |
 | § 9.5 — a label is a change to the truth | applying a label replaces that label's previous set of atoms, and in a read-only viewer it does nothing at all |
 | § 9.5 — one selection per owner | a read-only viewer's selection changes leave an editable viewer's selection untouched |
 | § 9.6 — the camera is not kept or saved | nothing above the drawing holds where the camera is pointing — the pose report reads it at a gesture's end, for the lane — and a reload without a matching pose fits it to the structure rather than restoring an angle |
@@ -5006,7 +5029,7 @@ This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 | § 11.2 — a bracketed change writes once, at the end | a write requested mid-bracket does not land until the bracket closes, and what lands is the settled state; if a saved state was among the held writes, it is the one written |
 | § 1.1, § 11.2 — every edit lays its own point | after three edits, three Retracts step back one edit each; an operation that declares no point raises the badge, and the next Retract discards its work |
 | § 11.2 — the history is offered as calls, not as a control | a mounted viewer draws no save-state or retract button of its own, and the calls work all the same when a host wires its own |
-| § 11.2 — a Retract spends unsaved work first | from a point with work no point holds on top, one Retract lands **on** that point with the work discarded; a second lands on the point before it |
+| § 11.2 — a Retract spends work not on the sequence first | from a point with work no point holds on top, one Retract lands **on** that point with the work discarded; a second lands on the point before it |
 | § 11.2 — Save state drops what was above it | after retracting past two points and saving, stepping forward is no longer possible — the abandoned points are gone |
 | § 11.2 — `load(0)` puts back the point you are on | it restores the current point rather than the anchor, and does not move the position; on a fresh viewer it adopts the stored sequence and puts back the draft, with its position, highest point and badge (§ 11.2a) |
 | § 11.3 — only the data export is the truth, at the frames the user chose | exporting data yields **the asked-for range's** coordinates and its metadata, from the master copy — scrub to frame 40, accept the default range, and frame 40 is what the file holds, whatever isolate is doing; an image is a render and carries whatever the view was set to |

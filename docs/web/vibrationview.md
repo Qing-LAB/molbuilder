@@ -1001,7 +1001,7 @@ alike. A label positioned in the *scene* does draw — and then swings away with
 camera, which is not a caption.
 
 So the caption is an ordinary element over the 3D window, exactly like MolView's
-"Unsaved changes" badge, and every export draws the window and the caption onto
+timeline badge ([`molview.md`](?doc=web/molview.md) § 11.2), and every export draws the window and the caption onto
 one surface before encoding. **The caption is in the file because every export
 composites it**, not because it is part of the scene. It is also the better mechanism
 on its own terms: text drawn by the browser is crisper than text baked into a 3D

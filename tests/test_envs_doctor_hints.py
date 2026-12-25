@@ -222,6 +222,29 @@ def test_a_failed_verify_offers_its_fix_then_the_rebuild(capsys, which,
             not in out, out
 
 
+def test_a_failed_check_names_what_the_machine_has_to_provide(capsys):
+    """A notebook env whose check fails for want of Chromium's system
+    libraries is told what the machine has to provide, above its `next:`
+    line, not only sent to run `install` again, which fails the same way
+    (`ops/env-framework.md` § 6; the person, 2026-12-24).
+    THE SILENT FAILURE: the check's first lines and `next: install … --yes`,
+    and nothing naming libnss3 and the rest, which no install delivers."""
+    from molbuilder.envs.recipes import recipe_by_name
+    notebook = recipe_by_name("molbuilder-jupyternb")
+    rep = _report(recipe=notebook, effective_name=notebook.name,
+                  verify_ok=False,
+                  verify_output="error while loading shared libraries: "
+                                "libnss3.so: cannot open shared object file",
+                  manager="/opt/mgr/bin/micromamba")
+    code, out = _render(capsys, rep)
+    assert code == 1
+    block = out[out.index("verify:  FAILED"):]
+    block = " ".join(block[:block.index("next:")].split())
+    assert "This machine has to provide:" in block, out
+    for line in notebook.system_preconditions:
+        assert " ".join(line.split()) in block, (line, out)
+
+
 def test_a_printed_env_command_runs_typed_in_any_folder(tmp_path):
     """`ops/installation.md` § 2 (the user, 2026-11-22: "Launcher by full
     path"): an env command molbuilder prints names the install script by

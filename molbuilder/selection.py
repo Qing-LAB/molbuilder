@@ -35,7 +35,8 @@ free from the dataclass.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, fields
+import unicodedata
+from dataclasses import MISSING, dataclass, fields
 from typing import Any, ClassVar, Dict, FrozenSet, List, Optional, Tuple
 
 
@@ -49,10 +50,9 @@ class SelectionError(ValueError):
     label that isn't on the Structure), or fails JSON validation."""
 
 
-#: ASCII digits alone (``re.ASCII``): the browser's one door shifts the
-#: number a person types (`_atom.js` `shiftExpression`, which reads every
-#: digit form as one), so a digit it did not see is refused, never read
-#: unshifted.
+#: ASCII digits alone (``re.ASCII``), after :func:`parse_index_list` has
+#: read every digit form as one (``NFKC``): a digit form that does not fold
+#: to an ASCII digit is refused, never read as some other number.
 _RANGE_TOKEN_RE = re.compile(r"^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$", re.ASCII)
 
 
@@ -63,16 +63,21 @@ def parse_index_list(expression: str, *, first: int = 0,
     The one reader of the index-list grammar: comma-separated tokens, each
     ``<int>`` or ``<lo>-<hi>`` (inclusive), whitespace tolerated; an empty
     expression is an empty list.  ``first`` is where the numbering starts --
-    0 for atoms (``model/overview.md`` § 2), 1 for vibrational modes
+    0 for atoms' indices (``model/overview.md`` § 2), 1 for a number a
+    person types: an atom number on the filter panel (:class:`ByIndexRange`,
+    ``web/molview.md`` § 9.5) and a vibrational mode
     (``engines/vibration.md`` § 4.8) -- and ``count``, when the number of
-    items is known, bounds it above.
+    items is known, bounds it above.  The numbers come back as written.
 
     Raises :class:`SelectionError` on a malformed token (a stray comma
     included), a reversed range (``35-0``), or an index outside
-    ``[first, first + count)``.
+    ``[first, first + count)``.  Every digit form is read as one
+    (``NFKC``): a full-width ``１-３`` an East Asian input method types reads
+    as ``1-3``.
     """
     if not expression or not expression.strip():
         return []
+    expression = unicodedata.normalize("NFKC", expression)
     out: set = set()
     for tok in expression.split(","):
         m = _RANGE_TOKEN_RE.fullmatch(tok)
@@ -144,7 +149,10 @@ class ByChainId:
 
 @dataclass(frozen=True)
 class ByIndexRange:
-    """Atoms whose 0-based index matches ``expression``.
+    """Atoms whose number, counted from ``first``, matches ``expression``
+    -- ``first`` 0 an atom's index, 1 the number a person reads on screen,
+    which the filter panel sends as typed (`web/molview.md` § 9.5; the
+    person, 2026-12-24), so a refusal quotes what was typed.
 
     Expression grammar (:func:`parse_index_list`, the one reader --
     the vibration's explicit mode list is read by it too, 1-based):
@@ -157,6 +165,7 @@ class ByIndexRange:
         "42"
     """
     expression: str
+    first: int = 0
     KIND: ClassVar[str] = "by_index_range"
 
 
@@ -289,7 +298,8 @@ def _evaluate(rule: Rule, struct, n: int) -> FrozenSet[int]:
         )
 
     if isinstance(rule, ByIndexRange):
-        return frozenset(parse_index_list(rule.expression, count=n))
+        return frozenset(i - rule.first for i in parse_index_list(
+            rule.expression, first=rule.first, count=n))
 
     if isinstance(rule, ByRegion):
         known = struct.labels()
@@ -395,6 +405,7 @@ _FIELD_KINDS: Dict[str, str] = {
     "expression": "str",
     "name":       "str",
     "n":          "int",
+    "first":      "int",
 }
 
 
@@ -474,6 +485,8 @@ def from_json(payload: Dict[str, Any]) -> Rule:
 
     kwargs: Dict[str, Any] = {}
     for f in fields(cls):
+        if f.name not in payload and f.default is not MISSING:
+            continue                    # a field with a default need not be sent
         if f.name not in payload:
             # ``All`` has no fields; every other rule has at least
             # one required field.  Missing one means the caller

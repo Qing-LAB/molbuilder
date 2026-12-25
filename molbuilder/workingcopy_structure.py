@@ -33,9 +33,9 @@ USED BY: ``/api/structure/save`` -> ``write`` · ``/api/structure/export`` ->
 ``files`` · ``/api/build/load`` -> ``load`` (web/blueprints/build.py) · and
 the task hand-over doors -> ``files``/``write`` · the PySCF script, from
 inside its run -> ``write_moved`` (imported from ``mb_pyscf.pyz``) · the parse
-registry's structure readers -> ``load`` (``parse/coords``) · the paste and
-the upload (``web/blueprints/_shared.structure_from_text``) ->
-``read_document`` · a cited pair against a calculation's record of it --
+registry's structure readers -> ``load`` (``parse/coords``) · the load
+door's text, a paste or the demo's samples
+(``web/blueprints/build._structure_from_text``) -> ``read_document`` · a cited pair against a calculation's record of it --
 the transport composition (``transport.compose``), which refuses on it,
 and says it on the frame-set card (``compose.pair_changed_said``) ->
 :func:`pair_files_changed`.
@@ -56,7 +56,8 @@ from typing import List, NamedTuple, Optional, Sequence, Tuple
 # numpy; the rest of the codec reads through the package.
 try:                                        # inside molbuilder
     from .atom_permutation import LISTED_NOT_STATED, MAP_KEY, AtomIndexMap
-    from .structure import (REMAPPED_NOT_EDITED, Structure, atom_count_in)
+    from .structure import (REMAPPED_NOT_EDITED, Structure, atom_count_in,
+                            xyz_document)
     from .sidecars import molstruct
     from .structure_pair import GeometryChangedError
     from .persist import release, sha256_of, stage_bytes, text_of
@@ -66,7 +67,7 @@ except ImportError:                         # beside a job, in mb_pyscf.pyz
     from atom_permutation import (  # type: ignore[no-redef]
         LISTED_NOT_STATED, MAP_KEY, AtomIndexMap)
     from structure import (  # type: ignore[no-redef]
-        REMAPPED_NOT_EDITED, Structure, atom_count_in)
+        REMAPPED_NOT_EDITED, Structure, atom_count_in, xyz_document)
     import molstruct
     from structure_pair import GeometryChangedError
     from persist import (  # type: ignore[no-redef]
@@ -94,8 +95,10 @@ def lone_xyz_said(name: str, text: str) -> str:
     metadata, quoted whole.  ``name`` is what the person knows it by -- the
     file's name, or the filename a pasted text came with -- and ``text`` its
     content.  One sentence for every door that opens one: the codec's read,
-    and the load route's text."""
-    lines = text.splitlines()
+    and the load route's text.  Its comment line is the one `from_xyz` takes,
+    the document read from its first line that is not blank
+    (:func:`structure.xyz_document`)."""
+    lines = xyz_document(text).splitlines()
     comment = lines[1].strip() if len(lines) > 1 else ""
     return (f"{name} has no .molstruct.json beside it, so only its atoms and "
             f"coordinates were read -- no cell, no labels"
@@ -239,8 +242,8 @@ class StructureCodec:
     #: Extensions RECOGNISED on a target so they are replaced rather than
     #: appended to (:meth:`named`).  ``.extxyz`` and ``.pdb`` are here because
     #: they are names a caller might hand us, NOT ones we produce:
-    #: ``named("run.extxyz")`` is ``run.xyz``, and a ``.pdb`` brought in is
-    #: written as its ``<stem>.xyz``.  Anything else keeps its whole name and
+    #: ``named("run.extxyz")`` is ``run.xyz``, and a ``.pdb`` loaded and
+    #: saved is offered its ``<stem>.xyz`` (:meth:`refused_name`).  Anything else keeps its whole name and
     #: gets the suffix appended, so ``run.v2`` becomes ``run.v2.xyz`` rather
     #: than losing the ``.v2`` a bare ``with_suffix`` would have eaten.
     _REPLACEABLE_SUFFIXES = molstruct.GEOMETRY_SUFFIXES + (".extxyz",)
@@ -556,20 +559,18 @@ class StructureCodec:
     @classmethod
     def format_of_text(cls, text: str, name: str = "") -> str:
         """The container a text holds: the one its ``name`` names when it
-        names a structure file (:meth:`_format_named`) -- a picked or uploaded
-        file's; else, a text with no such name, pasted or piped in, by the
+        names a structure file (:meth:`_format_named`) -- a picked file's;
+        else, a text with no such name, pasted or piped in, by the
         format's own first-line rule: an XYZ's first non-blank line is its
         atom count, a positive integer; anything else is a PDB, whose header
-        lines can push its first atom far into the file.  A text misjudged
-        fails in its reader, which says it could not parse."""
+        lines can push its first atom far into the file -- the first line
+        :func:`structure.xyz_document` reads from.  A text misjudged fails in
+        its reader, which says it could not parse."""
         if molstruct.is_geometry(name):
             return cls._format_named(name)
-        for line in text.splitlines():
-            line = line.strip()
-            if not line:
-                continue
+        for line in xyz_document(text).splitlines()[:1]:
             try:
-                return "xyz" if int(line) > 0 else "pdb"
+                return "xyz" if int(line.strip()) > 0 else "pdb"
             except ValueError:
                 return "pdb"
         return "pdb"
@@ -581,9 +582,7 @@ class StructureCodec:
         a sidecar's name, the geometry it pairs with (``x.molstruct.json``
         -> ``x.xyz``, `molstruct.is_sidecar`; the name read backwards by
         `runfiles.paired_geometry_of`); a recognised extension
-        replaced, any other kept and the ``.xyz`` appended.  Asked by
-        :meth:`files` for an export, by the upload for a file brought in,
-        and by :meth:`refused_name` for the name it offers."""
+        replaced, any other kept and the ``.xyz`` appended."""
         target = Path(target)
         if molstruct.is_sidecar(target):
             return target.with_name(paired_geometry_of(target.name))

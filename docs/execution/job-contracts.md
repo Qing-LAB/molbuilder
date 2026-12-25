@@ -1957,7 +1957,7 @@ meant:
 - a plan's `asked` and `written_at`, a job's `resources.continue_retries`; a
   run card's `continue_retries`;
 - a template item's catalogue declarations no reader takes from the file
-  (`at_least`, `run_card`);
+  (`at_least`, `run_card`, `required`);
 - a transport data file's frame-set rows before @14 (2.81.0) — `/structure`'s
   `mode_index_1based`, `frequency_cm1`, `temperature_k`, `mean_quanta`,
   `zero_point_amplitude_amu12_ang`, `max_displacement_ang`,

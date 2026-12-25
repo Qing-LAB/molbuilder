@@ -106,7 +106,8 @@ export function dialogHint(text) { return _node("p", "mb-dialog-hint", text); }
 /** A labelled input, stacked: ``{wrap, input}`` -- a choice among
  *  ``spec.options`` (``[[value, text], ...]``) a ``<select>``; a
  *  ``type: "checkbox"`` a tick beside its label, ticked where ``spec.value``
- *  is true; ``spec.hidden`` a field not shown until its dialog shows it. */
+ *  is true; ``spec.hidden`` a field not shown until its dialog shows it;
+ *  ``spec.multiple`` a file field that takes several files at once. */
 export function dialogField(label, spec) {
   spec = spec || {};
   const tick = spec.type === "checkbox";
@@ -123,6 +124,7 @@ export function dialogField(label, spec) {
     }
   } else {
     input.type = spec.type || "text";
+    if (spec.multiple) input.multiple = true;
   }
   if (tick) {
     input.checked = Boolean(spec.value);
@@ -171,7 +173,8 @@ export function dialogActions(buttons) {
 /** Ask for one or more values.
  *
  *  ``opts``: ``{title, hint?, fields: [{name, label, value?, type?,
- *  placeholder?, attrs?, options?, hidden?}], note?, validate?, onInput?,
+ *  placeholder?, attrs?, options?, hidden?, multiple?}], note?, validate?,
+ *  onInput?,
  *  confirmLabel?, danger?, extra?}``.  ``note``, where given, is a line
  *  under the fields -- what the values typed mean.  ``onInput(values,
  *  {setHint, setNote, show})``, where given, is told the values at every
@@ -187,7 +190,8 @@ export function dialogActions(buttons) {
  *  the first focus on the field, never on the button.
  *
  *  Resolves to ``{name: value}`` -- a text field's value as typed, a file
- *  field's chosen File (or null), a tick's true or false -- or ``null`` on
+ *  field's chosen File (or null) -- every File chosen, an array, for one
+ *  marked ``multiple`` -- a tick's true or false -- or ``null`` on
  *  cancel.  A dialog whose note follows its fields (``onInput``) is
  *  anchored at its top (``.mb-dialog-follows``), growing downward only,
  *  its note never shrinking while it is open. */
@@ -221,7 +225,8 @@ export function askFields(opts) {
     const out = {};
     for (const [name, input] of inputs) {
       out[name] = input.type === "file"
-        ? ((input.files && input.files[0]) || null)
+        ? (input.multiple ? Array.from(input.files || [])
+                          : ((input.files && input.files[0]) || null))
         : input.type === "checkbox" ? input.checked : input.value;
     }
     return out;

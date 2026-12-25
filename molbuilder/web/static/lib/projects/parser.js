@@ -35,7 +35,7 @@ function _modelOf(viewer) {
 
 
 /**
- * openMolecule(viewer, path, { confirmDiscard?, restore? }) -- THE load door (contract §2).
+ * openMolecule(viewer, path, { restore? }) -- THE load door (contract §2).
  *
  * FILE-ONLY load (model/structure.md § 2.4): hand the PATH to the model install
  * primitive (`molview.data.installMolecule({path})`), which POSTs it to `/api/build/load`
@@ -44,12 +44,13 @@ function _modelOf(viewer) {
  * bytes and derives no sidecar path -- Python owns the file access + the pairing.  A
  * missing sidecar is NOT an error (a lone file loads as atoms and coordinates, and
  * the answer says so -- model/structure.md § 2.3); format (.xyz vs
- * .pdb) is dispatched server-side from the extension.  `confirmDiscard` is the injected
- * dirty-canvas gate (UI policy; this layer stays DOM-free).  `restore: true` asks for
+ * .pdb) is dispatched server-side from the extension.  It asks nothing: the tabs
+ * that open a file through it have read-only viewers, no work to lose
+ * (`ui-contract.md` § 11, *One confirm*).  `restore: true` asks for
  * a file in an engine's order put back in the user order, said in the answer's
  * `structure.restored` notice (`model/overview.md` § 2.2a) -- a viewer that names
  * atoms in the user order, the transport report, asks it.  Returns `{ok:true, payload}`
- * | `{ok:false, cancelled|error}`.
+ * | `{ok:false, error}`.
  */
 export async function openMolecule(viewer, path, opts) {
   opts = opts || {};
@@ -59,13 +60,6 @@ export async function openMolecule(viewer, path, opts) {
   const model = _modelOf(viewer);
   if (!model) {
     return { ok: false, error: "projects.parser.openMolecule: no viewer was given to load into" };
-  }
-  // Dirty-canvas gate (injected UI policy): a fresh open discards unsaved edits.
-  // `uncommitted` is the viewer's own answer to "is there work here that is not
-  // on the sequence yet" (molview.md § 11.2) -- a value it holds, not a question.
-  if (typeof opts.confirmDiscard === "function" && model.uncommitted) {
-    const proceed = await opts.confirmDiscard();
-    if (!proceed) return { ok: false, cancelled: true };
   }
   // FILE-ONLY load (model/structure.md § 2.4): hand the PATH to the model; the SERVER
   // reads the .xyz + paired .molstruct.json through StructureCodec.load -- Python owns
@@ -91,8 +85,8 @@ export async function openMolecule(viewer, path, opts) {
        * outright is not an EDIT of the one on screen, which is what read-only
        * exists to prevent, and this door is reached only to show a file --
        * the Load button, a double-click in the sidebar, a viewer opening the
-       * file it presents.  Work that would be lost is guarded above, by the
-       * confirm. */
+       * file it presents.  A viewer reached here is read-only, with no work
+       * to lose (`ui-contract.md` § 11, *One confirm*). */
       enforce: true,
     });
   } catch (e) {

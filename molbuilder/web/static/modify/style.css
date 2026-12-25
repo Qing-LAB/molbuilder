@@ -352,13 +352,16 @@ html, body { height: 100%; }
 }
 
 /* Timeline dirty/target indicator next to Retract (viewer.js
- * refreshUndoButton): a passive flag showing whether there are unsaved edits
- * and which state Retract restores -- unsaved in the shell's warning tone
+ * refreshUndoButton): a passive flag showing whether there are edits not on
+ * the timeline and which state Retract restores -- those in the shell's
+ * warning tone
  * (`status.tone`), at rest at a clean checkpoint. */
 .modify-timeline-status {
     font: var(--text-2xs)/1.2 var(--font-sans);
     color: var(--text-muted);
-    white-space: nowrap;
+    /* Breaks where the Modify card is narrow, rather than running into its
+       inset (`ui-contract.md` § 4, one inset per card). */
+    white-space: normal;
     user-select: none;
     align-self: center;
 }

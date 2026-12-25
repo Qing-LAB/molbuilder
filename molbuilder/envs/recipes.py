@@ -1086,8 +1086,9 @@ class Recipe:
         cleanly (see MDtools' ``quit``).
     system_preconditions
         Free-text strings describing host-level requirements (e.g.,
-        ``"NVIDIA driver supporting CUDA >= 13"``) that the doctor
-        surfaces but does NOT attempt to install.  Per the 2026-06-14
+        ``"NVIDIA driver supporting CUDA >= 13"``), printed by
+        ``envs._cli._machine_has_to_provide`` (`env-framework.md` § 6) --
+        never installed.  Per the 2026-06-14
         design call, anything below conda-env scope is system layer.
     """
     name: str
@@ -1369,13 +1370,8 @@ def _pyscf(cuda_version: str) -> Recipe:
             "pyscf", "pyscf-dispersion", "geometric",
             # git: uniform across every env -- see _HOST for why.
             "git",
-            # ASE: the script reads the geometry the rung before it left
-            # through molbuilder's one XYZ reader, `Structure.from_xyz`,
-            # imported from `mb_pyscf.pyz` -- and that parse is ASE's
-            # (`engines/pyscf.md` § 3).  Every job env carries it, so which
-            # engine or switch a job runs under never changes what it can
-            # import (plan W36 ⑤; the SIESTA envs carry it for their
-            # vibration's finish, `engines/vibration.md` § 5.5).
+            # ASE: why every job env carries it -- `ops/installation.md`
+            # § 3, the job envs' row.
             "ase",
             # netCDF4: a vibration result's data file, written by the deck
             # beside its JSON (`engines/vibration.md` § 6.10, parts 5-6;
@@ -1553,11 +1549,10 @@ _SIESTA = Recipe(
                     # beside the job after the force-constant run, its
                     # masses read from the deck, where prep states them
                     # (`engines/vibration.md` § 5.5,
-                    # `runwrap.members`).  ASE: for the file
-                    # IO a job's own python may need -- a monitor reader
-                    # of a run's files among it (plan W36 ⑤; the user,
-                    # 2026-10-10).  Both are in the GPU recipe too, so the
-                    # GPU switch never changes what a job can import.
+                    # `runwrap.members`).  ASE: why every job env carries
+                    # it -- `ops/installation.md` § 3, the job envs' row.
+                    # Both are in the GPU recipe too, so the GPU switch never
+                    # changes what a job can import.
                     #
                     # sisl: SIESTA's own reader of its outputs -- the
                     # Hamiltonian and overlap (.HSX, .TSHS, binary),
@@ -2531,10 +2526,12 @@ def _siesta_gpu(cuda_version: str) -> Recipe:
             # libraries" recommends.
             #
             # numpy: what the job's own python imports to finish a
-            # vibration (`engines/vibration.md` § 5.5); ASE, for the file IO
-            # a job's own python may need; and sisl, SIESTA's own reader of
-            # its binary outputs: the same three the packaged recipe
-            # carries, so the GPU switch never changes what a job can import
+            # vibration (`engines/vibration.md` § 5.5); ASE, which every job
+            # env carries (`ops/installation.md` § 3, the job envs' row); and
+            # sisl, SIESTA's own
+            # reader of its binary outputs: the same three the packaged
+            # recipe carries, so the GPU switch never changes what a job can
+            # import
             # (plan W36 ⑤; `engines/vibration.md` § 5.10 D5).
             # netCDF4: a vibration result's data file (`engines/vibration.md`
             # § 6.10, parts 5-6); sisl brings it, listed for its own reason.
@@ -2806,13 +2803,11 @@ _JUPYTER = Recipe(
                  "print('jupyternb OK')\""),
     verify_expect_contains="jupyternb OK",
     system_preconditions=(
-        "Nothing beyond what `serve` already has: the notebook listens on "
-        "127.0.0.1 only, and the browser reaches it through molbuilder's "
-        "own port, at /jupyter/.",
-        "A free TCP port at <serve port> + 1 on 127.0.0.1.  A live kernel "
-        "is arbitrary code execution as the account running the server, "
-        "which is why starting, stopping and reaching it are admin actions"
-        ".",
+        "A free TCP port at <serve port> + 1 on 127.0.0.1: the notebook "
+        "listens there only, and the browser reaches it through "
+        "molbuilder's own port, at /jupyter/.  A live kernel is arbitrary "
+        "code execution as the account running the server, which is why "
+        "starting, stopping and reaching it are admin actions.",
         "For the WebPDF export: the system libraries headless Chromium "
         "needs (libnss3, libatk-bridge, libgbm and their kind; the install "
         "never runs `playwright install-deps`, which needs root), and, as "

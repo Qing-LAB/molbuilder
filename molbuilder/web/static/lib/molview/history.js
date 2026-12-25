@@ -61,7 +61,7 @@ const VERSION = 2;
  *                `tag`            — whose bytes these are (workspace.md § 4). The
  *                                   viewer's `owner`, so two viewers on one page
  *                                   never write over each other.
- *                `onBadge(flag)`  — the unsaved-changes badge changed
+ *                `onBadge(flag)`  — the timeline badge changed
  *
  * Note what is NOT handed: anything that would let this look inside a state.
  *
@@ -328,9 +328,32 @@ export function createHistory(handed) {
         return position;
     }
 
+    /* WHERE A STEP GOES (§ 11.2's table) -- the one answer `load` moves by
+     * and `retract_to` names, so the line that says where a Retract goes and
+     * the Retract cannot disagree.  `load(0)` restores where you are; a step
+     * back from work no point holds spends that work first, landing on the
+     * point it followed; any other step moves by its count.  A POINT THE
+     * SERVER REFUSED IS STEPPED PAST: a Retract goes to the last point it
+     * stored, or nowhere -- null -- when it stored none. */
+    function targetOf(step) {
+        let target;
+        if (step === 0) {
+            target = position;                 // restore where I was
+        } else if (step < 0 && uncommitted) {
+            target = position;                 // spend the work first
+        } else {
+            target = position + step;
+        }
+        const way = step < 0 ? -1 : (step > 0 ? 1 : 0);
+        while (way && refused.has(target)) target += way;
+        return (target < 0 || target > highest) ? null : target;
+    }
+
     return {
         /* ── Where you are ──────────────────────────────────────────────── */
         get state_index() { return position; },
+        // Where a Retract would go now -- `load(-1)`'s target, or null.
+        get retract_to() { return targetOf(-1); },
         // The badge is not bookkeeping: it shows in the corner of the 3D window,
         // so "there is work here that is not on the sequence yet" is visible
         // without opening a menu. Without it, work no point holds would be
@@ -426,11 +449,11 @@ export function createHistory(handed) {
         //   load(0)  — NOT A MOVE: put back the point you were on. Zero is a
         //              different verb, and it is what a session restore needs.
         //
-        // A RETRACT SPENDS UNSAVED WORK FIRST. From a point with work no point
-        // holds sitting on top of it, the first Retract discards that work and
-        // leaves you ON that point; only the next one steps to the point before it. The
-        // first press undoes what you just did, not what you had already decided
-        // to keep.
+        // A RETRACT SPENDS WORK NOT ON THE SEQUENCE FIRST. From a point with
+        // work no point holds sitting on top of it, the first Retract discards
+        // that work and leaves you ON that point; only the next one steps to
+        // the point before it. The first press undoes what you just did, not
+        // what you had already decided to keep.
         async load(step) {
             /* A FRESH VIEWER ADOPTS THE SEQUENCE THAT IS ALREADY THERE (§ 11.2a).
              *
@@ -453,19 +476,8 @@ export function createHistory(handed) {
              * The write machine cannot prevent it: SETTLED / CHANGING / WRITING
              * queue writes behind other writes, and a read is not a write. */
             await settled();
-            let target;
-            if (step === 0) {
-                target = position;                 // restore where I was
-            } else if (step < 0 && uncommitted) {
-                target = position;                 // spend the unsaved work first
-            } else {
-                target = position + step;
-            }
-            // A POINT THE SERVER REFUSED IS STEPPED PAST: a Retract goes to
-            // the last point it stored, or nowhere when it stored none.
-            const way = step < 0 ? -1 : (step > 0 ? 1 : 0);
-            while (way && refused.has(target)) target += way;
-            if (target < 0 || target > highest) return null;
+            const target = targetOf(step);
+            if (target === null) return null;
             const mine = opened;
 
             /* THE POINT COMES BACK BY ITS NUMBER, under this tag.

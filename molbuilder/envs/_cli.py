@@ -198,6 +198,27 @@ def cmd_list() -> None:
 _fix_cmd = _hints.fix_cmd
 
 
+def _machine_has_to_provide(recipe, indent: str = "") -> list:
+    """WHAT THE MACHINE HAS TO PROVIDE for ``recipe`` -- its
+    `Recipe.system_preconditions` as lines, each wrapped at 72 under
+    ``indent`` and never split at a hyphen, so a package name such as
+    libatk-bridge stays whole, under one heading; ``[]`` where it names
+    nothing.  The one
+    wording a source build's ``install --dry-run`` prints, and doctor and
+    bootstrap where an env's check fails (`env-framework.md` § 6): a check
+    can fail for something no package delivers -- the notebook env's
+    Chromium without the system libraries it loads."""
+    if not recipe.system_preconditions:
+        return []
+    lines = [indent + "This machine has to provide:"]
+    for text in recipe.system_preconditions:
+        lines.extend(_textwrap.wrap(
+            " ".join(text.split()), width=72, break_on_hyphens=False,
+            initial_indent=indent + "  * ",
+            subsequent_indent=indent + "    "))
+    return lines
+
+
 def _render_doctor(reports: Iterable[_doctor.EnvReport]) -> int:
     """Print the doctor report.  Returns a process exit code:
     0 when every present env verified ok (or is verify-skipped),
@@ -248,6 +269,8 @@ def _render_doctor(reports: Iterable[_doctor.EnvReport]) -> int:
                     for ln in rep.verify_output.strip().splitlines()[:8]
                 )
                 click.echo(indented)
+            for line in _machine_has_to_provide(rep.recipe, "    "):
+                click.echo(line)
             # A BACKEND WITH POST-INSTALL STEPS can fail its check with every
             # package there -- a step its recipe gained after the env was
             # built (`env-framework.md` § 4.4) -- and `install` runs them
@@ -1473,12 +1496,8 @@ def cmd_install(name: str, dry_run: bool, check: bool,
             # GPU path at run time -- it is not needed to build).
             if recipe.system_preconditions:
                 click.echo("")
-                click.echo("This machine has to provide:")
-                for line in recipe.system_preconditions:
-                    wrapped = _textwrap.fill(
-                        " ".join(line.split()), width=72,
-                        initial_indent="  * ", subsequent_indent="    ")
-                    click.echo(wrapped)
+                for line in _machine_has_to_provide(recipe):
+                    click.echo(line)
                 click.echo("")
             if env_for_probe is None:
                 click.echo("Detection note (env not yet created):")

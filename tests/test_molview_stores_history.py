@@ -13,7 +13,7 @@ The rows of ``docs/web/molview.md`` § 13.3 guarded here:
     § 11.2 a bracketed change writes once, at the end
     § 1.1, § 11.2 an operation that declares no point: the next Retract
            discards its work
-    § 11.2 a Retract spends unsaved work first
+    § 11.2 a Retract spends work not on the sequence first
     § 11.2 Save state drops what was above it
     § 11.2 `load(0)` puts back the point you are on
     § 11.2 a read waits for a write that has not finished
@@ -215,33 +215,6 @@ def test_a_half_typed_row_constrains_nothing():
     )
     assert out["allBlank"] is None and out["none"] is None, (
         "no rows means no filter at all — not a filter that matches nothing"
-    )
-
-
-def test_by_atom_index_crosses_the_numbering_boundary_exactly_once():
-    """§ 13.3: "a typed range like `1-4, 6` selects the atoms a user would count
-    off on screen, at any structure size, without drifting by one — and the shift
-    happens at one point, not at each row."
-    """
-    out = _run(
-        """
-        const rule = S.buildRule([{ kind: "by_index", value: "1-4, 6" }], "and");
-        const two = S.buildRule([
-            { kind: "by_index", value: "1-4" },
-            { kind: "by_index", value: "10-11" },
-        ], "or");
-        const named = S.buildRule([{ kind: "by_element", value: "Au" }], "and");
-        console.log(JSON.stringify({ rule, two, named }));
-        """
-    )
-    assert out["rule"] == {"op": "by_index_range", "expression": "0-3, 5"}, (
-        f"the typed range must shift once, into the server's rule: {out['rule']}"
-    )
-    assert [r["expression"] for r in out["two"]["operands"]] == ["0-3", "9-10"], (
-        "each index row shifts, and shifts once"
-    )
-    assert out["named"] == {"op": "by_element", "elements": ["Au"]}, (
-        f"a row that compares names to names must never touch a number: {out['named']}"
     )
 
 
@@ -648,9 +621,10 @@ def test_one_retract_discards_every_change_no_point_holds(app_at):
     assert out["badge"] is False
 
 
-def test_a_retract_spends_unsaved_work_first(app_at):
-    """A first Retract that skipped the point under unsaved work would throw
-    away what the user had decided to keep along with what they just did.
+def test_a_retract_spends_work_not_on_the_sequence_first(app_at):
+    """A first Retract that skipped the point under work not on the
+    sequence would throw away what the user had decided to keep along with
+    what they just did.
 
     § 13.3: "from a point with work no point holds on top, one Retract lands
     ON that point with the work discarded; a second lands on the point before
@@ -661,7 +635,7 @@ def test_a_retract_spends_unsaved_work_first(app_at):
         await h.anchor();                        // point 0 == "opened"
         edit("first edit");
         await h.save(1);                         // point 1 == "first edit"
-        edit("unsaved work");                    // sits on top of point 1
+        edit("off the sequence");                // sits on top of point 1
 
         await h.undo();
         const afterFirst = { at: h.state_index, restored: restored.slice() };
@@ -1025,7 +999,7 @@ def test_a_sequence_outlives_its_page_and_a_fresh_viewer_takes_it_up(app_at):
             restored: two.restored.slice(),
         };
 
-        // And the sequence is usable: Retract spends the unsaved work first,
+        // And the sequence is usable: Retract spends the work not on the sequence first,
         // landing on the point that was saved (§ 11.2).
         const retracted = await two.h.load(-1);
 
@@ -1063,7 +1037,7 @@ def test_a_sequence_outlives_its_page_and_a_fresh_viewer_takes_it_up(app_at):
     )
     # And the adopted sequence actually works.
     assert out["retracted"] == 1 and out["atAfterRetract"] == 1, (
-        f"Retract on an adopted sequence did not spend the unsaved work first: "
+        f"Retract on an adopted sequence did not spend the work not on the sequence first: "
         f"{out['retracted']!r} / {out['atAfterRetract']!r}"
     )
     assert out["restoredAfterRetract"] == "after-open", (

@@ -21,15 +21,17 @@
 /* ══ Numbering ═══════════════════════════════════════════════════════════════
  *
  * § 11.5: atom numbers are 0-based in code and 1-based on screen, and "MolView
- * never writes a bare +1 of its own anywhere". Every surface that shows or
- * accepts an atom number comes through here — the measurement readout, the
- * atom-list column, the atom-number labels in the 3D window, the filter panel —
+ * never writes a bare +1 of its own anywhere". Every surface that shows an
+ * atom number comes through here — the measurement readout, the atom-list
+ * column, the atom-number labels in the 3D window; the filter panel's typed
+ * numbers go to the server as typed, their numbering stated (§ 9.5) —
  * which is why they cannot drift apart, and why the first atom reads as #1
  * everywhere even though the code sees 0.
  *
  * This is the browser end of a rule that spans the application: the server
- * never translates -- its messages name the index, said as one -- and the
- * number a user reads here is index + 1 of the structure this view holds: a
+ * translates only a number list sent with its numbering stated (`first`, the
+ * filter panel's typed range, § 9.5) -- its messages otherwise name the
+ * index, said as one -- and the number a user reads here is index + 1 of the structure this view holds: a
  * deck's own number for the atom where the deck lists the atoms as the view
  * does, not where a calculation sorted them (model/overview.md § 2.2b, F5).
  * Its single home is model/overview.md § 2; MolView defers to it rather than
@@ -41,58 +43,6 @@ export function toDisplay(index) { return index + 1; }
 
 /** The number the code holds, from the number a user typed. */
 export function fromDisplay(number) { return number - 1; }
-
-/**
- * Shift every whole number and range bound in a by-index expression.
- *
- *     "1-4, 6, 10-11"  --shiftExpression(-1)-->  "0-3, 5, 9-10"
- *
- * § 9.5: "by atom number" is the one filter row that crosses the numbering
- * boundary, because an atom's index is not something it HAS — it is where it
- * sits. The user types 1-based, matching what is on screen; the rule sent is
- * 0-based; and the shift happens exactly once, here, at the point the row
- * becomes a rule. Every other row compares names to names and never touches a
- * number.
- *
- * Token order is preserved and whitespace is tolerated. A token that is not a
- * number or a range is passed through untouched — the server validates the rule,
- * and silently dropping what it does not recognise would hide a typo rather than
- * report it.
- */
-export function shiftExpression(expression, delta) {
-    if (typeof expression !== "string") return expression;
-    /* DIGITS AS TYPED, ONE FORM: a full-width "１-３" (an East Asian input
-     * method's) is read as "1-3" before the shift, so the one shift is never
-     * skipped -- the server reads ASCII digits alone. */
-    return expression.normalize("NFKC").split(",").map(function (token) {
-        const t = token.trim();
-        if (t === "") return t;
-        const range = t.match(/^(\d+)\s*-\s*(\d+)$/);
-        if (range) {
-            return (parseInt(range[1], 10) + delta) + "-"
-                 + (parseInt(range[2], 10) + delta);
-        }
-        if (/^\d+$/.test(t)) return String(parseInt(t, 10) + delta);
-        return t;
-    }).join(", ");
-}
-
-/**
- * A by-index expression as the user typed it (1-based), turned into the 0-based
- * one the server's rule expects.
- *
- * The named direction lives here rather than at the call site so that no caller
- * writes the shift itself — a caller passing a delta would be a caller that
- * knows which way it goes, and that knowledge is exactly what § 11.5 keeps in
- * one place.
- */
-export function expressionToCode(expression) {
-    // THROUGH `fromDisplay`, not through a delta written here. § 11.5 says this
-    // file is the single home of the translation and that "MolView never writes
-    // a bare +1 of its own anywhere". One number, one place, including inside
-    // the file that owns it.
-    return shiftExpression(expression, fromDisplay(0));
-}
 
 
 /* ══ The formula ═════════════════════════════════════════════════════════════

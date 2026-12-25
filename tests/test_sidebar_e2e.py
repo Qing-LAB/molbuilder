@@ -119,21 +119,28 @@ def test_a_project_is_deleted_only_once_its_name_is_typed(
 
 
 def test_the_create_bar_makes_a_project_a_folder_and_an_upload(
-        page, app_per_test, isolated_projects_root, tmp_path_factory,
-        data_dir):
+        page, app_per_test, isolated_projects_root, tmp_path_factory):
     """The sidebar's three actions (`web/projects.md` § 4), each pressed and
     its dialog answered: what it made is on disk and in the list, and the
-    sidebar is where the person now works.
+    sidebar is where the person now works.  A structure picked with its
+    sidecar arrives with it: the Upload button takes several files at once
+    (`web/projects.md` § 5, `upload`), and never replaces a file there
+    (§ 4.1).
 
     THE SILENT FAILURE: a button losing its id leaves the JS unable to wire
     it: the control renders and does nothing when clicked, with no error
     anywhere."""
     from playwright.sync_api import expect
+    from support.road import H2, road_structure
+    from molbuilder.workingcopy_structure import StructureCodec
     root = isolated_projects_root.resolve()
     proj = root / "made"
     notes = proj / "user" / "notes"
-    src = tmp_path_factory.mktemp("on_disk") / "water.xyz"
-    src.write_text("3\nwater\nO 0 0 0\nH 0.957 0 0\nH -0.239 0.927 0\n")
+    # A PAIR WRITTEN ELSEWHERE, as a person brings one in: its held atom and
+    # its box in the sidecar.
+    on_disk = tmp_path_factory.mktemp("on_disk")
+    StructureCodec().write(road_structure(H2), on_disk / "x.xyz")
+    picked = [on_disk / "x.molstruct.json", on_disk / "x.xyz"]
     bar = page.locator(".ps-create-bar")
     asked = page.locator("dialog.mb-dialog[open]")
 
@@ -173,55 +180,40 @@ def test_the_create_bar_makes_a_project_a_folder_and_an_upload(
         "Upload", timeout=WAIT_MS)
     bar.locator("#ps-create-upload-btn").click()
     asked.wait_for(state="visible", timeout=WAIT_MS)
-    asked.locator("input[data-role='file']").set_input_files(str(src))
+    # BOTH FILES PICKED AT ONCE (`web/projects.md` § 5, `upload`): each
+    # placed as it came, under its own name (§ 4.1), and SAID WHERE THEY
+    # LANDED in one notification.
+    asked.locator("input[data-role='files']").set_input_files(
+        [str(f) for f in picked])
     asked.locator("[data-action='confirm']").click()
-    row(page, notes / "water.xyz").wait_for(state="visible", timeout=WAIT_MS)
-    # A STRUCTURE FILE IS WRITTEN AS A PAIR, through the codec
-    # (`model/structure.md` § 2.4): its sidecar beside it, the pair reading
-    # the atoms uploaded.
-    from molbuilder.workingcopy_structure import StructureCodec
-    assert (notes / "water.molstruct.json").is_file()
-    assert StructureCodec().load(notes / "water.xyz").n_atoms == 3
-    # ...AND SAID WHERE IT LANDED (`projects.md` § 5, `upload`): the path the
-    # server wrote.  THE SILENT FAILURE (to 2.69.17): nothing said on success.
+    for f in picked:
+        row(page, notes / f.name).wait_for(state="visible", timeout=WAIT_MS)
+    assert {f.name: (notes / f.name).read_bytes() for f in picked} == {
+        f.name: f.read_bytes() for f in picked}
     said = page.locator("#app-notifications .app-notification",
-                        has_text="Uploaded water.xyz")
-    expect(said).to_contain_text("as made/user/notes/water.xyz.",
-                                 timeout=WAIT_MS)
+                        has_text="Uploaded")
+    for f in picked:
+        expect(said).to_contain_text(f"made/user/notes/{f.name}",
+                                     timeout=WAIT_MS)
 
-    # A PDB A PERSON BRINGS IN is imported as its .xyz (`model/structure.md`
-    # § 2.4: a .pdb is read, never written), and the sidebar says so.
-    pdb = data_dir / "multi_chain_well_formed.pdb"
+    # THE SAME NAME AGAIN (`projects.md` § 4.1, the person, 2026-12-24): an
+    # upload never replaces a file -- nothing asked, the file there kept,
+    # and the notification says to delete it first.
+    moved = road_structure(H2)
+    moved.positions[:, 2] += 1.0
+    again = tmp_path_factory.mktemp("again")
+    StructureCodec().write(moved, again / "x.xyz")
+    kept = (notes / "x.xyz").read_bytes()
     bar.locator("#ps-create-upload-btn").click()
     asked.wait_for(state="visible", timeout=WAIT_MS)
-    asked.locator("input[data-role='file']").set_input_files(str(pdb))
+    asked.locator("input[data-role='files']").set_input_files(
+        str(again / "x.xyz"))
     asked.locator("[data-action='confirm']").click()
-    row(page, notes / "multi_chain_well_formed.xyz").wait_for(
-        state="visible", timeout=WAIT_MS)
     expect(page.locator("#app-notifications .app-notification",
-                        has_text=f"Uploaded {pdb.name}")).to_contain_text(
-        "as made/user/notes/multi_chain_well_formed.xyz.", timeout=WAIT_MS)
-    assert not (notes / pdb.name).exists()
-
-    # THE SAME NAME AGAIN (`projects.md` § 3, 2.69.10): the files door asks
-    # the one overwrite question, naming both halves a yes replaces, and a
-    # yes replaces the pair.
-    from support.road import until
-    again = tmp_path_factory.mktemp("again") / "water.xyz"
-    again.write_text("3\nwater, moved\nO 0 0 1\nH 0.957 0 1\nH -0.239 0.927 1\n")
-    bar.locator("#ps-create-upload-btn").click()
-    asked.wait_for(state="visible", timeout=WAIT_MS)
-    asked.locator("input[data-role='file']").set_input_files(str(again))
-    asked.locator("[data-action='confirm']").click()
-    replace = page.locator("dialog.mb-dialog[open]",
-                           has_text="Overwrite water.xyz?")
-    replace.wait_for(state="visible", timeout=WAIT_MS)
-    expect(replace).to_contain_text("water.molstruct.json")
-    replace.locator("[data-action='discard']").click()
-    replace.wait_for(state="detached", timeout=WAIT_MS)
-    until(lambda: StructureCodec().load(notes / "water.xyz")
-          .positions[0][2] == 1.0, within=WAIT_MS / 1000,
-          what="the yes replaced the pair")
+                        has_text="delete it first")).to_contain_text(
+        "x.xyz", timeout=WAIT_MS)
+    expect(page.locator("dialog.mb-dialog[open]")).to_have_count(0)
+    assert (notes / "x.xyz").read_bytes() == kept
 
 
 @pytest.mark.parametrize("scrolled, stays", [

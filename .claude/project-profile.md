@@ -162,8 +162,8 @@ its readers.
   (`_shared.ok_structure_response`, `periodicity_gate.validate_periodicity`)
   — and the one filter and composer an action's line asks
   (`withoutConditions`, `outcome`, `lib/validation-findings.js`): read by the
-  Molbuilder tab's lines, MolView's Export line and label write, an upload's
-  line, the Results tab's trajectory line (`outcome`, `lib/trajectory/core.js`
+  Molbuilder tab's lines, MolView's Export line and label write, the
+  Results tab's trajectory line (`outcome`, `lib/trajectory/core.js`
   `_withRunNotes`) and the hand-over (`toneOf`) (`science/validation.md` R2a,
   `web/molview.md` § 6.8).
 - `lib/plot-box.js` `draw` — every Results chart but the spectrum's: its box,
@@ -194,7 +194,7 @@ tool itself).
   set (by node id; never `-k`, not even after `--`); pytest's own options
   after `--`
   (`run tests/x.py -- --tb=short`); default workers.
-- The whole fast suite is `run none2e` (8072 tests, about ten and a half
+- The whole fast suite is `run none2e` (8073 tests, about ten and a half
   minutes at 2.116.1); it is never a default release step — only when a
   targeted set cannot bound the change, said why first. The slow browser and
   engine tests run once, last, and only the named files

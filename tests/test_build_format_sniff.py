@@ -17,10 +17,14 @@ from support.road import molbuilder
 _A_PDB = "multi_chain_well_formed.pdb"
 
 #: Each row: the structure piped in -- a person's PDB, its title before its
-#: first atom, or the XYZ a build writes.
+#: first atom, or the XYZ a build writes, as written or pasted with a blank
+#: line above its count (`model/structure.md` § 2.3: read from its first line
+#: that is not blank, the line the format was judged by).
 _ROWS = [
     dict(name="a PDB, its header before its first atom", fmt="pdb"),
     dict(name="an XYZ, its count first", fmt="xyz"),
+    dict(name="an XYZ pasted with a blank line above its count", fmt="xyz",
+         above="\n"),
 ]
 
 
@@ -40,7 +44,7 @@ def test_a_structure_piped_in_is_read_in_its_format(row, tmp_path, data_dir):
         assert made.exit_code == 0, made.output
     out = tmp_path / "edited.xyz"
     piped = molbuilder("modify", "-", out, "--delete", "0", "--yes",
-                       input=built.read_text())
+                       input=row.get("above", "") + built.read_text())
     assert piped.exit_code == 0, piped.output
     was, got = StructureCodec().load(built), StructureCodec().load(out)
     assert list(got.elements) == list(was.elements)[1:]

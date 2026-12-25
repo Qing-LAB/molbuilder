@@ -31,7 +31,6 @@ import {
   apiZipPrepare,
 } from "./api.js";
 import { pageBusy } from "../page-busy.js";
-import { confirmOverwrite } from "./dialogs.js";
 
 /* The selection's two names in what this tab keeps (`lib/page-prefs.js`,
  * `runtime.md` § 3), which keys them `molbuilder.<name>`. */
@@ -453,8 +452,8 @@ async function refresh(opts) {
  * For a Blob argument (viewer animation / image export
  * save-to-project) the call is routed to /api/files/upload as a
  * multipart POST: ``opts.autoRename`` picks ``<stem>-2<ext>`` for a name
- * already there, else ``overwrite=true``.  Same envelope shape on
- * return.
+ * already there; without it such a name is refused, as every upload's is
+ * (`projects.md` § 4.1).  Same envelope shape on return.
  *
  * Returns:
  *   * ``{ok: true, path, relPath, size, mtime}`` on success, the
@@ -482,15 +481,10 @@ export async function writeFile(path, text, opts) {
     }
     const filename = basename(path);
     // opts.autoRename (camelCase from the embed) maps to the
-    // server's auto_rename form field.  When set, overwrite is
-    // intentionally omitted so the server falls through to the
-    // suffix-picker path rather than clobbering; otherwise the
-    // default is overwrite=true.
-    const useAutoRename = opts && opts.autoRename;
+    // server's auto_rename form field, its suffix-picker.
     const w = await apiUpload(dir, text, {
       filename:    filename,
-      overwrite:   useAutoRename ? false : true,
-      auto_rename: !!useAutoRename,
+      auto_rename: !!(opts && opts.autoRename),
       signal:      opts && opts.signal,
     });
     if (!w.ok) {
@@ -618,24 +612,14 @@ async function copy(path, destDir, opts) {
   return r;
 }
 
-/** Upload a file into ``targetDir``.  ``opts.signal`` honoured.
- *  ``targetDir`` announced.  Adds ``relPath`` to the success envelope
- *  (the backend answers ``path``: ``{ok, path, size, mtime}``, or for a
- *  structure file, written as a pair, ``{ok, path, notices}`` --
- *  `model/structure.md` § 2.4).  A name already in the folder is asked
- *  about here, and the caller never sees the 409 (`projects.md` § 3). */
+/** Upload a file into ``targetDir``, placed as it came under its own name
+ *  and never over a file there -- a name already in the folder the
+ *  server's refusal, nothing asked (`projects.md` § 4.1).
+ *  ``opts.signal`` honoured.  ``targetDir`` announced.  Adds ``relPath``
+ *  to the success envelope (the backend answers ``{ok, path, size,
+ *  mtime}``). */
 async function upload(targetDir, file, opts) {
-  let r = await apiUpload(targetDir, file, opts);
-  /* A NAME ALREADY HERE: THE DOOR ITSELF ASKS, as the save door does
-   * (`projects.md` § 3), naming what a yes replaces -- the server's
-   * `replaces` -- and the caller never sees the 409. */
-  if (r && r.needsOverwrite) {
-    if (!(await confirmOverwrite(r.replaces))) {
-      return { ok: false, cancelled: true };
-    }
-    r = await apiUpload(targetDir, file,
-                        Object.assign({}, opts, { overwrite: true }));
-  }
+  const r = await apiUpload(targetDir, file, opts);
   if (r && r.ok) {
     if (r.path && !r.relPath) {
       r.relPath = relativeToProjects(r.path);

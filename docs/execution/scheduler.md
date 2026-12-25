@@ -722,8 +722,8 @@ sent one after another, a refused one leaving the rest to go
 | **how a job is sent** | `{submit} -J {job} [-t {wall}] --export ALL,MB_LAUNCHED_BY=jobset-launch,MB_WALL_S={wall_s} {header} {args}` | `submit._sbatch_request` |
 | **how it is asked about without being sent** | the same line, `--test-only` after the command | `submit._ask` (`--mode ask`); its answer read by `jobset.ask._ANSWER_READERS` |
 | **the id it answers a send with** | `Submitted batch job (\d+)` | `submit._go` |
-| **whether a sent job is still listed** | `{query} --noheader --jobs={id} --format=%T\|%r` | `scheduler.queue` — see the list below |
-| **a queued job's standing** | `{query} --noheader --jobs={id} --format=%T\|%r\|%S\|%Q` | `runs.standing_of` |
+| **whether a sent job is still listed** | `{query} --noheader --states=all --jobs={id} --format=%T\|%r` | `scheduler.queue` — see the list below |
+| **a queued job's standing** | `{query} --noheader --states=all --jobs={id} --format=%T\|%r\|%S\|%Q` | `runs.standing_of` |
 | **how a job is stopped** | `{cancel} {id}` | `molbuilder jobs stop` |
 | **which cluster answers** | `{cluster} show config` | `scheduler.queue` (a job's address) |
 | **how it says it ended a job** | in the job's error file: `*** JOB <id> ON <node> <its words> ***` (R16) | the run door, through `queue._READERS` |
@@ -741,9 +741,12 @@ Notes on the table:
   `--exclusive --mem=0` · its output `-o {where}{file}` and `-e {where}{file}`.
 
 - **Asking after a sent job.** The `listed` query — its state and the
-  scheduler's reason — is asked by `molbuilder jobs status` and by the run door
+  scheduler's reason, asked in every state, since SLURM, asked of one job with
+  no state, lists it only while it has not ended
+  ([`job-system.md`](?doc=execution/job-system.md) § 6.0a: one it lists ended
+  is said so until it forgets it) — is asked by `molbuilder jobs status` and by the run door
   for a sent run that still reads live (`runs.concluded`), which writes a job no
-  longer listed into the run's launch record. One answer serves both, asked at
+  longer listed, or listed ended, into the run's launch record. One answer serves both, asked at
   most once per ten seconds per job (`joblist.asked_lately`), and only on the
   cluster the job was sent to, as its address records (`joblist.asked_here`; a
   job whose cluster was not read when it went is not asked). Its **standing** is

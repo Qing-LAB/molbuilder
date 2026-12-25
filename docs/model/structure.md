@@ -530,7 +530,7 @@ beside what it carries.
 | the PDB `TITLE` records | `from_pdb` joins them with one space |
 | a PySCF run's `_optimized.xyz` whose comment line is empty | its file stem (`parse/coords/pyscf_geom.py`, `_read_optimized_xyz`) |
 
-A text pasted or uploaded is read the same way: its title is the text's own;
+A text pasted is read the same way: its title is the text's own;
 the name it carries picks its format and names it in what the read says,
 never its title.
 
@@ -871,7 +871,11 @@ carries what the geometry cannot: the sidecar holds the real identity
 columns and the species labels (`structure-molstruct.md` § 1), so a saved
 pair loses none of them.
 
-**`from_xyz` requirements:** a document ASE's extended-XYZ reader reads; one
+**`from_xyz` requirements:** a document ASE's extended-XYZ reader reads,
+read from its first line that is not blank (`structure.xyz_document`, the one
+place) — the line the format's own rule judges (`StructureCodec.format_of_text`), so a text pasted with blank lines
+above its atom count reads as the XYZ it was judged *(the person,
+2026-12-24)*; one
 it cannot read → `ValueError` carrying ASE's own diagnosis (*could not read
 XYZ: …*), an empty one *XYZ holds no frames*; a frame whose atom count, species
 or order differs from frame 0's → `ValueError` naming that frame.
@@ -939,7 +943,7 @@ back in the user order and said, and a run whose order nothing states is refused
 asking to open it as well is refused too. A calculation's own structure needs
 no such read: molbuilder writes it in the user order (I1).
 
-**A text with no file** — pasted, or an upload read as an import — is read
+**A text with no file** — pasted — is read
 by the same parse, `StructureCodec.read_document(text, fmt)`: the format by
 the codec's one rule, `format_of_text(text, name)` — the one its name names,
 else the text's own first line (§ 2.4) — then the reader that format picks,
@@ -957,7 +961,9 @@ cell, no labels. The load answers what it did not read, and every door that
 opens a file for a person says it — the load route as a notice, `molbuilder describe`
 and the CLI as a printed line: *"x.xyz has no .molstruct.json beside it, so
 only its atoms and coordinates were read -- no cell, no labels; its comment line
-was not read as metadata: «…»"* — the line quoted whole, so the person can set
+was not read as metadata: «…»"* — the line quoted whole, the comment line
+`from_xyz` takes (the document from its first line that is not blank, as
+above), so the person can set
 what they meant on the Molbuilder tab, its Cell and Metadata pages, where saving
 writes it to the sidecar.
 
@@ -1012,10 +1018,10 @@ copy of any of them:
    written** *(the user, 2026-11-09: molbuilder's files are always `.xyz` +
    `.molstruct.json`; a `.pdb` is for import)*: the read door opens one by its
    suffix (`_format_named`), its atoms, coordinates and residue identity, a
-   write to a `.pdb` is refused, and a `.pdb` brought in — uploaded, or loaded
-   and saved — is written as `<stem>.xyz` with its sidecar, the residue
-   identity riding the sidecar. A text is read in the format its name names,
-   when it has one — a picked or uploaded file's; with no such name, pasted
+   write to a `.pdb` is refused, and a `.pdb` loaded and saved is written as
+   `<stem>.xyz` with its sidecar, the residue identity riding the sidecar (an
+   uploaded one stays as it came, a file placed). A text is read in the
+   format its name names, when it has one — a picked file's; with no such name, pasted
    or piped in, it is XYZ when its first non-blank line is a positive
    integer, its atom count, else PDB (`format_of_text(text, name)`, the one
    rule);
@@ -1071,8 +1077,8 @@ class StructureCodec:                       # L2 (may use the L2 sidecar codec)
     def named(cls, target) -> Path:
         """THE NAME A STRUCTURE IS WRITTEN UNDER: `<stem>.xyz`, a recognised
         extension (`.xyz`, `.extxyz`, `.pdb`) replaced, any other kept and
-        `.xyz` appended -- the export's name, an upload's, and the one a
-        refusal offers."""
+        `.xyz` appended -- the export's name, and the one a refusal
+        offers."""
 
     @classmethod
     def refused_name(cls, target) -> str | None:
@@ -1113,7 +1119,7 @@ class StructureCodec:                       # L2 (may use the L2 sidecar codec)
         `fmt` picks (`format_of_text(text, name)`: the name's format, else
         the text's own), every frame, the title without an engine record's words;
         atoms only. `load` is this parse of a file's text, its
-        sidecar applied; the web's paste and upload ask it for a text."""
+        sidecar applied; the web's paste asks it for a text."""
 
     def load(self, source_path, *, frame=None, frames=False,
              said_out=None, opened=(),
@@ -1148,17 +1154,23 @@ def pair_files_changed(path, pinned) -> list[str]:   # beside the codec
 > An adapter with no door is either retired or unbuilt, and those have opposite
 > fixes — so the question gets asked rather than answered by call count.
 >
-> **On the web too, a structure file reaches disk only through this door**
+> **On the web too, molbuilder writes a structure file only through this door**
 > *(the user, 2026-11-09: "writing of structure files are always
 > through one … unified api as we have designed")*. The content-blind file
 > layer writes no geometry file and no sidecar (`molstruct.is_geometry`,
 > `is_sidecar` — the pairing rule's own predicates): `/api/files/write`
-> refuses one, naming this door; an **upload** of a geometry file is read as
-> an import is read (§ 2.3 — by its name's format, atoms and coordinates, a
-> lone file, said) and written as a pair through the save's own path — the
-> periodicity gate, then `write` — an existing one replaced only on a yes,
-> both halves at once; a sidecar uploaded alone is refused, a sidecar being
-> written with its structure or not at all; the file read answers
+> refuses one, naming this door. **An upload is not such a write: it is a
+> file uploader** *(the person, 2026-12-24: "leave the upload just as file
+> uploader and let parser/checker by itself in the corresponding
+> sections")* — the person's files placed as they are, under their own
+> names, a `.xyz` with its sidecar, a sidecar, a `.pdb` alike, as a copy by
+> hand places them, and never over a file already there
+> ([`projects.md`](?doc=web/projects.md) § 4.1). Molbuilder writes no
+> structure there and reads none: each file is read where it is read — a
+> load, a prep, a composer — by this door's read (§ 2.3), its sidecar checked
+> against its geometry
+> ([`structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3);
+> the file read answers
 > `read_only` for both, so the preview shows them and edits neither; and the
 > hand-over's pair is written on the server
 > ([`handover-procedure.md`](?doc=web/handover-procedure.md) § 2).
@@ -1239,7 +1251,7 @@ task #75).
 
 | Door | Does | Server seam |
 |---|---|---|
-| `openMolecule(viewer, path, {confirmDiscard?, restore?})` | dirty-gate → `viewer.data.installMolecule({path, restore, enforce: true})` — `restore` asks for a file in an engine's order put back in the user order ([`model/overview.md`](?doc=model/overview.md) § 2.2a) | `POST /api/build/load` → `StructureCodec.load` |
+| `openMolecule(viewer, path, {restore?})` | `viewer.data.installMolecule({path, restore, enforce: true})` — `restore` asks for a file in an engine's order put back in the user order ([`model/overview.md`](?doc=model/overview.md) § 2.2a) | `POST /api/build/load` → `StructureCodec.load` |
 | *(saving)* `projects.molviewFiles.save("project", stem, exportFile(range))` | asks WHERE (`chooseSavePath`) → POST → confirms an overwrite → refreshes the sidebar | `POST /api/structure/save` → `struct_from_body` + `StructureCodec.write` (stamps `schema_version` + the `geometry_hash` of what it writes) |
 
 `openMolecule` is **only** for a project-file path. A generated structure
@@ -1286,7 +1298,7 @@ sequenceDiagram
     participant D as parser.openMolecule(path)
     participant IM as molview.data.installMolecule({path})
     participant BL as server /api/build/load
-    U->>D: commit path (+confirmDiscard if dirty)
+    U->>D: commit path
     D->>IM: { path }
     IM->>BL: POST { path }
     BL-->>IM: StructureCodec.load (.xyz + paired .molstruct.json) → atoms + periodicity + annotations

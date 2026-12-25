@@ -915,7 +915,7 @@ export function createModel(opts) {
          * on?") answers no, `info` DESCRIBES the structure, which is
          * exactly what lets the read-only Results viewer attach the
          * recorded contract before an export.  They never raise the
-         * unsaved badge (a page describing what it loaded has changed
+         * timeline badge (a page describing what it loaded has changed
          * nothing the person made).  The PERSON's -- `edit`, `drop`, the
          * Metadata page's -- are gated and recorded (below).  Every door
          * announces, so the page repaints; values are JSON only, checked
@@ -948,7 +948,7 @@ export function createModel(opts) {
             /* THE PERSON'S DOORS (§ 8.4a; user, 2026-10-03: "we need to
              * allow user to edit it too").  GATED: refused on a read-only
              * viewer, as every structure edit is.  RECORDED like any other
-             * edit (`recordEdit`): the unsaved
+             * edit (`recordEdit`): the timeline
              * badge rises and Retract takes it back, since a history state
              * is the structure entire, the store with it.
              *
@@ -1223,7 +1223,7 @@ export function createModel(opts) {
              * bring the old structure back is not the sequence of the thing
              * now on the canvas.  `anchor()` is history's own door for
              * exactly this -- it puts the position and the high-water mark
-             * back to 0, drops the unsaved badge, and persists the empty
+             * back to 0, drops the timeline badge, and persists the empty
              * canvas as the state the timeline starts from (user,
              * 2026-09-02: "when clear() is called, that becomes the
              * persistent state and start of state"). */
@@ -1248,7 +1248,7 @@ export function createModel(opts) {
          * be EDITED and whether a point can be recorded, and neither of those is
          * what happens here.
          *
-         * None of them raises the unsaved badge either, and for the same reason:
+         * None of them raises the timeline badge either, and for the same reason:
          * the badge means "there is work here that is not on the sequence yet"
          * (§ 11.2), and a run's own output is not the user's work. A poll
          * arriving every few seconds would otherwise flicker it continuously.
@@ -1414,6 +1414,7 @@ export function createModel(opts) {
          */
         get state_index() { return history.state_index; },
         get uncommitted() { return readOnly ? false : history.uncommitted; },
+        get retract_to() { return readOnly ? null : history.retract_to; },
 
         // A multi-step change: writes asked for inside are held and one lands at
         // the end, carrying the settled state (§ 11.2).

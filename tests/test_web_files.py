@@ -2387,106 +2387,52 @@ class TestFilesUpload:
             content_type="multipart/form-data",
         )
 
-    @staticmethod
-    def _water(dz):
-        """A water molecule's .xyz, as the codec's own text writes it."""
-        import numpy as np
-        from molbuilder.structure import Structure
-        return Structure(elements=["O", "H", "H"], positions=np.array(
-            [[0, 0, dz], [0.757, 0.586, dz], [-0.757, 0.586, dz]])
-            ).to_xyz().encode()
-
-    def test_an_uploaded_structure_is_written_as_a_pair(self, web_client,
-                                                        picker_root):
-        """`model/structure.md` § 2.4: a structure file reaches disk only
-        through the codec.  Uploaded, it is read as an import is read and
-        written as a pair; sent again, the one 409 names both halves; a yes
-        replaces both at once, so the pair reads the new atoms.
-
-        THE SILENT FAILURE (through 2.69.9): the upload wrote the bytes as
-        they came, and a replaced `.xyz` kept the sidecar of other atoms,
-        which the next load refused as changed since it was written."""
-        import numpy as np
+    @pytest.mark.parametrize("name", ["h2.xyz", "h2.molstruct.json"])
+    def test_the_byte_layer_writes_no_structure_file(self, web_client,
+                                                     picker_root, name):
+        """`model/structure.md` § 2.4: the content-blind layer refuses either
+        file of a pair written as text, and the pair on disk is as it was; a
+        read of it says it is not edited here."""
+        from support.road import H2, road_structure
         from molbuilder.workingcopy_structure import StructureCodec
         target = picker_root / "proj" / "optimization"
         target.mkdir(parents=True)
-        r = self._post(web_client, target, "water.xyz", self._water(0.0))
-        assert r.status_code == 200, r.get_json()
-        assert sorted(p.name for p in target.iterdir()) == [
-            "water.molstruct.json", "water.xyz"]
-        r = self._post(web_client, target, "water.xyz", self._water(1.0))
-        assert (r.status_code, r.get_json()["replaces"]) == (
-            409, ["water.xyz", "water.molstruct.json"]), r.get_json()
-        r = self._post(web_client, target, "water.xyz", self._water(1.0),
-                       overwrite="true")
-        assert r.status_code == 200, r.get_json()
-        read = StructureCodec().load(target / "water.xyz")
-        assert np.allclose(read.positions[:, 2], 1.0), read.positions
-
-    def test_an_uploaded_pdb_is_imported_as_its_xyz_pair(self, web_client,
-                                                         picker_root,
-                                                         data_dir):
-        """`model/structure.md` § 2.4 (the user, 2026-11-09): a `.pdb` is read,
-        never written -- uploaded, it is imported as `<stem>.xyz` with its
-        sidecar, its residue identity riding the sidecar.  THE SILENT FAILURE
-        (2.69.10 to 2.69.16): the upload wrote `<stem>.pdb` and a sidecar of
-        its own, which a later save of `<stem>.xyz` took over."""
-        from molbuilder.structure import Structure
-        from molbuilder.workingcopy_structure import StructureCodec
-        target = picker_root / "proj" / "structure"
-        target.mkdir(parents=True)
-        r = self._post(web_client, target, "prot.pdb",
-                       (data_dir / _A_PDB).read_bytes())
-        assert r.status_code == 200, r.get_json()
-        assert r.get_json()["path"] == str(target / "prot.xyz")
-        assert sorted(p.name for p in target.iterdir()) == [
-            "prot.molstruct.json", "prot.xyz"]
-        assert (StructureCodec().load(target / "prot.xyz").residue_names
-                == Structure.from_pdb(
-                    (data_dir / _A_PDB).read_text()).residue_names)
-
-    @pytest.mark.parametrize("route", ["upload a sidecar alone",
-                                       "write a structure file"])
-    def test_the_byte_layer_writes_no_structure_file(self, web_client, picker_root,
-                                                     route):
-        """`model/structure.md` § 2.4: the content-blind layer refuses a
-        sidecar uploaded alone and a structure file written as text, and the
-        pair on disk is as it was; a read of it says it is not edited here."""
-        target = picker_root / "proj" / "optimization"
-        target.mkdir(parents=True)
-        assert self._post(web_client, target, "water.xyz",
-                          self._water(0.0)).status_code == 200
+        StructureCodec().write(road_structure(H2), target / "h2.xyz")
         before = {p.name: p.read_bytes() for p in target.iterdir()}
-        if route == "upload a sidecar alone":
-            r = self._post(web_client, target, "water.molstruct.json", b"{}",
-                           overwrite="true")
-        else:
-            r = web_client.post("/api/files/write", json={
-                "path": str(target / "water.xyz"), "text": "1\n\nH 0 0 0\n"})
+        r = web_client.post("/api/files/write", json={
+            "path": str(target / name), "text": "1\n\nH 0 0 0\n"})
         assert r.status_code == 400, r.get_json()
         assert {p.name: p.read_bytes() for p in target.iterdir()} == before
         read = web_client.get("/api/files/read", query_string={
-            "path": str(target / "water.xyz")}).get_json()
+            "path": str(target / name)}).get_json()
         assert read["read_only"], read
 
-    def test_upload_happy_path_writes_file(self, web_client, picker_root):
-        """An upload that lands truncated, or under a different name than it
-        reports. The byte comparison and the echoed path are what the caller
-        uses to confirm the save.
-
-        `web-api.md` § 4 (`POST /api/files/upload`), `projects.md` § 4.
-        """
-        target = picker_root / "proj" / "spectrum"
+    @pytest.mark.parametrize("case", ["a pair, its sidecar first", "a .pdb"])
+    def test_an_upload_places_each_file_as_it_came(self, web_client,
+                                                   picker_root, data_dir,
+                                                   tmp_path, case):
+        """A pair uploaded file by file, its sidecar first as a folder lists
+        them, lost its sidecar: the .xyz was rewritten as a fresh pair with no
+        cell and no labels, and the sidecar refused, so each upload must land
+        as it came, under its own name, a .pdb as a .pdb
+        (`model/structure.md` § 2.4; `web/projects.md` § 4.1)."""
+        from support.road import H2, road_structure
+        from molbuilder.workingcopy_structure import StructureCodec
+        if case == "a .pdb":
+            sent = {"prot.pdb": (data_dir / _A_PDB).read_bytes()}
+        else:
+            elsewhere = tmp_path / "elsewhere"
+            elsewhere.mkdir()
+            StructureCodec().write(road_structure(H2), elsewhere / "x.xyz")
+            sent = {name: (elsewhere / name).read_bytes()
+                    for name in ("x.molstruct.json", "x.xyz")}
+        target = picker_root / "proj" / "structure"
         target.mkdir(parents=True)
-        r = self._post(web_client, target, "water.spectra.json", b'{"ok":1}\n')
-        assert r.status_code == 200, r.get_data(as_text=True)
-        body = r.get_json()
-        assert body["ok"] is True
-        assert body["path"] == str(target / "water.spectra.json")
-        # File landed with the content we sent.
-        assert (target / "water.spectra.json").read_bytes() == b'{"ok":1}\n'
-        assert body["size"] == 9
-        assert body["mtime"] > 0
+        for name, content in sent.items():
+            r = self._post(web_client, target, name, content)
+            assert (r.status_code, r.get_json().get("path")) == (
+                200, str(target / name)), r.get_json()
+        assert {p.name: p.read_bytes() for p in target.iterdir()} == sent
 
     def test_upload_missing_target_dir_400(self, web_client):
         """No `target_dir` answered by writing somewhere -- the CWD, or the
@@ -2576,67 +2522,34 @@ class TestFilesUpload:
         assert r.status_code == 400
         assert ".." in r.get_json()["error"]
 
-    def test_upload_existing_filename_409(self, web_client, picker_root):
-        """An upload silently replacing a file of the same name: the user drops
-        a second `notes.txt` into a run folder and the first is gone with no
-        prompt.
+    def test_an_upload_never_replaces_a_file_there(self, web_client,
+                                                   picker_root):
+        """An upload over a file of the same name -- a second `notes.txt`
+        dropped into a run folder, or a new `water.xyz` beside a saved
+        pair's sidecar -- would leave the first gone, or an old sidecar on a
+        new file's atoms.
 
-        `web-api.md` § 1 status table (409). Refusal is the default;
-        `overwrite` is the opt-in -- and the answer is the one every write
-        door gives, which the files door asks about (`projects.md` § 3:
-        `needsOverwrite`, `replaces`).
+        `projects.md` § 4.1 (the person, 2026-12-24): an upload never
+        replaces a file; a name already in the folder is refused, the file
+        kept, the way on said -- delete it first -- and no yes offered, so
+        an `overwrite` sent anyway replaces nothing.
         """
+        import io
         target = picker_root / "proj" / "spectrum"
         target.mkdir(parents=True)
         (target / "notes.txt").write_text("existing\n")
-        r = self._post(web_client, target, "notes.txt", b"replacement\n")
-        assert r.status_code == 409
-        assert (r.get_json()["needsOverwrite"],
-                r.get_json()["replaces"]) == (True, ["notes.txt"]), r.get_json()
-        # Original file content is untouched.
-        assert (target / "notes.txt").read_text() == "existing\n"
-
-    def test_upload_overwrite_replaces_existing(self, web_client, picker_root):
-        """Phase 6e: ``overwrite=true`` lets the upload endpoint
-        replace an existing file.  Used by the embed's
-        save-to-project for animation / image (Blob) exports, whose
-        binary writes route through upload."""
-        import io
-        target = picker_root / "proj" / "spectrum"
-        target.mkdir(parents=True)
-        (target / "movie.gif").write_bytes(b"old-bytes")
-        r = web_client.post(
-            "/api/files/upload",
-            data={
-                "target_dir": str(target),
-                "file":       (io.BytesIO(b"new-bytes"), "movie.gif"),
-                "overwrite":  "true",
-            },
-            content_type="multipart/form-data",
-        )
-        assert r.status_code == 200, r.get_data(as_text=True)
-        body = r.get_json()
-        assert body["ok"] is True
-        assert (target / "movie.gif").read_bytes() == b"new-bytes"
-
-    def test_upload_overwrite_false_still_409(self, web_client, picker_root):
-        """Without overwrite (or with overwrite=false), conflict is
-        still 409 — same as the no-flag default."""
-        import io
-        target = picker_root / "proj" / "spectrum"
-        target.mkdir(parents=True)
-        (target / "movie.gif").write_bytes(b"original")
-        r = web_client.post(
-            "/api/files/upload",
-            data={
-                "target_dir": str(target),
-                "file":       (io.BytesIO(b"replacement"), "movie.gif"),
-                "overwrite":  "false",
-            },
-            content_type="multipart/form-data",
-        )
-        assert r.status_code == 409
-        assert (target / "movie.gif").read_bytes() == b"original"
+        for form in ({}, {"overwrite": "true"}):
+            r = web_client.post(
+                "/api/files/upload",
+                data={"target_dir": str(target),
+                      "file": (io.BytesIO(b"replacement\n"), "notes.txt"),
+                      **form},
+                content_type="multipart/form-data")
+            body = r.get_json()
+            assert (r.status_code, "needsOverwrite" in body) == (409, False), (
+                form, r.status_code, body)
+            assert "delete it first" in body["error"], body
+            assert (target / "notes.txt").read_text() == "existing\n", form
 
     def test_upload_auto_rename_picks_unused_name(
             self, web_client, picker_root):
@@ -2751,7 +2664,6 @@ class TestFilesUpload:
             data={
                 "target_dir":  str(target),
                 "file":        (io.BytesIO(b"replaced"), "movie.gif"),
-                "overwrite":   "true",
             },
             content_type="multipart/form-data",
         )
@@ -2907,25 +2819,28 @@ class TestFilesWriteRefusals:
             self, web_client, picker_root):
         """Symmetric assertion: every filename one endpoint accepts
         the other accepts; every filename one rejects the other
-        rejects.  Pins the parity invariant."""
+        rejects.  Pins the parity invariant -- of the name alone: no
+        structure file, which the write refuses by its kind; each door into
+        a folder of its own, since an upload never writes over a file."""
         import io
         target = picker_root / "proj"
         target.mkdir(parents=True)
+        uploaded = picker_root / "proj" / "uploaded"
+        uploaded.mkdir()
         cases = [
-            "good.xyz",       # accepted
-            " bad.xyz",       # rejected (leading space)
+            "good.txt",       # accepted
+            " bad.txt",       # rejected (leading space)
             ".dotfile",       # rejected (leading dot)
-            "with space.xyz", # rejected (space in middle)
-            "1-numeric.xyz",  # accepted
+            "with space.txt", # rejected (space in middle)
+            "1-numeric.txt",  # accepted
         ]
         for name in cases:
             r_w = self._post(web_client, target / name, "x\n")
             r_u = web_client.post(
                 "/api/files/upload",
                 data={
-                    "target_dir": str(target),
+                    "target_dir": str(uploaded),
                     "file":       (io.BytesIO(b"x"), name),
-                    "overwrite":  "true",
                 },
                 content_type="multipart/form-data",
             )

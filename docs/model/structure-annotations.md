@@ -371,7 +371,7 @@ viewer sends.
 
 | Layer | Module | Owns |
 |---|---|---|
-| **L1** low-level presentation API | `lib/molview/_atom.js` | `toDisplay` / `fromDisplay` / `shiftExpression` / `expressionToCode` (the index base) — pure, no DOM/store/HTTP |
+| **L1** low-level presentation API | `lib/molview/_atom.js` | `toDisplay` / `fromDisplay` (the index base) — pure, no DOM/store/HTTP |
 | **L2** store | `lib/molview/stores.js` | the selection's filter rows; the row kinds, one table (`FILTER_ROWS`: each kind, what the menu calls it, and its rule); `buildRule` / `rowToRule` (row → server rule) |
 | **L3** UI | `lib/molview/ui.js` (the Selection page's filter rows) | renders a row per filter — a kind menu read from `FILTER_ROWS`, and its value |
 | server | `/api/selection/eval` | evaluates a rule over the structure the viewer sends |
@@ -379,15 +379,17 @@ viewer sends.
 L1 returns **values/model**, never finished presentation (no `"#5"` string,
 no widget); L2/L3 compose its primitives and must not re-derive them — every
 atom number on screen goes through `toDisplay` (`ui.js`, `render-engine.js`),
-and no caller writes the `+1` itself.
+and so does the number a typed range starts from (`stores.js`); no caller
+writes the `+1` itself.
 
 **Filter contract:** a filter row is a kind and a value — `by_element` and
 `by_residue` match on equality, `by_label` on membership, `by_index` on an
 index range — and a reserved label is an ordinary one, so the UI special-cases
 nothing. Translation to server rules is each kind's own in `FILTER_ROWS`
 (`stores.js`): `by_element` → `by_element`, `by_index` → `by_index_range`
-(with the 1-based→0-based shift), `by_residue` → `by_residue_name`, and
-`by_label` → `by_region`.
+(the numbers as typed, `first` the number the first atom reads as — the
+server's reader makes them indices, `selection.ByIndexRange`), `by_residue`
+→ `by_residue_name`, and `by_label` → `by_region`.
 
 ---
 

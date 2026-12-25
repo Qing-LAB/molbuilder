@@ -91,10 +91,11 @@
       <span class="ps-create-action-icon" aria-hidden="true">📁</span>
       <span class="ps-create-action-label">New folder</span>
     </button>
+    {#- No `title` here: mutation-bar.js owns this button's tooltip and
+        disabled state, as the Download button's below. -#}
     <button type="button" id="ps-create-upload-btn"
             class="ps-create-action"
-            data-action="upload"
-            title="Upload a file into the current directory">
+            data-action="upload">
       <span class="ps-create-action-icon" aria-hidden="true">⬆</span>
       <span class="ps-create-action-label">Upload</span>
     </button>

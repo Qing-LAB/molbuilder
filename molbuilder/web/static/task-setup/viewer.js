@@ -3248,12 +3248,12 @@ function warmGroup(w) {
     ];
     if (!w.own && w.copy_to) {
         kids.push(el("p", { class: "ts-warm-howto" },
-            "To change what this calculation carries between runs, copy it "
+            "To change what this calculation copies between runs, copy it "
             + "to ", el("code", {}, w.copy_to), " and edit it: that copy is "
             + "read instead, for this calculation alone, and the file says "
             + "what each key does."));
     }
-    const head = "Restart files carried between runs";
+    const head = "Restart files copied between runs";
     return _keptOpen(head, el("details", { class: "fold ts-written-group" },
         el("summary", {},
            el("h3", { class: "ts-reports-head" }, head),

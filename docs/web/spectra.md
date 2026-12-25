@@ -531,7 +531,7 @@ nodes stretch the O–H bond past that bond's zero-point width:
 >>> p1["marks"][h], round(p1["harmonicity"], 2)
 ('noise', 4.79)
 >>> p1["said"][1]
-"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there"
+"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there, in 2 of 3 nodes"
 ```
 
 **Zoom is not a convenience here, it is the point.** The shifts this panel exists
@@ -1468,7 +1468,7 @@ Each state's fields are shown for it alone (the form dialog's `show`,
 4. **what the straight line does to each bond** for that frame count — the
    readout's `straight_line_stretch` line: the largest straight-line stretch
    against its bond's zero-point width, and where it exceeds the width, that
-   the frames leave the harmonic picture there
+   the frames leave the harmonic picture there, and in how many of them
    ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1)
    — said, never asked to confirm, nothing refused.
 
@@ -1537,7 +1537,7 @@ The note and the set for the carried methanol's torsion, mode 1, thermal at
 >>> {nodes: round(move, 8) for nodes, move in f["outermost_move_ang"].items()}
 {'3': 0.40442899, '5': 0.66709446, '7': 0.87571712}
 >>> f["straight_line_stretch"]["3"]
-"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there"
+"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 2 of 3 frames"
 >>> topic_dir("P", "structure").mkdir(parents=True, exist_ok=True)
 >>> w = client.post("/api/spectra/frameset", json={"path": str(result("methanol")), "mode": 1, "nodes": 3, "temperature_k": 300.0, "out": str(topic_dir("P", "structure") / "methanol-mode1-300K.xyz")}).get_json()
 >>> w["path"]
@@ -1554,7 +1554,7 @@ frame 3 of 3: q/σ -1.7321, largest atom move 0.4044 Å, weight 0.166667
 >>> for line in w["said"]:
 ...     print(line)
 methanol's run does not record the settings it relaxed the structure with (a PySCF run's input records none), so a frame set made from it carries none, and a transport calculation, which takes its settings from that relaxation, cannot cite the set
-the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 2 of 3 frames
 ```
 
 The torsion turns the hydroxyl hydrogen about the C–O bond; its outer

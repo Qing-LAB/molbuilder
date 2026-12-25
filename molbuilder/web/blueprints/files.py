@@ -291,7 +291,7 @@ def _writable(dest: Path) -> Path:
     -- an upload's, joined to its folder -- could still be a link, the
     person's, which the writers' temp-and-replace (`persist.write_bytes`,
     the codec's pair) would replace unseen.  Asked by the upload,
-    the write, the structure save (`_shared.write_structure`), the
+    the write, the structure save (`build._write_structure`), the
     frame-set write, the weights write and the table's write
     (``/api/spectra/raman-stages``) -- of every name they would write, an
     auto-renamed one included.  Raises :class:`_PickerError`;
@@ -391,43 +391,44 @@ def _pair_to(src: Path, dst: Path, *, verb: str, past: str,
 
 
 def structure_door_refusal(path) -> Optional[str]:
-    """WHY THIS LAYER WRITES NO STRUCTURE FILE, or ``None`` for any other
-    file (`model/structure.md` § 2.4): a geometry file or a sidecar, by the
-    pairing rule's own predicates, reaches disk only through the codec --
-    the save, or an upload, which writes the pair.  The write refuses with
-    it; the read answers it as ``read_only``, so the preview edits neither."""
+    """WHY MOLBUILDER WRITES NO STRUCTURE FILE HERE, or ``None`` for any
+    other file (`model/structure.md` § 2.4): a geometry file or a sidecar, by
+    the pairing rule's own predicates, is written by molbuilder only through
+    the codec -- the save, which writes the pair; an upload places the
+    person's own file as it came.  The write refuses with it; the read
+    answers it as ``read_only``, so the preview edits neither."""
     from molbuilder.sidecars.molstruct import is_geometry, is_paired, is_sidecar
     name = Path(path).name
     if is_sidecar(path):
         return (f"{name} is a structure's sidecar, and molbuilder writes it "
                 f"with its structure, never alone.  Save the structure from "
-                f"the Molbuilder tab, or upload its structure file.")
+                f"the Molbuilder tab.")
     if is_paired(path):
         return (f"{name} is a structure file, and molbuilder writes it with "
                 f"its sidecar.  Edit it in the Molbuilder tab and save it "
-                f"there, or upload a new one.")
+                f"there.")
     if is_geometry(path):
         return (f"{name} is a structure file molbuilder reads and never "
                 f"writes.  Load it in the Molbuilder tab and save it there, "
-                f"which writes it as a .xyz with its sidecar, or upload it.")
+                f"which writes it as a .xyz with its sidecar.")
     return None
 
 
-def exists_answer(path, overwrite: bool):
-    """THE ONE "A FILE OF THAT NAME IS ALREADY HERE" ANSWER every write door
-    gives (`web-api.md` § 1, 409): ``None`` when ``path`` is free or the
-    caller said overwrite; else the 409 ``{ok: false, needsOverwrite: true,
-    replaces, error}`` -- ``replaces`` the files a yes replaces: a structure
-    file's pair, by the pairing rule (`molstruct.paired_sidecar`).  The
-    upload door and the structure save door ask about it and send again with
-    ``overwrite`` (`projects.md` § 3).  A structure and its sidecar are one
-    (§ 4.1): a sidecar there with no geometry beside it -- the person's
-    labels -- is asked about as the file itself is."""
-    path = Path(path)
+def exists_answer(written, overwrite: bool):
+    """THE ONE "A FILE OF THAT NAME IS ALREADY HERE" ANSWER the write and the
+    structure save give (`web-api.md` § 1, 409): ``None`` when none of ``written`` -- the
+    files the write puts down -- is there, or the caller said overwrite;
+    else the 409 ``{ok: false, needsOverwrite: true, replaces, error}`` --
+    ``replaces`` those of them already there, the files a yes replaces.  A
+    write puts down its one file; a structure save its pair
+    (`build._write_structure`), so a sidecar there with no geometry beside
+    it -- the person's labels -- is asked about as the file itself is
+    (`projects.md` § 3, § 4.1).  The structure save door asks about it and
+    sends again with ``overwrite``; an upload offers no yes and never asks
+    this (:func:`api_files_upload`)."""
     if overwrite:
         return None
-    here = ([path] if path.exists() else []) + [
-        s for s in [paired_sidecar(path)] if s is not None]
+    here = [Path(f) for f in written if Path(f).exists()]
     if not here:
         return None
     return err(
@@ -1266,13 +1267,8 @@ def api_files_upload():
         (no uploads directly under ``projects/``) + already exist.
       * ``file``       -- the multipart file part.  ``file.filename``
         is validated against the upload-filename regex below.
-      * ``overwrite``  -- optional "true"/"1" string.  When set, an
-        existing file at the destination is replaced instead of
-        returning 409: the upload door's second post after the person's
-        yes to its question (`projects.md` § 3) and a Blob save without
-        ``autoRename`` (`state.writeFile`).
-      * ``auto_rename`` -- optional "true"/"1" string.  When set
-        AND ``overwrite`` is absent, name collisions are resolved
+      * ``auto_rename`` -- optional "true"/"1" string.  When set,
+        name collisions are resolved
         by appending ``-2``, ``-3``, ... to the stem until a free
         slot is found (capped at 999 retries).  Used by the embed's
         export-params dialog so the user doesn't silently clobber
@@ -1280,20 +1276,19 @@ def api_files_upload():
         chosen name is reported back in ``path``.
 
     Behaviour:
-      * A STRUCTURE FILE (``.xyz`` / ``.pdb``) is written through the one
-        writer (`model/structure.md` § 2.4, `_shared.write_structure`): read
-        as an import is read, written as a pair under the name the codec
-        writes it as -- a ``.pdb`` as its ``<stem>.xyz``
-        (`StructureCodec.named`) -- answered ``{ok, path, notices}``; a
-        sidecar alone is refused, 400.
-      * No implicit overwrite unless ``overwrite=true`` is sent;
-        otherwise name conflict at destination returns the one 409
-        (:func:`exists_answer`: ``needsOverwrite``, ``replaces``) -- or
-        is resolved to a free name when ``auto_rename=true``.
+      * A FILE UPLOADER (`model/structure.md` § 2.4, the person,
+        2026-12-24): every file, of any kind, written as it came under its
+        own name -- a ``.xyz``, its sidecar, a ``.pdb`` alike, as a copy by
+        hand places them.  Nothing is read here: each structure is read
+        where it is read, by the structure door's read.
+      * NEVER OVER A FILE THERE (`projects.md` § 4.1, the person,
+        2026-12-24): a name already in the folder is refused, 409, the
+        file kept and the way on said -- delete it first -- with no yes
+        offered; or, with ``auto_rename``, resolved to a free name.
       * Max upload size is enforced globally by Flask's
         ``MAX_CONTENT_LENGTH`` (50 MiB; the app-level 413 handler
         catches oversize uploads with a clean message).
-      * Any other file returns the same shape as ``/api/files/write``
+      * Answers the same shape as ``/api/files/write``
         (``{ok, path, size, mtime}``) so the sidebar refresh code
         path is identical for both write modes.
     """
@@ -1305,25 +1300,16 @@ def api_files_upload():
     if upload is None or not upload.filename:
         return err("missing 'file' multipart part", 400)
 
-    # THE ONE WRITE-PATH CHECK, of the file the upload would write: the
-    # basename of upload.filename, to defang any client-supplied prefix -- a
-    # structure file under the name the codec writes it as
-    # (`StructureCodec.named`): a .pdb is read, never written, so an uploaded
-    # one is imported as its <stem>.xyz (`model/structure.md` § 2.4).
-    from molbuilder.sidecars.molstruct import is_geometry, is_sidecar
-    from molbuilder.workingcopy_structure import StructureCodec
+    # THE ONE WRITE-PATH CHECK, of the file the upload writes: the basename
+    # of upload.filename, to defang any client-supplied prefix.
     target_dir = _resolve_within_roots(target_dir_raw)
     filename = os.path.basename(upload.filename)
-    dest = target_dir / filename
-    dest = _writable(StructureCodec.named(dest) if is_geometry(dest)
-                     else dest)
-    overwrite = said_yes(request.form.get("overwrite"))
-    auto_rename = said_yes(request.form.get("auto_rename"))
-    # A SIDECAR IS WRITTEN WITH ITS STRUCTURE OR NOT AT ALL
-    # (`model/structure.md` § 2.4).
-    if is_sidecar(dest):
-        return err(structure_door_refusal(dest), 400)
-    if dest.exists() and not overwrite and auto_rename:
+    dest = _writable(target_dir / filename)
+    if dest.exists():
+        if not said_yes(request.form.get("auto_rename")):
+            return err("a file of that name is already in this folder, and "
+                       "an upload replaces nothing: delete it first, then "
+                       "upload", 409)
         # Used by the embed's export-params dialog so a re-save of the
         # same default name doesn't silently clobber the previous one.
         dest = _next_free_name(dest)
@@ -1335,30 +1321,6 @@ def api_files_upload():
                 500)
         # The name chosen is asked as any written name is.
         _writable(dest)
-    if is_geometry(dest):
-        # A STRUCTURE FILE THROUGH THE ONE WRITER (`model/structure.md`
-        # § 2.4): read as an import reads it -- by the name it came with --
-        # written as a pair by the save's own path: the box judged, then the
-        # one "already here" answer, then the codec.
-        from ._shared import structure_from_text, write_structure
-        try:
-            text = upload.read().decode("utf-8-sig")
-        except UnicodeDecodeError:
-            return err(
-                f"{filename} is not a text file, so it "
-                f"does not read as a structure",
-                400)
-        try:
-            whole, said = structure_from_text(text, filename)
-        except ValueError as exc:
-            return err(
-                f"{filename} does not read as a "
-                f"structure: {exc}",
-                400)
-        return write_structure(whole, dest, overwrite=overwrite, said=said)
-    taken = exists_answer(dest, overwrite)
-    if taken is not None:
-        return taken
     from molbuilder.persist import write_bytes
     try:
         write_bytes(dest, upload.read())
@@ -1393,7 +1355,7 @@ def api_files_write():
     text is written as sent, byte for byte -- this layer is content-blind
     (`web/projects.md` § 1).
 
-    A structure file or a sidecar is refused, 400: it reaches disk only
+    A structure file or a sidecar is refused, 400: molbuilder writes one only
     through the codec (`structure_door_refusal`, `model/structure.md` § 2.4).
 
     Validation: ``path`` inside the projects tree (the fence), and where a
@@ -1421,7 +1383,7 @@ def api_files_write():
 
     if resolved.exists():
         if expected_mtime is None:
-            return exists_answer(resolved, False)
+            return exists_answer([resolved], False)
         try:
             actual_mtime = resolved.stat().st_mtime
         except OSError as exc:

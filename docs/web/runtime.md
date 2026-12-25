@@ -14,7 +14,7 @@ MolView is reached through its `mount` import
 
 This doc covers the **runtime registry** — the small piece that lets the web
 modules find each other reliably — and a **catalogue of the shared building
-blocks** every tab reuses (toasts, the discard modal, the markdown renderer,
+blocks** every tab reuses (toasts, the one confirm, the markdown renderer,
 and so on).
 
 ## 1. The problem the registry solves
@@ -104,7 +104,7 @@ vendored-file loader excepted, an ES module a page imports (§ 4).
 | Building block | Reach it as | What it is |
 |---|---|---|
 | Notification bar | `molbuilder.notify` | The app-wide message framework — dismissible messages (dedup by id, × / Esc / Clear-all), any tab. A **first-class module with its own doc**: [`notifications.md`](?doc=web/notifications.md). |
-| The one confirm | `molbuilder.warningModal` | Every yes/no question the app asks (`ui-contract.md` § 11), loaded by the page header on every page. `confirmDiscardUnsaved()` is the "you have unsaved changes — discard them?" dialog, its wording fixed below; `confirm({title, body, confirmLabel})` asks any other — the sidebar's overwrite and delete (`projects/dialogs.js`'s `confirmDestructive` delegates to it), the preview editor's unsaved edits, the server restart. Each returns a yes/no promise. |
+| The one confirm | `molbuilder.warningModal` | Every yes/no question the app asks, its shape a contract ([`ui-contract.md`](?doc=web/ui-contract.md) § 11, *One confirm*), loaded by the page header on every page. `confirm({title, body, confirmLabel})` asks each in its caller's words and returns a yes/no promise; the sidebar's `projects/dialogs.js` `confirmDestructive` delegates to it. |
 | Markdown renderer | `molbuilder.markdownRender` | The **one** place markdown becomes safe HTML (marked → DOMPurify; then lazy KaTeX for `$...$` and `$$...$$` math, set aside before the markdown pass and never read inside code, and lazy mermaid). The Documents tab goes through it. |
 | Path helpers | `import { … } from "lib/path-utils.js"`, or `molbuilder.path` from a classic script, read when called | **The browser's one path door**: what a page works out of a path, by one rule each — `basename` (its name), `dirname` (its folder), `stem` and `suffix` (its name without its extension, and the extension — Python's `Path.stem` / `Path.suffix`), `join(folder, name)` (one separator, however the folder ends), `relative(path, root)` (where it lies under a folder: `""` for the folder itself, the parts below it, `null` outside) and `isInside(path, root)`. Inside is the folder or below it, never a name that merely starts the same: `/a/projects2` is not inside `/a/projects`. Path strings only — no file system, no DOM, no server. An ES module the page header loads, mirrored on the global for a classic script (the pattern of `lib/server.js`). Which files are structures is the server's pairing rule, asked of the projects door (`projects.isStructureFile`, [`projects.md`](?doc=web/projects.md) § 5), never a suffix test of a page's own. MolView keeps its own: it is sealed ([`molview.md`](?doc=web/molview.md)). |
 | A command as typed | `molbuilder.typed(...words)` (`lib/molbuilder-runtime.js`) | **The one spelling of a molbuilder command a page shows** ([`job-system.md`](?doc=execution/job-system.md) § 5.3): the program as the server spells it — the `molbuilder-typed` meta the page head carries ([`ui-contract.md`](?doc=web/ui-contract.md) § 1) — then the words, `typed("serve", "stop")`. No page spells `molbuilder <verb>` itself; a page whose head carries no such meta throws, named, rather than show a line no shell takes. A template writes the same program as `{{ molbuilder_typed }}`. |
@@ -127,31 +127,6 @@ kept in this browser**, through `pagePrefs` and nowhere else *(the user,
 2026-11-10)*, the sidebar's place ([`projects.md`](?doc=web/projects.md) § 2)
 and the Structure-optimization and Spectrum tabs' forms, each browser tab its
 own *(the user, 2026-11-11; the Spectrum tab's, 2026-11-14)*.
-
-### The discard-unsaved modal's wording is a contract
-
-The modal's four strings are **fixed copy**, not incidental text — every tab that
-can overwrite an edited canvas shows the identical dialog, so the warning reads
-the same everywhere:
-
-| Slot | Exact text |
-|---|---|
-| Title | **Unsaved modifications** |
-| Body | **You have unsaved changes to the current canvas. Continuing will discard them.** |
-| Confirm | **Discard and continue** |
-| Cancel | **Cancel** — takes default focus, so Enter is the safe answer |
-
-It fires when an action would overwrite the canvas *and* the canvas is dirty —
-clicking **Load** on the load-from-project panel, or **Generate** on any
-generator panel. The modal blocks the triggering action; only *Discard and
-continue* proceeds. A tab whose viewer is read-only — Structure optimization,
-Spectrum — has no canvas to lose: loading a structure replaces it without
-asking, and the parameters stay as typed *(user, 2026-10-12)*. `tests/test_structure_warning_modal_js.py` pins all four
-strings against this table, so a wording change has to update both together.
-
-*(No page asks before the browser tab closes — no `beforeunload` guard, on
-any page: the modal above guards the actions that discard work inside the
-app, which is where the work is.)*
 
 **These share the `lib/` folder but are *not* runtime primitives**; their
 substance lives with their real subject:

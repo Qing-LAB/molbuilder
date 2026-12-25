@@ -7116,7 +7116,7 @@ nodes are outside the harmonic picture:
 ([0.6201, 0.1899, 0.1899], "10.5 % of the state's motion lies beyond the outermost nodes (q from -0.2147 to +0.2147 amu½·Å), averaged by values the nodes never computed")
 >>> t = v.mode(1).probe                      # the soft torsion turning the hydroxyl H
 >>> round(t.harmonicity, 2), t.said[1]
-(4.79, "the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there")
+(4.79, "the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there, in 2 of 3 nodes")
 ```
 
 #### 5. The data files and the reader
@@ -7366,7 +7366,7 @@ once; every frequency scaled; and snapshots of every mode from 500 cm⁻¹ up:
 >>> np.round(m.bond_change_per_q_per_amu12, 4).tolist()   # each bond's s, its change per unit Q, Å per amu½·Å
 [0.3352, -0.0044, -0.0118, -0.0118, 0.0084]
 >>> v.mode(1).bond_stretches(0.4725).said      # the torsion at its outer node at 300 K
-("the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 1 of 1, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there",)
+("the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 1 of 1, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 1 of 1 frame",)
 >>> v.displaced({3: 0.12, 9: -0.05}).shape        # every atom moved along two modes at once
 (6, 3)
 >>> scaled = v.with_frequency_scale(0.96)

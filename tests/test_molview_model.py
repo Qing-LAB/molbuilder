@@ -671,7 +671,7 @@ def test_appending_is_the_same_in_both_modes_but_replacing_is_not(app_at, pairs)
     refused unless the caller says it means it — the same word, for the same
     reason, as replacing the structure outright (§ 9.4).
 
-    None of them raises the unsaved badge. It means "there is work here that is
+    None of them raises the timeline badge. It means "there is work here that is
     not on the sequence yet" (§ 11.2), and a run's own output is not the user's
     work: it is reproducible from the run, and a poll arriving every few seconds
     would otherwise flicker the badge continuously. Only an edit raises it.
@@ -736,7 +736,7 @@ def test_appending_is_the_same_in_both_modes_but_replacing_is_not(app_at, pairs)
         assert got["forces"] == [None, None, None,
                                  [[0, 0, 4]] * len(H2["elements"])]
         assert got["badgeSeen"] and True not in got["badgeSeen"], (
-            f"{mode}: arriving frames raised the unsaved badge: "
+            f"{mode}: arriving frames raised the timeline badge: "
             f"{got['badgeSeen']}"
         )
         assert got["afterEnforcedReload"] == 1, (
@@ -1079,7 +1079,9 @@ def test_a_point_the_server_refuses_is_warned_and_retract_steps_past_it(
     workspace and the app's own write route, which refuses every point once
     the storage folder cannot be written -- the badge goes up for the state
     the server did not store, and a Retract goes back to the last point it
-    did store, or nowhere when it stored none.  § 13.3: "a write that failed
+    did store, or nowhere when it stored none -- the point the viewer names
+    as where a Retract goes, `retract_to`, the one it goes to (`tabs.md`
+    § 2's timeline line reads it).  § 13.3: "a write that failed
     ends the wait too, rather than leaving the read hanging" -- the
     Retract's read, behind the refused writes, ends.
 
@@ -1107,9 +1109,10 @@ def test_a_point_the_server_refuses_is_warned_and_retract_steps_past_it(
             await m.applyOp("translate", { dx: 1 });
             await __quiet();
             const warned = m.uncommitted;
+            const named = m.retract_to;
             const back = await m.load(-1);
             console.log(JSON.stringify({
-                warned, back,
+                warned, named, back,
                 restored: JSON.stringify(m.getCoordinates())
                           === JSON.stringify(atOpen),
             }));
@@ -1121,6 +1124,9 @@ def test_a_point_the_server_refuses_is_warned_and_retract_steps_past_it(
     assert out["back"] == retract_to, (
         f"{when}: a Retract went to {out['back']}, not the last point the "
         f"server stored ({retract_to})")
+    assert out.get("named") == retract_to, (
+        f"{when}: the viewer names {out.get('named')} as where a Retract "
+        f"goes, and it goes to {retract_to}")
     if retract_to is not None:
         assert out["restored"], f"{when}: the Retract restored another state"
 
@@ -1498,7 +1504,7 @@ def test_a_read_only_viewer_is_seeded_once_and_then_frozen(app_at, pairs):
 
 def test_a_read_only_seed_anchors_no_history(app_at, pairs):
     """§ 9.4: "A read-only viewer has no history … `save`, `load` and `undo` are
-    no-ops here too, and the unsaved-changes badge never appears."
+    no-ops here too, and the timeline badge never appears."
 
     Anchoring point 0 would also write it to the workspace, which is a persist a
     read-only viewer has no business doing (§ 11.2: storage is touched by opening
@@ -2071,7 +2077,7 @@ def test_an_edit_records_itself_and_a_failed_one_records_nothing(app_at, pairs):
         }));
         """)
     assert out["fresh"]["badge"] is False, (
-        "a freshly opened structure has no unsaved work")
+        "a freshly opened structure has no work off the sequence")
     assert out["afterEdit"]["at"] == out["fresh"]["at"] + 1, (
         f"an edit did not lay down a point (§ 11.2): {out}")
     assert out["afterEdit"]["points"] == [0, 1], (
@@ -2087,7 +2093,7 @@ def test_an_edit_records_itself_and_a_failed_one_records_nothing(app_at, pairs):
 
 def test_a_read_only_viewer_has_no_history_and_no_badge(app_at, pairs):
     """§ 9.4: "`save`, `load` and `undo` are no-ops here too, and the
-    unsaved-changes badge (§ 11.2) never appears."
+    timeline badge (§ 11.2) never appears."
 
     Saving does not itself change the master copy — it records it — but a history
     exists to get back to a state you left, and in a read-only viewer nothing can
@@ -2121,7 +2127,7 @@ def test_a_read_only_viewer_has_no_history_and_no_badge(app_at, pairs):
         """)
     assert out["threw"] == [], f"a read-only history door threw: {out['threw']}"
     assert out["badge"] is False and True not in out["badgeSeen"], (
-        f"a read-only viewer raised the unsaved-changes badge: {out['badgeSeen']}"
+        f"a read-only viewer raised the timeline badge: {out['badgeSeen']}"
     )
     assert out["at"] == 0
     assert out["points"] == [], (
@@ -2624,7 +2630,7 @@ def test_clear_restarts_the_timeline_and_IS_the_state_it_starts_from(app_at,
 
     `Clear` means START EMPTY, so the sequence that could bring the old
     structure back is not the sequence of the thing now on the canvas: the
-    position and the high-water mark go back to **#0**, the unsaved badge
+    position and the high-water mark go back to **#0**, the timeline badge
     goes down, and the empty canvas is written as point 0 **and** as the
     draft -- so a reload finds the empty canvas rather than the structure
     that was discarded *(user, 2026-09-02: "timeline state should be #0,
@@ -2689,7 +2695,7 @@ def test_clear_restarts_the_timeline_and_IS_the_state_it_starts_from(app_at,
         f"(§ 11.2): {out}")
     assert out["at"] == 0, (
         f"`clear` left the timeline standing at #{out['at']}")
-    assert out["dirty"] is False, "`clear` left the unsaved badge up"
+    assert out["dirty"] is False, "`clear` left the timeline badge up"
     assert out["point0"] == "empty", (
         f"point 0 still holds {out['point0']} -- a Retract would bring the "
         "discarded structure back")

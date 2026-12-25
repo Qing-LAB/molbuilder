@@ -348,7 +348,7 @@ const _module = (function (root) {
      *  then each notice's words verbatim, in the tone of the most severe
      *  (R4: severity means the same everywhere -- an error's or a warning's
      *  own, an ``info`` notice the outcome's ``tone``, never raised or
-     *  lowered).  The one composer every save, load and upload line asks. */
+     *  lowered).  The one composer every save and load line asks. */
     function outcome(sentence, notices, tone) {
         var heard = (Array.isArray(notices) ? notices : []).filter(
             function (n) { return n && n.message; });

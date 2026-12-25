@@ -19,6 +19,7 @@ consumers; this module never writes it.
 from __future__ import annotations
 
 import re
+import unicodedata
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -77,9 +78,51 @@ def _address(raw: str) -> str:
     return raw if _ADDRESS.fullmatch(raw) else ""
 
 
+#: A TeX accent's command and the combining mark it puts on its letter.
+_ACCENTS = {'"': "\u0308", "'": "\u0301", "`": "\u0300", "^": "\u0302",
+            "~": "\u0303", "=": "\u0304", ".": "\u0307", "r": "\u030a",
+            "v": "\u030c", "u": "\u0306", "H": "\u030b", "c": "\u0327",
+            "k": "\u0328"}
+#: A TeX letter or sign written as a command, and the character it is.
+_LETTERS = {"l": "ł", "L": "Ł", "o": "ø", "O": "Ø", "ss": "ß", "ae": "æ",
+            "AE": "Æ", "aa": "å", "AA": "Å", "oe": "œ", "OE": "Œ", "i": "ı",
+            "S": "§", "P": "¶", "&": "&", "_": "_", "%": "%", "$": "$",
+            "#": "#"}
+_SUBSCRIPT_DIGITS = str.maketrans("0123456789+-=()", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎")
+_SUPERSCRIPT_DIGITS = str.maketrans("0123456789+-=()", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾")
+
+
+def _typeset_math(m: "re.Match") -> str:
+    """A ``$…$`` as typeset text: a subscript or superscript of digits as
+    one (``$_{20}$`` ₂₀), anything else as its letters (``$k$`` k)."""
+    body = re.sub(
+        r"_\{?([0-9+\-=()]+)\}?",
+        lambda s: s.group(1).translate(_SUBSCRIPT_DIGITS), m.group(1))
+    return re.sub(
+        r"\^\{?([0-9+\-=()]+)\}?",
+        lambda s: s.group(1).translate(_SUPERSCRIPT_DIGITS), body)
+
+
 def _clean(v: str) -> str:
+    """A field as a person reads it -- the bibliography's TeX marks shown as
+    the typeset text they stand for (`engines/template.md` § 5, `refs`; the
+    person, 2026-12-24): an accent on its letter (``{\\"o}`` ö), a letter
+    written as a command (``{\\l}`` ł, ``\\S`` §), ``--`` and ``---`` as
+    – and —, ````` `` '' ````` as “ ”, a math subscript as one, a tie as a
+    space; braces and runs of white space gone.  Standard library alone:
+    this module travels beside a job."""
+    v = re.sub(r"\\([\"'`^~=.])\s*\{?([A-Za-z])\}?",
+               lambda m: m.group(2) + _ACCENTS[m.group(1)], v)
+    v = re.sub(r"\\([ruvHck])(?:\{([A-Za-z])\}|\s+([A-Za-z]))",
+               lambda m: (m.group(2) or m.group(3)) + _ACCENTS[m.group(1)], v)
+    v = re.sub(r"\\(ss|ae|AE|aa|AA|oe|OE|[lLoOiSP])(?![A-Za-z])\s?",
+               lambda m: _LETTERS[m.group(1)], v)
+    v = re.sub(r"(?<!\\)\$([^$]*)\$", _typeset_math, v)
+    v = re.sub(r"\\([&_%$#])", lambda m: _LETTERS[m.group(1)], v)
+    v = v.replace("---", "—").replace("--", "–")
+    v = v.replace("``", "“").replace("''", "”").replace("~", " ")
     v = re.sub(r"\s+", " ", v).strip()
-    return v.replace("{", "").replace("}", "")
+    return unicodedata.normalize("NFC", v.replace("{", "").replace("}", ""))
 
 
 @lru_cache(maxsize=1)

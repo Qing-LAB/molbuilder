@@ -67,7 +67,6 @@ function viewerOf(page) {
 const asked = [];
 molbuilder.warningModal = {
     confirm: async (q) => { asked.push(q && q.title); return VERDICT; },
-    confirmDiscardUnsaved: async () => { asked.push("discard"); return VERDICT; },
 };
 
 /* A STRUCTURE AS A PANEL HANDS ONE TO THE GATE: the server's answer -- the
@@ -183,7 +182,7 @@ class TestLoadGateNonEmptyCanvas:
         assert out["envelope"] == {"ok": True,
                                    "added": len(out["handed"]["elements"])}
         assert out["asked"] == [], (
-            "the discard confirm was asked for a load that discards nothing")
+            "a question was asked for a load that discards nothing")
         urls = [c["url"] for c in out["sent"]]
         assert not [u for u in urls if u.endswith("/api/build/load")], (
             f"a loaded canvas was replaced instead of added to: {urls}")
@@ -222,8 +221,8 @@ class TestLoadGateNonEmptyCanvas:
         assert out["envelope"] == {"ok": True, "added": 3}, (
             "the gate did not say the water's three atoms it added")
         assert out["asked"] == [], (
-            "a dirty canvas still triggered the discard confirm, which would "
-            "let a Cancel refuse a load that discards nothing")
+            "a dirty canvas still asked a question, which would let a Cancel "
+            "refuse a load that discards nothing")
         assert out["elements"] == out["expected"]
 
     def test_a_canvas_cleared_by_the_person_answers_the_atoms_it_put_there(

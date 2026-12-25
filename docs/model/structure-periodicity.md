@@ -655,7 +655,7 @@ to these or is a bug:
    geometry's, as `molbuilder validate` says them
    (`validation.structure_findings`), and the cell door
    (`apply_edit`) refuses on its errors; the doors that write or emit — the
-   save and an upload, the export and the hand-over (`_shared.for_writing`),
+   save, the export and the hand-over (`_shared.for_writing`),
    the emit path (`periodicity_checked_for_emit`) — run the gate. The codec's
    read runs neither (§ 8.2). § 8.1 lists them.
    The UI edits truth and renders views; emitters translate. **Nothing
@@ -1074,7 +1074,7 @@ checks nothing.** The checks are server-side only:
 | 3 | `/api/structure/periodicity` — what arrived | a Cell-page edit arrives | **not checked** — this is the page a bad box is repaired on, and refusing what arrived would leave it unfixable |
 | 4 | `apply_edit` — the result | once, at the edit's exit, whatever the op | an error **refuses** the edit (400), in the checker's sentence — after *this edit would clear the cell the structure states* where it would |
 | 5 | `/api/structure/periodicity` — the answer | the edit has been applied | the box's conditions **returned** through seam 2 — these describe the box the user now has |
-| 6 | `_shared.for_writing` — the save and an upload (`write_structure`), the export, the hand-over | a structure written for a person | an error refuses (400); notices returned |
+| 6 | `_shared.for_writing` — the save (`build._write_structure`), the export, the hand-over | a structure written for a person | an error refuses (400); notices returned |
 | 7 | `_shared.periodicity_checked_for_emit` | a tab emits a job | the checked structure is what the emitter uses; its notices are dropped, and nothing on that path carries them (`molview.md` § 6.8) |
 
 **Seam 2 is why "always checked" is not a rule anyone has to remember.** It is

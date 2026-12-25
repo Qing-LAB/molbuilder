@@ -327,7 +327,7 @@ What it means where you can feel it:
 - **Retract reaches back 30 saves, and no further.** At the floor there is
   nothing older to return to. That is the designed answer, and the viewer says
   so rather than pretending it moved (§ 9.2).
-- **Your unsaved work is never at risk.** The draft is a *different* workspace —
+- **Your work not on the timeline is never at risk.** The draft is a *different* workspace —
   `<id>-draft`, a single file pinned at step 0 (`persistDraft`) — so a
   one-entry history has nothing to trim. The window bounds *how far back you can
   step*, never *whether your latest work survives*.

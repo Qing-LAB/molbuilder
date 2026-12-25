@@ -121,7 +121,16 @@ below. The controller code is deliberately thin glue:
   respect a restored canvas so a reload doesn't clobber it.
 - **`modify/viewer.js` wires the Modify op-tabs** — Atom (add/delete),
   Transform (translate/center/rotate/orient), plus the state timeline
-  (save-state / undo). Crucially, applying an op does **not** hand-roll a fetch:
+  (save-state / undo). Its line says where the timeline stands in the
+  timeline's words, never *Unsaved*, which the Save readout keeps for the
+  file (§ 6) *(the person, 2026-12-24)*: *● not on the timeline — Retract →
+  #3* while there is work no point holds, *✓ saved #3 — Retract → #2* at a
+  point — the point named the viewer's own answer, `retract_to`, the one
+  Retract goes to ([`molview.md`](?doc=web/molview.md) § 11.2: a point the
+  server refused stepped past); and Retract over such work asks first, in the
+  same words, its yes *Retract* — *Discard edits not on the timeline?
+  Retract discards the edits not on the timeline and returns to point #3.*
+  Crucially, applying an op does **not** hand-roll a fetch:
   it calls `molview.data.applyOp(op)` and lets the module talk to the server
   (`/api/modify/<op>`).
   Each op of `molbuilder/modify.py` returns a new `Structure` and leaves the one
@@ -306,8 +315,9 @@ box live (`getUnitCellInfo().outside`) and redraw at every change.
 
 The tabs that show one file at a time — Structure optimization, Spectrum, the
 Results inspector — open a file through `projects.parser.openMolecule`, which
-replaces what the viewer holds after its own discard-unsaved check; the
-Molbuilder tab does not, because it adds.
+replaces what the viewer holds without asking — a read-only viewer has no
+work to lose ([`ui-contract.md`](?doc=web/ui-contract.md) § 11, *One
+confirm*); the Molbuilder tab does not, because it adds.
 
 ## 3. Structure optimization — describe a relaxation and send it to Task setup
 
@@ -738,7 +748,7 @@ things and no more: **what** (the viewer's export) and **a suggested stem**.
    structure saved (§ 2, *An action's line says what the action did*), in the
    tone of the most severe
    ([`science/validation.md`](?doc=science/validation.md) R4), composed by the
-   one composer every save, load and upload line asks
+   one composer every save and load line asks
    (`validationFindings.outcome`).
 
 **What the tab keeps is the panel, not the pipeline**: the readout beside the
@@ -761,7 +771,8 @@ state*) is no edit; a Retract back to the written state reads saved again;
 an edit that lands while a save's dialog is open is not in the file, and
 stays *Unsaved*. A structure a generator built, or one appended to another,
 is held by no file. The readout's *Unsaved* and the Load question's sentence
-(§ 2) read it, never the viewer's timeline flag, which every edit clears by
+(§ 2) read it, never the viewer's timeline flag (its badge,
+[`molview.md` § 11.2](?doc=web/molview.md)), which every edit clears by
 laying down its own point and a timeline save raises with nothing changed.
 The note is kept with the page's other facts across a reload (`modify:panel`),
 and read back it repaints its readers; a note written before 2.68.2 carries

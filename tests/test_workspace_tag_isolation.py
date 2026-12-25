@@ -399,7 +399,7 @@ def test_an_edit_and_a_saved_point_go_to_different_files(app_at, pairs):
         }));
         """)
     assert out["pointUnchanged"] is True, (
-        "an unsaved edit overwrote the point you saved — Retract would take you "
+        "an edit not on the timeline overwrote the point you saved — Retract would take you "
         "back to something you never chose to keep"
     )
     assert out["newPoint"] is True, (

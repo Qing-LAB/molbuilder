@@ -56,12 +56,16 @@ wall = ["-t", "{wall}"]
 # HOW A SENT JOB IS ASKED AFTER, AND STOPPED, AND WHICH CLUSTER ANSWERS
 # (`scheduler.queue`: `molbuilder jobs status`, `jobs stop`, a job's address)
 # -- each answer read by the kind's reader (`queue._READERS`).
+# Both asked IN EVERY STATE: SLURM, asked of a job with no state, lists it only
+# while it has not ended, and one it lists ended is said so until it forgets it
+# (job-system.md 6.0a).
 [slurm.query]
-listed  = ["{query}", "--noheader", "--jobs={id}", "--format=%T|%r"]
+listed  = ["{query}", "--noheader", "--states=all", "--jobs={id}", "--format=%T|%r"]
 # ITS STANDING, for a queued job the run door shows: its state, the
 # scheduler's reason, the start it expects (N/A until it has one) and its
 # priority (scheduler.md 6a; running-a-job.md 4.2).
-standing = ["{query}", "--noheader", "--jobs={id}", "--format=%T|%r|%S|%Q"]
+standing = ["{query}", "--noheader", "--states=all", "--jobs={id}",
+            "--format=%T|%r|%S|%Q"]
 cancel  = ["{cancel}", "{id}"]
 cluster = ["{cluster}", "show", "config"]
 

@@ -1197,7 +1197,7 @@ distinction the names themselves draw (`job-contracts.md` § 2.3):
 panel should have the organization of the files clear by foldable segments
 too")*: closed until opened, its head the group's name — *For the whole
 run*, *Once, for the calculation*, each stage by name — with where it lands
-and how many files it holds — and *Restart files carried between runs*, with
+and how many files it holds — and *Restart files copied between runs*, with
 which list it is. The card
 reads first as its organization, then one group at a time as its files.
 
@@ -1233,7 +1233,7 @@ engine or its own `warm-files.toml` beside `task.json` — the one door's answer
 (`warmfiles.warm_list`, [`job-contracts.md`](?doc=execution/job-contracts.md)
 § 4.2a), sent with the plan (`/api/task-setup/prep-plan`'s `warm`) — with the
 file's path; and, while it is molbuilder's, where a copy goes to change what
-this calculation carries between runs. The copy is made by hand, and the
+this calculation copies between runs. The copy is made by hand, and the
 shipped file opens with how: where the copy goes, what each key means, what an
 edit does.
 

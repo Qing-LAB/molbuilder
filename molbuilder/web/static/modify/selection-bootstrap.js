@@ -271,8 +271,8 @@ import { outcome, withoutConditions } from "/static/lib/validation-findings.js";
          *
          * NOT THROUGH `projects.parser.openMolecule`, because of the
          * behaviour, not the plumbing.  That door REPLACES what
-         * a viewer holds (`enforce: true`, with a dirty-canvas confirm in
-         * front of it), which is right for the tabs that show you one file at
+         * a viewer holds (`enforce: true`, asking nothing -- its viewers are
+         * read-only, `ui-contract.md` § 11), which is right for the tabs that show you one file at
          * a time -- structure-optimization, spectra, the results inspector,
          * which use it.  The Modify tab ADDS (user, 2026-09-07), so it
          * asks the same question of the same route and hands the answer to

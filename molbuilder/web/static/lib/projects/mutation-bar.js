@@ -12,7 +12,7 @@
  * Depth-aware enable/disable (driven by projects.onChange):
  *   * New project    -- always enabled
  *   * New folder     -- disabled at projects/ root (no useful parent)
- *   * Upload file    -- disabled at projects/ root
+ *   * Upload         -- disabled at projects/ root
  *   * Download .zip  -- disabled at projects/ root (zipping the whole
  *                       tree is never the intent; the endpoint refuses
  *                       it too)
@@ -21,9 +21,8 @@
  */
 
 import { basename } from "../path-utils.js";
-import { outcome } from "../validation-findings.js";
 import {
-  chooseName, chooseUploadFile,
+  chooseName, chooseUploadFiles,
 } from "./dialogs.js";
 import {
   projects, getProjectsRoot, SS_DIR, atProjectsRoot, readSelectionSlot, tell,
@@ -63,7 +62,7 @@ function _updateButtonEnablement() {
     elUploadBtn.disabled = root;
     elUploadBtn.title = root
       ? "Pick a project folder in the sidebar first."
-      : "Upload a file into the current directory";
+      : "Upload files into the current directory, as they are";
   }
   if (!elZipBtn) return;
   const label = elZipBtn.querySelector(".ps-create-action-label");
@@ -208,23 +207,25 @@ async function _doUpload() {
     return;
   }
   const ctx = projects.relativeToProjects(currentDir) || "projects/";
-  const file = await chooseUploadFile({ contextDir: ctx });
-  if (!file) return;
-  const r = await projects.upload(currentDir, file);
-  if (r && (r.aborted || r.cancelled)) return;
-  if (!r || !r.ok) {
-    tell("error", (r && r.error) || "Upload failed.");
-    return;
+  const files = await chooseUploadFiles({ contextDir: ctx });
+  if (!files) return;
+  /* EACH FILE THROUGH THE ONE DOOR IN TURN, placed as it came and never
+   * over a file there (`projects.md` § 4.1), then SAID WHERE THEY LANDED in
+   * one notification (§ 5, `upload`): each path the server wrote, each
+   * refusal by its file's name in the server's words. */
+  const landed = [], refused = [];
+  for (const file of files) {
+    const r = await projects.upload(currentDir, file);
+    if (r && r.aborted) return;
+    if (r && r.ok) landed.push(r.relPath || r.path);
+    else refused.push(file.name + ": " + ((r && r.error) || "upload failed")
+                      + ".");
   }
-  /* SAID WHERE IT LANDED (`projects.md` § 5, `upload`): the path the server
-   * wrote -- a `.pdb` imported as its `.xyz` -- and what the server said of
-   * it, every notice, the box's conditions among them, since no viewer holds
-   * an uploaded structure, in the tone of the most severe -- the one
-   * composer (`science/validation.md` R2a). */
-  const said = outcome("Uploaded " + file.name + " as "
-                       + projects.relativeToProjects(r.path) + ".",
-                       r.notices, "info");
-  tell(said.tone, said.text);
+  const said = [
+    landed.length ? "Uploaded " + landed.join(", ") + "." : "",
+    ...refused,
+  ].filter(Boolean).join(" ");
+  tell(refused.length ? "error" : "info", said);
 }
 
 export function initForms() {

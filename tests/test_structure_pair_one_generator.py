@@ -190,7 +190,7 @@ def test_a_stem_that_already_carries_a_suffix_is_corrected_not_appended_to():
         "a non-standard extension is corrected to the one load() accepts")
     assert name("run.v2") == "run.v2.xyz", "the .v2 was eaten"
     assert name("prot.pdb") == "prot.xyz", (
-        "a .pdb brought in is written as its .xyz (`StructureCodec.named`)")
+        "a .pdb loaded and saved is offered its .xyz (`StructureCodec.named`)")
     assert name("run.v2", frame_set) == "run.v2.xyz"
 
 

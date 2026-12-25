@@ -471,23 +471,6 @@ def _through_the_paste(record, client, _root):
     return Structure.from_dict(answer.get_json()["structure"]).title
 
 
-def _through_the_upload(record, client, root):
-    """`POST /api/files/upload` of the file into a project's structure
-    topic, made as a person makes one; the comment line of the file it
-    wrote, by the format's reader -- what a tool reading the `.xyz` alone
-    is told."""
-    import io
-    from molbuilder.parse.engines.xyz import read_frames
-    from molbuilder.projects import populate_project_skeleton
-    populate_project_skeleton(root / "P", project_name="P")
-    answer = client.post(
-        "/api/files/upload", content_type="multipart/form-data",
-        data={"target_dir": str(root / "P" / "structure"),
-              "file": (io.BytesIO(record.read_bytes()), record.name)})
-    assert answer.status_code == 200, answer.get_json()
-    return read_frames(answer.get_json()["path"])[0][0]
-
-
 class TestTitleBelongsToTheGeometryFile:
     """`model/structure.md` § 2.2c — ONE rule, four things it decides.
 
@@ -557,9 +540,8 @@ class TestTitleBelongsToTheGeometryFile:
             "the sidecar stopped being applied at all"
 
     @pytest.mark.parametrize("door", [_through_the_file_load,
-                                      _through_the_paste,
-                                      _through_the_upload],
-                             ids=["the file load", "the paste", "the upload"])
+                                      _through_the_paste],
+                             ids=["the file load", "the paste"])
     def test_an_engine_records_title_reads_back_alone(
             self, tmp_path, isolated_projects_root, web_client, door):
         """`model/overview.md` § 2.2b, the files table: an engine's record
@@ -567,10 +549,9 @@ class TestTitleBelongsToTheGeometryFile:
         listed by; read back, the title is the line without it -- through
         every door that reads a structure's text, the codec's one text read
         (`StructureCodec.read_document`).  THE SILENT FAILURE (to 2.69.19):
-        the paste and the upload parsed the text themselves, so the record's
-        words stayed in the title, and an uploaded copy -- a user's pair --
-        said in its file that its atoms were listed by engine index.  The
-        file load is the control row: it read the title so before."""
+        the paste parsed the text itself, so the record's words stayed in
+        the title.  The file load is the control row: it read the title so
+        before."""
         from support.road import co2_in_engine_order
         built = co2_in_engine_order()
         built = built.replace(title="carbon dioxide")

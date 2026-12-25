@@ -10,6 +10,7 @@ The rows of ``docs/web/molview.md`` § 13.3 guarded here:
     § 8.5  a control reads a fact from where it lives
     § 9.2  the handle refuses appearance
     § 5.6  a viewer is owned
+    § 6.9  a filter the server refuses says why
 
 Level 2 of § 13.2: boundary behaviour, the real mount.  THE SERVER IS THE
 APP'S OWN (`support.node_esm.served`, `molview.md` § 13.1): each structure a pair on
@@ -2203,6 +2204,55 @@ def test_a_filter_row_is_added_typed_and_removed_from_the_panel(app_at, pairs):
         f"typing must reach the store a row at a time: {out['afterType']}"
     )
     assert out["afterRemove"] == []
+
+
+def test_a_filter_the_server_refuses_says_why_and_keeps_the_selection(
+        app_at, pairs):
+    """§ 6.9 (the person, 2026-12-24): a filter the server refuses says why
+    on the filter panel's line, in the server's words, quoting the atom
+    numbers as typed (§ 9.5), and leaves the selection as it was; the line
+    goes when the row changes, as *No atoms matched* does.  THE SILENT
+    FAILURE: atom numbers past the count typed, Apply pressed, and the panel
+    silent -- alike to a rule that ran -- or, once it spoke, numbers the
+    person never typed."""
+    out = _run(app_at, pairs,
+        """
+        const { host, viewer } = await mounted();
+        await opened(viewer.data, "H2");
+        viewer.data.pickAtom(0);
+        chooseEditor(host, "Filter");
+        addFilterRow(host);
+        const card = host.querySelector(".molviewer-card");
+        const kind = card.querySelector(".molviewer-filter-kind");
+        kind.value = "by_index";
+        kind.dispatch("change", { target: kind });
+        const typed = card.querySelector(".molviewer-filter-text");
+        typed.value = "2-5";
+        typed.dispatch("input", { target: typed });
+        __answered.length = 0;
+        card.querySelector(".molviewer-selection-apply-filter-btn").click();
+        await __quiet();
+        const note = () => card.querySelector(
+            ".molviewer-filter-section .molviewer-notices");
+        const said = note().hidden ? "" : note().textContent;
+        const answer = __answered.at(-1);
+        const kept = viewer.data.selection.get();
+
+        const again = card.querySelector(".molviewer-filter-text");
+        again.value = "1";
+        again.dispatch("input", { target: again });
+        console.log(JSON.stringify({
+            said, answer, kept,
+            after: note().hidden ? "" : note().textContent,
+        }));
+        """
+    )
+    answer = out["answer"]
+    assert answer and answer.get("ok") is False and answer.get("error"), answer
+    assert answer["error"] in out["said"], out
+    assert "2-5" in out["said"], out
+    assert out["kept"] == [0], out
+    assert out["after"] == "", out
 
 
 def test_the_view_menu_holds_all_four_drawing_settings(app_at, pairs):

@@ -1,13 +1,14 @@
 """The one confirm -- ``molbuilder/web/static/lib/warning-modal.js``.
 
-Every yes/no question the app asks goes through it (`ui-contract.md` § 11),
-and it is built on the one dialog component (`lib/dialog.js`), so it answers
-by that component's rules.  What these rows pin, each named for its failure:
+Every yes/no question the app asks goes through it, its shape a contract
+(`ui-contract.md` § 11, *One confirm*), and it is built on the one dialog
+component (`lib/dialog.js`), so it answers by that component's rules.  What
+these rows pin, each named for its failure:
 
   * HOW IT IS ANSWERED -- the costly button yes; Cancel, Esc and a click off
     the surface no; a click on its own padding nothing at all (a confirm that
     closed under a stray click would lose the person's answer);
-  * THE FIXED COPY of the discard-unsaved question (`runtime.md` § 3), on a
+  * EVERY QUESTION READS THE ONE WAY, in its caller's words, on a
     `<dialog>` the component dresses, its costly answer marked and last;
   * Cancel takes the focus, so the key that closes it keeps what you had;
   * ONE DIALOG AT A TIME -- a second question answers the first no;
@@ -124,9 +125,19 @@ def test_how_the_question_is_answered(how, act, answer):
         assert out == {"settled": True, "value": answer}, out
 
 
-def test_the_discard_question_carries_its_fixed_copy():
+def test_every_question_reads_the_one_way():
+    """`ui-contract.md` § 11, *One confirm*, its shape a contract: every
+    question in its caller's words -- here a question worded as Retract's
+    (`tabs.md` § 2) -- labelled and described by them, Cancel first and
+    holding the focus, the costly answer last and marked, opened modally.
+    THE SILENT FAILURE: Enter answering the costly way, or the page below
+    still clickable while the question is open."""
     out = _run("""
-        modal.confirmDiscardUnsaved();
+        modal.confirm({
+          title: "Discard edits not on the timeline?",
+          body: "Retract discards the edits not on the timeline and returns to point #3.",
+          confirmLabel: "Retract",
+        });
         const d = __last();
         const [title, body] = d._children;
         const cancel = d.querySelector('[data-action="cancel"]');
@@ -147,10 +158,10 @@ def test_the_discard_question_carries_its_fixed_copy():
     assert out["cls"] == "mb-dialog molbuilder-warning-modal"
     assert out["labelledby"] and out["describedby"]
     assert (out["title"], out["body"], out["cancel"], out["discard"]) == (
-        "Unsaved modifications",
-        "You have unsaved changes to the current canvas. "
-        "Continuing will discard them.",
-        "Cancel", "Discard and continue")
+        "Discard edits not on the timeline?",
+        "Retract discards the edits not on the timeline and returns to "
+        "point #3.",
+        "Cancel", "Retract")
     assert out["types"] == ["button", "button"]
     assert out["danger"] == "danger" and out["order"] == ["cancel", "discard"]
     assert out["focused"] == [True, False], "the focus is not on Cancel"

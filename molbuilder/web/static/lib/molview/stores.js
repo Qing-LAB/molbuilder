@@ -26,7 +26,7 @@
  */
 "use strict";
 
-import { expressionToCode } from "./_atom.js";
+import { toDisplay } from "./_atom.js";
 
 
 /* ══ Which store does a thing belong in? (§ 9.6) ═════════════════════════════
@@ -113,11 +113,13 @@ export function createSelectionStore(handed) {
     let mode = "click";          // which editor is showing — not what is selected
     let rows = [];               // the filter rows being built
     let combine = "and";
-    /* WHAT THE LAST APPLY FOUND, or null when no answer is current.
-     * A filter that matches nothing sets the selection to empty, and an
-     * empty selection is indistinguishable from never having filtered --
-     * so the panel could not say "that rule matched no atoms", which is
-     * the one thing the user needs to hear. Cleared whenever the rule
+    /* WHAT THE LAST APPLY FOUND, or null when no answer is current --
+     * `{matched, isolateNotInEffect}` for a rule that ran, `{refused}` for
+     * one the server refused, its reason (§ 6.9).  A filter that matches
+     * nothing sets the selection to empty, and an empty selection is
+     * indistinguishable from never having filtered -- so the panel could
+     * not say "that rule matched no atoms", which is the one thing the
+     * user needs to hear. Cleared whenever the rule
      * changes, because a stale answer to a question nobody asked is
      * worse than none. */
     let lastApply = null;
@@ -277,7 +279,18 @@ export function createSelectionStore(handed) {
         async applyFilter() {
             const rule = buildRule(rows, combine);
             if (!rule) return selected.slice();       // no rows means no filter at all
-            const atoms = await handed.resolveFilter(rule);
+            let atoms;
+            try {
+                atoms = await handed.resolveFilter(rule);
+            } catch (refused) {
+                /* REFUSED: SAID ON THE PANEL'S LINE, the selection as it was
+                 * (§ 6.9) -- the reason is this filter's verdict, kept as a
+                 * match of nothing is and cleared as it is. */
+                lastApply = { refused: String((refused && refused.message)
+                                              || refused) };
+                changed.fire(snapshot());
+                return selected.slice();
+            }
             if (!Array.isArray(atoms)) return selected.slice();
             /* RECORDED BEFORE `set`, because `set` fires its own snapshot:
              * recording the verdict second would send it out attached to the
@@ -342,13 +355,15 @@ export const FILTER_ROWS = [
           return elements.length ? { op: "by_element", elements: elements } : null;
       } },
     /* THE ONE ROW THAT CROSSES THE NUMBERING BOUNDARY (§ 9.5). The user types
-     * 1-based, matching what is on screen; the rule sent is 0-based; and the
-     * shift happens exactly once, here, at the point the row becomes a rule —
-     * through the one translation that owns it (§ 11.5). No caller writes the
-     * shift itself.  Every other row compares names to names and never
-     * touches a number. */
+     * 1-based, matching what is on screen, and the rule is sent as typed, its
+     * numbering stated (`first`, the number the first atom reads as, § 11.5):
+     * the server's one reader of a number list reads it, and the numbers are
+     * made indices where the rule is evaluated, so a refusal quotes what was
+     * typed.  Every other row compares names to
+     * names and never touches a number. */
     { kind: "by_index", label: "By atom number",
-      toRule: (raw) => ({ op: "by_index_range", expression: expressionToCode(raw) }) },
+      toRule: (raw) => ({ op: "by_index_range", expression: raw,
+                          first: toDisplay(0) }) },
     { kind: "by_residue", label: "By residue",
       toRule: (raw) => {
           const names = listOf(raw);

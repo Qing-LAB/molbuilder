@@ -441,7 +441,7 @@ array([ 1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12])
 (65, 6, 3)
 >>> for line in snaps.said: print(line)
 the largest single-atom move is 0.5295 Å, frame 14 of 65, mode 1 moving it most; each mode's spread (amu½·Å): mode 1 0.273, mode 2 0.126, mode 3 0.214, mode 4 0.12, mode 5 0.111, mode 6 0.107, mode 7 0.107, mode 8 0.106, mode 9 0.0754, mode 10 0.0748, mode 11 0.0737, mode 12 0.0664
-the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.1715 Å beyond its first-order change at frame 14 of 65, 2.51 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+the straight-line move of the snapshots' modes stretches O–H (atom indices 1 (O), 5 (H)) by 0.1715 Å beyond its first-order change at frame 14 of 65, 2.51 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 12 of 64 snapshots
 >>> int(np.argmax(snaps.max_atom_displacement_ang)), round(float(snaps.max_atom_displacement_ang[13]), 4)
 (13, 0.5295)
 ```
@@ -596,7 +596,8 @@ matters:
 - a bond's *zero-point width* is how much that bond's length spreads at
   absolute zero, from every mode together;
 - where a frame's straight-line stretch exceeds the bond's zero-point
-  width, a sentence says so: the frames leave the harmonic picture there.
+  width, a sentence says so, and in how many of the set's frames: the
+  frames leave the harmonic picture there.
 
 Which atoms are bonded, the rule and every number are
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1; why,
@@ -622,7 +623,7 @@ array([[0.    , 0.    , 0.    , 0.    , 0.    ],
 >>> b1.beyond
 True
 >>> for line in b1.said: print(line)
-the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there
+the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 2 of 3 frames
 >>> b3 = f3.bond_stretches
 >>> b3.first_order_ang
 array([[ 0.    ,  0.    ,  0.    ,  0.    ,  0.    ],
@@ -652,13 +653,13 @@ stays well inside:
 ```python
 >>> bs = baseline.bond_stretches
 >>> over = bs.straight_line_stretch_ang / np.asarray(bs.zero_point_width_ang)
->>> int((over > 1).any(axis=1).sum()), round(float(np.median(over.max(axis=1)[1:])), 2), round(float(over.max()), 2)
-(12, 0.41, 2.47)
+>>> round(float(np.median(over.max(axis=1)[1:])), 2), round(float(over.max()), 2)
+(0.41, 2.47)
 ```
 
 Of the 64 snapshots of `baseline` — every mode thermal at 300 K, the
 torsion among them, in mirrored pairs, seed 20261123 — 12 stretch some bond
-beyond its width; the median snapshot's largest stretch is 0.41 of a width;
+beyond its width, the count the sentence gives; the median snapshot's largest stretch is 0.41 of a width;
 the farthest, an O–H, is 2.47 widths, and that is the one the sentence
 names. The rule is
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.3;
@@ -959,7 +960,7 @@ part 4. On the methanol's C–O stretch, at 300 K and three nodes:
 4.79
 >>> for line in torsion.said: print(line)
 the outer nodes move an atom by at most 0.4044 Å
-the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there
+the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there, in 2 of 3 nodes
 ```
 
 - The window holds twelve orbitals, the HOMO at index 5. Over the 300 K

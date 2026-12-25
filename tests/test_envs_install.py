@@ -852,9 +852,9 @@ def _home_is_not_the_developers(monkeypatch, tmp_path):
 
 
 def test_the_dry_run_says_what_the_machine_must_provide(monkeypatch):
-    """`Recipe.system_preconditions` is accurate and was rendered NOWHERE
-    until 2026-09-14 -- the one place it belongs is where somebody is
-    deciding whether to start a 25-minute source build.
+    """`Recipe.system_preconditions` is said where somebody is deciding
+    whether to start a 25-minute source build -- the dry run -- by the one
+    function a failed check's report asks too (`env-framework.md` § 6).
 
     And it must say what is OPTIONAL.  The NVIDIA driver is not needed to
     build: CUDA comes from conda into the env, ELPA is a diagonalization

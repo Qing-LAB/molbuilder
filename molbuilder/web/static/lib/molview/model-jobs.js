@@ -1061,20 +1061,14 @@ export function createCellEdit(handed) {
  */
 export async function resolveFilter(structure, rule, ask) {
     if (!structure) return null;
-    /* THIS ONE STILL SWALLOWS, on purpose and not by oversight. § 6.9 governs
-     * the doors that CHANGE the structure; a filter changes nothing, so nothing
-     * was lost when it failed and there is no half-done state to explain. That
-     * a failed filter selects nothing, silently, is a real gap of its own — but
-     * widening § 6.9 to cover reads is a decision about that section, not
-     * something to slip in beside this one. */
-    try {
-        const payload = await postJson(ask, "/api/selection/eval",
-                                       { structure, rule });
-        return Array.isArray(payload && payload.selected_indices)
-            ? payload.selected_indices : null;
-    } catch (_) {
-        return null;
-    }
+    /* A READ THAT FAILS IS SAID WHERE IT WAS ASKED (§ 6.9): the refusal is
+     * thrown as an edit door's is -- `postJson`'s one reader's sentence, the
+     * server's words or the reader's -- and the filter panel says it; a
+     * failed filter and one that matched nothing must not look alike. */
+    const payload = await postJson(ask, "/api/selection/eval",
+                                   { structure, rule });
+    return Array.isArray(payload && payload.selected_indices)
+        ? payload.selected_indices : null;
 }
 
 

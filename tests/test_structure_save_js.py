@@ -102,7 +102,6 @@ molbuilder.projects = projects;
 /* THE ONE CONFIRM (`warningModal`), a person's click its answer. */
 molbuilder.warningModal = {
     confirm: async () => VERDICT,
-    confirmDiscardUnsaved: async () => VERDICT,
 };
 
 /* A project file as the Load button reads it: the load route's answer. */

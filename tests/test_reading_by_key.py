@@ -1142,6 +1142,10 @@ _ROWS: Dict[str, Row] = {
         _h2, _set_toml("at_least", '{ value = 50.0, why = "a floor" }',
                        "mesh_cutoff"), _PREP, file=_H2_TEMPLATE,
         noted=("item.*.at_least is not read",)),
+    "template: the pseudopotential folder's mark of 2.69, said and prepared on":
+        Row(_h2, _set_toml("required", '["optimization", "vibration"]',
+                           "psml_lib"), _PREP, file=_H2_TEMPLATE,
+            noted=("item.*.required is not read",)),
     "template: 2.26.4's run settings, said with each value at Task setup":
         Row(_h2, _template_2_26,
             _route("/api/task-setup/folder", dir="{calc}"),

@@ -1128,7 +1128,7 @@ def test_the_edit_survives_a_page_reload(
     EDITED — a page that re-read the FILE shows 3, not 2 — and the position on
     the sequence, which a fresh viewer starting at 0 cannot work out.  (The
     delete laid its own point, § 1.1, so on this walk no work sits above #1:
-    the draft and point #1 hold the same atoms, and the unsaved flag is down.)
+    the draft and point #1 hold the same atoms, and the not-on-the-timeline flag is down.)
     The Init line says what came back, *Restored …*, until the next change.
     """
     _open(page, app_at)

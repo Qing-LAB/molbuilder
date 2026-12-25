@@ -680,7 +680,9 @@ class BondStretches:
     cell.  ``whose`` the motion in words (``mode 1``, ``the snapshots'
     modes``) and ``noun`` what a frame is called (``frame``, ``node``,
     each said by its one spelling, :func:`_point_words`): what :attr:`words`
-    and :attr:`said` say."""
+    and :attr:`said` say.  ``snapshots`` where frame 0 is a snapshot set's
+    reference and the rest its snapshots (§ 3.3): the sentence's count
+    leaves the reference out and says snapshots."""
     atoms: Tuple[Tuple[int, int], ...]
     elements: Tuple[Tuple[str, str], ...]
     length_ang: np.ndarray = field(repr=False)
@@ -691,6 +693,7 @@ class BondStretches:
     image_ang: Optional[np.ndarray] = field(default=None, repr=False)
     whose: str = ""
     noun: str = "frame"
+    snapshots: bool = False
 
     @property
     def _ratios(self) -> np.ndarray:
@@ -766,12 +769,20 @@ class BondStretches:
     def said(self) -> Tuple[str, ...]:
         """THE SENTENCE, where the largest straight-line stretch exceeds its
         bond's width (the user, 2026-11-27: "Numbers + a sentence") --
-        said, never refused; ``()`` where nothing exceeds."""
+        said, never refused; ``()`` where nothing exceeds -- with how many of
+        the set's frames pass a width (the person, 2026-12-24: *in 4 of 512
+        snapshots*), a snapshot set's counted over its snapshots alone."""
         if not self.beyond:
             return ()
         width = float(self.zero_point_width_ang[self.largest[1]])
+        rows = self._ratios[1:] if self.snapshots else self._ratios
+        past = int(np.count_nonzero((rows > 1.0).any(axis=1)))
+        total = rows.shape[0]
+        counted = (f"{'snapshot' if self.snapshots else self.noun}"
+                   f"{'' if total == 1 else 's'}")
         return (f"{self.words}: {'more than that width, so ' if width > 0.0 else ''}"
-                f"the {self.noun}s leave the harmonic picture there",)
+                f"the {self.noun}s leave the harmonic picture there, "
+                f"in {past} of {total} {counted}",)
 
     @property
     def line(self) -> str:
@@ -2278,14 +2289,16 @@ class Vibration:
         return np.sqrt(np.sum((rates * q_zp[:, None]) ** 2, axis=0))
 
     def _bond_stretches(self, numbers: Sequence[int], q_amu12_ang, *,
-                        whose: str, noun: str) -> "BondStretches":
+                        whose: str, noun: str,
+                        snapshots: bool = False) -> "BondStretches":
         """THE BOND CHECK every holder of frames asks
         (`engines/vibration-frames.md` § 4.1): at each row of coordinates
         ``q_amu12_ang`` (frames x modes) along the modes numbered
         ``numbers``, each bond's change, its first-order part and the
         straight-line stretch (:func:`bond_stretches_of`), beside its length
         and its zero-point width -- ``whose`` and ``noun`` what its words
-        call the motion and a frame."""
+        call the motion and a frame, ``snapshots`` a snapshot set's, its
+        frame 0 the reference (:class:`BondStretches`)."""
         pairs = self._checked_bonds()
         change, first, stretch = bond_stretches_of(
             self.positions_ang, pairs, self._rows(numbers), q_amu12_ang,
@@ -2300,7 +2313,7 @@ class Vibration:
             straight_line_stretch_ang=stretch,
             image_ang=np.asarray(self.bond_images_ang,
                                  dtype=float).reshape(-1, 3),
-            whose=whose, noun=noun)
+            whose=whose, noun=noun, snapshots=snapshots)
 
     def _bond_lengths(self) -> np.ndarray:
         """Each bond's length, ``|R_a - R_b - t_ab|``, Å."""
@@ -3199,7 +3212,7 @@ class Snapshots:
             return None
         return self.motion.vibration._bond_stretches(
             self.mode_index_1based, self.q_amu12_ang,
-            whose="the snapshots' modes", noun="frame")
+            whose="the snapshots' modes", noun="frame", snapshots=True)
 
     @property
     def said(self) -> Tuple[str, ...]:

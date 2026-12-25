@@ -159,15 +159,15 @@ the **server** reads the `.xyz` *and* its paired `.molstruct.json` and answers
 with the whole enriched molecule — atoms, cell, the region/frozen labels, the
 `customized` rows and the `info` records — in one go:
 
-- **`projects.parser.openMolecule(viewer, path, { confirmDiscard?, restore? })`** — for a
+- **`projects.parser.openMolecule(viewer, path, { restore? })`** — for a
   viewer that shows a file whole (the Spectrum tab's Inspect-structure card,
   read-only; the transport report's junction, which passes `restore: true` to
   draw it in the user order, `model/overview.md` § 2.2a). It hands the path to `viewer.data.installMolecule({ path,
   restore, enforce: true })`, which asks for the whole file — a frame set with every
   frame (`molview.md` § 9.4) — and MolView installs it, the 3D viewer painting
-  it with its labels and cell. If the model already has unsaved edits it can
-  pause and ask first (pass a `confirmDiscard` function) and returns `{
-  ok:false, cancelled:true }` if you decline. **A load that did not land is
+  it with its labels and cell. It asks nothing first: such a viewer has no
+  work to lose ([`ui-contract.md`](?doc=web/ui-contract.md) § 11, *One
+  confirm*). **A load that did not land is
   said in one sentence, `projects.parser.notLoaded(path, why)`** — the file by
   its name, then why — by every loader of a structure file the person picks:
   the Molbuilder tab's Load, the Structure optimization and Spectrum tabs'
@@ -208,12 +208,12 @@ stamp, so the *load* door rejected it — a save-then-reload trap. Letting the
 server own the write closes that. If the file already exists — or its
 sidecar does, alone, its geometry gone: the person's labels, asked about as
 the file is (§ 4.1, a structure and its sidecar are one) — the
-server answers `409 {needsOverwrite: true, replaces}` — the one answer every
-write door gives (`web-api.md` § 1), `replaces` the files a yes replaces, by
+server answers `409 {needsOverwrite: true, replaces}` — the one answer the
+write and the structure save give (`web-api.md` § 1), `replaces` the files a yes replaces, by
 the pairing rule; the door itself asks — the one confirm,
 `dialogs.confirmOverwrite`, naming those files — and on a yes posts again with
 `{ overwrite: true }`, on a no answers `cancelled`. The tab never sees the 409.
-The upload door asks the same question the same way (§ 5).
+The upload door asks nothing: it never replaces a file (§ 4.1).
 
 ```mermaid
 flowchart TB
@@ -255,8 +255,8 @@ projects.onChange((sel) => {
 
 // act on the double-click:
 projects.onCommit(async (sel) => {
-  const r = await projects.parser.openMolecule(viewer, sel.file, { confirmDiscard: askDiscard });
-  if (!r.ok && !r.cancelled) showError(r.error);
+  const r = await projects.parser.openMolecule(viewer, sel.file);
+  if (!r.ok) showError(r.error);
 });
 ```
 
@@ -372,15 +372,20 @@ touch it. The parts:
 
 ### 4.1 Four rules the file operations follow, and why
 
-**A structure file is written by the structure door, never as bytes**:
+**Molbuilder writes a structure file only through the structure door, never as bytes**:
 this layer's write refuses a `.xyz`, a `.pdb` or a
-`.molstruct.json`, naming that door; its upload reads a structure file as an
-import and writes it as a pair through the save's path — a `.pdb` as
-`<stem>.xyz`, for a `.pdb` is read, never written; a sidecar is
-never uploaded alone; a `.pdb` holds no sidecar, so a rename, a move, a copy
-or a delete takes it alone; the preview shows such a file and edits it nowhere
-([`model/structure.md`](?doc=model/structure.md) § 2.4). Saving is § 3's door;
-editing is the Molbuilder tab's.
+`.molstruct.json`, naming that door; a `.pdb` holds no sidecar, so a rename,
+a move, a copy or a delete takes it alone; the preview shows such a file and
+edits it nowhere ([`model/structure.md`](?doc=model/structure.md) § 2.4).
+Saving is § 3's door; editing is the Molbuilder tab's. **The upload is a file
+uploader** *(the person, 2026-12-24)*: it places the person's files as they
+are, under their own names — a `.xyz` with its sidecar, a `.pdb` as a `.pdb`
+— and reads none; each is read where it is read, by the structure door's
+read, its sidecar checked against its geometry
+([`structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3). It never
+replaces a file: a name already in the folder is refused, the file there kept,
+and the person deletes it first — a structure's delete takes its sidecar
+(below), so a new file never lands beside an old one's labels.
 
 **A file is placed only where a file may be.** The projects root holds
 projects, so no file is written, uploaded, moved or copied into it
@@ -437,7 +442,7 @@ results)*: every file call answers `{ok: true, …the route's fields}` — `text
 `entries`, `path` — or `{ok: false, error, …the refusal's fields}`
 (`actual_mtime`, `needsOverwrite`, `replaces`), with `aborted` for a request
 cancelled — `writeFile` keeps of a refusal only `error`, `actual_mtime` and
-`aborted`, and `readCurrentFile` only `error`; `upload`, asked and told no, answers `{ok: false, cancelled: true}`.
+`aborted`, and `readCurrentFile` only `error`.
 The server's answer is read in one place, `projects/api.js` — the only place
 the files routes are asked from — and the calls below add what is theirs: a
 written file's `relPath`, and `readCurrentFile`'s `{ok, path, text}` (`null`
@@ -501,7 +506,7 @@ does not decide for the user.
 | `readCurrentFile(opts)` | read the selected file |
 | `listDir(path)` | list a folder for a consumer (e.g. the Results file picker) |
 | `zipPrepare(dir)` | what the folder's archive would hold, its size and what it leaves out — `POST /api/files/zip_prepare`, nothing built (§ 4) |
-| `writeFile(path, text\|Blob)` | write a file; the folder announced. A string → `POST /api/files/write` with `expected_mtime`, its one conflict rule (an existing file written with none answers the one 409); a Blob → the upload, `autoRename` picking `<stem>-2<ext>` for a name already there |
+| `writeFile(path, text\|Blob)` | write a file; the folder announced. A string → `POST /api/files/write` with `expected_mtime`, its one conflict rule (an existing file written with none answers the one 409); a Blob → the upload, `autoRename` picking `<stem>-2<ext>` for a name already there — without it, a name already there is refused, as every upload's is |
 
 **Organizing files** (each announces, on success, the folders it changed — and
 one it took away — § 2; the sidebar showing one re-lists it)
@@ -512,7 +517,7 @@ one it took away — § 2; the sidebar showing one re-lists it)
 | `mkdir(parent, name)` | `POST /api/files/mkdir` |
 | `deleteEntry(path, recursive)` | `DELETE /api/files/delete` |
 | `rename(path, newName)` / `move(path, dest)` / `copy(path, dest)` | rename / move / copy |
-| `upload(dir, file)` | `POST /api/files/upload` — a structure file written as a pair (§ 4.1). A name already in the folder answers `409 {needsOverwrite, replaces}`, and **the door itself asks**, as the save door does (§ 3; `dialogs.confirmOverwrite`, one question naming what a yes replaces), posting again with `overwrite` on a yes and answering `cancelled` on a no — the caller never sees the 409. The sidebar's Upload button **says where the file landed** — its path as the server wrote it, a `.pdb` imported as its `.xyz` — and what the server said of it, the gate's `notices` verbatim — all of them, the box's conditions among them, since no viewer holds an uploaded structure ([`science/validation.md`](?doc=science/validation.md) R2a) — in one notification in the tone of the most severe notice, composed by the one composer (`validationFindings.outcome`) |
+| `upload(dir, file)` | `POST /api/files/upload` — the file written as it came, under its own name, never over a file there (§ 4.1): a name already in the folder answers `409 {error}`, nothing asked. The sidebar's Upload button takes **several files at once** — a structure with its sidecar — each through this door in turn, and **says where they landed** in one notification: each file's path; each file refused, by its name, in the server's words — the notification then in the error tone |
 
 **One operation at a time** is the page's busy fence, not this door's:
 `pageBusy.claim(reason, cancelers)` / `release()` / `run(…)` / `say(words)` /
@@ -520,7 +525,7 @@ one it took away — § 2; the sidebar showing one re-lists it)
 [`ui-contract.md`](?doc=web/ui-contract.md) § 10);
 `setShared` and `navigateTo` refuse while it is claimed.
 
-**The molecule door** — `projects.parser.openMolecule(viewer, path, {confirmDiscard})`
+**The molecule door** — `projects.parser.openMolecule(viewer, path, {restore})`
 (§ 3). **There is no `parser.saveMolecule`** — saving is the files door below.
 
 **The MolView files door** — `projects.molviewFiles` *(2026-08-19)*: the one

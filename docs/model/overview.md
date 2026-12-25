@@ -71,8 +71,8 @@ different from atom list in the UI".)*
 
 | Layer | Count | Where |
 |---|---|---|
-| **Internal / machine** | **index, from 0** | Python `Structure` (`regions`/positions, frames), the `.molstruct.json` sidecar + the `.fdf`/`.py` ATOM-METADATA block, `/api/selection/*` rules, the JS selection store `atom.index`, all wiring |
-| **The command line, the files, every message molbuilder writes** | **index, from 0 — said as one** | what a person types at the CLI (`molbuilder modify --delete 0,3`), which the command says counts from 0 and asks to be agreed before it acts (`jobset.ask.confirm`, `--yes`); every refusal, warning and printed line — *atom index 3 (Au)*, through `structure.atom_words`, the word *index* in each, a frame excepted: *frame 2 of 3*, its number from 1 (`structure.frame_words`, [`model/structure.md`](?doc=model/structure.md) § 2.2e); a folder named for a frame (`f001` is the frame of index 1) — the code's own index, never reinterpreted |
+| **Internal / machine** | **index, from 0** | Python `Structure` (`regions`/positions, frames), the `.molstruct.json` sidecar + the `.fdf`/`.py` ATOM-METADATA block, `/api/selection/*` rules (a `by_index_range` rule's numbers as its `first` states — the filter panel's from 1), the JS selection store `atom.index`, all wiring |
+| **The command line, the files, every message molbuilder writes** | **index, from 0 — said as one** | what a person types at the CLI (`molbuilder modify --delete 0,3`), which the command says counts from 0 and asks to be agreed before it acts (`jobset.ask.confirm`, `--yes`); every refusal, warning and printed line — *atom index 3 (Au)*, through `structure.atom_words`, the word *index* in each, a frame excepted — *frame 2 of 3*, its number from 1 (`structure.frame_words`, [`model/structure.md`](?doc=model/structure.md) § 2.2e) — and a typed range quoted as typed (below); a folder named for a frame (`f001` is the frame of index 1) — the code's own index, never reinterpreted |
 | **The UI's own display** | **number, from 1** | the atom list's `#` column, the viewer's atom labels, measurement chips, the "by atom number" filter, the frame bar's `1 / F`, a frame picker, the Customized heading's *Frame 2 of 3* |
 | **Engine input, and a format's own numbers** | **engine-specific** | SIESTA `.fdf` (1-based — `elec-pos end` counting back from the last atom, −1), geomeTRIC `$freeze` (1-based), PySCF `mol.atom` (0-based), a PDB file's atom serials (1-based) |
 
@@ -100,12 +100,15 @@ both in one step would hide which happened; none does.
 when parsed. Nothing invents an index; that order *is* the identity.
 
 **CARRIED** — it travels 0-based and untranslated through the JS selection
-store, `/api/selection/*`, the `.molstruct.json` sidecar, the ATOM-METADATA
+store, `/api/selection/*` (a `by_index_range` rule states where its numbers
+start, `first`: read by `selection.parse_index_list`, made indices where the
+rule is evaluated), the
+`.molstruct.json` sidecar, the ATOM-METADATA
 block, and all metadata (`regions`/`annotations`). These indices
 are valid only against the structure they were computed on — **pinned by
 `geometry_hash`** (`structure-molstruct.md` § 3); a mismatch must refuse, not mis-apply.
 
-**TRANSLATED** — only at three boundaries, each with one API — and **NORMALISED** at a fourth, § 2.2, which is a reorder and not an offset:
+**TRANSLATED** — only at three boundaries, each with one API, the UI input's with two, the browser's and the server's (below) — and **NORMALISED** at a fourth, § 2.2, which is a reorder and not an offset:
 
 ```mermaid
 flowchart LR
@@ -128,7 +131,7 @@ translation is needed.
 | Boundary | Direction | The single API |
 |---|---|---|
 | internal → display | 0 → 1-based | `toDisplay` (`lib/molview/_atom.js`) — the browser's, an atom's index and a frame's (`model/structure.md` § 2.2e); Python never converts: a message names the index itself |
-| UI input → internal | 1 → 0-based | `fromDisplay` / `shiftExpression` (same module); the CLI takes the index as typed, said and agreed |
+| UI input → internal | 1 → 0-based | `fromDisplay` (same module); a range typed on the filter panel goes to the server as typed, its numbering stated (`first`), made indices where `selection.ByIndexRange` is evaluated ([`web/molview.md`](?doc=web/molview.md) § 9.5), so a refusal quotes what was typed; the CLI takes the index as typed, said and agreed |
 | internal → engine input | 0-based → engine convention | `engine_atom_index.py` — `convert_to_engine_numbering(i, engine)` (dispatch), or the FACT functions `siesta_numbering`/`geometric_numbering`/`pdb_numbering` (1-based), PySCF's 0-based list by the dispatch alone, and `siesta_numbering_from_end(i, n_atoms)` (SIESTA's count back from the last atom, −1, which `elec-pos end` takes; written, never read back) |
 | engine output → internal | engine convention → 0-based | `engine_atom_index.py` — `convert_from_engine_numbering(n, engine)` (the inverse; return leg of the round-trip) |
 
@@ -139,10 +142,11 @@ including the round-trip identity `convert_from_engine_numbering(convert_to_engi
 It exposes the per-engine FACT functions **and** the engine-parametrized
 `convert_to_engine_numbering` / `convert_from_engine_numbering` dispatch — **the engine always named, no default** (the user, 2026-10-23: a default of SIESTA made the dispatch read as SIESTA's own), backed by one base-offset
 registry so a new engine defines both directions in a single line. The JS
-`_atom.js` (`toDisplay`/`fromDisplay`/`shiftExpression`) is the single
-web-UI implementation — the one place a number is made from an index, and
-the one reading of a number typed (every digit form read as one, `NFKC`; the
-server reads ASCII digits alone). Python makes one, for a frame:
+`_atom.js` (`toDisplay`/`fromDisplay`) is the single
+web-UI implementation — the one place a number is made from an index; a
+typed list of numbers goes to the server as typed, its numbering stated, and
+is read by the one reader of such lists, `selection.parse_index_list`, every
+digit form read as one (`NFKC`). Python makes one, for a frame:
 `structure.atom_words` is the one spelling of an atom in a message, the index as
 it is, and `structure.frame_words` the one spelling of a frame, its number from 1.
 

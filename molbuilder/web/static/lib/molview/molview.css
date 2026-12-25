@@ -785,7 +785,7 @@
  * line of its type, its padding, its border) and a gap, and neither covers the
  * other at any width.  The badge comes first among the window's overlays
  * (ui.js), which is what lets the readout read its state. */
-.molviewer-overlay--unsaved:not([hidden]) ~ .molviewer-overlay--measure {
+.molviewer-overlay--timeline:not([hidden]) ~ .molviewer-overlay--measure {
     bottom: calc(var(--molviewer-space-sm)
                  + var(--molviewer-text-2xs) * var(--molviewer-line-snug)
                  + 2 * var(--molviewer-space-xs) + 2px

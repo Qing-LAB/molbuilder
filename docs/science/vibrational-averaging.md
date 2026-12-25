@@ -1134,7 +1134,7 @@ flowchart TD
     W --> L["the largest stretch against its bond's width,<br/>over every frame — for snapshots<br/>the farthest of the N drawn"]
     S --> L
     L --> D{"more than one width?"}
-    D -->|"yes"| Y["the numbers, and the sentence:<br/>the frames leave the harmonic picture there"]
+    D -->|"yes"| Y["the numbers, and the sentence:<br/>the frames leave the harmonic picture there,<br/>in how many of them"]
     D -->|"no"| N["the numbers alone"]
     Y --> O["said by every holder: frames, snapshots,<br/>the probe, the command line, the spectrum page —<br/>never refused"]
     N --> O
@@ -1173,8 +1173,8 @@ pairs, seed 20261127:
 | 512 | 1 (0.2 %) | 1.10, an O–H | 0.21 |
 | 4000 | 16 (0.4 %) | 1.38, an O–H | 0.22 |
 
-So on a snapshot set the sentence says that the farthest of $N$ snapshots
-leaves the harmonic picture; how many do is the share above, which the
+So on a snapshot set the sentence names the farthest of $N$ snapshots and
+says how many leave the harmonic picture — the share above, which the
 example below computes. With the torsion in the motion — every mode
 thermal at 300 K, the same seed and pairs — 644 of 4000 snapshots (16 %)
 pass one width — 637 of them at the O–H — the largest 5.3 times: the soft
@@ -1203,7 +1203,7 @@ array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
 >>> np.round(torsion.straight_line_stretch_ang[1], 4), np.round(torsion.first_order_ang[1], 4) + 0.0    # [1], frame 2 of 3, Q = +0.4725; frame 3 of 3, its mirror, stretches O–H alike
 (array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([ 0.    ,  0.    , -0.0019,  0.0019,  0.    ]))
 >>> torsion.said[0]
-"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there"
+"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 2 of 3 frames"
 >>> stretch = v.mode(3).bind(warm).frames(3).bond_stretches
 >>> np.round(stretch.first_order_ang[1], 4), stretch.said
 (array([ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]), ())
@@ -4060,7 +4060,7 @@ form: which modes, the probe temperature and the node count
 >>> [round(x * meV, 1) for x in (t.shift_eh[h], t.shift_eh[h + 1], t.gap_shift_eh)]
 [29.9, -188.6, -218.5]
 >>> t.said[1]
-"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there"
+"the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at node 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the nodes leave the harmonic picture there, in 2 of 3 nodes"
 >>> hot = t.at(temperature_k=600.0)
 >>> np.round(hot.weights, 4), round(hot.harmonicity, 2)
 (array([0.4192, 0.2904, 0.2904]), 4.79)
