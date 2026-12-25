@@ -170,7 +170,7 @@ class Domain:
     statement (`execution/architecture.md` § 5.2).
 
     The columns below are the declared ones; anything else rides in
-    ``extra`` (R10).  A reader owns only the keys it checks.
+    ``extra`` (R2).  A reader owns only the keys it checks.
     """
     name:      str
     partition: str
@@ -1211,15 +1211,13 @@ def known_machines() -> List[Dict[str, object]]:
                             f"{env.topology.gpu_type or 'GPU'}")
 
         # WHAT WAS KEPT BUT NOT UNDERSTOOD (2026-09-06, user).  An
-        # unrecognised column in a routing row is KEPT -- R10, "silently
-        # dropping a column is the bug" -- and a retired key an operator
+        # unrecognised column in a routing row is KEPT in ``extra``, said
+        # and never compared (R2) -- and a retired key an operator
         # still writes, or a column of their own, must survive.  But that
         # makes a MISSPELLING indistinguishable from a deliberate extra:
         # `max_tme` lands in `extra` exactly like `node_type` does, and
         # `max_time` then reads as unstated, so a job asking more wall than
-        # the queue allows is never said to be over it (R4).  `scheduler.md` § 4 predicted
-        # it -- "a value that changes where a job lands is a field, or it is
-        # a bug waiting for someone to misspell it".
+        # the queue allows is never said to be over it (R4).
         #
         # Neither refusing nor dropping is available, so the answer is to
         # SAY SO.  Nothing is rejected and nothing is lost; a typo simply
@@ -1237,8 +1235,9 @@ def known_machines() -> List[Dict[str, object]]:
             bits.append("?? not understood: " + ", ".join(uninterpreted))
         # THE QUEUES, with the ceilings a surface can default from
         # (2026-08-24, user): the browser's Task-setup tab lets a person
-        # pick a machine, then one of ITS queues, and fills the time and
-        # memory asks with what that queue actually allows.  Measured
+        # pick a machine, then one of ITS queues, and shows the queue's time
+        # limit and its machines' memory beside the time and memory asks,
+        # filling neither (`scheduler.md` § 3).  Measured
         # values only -- `None` where the queue states nothing, never a
         # number invented here (R3: an unstated limit never bars).
         return {"name": name, "kind": kind, "path": str(path),

@@ -242,7 +242,7 @@ def test_list_on_a_folder_that_is_not_a_checkpoint_folder_says_so(mb):
 
 
 def test_list_names_a_lost_archive_instead_of_dying_on_it(mb, calc):
-    """§ 12: a lost archive is *named where it is found*, not absorbed (I2b).
+    """§ 11: a lost archive is *named where it is found*, not absorbed (I2b).
 
     `list` reads the standing state's MANIFEST in order to say what is unsaved,
     and it was the one snapshot verb with no handler — so a folder whose archive
@@ -395,7 +395,7 @@ def test_config_names_the_calculation(mb):
 
 
 def test_config_prints_no_archive_total(mb):
-    """§ 12 says *no surface* prints one.
+    """§ 11 says *no surface* prints one.
 
     The number was never true -- hard links counted in full, so ten saves of
     an unchanged 2 GB file read as 20 GB where the disk holds 2 -- and it fed

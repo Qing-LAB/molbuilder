@@ -34,7 +34,7 @@ class ReadOnce:
     the point -- one deck for a rung that runs once, whichever point asks
     (`engines/transport.md` § 6.1) -- for a gather, and for what a
     calculation that reuses a finished one reads for all its groups
-    (`reuse`, § 2a.16).
+    (`reuse`, `engines/transport-reuse.md`).
 
     ``as_prepared`` -- a launch's read, and the ready door's of what a
     launch takes: a rung's deck is the one prep wrote for it
@@ -279,15 +279,16 @@ def transport_inputs(calc, stage: str, *, point=None,
 def ran_otherwise(once: ReadOnce, stage: str, where: Path, *,
                   point=None) -> List[str]:
     """§ 6.1'S QUESTION, OF A RUN OF EITHER CALCULATION (`engines/
-    transport.md` § 6.1, § 2a.16): every difference between what the run in
-    ``where`` ran -- a run, or a point of a run of points -- and ``stage``'s
-    deck at ``point`` in ``once``'s calculation (:meth:`ReadOnce.deck`: the
-    one prep wrote, read as prepared, else the one it renders now), through
-    the one door of the same calculation (`deck_record.same_calculation`:
-    the engine's reading, comments, molbuilder's records and the run
-    settings aside); ``[]`` when it is the same calculation.  Asked by the
-    gather of the runs upstream, and by a calculation that reuses a finished
-    one of that calculation's runs (`reuse`)."""
+    transport.md` § 6.1, `engines/transport-reuse.md`): every difference
+    between what the run in ``where`` ran -- a run, or a point of a run of
+    points -- and ``stage``'s deck at ``point`` in ``once``'s calculation
+    (:meth:`ReadOnce.deck`: the one prep wrote, read as prepared, else the one
+    it renders now), through the one door of the same calculation
+    (`deck_record.same_calculation`: the engine's reading, comments,
+    molbuilder's records and the run settings aside); ``[]`` when it is the
+    same calculation.  Asked by the gather of the runs upstream, and by a
+    calculation that reuses a finished one of that calculation's runs
+    (`reuse`)."""
     from ..runs import run_of
     now = once.deck(stage, point)
     # THE DECK THAT RAN, asked of its run's folder through the run door
@@ -346,11 +347,10 @@ def composed_for_prep(calc, plan):
     beside ``task.json`` when it is usable for THIS citation (the folder
     travels, `project-layout.md` § 2.1); an extension's, at its first prep,
     the junction its finished calculation ran or the frame set cited in its
-    place, written here (`rung.junction_record`, `engines/transport.md`
-    § 2a.16) -- else composed afresh from the projects tree, when no stage
-    is launched.  With a stage launched, the recorded junction is never
-    replaced: its runs ran on it.  Refused otherwise, by state
-    (:func:`no_usable_record`).
+    place, written here (`rung.junction_record`, `engines/transport-reuse.md`)
+    -- else composed afresh from the projects tree, when no stage is launched.
+    With a stage launched, the recorded junction is never replaced: its runs
+    ran on it.  Refused otherwise, by state (:func:`no_usable_record`).
 
     Written into ``plan`` (`jobset.planned.Plan`), with everything else this
     prep writes, by one road (`transport.rung.written_and_read_back`)."""
@@ -362,8 +362,9 @@ def composed_for_prep(calc, plan):
     try:
         if composed is not None:
             # A JUNCTION NOT YET HERE -- an extension's, taken from its
-            # finished calculation at its first prep (§ 2a.16) -- written
-            # here by the record's one writer.
+            # finished calculation at its first prep
+            # (`engines/transport-reuse.md`) -- written here by the record's
+            # one writer.
             here = read_provenance(base) is not None
             return (composed if here else written_and_read_back(
                 base, composed, plan, root=root, task=task))
@@ -439,7 +440,7 @@ def rung_deck_now(calc, stage: str, composed, *, point=None) -> str:
         run_settings=settings)
     struct = at_frame(struct, point)
     # A TRANSMISSION POINT WHOSE GRID IS A FINISHED POINT'S OWN renders that
-    # point's contours (`reuse.that_point`; `engines/transport.md` § 2a.16).
+    # point's contours (`reuse.that_point`; `engines/transport-reuse.md`).
     from .window import window_rung
     from .reuse import that_point
     contours = (that_point(calc, point, at_point(config, point))

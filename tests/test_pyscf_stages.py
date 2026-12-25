@@ -1,7 +1,7 @@
 """The shipped PySCF ladder: where it comes from, and what it is made of.
 
-Contract: ``docs/engines/stages.md`` § 1.1a (a PySCF ladder is N decks and N
-jobs, declared in ``task.json``, exactly as SIESTA's is), § 2 (a stage has four
+Contract: ``docs/engines/stages.md`` § 1.1a (a PySCF ladder is one deck per
+stage, declared in ``task.json``, exactly as SIESTA's is), § 2 (a stage has four
 fields), § 4 (``template ⊕ overrides``).
 
 Every rule here is about the *ladder*, stated against the mechanism that

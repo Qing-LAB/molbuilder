@@ -2,12 +2,13 @@
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of points: its words, data, operations and doors); [`presenters.md`](?doc=web/presenters.md) — the registry that
-picks the viewer (this tab drives it); `trajectory.md` and `spectra.md` — the two
-heavy viewers this tab hosts (their own docs); [`projects.md`](?doc=web/projects.md)
+**Companions:** [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of points: its words, data, operations and doors); [`web/presenters.md`](?doc=web/presenters.md) — the registry that
+picks the viewer (this tab drives it); [`web/trajectory.md`](?doc=web/trajectory.md) and [`web/spectra.md`](?doc=web/spectra.md) — the two
+heavy viewers this tab hosts (their own docs); [`web/bench-summary.md`](?doc=web/bench-summary.md)
+— the bench sweep's page, which this tab also hosts; [`web/projects.md`](?doc=web/projects.md)
 — the sidebar's file layer, which sets this tab's scope; [`model/parse.md`](?doc=model/parse.md)
-§ 5 — the directory reader behind `/api/results/dir`, this tab's primary server
-call; [`web-api.md`](?doc=web/web-api.md) — that route, plus `/api/watch/*` and
+§ 5 — the folder answer behind `/api/results/dir`, this tab's primary server
+call; [`web/web-api.md`](?doc=web/web-api.md) — that route, plus `/api/watch/*` and
 `/api/system/load`.
 
 You ran a calculation; you open it on the **Results** tab. The tab is a
@@ -28,7 +29,7 @@ one per kind of result — shows it.
 ```mermaid
 flowchart LR
   F["the folder's files<br/>each one aspect of the calculation,<br/>at one stage of its life"] --> R["one reader per file<br/>parse/, the registry"]
-  R --> D["the folder's answer — runs.folder_answer:<br/>what the folder IS, which file is<br/>its result, what each file is"]
+  R --> D["the folder answer — runs.folder_answer:<br/>what the folder IS, which file is<br/>its result, what each file is"]
   D --> API["GET /api/results/dir"]
   API --> P["the picker: lists the openable files,<br/>opens the folder's result"]
   P --> C["the controller: picks the presenter<br/>for that file, mounts it"]
@@ -39,22 +40,22 @@ flowchart LR
 
 | the folder is | the picker opens | shown by | its data |
 |---|---|---|---|
-| **one run** — an attempt directory | the run's result: its product if it made one (a spectrum, an optimized structure), else the engine's output (`<label>_<stage>.out`; a PySCF run's stdout no parser claims, so its progress log opens — `parse.md` § 5.5), else its progress log (§ 2.3) | the viewer for that file — trajectory (steps, energy, forces, SCF, how the run ended), spectra or structure | `/api/watch/*` parses the one file through the registry ([`trajectory.md`](?doc=web/trajectory.md)) — a force-constant call continued over runs, each of its runs' outputs by that run's own parser, joined by floor 6's view over the run door, `runstatus.point_steps` ([`trajectory.md`](?doc=web/trajectory.md) § 4); `/api/spectra/*`; the structure's file door |
-| **a run of points' root** — a SIESTA vibration's `run-<n>/`, holding its calls' folders ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 2); a bias sweep's `run-<n>/`, holding its points' ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11) | the run's own result where its root holds one — a vibration's spectrum, its record step's — and until then the result of the point at work (§ 3a); the run's index — every run of points' one, offered by its registry parser `run-points-json` ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3) — and its notification record listed beside it as aspects, never opened first; each point's folder opens as one run | the spectra viewer, or the point's own; the Run panel of the point at work, under the run's count (§ 3a) | as one run's; the run of points' view (§ 0.2) |
+| **one run** — a run's own folder (`run-<n>`) | the run's result: its product if it made one (a spectrum, an optimized structure), else the engine's output (`<label>_<stage>.out`; a PySCF run's stdout no parser claims, so its progress log opens — [`model/parse.md`](?doc=model/parse.md) § 5.5), else its progress log (§ 2.3) | the viewer for that file — trajectory (steps, energy, forces, SCF, how the run ended), spectra or structure | `/api/watch/*` parses the one file through the registry ([`web/trajectory.md`](?doc=web/trajectory.md)) — a force-constant call continued over runs, each of its runs' outputs by that run's own parser, joined by floor 6's view over the run door, `runstatus.point_steps` ([`web/trajectory.md`](?doc=web/trajectory.md) § 4); `/api/spectra/*`; the structure's file door |
+| **a run of points' root** — a SIESTA vibration's `run-<n>/`, holding its calls' folders ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2); a bias sweep's `run-<n>/`, holding its points' ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11) | the run's own result where its root holds one — a vibration's spectrum, its record step's — and until then the result of the point at work (§ 3a); the run's index — every run of points' one, offered by its registry parser `run-points-json` ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3) — and its notification record listed beside it as aspects, never opened first; each point's folder opens as one run | the spectra viewer, or the point's own; the Run panel of the point at work, under the run's count (§ 3a) | as one run's; the run of points' view (§ 0.2) |
 | **a calculation root** | a result file at the root if it holds one, **beside** the **ladder** — each stage's state and **every run of the calculation**, any of which is opened here when picked (§ 2.4) | the ladder card, and the picked run's presenter | `/api/results/dir` → `ladder` (`jobset/runstatus.py`) |
-| **a benchmark** | its `job-set.json` (`kind: sweep` — a ladder's `job-set.json` is not openable) | the bench summary: its trials compared ([`bench-summary.md`](?doc=web/bench-summary.md)) | `/api/bench/summary` (`jobset/summarize.py`) |
-| **a transport calculation** | its **`task.json`** — the description is the report's handle, as a benchmark's `job-set.json` is (the registry's `transport-task` parser claims only a transport calculation's); `<label>.transport.json` is `summarize task`'s copy for the command line; no viewer here lists it, and the sidebar's file viewer shows it. A **transmission run's** result is this report at its point, as its kind's record declares ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3): its ladder row opens the report with that bias selected (§ 2.4), and so does the run's own folder — the run door answers it with the calculation's `task.json`, the run of points' view with the point (§ 2) | the transport report: each stage's state (the ladder's own answer, its chip and detail), the I–V table, each point pending or failed in its run's words, and what is not drawn | `/api/transport/record` — composed on read from the stages as they are now ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12), never the copy `summarize task` wrote |
+| **a benchmark** | its `job-set.json` (`kind: sweep` — a ladder's `job-set.json` is not openable) | the bench summary: its trials compared ([`web/bench-summary.md`](?doc=web/bench-summary.md)) | `/api/bench/summary` (`jobset/summarize.py`) |
+| **a transport calculation** | its **`task.json`** — the description is the report's handle, as a benchmark's `job-set.json` is (the registry's `transport-task` parser claims only a transport calculation's); `<label>.transport.json` is `summarize task`'s copy for the command line; no viewer here lists it, and the sidebar's file viewer shows it. A **transmission run's** result is this report at its point, as its kind's record declares ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3): its ladder row opens the report with that bias selected (§ 2.4), and so does the run's own folder — the run door answers it with the calculation's `task.json`, the run of points' view with the point (§ 2) | the transport report: each stage's state (the ladder's own answer, its chip and detail), the I–V table, each point pending or failed in its run's words, and what is not drawn | `/api/transport/record` — composed on read from the stages as they are now ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 11), never the copy `summarize task` wrote |
 | **a SIESTA vibration with a displacement sweep** | its `<label>.fc-sweep.json`, once `summarize task` has written it | the sweep: each force-constant stage and what it varied, each mode's frequency per stage, the force-constant changes, the paths of each stage's own files ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | `/api/spectra/sweep`, the record read through its reader |
-| **a folder not marked as part of a calculation** | nothing: no file in it is claimed as a run's, so none opens on its own — the files a viewer shows read alone are listed, and you pick one ([`model/parse.md`](?doc=model/parse.md) § 5.0) | as above, for the file picked | as above |
-| **a folder whose own record does not read** — its `calcdir.json`, or its calculation's description | as a folder not marked: none of its files opens on its own, and you pick one — but the page says that record's words where it says what the folder is (`place.says`), never *not marked* ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1) | as above | as above |
+| **a folder no calculation claims** — the page says *not marked as part of a calculation* | nothing: no file in it is claimed as a run's, so none opens on its own — the files a viewer shows read alone are listed, and you pick one ([`model/parse.md`](?doc=model/parse.md) § 5.0) | as above, for the file picked | as above |
+| **a folder whose own record does not read** — its `calcdir.json`, or its calculation's description | as a folder no calculation claims: none of its files opens on its own, and you pick one — but the page says that record's words where it says what the folder is (`place.says`), never *not marked* ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1) | as above | as above |
 | **a device run's `tsgf/`** (role `scratch`, [`engines/transport.md`](?doc=engines/transport.md) § 2a.11) | nothing: the page says *the engine's scratch of the run above*, and the sidebar lists what it holds; no file in it opens | — | — |
-| **a transmission point's `shared/`** (role `shared`, [`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | the point's report, as the point above it opens: the sidebar says *the energies this point shares with* the point its `.copied-from` names | — | — |
+| **a transmission point's `shared/`** (role `shared`, [`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8) | the point's report, as the point above it opens: the sidebar says *the energies this point shares with* the point its `.copied-from` names | — | — |
 
 **A single run and a higher-level report are different by nature.** A run is
 reported from its own files. One exception: a force-constant call continued
 over runs shows the call's frames from the runs before it too, since they
 are one calculation; the rest of its report — its output file, its state,
-how it ended — is its own ([`trajectory.md`](?doc=web/trajectory.md) § 4). A ladder, a benchmark and a transport calculation
+how it ended — is its own ([`web/trajectory.md`](?doc=web/trajectory.md) § 4). A ladder, a benchmark and a transport calculation
 are built from their stages or trials, each by its own presenter, and each
 answers its own question — *which stage is next*, *which setting is fastest*,
 *what is the conductance*. They are never merged into one report.
@@ -63,14 +64,14 @@ answers its own question — *which stage is next*, *which setting is fastest*,
 
 | part | module | what it does |
 |---|---|---|
-| the folder's answer | `runs.py` — the run door's `folder_answer`, of the one folder ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2, floor 2) | where the folder is (`place`: run · container · scratch · not marked; its calculation, what it is, and the stage, run, trial and point it sits in, the point as its folder — [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a, *Where am I*), its engine, the file to open (`openable`) — a transmission run's, its calculation's report, with that report's own row (`report`, § 2); per file, its whole path, its role, label, stage, whether a parser reads it (`parser`) and what it is (`about`, § 3b) |
-| the views | `jobset/runstatus.py`, floor 6 — `views_of`, over the run door and a run of points' rows (`continuation.point_rows`); `point_steps`, a force-constant call continued over runs read whole ([`trajectory.md`](?doc=web/trajectory.md) § 4) | at a calculation root, the **ladder** (`jobset_status`, each stage's every run inside it, § 2.4); at a run of points' root and each of its points' folders, the **run of points' view** (`points_view`): its state and count, the point at work with its record and the file it opens, what the run opens (§ 3a); at a folder of a stage with points, **the point it is** (`point_of`, § 2) |
-| the route | `web/blueprints/results.py::api_results_dir`, floor 7 | the folder's answer **whole**, and beside it what `views_of` answers — `ladder`, `points`, `point`; it lists no field of either and decides no view, so a field a door adds reaches the page with nothing changed here |
+| the folder answer | `runs.py` — the run door's `folder_answer`, of the one folder ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2, floor 2); each field with its reader, [`model/parse.md`](?doc=model/parse.md) § 5.0 | where the folder is (`place`, from `runs.place_of` over `calcdirs.where`: run · container · scratch · not marked; its calculation, what it is, and the stage, run, trial and point it sits in, the point as its folder — [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a, *Where am I*), its engine (the description's), the file to open (`openable`, the run the folder speaks for at its result) — a transmission run's, its calculation's report, with that report's own row (`report`, § 2); for a run, its `status` (§ 0.4) and its `record` (§ 3a); per file, its whole path, its role, label, stage, whether a parser reads it (`parser`) and what it is (`about`, § 3b) |
+| the views | `jobset/runstatus.py`, floor 6 — `views_of`, the one door that says which views a folder is read with ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2), over the run door and a run of points' rows (`continuation.point_rows`); `point_steps`, a force-constant call continued over runs read whole ([`web/trajectory.md`](?doc=web/trajectory.md) § 4) | at a calculation root, the **ladder** (`jobset_status`, each stage's every run inside it, § 2.4); at a run of points' root and each of its points' folders, the **run of points' view** (`points_view`): its state and count, the point at work with its record and the file it opens, what the run opens (§ 3a); at a folder of a stage with points, **the point it is** (`point_of`, § 2) |
+| the route | `web/blueprints/results.py::api_results_dir`, floor 7 | the folder answer **whole**, and beside it what `views_of` answers — `ladder`, `points`, `point`; it lists no field of either and decides no view, so a field a door adds reaches the page with nothing changed here |
 | the picker | `lib/results/file-picker.js` | scans the folder the sidebar scopes, drops files nothing can read and files no presenter calls a result, opens `openable` — at a run of points' root, the view's `points.opens` — and announces the choice with `place`, `ladder`, `points`, `point`, `record`, the folder's `files` and where the file lies by the answer (`lies`: one of the folder's files, the report it opens, the point at work's file, a run picked off the ladder) |
 | the file card | `lib/results/file-card.js` (§ 3b) | what the file in hand is — the dropdown's, or one clicked in the sidebar inside the folder whose files the card holds (after a run is picked off the ladder, that run's folder): what it holds and who wrote it, or *not written by molbuilder* |
 | the Run panel | `lib/results/run-panel.js` (§ 3a) | the run the folder's files came from — its `record` — above whichever presenter is mounted; hidden for a container and a folder with no run |
 | the controller | `results/viewer.js` | picks the presenter for the announced file, disposes the old one, mounts the new one; with nothing to show, the card that says what the folder is, and its ladder |
-| the presenters | `lib/inspectors/*.js`, through `registry.js` ([`presenters.md`](?doc=web/presenters.md)) | one per kind of result; each loads its own data |
+| the presenters | `lib/inspectors/*.js`, through `registry.js` ([`web/presenters.md`](?doc=web/presenters.md)) | one per kind of result; each loads its own data |
 | their data | trajectory: `/api/watch/load`, `/api/watch/data` (`watch.py`) · spectra: `/api/spectra/*` · bench: `/api/bench/summary` · transport: `/api/transport/record`, composed on read · the displacement sweep: `/api/spectra/sweep` | each reads its file through the registry — the readers the rest of molbuilder uses ([`model/parse.md`](?doc=model/parse.md)); the displacement sweep's page asks its record's reader, the registry's `fc-sweep-json`, so a record of another version is read by key, its notes shown in the page's notifications, and one that does not read is the page's refusal in its words, never drawn as current |
 
 ### 0.3 The rules that keep it right
@@ -97,17 +98,21 @@ answers its own question — *which stage is next*, *which setting is fastest*,
   `report` row, the point at work's file its own row, a picked run's folder
   its row's `dir`; a row that opens its calculation's report says so
   (`opens_report`). Its own translations are MolView's frame display, the
-  one wording of a point (`lib/results/point-words.js`, § 2.5), and a path
+  one wording of a point (`lib/results/point-words.js`, § 2.5, *Frames*), and a path
   it only shows, from the projects folder as the sidebar names it
   (`projects.relativeToProjects`). Which
-  presenter shows a file stays the presenter registry's (`presenters.md`).
+  presenter shows a file stays the presenter registry's ([`web/presenters.md`](?doc=web/presenters.md)).
 
-### 0.4 Designed, not built yet
+### 0.4 How a run is doing — where the page shows it
 
-- **`status`**, on the same answer — how the run is doing — is served and not
-  yet shown for a run folder beyond the Run panel's verdict; the trajectory
-  viewer's badge shows the run's state as the server sends it with the file
-  (§ 4.1); only a file that belongs to no run shows its own ending.
+- **`status`**, on the same answer — how the run is doing, `run_status` with
+  the run's launch record
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) —
+  is served; the page reads not this field but the run record's
+  `verdict.state`, the same `run_status`, and shows it as the Run panel's
+  verdict (§ 3a). The trajectory viewer's badge shows the run's state as the
+  server sends it with the file (§ 4.1); only a file that belongs to no run
+  shows its own ending.
 
 ## 1. What the page is
 
@@ -116,10 +121,10 @@ answers its own question — *which stage is next*, *which setting is fastest*,
 viewer handle; on each selection it **picks** the viewer for the file,
 **disposes** the previous one and **mounts** the new one. Beside that it draws
 the header readout — the folder, the kind (the file's heading in the
-dropdown, [`presenters.md`](?doc=web/presenters.md) § 2), and the
+dropdown, [`web/presenters.md`](?doc=web/presenters.md) § 2), and the
 calculation's Export (§ 1.1) — the loading cover, and — at a calculation root — the
 ladder card, a run picked off it opened in place (§ 2.4). All the file-type knowledge lives in the
-viewers (the "presenters", [`presenters.md`](?doc=web/presenters.md)), not here —
+viewers (the "presenters", [`web/presenters.md`](?doc=web/presenters.md)), not here —
 so adding a result type is a new presenter module, never an edit to this
 controller.
 
@@ -144,11 +149,11 @@ folder and the kind, when the calculation's kind exports: a transport
 calculation, a vibration, an optimization. The controller asks the
 calculation's offer for the selection's path (`GET /api/export/offer`,
 [`model/datafiles.md`](?doc=model/datafiles.md) § 5a) and draws the one bar
-(`projects.exportBar`, what it holds [`projects.md`](?doc=web/projects.md)
+(`projects.exportBar`, what it holds [`web/projects.md`](?doc=web/projects.md)
 § 5). A selection in no calculation, or in one whose kind exports nothing,
 has none; an offer that did not read is said in its place. **One bar stays while the selection stays in its calculation**, what its last export said beside it, and it exports the selection on screen, which the controller hands over as it does what a viewer shows below (`at`). **What a viewer shows that the export takes
 is the viewer's to hand over** (`ctx.exportAsks`, what each viewer hands,
-[`presenters.md`](?doc=web/presenters.md) § 2) — read as a button is
+[`web/presenters.md`](?doc=web/presenters.md) § 2) — read as a button is
 pressed, so the export is of what is on screen. The bar is put away with the
 selection: a newer selection's answer replaces it, and a viewer put away
 takes what it handed over with it.
@@ -172,10 +177,11 @@ autoscale, reset — less its picture button, a chart's picture being its
 Export's, and less box and lasso select, no chart here acting on a selection,
 and its logo and its share button, each a way off the page (the share button
 sends the chart's numbers to Plotly's cloud): the plot box's rule
-(`lib/plot-box.js`), and the sealed spectrum's own (`spectrumchart.md` § 5.3).
-**The thirteen charts** (2.75.0, 2.76.0, 2.111.0): the trajectory viewer's
-energy, largest force, SCF energy and residuals; the transport report's T(E),
-DOS, I–V and convergence card; the vibration's spectrum, orbital levels and
+(`lib/plot-box.js`), and the sealed spectrum's own ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 5.3).
+**The chart table's thirteen charts**: the
+trajectory viewer's energy, largest force, SCF energy and residuals; the
+transport report's T(E), DOS, I–V and convergence card (which draws the SCF
+energy and residuals again); the vibration's spectrum, orbital levels and
 thermochemistry over temperature and in parts; the bench sweep; the Load
 card's chart, under the Run panel (§ 3a).
 
@@ -197,7 +203,7 @@ its Data has nothing to export, and says so; the modes' frequencies are the
 vibration's data file's. The orbital levels draw each level as dashes, so they hand
 each orbital across the probe's nodes, along the coordinate; SpectrumChart is sealed, so the spectra page
 installs the button in the wrap around it (`chartExport.install`) and reads the
-module's one read-only door, `drawn()` ([`spectrumchart.md`](?doc=web/spectrumchart.md)
+module's one read-only door, `drawn()` ([`web/spectrumchart.md`](?doc=web/spectrumchart.md)
 § 8.3), tagging each lane's bands and curve by the lane it declared.
 
 **What is read**, as the button is pressed: each curve of the chart with a
@@ -214,6 +220,64 @@ alike, `<label>.<chart>.png`, the label as the calculation's Export offer
 states it (`GET /api/export/offer`). A refusal is said beside the button,
 through the one status writer. A chart drawn without a name has no button.
 
+### 1.3 Every chart's framework — one SCF plot, one theme and palette, one box
+
+Every chart the Results tab draws — the trajectory viewer's, the transport
+report's (§ 2.5), the spectra viewer's level diagram and thermochemistry, the
+bench sweep's and the Load card's (§ 3a) — goes through the same few modules,
+never a copy of them:
+
+* **One SCF plot**, `lib/scfplot/scfplot.js`, draws into the element it is
+  given, each phase its own trace, named in the run's words for it (served
+  beside its residuals, `scf_phase_words`, [`model/parse.md`](?doc=model/parse.md));
+  the trajectory viewer and the transport report (§ 2.5) both draw through it.
+* **One Plotly theme**: every chart here reads its colours and its font from
+  the tokens through one small helper, `lib/plot-theme.js` (`plotTheme()` —
+  grid, axis, ink, the muted ink, the success colour of a target line, a hover
+  label's ground, edge and words, the series palette, `--font-sans` — and
+  `themedLayout()`; a hover label from them, `hoverLabel()`): the transport
+  report's, the SCF plot, the bench chart, the trajectory's energy and force,
+  the Load card's chart (§ 3a), and the spectra viewer's level diagram and
+  thermochemistry (`_esTheme`). A token that is not there is said, never
+  covered by a second copy of its value.
+* **One series palette**: a chart's curves are told apart by `--series-1` …
+  `--series-5` (blue, orange, green, pink, purple — distinct on the dark card
+  and to the common colour-vision deficiencies), the n-th curve or bar the
+  n-th colour, a chart of one curve the first — the Load card's chart the n-th
+  device's (§ 3a); a severity keeps its meaning, the target line's success
+  colour, never one curve among others *(the user, 2026-10-10)*. SpectrumChart
+  keeps its own sealed palette
+  ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 11).
+* **One Plotly box**: every chart on this page — the transport report's, the
+  SCF plot, the spectra tab's level diagram and thermochemistry, the bench
+  chart, the trajectory's energy and force, the Load card's chart — is drawn
+  through one door, `lib/plot-box.js` (`molbuilder.plotBox.draw`, `say`,
+  `release` — `draw` taking, for a chart that exports, its name, path and
+  choices (§ 1.2); `say` the sentence a box shows in place of its chart, why
+  there is none), into a box that states its size:
+  - the module's markup makes the element a box (the `plot-box` class beside
+    its own — `draw` refuses any other), so it stands at its size before a
+    drawing and after one — a chart drawn with its own Export adds the
+    Export's strip above the drawing at its first draw (§ 1.2), and keeps it;
+  - `lib/plot-box.css` gives it a stated height, content-box sizing (what
+    Plotly reads is the area it draws in, a frame around it the module's) and
+    no minimum width wider than its track (`min-width: 0`); the module's own class says the height
+    (`--plot-box-h`, a token);
+  - the chart is redrawn when **its box** changes — a sidebar folding, a tab
+    shown, a grid reflowing — never on the window's resize alone, and a box
+    with no size, in a hidden tab, is fitted when it is shown: a chart drawn in
+    a hidden tab at the library's default width never shrinks back, and pushes
+    what follows past the card's edge;
+  - **each y-axis title is fitted to its panel** by
+    [`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2's rule *(the
+    person, 2026-12-23)* — the Load card's three stacked lanes, the bench
+    chart's panels, the thermochemistry pair, a chart of one panel — at every
+    draw and every redraw for the box, the caller's own words kept and broken
+    again each time.
+
+  SpectrumChart keeps its own sealed door to the same rules
+  ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2, § 11).
+
 ## 2. Picking a file
 
 The picker (`lib/results/file-picker.js`) asks **one route** — `GET
@@ -224,13 +288,13 @@ back. Two gates decide the menu, in this order:
    anything here read this file* (`parse.registry.detect`). `null` is dropped —
    the browser must not offer a file nothing can open.
 2. **the presenter's**: of what survives, the files some viewer marks as a
-   result (`isResult`, see presenters.md).
+   result (`isResult`, [`web/presenters.md`](?doc=web/presenters.md) § 2).
 
 What is left is listed newest first, grouped by kind (the group with the newest
 file floats to the top). **The opened file is the server's answer, not the
 newest** — `openable`, from the run door (`runs.folder_answer`), which opens
 the run the folder speaks for at what its *calculation* produces, and looks at
-no date (`model/parse.md` § 5.1–§ 5.2). The picker mirrors your pick to
+no date ([`model/parse.md`](?doc=model/parse.md) § 5.1–§ 5.2). The picker mirrors your pick to
 the sidebar so the highlight matches — a file inside the folder; a report
 outside it is not mirrored, and the sidebar keeps the row it last highlighted.
 
@@ -248,18 +312,18 @@ not flag it as a file outside the folder. A return to the tab, reading the
 folder again, keeps the point you picked since. The Run panel above it is the
 transmission run's record — TBtrans's loop among it (§ 3a) — and the file
 card knows the report: its row rides with the folder's files (§ 3b).
-TBtrans never updates the progress log the wrapper seeds at launch, so a
+TBtrans never updates the progress log the run script seeds at launch, so a
 transmission run's folder never opens it.
 
 A filename guess cannot stand in for the door: over 110 real run directories
-it offered 13 files no parser reads, hid 155 a parser handles, and differed
+(our own measurement, 2026-09-18, commit 62233ac19, before the picker asked
+the door) it offered 13 files no parser reads, hid 155 a parser handles, and differed
 from the door's pick on 18 of 96.
 
 ### 2.1 The sidebar sets the scope; the dropdown decides what you see
 
 These are the only two controls that touch what this tab displays, and they do
-**different jobs**. Getting them confused is what produced the worst defect this
-tab has had, so the division is written out in full:
+**different jobs**, so the division is written out in full:
 
 | You do this | What happens |
 | --- | --- |
@@ -267,7 +331,7 @@ tab has had, so the division is written out in full:
 | **Single-click a file** in the sidebar | the **file card** says what it is (§ 3b), when it is in the folder whose files the card holds — the panel's, or the run picked off the ladder; nothing else here changes — a single click is a preview, and the mounted viewer stays |
 | **Double-click a file** in the sidebar | opens it in the sidebar's own **file viewer** (the same modal the View button opens). It does **not** reach this panel |
 | **Pick from the dropdown** | that file is mounted, and everything below follows it |
-| **Reload from the sidebar's folder** | **binds the panel to wherever the sidebar is now**, lists that folder's results, and opens the file on screen again (§ 2.3). This is the sidebar's whole authority over this tab |
+| **Reload from the sidebar's folder** | **binds the panel to wherever the sidebar is now**, lists that folder's results, and opens the file on screen again (§ 4). This is the sidebar's whole authority over this tab |
 | **Come back to the browser tab** | re-reads the folder already bound, **once**, so files written while you were away appear; it does **not** re-point. Coming back is the page turning visible, the browser's `visibilitychange` to `visible` — a tab brought to the front, or a page restored from the back/forward cache, which turns visible just before its `pageshow`. The picker and each viewer that asks on coming back listen to that one event |
 | **Open the tab** | binds the panel to the folder this tab was last pointed at and scans it **once**. `pageshow` fires on every load; on a fresh load it only binds a panel the mount found no folder for; a restore is a coming back (the row above) |
 
@@ -278,11 +342,13 @@ list and the list is re-read only when you ask, so a sidebar gesture that
 mounted something would put back the coupling Reload replaced. You can look
 inside any file you like without disturbing what you are reading.
 
-Not every tab has a double-click action: `/transport-calculation` shows the
-sidebar and subscribes to **neither** channel, deliberately — the citation is
-that tab's one structure door, and a sidebar commit would be a second source
-for one fact (user, 2026-08-29). It is kept by review
-(`process/code-audit.md` § 1c).
+The two gestures are the sidebar's two channels — a single click is
+`onChange`, a double click `onCommit`
+([`web/projects.md`](?doc=web/projects.md) § 2); this tab draws the file card
+from the first and opens the sidebar's file viewer on the second. Not every
+tab has a double-click action: the Transport tab follows neither sidebar
+channel ([`web/tabs.md`](?doc=web/tabs.md) § 1, *Why the tabs don't hand each
+other data*).
 
 **The panel owns a folder; Reload is the only thing that moves it.** The
 button says *"Reload from the sidebar's folder"* and not *Refresh*: a name
@@ -307,9 +373,9 @@ before the scan.
 
 ### 2.2 One scan, one choice, one announcement
 
-Everything the picker does is one pass, and the shape matters because two of
-this tab's three worst defects came from the same mistake — **deriving "which
-file is current" twice, by two different routes.**
+Everything the picker does is one pass, and the shape matters: **deriving
+"which file is current" twice, by two different routes, lets the menu and the
+panel disagree.**
 
 ```mermaid
 flowchart TD
@@ -367,7 +433,7 @@ a presenter asks *same run?* as an equality:
 | `<label>_<stage>_geom_optim.xyz` | the label | it is **this stage's**, so its stage is the master's |
 
 That second column is why a stage matters here at all: a ladder is *N* results,
-one per stage (`stages.md` § 1.1a), so `03_tight`'s master must leave
+one per stage ([`engines/stages.md`](?doc=engines/stages.md) § 1.1a), so `03_tight`'s master must leave
 `01_coarse`'s stream to `01_coarse`'s own master.
 
 **A run's parts are told by their readers** — `pyscf-geom` (the input echoed
@@ -395,50 +461,28 @@ Two rules keep this from hiding anything:
 
 #### The door the picker asks
 
-> `GET /api/results/dir` is the HTTP surface over the directory door, the run
-> door's `folder_answer` ([`model/parse.md`](?doc=model/parse.md) § 5) —
-> **one route, one question, one answer per directory.** It reports what the
-> directory IS (`runs.place_of`, as `place`: its role, its calculation, what
-> it is, and the stage, run, trial and point it sits in — `calcdirs.where`,
-> [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a,
-> *Where am I*), which engine ran (the
-> description's), which file a viewer should open (the run the folder speaks
-> for, its result), and — for a run — its
-> `status` (`run_status` with its launch record,
-> [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) and its
-> `record` (§ 3a); per file, its whole `path`, its `role`, `label`, `stage`, `parser` and `about` (§ 3b). What a
-> directory is decides what is asked of it, and that rule is the directory
-> door's ([`model/parse.md`](?doc=model/parse.md) § 5.2), not the route's: a
+> `GET /api/results/dir` is the HTTP surface over the run door's
+> `folder_answer` — **one route, one question, one answer per directory.** Its
+> fields and each one's reader are [`model/parse.md`](?doc=model/parse.md)
+> § 5.0, and what this tab reads of them is § 0.2's table. What a directory is
+> decides what is asked of it, and that rule is the run door's
+> ([`model/parse.md`](?doc=model/parse.md) § 5.2), not the route's: a
 > container has no state and no record — a run of points' root is read as its
-> run of points instead, by the view floor 6 composes (`points_view`: its
-> state, its points, the point at work and that point's record), which the
-> route serves beside the folder's answer; a folder that does
-> not say what it is holds no run of ours: listed, with nothing claimed and no
-> state asked. The picker is the route's browser consumer and decides nothing from a
-> filename; `presenters.md` § 2 is where that answer becomes each viewer's
-> `meta`.
+> run of points instead (`points_view`, § 0.2) — and a folder no calculation
+> claims is listed, with nothing claimed and no state asked. The route serves
+> the folder answer whole, with the views `views_of` reads the folder with
+> beside it (§ 0.2), and decides none of it. The picker is its browser
+> consumer and decides nothing from a filename;
+> [`web/presenters.md`](?doc=web/presenters.md) § 2 is where the answer becomes
+> each viewer's `meta`.
 >
 > **It is not a second ladder reader**: for a calculation root it answers
 > `ladder` by consuming `jobset/runstatus.py::jobset_status`, the one ladder
 > door (§ 2.4), and copies none of it.
->
-> **One answer per directory, and a view across several beside it.**
-> `openable` answers one folder. What a reader needs across folders — a
-> calculation root's ladder, every run of it with what each opens; a run of
-> points with the point it is at — is a view floor 6 composes over the run
-> door, and the one door that says which views a folder is read with is
-> `views_of` ([`execution/architecture.md`](?doc=execution/architecture.md)
-> § 3.2): the route serves the folder's answer and those views beside it, and
-> decides none of it.
 
 - **A file-selected event is the single source of truth.** When you choose from
   the dropdown, it fires a `fileSelected` event that the controller listens for.
-- **Reload re-scans the folder and opens the file on screen again**: the
-  viewer showing it is put away and mounted afresh, the clean reload a file
-  switch gives (§ 4) — every viewer the same way. So a trajectory opens again
-  at its newest frame, as a load does, and what a viewer holds only for itself
-  starts over (the movie's speed and loop, the force scale); preferences kept
-  in the workspace survive it (the spectra viewer's, `spectra.md` § 7). The
+- **Reload re-scans the folder and opens the file on screen again** (§ 4). The
   picker stays visible even when a folder has zero results, so Reload is
   always reachable, and it re-scans automatically when you return to the tab
   (so a file written while you were away shows up).
@@ -447,53 +491,58 @@ Two rules keep this from hiding anything:
 
 A calculation root — the directory holding `task.json` — is a
 container, so it has no run state and no record
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.4a); what it has
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a); what it has
 is a **ladder**: N stages, each a run directory below it. Each stage's run writes
-its own result in its directory — a vibration's spectrum in its `freq` attempt
+its own result in its directory — a vibration's spectrum in its `freq` stage's run
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5); only a
 calculation that GATHERS its stages into one result has one at the root — a
 transport calculation's report, composed on read from its stages as they are
 and opened through its `task.json` (§ 0.1), and a SIESTA vibration's
 displacement sweep, once `summarize` has compared its force-constant stages
 (§ 5.9 there).
-`GET /api/results/dir` answers
-such a root with `ladder: {complete, first_incomplete, stages: [{name, seq,
-state, detail, dir, attempt, …}], offer, steps}` —
-`JobSetStatus.to_dict`, the one wire form of `jobset_status`, the ladder door the
-CLI's `status` verb reads — consumed, never copied: every stage of the
-description with its group's number (`group`), the ones not prepared yet
-among them (`described`), the prepared ones not launched *ready to launch* or *waits
-for* ([`execution/job-system.md`](?doc=execution/job-system.md), *The task*),
-before anything is prepared too — and `null` for anything else (a stage's directory). A queued stage's row carries its **standing** — the kind's `standing` query through the run door (`runs.standing_of`; [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2), asked only where this machine sent the job (its address on the jobs list, asked on the cluster it was sent to — the one rule `molbuilder jobs` asks by, [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a): `{asked_on, listed: true, state, reason, start, priority, say}` as the scheduler states it, `{asked_on, listed: false, say}` when it no longer lists the id, and `{asked_on: null, say: "ask on <machine>"}` from any other machine. The row shows `say`, the one line. A sent stage still running says how long since its folder was last written; one the scheduler here no longer lists is written down as ended by the look that found it, and reads `failed` on every machine from then on; one whose newest write is older than its time limit reads `failed` anywhere ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *Asked once, written once* and *Past its time limit*). A bias sweep's stage is one run, its state the one rule
-`status` asks (`continuation.points_state`): *running* while a point runs, or
-between two points while its job is going (a sequence's group launch reading
-its own job's run by its points instead, [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); *queued* while nothing it walks
-has started; *finished* once every point's run finished, converged or not —
-its converged column says *SCF NO* when one did not — else *failed*; its
-detail counts the points done, how many were *taken over*, how many failed
-and how many are *not run* — never started by its ended walk — and names the
-first not done
-([`engines/transport.md`](?doc=engines/transport.md) § 2a.11). A run a
-transport calculation copied in from a finished one it reuses is shown as any
-run, *copied in from* the run its `.copied-from` names beside its state — the
-stage's row and the run's (`copied_said`, the one composer's,
-`runrecord.copied_in_said`) — or, where that record does not read, *copied in
-from* left blank and the reader's words in a field of their own beside the
-state (`start_unread`, as a point's), never its points', which say what each was taken
-over from ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16,
-[`execution/job-system.md`](?doc=execution/job-system.md) § 5.4).
+
+`GET /api/results/dir` answers such a root with its `ladder` — the ladder door
+the CLI's `status` verb reads, consumed, never copied — and its `ladder` is
+`null` for anything else (a stage's directory). The ladder lists every stage of the
+description with its group's number, before anything is prepared too. **What a
+stage's row says:**
+
+| the stage | its row |
+|---|---|
+| not prepared yet | *described* |
+| prepared, not launched | *ready to launch*, or *waits for* a run it builds on ([`execution/job-system.md`](?doc=execution/job-system.md), *The task*) |
+| queued | its **standing**, one line in the scheduler's words — asked only where this machine sent the job: at its address on the jobs list, on the cluster it was sent to, the one rule `molbuilder jobs` asks by ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a); from any other machine, *ask on &lt;machine&gt;* |
+| sent, still running | how long since its folder was last written |
+| sent, and the scheduler here no longer lists it | written down as ended by the look that found it, and *failed* on every machine from then on ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *Asked once, written once*) |
+| sent, its newest write older than its time limit | *failed*, on any machine (§ 4.2 there, *Past its time limit*) |
+| a bias sweep's stage — one run of points | its state and count are the rule `status` asks (`continuation.points_state`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.4, § 4.7) — a sequence's group launch reading its own job's run by its points instead ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); its converged column *SCF NO* when a point did not converge; its detail naming the first point not done |
+| a run a transport calculation copied in from a finished one it reuses | as any run, *copied in from* the run its `.copied-from` names beside its state, on the stage's row and the run's; where that record does not read, *copied in from* left blank and the reader's words beside the state — never on its points, which say what each was taken over from ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 1, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) |
+
+**For developers — the ladder on the wire.** `ladder: {complete,
+first_incomplete, stages: [{name, seq, state, detail, dir, attempt, …}],
+offer, steps}` is `JobSetStatus.to_dict`, the one wire form of
+`jobset_status`; each stage carries `group`, and its `state` reads
+`described` until it is prepared. A queued stage's standing is the kind's `standing` query through
+the run door (`runs.standing_of`;
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2):
+`{asked_on, listed: true, state, reason, start, priority, say}` as the
+scheduler states it, `{asked_on, listed: false, say}` when it no longer lists
+the id, and `{asked_on: null, say: "ask on <machine>"}` from any other
+machine — the row shows `say`. A copied-in run's words are `copied_said`, the
+one composer's (`runrecord.copied_in_said`), and a record that does not read
+is `start_unread`, as a point's.
 
 The page's empty-state card draws it: one row per stage in ladder order — its
 name whole, a name longer than its column broken inside its own cell, so the
 table stays within the card (a stage's name is one word of any length,
 [`engines/stages.md`](?doc=engines/stages.md) § 2; the UI review, 2026-11-09) —
 the state in the one state chip (`lib/state-chip.js`), in `jobset status`'s words
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) — *not run*, a
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) — *not run*, a
 point its ended walk never started, in the warn tone, never the bad tone
-of *failed* ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3); *left out*, a point its
+of *failed* ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3); *left out*, a point its
 kind's pick never chose — a vibration's call of a mode off — in the plain
 tone, nothing wrong, its reason in its detail (*its mode is off*;
-[`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*) — whether its run
+[`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*) — whether its run
 converged (`SCF yes` / `NO`, `geometry yes` / `NO` for a relaxation, `—` before
 its output says or for a run that converges nothing, TBtrans's) beside it, then
 the detail — and after it, ` · ` between them, a queued stage's standing (above)
@@ -515,7 +564,7 @@ picked off the ladder, *back to the calculation*) keeps: the panel reads the lad
 folder reloaded, never on a timer, so a run that ends while you watch is not
 shown ended until then *(the user, 2026-10-15)*.
 A person who opens a five-stage transport calculation therefore sees which of
-the five is outstanding — `engines/transport.md` § 2a.12's third requirement
+the five is outstanding — [`engines/transport-results.md`](?doc=engines/transport-results.md) § 3, *The ladder's state*
 — and what to type to go on, instead of *pick a file*. A stage's files are read by opening the
 stage's directory; the product, when present — a transport root's `task.json`
 from `molbuilder describe` on — is what `openable` picks at the root.
@@ -526,20 +575,38 @@ have different run results in one place such that result tab would be able to
 show them (don't have to get into individual run dir to probe, and rather
 result can display the result by simply select which run to pick")*. The
 root's answer lists every run of the calculation under its stage — each stage's
-attempts, a benchmark's trials, a run of points as the run it is — its state
-and count, the file it opens: its own result, else the point at work's
-(`points_view`) — and each of its points below it, each with its state, its
-folder and the file it opens (the ladder's view, `views_of`, each stage's runs
-in it, `runstatus.every_run`, a run of points' rows read once,
-`continuation.point_rows`: under each `stages[]` row,
-`runs: [{run, frame, of, bias_v, dir, state, converged, detail, opens, opens_report, opens_at, deck, validation, copied_from, copied_said, start_unread, came_from}]` — `came_from` a run's *continued from* the run its launch record names (`runstatus._continued_said`), a point's where it came from (`continuation.point_rows`, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) —, every path whole (a stage whose runs do not list, `runs: []` and why, `runs_unread`, the other stages kept; `opens_at` the point a row's report opens at — its own, or a run of points' point at work's) — a point's frame index, the set's frame count and its voltage, the point's one wire form (`stages.Point.to_wire`); a SIESTA vibration's call its phase, its name and, for an optical call, its mode, side and frequency beside them (`vibration_phases.Call.to_wire`, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 7); a transmission run once, at one voltage, carries its one point — `bias_v` 0, its frame and set `null` — as the report opens it (`point_of`), where another run-once stage carries all three `null` —, `opens` the run door's answer for that folder
-(`runs.openable`), so
-**a transmission run's is the root's `task.json`, with its
-`point`**, and `opens_report` says so (§ 2): its result is the report at that bias (§ 0.1), and its row's *open*
-re-announces the calculation with that point — its frame and its voltage — as the report's selection (the handle's `selectPoint({frame, bias})`) — and when the panel shows another file of the calculation, the ladder says so: *open the report first — choose* the file the row opens (`opens`), as the sidebar names it, *in the Result file menu* *(the user, 2026-10-10)*
-(§ 2.5), never a file of its own — TBtrans writes none a viewer reads); the states are
-status's reading of each run (`run_state_of`), which reads **every** attempt,
-so a launched run that has not ended is never hidden behind a newer one.
+runs, a benchmark's trials, a run of points as the run it is — with its state
+and count and the file it opens (its own result, else the point at work's),
+and each of its points below it, each with its state, its folder and the file
+it opens. The states are `status`'s reading of each run, which reads **every**
+run, so a launched run that has not ended is never hidden behind a newer one.
+**A transmission run's row opens its calculation's report**: its result is the
+report at that bias (§ 0.1), and its row's *open* re-announces the calculation
+with that point — its frame and its voltage — as the report's selection
+(§ 2.5), never a file of its own (TBtrans writes none a viewer reads); when the
+panel shows another file of the calculation, the ladder says so: *open the
+report first — choose* the file the row opens, as the sidebar names it, *in the
+Result file menu* *(the user, 2026-10-10)*.
+
+**For developers — a run's row on the wire.** The ladder's view (`views_of`)
+holds each stage's runs in it (`runstatus.every_run`; a run of points' rows
+read once, `continuation.point_rows`) under each `stages[]` row as `runs: [{run,
+frame, of, bias_v, dir, state, converged, detail, opens, opens_report, opens_at,
+deck, validation, copied_from, copied_said, start_unread, came_from}]`, every
+path whole; a stage whose runs do not list carries `runs: []` and why
+(`runs_unread`), the other stages kept.
+
+| field | what it is |
+|---|---|
+| `run`, `dir`, `state`, `converged`, `detail` | the run's name and its folder; its state — `status`'s reading of the run (`run_state_of`) — whether it converged, and its detail |
+| `frame`, `of`, `bias_v` | a point's frame index, the set's frame count and its voltage — the point's one wire form (`stages.Point.to_wire`). A transmission run once, at one voltage, carries its one point — `bias_v` 0, its frame and set `null` — as the report opens it (`point_of`); another run-once stage carries all three `null`. A SIESTA vibration's call carries its phase, its name and, for an optical call, its mode, side and frequency beside them (`vibration_phases.Call.to_wire`, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 7) |
+| `opens` | the run door's answer for that folder (`runs.openable`) — for a transmission run, the root's `task.json`, with its `point` |
+| `opens_report` | the row opens its calculation's report (§ 2); its *open* hands the report's handle the point (`selectPoint({frame, bias})`) |
+| `opens_at` | the point a row's report opens at — its own, or a run of points' point at work's |
+| `deck`, `validation` | the deck the run read and the check report prep wrote beside it (below) |
+| `copied_from`, `copied_said`, `start_unread` | a copied-in run's source and its words (the table above) |
+| `came_from` | a run's *continued from*, the run its launch record names (`runstatus._continued_said`); a point's, where it came from (`continuation.point_rows`, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) |
+
 **Picking a run shows its result in this panel** — the file that run's own
 folder would open, with its Run panel: the page asks the run door for that
 folder (`/api/results/dir`) and announces its file with the root's ladder kept
@@ -559,7 +626,7 @@ Result file menu is shown in the run's place and leaves the pick too. A transmis
 calculation at its point instead, with no Run panel — that run's record,
 TBtrans's loop among it, is shown in the run's own folder (§ 2). A calculation's
 own product — a transport I–V, a displacement sweep — is shown **with** the
-ladder, never instead of it, and its rows name the attempt and the point each
+ladder, never instead of it, and its rows name the run and the point each
 fact came from.
 
 **And what each run read, and what was checked before it was written** *(the
@@ -570,7 +637,7 @@ in its own folder (`Run.deck`) — and **check report** — the `.validation.txt
 prep wrote beside the deck it copied, in the folder prep wrote it in
 (`Run.report`, in `Run.prepared`, § 3a) — while that deck is
 the same calculation as the one the run read (`deck_record.same_calculation`,
-the record's `current`, [`job-request.md`](?doc=execution/job-request.md) § 6): a re-prep for a job request
+the record's `current`, [`execution/job-request.md`](?doc=execution/job-request.md) § 6): a re-prep for a job request
 keeps it so, and the check there is the run's too; one that changed the
 calculation draws an earlier run no *check report*. Each opens in the
 sidebar's file viewer, as the Run panel's **View** does (§ 3a); the panel
@@ -590,16 +657,18 @@ stage's, each frame's and each voltage's — is one click from the ladder.
 
 **What it is.** A transport calculation's root shows one report of the whole
 calculation, **below the ladder card** (§ 2.4 — with the ladder, never instead
-of it) — whether or not `summarize task` has written `<label>.transport.json`:
-the report is the root's product, composed on read
-(`/api/transport/record`, [`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12), so a ladder in progress has one and a stage that ran since is shown as
-it is now. The root opens it through its **description**, `task.json` (§ 0.1),
-which is there from `molbuilder describe` on — never through the record file, which
-exists only after a first `summarize task`.
+of it): the report is the root's product, composed on read
+(`/api/transport/record`) whether or not `summarize task` has written
+`<label>.transport.json`, so a ladder in progress has one
+([`engines/transport-results.md`](?doc=engines/transport-results.md) § 11, *Composed on read*). The root opens it
+through its **description**, `task.json` (§ 0.1) — never through the record
+file, which exists only after a first `summarize task`.
 
 **The PDOS by region** shows only the regions whose atoms are in TBtrans's
-device region; a lead's atoms are its electrode, not the device.
+device region — which atoms those are: [`engines/transport-results.md`](?doc=engines/transport-results.md) § 6, *How each DOS
+is made, said in the file*, and § 8, *The device's charges*.
+
+#### Spin
 
 **A spin-polarised calculation shows each spin and their total, told apart by
 colour and legend** *(the user, 2026-10-11: "use color/legend to correctly
@@ -618,35 +687,42 @@ of each (`<label>.TBT_UP.AVDOS`, `<label>.TBT_DN.AVDOS`, …) and, for the
 regions, each data file's digest (`<label>.TBT_UP.digest.nc`, `.TBT_DN.digest.nc`;
 [`model/parse.md`](?doc=model/parse.md) § 5e) — each quantity summed over the
 two and each spin's own total and eigenchannels kept beside
-(`tbtnc.point_dos`); a selection's PDOS is the two digests' sum. Under the low-bias approximation each
-spin's current is the record's own integral of that spin's T(E, 0),
-$I_\sigma = (e/h) \int T_\sigma(E, 0)\, [f(E - eV/2) - f(E + eV/2)]\, dE$, beside the total.
+(`tbtnc.point_dos`); a selection's PDOS is the two digests' sum. Under the
+low-bias approximation each spin's current is the record's own integral of
+that spin's T(E, 0), beside the total
+([`engines/transport-results.md`](?doc=engines/transport-results.md) § 10).
 **A non-polarized calculation draws one curve per quantity**, its axes saying
-what its curves are — *T (each spin, ↑ = ↓)*, *DOS (states/eV, each spin)*: SIESTA and
-TBtrans compute one channel and treat the other as the same, TBtrans's T and
-DOS carry no spin factor (the DOS per orbital $-\mathrm{Im}\bigl[(G - G^\dagger)\,S\bigr]/2\pi$, which is $-\mathrm{Im}\,[G\,S]/\pi$, `m_tbt_tri_scat.F90`), $G = G_0 \cdot T(E_F)$ carries the spin's factor 2 in
-$G_0 = 2e^2/h$, and the record's current is both channels' where TBtrans prints
-one ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12) — so
-a polarized run's $T_\uparrow + T_\downarrow$ and its DOS ↑ + ↓ stand where a non-polarized run's
-$2T$ and $2 \cdot \mathrm{DOS}$ would. A polarized DOS axis says *↑ + ↓ unless marked* on one
+*T (each spin, ↑ = ↓)* and *DOS (states/eV, each spin)*, so a polarized run's
+$T_\uparrow + T_\downarrow$ and DOS ↑ + ↓ stand where a non-polarized run's
+$2T$ and $2 \cdot \mathrm{DOS}$ would — why (TBtrans's T and DOS carry no spin
+factor; the conductance quantum carries the 2):
+[`engines/transport-results.md`](?doc=engines/transport-results.md) § 4 (the
+DOS), § 10 (the conductance and the current). A polarized DOS axis says *↑ + ↓ unless marked* on one
 frame — the regions, the leads and your selections are the two spins summed —
 and *↑ + ↓* under all frames, where every curve is a total. Under the
 low-bias approximation every computed current is dashed, and on one frame its
 legend says it is *computed from T(E, 0)*; under all frames each legend names
 its frame.
 
+#### Selections
+
 **Two selections, each with one owner** — the spectra tab's pattern (one state
-owner, every view mirrors it through a cheap door; [`spectra.md`](?doc=web/spectra.md)
-§ 3–4):
+owner, every view mirroring it through a door that says its cost —
+[`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 5.1–§ 5.2):
 
 | selection | its one owner | what follows it |
 |---|---|---|
-| **the frame** — which structure of the calculation's frame set (one structure: MolView hides its bar) | MolView's model: `data.setCurrentFrame(i)` / `data.onFrameChange(fn)` ([`molview.md`](?doc=web/molview.md) § 6.4), once the junction is in it — nothing keeps its own copy; until then, or when the junction cannot be opened, the report holds the frame a pick asked for | the structure, every chart's *one frame* view, the points table's row, the device's convergence and a selection's PDOS — and in *all frames* the frame drawn bold |
+| **the frame** — which structure of the calculation's frame set (one structure: MolView hides its bar) | MolView's model: `data.setCurrentFrame(i)` / `data.onFrameChange(fn)` ([`web/molview.md`](?doc=web/molview.md) § 6.4), once the junction is in it — nothing keeps its own copy; until then, or when the junction cannot be opened, the report holds the frame a pick asked for | the structure, every chart's *one frame* view, the points table's row, the device's convergence and a selection's PDOS — and in *all frames* the frame drawn bold |
 | **the bias point** — one of the sweep's voltages (one for a single-bias calculation) | the report: one `bias`, set by clicking a curve, an I–V point or a row of the points table — a row and the ladder setting the frame too, through its owner (`selectPoint({frame, bias})`) | the highlighted curve in T(E) and DOS, the marked I–V point, the points table's row, and the device convergence tab, which shows that point's device run |
 
-**The layout** — the page's cards (`.card`, `.card-row`; [`ui-contract.md`](?doc=web/ui-contract.md)
+#### Layout
+
+**The layout** — the page's cards (`.card`, `.card-row`; [`web/ui-contract.md`](?doc=web/ui-contract.md)
 § 4) and panel tabs (`.panel-tabs`, `.panel-tab`, `.panel-tabpanel`), every
-colour a token, the presenter owning its sheet (`lib/inspectors/transport.css`):
+colour a token, the presenter owning its sheet (`lib/inspectors/transport.css`).
+The device's convergence shows its two phases: the periodic start, then NEGF
+(non-equilibrium Green's functions: the device's SCF with the leads attached,
+[`engines/transport.md`](?doc=engines/transport.md) § 0):
 
 ```
 ┌ the ladder card (§ 2.4) ─────────────────────────────────────────────────┐
@@ -684,26 +760,80 @@ Below the width where two cards fit side by side, the cards stack in this
 order. A card whose data is not there says why in one line — *the transmission
 has not run* — never a blank plot.
 
-**Each part, and where its data comes from** — every number from a door that
-exists or is named here; nothing worked out in the browser:
+#### Parts and their data
 
-| part | data | door |
+**Each part, and where its data comes from** — every number from a door that
+exists or is named here; nothing worked out in the browser. The middle column
+is what you see and the file it comes from; the last, the route, the wire key
+and the code that serve it; a numbered note under the table holds what does
+not fit a cell:
+
+| part | what you see, and the file it comes from | door |
 |---|---|---|
-| ladder, stage states | `stages[]` — the status door's state and detail, a stage the description holds none of in the record's words (*not in this description*), each drawn in the one chip | `/api/transport/record` |
-| the head's counts | how many points have a transmission, are not ended, not run or failed — the record's own words (`point_counts_said`), the line `summarize task` prints | `/api/transport/record` |
-| a transmission's loop | each point's TBtrans output through the reading pass, in its one sentence (`tbtrans.loop_words`, `model/parse.md` § 5d.5) — what the point's run record states as `computation.time.progress` · `estimated_at` (§ 5d.1b) | `/api/transport/record`: each point not finished whose run wrote its output — running, or stopped — carries `progress` `{said, estimated_at}`, `estimated_at` only while an estimate stands; the transmission stage carries its running point's, with that point (`frame`, `of`, `bias_v`), how many points are still to come after it (`after`) and the last finished point in the ladder's order with its loop (`measured`: its point and `loop_elapsed_s`, its passes' loops summed, `model/parse.md` § 5c.1). The stage's row: *at 0.2 V: unpolarized (1 of 1): 40 % done, about 3h left (TBtrans's estimate) · estimated 10m ago — 3 more points after it; the loop at 0 V took 6h*; the point's line: its `said` and the age. A point named as every page names one (`lib/results/point-words.js`), a time and an age as every page says them (`lib/time-ago.js`, [`ui-contract.md`](?doc=web/ui-contract.md) § 4) |
-| device structure | the device run's own structure — the composed junction with its `.molstruct.json` (labels, cell, `engine_offset`), the frame the engine had ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0) | MolView mounted read-only (`owner: "results:transport"`), the structure presenter's door (`projects.parser.openMolecule`, `lib/inspectors/structure.js`) — opened in the user order (`openMolecule(…, {restore: true})`, the load route's `restore`), its notice saying so; a junction that does not read is said where it would be drawn, in its reader's words (`junction_unread`); `junction.xyz` itself stays the engine's record ([`model/overview.md`](?doc=model/overview.md) § 2.2a) |
+| ladder, stage states | each stage's state and detail, drawn in the one chip; a stage the description holds none of, in the record's words (*not in this description*) | `/api/transport/record`: `stages[]`, the status door's state and detail |
+| the head's counts | how many points have a transmission, are not ended, not run or failed — the record's own words, the line `summarize task` prints | `/api/transport/record`: `point_counts_said` |
+| a transmission's loop | each point's TBtrans output, through the reading pass, in its one sentence — on the stage's row and on the point's line ¹ | `/api/transport/record`: a point's `progress` `{said, estimated_at}`; the transmission stage's, its running point's, with that point (`frame`, `of`, `bias_v`), the points still to come after it (`after`) and the last finished point with its loop (`measured`: its point and `loop_elapsed_s`, its passes' loops summed, [`model/parse.md`](?doc=model/parse.md) § 5c.1). The sentence is `tbtrans.loop_words` ([`model/parse.md`](?doc=model/parse.md) § 5d.5) — what the point's run record states as `computation.time.progress` · `estimated_at` (§ 5d.1b) |
+| device structure | the device run's own structure — the composed junction with its `.molstruct.json` (labels, cell, `engine_offset`), the frame the engine had ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0) — opened in the user order, its notice saying so; a junction that does not read is said where it would be drawn | MolView mounted read-only (`owner: "results:transport"`), the structure presenter's door (`projects.parser.openMolecule`, `lib/inspectors/structure.js`) with `openMolecule(…, {restore: true})`, the load route's `restore`; `junction_unread` — the rules: [`engines/transport-results.md`](?doc=engines/transport-results.md) § 2, § 11 |
 | T(E) | per point and spin channel, from `.TBT.AVTRANS_<L>-<R>` (and `TBT_UP` / `TBT_DN`) | `points[].transmission` in the record — per spin channel, $(T_\uparrow + T_\downarrow)/2$ for a polarized point — each channel kept in `channels` and their sum in `transmission_total` (`record.point_transmission`) |
-| DOS and PDOS | from the transmission run's files, each read by the SIESTA family's parser ([`model/parse.md`](?doc=model/parse.md) § 5e; [`engines/transport.md`](?doc=engines/transport.md) § 2a.12): **DOS** — the device's total density of states, its Green-function DOS (`TBT.DOS.Gf`), from TBtrans's k-averaged `<label>.TBT.AVDOS`; the **left** lead's spectral DOS (`TBT.DOS.A`, `.TBT.AVADOS_<L>` — TBtrans writes it for the first electrode only unless `TBT.DOS.A.All`, which the catalogue does not carry); both leads' bulk DOS (`TBT.DOS.Elecs`, `.TBT.AVBDOS_<lead>`); **PDOS** — the same DOS split by region, summing each label's orbitals (L-electrode, bridge, R-electrode — the labels molbuilder owns, [`molview.md`](?doc=web/molview.md) § 6.6), so the bridge's PDOS shows where the molecule's levels sit against E_F — from the point's **digest**, the data file `<label>.TBT.nc`'s device DOS per orbital, k-averaged once and kept beside it | per point in the record as `dos: {total, by_label: {label: [...]}, lead_spectral: {L: [...]}, lead_bulk: {L: [...], R: [...]}}` on the data file's energies, $E - E_F$ (`tbtnc.point_dos`) — `by_label` present only when the point's digest is kept; a block holding no curve is no DOS, its `dos_why` said instead (`tbtnc.NO_CURVE`: TBtrans wrote none, or not every part of a sharing point's grid holds one) |
-| a point's digest | each finished transmission point's data files, their reading kept or not — at the top of the DOS tab: one line per data file, *its point: its file (its size) — kept / not read yet / out of date / being read by whom, k-point i of n, since when*; **Read the DOS per orbital** when one is not kept and not being read, or its reading's process on this host is gone; **Read again** (every one, kept or not); **Take over** when one is being read on another host; while any reading runs — this tab's, another tab's, `summarize task`'s, another host's — the line is asked again every 2 s and the rest of the report stays in use; when it ends, each folder a digest lies in is announced (`digest_folders`, [`projects.md`](?doc=web/projects.md) § 2) and the record is fetched again, by the one step the first load takes — the head's counts and the I–V table drawn again, the regions drawn, a selection's PDOS asked again | `GET /api/transport/digest?path=` the readings' states, nothing read; `POST /api/transport/digest` `{path, fresh, take_over}` reads them in the request (`tbtnc.read_points`), and answers each folder a kept digest lies in, whole (`digest_folders`); per point in the record as `digest` |
-| PDOS of a selection | the same per-orbital DOS, summed over **the atoms you choose**, optionally only their orbitals of one type — below | `GET /api/transport/pdos?path=&point=&frame=&atoms=&orbitals=` (`frame` a frame set's index) — stateless, read from that point's digest and the device run's `.ORB_INDX` on request, on the data file's energies, refused by name while the digest is not kept (`tbtnc.NOT_READ`) — the atoms chosen in the user order, as the junction is drawn, mapped into the junction's through its order record and the answer's atoms back (`transport.record.selection_pdos`); refused by name for a calculation whose junction does not read |
-| eigenchannels | `TBT.T.Eig` (4 by default): the transmission of each channel at each energy — eigenvalues only; TBtrans writes no channel wavefunctions with this deck | from TBtrans's k-averaged `<label>.TBT.AVTEIG_<L>-<R>`, on the data file's energies: per point `dos.eigenchannels: [[...], ...]`, drawn under T(E) on the same axis |
-| I–V | `iv` in the record | `/api/transport/record`: the table and the curve drawn from the same arrays |
-| convergence | each stage's SCF history, phase-tagged: `cycle, energy, delta_E, dDmax, dHmax, ef, phase` (`periodic` / `negf`), and on a NEGF row the charges, `dq` and `vha_ev` (the SIESTA reader, `siesta_reader.py`) | in the record: per stage `scf: [...]`, read by the same parse the record already makes of each stage's output. `/api/watch/*` cannot serve it: it holds one file for the whole server, the trajectory viewer's |
-| device NEGF figures | the NEGF phase's E_F, iterations, and charge | in the record's device stage, read from the same parse (the periodic start's never shown as the device's, § 2a.12) |
-| provenance chain | each stage's `.gathered-from` (`runrecord.read_gathered_from`), and a stage copied in from the finished calculation this one reuses, *copied in from* that run (`copied_said`, `runrecord.copied_in_said`); each point, what it started from — a point taken over, the point it was taken over from, its run index's `taken_from` (`came_from`, `runpoints.taken_from`; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, [`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | in the record: `provenance.chain` |
-| export | the calculation's **Export**, in the Results tab's top line (§ 1.1), seen as the report opens — for a transport calculation *NetCDF* · *NetCDF with DOS per orbital* · *CSV* — every result of the calculation as it stands, downloaded: `<label>.transport.nc`, or the tables and their `README.txt` as `<label>.transport-csv.zip`, or the data file with each point's digest as `<label>.transport-netcdf.zip` — what a PDOS of chosen atoms is read from in a notebook ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *Export*); the server's sentence beside the buttons, how many points export without their DOS by region and the way to read them (the DOS tab's *Read the DOS per orbital*) — the bar itself [`projects.md`](?doc=web/projects.md) § 5 | `GET /api/export?path=&format=` (`&dos_per_orbital=1` with `netcdf`) — composed on request from what is there (`transport.export`), no data file read |
-| what a point was taken over from, and what it shares | a calculation that reuses a finished one: each point taken over, the point it was taken over from (`came_from`), and what it shares (`shared`) — the finished point, the energies it holds and those its own run computed — said under the points table in the manifest's words; the run copied in it lies in is said on its stage, never of the point ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `points[].came_from`, `points[].taken_from`, `points[].shared` in the record — and `points[].copied_from`, the run a point copied in lies in, the data file's |
+| DOS and PDOS | the device's DOS, the leads' DOS and the PDOS by region, from the transmission run's files, each read by the SIESTA family's parser ² | per point in the record as `dos: {total, by_label: {label: [...]}, lead_spectral: {L: [...]}, lead_bulk: {L: [...], R: [...]}}` on the data file's energies, $E - E_F$ (`tbtnc.point_dos`) — `by_label` present only when the point's digest is kept; a block holding no curve is no DOS, its `dos_why` said instead (`tbtnc.NO_CURVE`: TBtrans wrote none, or not every part of a sharing point's grid holds one) |
+| a point's digest | each finished transmission point's data files, their reading kept or not — one line per data file at the top of the DOS tab, with its buttons ³ | `GET /api/transport/digest?path=` the readings' states, nothing read; `POST /api/transport/digest` `{path, fresh, take_over}` reads them in the request (`tbtnc.read_points`), and answers each folder a kept digest lies in, whole (`digest_folders`, announced to the sidebar, [`web/projects.md`](?doc=web/projects.md) § 2); per point in the record as `digest` — what a digest is, when it is read and what the record states of it: [`engines/transport-results.md`](?doc=engines/transport-results.md) § 4 |
+| PDOS of a selection | the same per-orbital DOS, summed over **the atoms you choose**, optionally only their orbitals of one type — *PDOS of chosen atoms*, below | `GET /api/transport/pdos?path=&point=&frame=&atoms=&orbitals=` (`frame` a frame set's index) — stateless, read from that point's digest and the device run's `.ORB_INDX` on request, on the data file's energies; the atoms in the user order, as the junction is drawn (`transport.record.selection_pdos`; [`engines/transport-results.md`](?doc=engines/transport-results.md) § 2); refused by name while the digest is not kept (`tbtnc.NOT_READ`), and for a calculation whose junction does not read ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 11) |
+| eigenchannels | `TBT.T.Eig` (4 by default): the transmission of each channel at each energy — eigenvalues only; TBtrans writes no channel wavefunctions with this deck — drawn under T(E) on the same axis | from TBtrans's k-averaged `<label>.TBT.AVTEIG_<L>-<R>`, on the data file's energies: per point `dos.eigenchannels: [[...], ...]` |
+| I–V | the table and the curve, drawn from the same arrays | `/api/transport/record`: `iv` in the record |
+| convergence | each stage's SCF history, phase-tagged — the periodic start or NEGF | in the record: per stage `scf: [...]` — `cycle, energy, delta_E, dDmax, dHmax, ef, phase` (`periodic` / `negf`), and on a NEGF row the charges, `dq` and `vha_ev` (the SIESTA reader, `siesta_reader.py`) — read by the same parse the record already makes of each stage's output. `/api/watch/*` cannot serve it: it holds one file for the whole server, the trajectory viewer's |
+| device NEGF figures | the NEGF phase's E_F, iterations, and charge — the periodic start's never shown as the device's ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 8) | in the record's device stage, read from the same parse |
+| provenance chain | the run each stage came from; a stage copied in from the finished calculation this one reuses, *copied in from* that run; each point, what it started from — a point taken over, the point it was taken over from | in the record: `provenance.chain` — each stage's `.gathered-from` (`runrecord.read_gathered_from`), a copied-in stage's words (`copied_said`, `runrecord.copied_in_said`), each point's `came_from`, its run index's `taken_from` (`runpoints.taken_from`; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, [`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 1) |
+| export | the calculation's **Export**, in the Results tab's top line (§ 1.1), seen as the report opens ⁴ | `GET /api/export?path=&format=` (`&dos_per_orbital=1` with `netcdf`) — composed on request from what is there (`transport.export`), no data file read; the bar itself [`web/projects.md`](?doc=web/projects.md) § 5 |
+| what a point was taken over from, and what it shares | a calculation that reuses a finished one: each point taken over, the point it was taken over from, and what it shares — the finished point, the energies it holds and those its own run computed — said under the points table in the manifest's words; the run copied in it lies in is said on its stage, never of the point ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 7) | `points[].came_from`, `points[].taken_from`, `points[].shared` in the record — and `points[].copied_from`, the run a point copied in lies in, the data file's |
+
+¹ **A transmission's loop, as shown.** The stage's row: *at 0.2 V: unpolarized
+(1 of 1): 40 % done, about 3h left (TBtrans's estimate) · estimated 10m ago — 3
+more points after it; the loop at 0 V took 6h*; the point's line: its `said`
+and the age. A point is named as every page names one
+(`lib/results/point-words.js`), a time and an age as every page says them
+(`lib/time-ago.js`, [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4).
+Which points carry it and what each holds:
+[`engines/transport-results.md`](?doc=engines/transport-results.md) § 3, *A
+transmission says how far its loop is*.
+
+² **Which DOS, from which file** ([`model/parse.md`](?doc=model/parse.md) § 5e;
+[`engines/transport-results.md`](?doc=engines/transport-results.md) § 4):
+- **DOS** — the device's total density of states, its Green-function DOS
+  (`TBT.DOS.Gf`), from TBtrans's k-averaged `<label>.TBT.AVDOS`;
+- the **left** lead's spectral DOS (`TBT.DOS.A`, `.TBT.AVADOS_<L>` — TBtrans
+  writes it for the first electrode only unless `TBT.DOS.A.All`, which the
+  catalogue does not carry); both leads' bulk DOS (`TBT.DOS.Elecs`,
+  `.TBT.AVBDOS_<lead>`);
+- **PDOS** — the same DOS split by region, summing each label's orbitals
+  (L-electrode, bridge, R-electrode — the labels molbuilder owns,
+  [`web/molview.md`](?doc=web/molview.md) § 6.6), so the bridge's PDOS shows
+  where the molecule's levels sit against E_F — from the point's **digest**,
+  the data file `<label>.TBT.nc`'s device DOS per orbital, k-averaged once and
+  kept beside it.
+
+³ **The digest line.** Each line reads *its point: its file (its size) — kept /
+not read yet / out of date / being read by whom, k-point i of n, since when*.
+**Read the DOS per orbital** shows when one is not kept and not being read, or
+its reading's process on this host is gone; **Read again** reads every one,
+kept or not; **Take over** shows when one is being read on another host. While
+any reading runs — this tab's, another tab's, `summarize task`'s, another
+host's — the line is asked again every 2 s and the rest of the report stays in
+use; when it ends, each folder a digest lies in is announced to the sidebar
+and the record is fetched again, by the one step the first load takes — the
+head's counts and the I–V table drawn again, the regions drawn, a selection's
+PDOS asked again.
+
+⁴ **The export's three formats.** For a transport calculation *NetCDF* ·
+*NetCDF with DOS per orbital* · *CSV* — every result of the calculation as it
+stands, downloaded: `<label>.transport.nc`, or the tables and their
+`README.txt` as `<label>.transport-csv.zip`, or the data file with each point's
+digest as `<label>.transport-netcdf.zip` — what a PDOS of chosen atoms is read
+from in a notebook ([`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 7, *Export*). The server's sentence beside the buttons says how many points
+export without their DOS by region and the way to read them (the DOS tab's
+*Read the DOS per orbital*).
+
+#### PDOS of chosen atoms
 
 **PDOS of the atoms you choose** *(user, 2026-10-07: "what if we want to be
 able to show PDOS of selected atoms/labels? such as S atom, or carbon atoms or
@@ -735,7 +865,9 @@ read as if typing the name selected the atoms)*:
    system** is the selected atoms' *p_x*, *p_y* or *p_z* — the one
    perpendicular to the ring, which is exact when the ring lies in a
    coordinate plane. TBtrans writes each orbital's own DOS and not the terms
-   between orbitals, so a *p* orbital pointing any other way cannot be formed;
+   between orbitals (the DOS per orbital, `m_tbt_tri_scat.F90` [Papior2017];
+   [`engines/transport-results.md`](?doc=engines/transport-results.md) § 4), so
+   a *p* orbital pointing any other way cannot be formed;
    the step says so in one line under the menu.
 3. **Name the curve and add it** — the name (`S`, `ring C`; left empty,
    *selection N*) and *Add to the plot*, which stays disabled until step 1
@@ -752,7 +884,7 @@ k-averaged once — the DOS tab's digest line above). Nothing is precomputed
 for selections nobody asked for.
 
 **Which index the atoms carry, said where they are picked**
-([`model/overview.md`](?doc=model/overview.md) § 2.2b): one line in the Device
+([`model/atom-index.md`](?doc=model/atom-index.md) § 5): one line in the Device
 view — *Atoms are numbered as in your structure (user index + 1). The
 engine's own files list them by engine index — the digest, and `.TBT.nc` as
 sisl reads it, counted from 0; `molbuilder atom-index` shows both, and the
@@ -760,53 +892,12 @@ post-processing document how to use them* — the last a link to the kind's
 `export_doc` ([`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)),
 which the record route answers beside the record.
 
-**Shared, not copied** — what this needs from modules that exist:
+#### What it reuses, and what it does not do
 
-* **One SCF plot**, `lib/scfplot/scfplot.js`, draws into the element it is
-  given, each phase its own trace, named in the run's words for it (served
-  beside its residuals, `scf_phase_words`, [`model/parse.md`](?doc=model/parse.md));
-  the trajectory viewer and this report both draw through it.
-* **One Plotly theme**: every chart here reads its colours and its font from
-  the tokens through one small helper, `lib/plot-theme.js` (`plotTheme()` —
-  grid, axis, ink, the muted ink, the success colour of a target line, a hover
-  label's ground, edge and words, the series palette, `--font-sans` — and
-  `themedLayout()`; a hover label from them, `hoverLabel()`): the transport report's, the SCF plot, the bench chart, the
-  trajectory's energy and force, the Load card's chart (§ 3a), and the spectra viewer's level diagram and
-  thermochemistry (`_esTheme`). A token that is
-  not there is said, never covered by a second copy of its value. **One series palette**: a chart's
-  curves are told apart by `--series-1` … `--series-5` (blue, orange, green,
-  pink, purple — distinct on the dark card and to the common colour-vision
-  deficiencies), the n-th curve or bar the n-th colour, a chart of one curve
-  the first — the Load card's chart the n-th device's (§ 3a); a severity keeps its meaning, the target line's success colour,
-  never one curve among others *(the user, 2026-10-10)*. SpectrumChart keeps
-  its own sealed palette ([`spectrumchart.md`](?doc=web/spectrumchart.md)
-  § 11).
-* **One Plotly box**: every chart on this page — the transport report's, the
-  SCF plot, the spectra tab's level diagram and thermochemistry, the bench
-  chart, the trajectory's energy and force, the Load card's chart — is drawn through one door,
-  `lib/plot-box.js` (`molbuilder.plotBox.draw`, `say`, `release` — `draw`
-  taking, for a chart that exports, its name, path and choices (§ 1.2); `say` the
-  sentence a box shows in place of its chart, why there is none), into a box that
-  states its size: the module's markup makes the element a box (the
-  `plot-box` class beside its own — `draw` refuses any other), so it stands
-  at its size before a drawing and after one — a chart drawn with its own
-  Export adds the Export's strip above the drawing at its first draw (§ 1.2),
-  and keeps it; `lib/plot-box.css` gives it a
-  stated height, content-box sizing (what Plotly reads is the area it draws
-  in, a frame around it the module's) and no floor wider than its track; the
-  module's own class says the height (`--plot-box-h`, a token). The chart is
-  redrawn when **its box** changes — a
-  sidebar folding, a tab shown, a grid reflowing — never on the window's
-  resize alone, and a box with no size, in a hidden tab, is fitted when it is
-  shown: a chart drawn in a hidden tab at the library's default width never
-  shrinks back, and pushes what follows past the card's edge. **Each y-axis
-  title is fitted to its panel** by
-  [`spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2's rule *(the person,
-  2026-12-23)* — the Load card's three stacked lanes, the bench chart's
-  panels, the thermochemistry pair, a chart of one panel — at every draw and
-  every redraw for the box, the caller's own words kept and broken again each
-  time. SpectrumChart keeps its own sealed door to the same rules
-  ([`spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2, § 11).
+**Shared, not copied.** The report draws through the page's chart framework
+— the one SCF plot, the plot theme and its series palette, the plot box with
+its fitted y-axis titles (§ 1.3) — and besides it reuses:
+
 * **MolView unchanged**: mounted read-only, the frame through its own API. It
   does not colour atoms by label in the scene today; the labels are on its
   Selection page, and `by label` selects a region. Colouring the regions in
@@ -818,12 +909,14 @@ which the record route answers beside the record.
 smoothing, no number the record does not carry. A curve it cannot draw — a
 point not run, an output not written — is said in its card.
 
+#### Frames
+
 **The frame family — the frame an axis of every result** *(the user,
 2026-10-10: "frame is orthogonal to all those
 calculations so the logical way to present it is that each presentation of
 T(E), DOS etc would be able to either plot results from different frames in
 one plot with legends, or select a frame for display"; the record's half is
-[`engines/transport.md`](?doc=engines/transport.md) § 2a.12: each point names its frame and carries that frame's rows,
+[`engines/transport-results.md`](?doc=engines/transport-results.md) § 5: each point names its frame and carries that frame's rows,
 the I–V a `frame` column, the record the frames' `average`)*. The frame is an
 axis, as the voltage is, and **every chart card carries the one frame control**
 — *one frame* or *all frames* — one component, shown only when the
@@ -842,8 +935,8 @@ as the frame bar counts, *Frame 2 of 3 · 0.2 V* — and a click moves the frame
 bar and the selected voltage together; **the ladder's rows** name the frame
 the same way and open the report at that point. A legend entry clicked hides
 its curve — Plotly's own legend, nothing built. **The selected frame's
-`customized` rows** are MolView's Info page's, which follows the frame bar
-([`molview.md`](?doc=web/molview.md) § 6.4) — never a second copy here.
+`customized` rows** are MolView's Metadata page's, which follows the frame bar
+([`web/molview.md`](?doc=web/molview.md) § 6.4) — never a second copy here.
 **The frame set, as it stores itself**: for a cited set of several frames,
 a *Frame set* card below the device and the curves — the Transport tab's
 (`lib/frameset/card.js`): its count, its rows as the set stores them —
@@ -857,12 +950,12 @@ pinned it. Its data is `/api/transport/record`'s `frame_set` — the composed
 junction's frames and rows as the calculation ran them
 (`frame_average.answer`) and `said`, the citation's words, the pair's files
 against the record's `files` mapping
-([`engines/transport.md`](?doc=engines/transport.md) § 3.8.1).
+([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 2).
 **The PDOS of a selection** is asked at the selected frame and voltage
 (`/api/transport/pdos`, its `frame`) — once the frame has settled: while
 MolView's movie plays the charts follow each frame from the record and no
 PDOS is asked, and its stop asks at the frame it stopped on
-([`molview.md`](?doc=web/molview.md) § 9.2). **One selection model, one lookup,
+([`web/molview.md`](?doc=web/molview.md) § 9.2). **One selection model, one lookup,
 one wording**: the frame is MolView's and the voltage the report's, a point is
 found by the pair of them and nothing else, and every place a point is named
 — the legend, the table, the ladder — says it as `lib/results/point-words.js`
@@ -878,22 +971,25 @@ form). The device's
 
 ## 3. Showing the file
 
-The controller asks the registry "who shows a file named like this?", disposes
-whatever was mounted (dropping its timers and 3D contexts so nothing leaks), and
-mounts the chosen viewer into the one panel. For a viewer whose presenter says
+The controller asks the registry "who shows a file named like this?", puts
+away whatever was mounted **before** it mounts the new one — the old handle's
+`dispose()`, dropping its timers, listeners, 3D contexts and old DOM so nothing
+leaks — and mounts the chosen viewer into the one panel. For a viewer whose presenter says
 its first paint comes late (`coverWhileLoading`, a field of its record,
-[`presenters.md`](?doc=web/presenters.md) § 2: trajectory, structure,
+[`web/presenters.md`](?doc=web/presenters.md) § 2: trajectory, structure,
 spectra) it first drops a near-opaque **"parsing…"
 cover** over the panel — the page's own background at 78 % with a blur — so
 the *previous* scene can't be mistaken for the new result while it loads; the
 cover lifts when the viewer signals it has painted, or failed to (a viewer
-that cannot load its file says so and signals too), or after a 15-second
-safety timeout. Every viewer signals through the one door,
-`inspectorLifecycle.announceReady(name, detail)` (`lib/inspectors/
-lifecycle.js`), after the browser has painted.
+that cannot load its file says so in its own status line, and signals too), or after a 15-second
+safety timeout. The table viewers (bench sweep, transport, displacement
+sweep) draw at once and signal the same way, which drops the dropdown's
+*Parsing…* line. Every viewer, and the registry's error card, signals through
+the one door, `inspectorLifecycle.announceReady(name, detail)`
+(`lib/inspectors/lifecycle.js`), after the browser has painted.
 
 **A reordered run is shown in the engine's order, marked**
-*([`model/overview.md`](?doc=model/overview.md) § 2.2a)*: a SIESTA vibration's stages and the transport stages (all but
+*([`model/atom-index.md`](?doc=model/atom-index.md) § 4)*: a SIESTA vibration's stages and the transport stages (all but
 the electrode stages, which run on a cell of their own) run on a reordered
 copy; their frames, forces, held atoms and labels agree with each other in
 the engine's order, and the viewer says so above its tabs — *The atoms are
@@ -902,40 +998,29 @@ listed in the engine's order (held atoms first)*, or *(TranSIESTA's order)*,
 holds, at every redraw, never a notice that a poll would clear: the server
 words it from the order record (`atom_permutation._SORT_KEY_WORDS`), as it
 works out the resolved box. Saving or exporting from it writes the user
-order, restored, and says so (I1); the transport report draws its junction
+order, restored, and says so ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I1); the transport report draws its junction
 restored, said by the load's notice. **A run prepared before 2.10.0** states no order: the load
 says so — the trajectory tab's status line, kept on every summary line it
 writes — and a save, download or hand-over from it writes the structure as
-the engine listed it (I9; user, 2026-10-14: "Write it, warned").
+the engine listed it ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I9; user, 2026-10-14: "Write it, warned").
 
-The viewers you can land in — **six, all from the result dropdown**
-([`presenters.md`](?doc=web/presenters.md) § 1 is the registry's own list).
-Each sits on page-shell's `.card` surface: the structure, spectra and the
-three record viewers as one card each, the trajectory viewer's 3-D view on
-one, with its run badge, notes and plots around it:
-
-- a **read-only 3D structure** for a `.xyz`/`.pdb`,
-- a **trajectory movie + plots** for an optimization log (`trajectory.md`),
-- the **modes and a chart** — the spectrum where a strength was computed,
-  the mode positions where none was — for a `.spectra.json` (`spectra.md`),
-- a **bench sweep summary + chart** for a sweep's `job-set.json`
-  (`bench-summary.md`),
-- the **transport report** for a transport calculation's `task.json`,
-- a SIESTA vibration's **displacement sweep** for a `<label>.fc-sweep.json`.
+The six viewers you can land in — structure, trajectory, spectra, bench
+sweep, transport report, displacement sweep — and the file each opens are
+[`web/presenters.md`](?doc=web/presenters.md) § 1's table, checked against the
+registrations. Each sits on page-shell's `.card` surface: the structure,
+spectra and the three record viewers as one card each, the trajectory viewer's
+3-D view on one, with its run badge, notes and plots around it.
 
 A file no viewer claims is not listed; a double-click opens the sidebar's own
 file viewer instead (§ 2.1).
-
-`presenters.md` § 1 carries the list checked against the registrations; this
-prose is a tour, and that table is the count.
 
 ## 3a. The Run panel — what ran, with what, and how it went
 
 **A viewer shows a file; the Run panel shows the run the files came from.**
 When the folder the picker is bound to is a run of ours — a run directory
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.4a; a folder no
-calculation claims holds none, `model/parse.md` § 5.0) —
-`/api/results/dir` carries its `record` (`model/parse.md` § 5d), and
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a; a folder no
+calculation claims holds none, [`model/parse.md`](?doc=model/parse.md) § 5.0) —
+`/api/results/dir` carries its `record` ([`model/parse.md`](?doc=model/parse.md) § 5d), and
 the panel sits between the picker and the viewer: the same panel for an
 optimization, a vibration, each transport stage and a PySCF run, whichever of
 the run's files is open — or, in a transmission run's folder, its
@@ -947,7 +1032,7 @@ calculation root, whose ladder is § 2.4's), and a folder with no run in it.
 "go with your recommendation")* — a SIESTA vibration's `run-<n>/`, whose
 points are its calls, and a bias sweep's run. The folder is not one run: its
 points are, each in a folder of its own, so it has no record of its own. The
-run of points' view (floor 6, `points_view`, served beside the folder's
+run of points' view (floor 6, `points_view`, served beside the folder
 answer as `points`, `{state, detail, at_work: {point, dir, record, opens} | null,
 opens}`) carries **the point the run is at** — the point that is
 running; else the last, in the walk's order, whose run holds an engine output;
@@ -955,7 +1040,7 @@ none before any has — with that point's record, its one wire form, its folder
 and the row of the file it opens, each path whole. The panel leads with the
 run's count — the view's detail, *relax done · fc done · optical 7 of 21 done* —
 and names the point in the page's one wording (`lib/results/point-words.js`,
-§ 2.5), *at work: mode 12 (1250 cm⁻¹), −δQ* while the run runs, *the last
+§ 2.5, *Frames*), *at work: mode 12 (1250 cm⁻¹), −δQ* while the run runs, *the last
 to run: …* once it does not; its Deck section is that point's. **What the folder opens is the view's** (`points.opens`): the run's
 own result once its root holds one, until then the point at work's file,
 listed first by its row — the relaxation's trajectory while it runs.
@@ -979,37 +1064,43 @@ job started and its time limit**, how it ended, whether each phase converged,
 and how many findings — so it never pushes the result off the screen *(the
 person, 2026-12-17: "make the summary text … clear about when the job started,
 how long it can run (wall time etc)")*. The start is the job's, as its session
-log states it (`time.job_started_wall_clock_s`), said as an age by the one
-helper (*started 2h ago*, `timeAgo`, [`ui-contract.md`](?doc=web/ui-contract.md)
-§ 4); its date stands in Computation. The limit is the time limit the job was told —
-the launch's, as the run script tells its engine
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6), a run here's
-from its card where the card states one (`time.job_limit_elapsed_s`, from the
-same session-log line). Then, while the run runs, the time its job has **left
-of its time limit** (*2h left of its 4h time limit*), counted from the job's
-start as the monitor counts a queued job's
-([`run-reports.md`](?doc=execution/run-reports.md) § 2.1b), at each drawing of
-the panel, and *its 4h time limit reached* past it; once it has ended, what the
-engine **took of it** (*took 3h of its 4h time limit*, `time.engine_elapsed_s`),
-or, for a run stopped before the engine's wall time was written — a scheduler's
-kill at the limit, a stop — *its 4h time limit*. A run told no time limit says *no
-time limit* (*took 25s, no time limit*). Each length is said by the one helper
-(`timeSpan`). A run whose session log states no start — written before the line
-was — says the engine's wall time alone, as before. **Open, it has four sections**, in the order a person asks
-them when a number looks wrong:
+log states it, said as an age (*started 2h ago*); its date stands in
+Computation. The limit is the time limit the job was told — the launch's, as
+the run script tells its engine
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6), a run
+here's from its card where the card states one. What the line says of it:
+
+| the run | the line says |
+|---|---|
+| running | the time its job has **left** of its time limit, counted from the job's start as the monitor counts a queued job's, at each drawing of the panel — *2h left of its 4h time limit* |
+| running, past its time limit | *its 4h time limit reached* |
+| ended | what the engine **took** of it — *took 3h of its 4h time limit* |
+| stopped before the engine's wall time was written — a scheduler's kill at the limit, a stop | *its 4h time limit* |
+| told no time limit | *no time limit* — *took 25s, no time limit* |
+| its session log states no start (written before the line was) | the engine's wall time alone |
+
+*Sources:* the start `time.job_started_wall_clock_s` and the limit
+`time.job_limit_elapsed_s`, from the same session-log line; what the engine
+took `time.engine_elapsed_s`; an age by the one helper `timeAgo`, each length
+by `timeSpan` ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 4); the count
+of time left as [`execution/run-reports.md`](?doc=execution/run-reports.md)
+§ 2.1b counts it.
+
+**Open, it has four sections**, in the order a person asks them when a number
+looks wrong:
 
 | section | what it shows | from |
 |---|---|---|
-| **Verdict** | how the run ended — its one ending, since a run is one start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) — each phase's convergence, each finding as a sentence with its number; the last step's largest force on its free atoms and, when it is the larger, on the held atoms; the stress in the (x, y) plane, a transport run's electrode plane — its xx, yy and xy components, in kbar, as the engine printed them, named by the record from the tensor's one order (`stress_in_plane_kbar`, `siesta_grammar.VOIGT`) beside the tensor it keeps raw — or, for a TranSIESTA device, the sentence that it computes no forces or stress (`model/parse.md` § 5d.6) | `verdict` |
-| **Setup** | one table — parameter · default · asked · used — the rows where asked ≠ used first and marked; an item the deck does not set reads *engine default*; a key read to several values shows them all, and the engine's own echo beside them; then, folded with its count, the keys the engine read that no catalogue item names; then the pseudopotentials | `setup` |
-| **Computation** | engine, build and solver; host and environment; the launch asked beside the ranks the engine ran on — and, for a run a sequence's group sent, the sequence that sent it, by its name, its job the sequence's (`computation.launch.sequence`); where the run came from, in the one composer's words ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — *Continued from* the run its launch record names, or the sentence of a run that continued from none (`continued_from_none`); a point, *Taken over from* the point its run's index names (`taken_over_from`), else *Continued from* or *Started from* its own start — stated only where a record says it ([`model/parse.md`](?doc=model/parse.md) § 5d.1a); the job's start and the time limit it was told (*Job started*, *Time limit*); start, end, engine wall time, seconds per iteration by phase; TBtrans's account of its loop and, while its estimate stands, when it was made (a transmission); peak memory against its limit, each a size in the server's words, and what each percentage is a fraction of, in the monitor's words (`basis_said`); the exit | `computation` |
-| **Deck** | its path and sha256; whether it is still the stage's current deck — the deck prep wrote for it, read with the files beside the run's own, so a vibration call's coordinates, which its job writes, and the first atom launch writes into a force-constant call continued over runs ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6), never read as a change (`runs.Run.current`); for a gathered stage, what was taken from which run — a point of a run of points, its run's gather and its own (`.gathered-from` at `run-<n>/` and in the point's folder); **View**, which opens it in the sidebar's text viewer (`projects.showPreview`) | `deck` |
+| **Verdict** | how the run ended — its one ending, since a run is one start ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) · each phase's convergence · each finding as a sentence with its number · the last step's largest force on its free atoms and, when it is the larger, on the held atoms · the stress in the (x, y) plane, a transport run's electrode plane — its xx, yy and xy components, in kbar, as the engine printed them, beside the tensor kept raw (`stress_in_plane_kbar`) — or, for a TranSIESTA device, the sentence that it computes no forces or stress ([`model/parse.md`](?doc=model/parse.md) § 5d.6) | `verdict` |
+| **Setup** | one table — parameter · default · asked · used ([`model/parse.md`](?doc=model/parse.md) § 5d.3) — the rows where asked ≠ used first and marked; an item the deck does not set reads *engine default*; a key read to several values shows them all, and the engine's own echo beside them; then, folded with its count, the keys the engine read that no catalogue item names; then the pseudopotentials | `setup` |
+| **Computation** | engine, build and solver · host and environment · the launch asked beside the ranks the engine ran on — and, for a run a sequence's group sent, the sequence that sent it, by its name, its job the sequence's (`computation.launch.sequence`) · where the run came from, in the one composer's words ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4): *Continued from* the run its launch record names, or the sentence of a run that continued from none (`continued_from_none`); a point, *Taken over from* the point its run's index names (`taken_over_from`), else *Continued from* or *Started from* its own start — stated only where a record says it ([`model/parse.md`](?doc=model/parse.md) § 5d.1a) · the job's start and the time limit it was told (*Job started*, *Time limit*) · start, end, engine wall time, seconds per iteration by phase · TBtrans's account of its loop and, while its estimate stands, when it was made (a transmission) · peak memory against its limit, each a size in the server's words, and what each percentage is a fraction of, in the monitor's words (`basis_said`) · the exit | `computation` |
+| **Deck** | its path and sha256 · whether it is still the stage's current deck (`runs.Run.current`) and, for a gathered stage, what was taken from which run — each as [`model/parse.md`](?doc=model/parse.md) § 5d.4 states it · **View**, which opens it in the sidebar's file viewer (`projects.showPreview`) | `deck` |
 
 **Its messages, off or on** *(the person, 2026-12-18: "result tab can expose the switch too for
 the current selected run")*. Under its head the panel says whether the run's messages go to its
 channels — *messages to its channels: on*, or *off — its events still recorded, sent to none* — with
 one button that switches them, *Switch off* or *Switch on*: the run's switch, `notify-off` in its
-folder ([`run-reports.md`](?doc=execution/run-reports.md) § 3.0a), the one `molbuilder jobs notify`
+folder ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 3.0a), the one `molbuilder jobs notify`
 sets — a point's, its run's; at a run of points' root, the run's. Its state is the folder answer's
 `notify_off` ([`model/parse.md`](?doc=model/parse.md) § 5.0), carried in the picker's selection
 beside the record; the button sends `POST /api/results/notify` and draws the state the server answers,
@@ -1018,56 +1109,71 @@ ladder alike, never the scope the page is bound to. A folder in no run shows no 
 run of points' root before any of its points has run, the panel there having no record yet — its
 switch is then a point's folder's, or `molbuilder jobs notify`'s.
 
+#### The Load card
+
 **The Load card, under the Run panel, draws the run's samples** *(the
 person, 2026-12-17: "a summary of the utils.csv when present to show the
 overall history of loads of the system such that it helps to visually diagnose
 if parameters are set in optimial way"; "move those plot into their own
 foldable card/panel below run so it does not have to come all the way down
-below a long text details and user can open it easily")*. **Its own fold**:
-closed, one line — its toggle, *336 samples · use, memory and SCF iterations
-over the run's time*; open, the record's `load` rows (`samples_file`,
-`samples`), the chart, and under it the monitor's words for what each
+below a long text details and user can open it easily")*.
+
+*What you see.* **Its own fold**: closed, one line — its toggle, *336 samples ·
+use, memory and SCF iterations over the run's time*; open, the samples' file
+and count, the chart, and under it the monitor's words for what each
 percentage is a fraction of. It opens and closes on its own, and the Run
-panel's fold leaves it as it is. It is offered where the record's `load` names
-the run's `util.csv`, the same record the Run panel shows, and its curves are asked of `GET /api/results/load`
-([`web-api.md`](?doc=web/web-api.md)) by that file's whole path — the run the
-record is, a run picked off a ladder or a run of points' point at work alike
-(§ 0.3) — only as it is opened, so a closed card reads no samples. **One
-chart, three lanes on one time axis** — the seconds since the run's monitor
-wrote its first sample, drawn in hours, and handed to the chart's Export in
-the seconds the server sends (`monitored_elapsed_s`, through the Export's
-`data()`, § 1.2) — each lane one unit, so no chart holds two scales:
+panel's fold leaves it as it is. It is offered where the run's record names
+the run's `util.csv` — the run the Run panel shows, a run picked off a ladder
+or a run of points' point at work alike — and reads its samples only as it is
+opened, so a closed card reads none. **One chart, three lanes on one time
+axis** — the time since the run's monitor wrote its first sample, drawn in
+hours — each lane one unit, so no chart holds two scales:
 
 | lane | its curves | each a fraction of, or against |
 |---|---|---|
-| **use, %** | the CPU (`cpu_pct`); each GPU's compute (`gpu<i>_sm`) and memory bandwidth (`gpu<i>_memutil`) | what the job holds ([`run-reports.md`](?doc=execution/run-reports.md) § 2.1a) |
-| **memory, GB** | the job's (`mem_gb`); each GPU's (`gpu<i>_vram_gb`) | the job's limit, a dashed line, where the monitor states one (`mem_limit_gb` — its `[UTIL-BASIS]` line, written as its samples start); for a run here, which no queue placed, the node's memory, said as the node's (`[MACHINE]`'s `mem_gb`); else none |
+| **use, %** | the CPU; each GPU's compute and memory bandwidth | what the job holds ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1a) |
+| **memory, GB** | the job's; each GPU's | the job's limit, a dashed line, where the monitor states one; for a run here, which no queue placed, the node's memory, said as the node's; else none |
 | **seconds per SCF iteration** | each iteration of the run's timing file, a point at the moment it ended, each phase in the run's words | — |
 
-**The server names each curve** — its row of the chart table, its words, its
-device — from the monitor's own declaration of its columns (`monitor_log`'s
-`CSV_*`); the page names none. **Colour follows the device** — the job's own
-the first of the series palette, each GPU the next — so a GPU's use and its
-memory read as one thing measured twice, its memory bandwidth dotted in its
-colour; the iterations take the colours after. **A sample holds until the next.** The monitor writes a row only when a value
-moves, or after its keepalive (`run-reports.md` § 2.1), so a curve is drawn as
-steps, never a slope between two samples — the rule its time-weighted means
-are taken by (`util_csv`). The iterations are timed by the one rule the panel's
-mean is (`scf_timing_rows`, [`model/parse.md`](?doc=model/parse.md) § 5c), each
-iteration within one SCF of one phase. **Facts, no verdict**: what a lane says
-— the CPU well under what the job holds, memory near its limit, iterations
-slowing as memory climbs — is the person's to read. The card's words stay
-the monitor's summary, in Computation (`instruments.utilisation`, the person's
-ruling of 2026-09-03). The chart is drawn again with each scan, as the whole
-panel is (*Re-read with the directory*, below), its zoom and the curves hidden
-from its legend with it; a file picked from the same scan carries the record
-the panel holds, and the panel stays as it is. The words under the chart are
-the monitor's, less the two sizes the panel states in the one spelling of a
-size — the limit, the kernel's peak. **Built from the page's framework alone** (§ 2.5,
-*Shared, not copied*): the plot box, the theme and its series palette, a
-threshold's dashed line (`thresholdMark`), the chart's own Export (§ 1.2) —
-`run-load` in the chart table. A run of points' panel shows its point at
-work's samples, as it shows that point's record.
+- **Colour follows the device** — the job's own the first of the series
+  palette, each GPU the next — so a GPU's use and its memory read as one thing
+  measured twice, its memory bandwidth dotted in its colour; the iterations
+  take the colours after.
+- **A sample holds until the next.** The monitor writes a row only when a
+  value moves, or after its keepalive
+  ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1), so a
+  curve is drawn as steps, never a slope between two samples — the rule its
+  time-weighted means are taken by. The iterations are timed by the one rule
+  the panel's mean is, each iteration within one SCF of one phase.
+- **Facts, no verdict**: what a lane says — the CPU well under what the job
+  holds, memory near its limit, iterations slowing as memory climbs — is the
+  person's to read. The card's words stay the monitor's summary, in
+  Computation (the person's ruling of 2026-09-03).
+- The chart is drawn again with each scan, as the whole panel is (*It is
+  re-read with the directory*, below), its zoom and the curves hidden from its
+  legend with it; a file picked from the same scan carries the record the
+  panel holds, and the panel stays as it is. The words under the chart are the
+  monitor's, less the two sizes the panel states in the one spelling of a size
+  — the limit, the kernel's peak. A run of points' panel shows its point at
+  work's samples, as it shows that point's record.
+
+*For developers.* The card reads the record's `load` rows (`samples_file`,
+`samples`); its curves are asked of `GET /api/results/load`
+([`web/web-api.md`](?doc=web/web-api.md) § 4) by the `util.csv`'s whole path
+(§ 0.3). The time axis is `monitored_elapsed_s`, handed to the chart's Export
+in the seconds the server sends, through the Export's `data()` (§ 1.2). The
+lanes' curves: `cpu_pct`, `gpu<i>_sm`, `gpu<i>_memutil`; `mem_gb`,
+`gpu<i>_vram_gb`; the limit `mem_limit_gb`, from the monitor's `[UTIL-BASIS]`
+line, written as its samples start, and a run here's node memory from
+`[MACHINE]`'s `mem_gb`. **The server names each curve** — its row of the chart
+table, its words, its device — from the monitor's own declaration of its
+columns (`monitor_log`'s `CSV_*`); the page names none. The steps rule is
+`util_csv`'s; the iterations' timing is `scf_timing_rows`
+([`model/parse.md`](?doc=model/parse.md) § 5c); the card's words are
+`instruments.utilisation`'s. **Built from the page's framework alone** (§ 1.3):
+the plot box, the theme and its series palette, a threshold's dashed line
+(`thresholdMark`), the chart's own Export (§ 1.2) — `run-load` in the chart
+table; its module is `lib/results/run-load.js`.
 
 **Generic, so a new fact is a label.** The panel does not know engines or
 kinds. It walks the record's parts and renders each field through one table
@@ -1086,7 +1192,8 @@ is the rows' order.
 the one source (§ 2.1). The picker carries the record in the same selection
 event as `place` and `ladder` (§§ 2.3–2.4), and forgets it at the start of
 every scan, so a failed or superseded scan cannot leave one folder's record
-under another folder — the fault § 2.1 records. A live run's panel shows the
+under another folder — the fault § 2.1's *Why the header names the folder*
+warns of. A live run's panel shows the
 record as of the last scan; Reload refreshes it with the menu.
 
 *Module:* `lib/results/run-panel.js` renders into `#results-run-panel`,
@@ -1108,7 +1215,7 @@ molbuilder.")*
 
 **One line about the file in hand, beside the picker.** The file in hand is the
 dropdown's, or a file single-clicked in the sidebar inside the folder whose
-files the card holds (`projects.onChange`, `web/projects.md`) — the panel's, or,
+files the card holds (`projects.onChange`, [`web/projects.md`](?doc=web/projects.md) § 2) — the panel's, or,
 after a run is picked off the ladder, that run's folder while the sidebar stays
 on the calculation; a click changes the card and nothing else — the mounted
 viewer stays (§ 2.1). A file clicked in another folder leaves the card as it
@@ -1116,7 +1223,7 @@ was.
 
 | the file is | the card says |
 |---|---|
-| **one molbuilder writes** — a row of the catalogue, read back with its run's label | what it holds, who writes it and when: *"the marker the wrapper writes when the job ends. Written by the run script, its last act; or its exit trap, when the script fails on its own before it."* |
+| **one molbuilder writes** — a row of the catalogue, read back with its run's label | what it holds, who writes it and when: *"the marker the run script writes when the job ends. Written by the run script, its last act; or its exit trap, when the script fails on its own before it."* |
 | **one half of a saved structure pair**, in a folder no calculation claims — a structure with its sidecar beside it, or that sidecar | what it holds and who saves it — Save on the Molbuilder tab, or Export on the Results tab (`runs._saved_pair_row`) |
 | **a file of a calculation whose description does not read** — its `task.json` refused by its reader — **or of a folder whose own record does not read** (its `calcdir.json`, `calcdirs.unread`) | *whose file this is cannot be said here*, then the reader's own words — the way out among them — never *not written by molbuilder*: the folder is a calculation's, and what its files are waits on its description *(the user, 2026-10-13: every file of three spectrum calculations described before the stage groups read as not molbuilder's)* |
 | **anything else** — the engine's, SLURM's, a person's | *not written by molbuilder* |
@@ -1152,24 +1259,28 @@ because it explains how Reload behaves. A viewer holds: the **parsed file**
 views a person asks of the same file, § 4.2), your **per-file view** (which
 frame or which mode you're looking at — reset when you switch files; on the
 spectra viewer, the weights typed and not written, kept over the follow's
-redraws and dropped with the file, [`spectra.md`](?doc=web/spectra.md) § 3.4), and your
+redraws and dropped with the file, [`web/spectra.md`](?doc=web/spectra.md) § 3.4), and your
 **per-session preferences** (which survive a file switch). While the run is
 live — on the spectra viewer, or the newest run of a stage it shows a weight
-column for ([`spectra.md`](?doc=web/spectra.md) § 3.4) — a **poll timer** is
+column for ([`web/spectra.md`](?doc=web/spectra.md) § 3.4) — a **poll timer** is
 running (§ 4.1).
 
 The one rule to remember: **"Reload = open the same file again."** Reload is
-not a special path — it runs the exact same clean reload a file-switch does
-(cancel anything in flight, clear derived data, reset the view, keep your
-preferences). That single rule is what eliminated a whole class of
-half-refreshed-state bugs. Two guards back it up: a **late response from a
+not a special path — the viewer showing the file is put away and mounted
+afresh, the exact same clean reload a file switch does (cancel anything in
+flight, clear derived data, reset the view, keep your preferences), every
+viewer the same way. So a trajectory opens again at its newest frame, as a
+load opens it, and the camera refits; what a viewer holds only for itself
+starts over (the movie's speed and loop, the force scale); preferences kept in
+the workspace survive it (the spectra viewer's,
+[`web/spectra.md`](?doc=web/spectra.md) § 7). Two guards back it up: a **late response from a
 previous file can't write into the current view**, and **partial frames** the
 parser flags as in-progress are shown in the list but kept out of the plots.
 
 ### 4.1 A viewer follows the run, and the server says how the run is doing
 
 A viewer showing a file **follows the run the file belongs to** — the spectra
-viewer also each run its weight columns speak of ([`spectra.md`](?doc=web/spectra.md)
+viewer also each run its weight columns speak of ([`web/spectra.md`](?doc=web/spectra.md)
 § 3.4), each stage's `live` served with them: it polls
 while the run is **live** — queued or running — and stops when it is not:
 finished, failed, *not run* (a point its ended walk never started), *left
@@ -1177,8 +1288,8 @@ out* (a point its run's pick never chose), or never launched, when nothing
 more will arrive. *Live* is
 the run's state, and that state has one door: `run_status`, built on how the
 run's process ended (`runrecord.ending` —
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2,
-[`architecture.md`](?doc=execution/architecture.md) § 3.2), the answer the
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2,
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.2), the answer the
 Run panel and `jobset status` give. The server sends it with the file:
 `/api/watch/load`, `/api/watch/data` and `/api/spectra/load` each carry
 `run: {state, detail, live, engine_elapsed_s}` for the run the file
@@ -1210,7 +1321,7 @@ by the file's size and modification time), so a quiet poll costs a look at
 the run's folder; and an output that states how it ended takes the ending
 its own parse just read, so a load reads its file once.
 
-### 4.2 The buckets, and how they are written
+### 4.2 For developers — the buckets, and how they are written
 
 **The buckets have names in the code — five, not the four described above.**
 Read from `lib/trajectory/core.js`, which is the shipped implementation:
@@ -1219,7 +1330,7 @@ Read from `lib/trajectory/core.js`, which is the shipped implementation:
 |---|---|---|
 | `fileState` | path, mtime, label, the parsed data | replaced **atomically** on each `LOADING → LOADED` |
 | `viewState` | per-file interaction (first fit, picks; the spectra viewer's weights typed, `weightsTyped`) — **not the playhead**, MolView owns that | on a file switch |
-| `uiPrefs` | per-session knobs — empty on the trajectory viewer, whose playback knobs are MolView's; the spectra viewer's view preferences (`spectra.md` § 7) | never — this is the "survives a file switch" half |
+| `uiPrefs` | per-session knobs — empty on the trajectory viewer, whose playback knobs are MolView's; the spectra viewer's view preferences ([`web/spectra.md`](?doc=web/spectra.md) § 7) | never — this is the "survives a file switch" half |
 | `lifecycle` | the poll timer, the abort controllers and the poll's count of passing failures; the spectra viewer's animation temperature's pause and its ask (`thermalTimer`, `thermalAbort`); the spectra viewer's weights written, each stage's column answered and when it landed (`weightsWritten`) | on `LOADING` — the temperature's pause and ask aside, which run on, the temperature typed still the person's, one typed while the load is on its way asked once the load's answer is drawn — and every one on dispose (`IDLE`); the failure count again by each answer laid (`APPLY`) |
 | `derived` | recomputed from `fileState` — empty on both viewers today | with `fileState` |
 
@@ -1298,11 +1409,12 @@ One `transition(target)` moves between `IDLE`, `LOADING`, `LOADED`,
 `WATCHING` and `ERROR`. **The file and its name are written only inside
 it** (`APPLY`), and so is every reset of `lifecycle` and `derived`;
 `viewState` and `uiPrefs` are the two an event handler may touch directly,
-because a frame scrub and a hide-frozen toggle are not state transitions.
+because a frame scrub and the toggle that hides the held atoms (the
+trajectory viewer's *Exclude frozen*) are not state transitions.
 **Beside it, by name, the writes it does not make** — each the one door's
 own, so none can write another file's data:
 
-- **a weights write** (*Write weights*, [`spectra.md`](?doc=web/spectra.md) § 3.4):
+- **a weights write** (*Write weights*, [`web/spectra.md`](?doc=web/spectra.md) § 3.4):
   the column it answers, kept in `lifecycle.weightsWritten` and laid on the
   shown file's weights only while its file is the one on screen — over a
   follow's answer that left before it too, that answer's column dropped,
@@ -1317,12 +1429,12 @@ own, so none can write another file's data:
   load every one but the temperature's pause and ask, which run on — the
   temperature typed is still the person's, and one typed while the load
   is on its way is asked once the load's answer is drawn, never taken
-  before the server has (`spectra.md` § 4.1); dispose every one, so
+  before the server has ([`web/spectra.md`](?doc=web/spectra.md) § 4.1); dispose every one, so
   nothing writes a choice once the panel has gone;
 - **the spectra viewer's views, laid on the file on screen**: an answer to
   *Update* replaces the results' views — the infrared and the Raman, what
   each could not give, the share said back, each mode's marks and class,
-  the Methods paragraph (`spectra.md` § 2.1), the table across the stages
+  the Methods paragraph ([`web/spectra.md`](?doc=web/spectra.md) § 2.1), the table across the stages
   and each stage's weights (§ 3.3, § 3.4 there) — and an answer for the
   animation's temperature each mode's thermal spread and the temperature
   they are at (§ 4.1 there): the file has not changed, so the parsed file's
@@ -1335,15 +1447,13 @@ own, so none can write another file's data:
 > did not. It is a bridge, not a second design: there is one home for each
 > value and the alias reads it.
 
-## 5. A finished run is cited, never bundled
+## 5. A finished run is cited
 
-**One kind of job never bundles itself up for another** (user ruling): a
-calculation that builds on a finished result CITES it — the transport tab
-picks the junction attempt, and prep fuses the final geometry with the labels
-itself, with the sort and the gates
-([`engines/transport.md`](?doc=engines/transport.md) § 1,
-`transport/compose.py`). Structure → execution hand-overs (builder/modify →
-parameter tab → Task setup) are a different thing.
+A calculation that builds on a finished result cites it
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 7,
+invariant 2a); a transport calculation's citation is
+[`engines/transport.md`](?doc=engines/transport.md) § 1 (what can be cited:
+§ 3.1 there).
 
 ## 6. Watching the machine — the server-load strip
 
@@ -1371,10 +1481,10 @@ below 80%, red at 80% and above.
 
 | Cell | Number on the strip | The question it answers |
 | --- | --- | --- |
-| **CPU** | busy %, and `~N/M cores` | Is the run actually using the cores you gave it? |
+| **CPU** | busy %, and `~N/M cores` | Is this machine's CPU busy, and on how many cores? (A run's own share of what it holds is the Load card's, § 3a; [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1a.) |
 | **RAM** | busy %, and used/total GB | Is this box about to run out of memory? |
-| **GPU** | SM compute % | Are GPU kernels actually running? |
-| **GPU BW** | memory-controller % | Is the GPU waiting on memory rather than computing? |
+| **GPU** | SM compute % — SM, the GPU's streaming multiprocessors | Are GPU kernels actually running? |
+| **GPU BW** | memory-controller % — BW, the GPU's memory bandwidth | Is the GPU waiting on memory rather than computing? |
 | **VRAM** | busy %, and used/total GB | Will a bigger system fit on this card? |
 
 The GPU cells only appear when the server reports a usable GPU (§ 6.3).
@@ -1386,7 +1496,7 @@ tooltip: a tooltip re-positions on every 1 Hz redraw and cannot be read. The
 blocks carry the numbers a percentage alone hides:
 
 - **CPU** — how many physical cores this box has, how many logical ones if SMT
-  is on, and how many core-equivalents are busy right now. *Why it matters:*
+  (simultaneous multithreading, hyper-threading) is on, and how many core-equivalents are busy right now. *Why it matters:*
   "50%" on a 20-physical / 40-logical box could mean ten cores pinned or twenty
   threads half-idle; `~10.0/20 cores` says which. It also prints the Unix load
   average over 1, 5 and 15 minutes and flags **`[over-subscribed: load > physical
@@ -1394,7 +1504,8 @@ blocks carry the numbers a percentage alone hides:
   100% CPU, and only the load average tells them apart.
 - **CPU, per socket** — on a multi-socket box, one row per socket. When one
   socket is above 70% and another more than 50 points below it, the block says
-  **`[asymmetric: likely NUMA-pinned to one socket]`**. *Why it matters:* a
+  **`[asymmetric: likely NUMA-pinned to one socket]`** — NUMA, non-uniform
+  memory access: each socket has memory nearer to it. *Why it matters:* a
   SIESTA-GPU run pins its ranks to the socket nearest the GPU, so the other
   socket sitting idle is the sign the pin is **working** — aggregate CPU% reads
   that same healthy state as "the machine is half-used". Both sockets half-busy
@@ -1452,19 +1563,19 @@ fails, so it is also in the terminal you started the server from.
 ## 7. A worked example
 
 You just ran a SIESTA geometry optimization; its run folder is
-`projects/BDT/<stage>/run-0/`. Open the **Results** tab and pick that folder:
+`projects/BDT/optimization/<calculation>/<stage>/run-0/`. Open the **Results** tab and pick that folder:
 the picker opens what the run door answers, the run's `<label>_<stage>.out`,
 and the controller mounts the **trajectory** viewer — a 3D movie of the relaxation plus energy and max-force
 plots. The structure the viewer holds carries the run's own periodicity,
 composed on the server (`/api/watch/load`: the cell from the output logs, the
-axis kinds from the run's own deck, `runs.declared`) — so what the Cell
+axis kinds from the run's own deck, `runs.declared`) — so what MolView's Cell
 page shows, and what an Export → Data writes, is the run's stated intent
 rather than a browser guess. Because the run is
 still going, the viewer polls `/api/watch/data` every
 15 seconds and appends new frames live.
 
 When it converges, **you do nothing here** — the next calculation CITES this one.
-You open the tab that owns it (Transport, for a junction) and pick this attempt;
+You open the tab that owns it (Transport, for a junction) and pick this run;
 `prep` fuses the final geometry with the labels itself, with the sort and the
 gates a hand-made copy never had (§ 5).
 
@@ -1475,23 +1586,20 @@ and every file falls to the fallback card; if the registry did not load, the
 picker bar is hidden. Neither leaves a blank panel. If the folder simply has no results yet, the picker
 shows a placeholder and stays put — Reload remains one click away.
 
-## 9. Where the module stands (current → target ESM)
+## 9. Where the module stands — classic scripts
 
-The Results shell is still **classic**: `results/viewer.js` plus
-`lib/results/file-picker.js` are global-registered scripts
-(`window.molbuilder.*`), not ES modules — they lean on the runtime registry to
-load in order. Converting them is the "remaining classic modules" pass,
-alongside the runtime registry and the shared primitives
-([`overview.md`](?doc=web/overview.md) § 6). The heavy viewers this shell *mounts* are on
-a different track — the trajectory and spectra engines convert in the
-presenters pass (the same section; see [`presenters.md`](?doc=web/presenters.md)).
+The Results shell — `results/viewer.js` and `lib/results/file-picker.js` — is
+classic script on `window.molbuilder.*`, loaded in order by the runtime
+registry. Which front-end modules are ES modules is
+[`web/overview.md`](?doc=web/overview.md) § 6;
+[`plans/plan.md`](?doc=plans/plan.md) holds no item converting these.
 
 ## 10. Test map
 
 - `test_results_blueprint.py` — the page + the registered presenter set + script
   order.
 - `test_coming_back_to_the_tab_e2e.py` — coming back to the tab (§ 2.1,
-  *Come back to the browser tab*; `trajectory.md` § 5) on a real run: a page
+  *Come back to the browser tab*; [`web/trajectory.md`](?doc=web/trajectory.md) § 5) on a real run: a page
   restored from the back/forward cache makes one scan and one
   `/api/watch/data`; a tab made visible again asks `/api/watch/data` at once.
 - § 2, a transmission run's folder:
@@ -1500,7 +1608,7 @@ presenters pass (the same section; see [`presenters.md`](?doc=web/presenters.md)
   `::test_the_results_tab_opens_a_transmission_folder_at_its_point` (the
   menu, the point selected, the header, the Run panel's loop, your pick kept
   on a rescan).
-- `test_results_views.py` — the folder's answer and the views it is read
+- `test_results_views.py` — the folder answer and the views it is read
   with, through the route, on a road-made vibration and optimization: each
   folder's own state, the run of points' view at its root and its points'
   folders, the point a folder is, the ladder's every run, and every path
@@ -1514,16 +1622,14 @@ presenters pass (the same section; see [`presenters.md`](?doc=web/presenters.md)
   — the file's heading in the menu, as it opens, after a tab return and after
   a sidebar walk, on a real SIESTA relaxation.
 - `test_results_file_picker_e2e.py` — a tab return's rescan of the file on
-  screen leaves no *Parsing…* up (§ 2.1, § 2.2). The picker's other rules — one
-  scan per visit, Reload, the folder it owns — are owed a test on a real run
-  (F9).
+  screen leaves no *Parsing…* up (§ 2.1, § 2.2).
 - `test_siesta_stopped_run_e2e.py::test_the_run_panel_says_what_ran_and_why_it_stopped`
   — the Run panel (§ 3a) on a SIESTA run the road makes and stops: the closed
   line, the four sections and the Load card, the deck's View, and hidden for a container and
   under a rebind whose scan fails.
 - `test_siesta_optimization_run_e2e.py::test_the_run_panel_says_when_the_job_started_and_draws_its_load`
   — the closed line's start and *no time limit* for a run told no time limit; the
-  Load card's three lanes, each title within its lane (§ 2.5), its reference
+  Load card's three lanes, each title within its lane (§ 1.3), its reference
   line, its basis words and its Export, its time drawn in hours, a file picked from the same scan keeping it,
   on the road's H2 relaxation;
   `::test_the_runs_load_is_its_samples_and_the_iterations_its_mean_is_taken_over`

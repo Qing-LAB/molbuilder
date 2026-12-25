@@ -2,22 +2,30 @@
 
 **Role:** contract
 **Domain:** science
-**Companions:** [`validation.md`](?doc=science/validation.md) (the runtime
+**Companions:** [`science/validation.md`](?doc=science/validation.md) (the runtime
 machinery that *runs* these checks — the analyzer, the electronic-state class,
 its consumers);
 [`model/chemistry.md`](?doc=model/chemistry.md) (the L1 charge/protonation/
-`add_hydrogens` helpers); [`overview.md`](?doc=science/overview.md) (the
+`add_hydrogens` helpers); [`science/overview.md`](?doc=science/overview.md) (the
 science contract + the validation-check catalog);
-[`pseudopotentials.md`](?doc=science/pseudopotentials.md) (the heavy-atom
-pseudo pass); the engine emitters (`engines/{siesta,pyscf,builders}.md`).
+[`science/pseudopotentials.md`](?doc=science/pseudopotentials.md) (the heavy-atom
+pseudo pass); the engine emitters
+([`engines/siesta.md`](?doc=engines/siesta.md),
+[`engines/pyscf.md`](?doc=engines/pyscf.md),
+[`engines/builders.md`](?doc=engines/builders.md)).
 
 This is where to start when asking **"is molbuilder's chemistry right?"** It walks
 the path a structure takes from *"user types a sequence"* to *"engine emits a
-script,"* names every point where the chemistry could be wrong, and states the
-one pair of inputs that causes almost all silent errors: **`(charge, spin)`**.
+script,"* names every point where the chemistry could be wrong (§ 1), and states
+the one pair of inputs that causes almost all silent errors: **`(charge, spin)`**
+(§ 2). **§ 2a is the contract of the electronic state** — the one class that
+answers the charge and the spin for every engine, and its rules ES1–ES10; § 2b
+says what each kind of charged or open-shell system needs; § 3 is the audit
+checklist — **before a chemistry-adjacent change, run § 3 top to bottom**.
 
-The deep machinery lives in `validation.md`; this doc is the **map + the science
-+ the audit checklist**.
+The deep machinery lives in [`science/validation.md`](?doc=science/validation.md); this doc is the **map, the science,
+the electronic state's contract and the audit checklist** (what it leaves to
+other chapters: § 4).
 
 ---
 
@@ -44,9 +52,9 @@ flowchart TB
 | # | Control point | Owner | Deep doc |
 |---|---|---|---|
 | 1 | User input (CLI / web form) | shared dataclass dispatch | `engines/*` · [`engines/builders.md`](?doc=engines/builders.md) |
-| 2 | Backend dispatcher | `builders/backends/__init__.py` | `engines/builders.md` |
+| 2 | Backend dispatcher | `builders/backends/__init__.py` | [`engines/builders.md`](?doc=engines/builders.md) |
 | 3 | Chemistry primitives (H + charge) | `chemistry.py` | [`model/chemistry.md`](?doc=model/chemistry.md) |
-| 4 | Facts, the electronic state, the checks | `chemistry.py` · `electronic_state.py` · `validation/` | § 2a · [`validation.md`](?doc=science/validation.md) |
+| 4 | Facts, the electronic state, the checks | `chemistry.py` · `electronic_state.py` · `validation/` | § 2a · [`science/validation.md`](?doc=science/validation.md) |
 | 5 | Engine emission + pre-emit validate | `siesta/input.py` · `pyscf/input.py` · `script_emit.py` | `engines/{siesta,pyscf}.md` |
 
 `auto` is the default, on the command line (`--backend`) and in the panel's
@@ -67,15 +75,16 @@ define the *electronic state* — how many electrons there are and how their spi
 are arranged. Wrong values give the wrong electronic structure, which shows up as
 huge forces, non-convergence, or — worst — **the SCF (the iterative solve at the
 heart of DFT/HF) silently converging to a fictitious state that looks reasonable
-but is the wrong minimum**. The 2026-05-22 hemeC-dithiol incident (§ 2.3) was
+but is the wrong minimum**. The 2026-05-22 hemeC-dithiol incident (§ 2.5) was
 exactly this. *(Cross-cutting terms — SCF, open/closed-shell, 2S, parity — are in
-the [`overview.md` glossary](?doc=science/overview.md).)*
+[`science/overview.md`](?doc=science/overview.md) § 8.)*
 
 ### 2.1 Why it's easy to get wrong
 
 - **The defaults look innocent.** `charge=0, spin=0` (closed-shell singlet)
-  works for ~90 % of organic molecules — but *any* structure containing Fe / Mn
-  / Co / Ni / Cu / Mo / W (open-shell transition metals) is in the other 10 %.
+  works for most organic molecules — but a structure containing an open-d
+  metal (Fe, Mn, Co, Ni, Mo, W, …) is not one of them, and neither is a
+  Cu(II) centre (d⁹, one unpaired electron).
 - **The spin convention varies across codes** — off-by-one is easy:
 
   | Code | What "spin" means |
@@ -164,89 +173,66 @@ one state every science-aware surface then reads:
 ```
 
 The same `st` is what the form's card shows, what the checks compare, and what
-the deck writers spell — see [`validation.md`](?doc=science/validation.md) for
+the deck writers spell — see [`science/validation.md`](?doc=science/validation.md) for
 how that one result reaches every engine. *(The `2` here is the **class's**
 detected count; a SIESTA deck solved unrestricted on a finite system beside it
 lists every count the metal's hints name — the table the card shows — as a
 spin-state sweep for a person to run and keep the lowest energy.)*
 
-### 2.3 Post-mortem: hemeC-dithiol (2026-05-22)
-
-The bug surfaced when the user ran hemeC-dithiol (an Fe-**porphyrin** — the flat
-macrocyclic ring that cages the iron in heme — with two **thiol** (–SH) side
-chains) through PySCF spectra. It was a chain of small gaps that lined up — each
-link is now broken (§ 2.5):
-
-```mermaid
-flowchart TD
-    A["SpectraConfig has no charge/spin field"] --> B["gto.M(...) falls through to<br/>PySCF's (0, 0) default"]
-    B --> C["forces the molecule to closed-shell S = 0<br/>— but Fe(II) 4-coord porphyrin is S = 1"]
-    C --> D["SCF converges to a fictitious low-spin state<br/>(unphysical orbital occupancies)"]
-    D --> E["~10 eV/Å forces on a structure<br/>already at equilibrium"]
-    A -.->|"no open-shell-metal check<br/>in the spectra preflight"| D
-    A -.->|"no spin field on the form<br/>→ no advisory shown"| E
-```
-
-- **Symptom** — forces ~10 eV/Å on a structure already near experimental
-  equilibrium.
-- **Root cause** — `SpectraConfig` had no `charge` / `spin` fields, so the
-  spectra script's `gto.M(...)` (PySCF's molecule constructor) silently used PySCF's `(0, 0)`
-  default. Fe(II) in
-  a 4-coordinate porphyrin (no axial ligands within bonding distance in the
-  user's geometry) is intermediate-spin S=1 (`spin=2`), not closed-shell S=0. The
-  SCF converged to a fictitious low-spin state with unphysical orbital
-  occupancies — hence the enormous gradient.
-- **What enabled the silent failure** — three compounding gaps: (1) the config
-  field didn't exist; (2) the spectra engine's preflight had its *own* check list
-  that omitted the open-shell-metal rule (it ran only from the Build tab's
-  PySCF emitter); (3) the user had no form field to specify spin. Silent wrong
-  default + no input surface + no surfaced advisory = the worst combination.
-- **What guards it now** — every form carries the electronic state's items; a
-  blank is decided by `electronic_state` and shown on the chemistry card before
-  anything runs; a count a metal decided is warned until stated (ES8); a stated
-  closed shell on an open-shell structure is warned (ES9) — § 2a, § 2.5.
-
 ### 2.4 The cross-engine consistency rule
 
 **Any** scientific check that depends on chemistry (charge / spin / coordination
 / basis suitability) MUST live in a shared helper, asked for every engine — same
-physical facts, same finding. The charge and spin go further: their findings are
-ONE family, `check_electronic_state`, asked once by `validate()` for every engine
-and every kind. Don't duplicate a check inline in one validator and forget the
-other.
+physical facts, same finding. The charge and spin go further: they are **one
+class**, and every science-aware surface reads the same `ElectronicState`,
+resolved from the same facts (`analyze_structure`) for exactly what its form
+says — the form's four items — so no two surfaces can disagree; and their
+findings are ONE family, `check_electronic_state`, asked once by `validate()`
+for every engine and every kind. Don't duplicate a check inline in one
+validator and forget the other.
 
 ```mermaid
 flowchart LR
-    A["Chemistry rule<br/>e.g. open-shell metal"] --> H["One class<br/>electronic_state()"]
+    S["struct + the form's four items"] --> AN["analyze_structure()<br/>the facts"]
+    A["Chemistry rule<br/>e.g. open-shell metal"] --> H
+    AN --> H["One class<br/>electronic_state()"]
     H --> V["check_electronic_state<br/>(asked once by validate(), every engine and kind)"]
-    H --> DW["the deck writers"]
-    H --> AD["the forms<br/>/api/structure/analyze"]
+    H --> DW["the deck writers<br/>(each value beside its source)"]
+    H --> AD["the chemistry card + each form's chip<br/>/api/structure/analyze"]
     V --> R["one finding per fact"]
-    DW --> R2["same state, spelled per engine"]
+    DW --> R2["same state, spelled per engine —<br/>no surface can disagree"]
     AD --> R2
 ```
 
-This is structural, not aspirational: every science-aware surface reads the
-same `ElectronicState` and cannot disagree by construction. The machinery —
-the analyzer's facts, the class, the order a blank is answered in — is in
-[`validation.md`](?doc=science/validation.md) §§ 2–4 and § 2a above.
+This is structural, not aspirational — the disagreement is impossible by
+construction. The machinery —
+the analyzer's facts and how the checks reach every engine — is
+[`science/validation.md`](?doc=science/validation.md) §§ 2–4; the class, the
+order a blank is answered in and the detection table are § 2a of this chapter.
 
 ### 2.5 The chemistry card as a scientific guard (frontend surface)
 
 The state is decided before anything is prepared, and shown where the person
-is looking. Loading or restoring a structure — and every change to a charge or
-spin field — asks `/api/structure/analyze` for the electronic state of exactly
-what the form says, about exactly the structure the page would hand over (§ 2a.5),
-and the chemistry card shows each value with the reason it was chosen. With no
-structure, or no answer, the card is hidden: an answer for another structure is
-never left on screen. A user with hemeC-dithiol and the spin fields left blank sees, *before*
-preparing anything:
+is looking: the chemistry card (titled *Charge and spin* on the page), asked of
+the server on every load, restore and charge or spin edit, shows each value
+with the reason it was chosen ([`science/validation.md`](?doc=science/validation.md)
+§ 4, *The forms*). A user with hemeC-dithiol and the spin fields left blank
+sees, *before* preparing anything:
 
 > "Spin: unrestricted, 2S = 2 — Fe is an open-d metal: 2S = 2 is the starting
 > guess -- Fe(II), intermediate-spin (S=1, 2 unpaired) -- e.g. four-coordinate
 > porphyrins and phthalocyanines (FeTPP, FePc); uncommon elsewhere. The right
 > count depends on the coordination, not on the element: verify it against
 > experiment and state it to confirm."
+
+**The lesson of 2026-05-22.** A PySCF run of hemeC-dithiol, an Fe(II)
+porphyrin with two thiol side chains, took the engine's `(0, 0)` default in
+silence — no form field asked for the charge or spin, and no check said an
+open-shell metal was there — and converged to a fictitious closed-shell state,
+with forces of about 10 eV/Å on a structure at equilibrium. A silent default,
+no input surface and no advisory together are the worst combination (the
+incident's account:
+[`archive/2026-12-24-hemec-dithiol-post-mortem.md`](?doc=archive/2026-12-24-hemec-dithiol-post-mortem.md)).
 
 Each link of the 2026-05-22 chain is now broken: the silent default → a blank
 that the class decides, with its reason on the card, in the deck comment and in
@@ -256,11 +242,7 @@ drawn once, in the chemistry card); the absent advisory → a metal-driven decis
 until the count is stated, and a stated value that differs from what the
 structure implies is reported (ES9). The card and the chip read the same
 `ElectronicState` the checks and the deck writers read — see
-[`validation.md`](?doc=science/validation.md) § 4.
-
-*(Nothing copies a suggestion into the form: a blank is the instruction to
-work it out, and a copy would turn a blank charge into 0 and a person's
-Hartree–Fock into DFT.)*
+[`science/validation.md`](?doc=science/validation.md) § 4.
 
 ---
 
@@ -281,12 +263,12 @@ transport calculation ignores the state its relaxation ran.
 ### 2a.1 What it is: four items, one class
 
 The electronic state of a calculation is **four template items**, each asking
-one engine-neutral question (`engines/template.md` § 6.3: *one question, one
+one engine-neutral question ([`engines/template.md`](?doc=engines/template.md) § 6.3: *one question, one
 item — the spelling is the generator's*):
 
 | item | the question | values | **blank** means | SIESTA writes | PySCF writes |
 |---|---|---|---|---|---|
-| `net_charge` | how many electrons short (+) or extra (−), in \|e\| | an integer | **auto** — the phosphate rule (`model/chemistry.md` § 1) | `NetCharge ±N`, written at 0 too — nothing reaches the engine by omission (`engines/template.md` § 6.6); a transport deck writes none (the junction is neutral by rule) | `gto.M(charge=N)` |
+| `net_charge` | how many electrons short (+) or extra (−), in \|e\| | an integer | **auto** — the charge the structure's run recorded, else the phosphate rule (§ 2a.1a; [`model/chemistry.md`](?doc=model/chemistry.md) § 1) | `NetCharge ±N`, written at 0 too — nothing reaches the engine by omission ([`engines/template.md`](?doc=engines/template.md) § 6.6); a transport deck writes none (the junction is neutral by rule) | `gto.M(charge=N)` |
 | `spin_treatment` | how the two spin channels are solved | `restricted` · `restricted-open` · `unrestricted` · `non-collinear` · `spin-orbit` | **auto** — `restricted` or `unrestricted`, from the structure (§ 2a.1b) | `Spin non-polarized` · *(not offered)* · `Spin polarized` · `Spin non-colinear` · `Spin spin-orbit` — always written, `non-polarized` included (§ 6.6) | the `R` · `RO` · `U` of the SCF class · *(not offered)* · *(not offered)* |
 | `unpaired_electrons` | 2S = N↑ − N↓ — **not** the multiplicity 2S+1 | an integer ≥ 0, or **`free`** — the moment floats to whatever the SCF finds | **auto** — the count the structure implies (§ 2a.1b) | a count: `Spin.Fix .true.` + `Spin.Total N`, written as stated whatever the treatment — where SIESTA stops on `Spin.Fix` (non-collinear, spin-orbit, unrestricted on a transport stage) the stop is said beforehand (ES6); `restricted`'s 0 (ES5) and `free` write neither | `gto.M(spin=N)`; `free` is refused — PySCF always pins it (ES6) |
 | `method` | which theory | `DFT` · `HF` | never blank — `DFT` unless stated | *(SIESTA is DFT)* | `dft.` · `scf.` |
@@ -300,7 +282,7 @@ So PySCF's class is **composed, and written explicitly**: `dft.UKS(mol)` is
 **The count is a list, not a free number**: the form offers *(auto)*, 0 to 10
 and `free` — `free` only where the engine can float it (§ 2a.3). The catalogue
 declares it an `enum` whose members are the whole numbers and the word
-(`engines/template.md` § 5), so a template reads `unpaired_electrons = 2` or
+([`engines/template.md`](?doc=engines/template.md) § 5), so a template reads `unpaired_electrons = 2` or
 `unpaired_electrons = "free"`, never a count spelled as text.
 
 **`method` is never worked out from the structure** — Hartree–Fock or DFT is a
@@ -331,7 +313,7 @@ class ElectronicState:
     method:             Resolved     # "DFT" | "HF"
     n_electrons:        int          # ΣZ − charge (the valence count has the same parity)
     finite:             bool         # the calculation's system is finite: every axis
-                                     # isolated (model/structure-periodicity.md § 2),
+                                     # isolated (model/structure-periodicity.md § 2.1),
                                      # or a molecular engine (PySCF) -- below
     recommended:        Recommended  # what the structure alone implies at this charge
     facts:              ChemistryAnalysis   # the metals and their hints it was decided from
@@ -341,7 +323,7 @@ def electronic_state(struct, cfg, *, kind, chosen=None) -> ElectronicState
 ```
 
 `cfg` is either engine's config — the four items are spelled alike in both, which
-is what merges them (`template.md` § 6.3) — and `kind` is the calculation kind,
+is what merges them ([`engines/template.md`](?doc=engines/template.md) § 6.3) — and `kind` is the calculation kind,
 which the transport rule needs (below). **Every reader of charge or spin calls
 this and reads the result.** Its charge step answers in the one order below —
 transport's rule, a stated value, the recorded one, the phosphate rule
@@ -367,7 +349,7 @@ answers it:
      singlet is chosen by stating `unrestricted` beside it).
 2. **recorded** by the run the structure came out of — a structure exported from
    a finished run carries that run's record (`info.calculation`,
-   `model/parse.md` § 5b), and a blank item takes its value: a vibration of a
+   [`model/parse.md`](?doc=model/parse.md) § 5b), and a blank item takes its value: a vibration of a
    charged relaxation starts charged (ES7). A blank count beside a stated
    treatment takes the recorded one only where the treatments agree. A structure
    **edited since** (a geometry or cell op, `structure_modified`) is no longer the
@@ -377,6 +359,11 @@ answers it:
    charge (§ 2a.1b). A blank count beside a stated two-channel treatment the
    structure does not suggest is 0 in a finite system (a constrained singlet)
    and `free` in a repeating one.
+
+**Nothing fills the form.** A blank is the instruction to work it out, so
+nothing copies a suggestion into it: a copy would turn a blank charge into 0 and
+a person's Hartree–Fock into DFT, and a suggestion judged at charge 0 on the
+neutral structure is wrong for an ion or a repeating cell.
 
 `method` is never blank: the catalogue's `DFT` is written into a template like
 any other value, and SIESTA is DFT by rule. On a form, before a template exists,
@@ -392,7 +379,7 @@ stage becomes `free`, said as a *rule*, since TranSIESTA stops on the `Spin.Fix`
 it would write.
 
 **Two rules, not steps, both for transport.** Its charge is 0 — its boundaries
-are open and the leads set the electron number (`engines/transport.md` § 2a.7),
+are open and the leads set the electron number ([`engines/transport.md`](?doc=engines/transport.md) § 2a.7),
 so `net_charge` is not a transport item at all. And **its spin is decided once,
 on the junction**: TranSIESTA joins the leads' self-energies to the device, so
 every stage must solve the same spin channels — a blank spin is resolved on the
@@ -409,14 +396,14 @@ restricted"*.
 
 The charge: the phosphate rule, on any structure — one −1 per deprotonated
 backbone phosphate, 0 when there are none, a phosphate oxygen a metal touches
-counting none (`model/chemistry.md` § 1; said, § 2b). It sees nothing else,
+counting none ([`model/chemistry.md`](?doc=model/chemistry.md) § 1; said, § 2b). It sees nothing else,
 and the help says so: a carboxylate or an ammonium states its charge.
 
 The spin, **at that charge**, and knowing whether the structure repeats:
 
 | the structure holds | finite (every axis isolated, or PySCF — below) | repeating (a periodic or transport axis, on SIESTA) |
 |---|---|---|
-| an **open-d metal** (Fe, Co, Ni, Mn, Cr, …, `validation.md` § 2.1) | `unrestricted`, 2S = the metal's starting count (`USUAL_COUNT`), matched to the electron count's parity — *verify against experiment* | `unrestricted`, `free` — a magnetic lattice finds its own moment |
+| an **open-d metal** (Fe, Co, Ni, Mn, Cr, …, [`science/validation.md`](?doc=science/validation.md) § 2.1) | `unrestricted`, 2S = the metal's starting count (`USUAL_COUNT`), matched to the electron count's parity — *verify against experiment* | `unrestricted`, `free` — a magnetic lattice finds its own moment |
 | **noble metals are the only metals** (Cu, Ag, Au), ≥ 4 of them, even count | `restricted` — the s-band delocalizes, no moment forms | `restricted` |
 | **one noble-metal atom**, odd count | `unrestricted`, 1 — one unpaired electron (a bare atom's doublet and a Cu(II) complex's d⁹ alike) | *(a repeating cell of one atom is a metal: `restricted`)* |
 | **anything else** | even count → `restricted`; odd → `unrestricted`, 1 | `restricted` — the count per cell is not a spin (ES3) |
@@ -458,9 +445,12 @@ needs at least one unpaired electron. In a repeating cell it does not: the count
 per cell is odd, the band is partly filled, and bulk gold — one s-electron per
 atom — is non-magnetic. Parity is not asked of a structure with a periodic or
 transport axis, and a `free` moment has no parity to match. A mismatch is
-said, as information, and the deck written as stated: where the engine stops
-on it (PySCF's `gto.M`), the stop is the engine's, never refused here
-*(the user, 2026-11-02)*.
+said, as information — a **warning** where SIESTA runs it anyway, `restricted`
+at an odd count with the top level half filled (§ 2a.4;
+`electronic_state.odd_count_restricted`, read by
+`validation/chemistry.py::check_electronic_state`) — and the deck written as
+stated: where the engine stops on it (PySCF's `gto.M`), the stop is the
+engine's, never refused here *(the user, 2026-11-02)*.
 
 **ES4 · What an engine can run is declared, not discovered** (§ 2a.3). A choice an
 engine cannot run for this kind is refused by name at the settings gate, never
@@ -498,7 +488,7 @@ from a finished run carries that run's record, and a blank item takes the
 recorded value (§ 2a.1a, `recorded`). A transport calculation's spin is written
 into its template from the cited run — its deck, or the record it left — like
 every value the shared panel carries: defaulted, never sealed
-(`engines/transport.md` § 2a.7). A difference between what a calculation states
+([`engines/transport.md`](?doc=engines/transport.md) § 2a.7). A difference between what a calculation states
 and what its structure's run recorded is warned by the record check, because a
 frequency or a transmission at a geometry optimised for another electronic state
 is usually a mistake and occasionally the point (a vertical ionisation). **A
@@ -524,7 +514,7 @@ are one fact too: one note names every group a blank charge does not count —
 a quaternary ammonium, an alkali or alkaline-earth metal, a phosphate oxygen
 a metal touches — reports the charge the run takes, and asks the person to
 state it if it differs; with none of them, a peptide's charged side chains
-(`model/chemistry.md` § 1). Two statements are worth
+([`model/chemistry.md`](?doc=model/chemistry.md) § 1). Two statements are worth
 one: **a stated closed shell where the structure implies an open one** — *"you
 stated restricted; Fe suggests unrestricted, 2S = 2"*, the hemeC guard — and
 **unrestricted at 2S = 0 on a closed-shell structure** (a constrained singlet:
@@ -535,7 +525,8 @@ parity, the parity finding is the one reported (the order of
 `validation/chemistry.py::check_electronic_state`). A detected
 value is never compared with itself.
 
-**ES10 · What ran is read back** *(designed, not built)*. After a run the engine's own account of the
+**ES10 · What ran is read back** *(designed, not built; tracked in
+[`plans/plan.md`](?doc=plans/plan.md), I2-197)*. After a run the engine's own account of the
 state is recorded, compared with what was asked, and shown: SIESTA's
 `redata: Net charge of the system`, its fixed or converged spin moment; PySCF's
 `mol.charge`, `mol.spin`, the SCF class it built, ⟨S²⟩ for an unrestricted run
@@ -562,7 +553,7 @@ and is the kind table's — a kind's parts ([`execution/architecture.md`](?doc=e
 |---|---|---|---|---|
 | `restricted` | ✅ | ✅ | ✅ | ✅ |
 | `restricted-open` | ❌ SIESTA has no restricted open-shell formalism | ❌ | ✅ ROHF/ROKS gradients exist (`pyscf/grad/rohf.py`, `roks.py`) | ❌ **no analytic ROHF/ROKS Hessian** — `pyscf/hessian/` holds `rhf`, `rks`, `uhf`, `uks` only, and the vibration deck uses the analytic Hessian |
-| `unrestricted` | ✅ (`Spin polarized`) | ✅ — the count floats (below) | ✅ | ❌ *until the spectrum record carries two spin channels* — its orbital block is written one channel wide and the reader refuses a second (PS-C2, ruled 2026-09-29) |
+| `unrestricted` | ✅ (`Spin polarized`) | ✅ — the count floats (below) | ✅ | ❌ *until the spectrum record carries two spin channels* — its orbital block is written one channel wide and the reader refuses a second (ruled 2026-09-29) |
 | `non-collinear` | ✅ — a pinned count written as stated, SIESTA's stop said (ES6): it `die()`s on `Spin.Fix` here (`read_options.F90`) | ✅ — written as set; the seed and the leads run it, and TranSIESTA stops at the device's start on more than two spin components (`m_transiesta.F90`: *"transiesta does not work for non-collinear or spin-orbit"*), its stop said beforehand as information on every stage (`transiesta.STOPS_ON_SPIN`; the user, 2026-11-02) | ❌ not offered | ❌ |
 | `spin-orbit` | ✅ — needs fully-relativistic pseudopotentials; a pinned count said as above | ✅ as `non-collinear` | ❌ | ❌ |
 
@@ -580,7 +571,7 @@ above leans on:
 |---|---|---|
 | SIESTA | electrons = valence − `NetCharge`, so `NetCharge -1` adds one | `siesta_init.F` |
 | SIESTA | a charged cell gets a uniform compensating background | the Poisson solve |
-| SIESTA | **SIESTA applies the Makov–Payne monopole correction itself** — only when it classifies the system as an atom or molecule **and** the cell is simple, face-centred or body-centred cubic; otherwise it prints *"Energy correction terms can not be applied"* and adds nothing. The term is in the total energy and printed as `siesta: Emadel` | `madelung.f`, `m_energies.F90`, `write_subs.F` |
+| SIESTA | **SIESTA applies the Makov–Payne monopole correction [MakovPayne1995] itself** — only when it classifies the system as an atom or molecule **and** the cell is simple, face-centred or body-centred cubic; otherwise it prints *"Energy correction terms can not be applied"* and adds nothing. The term is in the total energy and printed as `siesta: Emadel` | `madelung.f`, `m_energies.F90`, `write_subs.F` |
 | SIESTA | `Spin.Total` is read only when `Spin.Fix` is true, and splits the electrons N↑ = (N + Spin.Total)/2 — so it is the count of unpaired electrons | `read_options.F90`, `siesta_init.F` |
 | SIESTA | `Spin.Fix` stops the run unless the spin is collinear and polarized — non-polarized, non-collinear and spin-orbit alike (`if (nspin .ne. 2) call die(...)`) | `read_options.F90` |
 | SIESTA | a polarized run with no initial moments given starts **every atom at its maximum atomic moment, aligned** (ferromagnetic), not at zero | `m_new_dm.F90` |
@@ -598,7 +589,7 @@ above leans on:
 | the deck writers — SIESTA optimization, vibration and the five transport stages; PySCF optimization and vibration | `electronic_state(...)`: each engine spells the four items its own way (§ 2a.1), and the deck comment names each value's source |
 | the settings gate | the state: parity for a finite system (ES3), restricted with a count (ES5), the capability table (ES4), a stated item against `recommended` (ES9), a metal-driven decision until it is stated (ES8), the charged-species checks keyed on `finite` |
 | the hand-over | the run's own state, read back from its deck (`NetCharge`, `Spin`, `Spin.Fix`, `Spin.Total`, `parse/fdf.py`) into its recorded contract; a structure exported from it carries that record into the class's `recorded` step, and a transport citation writes it into the template (ES7) |
-| the forms | `/api/structure/analyze` given the form's four items and the structure the page would hand over — the envelope its viewer holds, the one the preflight and the hand-over send: the state for exactly what the form says, on the chemistry card with each value's source, and in one line on each form's chip |
+| the forms | `/api/structure/analyze` given the form's four items and the structure the page would hand over — the envelope its viewer holds, the one the live preflight and the hand-over send: the state for exactly what the form says, on the chemistry card with each value's source, and in one line on each form's chip |
 | the read-back | *(designed, not built)* the engine's own account against the state (ES10) |
 
 ## 2b. Species with charge and spin — what each needs
@@ -621,7 +612,7 @@ asked at the resolved charge (ES2, ES3), or every odd-charged closed-shell ion i
 told to go open-shell.
 
 * **The charge.** Auto-detected only from phosphate groups (one −1 per bare
-  phosphate oxygen beyond its P=O, `model/chemistry.md` § 1). A peptide's charged side chains are *not* detected —
+  phosphate oxygen beyond its P=O, [`model/chemistry.md`](?doc=model/chemistry.md) § 1). A peptide's charged side chains are *not* detected —
   the run is the structure as built, at charge 0 (Asp/Glu protonated, Lys/Arg
   neutral, a phosphorylated residue's phosphate with both its protons) — and
   are noted (`config.net_charge`), the estimate reported; a SMILES or PDB ion must
@@ -634,13 +625,14 @@ told to go open-shell.
   touches — a counter-ion — is bonded to it by the bond rule and so read as
   bridging, counting no charge. One note names these atoms, reports the
   charge the run takes, and asks the person to state it if it differs
-  (`config.net_charge`; `model/chemistry.md` § 1) — a simple note, never a
+  (`config.net_charge`; [`model/chemistry.md`](?doc=model/chemistry.md) § 1) — a simple note, never a
   computed value *(the user, 2026-12-04)*.
 * **In a periodic code (SIESTA).** The cell carries a compensating background,
   and the energy an image-charge error that decays only as 1/L. SIESTA corrects
-  it itself for a molecule in a cubic cell (§ 2a.4) and not otherwise; molbuilder's
-  `makov_payne_correction.py` must add only what SIESTA did not — it reads
-  `siesta: Emadel` first (`siesta/makov_payne.py`). The vacuum is judged against the charged
+  it itself for a molecule in a cubic cell (§ 2a.4) and not otherwise; the
+  Makov–Payne correction script prep writes next to the deck,
+  `makov_payne_correction.py` (written by `siesta/makov_payne.py`), must add
+  only what SIESTA did not — it reads `siesta: Emadel` first. The vacuum is judged against the charged
   threshold ([`engines/siesta.md`](?doc=engines/siesta.md) § 4).
 * **In a gas-phase code (PySCF).** No images, no correction. An anion needs
   diffuse basis functions (`aug-`, or def2 `…D`) — without them the extra
@@ -654,7 +646,7 @@ told to go open-shell.
   held, the free atoms' motions move the centre of mass, and an ion's strength
   then carries a term of its charge times that motion — reference-dependent,
   not vibrational. That is the case to treat with suspicion
-  (`science/normal-modes.md` § 4a.5).
+  ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 4a.5).
 
 ### Radicals — odd-electron molecules, neutral or ionic
 
@@ -692,7 +684,7 @@ a high-spin centre, a poor one for a low-spin one.
 ### Noble-metal clusters, surfaces and junctions — Cu, Ag, Au
 
 Closed-shell in any extended metallic context: the s-band delocalises and the
-Stoner criterion fails (`validation.md` § 2.1). A *finite* cluster of four or
+Stoner criterion fails ([`science/validation.md`](?doc=science/validation.md) § 2.1). A *finite* cluster of four or
 more atoms with an even count is closed; an odd count is a genuine unpaired
 electron. **In a repeating cell** — a surface, a lead, a junction — parity does
 not apply (ES3) and the answer is closed whatever the count per cell.
@@ -715,7 +707,7 @@ defect-specific treatment and leaves it to the person.
 ### Transport junctions
 
 Neutral by construction: the boundaries are open and the leads' chemical
-potentials set the electron number (`engines/transport.md` § 2a.7), so every
+potentials set the electron number ([`engines/transport.md`](?doc=engines/transport.md) § 2a.7), so every
 stage is written at 0, and a net charge stated on the template, or carried by the
 run it cites, is said to have no effect — never a stop (ES7). The spin is
 one answer shared by all five stages, written into the template from the cited
@@ -766,7 +758,7 @@ is a defect, not a convenience.
 
 **3.5 At engine emission** — `script_emit.render_deck` asks
 `report(validate(...))` before a line of any deck exists, every deck route
-ending there; the preflight route answers the same findings
+ending there; the live preflight's route answers the same findings
 (`tests/test_web.py::test_preflight_returns_issues_for_siesta`); findings
 serialised with a `card` route to the correct UI card
 (`tests/test_issues_card.py`).
@@ -775,25 +767,19 @@ serialised with a `card` route to the correct UI card
 
 ## 4. What this doc does NOT cover
 
-- **The validation-check catalog** (min-distance / cell-volume / k-grid
+- **The validation-check catalog** (min-distance / cell-volume / k-point grid
   / dipole thresholds, with their scientific rationale) and the
   advisory-while-editing vs enforcing-at-generation contract →
-  [`overview.md`](?doc=science/overview.md).
+  [`science/overview.md`](?doc=science/overview.md) § 4 and § 3.
 - **The "why" for each toolkit choice** (OpenBabel vs RDKit, X3DNA quirks) →
-  `engines/builders.md`.
+  [`engines/builders.md`](?doc=engines/builders.md).
 - **The per-engine validator rule set + the analyzer and the class's
-  machinery** → [`validation.md`](?doc=science/validation.md).
+  machinery** → [`science/validation.md`](?doc=science/validation.md).
 - **The Issue → UI-card attachment rules** →
-  [`validation.md`](?doc=science/validation.md) § 4.1 (R1–R3) and
+  [`science/validation.md`](?doc=science/validation.md) § 4.1 (R1–R3) and
   [`web/ui-contract.md`](?doc=web/ui-contract.md) § 5.1.
 
-This doc is intentionally a navigation map. A detail you're tempted to add here
+This chapter is the map, the science and the audit checklist, and the
+electronic state's contract (§ 2a). Any other detail you're tempted to add here
 probably belongs in one of the linked specialised docs.
 
----
-
-## 5. Why this doc exists
-
-This doc answers **"where is the chain?"** — one entry point that walks the
-stack with links to each layer's deep doc. Before a chemistry-adjacent change,
-run § 3 top to bottom.

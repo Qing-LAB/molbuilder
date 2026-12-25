@@ -183,7 +183,7 @@ class TestRenderMethodsMdPreRun:
         ({"probe_nodes": 5, "probe_temperature_K": 77.0}, "five", "77 K"),
     ])
     def test_selector_all_emits_es_paragraph(self, asked, nodes, temperature):
-        """`engines/vibration.md` § 4.10, § 6.11, part 4: the probe's paragraph
+        """`engines/vibration.md` § 4.10, `engines/vibration-record.md` § 4: the probe's paragraph
         says where it computed -- the nodes of each mode's thermal state at
         the probe's temperature, the Gauss-Hermite rule cited -- never a
         push of a length.  THE SILENT FAILURE: a Methods text naming a
@@ -537,7 +537,7 @@ def test_a_views_sentence_names_the_light_as_the_page_does(direction, words,
 
 def test_the_raman_sentence_names_each_stages_width_where_they_differ(
         tmp_path):
-    """`engines/vibration.md` § 5.12, items 3 and 5; `web/spectra.md` § 3.3:
+    """`engines/vibration-raman.md` § 4, items 3 and 5; `web/spectra.md` § 3.3:
     where the column shown is the table across the stages and a refinement
     broadened its spectra to another width -- or pushed its calls by another
     step -- the Methods sentence names each stage's, never the opened run's
@@ -575,9 +575,9 @@ def test_the_raman_sentence_names_each_stages_width_where_they_differ(
         raman_view_sentence(view)
 
 
-#: THE RUN'S RAMAN SENTENCE, a row per step (`engines/vibration.md` § 5.11,
-#: part 10, *The Methods paragraph*): the deck's `vibration` block's `raman`
-#: (§ 5.3) as the record step reads it,
+#: THE RUN'S RAMAN SENTENCE, a row per step (`engines/vibration-raman.md` § 2,
+#: *The Methods paragraph*): the deck's `vibration` block's `raman`
+#: (`engines/vibration.md` § 5.3) as the record step reads it,
 #: the modes computed the step's rule could not take, and the step as the
 #: sentence names it.
 _RAMAN_STEP_SENTENCES = {
@@ -596,7 +596,7 @@ _RAMAN_STEP_SENTENCES = {
 
 @pytest.mark.parametrize("row", list(_RAMAN_STEP_SENTENCES))
 def test_the_runs_raman_sentence_names_the_step_as_taken(row):
-    """`engines/vibration.md` § 5.11, part 10: the Methods paragraph of a run
+    """`engines/vibration-raman.md` § 2: the Methods paragraph of a run
     whose optical calls were planned names the step they were pushed by, in
     its one wording (`vibration.raman_step_words`) -- and under the
     zero-point step the modes computed its rule could not take, given it as
@@ -618,7 +618,7 @@ def test_the_runs_raman_sentence_names_the_step_as_taken(row):
 
 
 def test_the_runs_raman_sentence_names_the_modes_left_out_or_none_on():
-    """`engines/vibration.md` § 5.12, part 0: every mode's calls are
+    """`engines/vibration-raman.md` § 3: every mode's calls are
     planned and the stage's weights choose which run -- the Methods
     sentence names the modes its weights left out, as a message names
     modes, never as pushed; and a run whose every call was left out says
@@ -700,7 +700,7 @@ def test_a_reference_with_no_occupied_levels_is_refused_not_indexed():
         "the window moved with its HOMO", "orbitals of the other sign"])
 def test_each_window_orbitals_partner_is_the_one_it_overlaps_most(
         node, signs, lo_node, expected):
-    """`engines/vibration.md` § 6.11, part 4, the `reordered` mark's rule:
+    """`engines/vibration-record.md` § 4, the `reordered` mark's rule:
     each window orbital's equilibrium partner is the equilibrium orbital it
     overlaps most, ``|C_0^T S C_j|``, its place in the equilibrium's window
     -- two orbitals that cross between the geometries are each other's

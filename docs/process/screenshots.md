@@ -2,7 +2,7 @@
 
 **Role:** process
 **Domain:** process
-**Companions:** [`testing.md`](?doc=process/testing.md) ·
+**Companions:** [`process/testing.md`](?doc=process/testing.md) ·
 [`web/tabs.md`](?doc=web/tabs.md) (what each tab actually shows)
 
 `docs/img/` holds 10 screenshots.  `scripts/capture-readme-screenshots.py`
@@ -13,12 +13,6 @@ region, and what the image must communicate.  **The README embeds only
 nine are kept current per this manifest for docs embedding and any
 future README gallery.  Update this file whenever an embedding of one
 of these images changes.
-
-> `tab-bar.png` and the nav strip of `hero-molbuilder.png` show five tabs,
-> fewer than the app has ([`web/tabs.md § 1`](?doc=web/tabs.md) is the
-> roster). Both are owed a re-capture (the re-capture rule below: a new tab
-> is the trigger); the README's hero alt text names no tab count. A note is
-> not a mechanism: nothing can look at a PNG and count tabs in it.
 
 > **Demo data convention.**  Every screenshot uses the project at
 > `projects/BDT/` so the README reads as one continuous Au–BDT–Au
@@ -64,12 +58,12 @@ of these images changes.
 | # | Filename | Used in README § | URL | What to load / set | Zoom region | Communicates |
 |---|---|---|---|---|---|---|
 | 1 | `hero-molbuilder.png` | top of README | `/molbuilder` | Load `projects/BDT/structure/BDT-AuJunction_siestaStage1_optimized.xyz`; Junction panel open; default camera | Full content area (sidebar + main + the right-side commands stack) — exclude browser chrome | "This is molbuilder" — sidebar + tabs + viewer + commands in one frame |
-| 2 | `tab-bar.png` | § Feature tour intro | `/molbuilder` | — | Zoom: just the top tab strip (every tab — the roster and its order come from the one `TABS` list in `tabs.py`, `web/tabs.md` § 1).  ~1200 × 60 px | Names + order of every tab |
+| 2 | `tab-bar.png` | § Feature tour intro | `/molbuilder` | — | Zoom: just the top tab strip (every tab — the roster and its order come from the one `TABS` list in `tabs.py`, [`web/tabs.md`](?doc=web/tabs.md) § 1).  ~1200 × 60 px | Names + order of every tab |
 | 3 | `sidebar-projects.png` | § Workflow + § Documentation | `/molbuilder` | Expand `BDT/` → `structure/`; cursor on `BDT-AuJunction_siestaStage1_optimized.xyz` so the paired `.molstruct.json` shows as a sidecar | Zoom: just the projects sidebar column.  ~360 × 700 px | Tree shape + the structure↔sidecar pairing |
 | 4 | `molbuilder-workspace.png` | § 1 Molbuilder tab | `/molbuilder` | Load the BDT junction; one atom selected in the viewer to show the amber **shape glow** (the only selection highlight, [`web/molview.md`](?doc=web/molview.md)) + sync to the atom list on the left | Zoom: the `/molbuilder` content area (no sidebar, no top tab strip).  ~1080 × 760 px | The 3-panel layout: atom list + viewer + commands stack |
 | 5 | `structure-optimization-form.png` | § 2 Structure optimization | `/structure-optimization` | Pick `BDT-AuJunction_siestaStage1_optimized.xyz` from the sidebar; engine = SIESTA; default profile.  Issues panel will show INFO notices about Au-thiol detection | Zoom: the `/structure-optimization` content area (form on left, viewer on right, issues panel docked below).  ~1100 × 760 px | Schema-driven form + workflow-group cards + inline detection chip + issues |
 | 6 | `spectrum-form.png` | § 3 Spectrum calculation | `/spectrum-calculation` | Load a small molecule's structure pair from the sidebar; default form values | Zoom: the form panel only.  ~520 × 700 px | The vertical workflow-group layout (Profile / Stage / Budget) |
-| 7 | `transport-form.png` | § 4 Transport calculation | `/transport-calculation` | Cite the junction through **Choose junction…** — a finished relaxation run's folder, or a structure pair saved from one; the viewer and chemistry analysis follow the citation | Zoom: card 1 (citation + viewer) + a slice of card 3's override lane.  ~1080 × 760 px | The composite's describe surface: the citation drives everything |
+| 7 | `transport-form.png` | § 4 Transport calculation | `/transport-calculation` | Cite the junction through **Choose junction…** — a finished relaxation run's folder, or a structure pair saved from one; the viewer and chemistry analysis follow the citation | Zoom: card 1 (citation + viewer) + a slice of card 3's override lane.  ~1080 × 760 px | The transport calculation's describe surface: the citation drives everything |
 | 8 | `results-trajectory.png` | § 5 Results | `/results` | Open ONE stage of the BDT optimisation: pick `BDT_02_medium.molwatch.log` from the file picker (stages are separate runs; the inspector shows the one you pick) | Zoom: the content area: viewer top, frame strip + scrub slider mid, energy / force / SCF-residual plots stacked on the right.  ~1100 × 800 px | Live trajectory inspector, one stage |
 | 9 | `results-spectra.png` | § 5 Results | `/results` | Open a finished vibration's `<label>.spectra.json` in its `run-<n>/` folder | Zoom: the content area.  Show the Lorentzian-broadened spectrum chart + modes table + the 3-D viewer on a selected mode | The spectra inspector's two-panel layout |
 
@@ -93,13 +87,11 @@ of these images changes.
 
 - Re-shoot any image whose tab's "Feature tour" prose changes
   materially (new panel, renamed button, removed setting).
+- Re-shoot every image showing the tab bar (`tab-bar.png`, the nav strip
+  of `hero-molbuilder.png`) when a tab is added or removed
+  ([`web/tabs.md`](?doc=web/tabs.md) § 1 is the roster); the README's hero
+  alt text names no tab count.
 - Re-shoot all 10 on a major UI refactor (major-version bump).
 - Smaller corrections (palette tweak, font change) don't need a
   re-capture unless the change is the headline of the README
   paragraph.
-
-## A PNG with no row
-
-`results-bundle-card.png` is taken by the capture script (its tenth shot)
-and has no row here: it either gets one, or leaves both `docs/img/` and the
-script.

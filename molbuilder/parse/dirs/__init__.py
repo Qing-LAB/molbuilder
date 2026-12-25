@@ -8,7 +8,7 @@ run door's, `runs.declared`.
 **This package knows no calculation.**  What a folder IS, the description it
 belongs to, the label its files are named on and the run it speaks for are the
 run door's, `molbuilder.runs` (floor 2), which asks these with what it read --
-`runs.folder_answer` is the directory door the Results tab serves.
+`runs.folder_answer` is the folder answer the Results tab serves.
 """
 
 from .job import run_status   # re-export

@@ -519,7 +519,7 @@ def _read_tls(raw: Mapping[str, Any]):
     return tls or None
 
 
-#: What a config naming the host env is told (`configuration.md` § 2.1c).
+#: What a config naming the host env is told (`configuration.md` § 4).
 _HOST_ENV_FIXED = (
     "{path}: 'envs.host' is no longer configured -- delete it.  The host env "
     "is always 'molbuilder'.")

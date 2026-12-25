@@ -20,7 +20,7 @@ class TestTransportSchemaEndpoint:
         ("?engine=siesta", None),
     ])
     def test_the_engine_is_named_never_defaulted(self, web_client, query, refused):
-        """`engines/transport.md` § 3.8.8: the schema answers per engine; an
+        """`engines/transport-tab.md` § 9: the schema answers per engine; an
         engine that runs no transport -- unknown, or known with no backend --
         is a clean refusal saying why, and no engine is never a defaulted
         answer."""
@@ -33,7 +33,7 @@ class TestTransportSchemaEndpoint:
             assert body["engine"] == "siesta" and "schema" in body
 
     def test_a_rungs_tab_offers_its_own_items_and_what_any_rung_may_set(self, web_client):
-        """`engines/transport.md` § 3.8.2a: the per-rung form is a tab per
+        """`engines/transport-tab.md` § 4: the per-rung form is a tab per
         rung.  `?surface=rung&rung=<name>` answers that tab -- the items
         whose `stages` names the rung, plus the items declaring no rung --
         and never another rung's; every field carries its `stages` so the
@@ -63,10 +63,10 @@ class TestTransportSchemaEndpoint:
         # the shared panel -- never a rung's control.)
         assert {"transmission_n_points", "tbt_k_grid"} <= tr_names
         assert "dm_tolerance" not in tr_names and "electrode_kz" not in tr_names
-        # ONE ID PER CONTROL ON THE PAGE (`transport.md` § 3.8.2a): the five
+        # ONE ID PER CONTROL ON THE PAGE (`engines/transport-tab.md` § 4): the five
         # tabs' copies of one item never share an id.
         # EACH RUNG'S TAB SAYS WHOSE ITS VALUES ARE (`form-schema.md` § 1.3,
-        # `transport.md` § 3.8.2a; user, 2026-10-09: "so the user is not
+        # `engines/transport-tab.md` § 4; user, 2026-10-09: "so the user is not
         # confused by the repetition"): the schema names the rung, which the
         # renderer puts on every card, and one sentence says the values are
         # the rung's own; the cards are the kind's, in their one order
@@ -90,9 +90,9 @@ class TestTransportSchemaEndpoint:
     @pytest.mark.parametrize("rung", (None, *TRANSPORT_STAGES))
     def test_a_rung_tab_offers_what_its_rung_may_set_and_echoes_what_it_fixes(
             self, web_client, rung):
-        """`engines/transport.md` § 3.8.2: the per-rung form edits a rung's
+        """`engines/transport-tab.md` § 3: the per-rung form edits a rung's
         override bag and never offers a value that binds every rung -- the
-        catalogue's `shared` marker (§ 3.8.6, decided 2026-09-24), nor a
+        catalogue's `shared` marker (§ 7, decided 2026-09-24), nor a
         role-fixed one, nor the machine's.  Offering one is a control the
         describe door refuses by name (the trap of 2026-08-29 and the
         revert of 2026-09-23).  A role-fixed one is SHOWN, read-only at the
@@ -131,7 +131,7 @@ class TestTransportSchemaEndpoint:
         """The other surface: every item the catalogue marks `shared` for
         transport, except the `setup` group -- the identity the description
         derives and the pseudopotential directory the citation supplies
-        (`engines/transport.md` § 3.8.2)."""
+        (`engines/transport-tab.md` § 3)."""
         from molbuilder.template import catalogue, select
         cat = catalogue()
         expected = {it.name for it in select(cat, engine="siesta", shared=True)
@@ -166,7 +166,7 @@ class TestTransportSchemaEndpoint:
 
 
 def test_a_tab_for_an_engine_that_runs_no_transport_is_disabled_and_says_why(web_client):
-    """ONE TAB PER ENGINE (`engines/transport.md` § 3.8.8): an engine that runs
+    """ONE TAB PER ENGINE (`engines/transport-tab.md` § 9): an engine that runs
     no transport is drawn DISABLED, its title saying why, in the contract's
     words."""
     from molbuilder.kind_table import kind
@@ -194,11 +194,11 @@ def test_a_rung_tab_offers_no_run_setting(web_client):
 
 #: (the body the describe door is sent, the refusal it answers): the engine
 #: is the page's to name, refused in the kind table's one sentence when it
-#: runs no transport (`engines/transport.md` § 3.8.8) -- the schema door's
+#: runs no transport (`engines/transport-tab.md` § 9) -- the schema door's
 #: rule, asked through the same helper; and, through the kind's one
 #: describe (`transport.describe`), what it starts from, refused before
 #: anything is read further: no citation, a citation naming nothing, a
-#: finished calculation that is not there (§ 3.1, § 2a.16) -- the plan
+#: finished calculation that is not there (§ 3.1, `engines/transport-reuse.md` § 3) -- the plan
 #: alone, so no folder is needed to ask it.
 _BODY = {"junction": "P/optimization/R/01_relax/run-0", "bias": [0.0],
          "stages": {}, "shared": {}}

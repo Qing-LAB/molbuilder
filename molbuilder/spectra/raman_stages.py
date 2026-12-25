@@ -1,6 +1,6 @@
 """THE RAMAN OF A SIESTA VIBRATION ACROSS ITS STAGES -- each mode's strength
-from the stage with the finest cutoff that computed it (`engines/vibration.md`
-§ 5.12, item 5).
+from the stage with the finest cutoff that computed it
+(`engines/vibration-raman.md` § 4, item 5).
 
 MODULE  spectra.raman_stages (floor 6, beside `spectra.displacement_sweep`;
         on the host, molbuilder installed)
@@ -36,7 +36,7 @@ constants were not computed in the run the first stage's shown run took
 them from -- one launched ``--cold``, one that took them from an older run,
 a displacement sweep's -- is listed by its own run, not merged, and says
 so.  Each stage's run keeps its own result and data file; the table is
-a view of them (§ 5.12, *What it does not do*).
+a view of them (`engines/vibration-raman.md` § 4, *What it does not do*).
 """
 from __future__ import annotations
 
@@ -88,8 +88,8 @@ class StageRaman:
                                else None),
                 # ITS WIDTHS, as its view was broadened, in numbers and in
                 # the view's words -- a stage may set its own Optical
-                # resolution (§ 5.12, item 3), so the page's note and the
-                # write-up name each stage's.
+                # resolution (`engines/vibration-raman.md` § 4, item 3), so the
+                # page's note and the write-up name each stage's.
                 "broaden_ev": (self.view.broaden_ev if self.view is not None
                                else None),
                 "run_broaden_ev": (self.view.run_broaden_ev
@@ -133,7 +133,7 @@ class ModeAcrossStages:
 #: WHAT EACH MERGED STAGE MAY SET OF ITS OWN THAT A PAGE NAMES -- the step its
 #: modes were pushed by and the width its spectra were broadened to (a
 #: *Refine Raman* stage may set its own Raman step and Optical resolution,
-#: `engines/vibration.md` § 5.12, item 3): each said once where every merged
+#: `engines/vibration-raman.md` § 4, item 3): each said once where every merged
 #: stage shares it, stage by stage where they differ (:func:`said_alike`).
 STAGE_OWN_KEYS = ("step_words", "broaden_ev", "broaden_words",
                   "run_broaden_words")
@@ -216,11 +216,11 @@ def why_no_refinement(calc) -> Optional[str]:
     """Why ``calc`` -- a vibration calculation -- has no table across its
     stages, in the sentence a writer of the table refuses with, or ``None``
     when it has a *Refine Raman* stage (:func:`refining`;
-    `engines/vibration.md` § 5.12, part 0.1, item 7): the twin of
-    `displacement_sweep.why_no_sweep`.  THE ONE RULE, asked by the
-    vibration's summary (its ``laser_nm`` option and its ``why_none``),
-    `postprocess.write_raman_stages` and, through :func:`raman_stages_of`,
-    the page's table route."""
+    `engines/vibration-raman.md` § 3.1, item 7): the twin of
+    `displacement_sweep.why_no_sweep`.  THE ONE RULE, asked by the vibration's
+    summary (its ``laser_nm`` option and its ``why_none``),
+    `postprocess.write_raman_stages` and, through :func:`raman_stages_of`, the
+    page's table route."""
     if refining(calc):
         return None
     return ("this vibration has no Refine Raman stage, so no table across "
@@ -243,15 +243,15 @@ class StageMerge:
 
 def merges_of(calc, runs: Optional[Mapping[str, Optional[Path]]] = None
               ) -> Dict[str, StageMerge]:
-    """THE ONE MERGE RULE (`engines/vibration.md` § 5.12, item 5, part
-    0.2): each stage of ``calc``, in ladder order, judged by the run
-    ``runs`` gives it -- the merged table hands each stage's newest result's
-    run (:func:`raman_stages`) -- else by its newest launched run: merged
-    where its force constants are the first stage's judged run's, wherever
-    each took them from (`runpoints.taken_from`, one hop); a stage not
-    launched merged where it is a *Refine Raman* stage, whose launch takes
-    the first stage's over (:func:`refining`), else apart.  The page's
-    weight columns (:func:`weights_of`) and the table ask it alike."""
+    """THE ONE MERGE RULE (`engines/vibration-raman.md` § 4, item 5, § 3.2):
+    each stage of ``calc``, in ladder order, judged by the run ``runs`` gives
+    it -- the merged table hands each stage's newest result's run
+    (:func:`raman_stages`) -- else by its newest launched run: merged where its
+    force constants are the first stage's judged run's, wherever each took them
+    from (`runpoints.taken_from`, one hop); a stage not launched merged where
+    it is a *Refine Raman* stage, whose launch takes the first stage's over
+    (:func:`refining`), else apart.  The page's weight columns
+    (:func:`weights_of`) and the table ask it alike."""
     from ..jobset.ledger import rel_to
     from ..jobset.materialize import newest_launched
     from ..paths import run_folder_of
@@ -285,7 +285,8 @@ def merges_of(calc, runs: Optional[Mapping[str, Optional[Path]]] = None
     for name in names:
         run, origin = run_of[name], origin_of[name]
         # MERGED WHERE THE FORCE CONSTANTS ARE ONE CALL: the first stage's
-        # judged run's, wherever each stage's run took them from (§ 5.12).
+        # judged run's, wherever each stage's run took them from
+        # (`engines/vibration-raman.md` § 3).
         if name == first or (run is not None
                              and (origin or run) == first_fc_run) \
                 or (run is None and name in refines):
@@ -320,7 +321,8 @@ def raman_stages(calc, *, laser_nm: float,
     column judged once (`raman.judged_raman`), its cut and band the
     table's; then each stage's three cuts and the molecule's gap they were
     read against (`raman.cut_estimate`), a merged stage's moves given for
-    the modes the merged column marks active (§ 5.12, item 5)."""
+    the modes the merged column marks active (`engines/vibration-raman.md` § 4,
+    item 5)."""
     from ..runpoints import LEFT_OUT
     from .displacement_sweep import stage_results
     from .optical_data import read_optical_data
@@ -384,8 +386,8 @@ def raman_stages(calc, *, laser_nm: float,
                             "strength_laser_a4_amu_words"),
                         "state": m.get("state"), "why": m.get("why")}
                        # A STAGE THAT LEFT THE MODE OUT says nothing of it
-                       # beside another's (`engines/vibration.md` § 5.12,
-                       # part 0): it never tried.
+                       # beside another's (`engines/vibration-raman.md` § 3):
+                       # it never tried.
                        for s, m in rows if s is not best[0]
                        and m.get("state") != LEFT_OUT)
         chosen.append((k, best[0] if computed else None, dict(best[1]),
@@ -393,7 +395,7 @@ def raman_stages(calc, *, laser_nm: float,
     # THE MERGED COLUMN JUDGED ONCE, by the one judgement a view judges its
     # own by (`raman.judged_raman`): each mode's share of the strongest real
     # mode of the column and its verdict at the share asked -- the cut
-    # stated and the cut judged by one (`engines/vibration.md` § 5.12, item
+    # stated and the cut judged by one (`engines/vibration-raman.md` § 4, item
     # 5; the person, 2026-12-15).
     j = judged_raman(first_result,
                      {k: row.get("strength_laser_a4_amu")
@@ -455,8 +457,8 @@ def raman_stages_record(calc, table: RamanStages) -> Dict[str, Any]:
     it was composed (`runrecord.stamp`) and by which molbuilder
     (`persist.written_by`): the one composition of the record, which
     :func:`write_raman_stages` writes and the summary prints
-    (:func:`raman_stages_text`; `engines/vibration.md` § 5.12, part 0.2,
-    *the table as a file*)."""
+    (:func:`raman_stages_text`; `engines/vibration-raman.md` § 3.2, *the table
+    as a file*)."""
     from ..parse.sidecars.raman_stages import RAMAN_STAGES_SCHEMA
     from ..persist import written_by
     from ..runrecord import stamp
@@ -467,13 +469,12 @@ def raman_stages_record(calc, table: RamanStages) -> Dict[str, Any]:
 def write_raman_stages(calc, table: RamanStages) -> Path:
     """THE TABLE AS A FILE -- ``table``, composed by its caller from the runs
     of ``calc`` as they stand, written to ``<label>.raman-stages.json`` at
-    the calculation's root (`engines/vibration.md` § 5.12, part 0.1, item 7;
-    part 0.2, *the table as a file*): the one writer, asked by the
-    vibration's summary, the page's table route and
-    `postprocess.write_raman_stages` -- its record :func:`raman_stages_record`,
-    written whole -- a unique temporary file renamed over it
-    (`persist.write_json`) -- so a reader sees the file before or after,
-    never half of one.  Answers its path."""
+    the calculation's root (`engines/vibration-raman.md` § 3.1, item 7; part
+    0.2, *the table as a file*): the one writer, asked by the vibration's
+    summary, the page's table route and `postprocess.write_raman_stages` -- its
+    record :func:`raman_stages_record`, written whole -- a unique temporary
+    file renamed over it (`persist.write_json`) -- so a reader sees the file
+    before or after, never half of one.  Answers its path."""
     from ..persist import write_json
     out = raman_stages_path(calc)
     write_json(out, raman_stages_record(calc, table))
@@ -487,7 +488,7 @@ def raman_stages_text(record: Mapping[str, Any]) -> str:
     prints one, the merged strength in its served words -- its state where
     it has none -- and the stage it is from, *Raman-active* where the cut
     marks it), then the stages pending or failed, in the sweep's row words
-    (`engines/vibration.md` § 5.12, part 0.2)."""
+    (`engines/vibration-raman.md` § 3.2)."""
     from ..units import UNIT_ON_A_PAGE
     from .raman import ACTIVE_WORD, UNIT_WORDS
     lines = [f"Raman across the stages -- {record['label']}, at "
@@ -524,23 +525,23 @@ def weights_of(calc, path, *, reading=None) -> Optional[Dict[str, Any]]:
     """EACH STAGE'S WEIGHTS, FOR THE RESULT AT ``path`` -- or any folder of
     its run, as the other weight doors take it -- in ``calc``, the
     calculation it lies in, opened once by the caller (A16): the Spectra
-    page's weight columns (`web/spectra.md` § 3.4; `engines/vibration.md`
-    § 5.12, part 0.2, *the weights served*): ``{stages: [...]}``, one for
-    each stage that plans optical calls and whose modes are the result's --
-    its own stage, and, where the shown run is one the merged table reads
-    (its stage's newest attempt, `materialize.latest_attempt`, the run the
-    table reads a stage's result from, of a stage merged by
-    :func:`merges_of`), every stage merged, in ladder order -- each
-    ``{stage, file, run, live, modes, said}``: its `raman-order` below the
-    calculation, its newest launched run's name (``None`` for none) and
-    whether that run is live, and each mode's weight, where from, *Raman
-    for* weight, state and place (`siesta.vibration_phases.mode_queue`)
-    over the stage's points (`continuation.stage_rows`) -- what it will run
-    where its run has not planned them; a stage with none -- a refinement
-    not prepared yet among them -- ``modes: []`` and ``said`` why.
-    ``reading`` the shown run's (`runstatus.run_reading`), handed on to its
-    stage so that run is read once.  ``None`` for a result in no stage of
-    ``calc``, or whose stage plans no optical call."""
+    page's weight columns (`web/spectra.md` § 3.4; `engines/vibration-raman.md`
+    § 3.2, *the weights served*): ``{stages: [...]}``, one for each stage that
+    plans optical calls and whose modes are the result's -- its own stage, and,
+    where the shown run is one the merged table reads (its stage's newest
+    attempt, `materialize.latest_attempt`, the run the table reads a stage's
+    result from, of a stage merged by :func:`merges_of`), every stage merged,
+    in ladder order -- each ``{stage, file, run, live, modes, said}``: its
+    `raman-order` below the calculation, its newest launched run's name
+    (``None`` for none) and whether that run is live, and each mode's weight,
+    where from, *Raman for* weight, state and place
+    (`siesta.vibration_phases.mode_queue`) over the stage's points
+    (`continuation.stage_rows`) -- what it will run where its run has not
+    planned them; a stage with none -- a refinement not prepared yet among them
+    -- ``modes: []`` and ``said`` why.  ``reading`` the shown run's
+    (`runstatus.run_reading`), handed on to its stage so that run is read once.
+    ``None`` for a result in no stage of ``calc``, or whose stage plans no
+    optical call."""
     from ..calcdirs import where
     from ..jobset.continuation import stage_rows
     from ..jobset.ledger import rel_to

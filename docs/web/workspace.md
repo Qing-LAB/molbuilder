@@ -1,15 +1,16 @@
-# Workspace — saving your work so a reload or undo can bring it back
+# Workspace — saving your work so a reload or Retract can bring it back
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`molview.md`](?doc=web/molview.md) — owns the molecule the
-workspace saves; the workspace holds no data of its own. `web-api.md` — the
-`/api/workspace-storage/*` server routes (web wave). The Molbuilder tab's Save panel
-and the projects file doors — a *file* save is their job, not the workspace's
-(§ 8).
+**Companions:** [`web/molview.md`](?doc=web/molview.md) — owns the molecule the
+workspace saves; the workspace holds no data of its own. [`web/web-api.md`](?doc=web/web-api.md) — the
+`/api/workspace-storage/*` server routes. The Molbuilder tab's Save panel
+([`web/tabs.md`](?doc=web/tabs.md) § 6) and the projects file doors
+([`web/projects.md`](?doc=web/projects.md) § 3) — a *file* save is their job, not
+the workspace's (§ 8).
 
-When you edit a molecule in a tab and then reload the page — or click Undo far
-enough back — your work is still there. That is the **workspace** module: it
+When you edit a molecule in a tab and then reload the page — or click Retract
+far enough back — your work is still there. That is the **workspace** module: it
 quietly saves the in-progress state of a tab so it can be brought back, without
 you ever pressing "save". It has one job, and it never looks at *what* it is
 saving — it just moves the bytes it is handed.
@@ -17,7 +18,7 @@ saving — it just moves the bytes it is handed.
 Two things up front:
 
 - The workspace does **not** hold the molecule. The structure you see and edit
-  lives in MolView ([`molview.data`](?doc=web/molview.md)); the workspace only
+  lives in MolView (`molview.data`, [`web/molview.md`](?doc=web/molview.md)); the workspace only
   saves and restores whatever bytes MolView hands it.
 - It is a plain ES module — nothing here is waiting on a conversion.
 
@@ -59,7 +60,7 @@ flowchart LR
 
 Two kinds of file, both here:
 
-- **A numbered point for each save.** That is what Undo walks back through, and
+- **A numbered point for each save.** That is what Retract walks back through, and
   it survives a reload. The server keeps the most recent **30** per browser tab
   and tag, and drops older ones on its own.
 - **A draft**, one file, rewritten every time you change something. That is what
@@ -79,10 +80,11 @@ window.molbuilder.workspace.persistDraft(tag, bytes);    // the draft
 **The caller names its tag and, for a point, its step — never a file.** The
 workspace names the file from them (§ 9), so no saver can write into another's.
 
-**It does not wait.** The write is sent and the call returns, so a slow disk
-never freezes the editor — which means "it worked" cannot come back from here. A
-failure turns up afterwards through `onPersistError`. The workspace never looks
-inside the bytes; that is MolView's business.
+**It does not wait.** The write is sent and the call returns at once with a
+promise of the server's answer — `true` stored, `false` refused, said on
+`onPersistError` too — so a slow disk never freezes the editor; nothing waits on
+it unless it awaits it (§ 5). The workspace never looks inside the bytes; that is
+MolView's business.
 
 ## 2a. What the workspace is not
 
@@ -92,22 +94,25 @@ had.
 
 | Not | Whose job it is | Why the boundary is there |
 |---|---|---|
-| the **timeline** — the sequence of saved points, where you are on it, what a save records, what to prune, how far a step goes | **MolView**, in `lib/molview/history.js` (molview.md § 11.2) | The workspace stores numbered *states*; the **timeline is the sequence MolView makes of them**. The workspace has no idea one exists — it never compares two indices, and index 3 means nothing more to it than "a different file from index 2". A server that knew the order would be a second opinion about a history it cannot see the contents of |
-| a **reader** of what it stores | nobody — the bytes are opaque | It moves bytes and never parses them. That is what lets a trajectory become restorable with no change here (molview.md § 11.2), and it is why the same routes serve a molecule, a history point and a page's settings without knowing the difference |
+| the **timeline** — the sequence of saved points, where you are on it, what a save records, what to prune, how far a step goes | **MolView**, in `lib/molview/history.js` ([`web/molview.md`](?doc=web/molview.md) § 11.2) | The workspace stores numbered *states*; the **timeline is the sequence MolView makes of them**. The workspace has no idea one exists — it never compares two indices, and index 3 means nothing more to it than "a different file from index 2". A server that knew the order would be a second opinion about a history it cannot see the contents of |
+| a **reader** of what it stores | nobody — the bytes are opaque | It moves bytes and never parses them. That is what lets a trajectory become restorable with no change here ([`web/molview.md`](?doc=web/molview.md) § 11.2), and it is why the same routes serve a molecule, a history point and a page's settings without knowing the difference |
 | a **file** save | the Molbuilder tab's Save panel + the projects doors (§ 8) | Saving to a project is a decision a user makes about a name and a place. The workspace saves what you did not ask it to save |
-| the **owner** of where `projects/` is | the app, through `Capabilities` | The root is resolved once for the whole app. Answering it separately here is exactly how the storage came to write somewhere the file picker was not looking |
+| the **owner** of where `projects/` is | `projects.projects_root()`, the one door ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5) | The root is resolved once for the whole app. Answering it separately here is exactly how the storage came to write somewhere the file picker was not looking |
 
 **The first row is the one most easily misread**: the server half
-(`workspace_storage.py`) is this module's storage, and this module is public.
+(`workspace_storage.py`) stores numbered states and knows nothing of their order
+— the timeline over them is MolView's. Nor is it MolView's private plumbing: it
+is this module's storage, and this module is public — any page saves through it
+(a page's settings as well as a viewer's history, the *reader* row).
 
 ---
 
-## 3. A worked example — reload the tab, undo
+## 3. A worked example — reload the tab, Retract
 
 Say you open a molecule in the Molbuilder tab, delete an atom, then move another:
 
 1. Each edit rewrites **the draft** — one file, replaced each time — and lays
-   down a numbered point of its own (`molview.md` § 1.1), dropping any points
+   down a numbered point of its own ([`web/molview.md`](?doc=web/molview.md) § 1.1), dropping any points
    above it: two edits, two points.
 2. You pick out a few atoms and press **Save state**: a point for a state no
    edit produced.
@@ -127,13 +132,13 @@ Say you open a molecule in the Molbuilder tab, delete an atom, then move another
 
 A page can have more than one thing worth keeping. The Results tab mounts one
 inspector at a time — a structure inspector or a trajectory inspector, each
-keeping its own ([`results.md`](?doc=web/results.md) § 1). The Molbuilder tab has a
+keeping its own ([`web/results.md`](?doc=web/results.md) § 1). The Molbuilder tab has a
 viewer holding a molecule *and* its own panel state. All of them want to survive a
 reload, and none of them should be able to tread on another.
 
 **The tag is what separates them.** Every save and every load names who it belongs
 to — `"results:structure"`, `"results:trajectory"`, `"modify:panel"`, a
-viewer's `"<owner>:ui"` view context (molview.md § 11.2b) — and the
+viewer's `"<owner>:ui"` view context ([`web/molview.md`](?doc=web/molview.md) § 11.2b) — and the
 workspace names the files from that name and the browser tab (below). Two tags
 are two slots. Nothing
 is merged, so there is no moment where one writer's copy sits half over
@@ -148,7 +153,7 @@ within a tab the tag is all that separates two savers: isolation between pages
 rests on the owner literals staying distinct. Picking a new owner string means
 checking it against the ones in use. **A tab's id** is made once, twelve
 lowercase letters and digits, and kept in that tab (`pagePrefs`,
-[`runtime.md`](?doc=web/runtime.md) § 3), so a reload of the tab finds its
+[`web/runtime.md`](?doc=web/runtime.md) § 3), so a reload of the tab finds its
 files and no other tab ever does; a browser that refuses to keep it makes a
 new one per load, and the work is kept for the page but not across its reload.
 **Two different tags are never one id**: the tag is spelled for a file name,
@@ -170,19 +175,9 @@ same.
    holds because two tags are two different places, not because callers are
    careful.
 
-**The tag goes in the call. Nothing is switched on beforehand.** That is the whole
-of the difference, and it is worth spelling out what the other way does:
-
-> You call `useNamespace("modify")` once. That sets one variable inside the
-> workspace. From then on every save — from anyone on the page — goes into
-> whatever slot that variable last named, because the save itself says nothing
-> about who it belongs to. So the viewer sets it to its own name, the panel later
-> sets it to *its* own name, and the viewer's next save lands in the panel's slot.
-> Nobody passed a wrong value; the variable changed under them. And the two only
-> find out later, when one of them reads back something it never wrote.
-
-Passing the tag with each call removes the window entirely: there is nothing to
-set first, so there is nothing to change underneath anyone.
+**The tag goes in the call. Nothing is switched on beforehand.** A tag set
+beforehand would let one saver's next save land in another's slot; passed with
+each call, there is nothing to set first, so nothing changes underneath anyone.
 
 > `tests/test_workspace_tag_isolation.py` fails if a call stops taking its tag.
 
@@ -197,7 +192,7 @@ two callers can disagree about whose slot they are in.
 |---|---|
 | `persist(tag, bytes, step)` | Send these bytes as the tag's numbered point `step`. Does not wait: it answers with a promise of the server's answer — `true` stored, `false` refused — or `false` at once when there is no storage to send to. |
 | `readState(tag, step)` | Read the tag's point `step` back. `null` for a file that is not there **and** for any failure, deliberately: the only safe reading of it is "nothing to put back". A failure is still said — through `onPersistError`, as a read — never passed off as nothing saved. |
-| `pruneStatesAbove(tag, step)` | Drop the tag's points above `step` (used when Undo-then-a-new-edit throws away the redo tail); `-1` drops every point. The draft stays. |
+| `pruneStatesAbove(tag, step)` | Drop the tag's points above `step` (used when a Retract and then a new edit throw away the points above the current one); `-1` drops every point. The draft stays. |
 | `persistDraft(tag, bytes)` | Send these bytes as the tag's draft — its one file, rewritten each time. Does not wait, as `persist`. |
 | `readDraft(tag)` | Read the tag's draft back; `null` as `readState`. |
 | `onPersistError(fn)` | Be told when the store fails — a background save, or a read back — never silent. Returns an unsubscribe. |
@@ -258,7 +253,7 @@ never freezes your editor: nothing waits on it unless it awaits it. A refusal
 also reaches `onPersistError`, which the notification bar shows. A saver
 whose own bookkeeping depends on the answer watches the promise — MolView
 marks a refused point, raises its badge and steps a Retract past it
-([`molview.md`](?doc=web/molview.md) § 11.2).
+([`web/molview.md`](?doc=web/molview.md) § 11.2).
 
 **Do not go round the front door.** If you find some other way to write these
 bytes, report it — bytes written any other way carry no tag, and then two savers
@@ -277,7 +272,7 @@ gone; bring back that work and the highlighted file is ignored.
 
 **The tab decides, and it decides by reading its own saved bytes.** It reads
 its draft back (`readDraft(tag)` — or, for a
-MolView-held structure, `load(0)`), looks at what comes back, and asks itself whether
+MolView-held structure, MolView's `load(0)`, [`web/molview.md`](?doc=web/molview.md) § 11.2a), looks at what comes back, and asks itself whether
 there is work in there worth keeping. If there is, that wins and the highlighted
 file is left alone — opening a file is something you do on purpose, by clicking
 Load, not something that happens because a name was still highlighted.
@@ -297,7 +292,8 @@ Saving your work-in-progress (everything above) is a different thing from
 through the Molbuilder tab's Save panel (`modify/structure/save.js`) to the projects
 file door (`projects.molviewFiles.save` → `POST /api/structure/save`), which writes
 the `.xyz` + `.molstruct.json` pair. The workspace is **not** in that path at
-all. (The details live in [`tabs.md`](?doc=web/tabs.md) § 2 and [`projects.md`](?doc=web/projects.md).)
+all ([`web/tabs.md`](?doc=web/tabs.md) § 6 for the panel;
+[`web/projects.md`](?doc=web/projects.md) § 3 for the door).
 
 ## 9. The state files on the server, and two ordering rules
 
@@ -311,7 +307,7 @@ folder by hand.
 
 ### 9.1 A session's history is bounded — the last 30 saves
 
-**A saved sequence has a floor, and it is 30 points deep.** On every write the
+**A saved sequence keeps its newest 30 points.** On every write the
 server drops any step older than the newest 30, so the history is a rolling
 window rather than an unbounded pile.
 
@@ -324,8 +320,8 @@ finite.
 
 What it means where you can feel it:
 
-- **Retract reaches back 30 saves, and no further.** At the floor there is
-  nothing older to return to. That is the designed answer, and the viewer says
+- **Retract reaches back 30 saves, and no further.** At the oldest point kept
+  there is nothing older to return to. That is the designed answer, and the viewer says
   so rather than pretending it moved (§ 9.2).
 - **Your work not on the timeline is never at risk.** The draft is a *different* workspace —
   `<id>-draft`, a single file pinned at step 0 (`persistDraft`) — so a
@@ -342,14 +338,14 @@ Stating it once here because the two are easy to read as one rule:
 
 | End | Who | When | Why |
 | --- | --- | --- | --- |
-| the **future** — everything above the current point | **MolView** | on `save(step)`, via `pruneStatesAbove` | a save on top of a retracted point makes the abandoned branch meaningless (`molview.md` § 11.2) |
+| the **future** — everything above the current point | **MolView** | on `save(step)`, via `pruneStatesAbove` | a save on top of a retracted point makes the abandoned branch meaningless ([`web/molview.md`](?doc=web/molview.md) § 11.2) |
 | the **past** — everything below the newest 30 | **the workspace** | on every write | the bound above |
 
 So MolView owns *what a save means and how far a step goes*; the workspace owns
 *where the bytes live and how many of them there are*. MolView decides where you
 are in the sequence; it does not decide how long the sequence may be.
 
-Because the floor moves without telling the client, **MolView's idea of the
+Because the oldest point moves without telling the client, **MolView's idea of the
 sequence can outrun what is on disk** — its position and highest-point live in
 memory. `load` already answers this honestly: it returns `null` when the point
 asked for is not there, which the caller must report as nothing having
@@ -369,11 +365,11 @@ identity as well as for the content**, by construction.
 
 Two small ordering rules keep the history consistent:
 
-- **Same-step saves stay in order.** Rapid save → undo → save can send two
+- **Same-step saves stay in order.** Rapid save → Retract → save can send two
   writes to the *same* numbered file; the front door chains them so a stale one
   can't land last.
-- **Clear the tail before re-anchoring.** When Undo-then-edit throws away the
-  redo tail, that delete (`pruneStatesAbove`) finishes before the new baseline
+- **Clear the tail before re-anchoring.** When a Retract and then an edit throw
+  away the points above the current one, that delete (`pruneStatesAbove`) finishes before the new baseline
   snapshot is written, so the history can't briefly contain both.
 
 Both rules are about one workspace id's files, so **each id has its own

@@ -91,8 +91,8 @@ RUN = "run"
 SCRATCH = "scratch"
 #: A transmission point's ``shared/``: the energies it shares with the
 #: finished calculation its calculation reuses, copied from the point that
-#: computed them (`engines/transport.md` § 2a.16) -- read with the point, by
-#: its one join (`transport.energies.joined`), never as a run.
+#: computed them (`engines/transport-reuse.md`) -- read with the point, by its
+#: one join (`transport.energies.joined`), never as a run.
 SHARED = "shared"
 ROLES = (CONTAINER, RUN, SCRATCH, SHARED)
 
@@ -374,7 +374,7 @@ def where(directory) -> Where:
 def read_with(folder) -> Path:
     """THE FOLDER ``folder`` IS READ WITH -- itself, or, for a transmission
     point's ``shared/`` (its record's role), the point it lies in, past
-    every ``shared/`` one in another (`engines/transport.md` § 2a.16,
+    every ``shared/`` one in another (`engines/transport-reuse.md`,
     `model/parse.md` § 5.2)."""
     folder = Path(folder)
     while where(folder).role == SHARED:

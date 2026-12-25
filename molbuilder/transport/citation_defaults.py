@@ -60,7 +60,7 @@ def _apply_kgrid(kw: dict, kgrid, shifts=None) -> None:
     """
     from ..kmesh import with_fixed
     # A GRID THE RECORD STATES AND THIS CANNOT READ IS REFUSED BY NAME
-    # (`engines/transport.md` § 3.8.3: a stated value is never dropped in
+    # (`engines/transport-tab.md` § 5: a stated value is never dropped in
     # silence -- it was, until 2026-10-18, and the panel read *not chosen*).
     try:
         counts = tuple(int(v) for v in kgrid)
@@ -85,11 +85,11 @@ def _apply_kgrid(kw: dict, kgrid, shifts=None) -> None:
 @dataclass(frozen=True)
 class CitationAnswers:
     """What the citation answers of the items it defaults
-    (`engines/transport.md` § 3.1, § 3.8.1): ``values`` in ``SiestaConfig``'s
-    field names; ``kind`` the citation's (its class's word, ``"run"`` or
-    ``"pair"``); ``stated`` whether its record states a contract at all --
-    a record that states nothing, or a deck the unit door could not read,
-    answers no value; ``asks`` the items it asks of the person
+    (`engines/transport.md` § 3.1, `engines/transport-tab.md` § 2): ``values``
+    in ``SiestaConfig``'s field names; ``kind`` the citation's (its class's
+    word, ``"run"`` or ``"pair"``); ``stated`` whether its record states a
+    contract at all -- a record that states nothing, or a deck the unit door
+    could not read, answers no value; ``asks`` the items it asks of the person
     (:func:`asked_of_the_person`); and ``source_name`` the file the answers
     were read from."""
     values: Dict[str, Any]
@@ -105,14 +105,14 @@ class CitationAnswers:
 
 
 def citation_answers(cited) -> CitationAnswers:
-    """Read the citation once (`engines/transport.md` § 3.8.0: at `molbuilder describe`,
-    into this calculation's own template) -- ``cited`` as the citation's door
-    classified it (`compose.resolve_citation`): its recorded contract -- a cited
-    run's, its view as the Results tab reads it (`runs.view_of`: its deck
-    through `contract_of`), a cited pair's ``info.calculation`` as that door
-    wrote it -- each item the catalogue tags ``citation = ["transport"]``
-    taken by its own name, the k-point mesh by its rule
-    (:func:`_apply_kgrid`)."""
+    """Read the citation once (`engines/transport-tab.md` § 1: at `molbuilder
+    describe`, into this calculation's own template) -- ``cited`` as the
+    citation's door classified it (`compose.resolve_citation`): its recorded
+    contract -- a cited run's, its view as the Results tab reads it
+    (`runs.view_of`: its deck through `contract_of`), a cited pair's
+    ``info.calculation`` as that door wrote it -- each item the catalogue tags
+    ``citation = ["transport"]`` taken by its own name, the k-point mesh by its
+    rule (:func:`_apply_kgrid`)."""
     from .compose import CitedPair
     from ..parse.contract import K_MESH_RECORD_KEYS
     from ..runs import declared, view_of
@@ -225,13 +225,13 @@ def asked_of_the_person(kind: str) -> Tuple[str, ...]:
     """THE `setup` ITEMS A CITATION ASKS OF THE PERSON, by its ``kind`` --
     its class's word (`compose.CitedRun.kind`, `CitedPair.kind`), or the
     composed record's provenance, which is written from it
-    (`engines/transport.md` § 3.1, § 3.8.1): a cited pair brings no
-    pseudopotentials, so its directory -- ``psml_lib`` -- is asked; a cited
-    run's travel with it, so nothing is.  Asked by the pseudopotential
-    check, the shared panel, prep's source of the pseudopotentials, the
-    seed deck's note and describe's answer alike, so the field shows
-    exactly when the check requires it and the files come from where every
-    surface says."""
+    (`engines/transport.md` § 3.1, `engines/transport-tab.md` § 2): a cited
+    pair brings no pseudopotentials, so its directory -- ``psml_lib`` -- is
+    asked; a cited run's travel with it, so nothing is.  Asked by the
+    pseudopotential check, the shared panel, prep's source of the
+    pseudopotentials, the seed deck's note and describe's answer alike, so the
+    field shows exactly when the check requires it and the files come from
+    where every surface says."""
     from .compose import CitedPair
     return ("psml_lib",) if kind == CitedPair.kind else ()
 
@@ -279,14 +279,13 @@ def transport_template_text(answers: CitationAnswers, *, label: str,
     Its values are :func:`siesta_config_from_citation`'s: the citation's
     answers with the person's choices laid over them.  **A `citation` row
     neither the citation nor the person answered is written VALUELESS**
-    (`engines/transport.md` § 3.8.3; `template.md` § 6.6 obligation 2): a
-    deck the unit door could not read answers no basis, and a value written
-    there would claim a run said something no run said -- after which no
-    surface can
-    tell the person's 300 Ry from nobody's.  What `prep` then writes into
-    the deck for such a row is the documented default, marked as nobody's
-    choice (§ 6.6 obligation 4) -- that is `prep`'s to do, not this file's
-    to pre-empt.
+    (`engines/transport-tab.md` § 5; `template.md` § 6.6 obligation 2): a deck
+    the unit door could not read answers no basis, and a value written there
+    would claim a run said something no run said -- after which no surface can
+    tell the person's 300 Ry from nobody's.  What `prep` then writes into the
+    deck for such a row is the documented default, marked as nobody's choice
+    (§ 6.6 obligation 4) -- that is `prep`'s to do, not this file's to
+    pre-empt.
 
     ``blank`` (:func:`siesta_config_from_citation`) is written valueless
     too: a row the person emptied on the shared panel is not chosen -- a
@@ -294,9 +293,9 @@ def transport_template_text(answers: CitationAnswers, *, label: str,
     card beside it says.
     """
     from .. import template as _T
-    # THE CITATION READ ONCE (`engines/transport.md` § 3.8.0), by the
-    # caller (:func:`citation_answers`), every frame of a frame set and the
-    # electrode gate with it.
+    # THE CITATION READ ONCE (`engines/transport-tab.md` § 1), by the caller
+    # (:func:`citation_answers`), every frame of a frame set and the electrode
+    # gate with it.
     cited = answers
     cfg, sources = siesta_config_from_citation(cited, label=label,
                                                blank=blank, **chosen)

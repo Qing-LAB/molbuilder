@@ -232,9 +232,9 @@ def notify_policy_exports(notify_channels, notify_report) -> str:
     """Bash that puts the run's NOTIFICATION POLICY in the environment, for
     a run of points' own python to send the run's events with -- its start,
     milestones, failed parts and finish (`mb_monitor.pyz notify`,
-    `run-reports.md` § 2.4; `engines/vibration.md` § 5.11, part 7a): what
-    every run script and a run's finish script export alike; nothing for an
-    answer not stated."""
+    `run-reports.md` § 2.4; `engines/vibration-siesta-run.md` § 7a): what every
+    run script and a run's finish script export alike; nothing for an answer
+    not stated."""
     from .monitor import NOTIFY_CHANNELS_VAR, NOTIFY_REPORT_VAR
     return (("" if notify_channels is None
              else f'export {NOTIFY_CHANNELS_VAR}='
@@ -1761,7 +1761,7 @@ LOG_FUNCTION = (
 def _bundle_python() -> str:
     """HOW THE RUN SCRIPT STARTS A BUNDLE: the job's python (:data:`JOB_PYTHON`),
     isolated as every bundle is (`monitor.BUNDLE_PYTHON_FLAGS`,
-    `configuration.md` § 2.3)."""
+    `execution/architecture.md` § 3.3, *Each bundle starts isolated*)."""
     from .monitor import BUNDLE_PYTHON_FLAGS
     return " ".join(['"$_mb_py"', *BUNDLE_PYTHON_FLAGS])
 
@@ -1871,7 +1871,7 @@ def no_env_python_echo(env_name: str, recipe, nothing_done: str) -> str:
 
 def host_env_name() -> str:
     """molbuilder's own environment's name -- its recipe's, the one with no
-    engine category (`envs.recipes`, `configuration.md` § 2.1c)."""
+    engine category (`envs.recipes`, `configuration.md` § 4)."""
     from .envs.recipes import recipe_of_category
     return recipe_of_category(None).name
 
@@ -2552,8 +2552,8 @@ def render_run_wrapper(script_path: Path, *,
                    else launch_line)
 
     # THE WALL'S WORDS FOR THIS PROGRAM -- the catalogue's `launch` for
-    # `wall_slack` (template.md § 5), rendered with what the script counts:
-    # never a flag spelled here.  A program the item names no words for
+    # `wall_slack` (`engines/template.md` § 6), rendered with what the
+    # script counts: never a flag spelled here.  A program the item names no words for
     # (tbtrans) checks no clock; a script deck reads the wall from its
     # environment, exported below (`running-a-job.md` § 3.6).
     from .script_emit import parameter as _parameter
@@ -3000,9 +3000,9 @@ def render_run_wrapper(script_path: Path, *,
         + _point_block(names, POINT_STARTED, point, finish, script_name)
         # THE RECORD OF WHAT THE ENGINE WILL READ, once every step before
         # it has written what it reads -- a call's plan step its
-        # coordinates (`engines/vibration.md` § 5.11, part 4) -- for a deck
-        # whose settings are keywords; a script deck writes its own from
-        # inside itself, where it can read its objects back.
+        # coordinates (`engines/vibration-siesta-run.md` § 4) -- for a deck
+        # whose settings are keywords; a script deck writes its own from inside
+        # itself, where it can read its objects back.
         + (_effective_parameters_block(
             script_name, engine, calculation, names.stage,
             role=point.role if point is not None else None)
@@ -3010,9 +3010,9 @@ def render_run_wrapper(script_path: Path, *,
         # THE WALL REACHES THE ENGINE (running-a-job.md § 3.6; siesta.md
         # § 8.9): what is left of the job's wall when the program starts,
         # in the words the catalogue's `wall_slack` item gives this program
-        # (`launch`, template.md § 5) -- the deck, written at prep, never
-        # carries a wall the launch stated after it.  A script deck reads
-        # the wall from its environment, exported above.
+        # (`launch`, `engines/template.md` § 6) -- the deck, written at
+        # prep, never carries a wall the launch stated after it.  A script
+        # deck reads the wall from its environment, exported above.
         + "# --- Launch the engine + capture exit -------------------\n"
         "# `set +e` lets us inspect the exit code; on a failure the ending\n"
         "# is asked of the framework (_mb_ending), with the advice for its\n"
@@ -3246,8 +3246,8 @@ def render_run_wrapper(script_path: Path, *,
 # **A verbatim copy of each module's own file**, not a copy of its logic:
 # each imports the next two ways -- from the package, or from beside the job
 # -- so the monitor reads a run with the readers the Results tab's
-# directory door reads it with.  The rule for joining is
-# `configuration.md` § 2.3's: *its bundle's packages AND travels*
+# folder answer reads it with.  The rule for joining is
+# `execution/architecture.md` § 3.3's: *its bundle's packages AND travels*
 # (:attr:`Bundle.packages`), and `tests/test_monitor_watches_a_live_run_e2e.py`
 # runs the monitor's set with molbuilder absent.
 
@@ -3462,19 +3462,18 @@ def member_source(name: str, members_: Dict[str, str]) -> str:
 
 
 # Every file that travels beside each call of a SIESTA vibration for its
-# steps and its FINISH (`engines/vibration.md` § 5.11, part 3), gathered from
-# its starting module by the one closure (its row in :data:`BUNDLES`): the SIESTA route (`spectra.siesta_vibration`, whose
-# ``main`` the bundle runs), the engine-neutral analysis and its math, the
-# result's class, its activity classes and its one writer, the Methods
-# prose, and every reader the finish reads the attempt through -- the fdf
-# reader and the unit words it reads with, the deck's block reader
-# (`deck_record`), the ``.FC`` reader and its
-# error, SIESTA's reading pass with its grammar and rule engine, the
-# permutation record, the one door for engine atom numbering, the session
-# log's line with the run-file grammar it is built on (`runfiles`), the
-# commands a remedy names (`identity`: the launch and the way back, as a
-# text read later says them) -- and the constants all of them convert
-# with.
+# steps and its FINISH (`engines/vibration-siesta-run.md` § 3), gathered from
+# its starting module by the one closure (its row in :data:`BUNDLES`): the
+# SIESTA route (`spectra.siesta_vibration`, whose ``main`` the bundle runs),
+# the engine-neutral analysis and its math, the result's class, its activity
+# classes and its one writer, the Methods prose, and every reader the finish
+# reads the attempt through -- the fdf reader and the unit words it reads with,
+# the deck's block reader (`deck_record`), the ``.FC`` reader and its error,
+# SIESTA's reading pass with its grammar and rule engine, the permutation
+# record, the one door for engine atom numbering, the session log's line with
+# the run-file grammar it is built on (`runfiles`), the commands a remedy names
+# (`identity`: the launch and the way back, as a text read later says them) --
+# and the constants all of them convert with.
 #
 # **Each module's own file, imported two ways** (package, or beside the
 # job), like the monitor's; unlike the monitor's, the set needs **numpy
@@ -3489,10 +3488,10 @@ def member_source(name: str, members_: Dict[str, str]) -> str:
 #: steps run in their place (the kind table's ``steps``,
 #: `execution/runs-of-points.md` § 1.2): before a call's engine, after it,
 #: and the run's finish once no call is left, which writes the result at
-#: the run's root (`engines/vibration.md` § 5.11, part 3).  Every phase's deck
-#: names it (`DeckSpec.finish`), `prep` copies that onto the job
-#: (`Job.finish`) and writes it beside each phase's run script, and every
-#: call is brought a copy.
+#: the run's root (`engines/vibration-siesta-run.md` § 3).  Every phase's deck
+#: names it (`DeckSpec.finish`), `prep` copies that onto the job (`Job.finish`)
+#: and writes it beside each phase's run script, and every call is brought a
+#: copy.
 from .runfiles import VIBRATION_BUNDLE  # noqa: E402 -- the catalogue's name
 
 #: THE VERB EVERY FINISH'S ENTRY ANSWERS beside its module's own: the
@@ -3554,14 +3553,14 @@ def _finish_main(module: str, what: str, name: str,
 # codec, with the structure module (its one XYZ reader among it, and the
 # one spelling of an atom a message names, which a vibration's sweep
 # says, `structure.atom_words`), the order
-# record its ``atom_order`` field holds (`model/overview.md` § 2.2a) and the
-# sidecar module its ``write_moved`` reaches; the relaxation; and a
-# vibration's rules -- the PySCF route's, the harmonic path and
-# thermochemistry, the structure the result states and the result's writer
-# (its JSON and its data file) -- its mode selector, the probe's rule and
-# geometry (`vibration`), and the run's one clock (`runrecord.stamp`).
-# The script imports them by their names there --
-# `pyscf.input.emit_bundle_imports` reads them from :func:`members`.
+# record its ``atom_order`` field holds (`model/atom-index.md` § 4) and the
+# sidecar module its ``write_moved`` reaches; the relaxation; and a vibration's
+# rules -- the PySCF route's, the harmonic path and thermochemistry, the
+# structure the result states and the result's writer (its JSON and its data
+# file) -- its mode selector, the probe's rule and geometry (`vibration`), and
+# the run's one clock (`runrecord.stamp`).  The script imports them by their
+# names there -- `pyscf.input.emit_bundle_imports` reads them from
+# :func:`members`.
 #
 # **Each module's own file, imported two ways**, like the monitor's and the
 # finish's; the rule for joining is *imports the standard library, numpy
@@ -3604,19 +3603,18 @@ _PYSCF_MAIN = (
 @dataclass(frozen=True)
 class Bundle:
     """ONE BUNDLE THAT TRAVELS BESIDE A JOB, whole (`execution/architecture.md`
-    § 3.3; `configuration.md` § 2.3).  ``name`` is its file catalogue row's;
-    ``starting_modules`` the modules it is gathered from (:func:`bundle_members`),
-    with the parts the records name when ``record_parts``; ``main`` its
-    zip application's ``__main__``; ``verbs_part`` the ``module:NAME`` of
-    the verbs of its module that the run script and a kind's ``steps`` may
-    name (its entry answers others too: a finish's ``loads``, a
-    vibration's analysis by hand), or
-    ``None`` for one that is imported, not run; ``packages`` what
-    its job environment carries for it beyond the standard library, at
-    load (a member shared with a stricter bundle obeys that bundle's);
-    ``finish`` whether a job names it as its finish (`Job.finish`) rather
-    than its catalogue row travelling with every deck of its engine and
-    kind."""
+    § 3.3, *What ships beside a job*).  ``name`` is its file catalogue row's;
+    ``starting_modules`` the modules it is gathered from
+    (:func:`bundle_members`), with the parts the records name when
+    ``record_parts``; ``main`` its zip application's ``__main__``;
+    ``verbs_part`` the ``module:NAME`` of the verbs of its module that the run
+    script and a kind's ``steps`` may name (its entry answers others too: a
+    finish's ``loads``, a vibration's analysis by hand), or ``None`` for one
+    that is imported, not run; ``packages`` what its job environment carries
+    for it beyond the standard library, at load (a member shared with a
+    stricter bundle obeys that bundle's); ``finish`` whether a job names it as
+    its finish (`Job.finish`) rather than its catalogue row travelling with
+    every deck of its engine and kind."""
     name: str
     starting_modules: Tuple[str, ...]
     main: str

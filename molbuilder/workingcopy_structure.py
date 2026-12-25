@@ -14,7 +14,7 @@ nothing else in the system may hold a second copy of:
      (``molstruct.dumps``);
   4. the INVARIANTS -- every pair it writes has its sidecar, both-or-neither
      atomicity on write, and is in the user order, an engine's record alone
-     excepted (``write(..., engine_record=True)``, model/overview.md § 2.2a).
+     excepted (``write(..., engine_record=True)``, model/atom-index.md § 4).
      NOT a periodicity gate on read: reading does not judge
      (structure-periodicity.md § 8.2, 2026-08-03).
 
@@ -132,9 +132,9 @@ def _geometry_changed_said(name: str) -> str:
 #: every door that says one of them asks :func:`read_notice`: a lone file,
 #: atoms and coordinates only (``model/structure.md`` § 2.3); a pair whose
 #: geometry changed (``structure-molstruct.md`` § 3); a run whose order
-#: nothing states (``model/overview.md`` § 2.2a, I9); a structure put back
-#: in the user order (I1, I8); a pair that states no atom order, read as
-#: listed by user index (§ 2.2b, F4) -- which refuses nothing.
+#: nothing states (``model/atom-index.md`` § 4.2, I9); a structure put back in
+#: the user order (I1, I8); a pair that states no atom order, read as listed by
+#: user index (`model/atom-index.md` § 5.2, F4) -- which refuses nothing.
 LONE_FILE = "structure.lone_file"
 GEOMETRY_CHANGED = "structure.geometry_changed"
 ORDER_UNSTATED = "structure.order_unstated"
@@ -147,7 +147,7 @@ _READ_NOTICES = {LONE_FILE: "info", GEOMETRY_CHANGED: "warn",
 
 def _order_not_stated_said(name: str, why: str) -> str:
     """What a read says of a pair whose map states ``not_stated``, and
-    ``why`` (`model/overview.md` § 2.2b, F4)."""
+    ``why`` (`model/atom-index.md` § 5.2, F4)."""
     known = (f"{name} states its atom order is not known -- {why}: read in "
              f"the order listed.")
     return (f"{known} If that is the order you built it in, saving it again "
@@ -156,19 +156,19 @@ def _order_not_stated_said(name: str, why: str) -> str:
 
 
 #: WHY A PAIR SAVED FROM A VIEW OF A RUN WHOSE ORDER NOTHING STATES IS
-#: `not_stated` (`model/overview.md` § 2.2b, F4) -- its map's own sentence.
+#: `not_stated` (`model/atom-index.md` § 5.2, F4) -- its map's own sentence.
 _VIEW_ORDER_UNSTATED_WHY = (
     "saved from a view of a run whose order nothing states -- its deck "
     "written before 2026-10-14: its atoms may be listed by engine index")
 
 
 def pair_atom_index_map(geometry: Path, payload: dict) -> AtomIndexMap:
-    """WHAT A PAIR STATES OF ITS ATOMS' ORDER (`model/overview.md` § 2.2b,
-    F4) -- the one answer for the codec's read, `atom_index` and prep: its
-    sidecar's own map, read and checked by the sidecar's reader -- one
-    written before version 15 has it worked out there by its family's row
-    (`sidecars.molstruct.FAMILY`) -- and one that states ``not_stated``
-    read as listed by user index, F4's warning its words."""
+    """WHAT A PAIR STATES OF ITS ATOMS' ORDER (`model/atom-index.md` § 5.2, F4)
+    -- the one answer for the codec's read, `atom_index` and prep: its
+    sidecar's own map, read and checked by the sidecar's reader -- one written
+    before version 15 has it worked out there by its family's row
+    (`sidecars.molstruct.FAMILY`) -- and one that states ``not_stated`` read as
+    listed by user index, F4's warning its words."""
     n = atom_count_in(payload)
     atoms = AtomIndexMap.from_dict(payload[MAP_KEY], n_atoms=n)
     if atoms.listed_by == LISTED_NOT_STATED:
@@ -184,7 +184,8 @@ def pair_files_changed(path, pinned) -> List[str]:
     states: changed since, gone, or never pinned.  The one comparison every
     reader of a cited pair against its record asks -- a transport
     calculation's composition, which refuses on it, and says it on the
-    frame-set card (`engines/transport.md` § 3.1, § 3.8.1)."""
+    frame-set card (`engines/transport.md` § 3.1, `engines/transport-tab.md`
+    § 2)."""
     pinned = dict(pinned or {})
     changed: List[str] = []
     for f in (Path(path), molstruct.sidecar_path_for(Path(path))):
@@ -198,9 +199,10 @@ def pair_files_changed(path, pinned) -> List[str]:
 
 
 #: THE ENGINE RECORD'S WORDS in its `.xyz` comment line, after the title
-#: (§ 2.2b's files table): said for a tool that reads the `.xyz` alone, and
-#: never part of the title -- a structure restored from the record carries
-#: its title, not these words, into a file in the user order.
+#: (`model/atom-index.md` § 5.5, the files table): said for a tool that reads
+#: the `.xyz` alone, and never part of the title -- a structure restored from
+#: the record carries its title, not these words, into a file in the user
+#: order.
 _ENGINE_RECORD_SAYS = " atoms listed by engine index ("
 
 
@@ -266,10 +268,10 @@ class StructureCodec:
         (`model/structure.md` § 2.3): ``fmt`` -- :meth:`_format_named` of a
         file's name, :meth:`format_of_text` of a text -- picks the reader; every frame it holds; its title the comment line
         without an engine record's words about its order
-        (:func:`_title_of_comment`, `model/overview.md` § 2.2b).  Atoms only:
-        what a sidecar states is :meth:`load`'s, which reads a file's text
-        with this and applies its sidecar.  A text that does not read raises
-        its reader's error."""
+        (:func:`_title_of_comment`, `model/atom-index.md` § 5).  Atoms only:
+        what a sidecar states is :meth:`load`'s, which reads a file's text with
+        this and applies its sidecar.  A text that does not read raises its
+        reader's error."""
         if fmt == "pdb":
             return Structure.from_pdb(text)
         struct = Structure.from_xyz(text)
@@ -289,9 +291,8 @@ class StructureCodec:
         calculation without the person's save (`describe`'s source pair) --
         a pair that states no atom order comes back marked
         ``order_unstated``, so the copy says ``not_stated`` too; a person's
-        own save from an editor records the user index (`model/overview.md`
-        § 2.2b, F4: nothing molbuilder writes claims what it does not
-        know).
+        own save from an editor records the user index (`model/atom-index.md`
+        § 5.2, F4: nothing molbuilder writes claims what it does not know).
 
         WHICH FRAME (``model/structure.md`` § 2.3, *Which frame*): the pair is
         read whole and its sidecar applied to the whole set, then the answer is
@@ -314,7 +315,7 @@ class StructureCodec:
         pair was written, :class:`structure_pair.GeometryChangedError`,
         :data:`GEOMETRY_CHANGED`; and AN ENGINE'S OWN FILE OF A
         RUN WHOSE ORDER NOTHING STATES -- its deck written before the order
-        was recorded, for a kind that reorders (``model/overview.md`` § 2.2a,
+        was recorded, for a kind that reorders (``model/atom-index.md`` § 4.2,
         I9) -- :class:`runs.OrderUnstated`, :data:`ORDER_UNSTATED`.
 
         ``in_user_order``: the read of an editor, a calculation's structure
@@ -380,9 +381,9 @@ class StructureCodec:
                         if isinstance(exc, molstruct.MolstructUnreadable)
                         else molstruct.MolstructUnreadable)
                 raise kind(f"{sidecar_path.name}: {exc}") from exc
-            # WHAT THE PAIR STATES OF ITS ORDER (§ 2.2b, F4): one saved from
-            # a view of a run whose order nothing states says so -- read as
-            # listed by user index, and said.
+            # WHAT THE PAIR STATES OF ITS ORDER (`model/atom-index.md` § 5.2,
+            # F4): one saved from a view of a run whose order nothing states
+            # says so -- read as listed by user index, and said.
             atoms = pair_atom_index_map(src, payload)
             if atoms.listed_by == LISTED_NOT_STATED:
                 if said_out is not None:
@@ -399,13 +400,12 @@ class StructureCodec:
             # 0 (`model/structure-periodicity.md` § 6.0: *"Every door that
             # makes a structure from an engine's output states it"*); the
             # labels of its deck, and the order record of a reordered run --
-            # the file is in its engine's order (`model/overview.md` § 2.2a,
-            # I5); what the run says about itself, whole -- its contract
-            # from its deck and its relaxation record from the output a
-            # viewer opens in its folder (`runs.openable`; `model/parse.md`
-            # § 5b.1), with the record history its structure starts with --
-            # the one read of the run's record a person's view of this file
-            # carries.
+            # the file is in its engine's order (`model/atom-index.md` § 4.2,
+            # I5); what the run says about itself, whole -- its contract from
+            # its deck and its relaxation record from the output a viewer opens
+            # in its folder (`runs.openable`; `model/parse.md` § 5b.1), with
+            # the record history its structure starts with -- the one read of
+            # the run's record a person's view of this file carries.
             from .runs import openable, run_of, view_of
             run = run_of(src)
             output, _trail = openable(run.folder)
@@ -430,7 +430,7 @@ class StructureCodec:
                                         lone_xyz_said(src.name, text)))
         if in_user_order and restored_said is None:
             # A PAIR IN AN ENGINE'S ORDER -- an engine's record -- crosses
-            # back too (`model/overview.md` § 2.2a, I1, I8).
+            # back too (`model/atom-index.md` § 4.2, I1, I8).
             struct, restored_said = struct.in_user_order(src.name)
         if restored_said is not None and said_out is not None:
             # SAID to a door that tells a person what it read; a builder
@@ -483,9 +483,9 @@ class StructureCodec:
         """A Structure as the two things that represent it: the coordinate
         document, and the sidecar payload beside it.
 
-        A PAIR IS IN THE USER ORDER (`model/overview.md` § 2.2a, I1): a remapped
-        structure is refused, naming :meth:`Structure.restored`.  An engine's
-        own record in its order has one door, :meth:`write`'s
+        A PAIR IS IN THE USER ORDER (`model/atom-index.md` § 4.2, I1): a
+        remapped structure is refused, naming :meth:`Structure.restored`.  An
+        engine's own record in its order has one door, :meth:`write`'s
         ``engine_record``.
 
         THE ONE PLACE either is produced.  :meth:`write` puts this on disk and
@@ -509,10 +509,10 @@ class StructureCodec:
         if struct.atom_order is not None:
             raise ValueError(f"a structure file is written in the user order: "
                              f"{REMAPPED_NOT_EDITED}")
-        # THE USER'S STRUCTURE, given to no engine (`model/overview.md`
-        # § 2.2b, F2): listed by user index, the user column alone -- or,
-        # from a view of a run whose order nothing states, `not_stated`
-        # (F4: nothing molbuilder writes claims what it does not know).
+        # THE USER'S STRUCTURE, given to no engine (`model/atom-index.md`
+        # § 5.2, F2): listed by user index, the user column alone -- or, from a
+        # view of a run whose order nothing states, `not_stated` (F4: nothing
+        # molbuilder writes claims what it does not know).
         atoms = (AtomIndexMap.assumed_user(struct.n_atoms,
                                            _VIEW_ORDER_UNSTATED_WHY)
                  if struct.order_unstated
@@ -524,7 +524,7 @@ class StructureCodec:
         """:meth:`pair`'s generator, in whatever order the structure is in --
         reached past the order's refusal by :meth:`write`'s ``engine_record``
         alone; ``atoms``, the atom index map the sidecar states, the door's
-        (`model/overview.md` § 2.2b, F2), and ``comment`` the xyz's comment
+        (`model/atom-index.md` § 5.2, F2), and ``comment`` the xyz's comment
         line where the door says one."""
         document = struct.to_xyz(comment=comment)
         meta = struct.metadata_to_dict()
@@ -688,13 +688,14 @@ class StructureCodec:
         ``engine_record``: THE ONE DOOR for an engine's record in its own
         order -- the transport calculation's composed junction, written by
         the composer alone, its order record in the sidecar beside it
-        (`model/overview.md` § 2.2a).  Every other write is in the user order."""
+        (`model/atom-index.md` § 4).  Every other write is in the user
+        order."""
         target = Path(target)
         refused = self.refused_name(target)
         if refused is not None:
             raise ValueError(refused)
         if engine_record:
-            # AN ENGINE'S RECORD (`model/overview.md` § 2.2b, F2): listed by
+            # AN ENGINE'S RECORD (`model/atom-index.md` § 5.2, F2): listed by
             # engine index, both columns from its order record -- and its
             # `.xyz` says so in words, for a tool that reads it alone.
             words = (struct.atom_order.words if struct.atom_order is not None
@@ -735,8 +736,8 @@ class StructureCodec:
         # payload states, and the time it was written -- `pair` stamped the
         # moment the payload was made, which for a run's geometry is render
         # time.
-        # A RUN'S OWN PAIR (`model/overview.md` § 2.2b, F2): listed by
-        # engine index -- the user order, which PySCF keeps.
+        # A RUN'S OWN PAIR (`model/atom-index.md` § 5.2, F2): listed by engine
+        # index -- the user order, which PySCF keeps.
         payload = molstruct.renewed(
             sidecar,
             geometry_hash=molstruct.geometry_hash(

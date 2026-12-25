@@ -380,9 +380,9 @@ def extract_electrode_model(
        (`parse.contract.held_atoms_of`).
     2. **Actually unmoved**, when *prior_positions* is given -- the
        geometry the relaxation started from, in the user order
-       (`model/overview.md` § 2.2a, I1), each atom of this structure
-       compared with itself there (``Structure.map_to_user_index``).  Form B
-       has none and passes on 1 alone, which is why 1 exists separately.
+       (`model/atom-index.md` § 4.2, I1), each atom of this structure compared
+       with itself there (``Structure.map_to_user_index``).  Form B has none
+       and passes on 1 alone, which is why 1 exists separately.
     3. **Evenly spaced** -- :func:`cell.uneven_layers`; the lead is
        built on its first spacing (:func:`cell.bulk_z_period`).
 

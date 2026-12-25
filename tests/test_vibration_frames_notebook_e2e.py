@@ -15,7 +15,7 @@ there, its saved outputs cleared -- twice in one kernel as *Run All* twice
 does, its kernel's environment the Jupyter tab's door's
 (`jupyter.notebook_environment`) on a base cleared of molbuilder's
 settings, that tree its projects root; transport's with no run of the
-person's named, its last cells skipped (`engines/transport.md` § 1.3, *The
+person's named, its last cells skipped (`engines/transport-physics.md` § 2.11, *The
 notebook*).  Saved outputs are not compared (§ 6.1: they
 hold the numpy of the run that saved them).
 
@@ -184,7 +184,7 @@ _CHANGES = {"t_c = -0.3": (True, ()), "eps_mol = -1.0": (True, ()),
 @pytest.mark.parametrize("change", list(_CHANGES))
 def test_the_transport_examples_checks_hold_for_a_number_a_person_changes(
         change, tmp_path):
-    """`engines/transport.md` § 1.3, *The notebook*: change a number in its
+    """`engines/transport-physics.md` § 2.11, *The notebook*: change a number in its
     setup cell and run it again -- its checks are written with the model's
     own numbers, their tolerances scaling with them, under the conditions its
     table *When the benchmarks apply* states.  Each change within them: every

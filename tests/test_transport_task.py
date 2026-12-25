@@ -60,7 +60,7 @@ def test_round_trip_and_no_structure_block():
     ("electrode_L", "seed", "electrode_R", "device", "transmission"),
 ], ids=["without-the-seed", "out-of-order"])
 def test_a_ladder_is_its_five_rungs_every_one(names):
-    """`engines/transport.md` § 3.8.2a, the kind table (user,
+    """`engines/transport-tab.md` § 4, the kind table (user,
     2026-10-12: "Always keep the seed"): a transport description's stages
     are the five rungs, every one, in order -- the reader refuses any other
     list, naming the five.  Without the seed the device's SCF would start
@@ -139,8 +139,8 @@ class TestDescribeRefuses:
             self, isolated_projects_root):
         """`molbuilder describe` refuses an engine the kind runs no part on
         in the one sentence the engine tab and the web doors say -- the
-        kind's own (`CalculationKind.why_not_on`, `engines/transport.md`
-        § 3.8.8) -- before any citation is read."""
+        kind's own (`CalculationKind.why_not_on`, `engines/transport-tab.md`
+        § 9) -- before any citation is read."""
         from molbuilder.kind_table import kind
         r = molbuilder("describe", "--engine", "pyscf", *_TRANSPORT,
                        "--slot", f"junction={_CITE}")
@@ -191,7 +191,7 @@ class TestDescribeRefuses:
     def test_what_an_extension_does_not_take_is_refused(self, tmp_path,
                                                         monkeypatch, extra,
                                                         words, template):
-        """`engines/transport.md` § 2a.16: beside `--reuses`, an option
+        """`engines/transport-reuse.md` § 3: beside `--reuses`, an option
         naming what the extension keeps is refused by name, and a folder
         that is not a transport calculation's is refused in its
         description's words -- before anything is written, and before its
@@ -336,7 +336,7 @@ def test_a_described_calculations_report_opens_before_its_first_prep(
     assert got.status_code == 200, got.get_json()
     body = got.get_json()
     assert body["frame_set"] is None, body
-    # ...and its average says why there is none (§ 2a.12), every point
+    # ...and its average says why there is none (`engines/transport-results.md` § 5), every point
     # still to come.
     assert body["record"]["average"]["why"], body["record"]["average"]
     # THE KIND'S DOCUMENT of how to read its export, beside the record --
@@ -354,7 +354,7 @@ def test_a_described_calculations_report_opens_before_its_first_prep(
 
 
 def test_extending_a_finished_calculation_says_what_it_computed():
-    """`engines/transport.md` § 2a.16, *Extending it*: what the bias control
+    """`engines/transport-reuse.md` § 4, *Extending it*: what the bias control
     says of the finished calculation's voltages -- the ones its runs
     computed (`reuse.Extension.computed`, `record.treatment_run`), never
     its description since (`job-system.md`, *Changed after it ran*; the

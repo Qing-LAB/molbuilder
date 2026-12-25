@@ -1711,17 +1711,17 @@
     /* A RESULT'S RAMAN IS SIESTA'S OPTICAL CALLS' -- the strength derived at
      * a laser the person names -- by the load door's answer
      * (`raman_optical`, `spectra.raman.has_optical_route`; engines/
-     * vibration.md § 5.11, part 8), never the route's word. */
+     * vibration-siesta-run.md § 8), never the route's word. */
     function _ramanOptical(r) {
         return !!(r && r.raman_optical);
     }
     /* A PHASE AS ITS OWN RECORD STATES IT, the same on both engines
-     * (engines/vibration.md § 5.11, part 8) -- whether Raman or the probe was
-     * asked, and each phase's dot (web/spectra.md § 3): `not requested` is
-     * a run that never asked -- Compute Raman off, PySCF's probe at skip.
-     * Whether the INFRARED
-     * was asked -- for its column, CSV, sentence and summary -- is the
-     * door's one reading (`_irAsked`); its dot shows its phase's record. */
+     * (engines/vibration-siesta-run.md § 8) -- whether Raman or the probe was
+     * asked, and each phase's dot (web/spectra.md § 3): `not requested` is a
+     * run that never asked -- Compute Raman off, PySCF's probe at skip.
+     * Whether the INFRARED was asked -- for its column, CSV, sentence and
+     * summary -- is the door's one reading (`_irAsked`); its dot shows its
+     * phase's record. */
     function _asked(r, phase) {
         const v = r && r["phase_" + phase];
         return !!v && v !== "not requested";
@@ -1735,7 +1735,7 @@
     }
     /* WHETHER THE RUN ASKED FOR ITS INFRARED -- the load door's one reading
      * of the result's own facts (`infrared_asked`,
-     * engines/vibration.md § 5.11, part 8): the column, the CSV, the sentence
+     * engines/vibration-siesta-run.md § 8): the column, the CSV, the sentence
      * and the summary read it, never `phase_ir`. */
     function _irAsked(r) { return !!(r && r.infrared_asked); }
     /* A PHASE STILL TO FINISH, by its own record: `empty` or `running`
@@ -1743,19 +1743,18 @@
     function _running(v) { return v === "empty" || v === "running"; }
     /* RAMAN ASKED AND NONE COMPUTED: the phase ended with no route -- a
      * SIESTA run with no mode on, every optical call left out (engines/
-     * vibration.md § 5.12, part 0); the Methods paragraph says why.
-     * The load door's answer (`raman_none_computed`,
-     * `spectra.raman.none_computed`). */
+     * vibration-raman.md § 3); the Methods paragraph says why.  The load
+     * door's answer (`raman_none_computed`, `spectra.raman.none_computed`). */
     function _ramanNoneComputed(r) {
         return !!(r && r.raman_none_computed);
     }
     /* THE RAMAN COLUMN SHOWN, chosen once (web/spectra.md § 3.3): the
      * calculation read across its stages where the load door served it --
      * each mode's row from the stage with the finest cutoff that computed
-     * it, in the one-result view's own shape (engines/vibration.md § 5.12,
+     * it, in the one-result view's own shape (engines/vibration-raman.md § 4,
      * item 5) -- else the opened run's view; null with neither.  Its modes,
-     * its cut and its band are what the cells, the ‡ note, the run summary
-     * and the lane read, as the load door's marks and Methods read it. */
+     * its cut and its band are what the cells, the ‡ note, the run summary and
+     * the lane read, as the load door's marks and Methods read it. */
     function _ramanColumn(r) {
         return (r && (r.raman_stages || r.raman)) || null;
     }
@@ -1850,8 +1849,7 @@
     }
     /* A MODE'S RAMAN NOT GIVEN: the view's state for it -- a side still
      * pending, failed or left out -- with its reason, or null where the view
-     * gave a number or holds no such mode (engines/vibration.md § 5.11,
-     * part 10). */
+     * gave a number or holds no such mode (engines/vibration-raman.md § 2). */
     function _ramanStateOf(m) {
         const v = _ramanModeOf(m, state.results);
         return v && v.state !== "finished" ? v : null;
@@ -1961,8 +1959,8 @@
             // THE BAR'S LINE'S WORDS (`_ramanWait`); a view
             // shown with no number yet is a run whose modes on have not
             // both sides done.  None computed: no mode was on -- its
-            // weights, or a Raman for that kept none (engines/vibration.md
-            // § 5.12, part 0).
+            // weights, or a Raman for that kept none
+            // (engines/vibration-raman.md § 3).
             const ramanWords = !raman ? "no Raman was requested in this run"
                 : _ramanNoneComputed(r)
                     ? "no mode was on, so no optical calculation ran (the "
@@ -2092,12 +2090,12 @@
                       + "beside its number." : ".") : "")];
     }
     /* THE RAMAN ACROSS THE STAGES, in words (web/spectra.md § 3.3;
-     * engines/vibration.md § 5.12, item 5): each stage's run, what it
-     * computed to, its step and its width -- a refinement's force constants and where
-     * they came from, a stage listed apart and why -- a molecule's
+     * engines/vibration-raman.md § 4, item 5): each stage's run, what it
+     * computed to, its step and its width -- a refinement's force constants
+     * and where they came from, a stage listed apart and why -- a molecule's
      * HOMO-LUMO gap, and what the cuts lower say of each stage, or why they
-     * say nothing.  The server's words and numbers, its sentences drawn as
-     * the server's (`dom.codeWords`); the page composes the sentence. */
+     * say nothing.  The server's words and numbers, its sentences drawn as the
+     * server's (`dom.codeWords`); the page composes the sentence. */
     function _ramanStagesNote(stages) {
         const said = (text) => dom.codeWords(text);
         const parts = [" — each mode's strength at " + stages.laser_nm
@@ -2134,9 +2132,9 @@
         waiting.forEach((p, k) => parts.push(
             (k ? "; " : " ") + p.stage + ": ", said(p.words)));
         if (waiting.length) parts.push(".");
-        // THE TABLE AS A FILE (engines/vibration.md § 5.12, part 0.1, item
-        // 7): written at the bar's applied laser, width and share; the line
-        // beside the button names the file until the note is drawn again.
+        // THE TABLE AS A FILE (engines/vibration-raman.md § 3.1, item 7):
+        // written at the bar's applied laser, width and share; the line beside
+        // the button names the file until the note is drawn again.
         const write = dom.el("button", "raman-stages-write",
                              "Write the table");
         write.type = "button";
@@ -3832,8 +3830,9 @@
         const mev = (x, dp) => x == null ? "—"
             : (x * K.hartree_ev * 1000).toFixed(dp);
         const sig = (x) => x == null ? "—" : Number(x).toPrecision(3);
-        // A MARKED LEVEL NAMED BY ITS MARK beside every number of it (§ 6.11,
-        // part 4): its blank shift, slope or coupling said why, as served.
+        // A MARKED LEVEL NAMED BY ITS MARK beside every number of it
+        // (engines/vibration-record.md § 4): its blank shift, slope or
+        // coupling said why, as served.
         const named = (word, i) => word + (p.marks[i] ? " (" + p.marks[i] + ")"
                                                       : "");
         const gapMarks = [[hi, "HOMO"], [li, "LUMO"]]
@@ -3946,7 +3945,8 @@
         /* WHAT IS DRAWN, as data: each orbital across the nodes along Q,
          * named by its place beside the frontier pair -- the chart's own
          * Export takes these (web/results.md § 1.2), not the dashes. */
-        // A MARKED ORBITAL NAMED BY ITS MARK on its line (§ 6.11, part 4).
+        // A MARKED ORBITAL NAMED BY ITS MARK on its line
+        // (engines/vibration-record.md § 4).
         const marks = opts.marks || [];
         const place = (i) => (i === opts.homo_idx ? "HOMO"
             : i === opts.lumo_idx ? "LUMO"
@@ -4070,7 +4070,8 @@
     // physical sizes take eigenvector_canonical, Σ_k m_k|L_k|² = 1
     // (web/spectra.md § 4.1).
 
-    /* ── How big a vibration actually is (vibrationview.md § 12.2) ──────────
+    /* ── How big a vibration actually is (web/spectra.md § 4.1;
+     *    web/vibrationview.md § 12.2) ──────────────────────────────────────
      *
      * The eigenvector fixes the SHAPE of the motion and not its size: its overall
      * scale is arbitrary until something fixes it. Two things can:
@@ -4475,8 +4476,8 @@
             return;
         }
         // THIS MODE'S LARGEST ZERO-POINT ATOM MOVE, as the record states it
-        // (`largest_zero_point_move_ang`, engines/vibration.md § 6.11,
-        // part 1), beside the outermost move it is compared with.
+        // (`largest_zero_point_move_ang`, engines/vibration-record.md § 3),
+        // beside the outermost move it is compared with.
         const zp = mode.largest_zero_point_move_ang != null
             ? Number(mode.largest_zero_point_move_ang) : null;
         const held = state.fileState.results || {};

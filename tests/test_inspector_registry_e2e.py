@@ -472,8 +472,9 @@ def test_opening_the_spectra_viewer_again_and_again_leaves_what_once_left(
 
 #: The request the first mode box of a page waits on: its stylesheet,
 #: which the box links and awaits before it makes its drawing window
-#: (`vibrationview.md` § 13, *the mount waits for it*) -- fetched once a
-#: page.  The one path inside the sealed package a test names: the mount
+#: (`web/vibrationview.md` § 13, *What is this module's own*;
+#: `web/ui-contract.md` § 1.1, *A sealed module's own sheet*) -- fetched
+#: once a page.  The one path inside the sealed package a test names: the mount
 #: has no other await a test can hold, and holding the browser's request
 #: is how an order is held (`process/testing.md` § 5).
 _BOX_SHEET = "**/static/lib/vibrationview/_style.css"

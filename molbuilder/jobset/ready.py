@@ -10,8 +10,8 @@ decides what it takes, the same one launch asks: an independent stage's
 continuation (the stage before it, its newest run finished); a linked
 kind's rung that takes inputs, the gather its pair names (:func:`gather_of`
 -- a transport rung's, its three gates); any other linked stage nothing
-from another stage (a SIESTA vibration's one run, `engines/vibration.md`
-§ 5.11).  **Launched**: the run doors answer.
+from another stage (a SIESTA vibration's one run,
+`engines/vibration-siesta-run.md`).  **Launched**: the run doors answer.
 Nothing here decides a second way, and nothing is written but a run's end,
 once, through the run door (`runs.concluded`).
 
@@ -690,19 +690,19 @@ def first_launch_takes(calc, stage: str, *,
     `engines/transport.md` § 6.1), each point its own for a rung that runs
     per point -- its inputs its kind's, never named; a SIESTA
     vibration's first stage nothing -- its calls build on each other inside
-    the run (`engines/vibration.md` § 5.11), ``cold`` and ``from_attempt``
+    the run (`engines/vibration-siesta-run.md`), ``cold`` and ``from_attempt``
     refused by the one door (`continuation.cannot_be_named`); a stage that
     continues from another -- an independent stage, the stage before it; a
     displacement sweep's later stage, the first -- that stage's newest run,
-    which must have finished, ``from_attempt`` a run named, ``cold`` none.
-    The continuation carries what it would take: a run's files (the pair's
-    rule, `materialize.continuation_files`); a run of points, the points
-    its kind carries, done there (`continuation.carried_points`) -- so a
-    run holding none is refused here, before anything is sent; a stage not
-    prepared, nothing yet -- what it takes is its prep's to list.  ``calc`` is the calculation as the verb
-    read it (A16): every question about another stage -- prepared, its
-    newest run, its job -- is its plan's, the whole plan, never a set
-    narrowed to what one launch sends."""
+    which must have finished, ``from_attempt`` a run named, ``cold`` none.  The
+    continuation carries what it would take: a run's files (the pair's rule,
+    `materialize.continuation_files`); a run of points, the points its kind
+    carries, done there (`continuation.carried_points`) -- so a run holding
+    none is refused here, before anything is sent; a stage not prepared,
+    nothing yet -- what it takes is its prep's to list.  ``calc`` is the
+    calculation as the verb read it (A16): every question about another stage
+    -- prepared, its newest run, its job -- is its plan's, the whole plan,
+    never a set narrowed to what one launch sends."""
     import dataclasses
     from .continuation import continuation_answer
     from .materialize import continuation_files
@@ -714,7 +714,7 @@ def first_launch_takes(calc, stage: str, *,
         # refused by the one door, as a swept rung's are -- but a rung of
         # points of a calculation that reuses a finished one, whose first
         # launch takes that calculation's points over: `--cold` takes none
-        # (`engines/transport.md` § 2a.16).
+        # (`engines/transport-reuse.md`).
         from .continuation import cannot_be_named
         from .points import rung_points_of
         why = (None if cold and not from_attempt and task.reuses

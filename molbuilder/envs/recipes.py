@@ -1539,7 +1539,7 @@ _SIESTA = Recipe(
     # python: uniform across every env -- see `_PYTHON_SPEC` for the
     # measurement.  A SIESTA job's own python runs the wrapper's monitor and
     # a vibration's finish, which plans and records each call of its run in
-    # phases (`engines/vibration.md` § 5.11).  It costs 9 packages and
+    # phases (`engines/vibration-siesta-run.md`).  It costs 9 packages and
     # leaves the siesta build untouched.
     conda_packages=(_PYTHON_SPEC, "siesta=5.4.2=mpi_openmpi_*", "numactl",
                     # git: uniform across every env -- see _HOST.
@@ -2868,7 +2868,7 @@ def effective_name(recipe: Recipe, caps: Capabilities) -> str:
     ``molbuilder.json``, falling back to the recipe's own name.  **The host
     recipe's is always its own, ``molbuilder``** *(user, 2026-10-02: "let's
     enforce one name")*: `install-env.sh` creates that env and nothing renames
-    it (`configuration.md` § 2.1c).
+    it (`configuration.md` § 4).
     """
     if recipe.category is not None:
         # env_for_category falls back to DEFAULT_ENV_NAMES when no

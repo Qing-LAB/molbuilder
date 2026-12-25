@@ -1,5 +1,5 @@
 """The order a SIESTA vibration's Raman calls run in, and which run at all
-(`engines/vibration.md` § 5.12, part 0; `execution/runs-of-points.md` § 1.2,
+(`engines/vibration-raman.md` § 3; `execution/runs-of-points.md` § 1.2,
 *The kind's pick*): every mode's calls are planned at the force constants,
 and the stage's ``raman-order`` weights choose -- 0 off, 1 on, above 1 on
 and ahead, a mode with no line as the stage's *Raman for* picks it.  Before
@@ -443,11 +443,11 @@ def _done_files(run: Path, index, *rels) -> None:
 @pytest.mark.parametrize("case", ["planned, nothing run",
                                   "ended on an empty pick, a call failed"])
 def test_a_modes_state_and_place_come_from_its_two_calls(tmp_path, case):
-    """A mode's state and place must come from its two calls by § 5.12
-    part 0.2's rule -- a side failed reads *failed*, never *done*, and
+    """A mode's state and place must come from its two calls by
+    `engines/vibration-raman.md` § 3.2's rule -- a side failed reads *failed*, never *done*, and
     modes are ranked *next*, 2, … by their first call to come, the
     equilibrium's turn not counted -- or the person sets weights on a wrong
-    reading (`engines/vibration.md` § 5.12, part 0.2, *a mode's state and
+    reading (`engines/vibration-raman.md` § 3.2, *a mode's state and
     place*; `web/spectra.md` § 3.4).  The rows as the run's own writers make
     them (`_index`), through `rows_of` and the declaration's `queue` as
     `continuation.points_state` composes them; once the walk has ended --

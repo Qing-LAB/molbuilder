@@ -1,5 +1,5 @@
 """MOLBUILDER'S EXAMPLE NOTEBOOKS IN THE PROJECTS TREE -- `molbuilder
-examples` (`execution/project-layout.md` § 2.6; `ops/installation.md`
+examples` (`execution/job-contracts.md` § 2.5; `ops/installation.md`
 § 2.1; the user, 2026-11-27: "all installation will cleanly put the correct
 version there", and of an example a person edited, "Replace it").
 
@@ -32,8 +32,8 @@ def _shipped():
 
 
 #: WHAT THE FOLDER HOLDS OF EACH SHIPPED NOTEBOOK BEFORE, and the word the
-#: command says of it (`project-layout.md` § 2.6: "each said as written,
-#: replaced or kept").
+#: command says of it (`execution/job-contracts.md` § 2.5: "each said as
+#: written, replaced or kept").
 _ROWS = {
     "a tree with no examples yet": (None, "written"),
     "an example the person changed": (b'{"cells": []}', "replaced"),
@@ -44,8 +44,8 @@ _ROWS = {
 @pytest.mark.parametrize("row", list(_ROWS))
 def test_molbuilder_examples_writes_the_shipped_notebooks_into_the_tree(
         row, isolated_projects_root):
-    """`project-layout.md` § 2.6: `molbuilder examples` writes each notebook
-    molbuilder ships into `<projects>/notebooks/examples/`, the current
+    """`execution/job-contracts.md` § 2.5: `molbuilder examples` writes each
+    notebook molbuilder ships into `<projects>/notebooks/examples/`, the current
     version in place of the one there, and says which it did; a file there
     molbuilder does not ship is left as it is; nothing else lands in the
     tree.  THE SILENT FAILURES: a person's Jupyter tab opening an example an
@@ -77,7 +77,7 @@ def test_molbuilder_examples_writes_the_shipped_notebooks_into_the_tree(
 
 
 def test_every_file_molbuilder_carries_for_its_examples_is_one_git_keeps():
-    """`project-layout.md` § 2.6: what an example reads stays in
+    """`execution/job-contracts.md` § 2.5: what an example reads stays in
     molbuilder's package -- so every file under its `data/examples/`, the
     notebooks and the runs they open, is one git takes into a commit: none
     matched by an ignore rule (`git check-ignore --no-index`, which judges a
@@ -224,9 +224,9 @@ def test_the_carried_co2_is_the_run_the_raman_step_test_makes_again(
 
 def test_a_tree_that_cannot_be_written_is_refused_in_words(
         isolated_projects_root):
-    """`project-layout.md` § 2.6: `molbuilder examples` refuses a projects
-    tree it cannot write into -- in words, naming the folder, exit 1, no
-    traceback.  THE SILENT FAILURE: a person asking for the examples and
+    """`execution/job-contracts.md` § 2.5: `molbuilder examples` refuses a
+    projects tree it cannot write into -- in words, naming the folder, exit
+    1, no traceback.  THE SILENT FAILURE: a person asking for the examples and
     meeting a Python traceback."""
     from molbuilder.cli import cli
     isolated_projects_root.chmod(0o555)

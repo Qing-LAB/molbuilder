@@ -2,8 +2,8 @@
 
 Contract: ``docs/engines/template.md`` § 3 (the required keys), § 4 (the TOML
 format and the writer's self-check), § 5 (the anatomy of an item), § 10
-(complete and lossless) · ``docs/execution/generator.md`` § 3.1 (the UI is a
-reader, and which keys serve it).
+(complete and lossless) · ``docs/web/form-schema.md`` § 1.1 (the UI is a reader,
+and which keys serve it) and § 2 (the round trip).
 
 What guards the file is the writer's own round-trip check (§ 4.1) plus the
 refusals § 3 asks for.
@@ -187,7 +187,7 @@ def test_a_future_major_is_read_said_and_refused_acting():
 
 
 # --------------------------------------------------------------------- #
-#  The UI is a reader — generator.md § 3.1a                             #
+#  The UI is a reader — web/form-schema.md § 1.1                        #
 # --------------------------------------------------------------------- #
 
 def test_every_item_carries_what_a_surface_needs_to_render_it():

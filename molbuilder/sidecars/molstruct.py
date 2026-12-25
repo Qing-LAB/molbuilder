@@ -101,7 +101,7 @@ def _into_regions(held, sidecar):
     except ImportError:                         # beside a job, in a bundle
         from structure import FROZEN_LABEL  # type: ignore[no-redef]
     # NONE HELD IS NO LABEL: a writer before v7 stated an empty list for a
-    # structure holding no atom (`structure-annotations.md` § 3).
+    # structure holding no atom (`structure-annotations.md` § 4a).
     if not held:
         return LEFT_OUT
     regions = sidecar.setdefault("regions", {})
@@ -137,7 +137,7 @@ def _atom_map_worked_out(_absent, sidecar):
     out by the one rule the map is checked against
     (`structure-molstruct.md` § 1): listed by engine index from the order
     record it states, or, with none, listed by user index, as every pair
-    saved for a person was (`model/overview.md` F4)."""
+    saved for a person was (`model/atom-index.md` § 5.2, F4)."""
     try:                                        # inside molbuilder
         from ..atom_permutation import AtomIndexMap
         from ..structure import atom_count_in, order_record_in
@@ -532,9 +532,9 @@ def to_dict(
     writer's (`persist.release`), or the file's own; a pair written before
     2.108.0 states none.
     ``atom_index_map`` -- which index the atoms are listed by, and each
-    atom's indices (`model/overview.md` § 2.2b) -- the codec's, from the door
-    that writes the pair, or the file's; read by the map's one reader.
-    Doesn't write anywhere; ``StructureCodec.write`` writes the pair.
+    atom's indices (`model/atom-index.md` § 5) -- the codec's, from the door
+    that writes the pair, or the file's; read by the map's one reader.  Doesn't
+    write anywhere; ``StructureCodec.write`` writes the pair.
     """
     if not isinstance(n_atoms_total, int) or n_atoms_total < 0:
         raise MolstructJsonError(
@@ -762,9 +762,9 @@ def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
         # Surface field-validation failures as the sidecar-layer error type,
         # preserving the clear per-field message from the dataclass invariants.
         raise MolstructJsonError(str(exc)) from exc
-    # THE ATOM INDEX MAP AGAINST THE ORDER RECORD (`model/overview.md`
-    # § 2.2b): one statement of one order -- a pair whose map says another
-    # order than its record is refused by name.
+    # THE ATOM INDEX MAP AGAINST THE ORDER RECORD (`model/atom-index.md` § 5):
+    # one statement of one order -- a pair whose map says another order than
+    # its record is refused by name.
     if MAP_KEY in sidecar_data:
         _map_agrees(sidecar_data[MAP_KEY], struct)
 
@@ -772,11 +772,11 @@ def apply_to_structure(struct, sidecar_data: Dict[str, Any]) -> None:
 def _map_agrees(block, struct) -> None:
     """THE MAP A SIDECAR STATES, read by the map's one reader and checked
     against the structure's order record through the map's own makers
-    (`model/overview.md` § 2.2b): with a record, listed by engine index
-    with that record's columns; with none, listed by user index, ``not
-    stated`` (F4), or by engine index with both columns the identity -- an
-    engine record whose sort moved nothing.  Refused by name otherwise: one
-    pair, one order."""
+    (`model/atom-index.md` § 5): with a record, listed by engine index with
+    that record's columns; with none, listed by user index, ``not stated``
+    (F4), or by engine index with both columns the identity -- an engine record
+    whose sort moved nothing.  Refused by name otherwise: one pair, one
+    order."""
     try:                                        # inside molbuilder
         from ..atom_permutation import (AtomIndexError, AtomIndexMap,
                                         LISTED_BY_ENGINE)

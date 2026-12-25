@@ -18,7 +18,7 @@ hands that spec to `script_emit.prepare_deck`, which validates, renders
 (`script_emit.render_deck`), writes and checks it.
 
 > **Vocabulary.** Cross-cutting terms (DFT, SCF, open/closed-shell, RKS/UKS, ECP)
-> are in the [`science/overview.md` glossary](?doc=science/overview.md). Key PySCF
+> are in the glossary, [`science/overview.md`](?doc=science/overview.md) § 8. Key PySCF
 > names: **`gto.M(...)`** builds the molecule object (geometry + basis +
 > charge/spin); **`mf`** is the mean-field SCF object — `dft.RKS(mol)`, `dft.UKS(mol)`,
 `scf.ROHF(mol)`, …, the class composed from the method and the spin treatment (carrying
@@ -62,9 +62,10 @@ flowchart LR
 > [`engines/vibration.md`](?doc=engines/vibration.md) § 4; § 7a below is
 > the one rule of this document that deck depends on.
 
-> **No engine has a verb** — the ruling is `conventions.md` § 3, decisions 7
-> and 34 (*"everything is a job set… a second way in is a second way to lose
-> your results"*): a deck is written by `jobset prep` from a description —
+> **No engine has a verb** — the ruling is [`process/conventions.md`](?doc=process/conventions.md) § 3,
+> *No engine has a verb either*, from the decision of 2026-08-11 in
+> [`design.md`](?doc=design.md) (*"everything is a job set … a second way in is a
+> second way to lose your results"*): a deck is written by `jobset prep` from a description —
 > `spec_for` → `prepare_deck` — and `pyscf/seam.py::pyscf_seam` builds
 > PySCF's `EngineSeam`.
 
@@ -93,7 +94,10 @@ flowchart LR
       --bundle P/optimization/water --target this --cpus-per-task 4
   ```
 
-  **A ladder is N decks** (§ 1.1a), declared in `task.json` and built by
+  **One deck per stage** ([`engines/stages.md`](?doc=engines/stages.md) § 1.1a);
+  which stages share a job is
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3. The ladder
+  is declared in `task.json` and built by
   `describe --engine pyscf --stage-strategy …`, which is the one door
   either engine's ladder is authored through.
 
@@ -122,10 +126,27 @@ by the config flag in column 2):
 | `<job>_<NN>_<stage>.log` | `log_file` (default on) | the verbose PySCF log, one per stage, named on the stage's token as every file molbuilder names is ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) |
 | `<job>.chk` | `chkfile` (default on) | PySCF checkpoint (density matrix, mol, energies) |
 | `<job>_initial.xyz` | `save_initial_xyz` | the input geometry, snapshotted right after `gto.M(...)`, before any optimization — in the engine's frame, as a pair carrying no run record of the input's either: its coordinates are the engine's, so the input's record's fingerprint does not describe them |
-| `<job>_optimized.xyz` | `save_optimized_xyz` AND `optimize` | the final relaxed geometry, as a pair — its `.molstruct.json` carries the structure's own facts (cell, kinds, regions, the engine's origin 0) and **no run record of the input's**: `info.relaxation` and `info.calculation` describe the run the input came out of, not this one, so they stay behind, with the input's record history; this run's relaxation record (`info.relaxation`) is read from its own output by the one reader when the run is exported from the Results tab ([`model/parse.md`](?doc=model/parse.md) § 5b) — the deck writes no copy of it: one reader, one record, so a PySCF-relaxed geometry never carries another run's tolerance, force or level of theory. **Its level of theory is recorded by no door yet**: `info.calculation` (the charge, spin, basis and functional a run carried) is read from a SIESTA deck only (`parse.contract.contract_of`), so neither this pair nor the Results tab's export of a PySCF run carries one, and a later calculation with a blank charge or spin works them out from the structure (`science/chemistry-correctness.md` § 2a) — state them when the molecule is charged or open-shell. No reader of a PySCF script's level of theory is built. |
+| `<job>_optimized.xyz` | `save_optimized_xyz` AND `optimize` | the final relaxed geometry, as a pair; its `.molstruct.json` carries the structure's own facts (cell, kinds, regions, the engine's origin 0) and no run record — see the note below the table |
 | `<job>_<NN>_<stage>_geom_optim.xyz` | `optimize` + `write_trajectory` | streaming per-stage trajectory (multi-frame XYZ, one frame per accepted step) |
 | `<job>_<NN>_<stage>.molwatch.log` | `write_molwatch_log` + `optimize` | the per-step trajectory log (§ 4), one per stage; the Results-tab inspector's single-file input |
 | `<job>.constraints.txt` | `optimize` AND atoms are held | the held atoms, in geomeTRIC's own format (`$freeze`, `xyz <1-based>`) |
+
+**What the relaxed geometry's pair carries.** No run record of the input's:
+`info.relaxation` and `info.calculation` describe the run the input came out
+of, not this one, so they stay behind with the input's record history. This
+run's relaxation record (`info.relaxation`) is read from its own output by
+the one reader when the run is exported from the Results tab
+([`model/parse.md`](?doc=model/parse.md) § 5b); the deck writes no copy of it —
+one reader, one record — so a PySCF-relaxed geometry never carries another
+run's tolerance, force or level of theory. Its level of theory
+(`info.calculation`: the charge, spin, basis and functional) is read from a
+SIESTA deck only (`parse.contract.contract_of`), so neither this pair nor the
+Results tab's export of a PySCF run carries one, and a later calculation with
+a blank charge or spin works them out from the structure
+([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+§ 2a). **State the charge and spin when the molecule is charged or
+open-shell** (a reader of a PySCF script's level of theory is not yet built:
+[`plans/plan.md`](?doc=plans/plan.md) I2-196).
 
 > **The stage token sits immediately after the label, never inside the role**
 > ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a):
@@ -144,11 +165,12 @@ The script's header `Outputs:` block lists **exactly** this set for the active
 config — no under- or over-promising. `job_name` stays unsuffixed so
 `.chk`/`_optimized.xyz` transfer across stages.
 
-> **A PySCF ladder is N decks and N jobs**, like SIESTA's
-> ([`stages.md § 1.1a`](?doc=engines/stages.md)): each stage writes its own log
+> **One deck per stage**, as SIESTA's ([`engines/stages.md`](?doc=engines/stages.md)
+> § 1.1a; which stages share a job:
+> [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3): each stage writes its own log
 > under the deck's own token — `<label>_<NN>_<stage>.log` and
 > `<label>_<NN>_<stage>.molwatch.log`
-> ([`job-contracts.md § 6.3`](?doc=execution/job-contracts.md)). **The stage
+> ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3). **The stage
 > token is a render argument, not a config field**:
 > `spec_for(struct, config, *, names=…)` carries it in the stage's names
 > (`runfiles.RunNames`), through which every name the deck writes resolves;
@@ -158,11 +180,11 @@ config — no under- or over-promising. `job_name` stays unsuffixed so
 
 ## 2a. GPU — `use_gpu`, and the run-time probe
 
-> **The cross-engine rule is [`overview.md`](?doc=engines/overview.md) § 3a**
-> (G-1…G-5). **This section is PySCF's mechanism**: its answers differ from
+> **The cross-engine rules are [`execution/gpu.md`](?doc=execution/gpu.md)'s**
+> (G1–G11). **This section is PySCF's mechanism**: its answers differ from
 > SIESTA's.
 
-**`use_gpu` is a user flag, off by default** (G-1). Turning it on makes the
+**`use_gpu` is a user flag, off by default** ([`execution/gpu.md`](?doc=execution/gpu.md) G1, G2). Turning it on makes the
 script probe the GPU when it starts and move its SCF object onto it — both
 molbuilder's, imported from the bundle (`runtime_info.probe_gpu`,
 `runtime_info.to_gpu`, § 3):
@@ -184,8 +206,8 @@ from gpu4pyscf's own classes when `_USING_GPU` — one way per script.
 login node and run on a GPU node, so the device is not visible when the script
 is written. SIESTA's check *can* happen at `prep` because what it needs is an
 **environment**, which the preparing machine can see —
-[`overview.md`](?doc=engines/overview.md) § 3a explains why that difference is
-forced rather than chosen.
+[`engines/overview.md`](?doc=engines/overview.md) § 3a's table and [`execution/gpu.md`](?doc=execution/gpu.md) G8 explain
+why that difference is forced rather than chosen.
 
 **There is no CPU fallback** *(user, 2026-08-17)*. All three failure paths —
 `gpu4pyscf` not importable, no usable device, a failed `.to_gpu()` promotion —
@@ -203,8 +225,7 @@ handed. Promoting early hands it an incomplete one. `.newton()` is applied
 *after* the promotion instead, since gpu4pyscf's own SCF classes carry it.
 
 > **Benchmarking a PySCF GPU trial.** A trial that *completed* and asked for
-> the GPU used one — so § 3a's G-5a is about reading the record: report
-> `gpu_used`, never the flag. A trial that could not get the GPU **fails**, and
+> the GPU used one — report `gpu_used`, never the flag. A trial that could not get the GPU **fails**, and
 > a failed trial is a missing point, which is visible.
 
 > **The Raman block runs on the CPU even with the GPU on, and that is not a
@@ -212,8 +233,8 @@ handed. Promoting early hands it an incomplete one. `.newton()` is applied
 > gpu4pyscf ships one too (`gpu4pyscf.properties.polarizability`, 1.8.1),
 > which molbuilder does not call. **So does a held-atom Hessian**:
 > gpu4pyscf's analytic Hessian takes no list of atoms, so the reduced
-> route's mean field is the CPU's ([`vibration.md`](?doc=engines/vibration.md)
-> § 4.4 gives the rule and its evidence). § 3a's G-5 governs
+> route's mean field is the CPU's ([`engines/vibration.md`](?doc=engines/vibration.md)
+> § 4.4 gives the rule and its evidence). [`execution/gpu.md`](?doc=execution/gpu.md) G6 governs
 > *availability* — whether the GPU you asked for is there — not
 > *coverage*, which is which operations the engine can run on it.
 
@@ -224,7 +245,8 @@ tests (run it, assert the log) over structural ones (a line appears).
 
 **Logging.** All PySCF runtime output for one stage goes to that stage's own
 `<job>_<NN>_<stage>.log`. `gto.M(..., output=…)` opens it once and the run keeps
-that handle. A ladder is N jobs (§ 1.1a), so appending across stages is not a
+that handle. Each stage is its own deck and its own run
+([`engines/stages.md`](?doc=engines/stages.md) § 1.1a), so appending across stages is not a
 thing a script has to arrange — each writes its own file, exactly as SIESTA's
 stages do. **Forbidden in any generated script:**
 (1) a *second* `gto.M(...)` after the initial build (it truncates the log; the
@@ -250,80 +272,92 @@ chooses it. No template this molbuilder writes names the retired
 `optimizer` item: an older template holding it is read without it, said
 with its value, and prep refuses one naming another optimizer than
 geomeTRIC, the way on to take it out (the item history,
-`execution/job-contracts.md` § 6.1b; `engines/template.md` § 3).*
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b; [`engines/template.md`](?doc=engines/template.md) § 3).*
 
-**molbuilder's own code travels beside the script, in one file — `mb_pyscf.pyz`**.
-The script runs under `molbuilder-pySCF`, where molbuilder
-is not installed, and everything of molbuilder's it runs it **imports** from
-`mb_pyscf.pyz`: a Python zip of those modules' own files, and of what each
-says it imports beside the job (`runwrap.members`), built from its row in
-`runwrap.BUNDLES` by the one builder the monitor's and the SIESTA finish's
-bundles come from. The modules the script imports from are that row's
-starting modules, both ways: a deck writer handing `emit_bundle_imports` an
-object from any other module is refused at render, and each of them is one a
-deck imports from. Every PySCF script imports its thread and
-GPU set-up (`runtime_info`: the thread count and the BLAS caps, set before
-numpy loads; the facts a run records about itself; the GPU's probe, and for an
-optimization the promotion of its SCF object onto the device);
-the progress-log writer (`MolwatchEmitter`, § 4), which also writes the log's
-end lines at exit; the structure codec — every geometry the run saves is a
-pair written by it (`StructureCodec.write_moved`,
-[`model/structure.md`](?doc=model/structure.md) § 2.4), and a run that continues
-takes the last one's coordinates back through the codec
-(`StructureCodec.geometry_of`, the file's geometry alone) and pairs them with
-its own deck's labels, one per atom in the order PySCF keeps — a label an
-ECP is keyed by stays the label ([`model/chemistry.md`](?doc=model/chemistry.md)
-§ 3); and the relaxation (`relax_policy.relax`, below). A vibration script
-imports, besides, every rule its phases run — the HOMO rule, the Hessian,
-the modes' one assembly the SIESTA route calls too, the thermochemistry, the
-strengths, the result's record and its writer, the mode selector and the
-probe — each by name in [`vibration.md`](?doc=engines/vibration.md) § 4.1,
-the one list of them. Prep writes the file beside
-every PySCF script and copies it into every run with the script. Its first
-lines, right after its docstring, put that file on the import path — when the
-file is not there, the script stops on that line and says so — and size its
-threads (`runtime_info.cap_threads`), from a member that imports only the
-standard library: **the thread caps must be set before numpy is imported**, or
-BLAS starts on every core, so everything else is imported after numpy's own
-import, still before PySCF computes anything. The thread count is the run's
-own when its settings state one; else what the run script exported or the
-scheduler allocated — the variables `runtime_info.THREAD_SOURCES` names, in
-that order, the list the run script's own chain is built from
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.2); else the
-node's physical cores. **The node's physical cores are counted once per
-run**: by its run script's one probe, which exports them
-(`runtime_info.NODE_CORES_VAR`), so the count the script records in its
-runtime facts is the one the run's session log says; a script run by hand,
-outside its run script, counts them itself. A script imports every piece its kind can call,
-whatever its settings call: the imports are its load check.
+**What ships with a PySCF job.** The script runs under `molbuilder-pySCF`,
+where molbuilder is not installed, so molbuilder's own code it runs travels
+beside it in one file, **`mb_pyscf.pyz`**. Prep writes that file beside every
+PySCF script and copies it into every run with the script.
 
-**No molbuilder function is copied into a script.** What is still written in it
-as text is its anchor — the folder it sits in, found from its own path when it
-starts, before PySCF or geomeTRIC can change directory, and `_mb_outfile`, which
-puts every output there: the bundle is found through it, so it cannot come from
-the bundle — and the run itself: its values, the SCF and theory dressers built
-from its settings (§ 7a), a vibration's per-run helpers, its choice of
-gpu4pyscf's classes and the relaxation's block, which it fills step by step,
-and the Raman activity's formula, which has no branch
-([`vibration.md`](?doc=engines/vibration.md) § 6.4). **Each import from the
-bundle is bound as `_mb_<its name>`** (`_mb_StructureCodec`, `_mb_constants`),
-so an import of ours can never take a name the engine owns (`gto`, `scf`); the
-script's own names — `JOB`, `mol`, `mf`, `state` — are the run's, written as a
-person reads them. A member imports the standard library and numpy at load —
-and netCDF4, in the data-file framework every NetCDF file molbuilder writes
-goes through (`ncdata`) — and in the functions the script calls also ASE and
-PySCF itself, with gpu4pyscf and cupy for a run on the GPU. The PySCF env
-carries ASE and netCDF4 for it (`envs/recipes.py`). A member imports the
-other members too, each reaching the next two ways: the package first, the
-bundle second; psutil inside the core count, where the env has it; and the
-host's packages only in functions the script never calls ([`configuration.md`](?doc=configuration.md) § 2.3). What moves is the job's
-folder — the script, its run script and the bundles beside it; a script copied
-on its own does not run. *(The user, 2026-10-05: "we could use one code base
-and maintain it rather than through generated python code"; "move the rest
-into the bundle".)*
+- **Move the folder, not the script.** What moves is the job's folder — the
+  script, its run script and the bundles beside it. A script copied on its own
+  does not run: its first lines look for the bundle and, when it is not
+  there, the script stops on that line and says so.
+- **The thread count it runs on.** The run's own when its settings state one;
+  else what the run script exported or the scheduler allocated — the
+  variables `runtime_info.THREAD_SOURCES` names, in that order, the list the
+  run script's own chain is built from
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.2); else
+  the node's physical cores. **The node's physical cores are counted once per
+  run**, by the run script's one probe, which exports them
+  (`runtime_info.NODE_CORES_VAR`), so the count the script records in its
+  runtime facts is the one the run's session log says; a script run by hand,
+  outside its run script, counts them itself.
+- **What the script itself holds.** No molbuilder function is copied into
+  it. What is still written in it as text is its anchor — the folder it sits
+  in, found from its own path when it starts, before PySCF or geomeTRIC can
+  change directory, and `_mb_outfile`, which puts every output there (the
+  bundle is found through the anchor, so the anchor cannot come from the
+  bundle) — and the run itself: its values, the SCF and theory dressers built
+  from its settings (§ 7a), a vibration's per-run helpers, its choice of
+  gpu4pyscf's classes, the relaxation's block, which it fills step by step,
+  and the Raman activity's formula, which has no branch
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.4).
+
+*(The user, 2026-10-05: "we could use one code base and maintain it rather
+than through generated python code"; "move the rest into the bundle".)*
+
+**How the deck finds it (for developers).** The bundle is a Python zip of
+the modules the script imports from and of what each says it imports beside
+the job (`runwrap.members`), one row of `runwrap.BUNDLES`; how a bundle is
+built, the rule for joining one, and how its members import each other —
+the package first, the bundle second — are
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What
+ships beside a job*. PySCF's own:
+
+- **The starting modules, both ways.** The modules the script imports from
+  are that row's starting modules: a deck writer handing
+  `emit_bundle_imports` an object from any other module is refused at render,
+  and each starting module is one a deck imports from.
+- **What every PySCF script imports.** Its thread and GPU set-up
+  (`runtime_info`: the thread count and the BLAS caps, set before numpy
+  loads; the facts a run records about itself; the GPU's probe, and for an
+  optimization the promotion of its SCF object onto the device); the
+  progress-log writer (`MolwatchEmitter`, § 4), which also writes the log's
+  end lines at exit; the structure codec — every geometry the run saves is a
+  pair written by it (`StructureCodec.write_moved`,
+  [`model/structure.md`](?doc=model/structure.md) § 2.4), and a run that
+  continues takes the last one's coordinates back through the codec
+  (`StructureCodec.geometry_of`, the file's geometry alone,
+  [`model/structure.md`](?doc=model/structure.md) § 2.3) and pairs them with
+  its own deck's labels, one per atom in the order PySCF keeps — a label an
+  ECP is keyed by stays the label
+  ([`model/chemistry.md`](?doc=model/chemistry.md) § 3); and the relaxation
+  (`relax_policy.relax`, below). A vibration script imports, besides, every
+  rule its phases run, each by name in
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 4.1, the one list of
+  them.
+- **The first lines.** Right after its docstring the script puts the bundle on
+  the import path and sizes its threads (`runtime_info.cap_threads`), from a
+  member that imports only the standard library: **the thread caps must be
+  set before numpy is imported**, or BLAS starts on every core, so everything
+  else is imported after numpy's own import, still before PySCF computes
+  anything.
+- **The imports are its load check.** A script imports every piece its kind
+  can call, whatever its settings call.
+- **Names.** Each import from the bundle is bound as `_mb_<its name>`
+  (`_mb_StructureCodec`, `_mb_constants`), so an import of ours can never take
+  a name the engine owns (`gto`, `scf`); the script's own names — `JOB`,
+  `mol`, `mf`, `state` — are the run's, written as a person reads them.
+- **The packages a member imports.** The standard library and numpy at load —
+  and netCDF4, in the data-file framework every NetCDF file molbuilder writes
+  goes through (`ncdata`) — and, in the functions the script calls, also ASE
+  and PySCF itself, with gpu4pyscf and cupy for a run on the GPU; psutil
+  inside the core count, where the environment has it. The PySCF environment
+  carries ASE and netCDF4 for it (`envs/recipes.py`).
 
 **The run settings stand in one block, at the script's head**. The
-RUN-SETTINGS block ([`job-contracts.md`](?doc=execution/job-contracts.md)
+RUN-SETTINGS block ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 § 3.1) holds the names the script gives the run settings its run card states
 — `THREADS`, `USE_GPU`, `GPU_COUNT`, `MAX_MEMORY_MB`, `WALL_SLACK` — and every other line reads them by name: the thread caps,
 the GPU probe (§ 2a), `gto.M`'s `max_memory`, the runtime facts, the
@@ -348,7 +382,7 @@ driver catches it, and `geometric_solver.kernel` returns the flag with the geome
   of an unmet relaxation opens with, a batch's warning, `proceed`'s and the
   vibration result's own (`relax_policy.criteria_unmet_words`) — so no later
   stage can start from a geometry nobody accepted: a hand-over takes only a run that finished (exit code 0, its output
-  saying no stop) ([`job-system.md`](?doc=execution/job-system.md) § 5.4). **The geometry each
+  saying no stop) ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4). **The geometry each
   step reached is kept** in `_optimized.xyz`, written after every geomeTRIC step
   as SIESTA writes its `.XV` *(user, 2026-10-06)* — so the stage launched again
   continues from where it got to, the step limit's stop and the time limit's alike;
@@ -367,14 +401,15 @@ driver catches it, and `geometric_solver.kernel` returns the flag with the geome
 - **`proceed`** → the run takes the geometry it reached and says so. What its
   record says about that geometry is the judged force — the free atoms' largest
   force component against the stage's criterion (the reader's record for an
-  optimisation, `model/parse.md` § 5b.1; the vibration result's
+  optimisation, [`model/parse.md`](?doc=model/parse.md) § 5b.1; the vibration result's
   `relaxation.converged`) — which can pass while geomeTRIC's other criteria,
   displacement and energy, did not; the warning names what did not. **The saved
   geometry says so too**: its comment line reads *Optimized geometry* only
   where geomeTRIC's criteria were met, and *the relaxation did not converge*
   where it stopped short — on the optimization deck and the vibration deck's
   relaxation alike, worded in the run's words table, which a launched stage's
-  same-calculation reading sets aside (2.77.5; F12's reviews, D10).
+  same-calculation reading sets aside (§ 8, and
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 5).
 
 **Every step's SCF must converge, whatever the policy** (`assert_convergence=True`
 on every call): a gradient from an unconverged SCF is not a force, so an SCF that
@@ -394,11 +429,6 @@ flowchart TD
     P -->|proceed| PR["keep the geometry reached, record<br/>'not converged', exit 0.<br/>A person decides whether the<br/>next stage starts from it"]
 ```
 
-**The stage's own setting decides, and nothing overrides it.** A deck is one
-stage and cannot see the others, so there is no *"is this the last one?"*
-branch to take — and none is wanted: **stages are run by hand, one at a time,
-and a person reads each result before starting the next** *(user, 2026-08-18)*.
-
 *Budget example:* a `continue` stage with `geom_max_steps=200` and `geom_continue_retries=2`
 runs up to `200 × (1 + 2) = 600` steps before it finally halts.
 
@@ -417,15 +447,17 @@ refuses what cannot run, by name, before any text: `restricted` with a count abo
 PySCF occupies exactly N↑ and N↓, so no moment floats (ES6) — and for a vibration
 anything but `restricted` (ES4): restricted-open takes the analytic Hessian ROHF/ROKS
 lack, and unrestricted waits for the spectrum record's second spin channel
-([`vibration.md`](?doc=engines/vibration.md) § 3.1). Parity at the
+([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1). Parity at the
 resolved charge (ES3) and the open-shell guard (ES9) are the state's one family,
 asked from `validate`.
 
-**Charge.** The `gto.M(...)` charge is the state's, resolved in the one order: a
-stated `net_charge` wins (including `0`); otherwise the charge of the run the
-structure came out of (ES7); otherwise `formal_charge_from_phosphates(struct)`
-(the backbone phosphate rule — charged side chains Asp/Glu/Lys/Arg/His are **not**
-counted: state the charge). The deck writes each value beside its source (the
+**Charge.** The `gto.M(...)` charge is the state's, resolved in the one order
+([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+§ 2a.1a): a stated `net_charge` wins (including `0`); otherwise the charge of
+the run the structure came out of (ES7); otherwise
+`formal_charge_from_phosphates(struct)` (the backbone phosphate rule,
+[`model/chemistry.md`](?doc=model/chemistry.md) § 1 — charged side chains
+Asp/Glu/Lys/Arg/His are **not** counted: state the charge). The deck writes each value beside its source (the
 optimization deck only with *Verbose inline comments* on).
 
 **ECP — two plain fields, and nothing is chosen for you.** `cfg.ecp` names the
@@ -462,14 +494,10 @@ nothing matches. **Empty means empty** — it never means *pick one for me*.
 
 A PySCF deck is its own engine, so the time limit reaches it as a deadline it
 reads at start from its environment — `MB_WALL_S` (the seconds the job was
-sent with, set by the launch: on a queue, on the send line — the time limit of the
-header prep wrote, or the launch's `--time` restating it; a run here, in its
-environment — its run card's time limit, each member of a walk its own; a run
-whose card states no time limit is told none), `MB_JOB_STARTED` (the job's start, an epoch second: the
-header sets it, or the run script where the header stated none) and
-`MB_WALL_SLACK_S` (the run card's `wall_slack`: the run script sets it)
-([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6);
-any of them absent, no deadline, and the deck runs until it is done.
+sent with), `MB_JOB_STARTED` (the job's start, an epoch second) and
+`MB_WALL_SLACK_S` (the run card's `wall_slack`); who sets each, on a queue and
+on a run here, is [`execution/running-a-job.md`](?doc=execution/running-a-job.md)
+§ 3.6. Any of them absent, no deadline, and the deck runs until it is done.
 `relax_policy.wall_deadline()` is the one reader, shipped beside the deck.
 
 - **A relaxation** (`relax_policy.relax`, `deadline=`) checks it in the
@@ -524,7 +552,7 @@ prefix, so there's no column-width fragility:
 # units: energy=eV, force=eV/Ang, coords=Ang
 # created: <ISO8601 local timestamp>
 # frozen_atoms: <i> <j> ...              # optional -- the atoms the run holds, by engine index, from 0
-# atom_index_map: {"atoms_listed_by": "engine_index", ...}   # optional -- which index the log's atoms are listed by (model/overview.md § 2.2b)
+# atom_index_map: {"atoms_listed_by": "engine_index", ...}   # optional -- which index the log's atoms are listed by (model/atom-index.md § 5)
 # runtime.<key>: <value>                 # optional, repeated (threads, cores, gpu, ...) -- never the machine's name (engines/vibration.md § 6.2)
 # convergence.<token>.<key>: <value>     # optional, repeated -- the stage's targets, under its token
 
@@ -558,7 +586,7 @@ says `gnorm(eV/Ang)` scaled it as a force, and the reader converts it back.
   file format's and does not change; the reader surfaces it under the name that
   states which clock it is, `wall_clock_s`, because a SIESTA `.out` puts an
   *elapsed* count in the same conceptual slot and the two must not be confused
-  ([`model/parse.md § 2a`](?doc=model/parse.md)). A PySCF log therefore supports
+  ([`model/parse.md`](?doc=model/parse.md) § 2a). A PySCF log therefore supports
   "last result at 14:32" where a SIESTA one cannot, and says so with a null
   rather than a plausible wrong number.
 
@@ -580,9 +608,9 @@ says `gnorm(eV/Ang)` scaled it as a force, and the reader converts it back.
   a re-entry's start included, § 3) — both documented PySCF/geomeTRIC extension
   points.
 - **The convergence-header key grammar**: `convergence.<token>.<leaf>`, every
-  run being staged (`stages.md` § 6.5) — and the
+  run being staged ([`engines/stages.md`](?doc=engines/stages.md) § 6.5) — and the
   `<token>` is the stage's artifact token, **digit-first**
-  (`01_coarse`, [`job-contracts.md` § 6.3](?doc=execution/job-contracts.md)),
+  (`01_coarse`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3),
   never an identifier-shaped `stageN`. One reader owns the grammar
   (`parse/engines/molwatch_grammar.py::parse_convergence_line`), and no other
   spells it.
@@ -590,23 +618,24 @@ says `gnorm(eV/Ang)` scaled it as a force, and the reader converts it back.
   uncaught exception ended the run, then `# concluded: <stamp>` at every exit,
   clean or not — the engine-neutral end-of-run
   marker `jobset status` and the Results page read
-  ([`running-a-job.md` § 4](?doc=execution/running-a-job.md)). And, when the relaxation returns, `# relaxed: yes` or `# relaxed: no` (`FOOTER_RELAXED`, written by `MolwatchEmitter.relaxed` from the deck's own `_GEOM_CONVERGED`): the run's ending reads it as its geometry verdict, so a PySCF relaxation's *geometry yes / NO* is stated as SIESTA's is (`web/results.md` § 2.4; 2026-10-18).
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4). And, when the relaxation returns, `# relaxed: yes` or `# relaxed: no` (`FOOTER_RELAXED`, written by `MolwatchEmitter.relaxed` from the deck's own `_GEOM_CONVERGED`): the run's ending reads it as its geometry verdict, so a PySCF relaxation's *geometry yes / NO* is stated as SIESTA's is ([`web/results.md`](?doc=web/results.md) § 2.4; 2026-10-18).
 
 ---
 
-## 5. A ladder is N decks and N jobs
+## 5. One deck per stage
 
-**PySCF runs a ladder exactly as SIESTA does** ([`stages.md`
-§ 1.1a](?doc=engines/stages.md)): the ladder is declared once in `task.json`,
-`prep` renders one deck per stage, and each stage is its own job. There is no
-in-script loop over stages, and no stage list in the engine config.
+**PySCF runs a ladder exactly as SIESTA does**
+([`engines/stages.md`](?doc=engines/stages.md) § 1.1a): the ladder is declared
+once in `task.json`, and `prep` renders one deck per stage; which stages share
+a job is [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3. There
+is no in-script loop over stages, and no stage list in the engine config.
 
 - **Where a stage's numbers come from.** `task.json`'s `Stage.overrides`, on the
   shared schema — `scf_conv_tol`, the five geomeTRIC criteria `geom_gmax` /
   `geom_grms` / `geom_dmax` / `geom_drms` / `geom_etol` (**g** = gradient/force,
   **d** = displacement/step; **max**/**rms** = per-atom peak vs root-mean-square;
   **etol** = energy), and `geom_max_steps`. The per-tier values are
-  [`tuning.md` § 2.4](?doc=engines/tuning.md)'s table, and that table is the
+  [`engines/tuning.md`](?doc=engines/tuning.md) § 2.4's table, and that table is the
   authority for them.
 - **The shipped ladder** is the one ladder rule's over `PYSCF_STAGE_PRESETS`
   (`jobset/ladder.py::engine_ladder("pyscf", strategy)`), whose stages
@@ -617,7 +646,7 @@ in-script loop over stages, and no stage list in the engine config.
   (`<JOB>_optimized.xyz`) and the converged density (`<JOB>.chk`), carried
   at the next stage's first launch when its `restart` says `continue` — the same pair SIESTA
   carries as `.XV` and `.DM`, declared in
-  [`job-contracts.md` § 4.2a](?doc=execution/job-contracts.md)'s warm-file rules.
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a's warm-file rules.
   The script takes that geometry's coordinates through the codec, its own labels beside them (§ 3); a file
   it cannot read stops the run with the reader's words, rather than starting
   again from the input geometry.
@@ -627,16 +656,13 @@ in-script loop over stages, and no stage list in the engine config.
   > what gets read is decided by `restart`, not found by searching; a checkpoint
   > that merely lies in the folder is a density from a calculation nobody said
   > to continue.
-- **What a deck decides on its own** is one stage's non-convergence policy:
-  `on_nonconvergence` ∈ {`proceed`, `continue`, `halt`} with
-  `geom_continue_retries` for the middle one. A deck cannot see the other stages,
-  so there is no "force the last one to halt" override — SIESTA has never had
-  one either, and the user's setting stands.
+- **What a deck decides on its own** is one stage's non-convergence policy,
+  `on_nonconvergence`, with `geom_continue_retries` for `continue` (§ 3).
 
 **Why not keep the in-script loop.** A ladder exists so somebody looks between
 the stages, and looking requires a stage to have *ended*. Everything the workflow
 offers between stages — open the next run, name the run it continues from,
-read what happened, redo one stage with different numbers — is per-job machinery
+read what happened, redo one stage with different numbers — is per-stage machinery
 that a single process running every stage can reach none of.
 
 ---
@@ -644,7 +670,7 @@ that a single process running every stage can reach none of.
 ## 6. Publication-quality parameters
 
 The **current generator defaults are screening-tier**: `def2-SVP` basis, `B3LYP`
-functional, **`d3bj` dispersion on** (`config/pyscf.py`'s `basis`, `functional` and `dispersion` defaults) — i.e.
+functional, **`d3bj` dispersion on** (the catalogue's `basis`, `functional` and `dispersion` defaults, [`engines/template.md`](?doc=engines/template.md) § 2.1a) — i.e.
 B3LYP-D3(BJ)/def2-SVP. That's fine for a first pass; for a defensible paper on a
 simple organic molecule (10–60 atoms), the one change that matters is the basis:
 
@@ -660,22 +686,16 @@ mf.disp = "d3bj"          # Grimme-D3(BJ). Use the SPLIT form (mf.xc + mf.disp):
                           # (ValueError); "b3lyp-d3bj" (no parens) also works.
 ```
 
-Convergence thresholds in the shipped script are already Gaussian-OPT defaults —
-what reviewers expect. The **tier framework** (shared with SIESTA — see `tuning.md`):
-
-| Knob | Publishable (`GAU`) | Tight — shipped stage-3 | Very-tight — `GAU_TIGHT` |
-|---|---|---|---|
-| `convergence_gmax` (Ha/Bohr) | **4.5e-4** (≈ 0.023 eV/Å) | 2.0e-4 (≈ 0.01 eV/Å) | 1.5e-5 |
-| `convergence_grms` (Ha/Bohr) | 3.0e-4 | 1.0e-4 | 1.0e-5 |
-| `convergence_dmax` / `drms` (**Å**) | 1.8e-3 / 1.2e-3 | 1.0e-3 / 5.0e-4 | 6.0e-5 / 4.0e-5 |
-| `convergence_energy` (Ha) | 1e-6 | 1e-6 | 1e-6 |
-| `mf.conv_tol` (Ha) | 1e-9 | 1e-10 | 1e-10 |
-
-*(`dmax`/`drms` are in **Å**, gradients in Ha/Bohr — verified vs `geometric/params.py`.
-Tier names match `tuning.md` § 2.4: the **shipped stage-3 default is the crystal-safe
-Tight** (`gmax 2e-4`, ≈ VASP `EDIFFG=-0.01`); **very-tight** is geomeTRIC's `GAU_TIGHT`,
-opt-in for molecule vib/IR/NEB. For reaction kinetics, geomeTRIC's even-tighter
-`GAU_VERYTIGHT` preset (`gmax 2e-6`) is available via `convergence_set='GAU_VERYTIGHT'`.)*
+Convergence thresholds in the shipped script are already Gaussian's `OPT`
+defaults — what reviewers expect: the `medium` stage is geomeTRIC's `GAU`
+preset (`gmax` 4.5×10⁻⁴ Ha/Bohr ≈ 0.023 eV/Å, SCF 1×10⁻⁹ Ha). The `tight`
+stage is the crystal-safe tier (`gmax` 2×10⁻⁴ Ha/Bohr, ≈ VASP `EDIFFG=-0.01`);
+the very-tight values, geomeTRIC's `GAU_TIGHT`, are opt-in for a molecule's
+vibrations, IR or NEB; geomeTRIC's `GAU_VERYTIGHT` for reaction kinetics is
+reached by stating the five `geom_*` items at its values. Every value, per
+stage and per tier, is [`engines/tuning.md`](?doc=engines/tuning.md) § 2.4 (the
+five geomeTRIC criteria, with their units) and § 2.5 (`mf.conv_tol`), the
+tiers shared with SIESTA.
 
 **Basis / functional** (the exact strings PySCF accepts — in a paper you write the
 conventional form, e.g. "B3LYP-D3(BJ)", "ωB97M-V"):
@@ -687,8 +707,9 @@ conventional form, e.g. "B3LYP-D3(BJ)", "ωB97M-V"):
   charge-transfer / π-stacked systems (**not** `wb97x-d` — PySCF 2.14 blacklists it,
   raising `NotImplementedError`; `wb97m-v`/`wb97x-v` ship dispersion internally, no
   separate `mf.disp`); `pbe0`, `m06-2x`, `r²scan`+`d3bj` are alternatives. Plain
-  `b3lyp` with no dispersion is no longer publishable above ~10 atoms (the
-  dispersion-importance basis is the Grimme D3(BJ) work cited below).
+  `b3lyp` without a dispersion correction misses van der Waals binding, and
+  reviewers expect a correction such as D3(BJ) [Grimme2010, Grimme2011]; the
+  line at 10 atoms is a rule of thumb *(source needed)*.
 
 **Methods-section template** (paste-and-edit for a paper):
 
@@ -699,10 +720,11 @@ conventional form, e.g. "B3LYP-D3(BJ)", "ωB97M-V"):
 > Resolution-of-the-identity fitting [3] with the matching def2-*-jkfit auxiliary basis
 > (def2-tzvp-jkfit for def2-TZVP) was applied to the Coulomb and exact-exchange builds.
 
-Citations to include: **[1]** Sun et al., *JCP* **153**, 024109 (2020); **[2]** Wang
+Citations to include (keyed where `docs/science/references.bib` holds the work):
+**[1]** PySCF [Sun2020] — Sun et al., *JCP* **153**, 024109 (2020); **[2]** Wang
 & Song, *JCP* **144**, 214108 (2016); **[3]** Weigend, *J. Comput. Chem.* **29**, 167 (2008);
-B3LYP — Becke, *JCP* **98**, 5648 (1993) + Lee-Yang-Parr, *PRB* **37**, 785 (1988);
-D3(BJ) — Grimme et al., *J. Comp. Chem.* **32**, 1456 (2011); def2-TZVP — Weigend &
+B3LYP — [Becke1993], Becke, *JCP* **98**, 5648 (1993) + Lee, Yang & Parr, *PRB* **37**, 785 (1988);
+D3(BJ) — [Grimme2011], Grimme et al., *J. Comp. Chem.* **32**, 1456 (2011); def2-TZVP — Weigend &
 Ahlrichs, *PCCP* **7**, 3297 (2005); ωB97X-V (if used) — Mardirossian &
 Head-Gordon, *PCCP* **16**, 9904 (2014); ωB97M-V (if used) — Mardirossian &
 Head-Gordon, *JCP* **144**, 214110 (2016).
@@ -723,10 +745,13 @@ PySCF stops the SCF when **both** of these hold:
 | energy change | how much the total energy moved on the last cycle | `mf.conv_tol` | `scf_conv_tol` (default `1e-9` Ha) |
 | orbital gradient | how far the orbitals still are from stationary | `mf.conv_tol_grad` | `scf_conv_tol_grad` (default `0` → PySCF derives it) |
 
+How the Results tab draws each residual against its tolerance, for both
+engines: [`web/trajectory.md`](?doc=web/trajectory.md) § 3.0.
+
 Both are written with **two significant figures** — `mf.conv_tol  = 1.0e-09`,
 `mf.conv_tol_grad = 2.5e-06` — so a requested value reaches PySCF as asked;
 a value given with more figures is rounded to two (user, 2026-10-07; SIESTA's
-`DM.Tolerance` and `DM.EnergyTolerance` the same, [`siesta.md`](?doc=engines/siesta.md) § 3).
+`DM.Tolerance` and `DM.EnergyTolerance` the same, [`engines/siesta.md`](?doc=engines/siesta.md) § 3).
 
 When you leave `conv_tol_grad` unset, PySCF derives it — `scf/hf.py`, verified
 against the installed 2.14.0 source:
@@ -875,7 +900,7 @@ knob twice** — so no deck shows an SCF parameter it does not read.
 
 **The applier rule.**  A deck that constructs ONE `mf` (the optimization
 deck) applies the section inline at that site through the Sections
-machinery, exactly as it does today.  A deck that constructs MANY — the
+machinery.  A deck that constructs MANY — the
 vibration deck builds an equilibrium `mf`, a displaced-point `mf` per
 finite-difference point, and a relaxation `mf` — **emits one function,
 `_mb_configure_scf(mf)`, whose body is generated from `SCF_SECTION` +
@@ -883,8 +908,8 @@ finite-difference point, and a relaxation `mf` — **emits one function,
 N call sites; the body's generator is one shared home
 (`pyscf/scf_setup.py`), so the two decks' spellings cannot fork.  A future
 kind with many `mf`s inherits the same function by calling the same
-generator.  **The level of theory has its symmetric dresser since 2026-08-21
-(M1.2)**: `_mb_configure_theory(mf)`, generated from `THEORY_SECTION` +
+generator.  **The level of theory has its symmetric dresser since
+2026-08-21**: `_mb_configure_theory(mf)`, generated from `THEORY_SECTION` +
 `layout.line` (minus `density_fit`, which rebinds `mf` and is per-site
 conditional — the Raman polarizability path forces non-DF), so the
 functional / grid / dispersion spellings cannot fork either. The vibration
@@ -899,7 +924,7 @@ one answer — the `method` item, `DFT` or `HF` (`PySCFConfig.is_dft`) — asked
 every deck line and check that depends on it
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.10). Under Hartree–Fock
 the deck sets no `mf.xc` and no `mf.grids.level`, and both settings wait on
-`DFT` in the catalogue (`active_when`, `engines/template.md` § 5): the form
+`DFT` in the catalogue (`active_when`, [`engines/template.md`](?doc=engines/template.md) § 6.2a): the form
 greys them, and the settings check says once that either one the person
 stated enters nothing — on **both kinds**. The grid advisory says nothing. The dispersion item is applied as
 written: Hartree–Fock has no electron correlation at all, so it misses
@@ -918,10 +943,10 @@ D3BJ default, so switching dispersion off writes `none`, never an empty value.
 
 | site | on top of the dresser | why |
 |---|---|---|
-| optimization `mf` | chkfile + continuation read; GPU promotion; `newton()` wrap; `on_nonconvergence` per config | as today (§ 7) |
+| optimization `mf` | chkfile + continuation read; GPU promotion; `newton()` wrap; `on_nonconvergence` per config | § 7 |
 | vibration equilibrium | chkfile WRITE; GPU promotion; `newton()` wrap; halts UNCONDITIONALLY on non-convergence — `on_nonconvergence` is the RELAXATION phase's policy (proceed / continue / halt on geomeTRIC, per its own help text), not an SCF one | the equilibrium density feeds the Hessian, every intensity and the thermochemistry — no policy makes it optional |
-| vibration displaced point | `scf_init_guess` applies in full: each point's `kernel()` is called bare, not seeded from the equilibrium density (measured 2026-08-21); **no** chkfile (one file per point is churn); a failed point always halts, naming the SCF it was by its atom as every message names one (*the SCF of atom index 2 (H) pushed +x did not converge*, [`vibration.md`](?doc=engines/vibration.md) § 4.3) — the probe's node apart, which is recorded as failed while the run goes on ([`vibration.md`](?doc=engines/vibration.md) § 4.8) | a silently-unconverged point poisons one column of the intensity derivatives ($d\alpha/dR$, $d\mu/dR$) and the per-mode probe — every mode's infrared and Raman from it are wrong; the frequencies, from the analytic Hessian, are not touched |
-| vibration relaxation | GPU promotion; `newton()` wrap; frozen atoms ride a geomeTRIC `$freeze` constraints file exactly as on the optimization deck (frozen means frozen through every phase — user ruling 2026-08-21); the `on_nonconvergence` policy applies HERE, through the one relaxation function of § 3 (halt stops before the Hessian; continue re-enters from the geometry reached; proceed takes it, with a warning in the artifact beside `converged`, the judged force's verdict) | the policy's own help text names geomeTRIC's criteria — this is the phase it governs |
+| vibration displaced point | `scf_init_guess` applies in full: each point's `kernel()` is called bare, not seeded from the equilibrium density (measured 2026-08-21); **no** chkfile (one file per point is churn); a failed point always halts, naming the SCF it was by its atom as every message names one (*the SCF of atom index 2 (H) pushed +x did not converge*, [`engines/vibration.md`](?doc=engines/vibration.md) § 4.3) — the probe's node apart, which is recorded as failed while the run goes on ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.8) | a silently-unconverged point poisons one column of the intensity derivatives ($d\alpha/dR$, $d\mu/dR$) and the per-mode probe — every mode's infrared and Raman from it are wrong; the frequencies, from the analytic Hessian, are not touched |
+| vibration relaxation | GPU promotion; `newton()` wrap; held atoms ride a geomeTRIC `$freeze` constraints file exactly as on the optimization deck (held means held through every phase — the user's ruling, 2026-08-21); the `on_nonconvergence` policy applies HERE, through the one relaxation function of § 3 ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.2 for what each outcome does to the run) | the policy's own help text names geomeTRIC's criteria — this is the phase it governs |
 
 **The gate that keeps this true**: the honesty test (every parameter the
 vibration form shows is read by the vibration render, or refused by name
@@ -930,22 +955,16 @@ carries resolves in `docs/science/references.bib`).
 
 ## 8. Cross-engine equivalence & versioning
 
-**SIESTA ↔ PySCF.** PySCF/geomeTRIC is **stricter overall** at a given tier, for
-a reason that is about the *number of criteria* rather than their values:
-geomeTRIC requires **all five** (energy + rms/max gradient + rms/max step, the
-Gaussian OPT convention) to be met, while SIESTA checks **max force** only. So a
-PySCF "converged" structure generally stops later than a SIESTA one.
-
-> ⚠ **But the max-force thresholds themselves do not line up, and at the loose
-> tier PySCF is the *looser* of the two** *(measured 2026-08-11)*. Converted at
-> 1 Ha/Bohr = 51.42 eV/Å: loose is **0.103 vs SIESTA's 0.05** — twice as
-> permissive; publishable is **0.023 vs 0.04** — 1.7× stricter; tight lands on
-> **0.0103 vs 0.01**, the same number. **The ladders cross over.** The full
-> table, and what to ask for when porting a calculation between the engines, is
-> [`tuning.md § 3.0`](?doc=engines/tuning.md).
+**SIESTA ↔ PySCF.** geomeTRIC demands all five of its criteria where SIESTA
+checks the largest force alone, yet the engines' force thresholds do not line
+up stage by stage — on the largest force PySCF's `coarse` stage is the looser
+of the two, its `medium` stage the stricter, and at `tight` they coincide;
+the table, and what to ask for when porting a
+calculation between the engines, is
+[`engines/tuning.md`](?doc=engines/tuning.md) § 3.0.
 
 **Versioning** is the project's one rule
-([`process/conventions.md`](?doc=process/conventions.md) § 2, *Versioning*): a
+([`process/conventions.md`](?doc=process/conventions.md) § 2a): a
 change to what this emitter writes — a promised output file renamed or removed
 among them — moves the last number unless it is new functionality, and has its
 line in the changelog.
@@ -955,32 +974,7 @@ change** ([`execution/job-request.md`](?doc=execution/job-request.md) § 5, § 6
 reading sets aside the deck's reports (`script_input.REPORTS`) and a
 keyword handing a call one of its words (`_MB_WORDS[...]`), so a deck
 rendered by a release that changed any other line is not the calculation an
-earlier release's runs ran. 2.89.0's changes, said precisely:
-
-- **The progress log's engine and writer** (§ 4) are handed through the
-  deck's words, both set aside: **a PySCF optimization** launched under
-  2.88.0 and prepared again — a longer time limit, more memory or threads — is the
-  same calculation, and its next launch runs this molbuilder's deck and
-  bundle.
-- **A PySCF vibration's deck** changed its compared lines: its result is
-  stamped by the run's one clock (`runrecord.stamp`,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2) and its probe
-  computes at the nodes of each mode's state (§ 4.8 there), the fixed push's
-  constant gone. So a vibration stage launched under 2.88.0 or before and
-  prepared again is refused as not the calculation its runs ran. A finished run is
-  unaffected; its result reads, a mode's probe of before 2.89.0 said and not
-  read (§ 6.1 there).
-- **A PySCF vibration that probes, prepared under 2.88.0 and not yet run**:
-  launch refuses its job, which an older molbuilder prepared, naming its
-  group to prepare again; and prep refuses its template's retired fixed
-  push (`displacement_amplitude_ang`), naming what to state instead,
-  `probe_temperature_K`
-  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
-  *Refused at acting, with the reason*).
-
-Each of these calculations was described before molbuilder 2.101.0, and is
-read by key, its template's version said
-([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+earlier release's runs ran.
 
 **Tests:** the PySCF rows of `tests/data/the_deck.toml`, run by
 `tests/test_the_deck.py` — assertions over the deck `prep` writes (*"a PySCF

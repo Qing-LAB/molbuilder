@@ -47,7 +47,7 @@ LatticeConstant 1.0 Ang
 
 # --- Atomic coordinates ---
 # The rows are read from the file beside this deck: the structure's as prep wrote them, or
-# this call's own, written by the run's python (engines/vibration.md 5.11).
+# this call's own, written by the run's python (engines/vibration-siesta-run.md § 4).
 AtomicCoordinatesFormat Ang
 %block AtomicCoordinatesAndAtomicSpecies < coordinates.fdf
 
@@ -727,12 +727,12 @@ FC.Displacement 0.04 Bohr
 # form's Structure is already relaxed was on -- and the record
 # step after this call judges them with the forces of FC step 0,
 # then writes CO2.spectra.json at the run's root
-# (engines/vibration.md § 5.5; § 5.11, part 3).
+# (engines/vibration.md § 5.5; engines/vibration-siesta-run.md § 3).
 # The range is the 2 FREE atom(s); the 1 held
 # atom(s) come first in this deck's numbering because the structure
 # was sorted with the 'held-first' key -- the order record
 # back to the user order is this deck's ATOM-METADATA block
-# (model/overview.md 2.2a).  Fixed by the kind, not a preference.
+# (model/atom-index.md § 4).  Fixed by the kind, not a preference.
 MD.TypeOfRun      FC
 FC.First          2
 FC.Last           3

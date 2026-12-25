@@ -119,7 +119,7 @@ def titles_out(drawn) -> list:
     """The titles of ``drawn`` (:func:`axis_titles_drawn`) that leave their
     panel, meet the next title down, start left of the chart's edge, or
     break a parenthesised group -- the unit, kept whole
-    (`web/spectrumchart.md` § 6.2, `web/results.md` § 2.5)."""
+    (`web/spectrumchart.md` § 6.2, `web/results.md` § 1.3)."""
     out, above = [], None
     for t in drawn["titles"]:
         r = t["text"]

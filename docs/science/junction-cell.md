@@ -5,8 +5,11 @@
 **Companions:** [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
 (the `cell` / `axis_kind` fields this decides a value for — § 4 `resolve_cell`,
 § 5 capture-at-construction); [`engines/transport.md`](?doc=engines/transport.md)
-(the TranSIESTA invariants I8 / I10 / I12 that read this geometry);
-the Molbuilder tab's **Cell page** is where $c$ is set (§ 6).
+(the TranSIESTA invariants that read this geometry, its § 5: I8, one k-point
+along z on the device; I9, the leads' many k-points along z, a lead being a
+periodic bulk run; I10, the lead's geometry the device's electrode layers;
+I12, no vacuum where the crystal continues); the Modify card's **Cell tab**,
+on the Molbuilder tab, is where $c$ is set (§ 6).
 
 When you flank a molecule with two metal slabs, something has to decide how long
 the box is along z. Get it wrong by one layer spacing and the crystal either
@@ -17,9 +20,10 @@ the numbers behind it, and what each choice costs.
 along z is **$z_{\mathrm{span}} + d$** — the atoms' extent plus **one interlayer spacing of
 the electrode crystal** — never the extent alone.
 
-**Who applies it.** It is the number a person sets on the Cell page after
-measuring $d$ with the ruler (§ 6); no builder adds it behind them. This
-document owns *what the right value is*; § 6 owns *how it gets there*.
+**Who applies it.** It is the number a person sets on the Modify card's Cell
+tab after measuring $d$ with the ruler (§ 6); no builder adds it behind them.
+§ 1–§ 5 say what the right value is and why (§ 2a–§ 2c: which metals, the cell
+shapes, measuring $a$ from your own run); § 6 says how you set it.
 
 ---
 
@@ -31,7 +35,7 @@ top of it**, at zero distance, where the two layers are stacked alike, and SIEST
 stops with an error, rightly; on a 3n-layer (111) slab it lands $a/\sqrt 6 \approx 1.66$ Å
 beside it instead, still far closer than any bond.
 
-This is not a new class of mistake. `structure-periodicity.md` § 3 already states
+This is not a new class of mistake. [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 3 already states
 it for the *in-plane* axes:
 
 > **Wrong size.** For a slab with in-plane spacing $d$ and $m$ repeats, the true
@@ -49,7 +53,7 @@ one the same doc implies: add back the spacing the bbox dropped.
 $d$ depends on which plane faces the molecule. For an fcc metal with cubic
 lattice constant $a$:
 
-| plane | interlayer spacing $d$ | Au, $a = 4.0782\ \text{Å}$ (exp.) | Au, $a = 4.157\ \text{Å}$ (PBE) |
+| plane | interlayer spacing $d$ | Au, $a = 4.0782\ \text{Å}$ (exp. [Wyckoff1963]) | Au, $a = 4.157\ \text{Å}$ (PBE [Zhang2018]) |
 |---|---|---|---|
 | (100) | $a / 2$ | 2.0391 Å | 2.0785 Å |
 | (110) | $a / (2\sqrt{2})$ | 1.4419 Å | 1.4697 Å |
@@ -94,7 +98,7 @@ plausible wrong number is worse than no number.
 `GET /api/modify/spacings` and carries no spacing of its own, so it cannot
 show a table short of a row.
 
-### 2.2 `a` is stated, never defaulted *(user, 2026-09-22)*
+### 2.2 Which `a`: the references, the build's default, and a spacing that names its own *(user, 2026-09-22)*
 
 $a$ comes from `molbuilder/data/fcc_lattice.json` — `a_experimental` and
 `a_pbe` per metal, plus whatever the person types. Which columns are the
@@ -105,22 +109,28 @@ name it, and the Slab panel's choices are it, answered by `GET
 default** — what `add_slab` builds with when no constant is stated (the command
 line's `--electrode` without `--lattice-constant`), and the reference the panel
 starts on — so the list's order is a choice, not a listing; a spacing has no
-default (below). A constant measured in
-someone's own setup belongs to **one run**, and is read from there — `POST
-/api/modify/lattice-from-run` — never kept in the table.
+default (below). The table's PBE column is cross-checked against
+[Csonka2009] for Cu, Pd and Ag. A constant measured in someone's own setup belongs to **one
+run**, and is read from there, never kept in the table (§ 2c).
 
 **Every door that returns a spacing requires the reference explicitly** — the
 word `experimental`, the word `pbe`, or a number. There is no default. The two
 references differ by ~2% for gold, which is enough to strain a junction, so a
 silently-chosen one produces an answer that cannot be checked without reading
 the source. The gap must use **the same $a$ the slab was built with**, which
-is why the derivation reads the built slab rather than a table.
+is why the derivation reads the built slab rather than a table. A transport
+calculation's lead must use the same $a$ as the device too: a 1–2 %
+lead/device lattice mismatch is exactly what invariant I10 exists to prevent
+([`engines/transport.md`](?doc=engines/transport.md) § 5), so for a PBE run
+that means `a_pbe`, not the room-temperature experimental value.
 
 **The table is read whole or refused, never half-read.** The package's
-`fcc_lattice.json` is the one table (`molbuilder.data_dir`, A10); one that does
-not read — a syntax error, a missing `metals` key, not v3 — is refused by its
-path. A lattice constant of your own comes from your relaxed bulk run, read by
-the Molbuilder tab (`POST /api/modify/lattice-from-run`).
+`fcc_lattice.json` is the one table (`molbuilder.data_dir`;
+[`execution/architecture.md`](?doc=execution/architecture.md) A10: a path
+resolves against the one place its spelling names, never by searching); one
+that does not read — a syntax error, a missing `metals` key, not v3 — is
+refused by its path. A lattice constant of your own comes from your relaxed
+bulk run (§ 2c).
 
 ---
 
@@ -143,34 +153,6 @@ second set of rules with its own seam conditions.
 and period rows in § 2 and § 3.1, its own registry step for the seam classifier
 (`cell.classify_seam`), and — for hcp — a $c/a$ ratio, which fcc does not have.
 Until those exist the honest answer is a refusal that says so.
-
-## 2c. Measuring `a` from your own relaxed bulk
-
-The spacings above are computed from a lattice constant, and the table's $a$
-is a literature value at the level of theory it was measured at. **Yours may
-differ**, and a slab built on someone else's $a$ inherits a strain the
-calculation never asked for.
-
-`POST /api/modify/lattice-from-run` reads $a$ back out of **your own relaxed
-bulk result** — a `.xyz` or `.XV` holding one periodic cell — and reports it
-alongside what it saw: the nearest-neighbour distance, the coordination
-number, and the second-shell ratio, so an answer that does not look fcc can be
-recognised as such.
-
-> **The division of labour is the user's** *(2026-09-01)*: *"the user needs to
-> make sure this setup is correct, and the backend just extracts the lattice
-> from that result."* **You** guarantee the pseudopotential, the basis and the
-> mesh cutoff — the things that decide whether the number means anything.
-> This **measures what the file says and reports what looks odd, without
-> refusing on your behalf.** A backend that second-guessed the setup would be
-> claiming to know a convergence you ran and it did not.
-
-**What it saw reaches you as findings**: one row per note under the lattice
-box, each at its own severity, drawn by the one renderer
-([`science/validation.md`](?doc=science/validation.md) § 4.1 R2a), while the
-status line states only the measured value. The notes describe the value in
-the box, so the next measurement replaces them, and a value typed or picked
-from the table clears them.
 
 ## 2b. The cell shape is not a free switch
 
@@ -196,6 +178,38 @@ to ASE and surfaced verbatim (§ 5).
 
 `tests/test_fcc_cell_shapes.py` builds every combination in the table and
 asserts ASE agrees, so the copy cannot drift from the library it describes.
+
+## 2c. Measuring `a` from your own relaxed bulk
+
+The spacings above are computed from a lattice constant, and the table's $a$
+is a literature value at the level of theory it was measured at. **Yours may
+differ**, and a slab built on someone else's $a$ inherits a strain the
+calculation never asked for.
+
+On the Slab tab, **From a bulk run…** beside the lattice constant `a` asks
+`POST /api/modify/lattice-from-run`
+([`web/web-api.md`](?doc=web/web-api.md) § 4), which reads $a$ back out of
+**your own relaxed bulk result** — a relaxation run of ours (its folder, or
+any file in it: its last geometry step, in the box the run had) or a
+structure pair's `.xyz` — holding one periodic cell, and reports it alongside
+what it saw: the nearest-neighbour distance, the coordination number, and the
+second-shell ratio, so an answer that does not look fcc can be recognised as
+such.
+
+> **The division of labour is the user's** *(2026-09-01)*: *"the user needs to
+> make sure this setup is correct, and the backend just extracts the lattice
+> from that result."* **You** guarantee the pseudopotential, the basis and the
+> mesh cutoff — the things that decide whether the number means anything.
+> This **measures what the file says and reports what looks odd, without
+> refusing on your behalf.** A backend that second-guessed the setup would be
+> claiming to know a convergence you ran and it did not.
+
+**What it saw reaches you as findings**: one row per note under the lattice
+box, each at its own severity, drawn by the one renderer
+([`science/validation.md`](?doc=science/validation.md) § 4.1 R2a), while the
+status line states only the measured value. The notes describe the value in
+the box, so the next measurement replaces them, and a value typed or picked
+from the table clears them.
 
 ---
 
@@ -262,9 +276,11 @@ operation fails it, and fails it identically.
 `add_slab(grow="-z", sequence="ABC")` places a slab by **mirroring**
 ($z \to -z$). A mirror maps the slab's outermost layer to the *other* slab's
 outermost layer — the same layer index — so both faces meeting at the cell
-boundary carry the **same in-plane registry** and are eclipsed.
-`--electrode` walks `ACB` on the `-z` side (`_WALK_ALONG_GROWTH`); the walk
-alone does not change the registry at the seam (below).
+boundary carry the **same in-plane registry** and are eclipsed. Nothing
+mirrors by accident: each `add_slab` build is placed at its own stated
+`start_z`, so a junction gets this eclipsed seam only when its `-z` build is
+asked for this way. `--electrode` walks `ACB` on the `-z` side
+(`_WALK_ALONG_GROWTH`).
 
 > `sequence` alone does **not** change the registry at the seam. The control
 > that does is `add_slab`'s **`start_registry`**: giving the two sides
@@ -285,8 +301,7 @@ alone does not change the registry at the seam (below).
 **`sequence` is read along the growth direction**, so "the crystal carries on"
 is the *forward* walk growing `+z` and the *backward* walk growing `−z` — which
 is why `--electrode` maps the side to the walk rather than passing a constant
-(`_WALK_ALONG_GROWTH` in `cli.py`: the walk is not what continues the
-crystal; § 3.2).
+(`_WALK_ALONG_GROWTH` in `cli.py`).
 
 Choosing a different symmetry does not help, and the reason is structural rather
 than incidental: **each close-packed layer is itself a centrosymmetric 2-D
@@ -319,23 +334,18 @@ oversight to be fixed.
 one more difference between them, and it is easy to get wrong because the two
 operations do not take the same reference point.
 
-```
-                        MIRROR                        TRANSLATE
-                  (layer order flips)            (layer order kept)
+The cell from top to bottom, under each placement of the lower slab:
 
-   cell top  ─────────────────────────      ─────────────────────────
-             layer N-1 ▪ ▪ ▪ ▪ ▪ ▪           layer N-1 ▪ ▪ ▪ ▪ ▪ ▪
-             ...                             ...
-   +gap/2 ▸  layer 0   ▪ ▪ ▪ ▪ ▪ ▪  ◂ face   layer 0   ▪ ▪ ▪ ▪ ▪ ▪  ◂ face
-                        M O L E C U L E                M O L E C U L E
-   -gap/2 ▸  layer 0   ▪ ▪ ▪ ▪ ▪ ▪  ◂ face   layer N-1 ▪ ▪ ▪ ▪ ▪ ▪  ◂ face
-             ...                             ...
-             layer N-1 ▪ ▪ ▪ ▪ ▪ ▪           layer 0   ▪ ▪ ▪ ▪ ▪ ▪
-   cell bot  ─────────────────────────      ─────────────────────────
-                      ▲                              ▲
-         SEAM: layer N-1 meets itself       SEAM: layer 0 meets layer N-1
-               same registry → ECLIPSED           one step → CONTINUES
-```
+| in the cell, top to bottom | **mirror** — the layer order flips | **translate** — the layer order kept |
+|---|---|---|
+| the cell's top | layer $N-1$ | layer $N-1$ |
+| … | … | … |
+| $+\text{gap}/2$, the upper face | layer 0 | layer 0 |
+| the molecule | | |
+| $-\text{gap}/2$, the lower face | layer 0 | layer $N-1$ |
+| … | … | … |
+| the cell's bottom | layer $N-1$ | layer 0 |
+| **the seam** — the bottom layer meets the top one's image | layer $N-1$ meets itself: the same registry, **eclipsed** | layer 0 meets layer $N-1$: one step, the crystal **continues** |
 
 A **mirror** reflects about the contact plane, so the layer that was nearest the
 molecule is nearest again and the face lands where it should by construction.
@@ -360,12 +370,12 @@ gap is a hard error; an eclipsed gap is a head-on metal contact at 1.4–2.4 Å
 (the interlayer spacing) where the lattice wants an *offset* neighbour at
 $a/\sqrt{2}$ — 2.88 Å on the experimental $a$, 2.94 Å on the PBE one. So the
 boundary layers carry spurious repulsion and
-a perturbed density. Freezing those layers stops forces from propagating into
+a perturbed density. Holding those layers still stops forces from propagating into
 the molecule, so a **relaxation stays sound**, but the total energy is
 contaminated — which matters if energies are compared across structures whose
 boundary registry differs.
 
-**A TranSIESTA run — z is open.** Three invariants from `engines/transport.md`
+**A TranSIESTA run — z is open.** Three invariants from [`engines/transport.md`](?doc=engines/transport.md)
 § 5 change the picture:
 
 - **I8** — the device runs at `kz = 1`. There is no Bloch periodicity along
@@ -373,29 +383,35 @@ boundary registry differs.
   *separate pristine bulk-lead run*. What lies across the device cell boundary
   is **replaced** by Σ, so the seam is not part of the transport physics.
 - **I12** — z-vacuum $\approx 0$ at the leads: "a gap = severed lead, not a junction".
-  $c = z_{\mathrm{span}} + d$ satisfies this; the padding is one lattice spacing, not
+  $c = z_{\mathrm{span}} + d$ satisfies this; the padding is one layer spacing $d$, not
   vacuum.
 - **I10** — the electrode block must map atom-for-atom onto the bulk lead.
 
-So the seam matters most for the **bulk electrode cell**, which by **I9** *is* a
+So the seam matters most for the **bulk electrode cell**, which by **I9** (the
+lead is a periodic bulk run along z, sampled with many k-points there) *is* a
 periodic run along z — and that cell is already derived correctly (§ 5).
 
 ### 4.1 And the tab says which of these you have
 
-Every slab edit — and every box committed on the Cell page (§ 6.1) — is
-answered with a seam verdict, carried back in the response's notices and shown
-as a panel notice. It is not a distance check: § 3.1's
+Every slab edit — and every box committed on the Modify card's Cell tab
+(§ 6.1) — is answered with a seam verdict, carried back in the response's
+notices and shown as a panel notice. It is not a distance check: § 3.1's
 point is that a twin has the correct bond length, so only the **registry**
 separates a continuation from a twin. The question with an answer is *which
 layer of this slab does the imaged bottom layer land on*, and in a crystal of
-period $p$ that is decidable without any lattice arithmetic:
+period $p$ that is decidable without any lattice arithmetic. The verdicts are
+asked in this order — collision, vacuum, continues, eclipsed, twin — and the
+first that holds is the verdict, so in a period-2 stack, (100) or (110), layer
+$N-2$ is the continuation, never a twin (`cell.classify_seam`):
 
 | the image lands on | verdict | what you are told |
 |---|---|---|
+| — (too little room: under `SEAM_COLLISION_ANG`, 0.5 Å, across the boundary) | `collision` | the boundary leaves too little room — the box is not padded, and no engine can use it |
+| — (an open face: more room than `SEAM_VACUUM_FACTOR`, 1.5, times the layer spacing) | `vacuum` | **not a warning.** An open face is what a slab calculation wants |
 | layer $N - p$ | `continues` | the crystal carries on — the spacing and the nearest-atom gap, as numbers |
 | the top layer | `eclipsed` | stacking repeats instead of advancing — § 4's head-on contact; asked after the row above, so a stack of period one (a chain, every layer on one site, whose layer $N - 1$ IS the top one) continues |
 | layer $N - 2$ | `twin` | right bond length, reversed stacking — the case a distance check passes |
-| — (an open face) | `vacuum` | **not a warning.** An open face is what a slab calculation wants |
+| none of this slab's layers | `unknown` | the image matches none of this slab's own layers (said too of a structure of fewer than two atoms or one layer, where there is no seam to judge) |
 
 One more verdict is a *warning about the slab rather than the seam*: a boundary
 that continues but with a repeat shorter than `STACKING_PERIOD` says for that
@@ -425,23 +441,23 @@ never a stop *(the user, 2026-11-18)*. `bulk_z_period` raises only on a single
 layer, where there is no spacing to measure at all.
 
 **There is no statistic here, and that is the point** *(user ruling,
-2026-09-20)*. A lead is frozen bulk: `engines/transport.md` § 2a.9 —
+2026-09-20)*. A lead is bulk, held still: [`engines/transport.md`](?doc=engines/transport.md) § 2a.9 —
 *"the lead atoms are frozen bulk by construction"* — and its § 2a.9 rule
 (*What makes a set citable*) that no electrode atom moved, within the citation
-door's frozen-atom tolerance (`wizard.FROZEN_TOL_ANG`). Its layers therefore sit where the builder put
+door's tolerance for an unmoved atom (`wizard.FROZEN_TOL_ANG`). Its layers therefore sit where the builder put
 them, one spacing apart, and the honest operation is to check that and read the
 value off. Reading it off the *built* slab is also what makes it the LEAD's
 number rather than a recipe's: whatever the device was actually built with is
 what the self-energy has to tile.
 
 > **No median, no mean.** A relaxed layer **inside** an electrode region means
-> the region was mislabelled or never frozen; absorbing it would hand back a
+> the region was mislabelled or never held; absorbing it would hand back a
 > plausible spacing, a plausible period and a deck built on a lead that is not
 > bulk. The condition to warn of cannot also be the condition to smooth over —
 > and on a short lead a median *is* the mean: `[0, 2.35, 5.35]` would give
 > $d = 2.675$, a seam 0.33 Å too wide.
 >
-> The tolerance is 1e-3 Å, and it exists only for the file round trip. A frozen
+> The tolerance is 1e-3 Å, and it exists only for the file round trip. A held
 > lead built by `add_slab` has its spacing exactly — the layer z-values are
 > copies of one number. The lead then reaches here through one door, a `.xyz` +
 > `.molstruct.json` pair, and `to_xyz` writes six decimals: per-atom rounding
@@ -465,7 +481,7 @@ verbatim (§ 6), so nothing there needs a spacing.
 
 **And the checks around it.** `extract_electrode_model` is the one place a
 labelled block is judged as a lead, asking in order: every
-atom **declared frozen** (said naming the atoms and telling you to freeze
+atom **declared held** (said naming the atoms and telling you to hold
 them); **unmoved**, when the caller supplies the geometry the relaxation started
 from; then **evenly spaced** (`cell.uneven_layers`, above). Each answer that is
 not a bulk lead is a warning, never a stop *(the user, 2026-11-18)*, kept on the
@@ -497,7 +513,7 @@ lead (`ElectrodeModel.said`) and in the composition's record.
 > writes it into the lead deck's `.validation.txt`. *(One rule, on the user's
 > ruling — "one unified check and gate/extraction process" — so a junction
 > handed in as a finished `.xyz` + `.molstruct.json` pair is asked whether its
-> leads are frozen exactly as a cited relaxation is. The person owns the
+> leads are held exactly as a cited relaxation is. The person owns the
 > science; what they are owed is the measurement.)*
 
 **The monolayer case.** A one-layer slab has no spacing to *measure*. The
@@ -521,7 +537,7 @@ their own structure.
 | the surfaces made, and layers per stacking period, by surface | `cell.STACKING_PERIOD` |
 | **what the boundary does to the crystal** | **`cell.classify_seam`** (§ 4.1) — the measurement; the wording is `blueprints/modify.py`, the same split `_lattice_notes` uses |
 | applying it to the bulk lead | `transport.wizard.extract_electrode_model` |
-| **setting it on a built slab** | **you**, on the Molbuilder tab's Cell page (§ 6) |
+| **setting it on a built slab** | **you**, on the Modify card's Cell tab (§ 6) |
 
 Its surfaces, in its order — (100), (110), (111) — are the ones the slab
 builder makes and the Slab panel lists.
@@ -554,15 +570,18 @@ is visible in the tab you are already in, and stays visible until you take it.
 ### 6.1 How you set it, and what the tab owes you
 
 The principle is *measure, calculate, set* — so the tab's job is to make the
-two measurements cheap, not to make the decision:
+two measurements cheap, not to make the decision. (The Cell tab's every
+control, and how it differs from the viewer's display-only Cell page:
+[`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 7.)
 
 1. **The layer spacing** — pick two atoms in adjacent layers with the ruler.
    The readout's signed $\Delta = (\Delta x, \Delta y, \Delta z)$ gives it directly.
-2. **The span, for reference** — the Cell page says how far the whole
-   structure reaches along the chosen axis, every atom counted: how far apart
-   they are in steps of that lattice vector, the other two held — their
-   fractional span along it times its length, the server's own measure of the
-   room along a vector (`cell.resolve`). For an axis at right angles to the
+2. **The span, for reference** — the Cell tab shows how far the structure
+   reaches along the chosen axis, a reference number nothing applies. *For
+   developers:* every atom is counted, as how far apart they are in steps of
+   that lattice vector, the other two held — their fractional span along it
+   times its length, the server's own measure of the room along a vector
+   (`cell.resolve`). For an axis at right angles to the
    other two, as a slab's $c$, it is the atoms' extent along it; on a skewed
    axis, such as a hexagonal $b$, it is not the extent along the axis's
    direction, which atoms spread along $a$ stretch. Until the cell has volume
@@ -582,11 +601,11 @@ two measurements cheap, not to make the decision:
 **Nothing checks that you typed the spacing rather than something else**, and
 nothing should: a slab calculation wants vacuum there, and only you know which
 you are running. What the program owes you is a verdict on what you set, and
-`classify_seam` gives one on every build and on every box the Cell page
+`classify_seam` gives one on every build and on every box the Cell tab
 commits — `collision` if $c$ is too small, `vacuum` if it is much larger than
-a layer, `continues` if the crystal joins (§ 3). That closes the loop without
-anyone guessing. The Cell page's verdict is the slab build's, the same ids and
-words (`blueprints/modify.box_seam_notices`), measured on each fcc metal the
+a layer, `continues` if the crystal joins (§ 3, § 4.1). That closes the loop
+without anyone guessing. The verdict a committed box gets is the slab
+build's, the same ids and words (`blueprints/modify.box_seam_notices`), measured on each fcc metal the
 builder makes that the structure holds, with the box's own collision said once;
 the plane is not known there, so the too-thin note (§ 4.1) is the build's alone.
 
@@ -600,8 +619,8 @@ you chose.
 
 **What overwrites what.** Building a slab *establishes* the in-plane lattice, so $a$
 and $b$ are overwritten by a build — the slab is what defines them. A $c$ you
-commit through the Cell page is an explicit cell and stands (`resolve_cell`
-branch 1, `structure-periodicity.md` § 4) until the next build replaces the
-in-plane pair. The Cell page is the one way $c$ is set.
+commit through the Cell tab is an explicit cell and stands (`resolve_cell`
+branch 1, [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 4) until the next build replaces the
+in-plane pair. The Cell tab is the one way $c$ is set.
 
 ---

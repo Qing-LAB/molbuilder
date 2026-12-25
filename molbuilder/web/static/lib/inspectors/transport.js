@@ -1,10 +1,10 @@
 /* transport.js — a transport calculation's report (`web/results.md` § 2.5).
  *
- * COMPOSED ON READ (`engines/transport.md` § 2a.12): the record arrives from
- * `/api/transport/record`, which composes it from the rungs as they are now
- * -- every rung's state the one status door's, every point's its run's --
- * never the copy `summarize task` wrote.  It decides nothing about the
- * physics: every number drawn is one the record carries.
+ * COMPOSED ON READ (`engines/transport-results.md`): the record arrives from
+ * `/api/transport/record`, which composes it from the rungs as they are now --
+ * every rung's state the one status door's, every point's its run's -- never
+ * the copy `summarize task` wrote.  It decides nothing about the physics:
+ * every number drawn is one the record carries.
  *
  * TWO SELECTIONS, ONE OWNER EACH (the spectra tab's pattern), and a point is
  * the pair of them (`engines/transport.md` § 2a.9):
@@ -177,8 +177,8 @@ const WORKSPACE_TAG = "results:transport";
         state.iv = rec.iv || {};
         state.average = rec.average || {};
         // THE SET'S FRAME COUNT, as the record states it (its `average`
-        // block names the composed junction's, `engines/transport.md`
-        // § 2a.12); one structure is one.
+        // block names the composed junction's,
+        // `engines/transport-results.md`); one structure is one.
         state.nFrames = Number(state.average.frames) || 1;
     }
 
@@ -223,9 +223,9 @@ const WORKSPACE_TAG = "results:transport";
         const device = _card("Device", "transport-device-card");
         const molHost = _el("div", "molviewer-host transport-molview");
         device.appendChild(molHost);
-        /* WHICH INDEX ITS ATOMS ARE NUMBERED BY (`model/overview.md`
-         * § 2.2b; `web/results.md` § 2.5) -- the user's, the drawing put
-         * back through the junction's order record. */
+        /* WHICH INDEX ITS ATOMS ARE NUMBERED BY (`model/atom-index.md`
+         * § 5; `web/results.md` § 2.5) -- the user's, the drawing put back
+         * through the junction's order record. */
         const line = _el("p", "transport-note",
             "Atoms are numbered as in your structure (user index + 1). "
             + "The engine's own files list them by engine index -- the "
@@ -302,13 +302,15 @@ const WORKSPACE_TAG = "results:transport";
 
     function _fillTE(panel, rec, state) {
         /* THE CURVE AND ITS TREATMENT, named beside it (`engines/
-         * transport.md` § 2a.10, § 2a.12) -- the record's own words
-         * (`record.TREATMENT_NOTE`), which `summarize` prints too. */
+         * transport.md` § 2a.10, `engines/transport-results.md`) -- the
+         * record's own words (`record.TREATMENT_NOTE`), which `summarize`
+         * prints too. */
         panel.appendChild(_el("p", "transport-note", rec.treatment_note));
         panel.appendChild(state.nodes.te);
         panel.appendChild(state.nodes.eig);
         /* THE FRAMES' AVERAGE, said under the family in *all frames*: the
-         * record's numbers, never worked out here (§ 2a.12). */
+         * record's numbers, never worked out here
+         * (`engines/transport-results.md`). */
         panel.appendChild(state.nodes.avg);
     }
 
@@ -323,12 +325,12 @@ const WORKSPACE_TAG = "results:transport";
     }
 
     /* EACH POINT'S DOS PER ORBITAL, READ ON THE PERSON'S WORD
-     * (`engines/transport.md` § 2a.12, `model/parse.md` § 5e): what is kept
-     * of each data file's reading, in the server's words, and its acts --
-     * read what is not kept, read every one again, take a reading over --
-     * each the server's to do (`/api/transport/digest`), one reading of a
-     * file at a time wherever it is asked.  While one runs, how far it is,
-     * asked every two seconds; read, the report's points read again. */
+     * (`engines/transport-results.md`, `model/parse.md` § 5e): what is kept of
+     * each data file's reading, in the server's words, and its acts -- read
+     * what is not kept, read every one again, take a reading over -- each the
+     * server's to do (`/api/transport/digest`), one reading of a file at a
+     * time wherever it is asked.  While one runs, how far it is, asked every
+     * two seconds; read, the report's points read again. */
     function _digestCard(panel, file, state) {
         const box = _el("div", "transport-digest");
         const head = _el("p", "transport-note");
@@ -547,8 +549,9 @@ const WORKSPACE_TAG = "results:transport";
         const notRun = Array.isArray(rec.not_run) ? rec.not_run : [];
         const failed = Array.isArray(rec.failed) ? rec.failed : [];
         /* THE TREATMENT, NAMED BESIDE THE I-V (`engines/transport.md`
-         * § 2a.10, § 2a.12): the two kinds of I-V look identical on a plot,
-         * so the record's own words stand on this tab too. */
+         * § 2a.10, `engines/transport-results.md`): the two kinds of I-V look
+         * identical on a plot, so the record's own words stand on this tab
+         * too. */
         panel.appendChild(_el("p", "transport-note", rec.treatment_note));
         panel.appendChild(state.nodes.iv);
         const table = _el("table", "num-table transport-iv");
@@ -651,8 +654,8 @@ const WORKSPACE_TAG = "results:transport";
          * from where, in the server's words (`came_from`; a run copied in
          * is said on its rung, never of a point -- execution/job-system.md
          * § 5.4); and, a calculation that reuses a finished one
-         * (engines/transport.md § 2a.16), the energies a finished point
-         * computed and those its own run did, in the manifest's words. */
+         * (engines/transport-reuse.md), the energies a finished point computed
+         * and those its own run did, in the manifest's words. */
         state.points.forEach((p) => {
             const bits = [];
             if (p.came_from) bits.push(p.came_from);
@@ -735,8 +738,8 @@ const WORKSPACE_TAG = "results:transport";
                 bits.push(pointWords(_pf(src), n, src.bias_v));
             if (src.detail) bits.push(src.detail);
             // THE RUN IT IS A COPY OF -- copied in from the finished
-            // calculation this one reuses (engines/transport.md § 2a.16),
-            // the server's words.
+            // calculation this one reuses (engines/transport-reuse.md), the
+            // server's words.
             if (st.copied_said) bits.push(st.copied_said);
             if (src.negf) {
                 // THE PHASE IN THE RUN'S WORDS (`scf_phase_words`), as the
@@ -748,7 +751,7 @@ const WORKSPACE_TAG = "results:transport";
                 if (src.negf.dq !== undefined)
                     bits.push("dQ " + _fmt(src.negf.dq, 2, true));
                 /* THE BRIDGE'S CHARGE FROM 0 V -- D(V) - D(0 V), the
-                 * record's (engines/transport.md § 2a.12). */
+                 * record's (engines/transport-results.md). */
                 if (src.negf.d_change_from_0v_e !== undefined)
                     bits.push("D − D(0 V) "
                               + _fmt(src.negf.d_change_from_0v_e, 3, false)
@@ -796,17 +799,17 @@ const WORKSPACE_TAG = "results:transport";
             tr.appendChild(s);
             /* THE RUNG'S E_F, the record's one choice (`fermi_ev`): a
              * device's its NEGF loop's, never the periodic start's
-             * (§ 2a.12); a lead's its own. */
+             * (`engines/transport-results.md`); a lead's its own. */
             tr.appendChild(_el("td", null, _fmt(st.fermi_ev, 3, false)));
             tr.appendChild(_el("td", null, _fmt(st.energy_ev, 4, false)));
             tr.appendChild(_el("td", null,
                 st.scf_converged === true ? "converged"
                 : st.scf_converged === false ? "NOT converged" : "—"));
             /* THE RUN THE TRANSMISSION GATHERED answers for the device
-             * (§ 2a.12): said beside its attempt, with the contour its
-             * density was integrated on. */
+             * (`engines/transport-results.md`): said beside its attempt, with
+             * the contour its density was integrated on. */
             const where = (st.attempt || "—")
-                // THE RUN IT IS A COPY OF (engines/transport.md § 2a.16).
+                // THE RUN IT IS A COPY OF (engines/transport-reuse.md).
                 + (st.copied_said ? " · " + st.copied_said : "")
                 + (st.gathered_by ? " · gathered by the " + st.gathered_by : "")
                 + (st.negf && st.negf.contour && st.negf.contour.poles
@@ -821,14 +824,15 @@ const WORKSPACE_TAG = "results:transport";
         card.appendChild(table);
         /* EACH FERMI LEVEL IN ITS RUN'S OWN FRAME -- the record's one
          * sentence (`record.fermi_frames`), so 5.17 eV beside −1.92 eV is
-         * never read as a mismatch (§ 2a.12). */
+         * never read as a mismatch (`engines/transport-results.md`). */
         if (rec.fermi_frames && rec.fermi_frames.note) {
             card.appendChild(_words("p", "transport-note", rec.fermi_frames.note));
         }
 
         /* THE CHAIN -- what each rung's attempt was gathered from
-         * (`.gathered-from`; § 2a.12: "A transmission curve without its
-         * chain cannot be interpreted, reproduced, or compared"). */
+         * (`.gathered-from`; `engines/transport-results.md`: "A transmission
+         * curve without its chain cannot be interpreted, reproduced, or
+         * compared"). */
         const chain = ((rec.provenance || {}).chain) || [];
         if (chain.length) {
             card.appendChild(_el("h5", "transport-prov-title", "What each stage took"));
@@ -844,7 +848,7 @@ const WORKSPACE_TAG = "results:transport";
                 /* A SWEPT RUN'S POINTS: where each came from (a point
                  * taken over, the point that computed it; a walked point,
                  * the point it started from) and what it alone took
-                 * (§ 2a.11, § 2a.12). */
+                 * (§ 2a.11, `engines/transport-results.md`). */
                 if (Array.isArray(c.points) && c.points.length) {
                     const pts = _el("ul", "transport-chain-points");
                     c.points.forEach((p) => {
@@ -1226,8 +1230,8 @@ const WORKSPACE_TAG = "results:transport";
          * selected one marked.  Under the low-bias approximation each curve
          * is the record's own I(V) computed from that frame's T(E, 0)
          * (`record.low_bias_iv`), one value per listed voltage, the
-         * measured 0 V slice its only point (`engines/transport.md`
-         * § 2a.12). */
+         * measured 0 V slice its only point (`engines/transport-results.md`).
+         * */
         const computed = state.iv && state.iv.computed === "low-bias-approximation";
         const frames = all("iv") ? Array.from({ length: n }, (_, f) => f) : [frame];
         const ivTraces = frames.map((f) => {
@@ -1432,7 +1436,7 @@ const WORKSPACE_TAG = "results:transport";
                 if (!state.disposed && state.onSelection) state.onSelection();
             });
         }
-        /* IN THE USER ORDER (`model/overview.md` § 2.2a, I1): the composed
+        /* IN THE USER ORDER (`model/atom-index.md` § 4.2, I1): the composed
          * junction is the engine's record, in TranSIESTA's order; the report
          * draws it put back in the user order, and names a selection's atoms
          * so to the PDOS door, which crosses them into the junction's
@@ -1492,9 +1496,9 @@ const WORKSPACE_TAG = "results:transport";
         /* THE HANDLE IS THE CALCULATION'S DESCRIPTION at its root -- the
          * server's registry says so (`task_reader`, parser
          * `transport-task`): the report is composed on read from the
-         * folder (`engines/transport.md` § 2a.12), so it is there before
-         * any `summarize task`; `<label>.transport.json` is that command's
-         * copy and opens as a file, not as this report. */
+         * folder (`engines/transport-results.md`), so it is there before any
+         * `summarize task`; `<label>.transport.json` is that command's copy
+         * and opens as a file, not as this report. */
         match: (file, meta) => !!(meta && meta.parser === "transport-task"),
 
         mount(host, file, ctx) {

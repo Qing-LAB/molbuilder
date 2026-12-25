@@ -60,7 +60,7 @@ class TestANetChargeIsSaidRatherThanDropped:
 
     def test_a_charged_junction_is_said_to_have_no_effect(self, junction):
         """Said in the words every setting that enters nothing is said in,
-        never refused (`engines/transport.md` § 0.4, row 3a; the user,
+        never refused (`engines/transport.md` § 5, I16; the user,
         2026-12-04: "they're all advisory")."""
         cfg = SiestaConfig(system_label="j", kgrid=(2, 2, 1), net_charge=-2)
         found = _find(validate(junction, cfg, calculation="transport",
@@ -251,7 +251,7 @@ class TestTheCellWrapsAlongTransport:
 
 
 def test_a_transmission_window_short_of_the_bias_window_is_said(junction):
-    """`engines/transport.md` § 2a.10 (P2): the current is TBtrans's integral
+    """`engines/transport.md` § 2a.10: the current is TBtrans's integral
     over the deck's window, weighted by both leads' Fermi functions at
     μ = ±V/2, and TBtrans says nothing when the window cuts it short -- so
     the transmission deck's gate says a window that does not reach
@@ -260,7 +260,7 @@ def test_a_transmission_window_short_of_the_bias_window_is_said(junction):
     ±0.4 eV is not, and the rule is the transmission rung's alone -- the
     device writes no window.
 
-    Silent before this: the window gate was a catalogue note (plan P2);
+    Silent before this: the window gate was a catalogue note;
     above a few volts the current was cut without a word.
     """
     def issues(emax, rung, n=401):

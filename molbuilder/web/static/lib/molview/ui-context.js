@@ -61,7 +61,7 @@ export function attachUiContext(deps) {
      * listed in (`orderSaid`, the server's words for an engine's order) --
      * so a selection is never put back onto another structure that merely
      * has as many atoms, the same molecule listed in an engine's order
-     * among them (`model/overview.md` § 2.1: indices hold only against the
+     * among them (`model/atom-index.md` § 2: indices hold only against the
      * structure they were made on). */
     function matchOf() {
         const s = model.getStructure();

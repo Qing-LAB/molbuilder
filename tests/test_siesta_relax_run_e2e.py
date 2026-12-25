@@ -6,10 +6,10 @@ the record table).
 ``molbuilder describe --calculation vibration`` -> ``prep task --group 1``
 -> ``launch task --stage freq --mode direct``, on the road's CO2 in a 10 Å
 box, isolated, listed O O C with its carbon held: the `relax` call of the
-kind's one run in phases (`engines/vibration.md` § 5.11), at the kind's own
-tight tolerance, its deck written in the engine's held-first order (§ 5.2)
+kind's one run in phases (`engines/vibration-siesta-run.md`), at the kind's own
+tight tolerance, its deck written in the engine's held-first order (`engines/vibration.md` § 5.2)
 -- and what the run's order means for every door that shows or writes it
-(`model/overview.md` § 2.2a).
+(`model/atom-index.md` § 4).
 
 Every expectation is what the run was given -- the structure written here,
 the deck prep wrote -- or the rule of the record applied to the run's own
@@ -241,7 +241,7 @@ def _carrying_the_record(relaxed, *, shift_z: float = 0.0):
     """The geometry the relaxation left, in the user order, with what the run
     says about it -- its labels, its box, its record -- through the run
     door's one read (`runs.steps_of`): what the Results tab's export writes
-    (`model/overview.md` § 2.2a, I1); its second oxygen moved by
+    (`model/atom-index.md` § 4.2, I1); its second oxygen moved by
     ``shift_z``."""
     from molbuilder.runs import run_of, steps_of
     s = steps_of(run_of(_run(relaxed)), _out(relaxed)).last
@@ -537,7 +537,7 @@ def test_no_record_under_a_ticked_box_is_accepted_with_a_warning(relaxed):
 
 
 # --------------------------------------------------------------------- #
-#  The order the run's atoms are in (`model/overview.md` § 2.2a)         #
+#  The order the run's atoms are in (`model/atom-index.md` § 4)         #
 # --------------------------------------------------------------------- #
 #
 # The run's deck is written in the engine's held-first order: the held
@@ -550,14 +550,14 @@ def test_no_record_under_a_ticked_box_is_accepted_with_a_warning(relaxed):
 #: The viewer's mark of a structure in this order (`web/molview.md` § 6.2).
 _SAID = "in the engine's order (held atoms first)"
 
-#: The notices a row reads, of all a route says (`model/overview.md`
-#: § 2.2a, I8, I9).
+#: The notices a row reads, of all a route says (`model/atom-index.md`
+#: § 4.2, I8, I9).
 _ORDER_NOTICES = ("structure.restored", "structure.order_unstated")
 
 
 def _says_restored(got, row) -> None:
-    """A door that put the structure back in the user order says so (§ 2.2a,
-    I8): the file, and the order it was in, in its words."""
+    """A door that put the structure back in the user order says so (`model/atom-index.md`
+    § 4.2, I8): the file, and the order it was in, in its words."""
     assert got.named in got.text and "held atoms first" in got.text, (
         got.text)
 
@@ -728,7 +728,7 @@ def test_every_door_asked_of_the_run_says_its_order(
     converted as if it were in the user order -- the carbon taken for the
     first oxygen -- with nothing to say so.
 
-    `model/overview.md` § 2.2a (I1, I5, I8; the refusals), `model/parse.md`
+    `model/atom-index.md` § 4 (I1, I5, I8; the refusals), `model/parse.md`
     § 5.3, `engines/transport.md` § 3.1: every door that shows, writes or
     builds from the run (:data:`_ROWS`) answers in the order it states,
     puts the run back in the user order and says so, or refuses naming its

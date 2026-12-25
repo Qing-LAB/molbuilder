@@ -1,6 +1,6 @@
 """Run-directory ``info`` composition — what a run says ABOUT itself.
 
-``info`` is a structure's free store (`web/molview.md` § 8.4a): a dict of key -> value that DESCRIBES a
+``info`` is a structure's free store (`model/structure.md` § 2.2a): a dict of key -> value that DESCRIBES a
 structure without being part of it.  The tab a viewer sits in is the one
 that knows what describes the run it is showing (user, 2026-08-30: *"it
 is always the tab it resides in that provides that information"*), and
@@ -11,7 +11,7 @@ say about itself?**  This is that question's one answer.
 in ``structure.RUN_INFO_KEYS``** -- so a deck leaves it behind and the record
 history keeps it (`model/structure.md` § 2.2a).  That is the whole reason
 ``info`` is a free dict rather than a field per category: it rides
-``installMolecule`` in and ``exportFile`` out already (§ 8.4a), so a key
+``installMolecule`` in and ``exportFile`` out already (`web/molview.md` § 8.4a), so a key
 added here reaches the viewer, the Metadata pane and the exported
 ``.molstruct.json`` pair without another line changing.
 

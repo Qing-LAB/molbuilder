@@ -184,7 +184,7 @@ class SiestaConfig:
     # every mode's calls planned, those of the modes on run: *Raman for*,
     # every mode or those within a frequency range, puts a mode on where
     # the stage's `raman-order` gives it no line (`spectra.selection.
-    # select_modes`; `engines/vibration.md` § 5.12, part 0).
+    # select_modes`; `engines/vibration-raman.md` § 3).
     compute_ir: bool
     compute_raman: bool
     raman_modes: str
@@ -208,17 +208,17 @@ class SiestaConfig:
     optical_broaden: float
     optical_energy_max: float
     optical_bands: Optional[int]
-    # THE RAMAN STEP (`engines/vibration.md` § 5.11, part 9): how far each
-    # optical call pushes along its mode -- a fraction of each mode's
-    # zero-point amplitude, or the force-constant displacement for every
-    # mode -- stated in the force-constant deck's `vibration` block (v7),
-    # whose record step plans the calls.
+    # THE RAMAN STEP (`engines/vibration-raman.md` § 1): how far each optical
+    # call pushes along its mode -- a fraction of each mode's zero-point
+    # amplitude, or the force-constant displacement for every mode -- stated in
+    # the force-constant deck's `vibration` block (v7), whose record step plans
+    # the calls.
     raman_step: str
     raman_step_zero_point_fraction: float
-    # *REFINE RAMAN* (`engines/vibration.md` § 5.12): a later stage that
-    # takes the first stage's force-constant call over -- and its
-    # relaxation, where it ran one -- and runs its own optical calls on
-    # them; read off the stage's resolved config with the phases it runs
+    # *REFINE RAMAN* (`engines/vibration-raman.md` § 3): a later stage that
+    # takes the first stage's force-constant call over -- and its relaxation,
+    # where it ran one -- and runs its own optical calls on them; read off the
+    # stage's resolved config with the phases it runs
     # (`siesta.vibration_phases.carried_phases`).
     raman_refine: bool
 
@@ -333,7 +333,7 @@ class SiestaConfig:
     # ================================================================== #
 
     # THE DEFAULT WINDOW PUTS ITS ENERGIES ON THE 0.01 eV LATTICE, E_F among
-    # them (`engines/transport.md` § 2a.16; the user, 2026-10-22).
+    # them (`engines/transport-reuse.md`; the user, 2026-10-22).
     transmission_emin_ev: float
 
     transmission_emax_ev: float
@@ -547,7 +547,7 @@ SIESTA_STAGE_PRESETS: Dict[int, Dict[str, Any]] = {
 #: A SIESTA VIBRATION'S OWN TIERS -- its pair's ``presets`` in the kind
 #: table (`execution/architecture.md` § 3.3), in the engine table's shape:
 #: the optical cutoff, eV, the junction's ladder
-#: (`science/vibrational-optical-response.md` § 3.1a;
+#: (`science/vibrational-optical-response.md` § 3.1c;
 #: `engines/vibration.md` § 3.1).  No relaxation setting: a vibration's
 #: relaxation is the kind's recommendation, the tight tier above, whichever
 #: of these a stage takes.  The tight tier is the cutoff's default.

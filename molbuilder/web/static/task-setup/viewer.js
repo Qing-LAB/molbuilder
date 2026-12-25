@@ -332,8 +332,9 @@ function renderStages(task) {
     const actions = $("ts-stage-actions");
     if (actions) actions.hidden = false;
     /* THE TRANSMISSION WINDOW, FITTED TO THE FINISHED GRID, offered beside
-     * the stages of a calculation that reuses one (engines/transport.md
-     * § 2a.16): *use these* writes it on the transmission's row. */
+     * the stages of a calculation that reuses one
+     * (engines/transport-reuse.md): *use these* writes it on the
+     * transmission's row. */
     const fitHost = $("ts-window-fit");
     if (fitHost) {
         fitHost.textContent = "";
@@ -2236,7 +2237,7 @@ function renderCameOver(obj, treatment, frameSet, shared) {
     if (!host || !card) return;
     host.textContent = "";
     renderShared(obj ? shared : null);
-    /* THE CITED JUNCTION'S FRAMES, by the one card (transport.md § 3.8.1),
+    /* THE CITED JUNCTION'S FRAMES, by the one card (transport-tab.md § 2),
      * from the folder's answer, its rows as the set stores them; nothing
      * for one structure or another kind. */
     renderFrameSet($("ts-frameset"), obj ? frameSet : null);
@@ -2768,8 +2769,8 @@ function helpText(name) {
 
 /**
  * Fill a stage's row with ``values`` -- a tier's (a preset), or the
- * transmission window fitted to a finished grid (`engines/transport.md`
- * § 2a.16) -- ``what`` saying which.
+ * transmission window fitted to a finished grid (`engines/transport-reuse.md`)
+ * -- ``what`` saying which.
  *
  * `task-setup.md` § 9: *"a preset knows several fields.  If some are not
  * columns yet it **adds them first** -- a preset that half-applied would be
@@ -4478,7 +4479,7 @@ function setMachine(name) {
 /* NO CODEC HERE: what is typed is written as typed, and the save door
  * canonicalises it (`job_request.py`, `scheduler.quantities.canonical_time` /
  * `canonical_mem`) or refuses it by name -- the page marks nothing invalid
- * on a verdict of its own (`task-setup.md` § 6.1). */
+ * on a verdict of its own (`task-setup.md` § 6.1a). */
 
 function _queuesOf(machineName) {
     const m = _machines.find((x) => x.name === machineName);

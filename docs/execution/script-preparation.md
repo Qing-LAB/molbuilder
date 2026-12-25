@@ -6,14 +6,15 @@
 (§ 3.0 — the one home), and why their order is forced (§ 3.1); the rules inside
 step 3 (§ 3.2); the engine seam — the questions an engine answers (§ 4), its two
 doors (§ 4.2), the `DeckSpec` form and the two gates (§ 4.3); the one pipeline
-every deck writer is on (§ 4.4); the pipeline log (§ 4.5); which floor each step
-runs on (§ 5); the rules W1–W13.
+every deck writer is on (§ 4.4); the `effective-parameters` block's place in
+the parameters step (§ 4.2b); the pipeline log (§ 4.5); which floor each step
+runs on (§ 5); the rules W1–W13 (listed under the short version).
 **Read with:**
-[`architecture.md`](?doc=execution/architecture.md) (the floors, § 2; the value ladder, § 5.2) ·
-[`job-system.md`](?doc=execution/job-system.md) § 5.0 (prep as a person sees it: checks, preview, save) ·
-[`generator.md`](?doc=execution/generator.md) (the `ParameterSet` and the benchmark) ·
+[`execution/architecture.md`](?doc=execution/architecture.md) (the floors, § 2; the value ladder, § 5.2) ·
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 (prep as a person sees it: checks, preview, save) ·
+[`execution/generator.md`](?doc=execution/generator.md) (the `ParameterSet` and the benchmark) ·
 [`engines/template.md`](?doc=engines/template.md) (the catalogue items the parameters step reads) ·
-[`project-layout.md`](?doc=execution/project-layout.md) (the folder step 5 builds)
+[`execution/project-layout.md`](?doc=execution/project-layout.md) (the folder step 5 builds)
 
 ## The short version
 
@@ -25,10 +26,28 @@ runs on (§ 5); the rules W1–W13.
 - **Two gates**: *validate* reads the settings; *check* reads the text the engine will open (§ 4.3).
 - **Every value reaches a deck with its reason** (W2), and **every prep leaves a log** (§ 4.5).
 
+The chapter's rules, each stated in full in its section:
+
+| rule | keyword | one line | where |
+|---|---|---|---|
+| **W1** | the conductor | prep may call, but it never decides | § 2.3 |
+| **W2** | value and reason | a value is written together with its reason, read from where the value came from | § 3.2 |
+| **W3** | refuse first | nothing reaches a deck until the last thing that can refuse has refused | § 3.2 |
+| **W4** | one writer | one writer per deck, and it keeps the person's own section | § 3.2 |
+| **W5** | "nothing" recorded | an engine that needs nothing at a step says so, and the log writes it | § 4.1 |
+| **W6** | floors forward | step *N* runs on floor *F(N)*, and *F* never goes backwards | § 5 |
+| **W7** | text, not disk | floor 3 returns text; it never touches the disk | § 5 |
+| **W8** | generated block | the `effective-parameters` block covers every parameter the stage reads, from the catalogue | § 4.2b |
+| **W9** | membership | what the layout contains is settled when the form is built; what each member says, when the framework walks it | § 4.2 |
+| **W10** | one context | an engine keeps one per-render context, and every reader takes it whole | § 4.2 |
+| **W11** | free text | a `Block` gets no catalogue note and is invisible to the check gate | § 4.2a1 |
+| **W12** | one sequence | an engine substitutes steps in the one sequence; it never brings its own | § 4.4 |
+| **W13** | the log observes | the pipeline log is never a step: every file is byte-identical without it | § 4.5 |
+
 **Reading map.** The order of things: § 3, § 3.0, § 3.1, § 5. For an engine
 author: § 4 (the checklist), § 4.2, § 4.2a, § 4.2a1, § 4.3. Reference: § 3.2,
 § 4.2b, § 4.4, § 4.5. Where code lives (the floors) is
-[`architecture.md`](?doc=execution/architecture.md) § 2 — § 2 here only links.
+[`execution/architecture.md`](?doc=execution/architecture.md) § 2 — § 2 here only links.
 
 ---
 
@@ -38,12 +57,12 @@ Preparation has three structural questions:
 
 | | question | answered by |
 |---|---|---|
-| **space** | where may code look? | **the floors** — [`architecture.md`](?doc=execution/architecture.md) § 2 (§ 2 here) |
+| **space** | where may code look? | **the floors** — [`execution/architecture.md`](?doc=execution/architecture.md) § 2 (§ 2 here) |
 | **time** | when does each thing happen? | **one sequence, three resolutions** — § 3 |
-| **the seam** | what does an engine supply? | **the questions in § 4's table** |
+| **the engine seam** | what does an engine supply? | **the questions in § 4's table** |
 
 Three things that look like layers are not. **The five axes**
-([`architecture.md`](?doc=execution/architecture.md) § 0) answer *what varies*.
+([`execution/architecture.md`](?doc=execution/architecture.md) § 0) answer *what varies*.
 **The nine vocabularies** (§ 10 there) answer *what things are called*. **The
 four routes** — describe, prep, launch, status — are the ways in. None says
 where code lives.
@@ -62,39 +81,27 @@ this engine still owe?"* is answered by reading down a list.
 ### 2.1 The seven floors
 
 The floors, the modules on each and what each must never do are
-[`architecture.md`](?doc=execution/architecture.md) § 2 and § 2.1 — the one
+[`execution/architecture.md`](?doc=execution/architecture.md) § 2 and § 2.1 — the one
 diagram and the one list. The rule this layer leans on: **a floor may call down
 and return up, and may never reach across**; any floor may reach straight to
 floor 1.
 
 ### 2.2 Import depth (L1 / L2 / L3) is a different axis
 
-L1/L2/L3 is **import depth** between top-level packages
-([`architecture.md`](?doc=architecture.md) § 3, the root reuse map); the floors
-are **roles** inside the execution domain. They overlap without matching —
-`jobset` is one import tier (L2) and spans floors 1 and 3–7
-([`architecture.md`](?doc=execution/architecture.md) § 1). **No test enforces
-either**: review keeps both, against their two lists (rule A7,
-[`process/code-audit.md`](?doc=process/code-audit.md) § 1c (e)).
-
-**The description is a leaf.** Floor 2's description (`task`, `job_request`,
-`template_file`) is import depth L1: every surface can read a description
-without pulling in the engines. What a template *says* — the catalogue and the
-template format — is floor 1's `template`, which imports no engine either.
+Import depth (which top-level package may import which) and the floors (which
+role owns a decision) are two axes that overlap without matching; how, who keeps
+each, and why the description is a leaf are
+[`execution/architecture.md`](?doc=execution/architecture.md) § 1.
 
 ### 2.3 Two placements worth stating outright
 
-**`runwrap` is on floor 3, with the other renderers.** It turns decided values
-into text, exactly as an engine's deck writer does. So floor 5 has one job —
-*start a program* — and prep walks the floors without going backwards (§ 5).
-
-**`prep` is not a floor; it is the conductor.** It walks floors 1 → 4 in order
-and owns no decision of its own
-([`architecture.md`](?doc=execution/architecture.md) § 2.2).
+`runwrap` sits on floor 3 with the other renderers, and `prep` is a conductor,
+not a floor: why, [`execution/architecture.md`](?doc=execution/architecture.md)
+§ 2.1 (floor 3) and § 2.2.
 
 > **W1 · The conductor may call, but it may never decide.** Every decision
 > belongs to a floor; the rule, its reason and who may import the conductor are
-> [`architecture.md`](?doc=execution/architecture.md) § 2.2 (rule A7 there).
+> [`execution/architecture.md`](?doc=execution/architecture.md) § 2.2 (rule A7 there).
 
 ---
 
@@ -134,7 +141,7 @@ flowchart TB
       T10["<b>3.10 write</b> — one writer, keeps the reader's section"]
       T11["<b>3.11 check</b> — the text the engine will open"]
       T12["<b>3.12 promises</b> — the files its own text instructs &nbsp;·&nbsp; <i>engine</i>"]
-      T13["<b>3.13 declare</b> — warm files and their conditions, the finish &nbsp;·&nbsp; <i>engine</i>"]
+      T13["<b>3.13 declare</b> — restart files and their conditions, the finish &nbsp;·&nbsp; <i>engine</i>"]
       T4 --> T3 --> T5 --> T6 --> T7 --> T8 --> T9 --> T10 --> T11 --> T12 --> T13
     end
     once --> each
@@ -152,21 +159,21 @@ reader has to decode. The table is in the order the sub-steps run:
 | 3.2 | **data files** | put in what the engine cannot start without — pseudopotentials |
 | 3.4 | **identity** | name the deck's files (`RunNames`); a benchmark trial's identity line carries its own label (`engine_table.relabelled`) |
 | 3.3 | **validate** | refuse an unsound calculation before writing a line of it |
-| 3.5 | **structure** | cell, species, coordinates, frozen atoms, region labels |
+| 3.5 | **structure** | cell, species, coordinates, which atoms are held, the region labels |
 | 3.6 | **parameters** | every resolved value, each written with its reason |
 | 3.7 | **engine body** | what no parameter models — a run loop, a post-processing template |
-| 3.8 | **reader section** | the blocks a person is meant to edit — a deck's one, a run script's two ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5) |
+| 3.8 | **reader section** | your own section (the `user-custom` block), which a person is meant to edit — a deck's one, a run script's two ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5) |
 | 3.9 | **record** | provenance, benchmark anchors, atom labels, behind a do-not-edit banner |
 | 3.10 | **write** | one writer, which keeps whatever the reader put in their section |
 | 3.11 | **check** | read what the writer made — **the exact text the engine will open**, the reader's section merged in — and refuse if it is wrong |
 | 3.12 | **promises** | the files the deck's own text instructs someone to run |
-| 3.13 | **declare** | the job: what it may reuse from an earlier run, the facts those warm files are conditioned on, and the bundle that finishes its run, where the engine alone leaves no result |
+| 3.13 | **declare** | the job: what it may reuse from an earlier run, the facts those restart files are conditioned on, and the bundle that finishes its run, where the engine alone leaves no result |
 
 **Load** and **data files** run once per calculation; **identity** through
 **declare** run once per deck. A ladder of two stages runs the tail twice; a
 benchmark of nine trials runs it nine times — a benchmark is prep whose
 parameters are a set rather than a point
-([`generator.md`](?doc=execution/generator.md) § 2).
+([`execution/generator.md`](?doc=execution/generator.md) § 2).
 
 ### 3.0 One table of steps, planned before anything is written
 
@@ -182,7 +189,7 @@ branch of the conductor.
 
 This is the one statement of prep's steps. The protocol a person sees around
 them — the agreement, the checks, the preview, the save, what a refusal writes —
-is [`job-system.md`](?doc=execution/job-system.md) § 5.0.
+is [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0.
 
 | step | every calculation | an optional step, declared by the kind |
 |---|---|---|
@@ -190,7 +197,7 @@ is [`job-system.md`](?doc=execution/job-system.md) § 5.0.
 | **2 · parameters** | each element resolved; a run placed on its queue (b) | a benchmark — **grid** (b) |
 | **3 · structure** (*load*) | the structure loaded and checked against what was described | transport — **compose**, **electronic state** (below) |
 | **3 · decks** (*data files* … *declare*) | the data files copied; each deck rendered, validated — the data files judged there — merged with the reader's section and checked (c) | transport — **points** (below) |
-| **4 · wrappers** | `.run.sh` and, where the target has a queue, `.sbatch` | — |
+| **4 · wrappers** | the run scripts (the log heads the step `STEP 4 · WRAPPERS`, the code's word): `.run.sh` and, where the target has a queue, `.sbatch` | — |
 | **5 · directory** | the plan's row, `STAGE-PLAN.md`, the run to open (d) | a SIESTA vibration — a folder per phase (d) |
 | ***the writing*** | the folder's state saved, then the plan written (e) | — |
 
@@ -199,30 +206,31 @@ is [`job-system.md`](?doc=execution/job-system.md) § 5.0.
   first prep it is copied in as `environment.json`.
 - **(b)** `resolve` turns the description into a `ParameterSet` — a run is one
   element, a benchmark's grid N, its points from the stated axes
-  ([`generator.md`](?doc=execution/generator.md) § 4.3a). A
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a). A
   run is placed on the queue it names, with the request it resolved to
   (`placement.placed`), recorded on its job, its fit said.
 - **(c)** The very text that will be written: the reader's own section is
   merged as it stands on disk.
 - **(d)** What the run receives is the stage's own files; what its first launch
   will take is said — the run it continues from and a transport stage's gather
-  are copied by that launch ([`job-system.md`](?doc=execution/job-system.md)
+  are copied by that launch ([`execution/job-system.md`](?doc=execution/job-system.md)
   § 6.0). A SIESTA vibration gets one folder per phase with its deck, and the
   stage's first run opened with the calls it always holds
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11).
-- **(e)** Every file of the plan written in the order it was planned
-  (`Plan.carry_out`), the order [`job-system.md`](?doc=execution/job-system.md)
-  § 5.0, checkpoint 6, gives — a member without its row in `job-set.json` has
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2).
+- **(e)** The folder's state saved first (prep's checkpoint 5), then every file
+  of the plan written in the order it was planned (`Plan.carry_out`, prep's
+  checkpoint 6; [`execution/job-system.md`](?doc=execution/job-system.md)
+  § 5.0) — a member without its row in `job-set.json` has
   not been prepared, and `prepared-with.json` is what `status` compares with
   the records later.
 
 **The transport steps:**
 
 - **compose** — the junction and its leads, every stage's structure, composed
-  and round-tripped through the record's codec in a scratch folder outside the
-  calculation, removed at once — so this prep renders from the record every
-  later one reads — and the record's text kept in the plan
-  (`gather.composed_for_prep`);
+  and round-tripped through the junction record's codec in a scratch folder
+  outside the calculation, removed at once — so this prep renders from the
+  junction record every later one reads — and that record's text kept in the
+  plan (`gather.composed_for_prep`, `rung.junction_record`);
 - **electronic state** — decided once on the junction and carried into every
   stage;
 - **points** — one deck per bias point, each in its own folder with its own
@@ -231,9 +239,9 @@ is [`job-system.md`](?doc=execution/job-system.md) § 5.0.
   launch's, not prep's ([`engines/transport.md`](?doc=engines/transport.md)
   § 6.1).
 
-**What a kind declares is one record, its stage** (`jobset/rung.py`, `Rung`,
+**What a kind declares is one object per stage** (`jobset/rung.py`, `Rung`,
 built by the builder its part in the kind table names, `rung` —
-[`architecture.md`](?doc=execution/architecture.md) § 3.3). It is the structure
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.3). It is the structure
 step's answer, which every step after it reads:
 
 - the structure the decks describe, and the program each deck is
@@ -252,7 +260,7 @@ step's answer, which every step after it reads:
   transmission's program (`job_facts`).
 
 A kind with no entry is a calculation of its described structure, one deck per
-element. The conductor reads the record and never asks which kind it is in.
+element. The conductor reads that object and never asks which kind it is in.
 
 **The pipeline log is the plan's own account** (§ 4.5): every step adds its
 lines as it decides, and the log is written with the rest of the plan — for
@@ -271,7 +279,7 @@ Every adjacent pair is a data dependency, not a convention:
 | **data files → write** | the settings gate reads the copies the data files put in the plan, and its refusal arrives before a folder is half-built |
 | **structure → parameters** | forced by the language when the deck is a program that runs top to bottom, as PySCF's is; the same convention when it is a keyword list, as SIESTA's is |
 | **write → promises** | the promise is made by the text that was just written |
-| **write → step 4** | the run script is written beside the finished deck, the environment and the counts handed to it — a deck's comment never stands in for a launch value (A3) |
+| **write → step 4** | the run script reads the finished deck for what its banner says — whether the deck lets the engine read what an earlier run left (`runwrap._deck_restart`), and for a SIESTA deck its atom count, for the orbitals-per-rank notice, which caps nothing (`runwrap._orbitals_per_rank_notice`); the environment and the counts are handed to it — the environment it activates is the job's GPU request, never the deck's text ([`execution/architecture.md`](?doc=execution/architecture.md) § 9.2), and a deck's comment never stands in for a launch value ([`execution/architecture.md`](?doc=execution/architecture.md) A3) |
 | **declare → step 4** | the `.sbatch` header carries the job's own resources |
 | 4 → 5 | the tree copies what was rendered |
 
@@ -328,14 +336,16 @@ reuses the existing machinery — the `Issue` type, its severity model and
 **Why W2 matters.** A comment typed by hand beside a value is indistinguishable
 from a heading or an example — and when the value moves, the comment does not.
 Under W2 a note and its value come from one declaration, so they cannot drift;
-§ 6 shows one in a real deck.
+§ 6 shows one in a real deck. Where the value came from is said in one
+vocabulary, `template.SAID` ([`engines/template.md`](?doc=engines/template.md)
+§ 5.4); the pipeline log writes it beside every value (§ 4.5).
 
 ---
 
-## 4. THE SEAM — the questions an engine answers
+## 4. THE ENGINE SEAM — the questions an engine answers
 
 **An engine adds records and a seam, and no shared code branches on its name**
-([`architecture.md`](?doc=execution/architecture.md) § 3.3, rule A18). Its
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, rule A18). Its
 records are its rows in the catalogue — every parameter it models, in the one
 shared file ([`engines/template.md`](?doc=engines/template.md); an item's
 `engines` key says which engine it is for) — its record in the engine table,
@@ -358,9 +368,9 @@ blank row: this table is an engine author's checklist.
 | **3.9** record | the values only this engine can supply for two blocks — the benchmark anchors, and a SIESTA force-constant deck's VIBRATION block, whose values prep builds ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3) | `spec.bench_marks` · `spec.vibration` | **yes** |
 | **3.11** check | what a finished deck of this engine must satisfy | `spec.check_rules` | **yes** |
 | **3.12** promises | files its own text instructs | `sibling_artifacts` | **yes** |
-| **3.13** declare | what may be reused from an earlier run | *the engine's warm-files table* — `jobset.model.warm_for(engine, …)`, gated on the stage continuing | no |
-| **3.13** declare | the facts its warm files are conditioned on — SIESTA's optimizer, so a `.CG` is handed only to a stage that runs the same one; PySCF's none | `traits_for` | no |
-| **3.13** declare | the bundle that finishes this deck's run, when the engine alone leaves no result — prep puts it on the job (`Job.finish`) ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11) | `spec.finish` | **yes** |
+| **3.13** declare | what may be reused from an earlier run | *the engine's restart-file list* (`warm-files.toml`) — `jobset.model.warm_for(engine, …)`, gated on the stage continuing | no |
+| **3.13** declare | the facts its restart files are conditioned on — SIESTA's optimizer, so a `.CG` is handed only to a stage that runs the same one; PySCF's none | `traits_for` | no |
+| **3.13** declare | the bundle that finishes this deck's run, when the engine alone leaves no result — prep puts it on the job (`Job.finish`) ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) | `spec.finish` | **yes** |
 | **3.13** declare | the program that reads this deck, where it is not the engine's own — prep puts it on the job (`Job.program`) | `spec.program` | **yes** |
 | **3.13** declare | the scratch folder this deck's run keeps — prep puts it on the job (`Job.scratch_dir`) | `spec.scratch_dir` | **yes** |
 
@@ -398,15 +408,15 @@ that no other step can see:
   answer, not a glob — a SIESTA fact stated in shared code would ship a second
   engine's data files as none. SIESTA's answer is one rule, asked by prep and
   by a job that plans its own calls alike (`runfiles.pseudo_package`): each
-  `<label>.psml` in `pseudos/`, named `pseudos/<label>.psml` — the job choosing
-  from its run's own copy of them first, named `<label>.psml` there.
+  `<label>.psml` in `pseudos/`. A job that plans its own calls picks from its
+  run's own copy first, where the file is named `<label>.psml`.
 - **Check** is the only step that reads a PRODUCED artifact, so it alone can
   see a writer bug (§ 4.3).
 - **Data files** and **promises** are the two rows an engine most often answers
   *nothing* to — PySCF answers `provide_data`, `shared_package` and
   `sibling_artifacts` with nothing — and W5 is why that answer is written down.
 
-> **The test of the seam:** if a new engine needs a branch on its name inside
+> **The test of the engine seam:** if a new engine needs a branch on its name inside
 > `resolve`, `materialize` or `submit`, the seam has leaked, and the leak is the
 > bug — not the engine.
 
@@ -565,50 +575,30 @@ belongs to the **identity** sub-step (3.4), a different question from parameters
 (3.6); and `restart` expands one field into three keys
 (`DM.UseSaveDM`, `MD.UseSaveXV`, `MD.UseSaveCG`) from its own declaration.
 
-### 4.2b The record the run leaves behind
+### 4.2b The effective-parameters block — what the engine was set to
 
-The parameters step emits its values **twice**: once for a person, as the value
-with its reason in the deck, and once for a machine — a record of what the
-engine is set to, written into the run log before any work starts. It answers
-the three questions asked when a result looks wrong:
+The parameters step emits its values **twice**: once for a person, each value
+with its reason in the deck, and once for a machine — the `effective-parameters`
+block, written into the run log before any work starts. It holds, per catalogue
+item, the catalogue default, what this run asked and what the engine used, so a
+value that silently failed to apply shows as a disagreement. Its format, what
+each engine can fill in, and how the run record reads it:
+[`model/parse.md`](?doc=model/parse.md) § 5d.3a.
 
-| column | question |
-|---|---|
-| **catalogue** | what does this project recommend? — tells you whether a value was chosen or merely inherited |
-| **this run** | what did the description resolve to? |
-| **engine** | what does the engine actually hold? |
-
-**The third column is read back, never echoed.** PySCF's script reads its own
-`mol` and `mf` after setup, so a value that silently failed to apply shows up as
-a disagreement between the last two columns.
-
-**The record is one block both engines write**, the `effective-parameters`
-fence (`deck_record.BLOCK_PARAMETERS`): a column line, then one row per
-catalogue item, `[item, default, asked, used]` (`script_emit.parameter_row`),
-so one reader serves either engine. **Where the engines differ, they differ
-honestly.** PySCF's script fills the columns from what it asked and what it
-read back.
-SIESTA is a separate process that has not started when its run script writes
-the block, so *what the engine holds* is not knowable there: its rows carry
-each catalogue item the stage reads that writes a keyword
-(`script_emit.declarations`, by `template.reads`) with its catalogue default
-only, and then the deck as the engine's keyword reader reads it — comments and
-blank lines stripped, a
-block read from a file beside it inlined, read at launch so a hand-edited deck
-is recorded as the engine will see it (`runwrap._effective_parameters_block`).
-
-> **W8 · The record covers every parameter the stage reads, and it is generated.** Values a
-> person changed, values left at the default, and values that never reach the
-> engine. The item list comes from the catalogue and each read-back path from
-> that item's own `anchor`, so a new parameter joins the record with no edit
-> anywhere. A hand-kept list would answer *what somebody remembered to add*.
+> **W8 · The block covers every parameter the stage reads, and it is
+> generated.** Values a person changed, values left at the default, and — in a
+> PySCF script, which records every item it declares — values that never reach
+> the engine; SIESTA's block lists the items that write a keyword. The item list
+> comes from the catalogue and each read-back path from that item's own
+> `anchor`, so a new parameter joins the block with no edit anywhere. A
+> hand-kept list would answer *what somebody remembered to add*.
 
 ### 4.3 The spec, the two gates, and what crosses the seam
 
 **A `DeckSpec` is a form the engine fills in, not a name and not an id.** Two
 decks of the same engine with the same settings have identical specs; a deck's
 identity is the `SystemLabel` / `JOB` literal, which
-[`run-identity.md`](?doc=execution/run-identity.md) owns. Its slots
+[`execution/run-identity.md`](?doc=execution/run-identity.md) owns. Its slots
 (`script_emit.DeckSpec`):
 
 | slot | what the engine is saying |
@@ -627,7 +617,7 @@ identity is the `SystemLabel` / `JOB` literal, which
 | `finish` | the bundle the job runs after its engine to finish the calculation; `None` when the engine's own run leaves the result |
 | `program` | the program that reads this deck, where it is not its engine's own — TBtrans, for a transmission deck; `None` otherwise |
 | `scratch_dir` | the scratch folder this deck's run keeps — a device's leads' Green's functions; `None` otherwise |
-| `created_by` | the producer recorded in ATOM-METADATA |
+| `created_by` | the program the ATOM-METADATA block names as its writer — `molbuilder` by default |
 
 > **Why a form and not a function.** A function can only be *called*; a form can
 > be **read**. That is what makes *"every value the layout said to write is in
@@ -775,7 +765,8 @@ Every one carries a `USER-CUSTOM` block and a provenance record.
 
 > **A writer names nothing by hand.** The deck's own filename, and every name the
 > deck writes *into itself* for its outputs, come from `runfiles`
-> ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a, rule **A14**).
+> ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a;
+> [`execution/architecture.md`](?doc=execution/architecture.md) A14).
 > A generated deck names its outputs from its own `JOB` / `SystemLabel` at run
 > time, so the writer emits only the part *after* the label — `runfiles.tail`,
 > cut from a real `compose` result so it cannot disagree with one.
@@ -785,7 +776,8 @@ Every one carries a `USER-CUSTOM` block and a provenance record.
 Every record beside a calculation answers a different question.
 `STAGE-PLAN.md` says what the plan *is*; `jobset-decisions.log` says which
 decisions a verb took; the deck's own `PROVENANCE` block says what the writer
-assumed. **The pipeline log answers the one asked most: where did this value
+assumed; the run log's `effective-parameters` block says what the engine was
+set to (§ 4.2b). **The pipeline log answers the one asked most: where did this value
 come from** — through which step, out of which file, folded with what. That is
 what you need when one stage of a ladder converges and the next does not.
 
@@ -811,9 +803,9 @@ there when a job misbehaves on a cluster hours later.
 
 **What it is called.** `<label>_<token>.<engine>.hierarchical.pipeline.log` — a
 row of the file catalogue (`runfiles.ROLE_PIPELINE_LOG`, named by
-`pipeline_log.log_name`; [`job-contracts.md`](?doc=execution/job-contracts.md)
+`pipeline_log.log_name`; [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 § 6.3). The stem is the deck's own — a transport lead's on its own label
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1 rule 2). **The token
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.1 rule 2). **The token
 is load-bearing**: every stage's pipeline log lies in the calculation's folder, and a
 name per calculation would mix `tight`'s account with `coarse`'s. The engine
 follows so the file still says what it is once copied off the machine.
@@ -860,7 +852,8 @@ prep:
 
 The steps it heads, in order: `STEP 1 · MACHINE`, `STEP 2 · RESOLVE`, then per
 deck `STEP 3 · DECK` with `3.4 · SPEC_FOR` (the form the engine handed over),
-`3.3 · VALIDATE`, `3.6 · RENDER`, the deck's derived context (W10), `3.10 ·
+`3.3 · VALIDATE`, `3.6 · RENDER` (the parameters sub-step's walk of the
+layout), the deck's derived context (W10), `3.10 ·
 WRITE`, `3.11 · CHECK` and what the deck's text promises; then `FLOOR 3 · THE
 JOB-SET`, `STEP 4 · WRAPPERS` and `STEP 5 · RUN DIRECTORY`.
 
@@ -883,7 +876,7 @@ Three things carry its weight:
 **A refused prep writes no log.** The log is the plan's own account, written
 with the rest of the plan once every step has passed (§ 3.0), and a refusal
 writes nothing but its line in the ledger
-([`job-system.md`](?doc=execution/job-system.md) § 5.0). The refusal's sentence
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0). The refusal's sentence
 says which step refused and why; a hook that raised says whose it was in the
 error it raises (`issues.calling`).
 
@@ -898,7 +891,7 @@ The rule that binds the two axes:
 | 1 · resolve the machine | **1** · names & plain facts | the record read; `environment.json` at the calculation's first prep |
 | 2 · resolve the parameters | **2** → **3** | nothing on disk — a `ParameterSet`, in memory |
 | 3 · render the decks | **3** · plan & render | the decks, in the stage's own folder |
-| 4 · render the wrappers | **3** · plan & render | `.run.sh` · `.sbatch`, beside them |
+| 4 · render the run scripts | **3** · plan & render | `.run.sh` · `.sbatch`, beside them |
 | 5 · build the run directory | **4** · layout | the run folder, and the copies in it |
 | *(launch — not a prep step)* | **5** · launch | `run.json` |
 
@@ -916,19 +909,22 @@ The rule that binds the two axes:
 - **Step 2 writes nothing at all.** It is the one step that crosses two floors
   and the only one whose product is an object rather than a file. Floor 3's
   planning half must never write a file
-  ([`generator.md`](?doc=execution/generator.md) § 6.1), and W7 extends that to
+  ([`execution/generator.md`](?doc=execution/generator.md) § 6.1), and W7 extends that to
   its rendering half. That is what makes a benchmark the same code as a run:
   nothing is committed to disk when the list turns out to have nine elements
   instead of one.
 - **Step 5 copies; it never renders.** The run folder receives copies of what
   steps 3 and 4 wrote in the stage's folder. The files a run continues from
   arrive at its first launch — copied, never linked
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5).
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5);
+  a SIESTA vibration's later calls are given their geometry by the job itself,
+  each call's `coordinates.fdf` beside its deck
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 1).
 
 ## 6. A worked example, as an engine author sees it
 
 The person's walk through the same calculation is
-[`worked-example.md`](?doc=execution/worked-example.md). This is what the steps
+[`execution/worked-example.md`](?doc=execution/worked-example.md). This is what the steps
 and the seam do for one real SIESTA deck — a two-atom relaxation, stage
 `coarse`, in `optimization/h2_siesta/`:
 
@@ -939,7 +935,7 @@ and the seam do for one real SIESTA deck — a two-atom relaxation, stage
 - **Step 2** resolves the template against the stage, the run card and the prep
   flags — the log's `STEP 2` above.
 - **Load** reads the structure and checks it against what the description
-  witnessed; **data files** reads its elements and puts `H.psml` into the
+  recorded; **data files** reads its elements and puts `H.psml` into the
   calculation's `pseudos/`, which the settings gate judges at each deck.
   SIESTA answers this question; PySCF would answer *nothing*.
 - **identity** through **declare** run once for the deck: `spec_for` hands over

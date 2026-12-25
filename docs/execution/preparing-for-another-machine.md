@@ -9,9 +9,9 @@ is refused when nobody made it (§ 4).
 record (M-1: fact vs preference; M-3: a calculation keeps the record of its
 first prep) · [`configuration.md`](?doc=configuration.md) § 4 —
 `molbuilder.json` and the environment bootstrap ·
-[`job-system.md`](?doc=execution/job-system.md) § 5.0 — prep ·
-[`job-system.md`](?doc=execution/job-system.md) § 6.0 — launch ·
-[`submission.md`](?doc=execution/submission.md) S4 — what a launch shows and
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 — prep ·
+[`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 — launch ·
+[`execution/submission.md`](?doc=execution/submission.md) S4 — what a launch shows and
 asks before anything goes ·
 [`web/task-setup.md`](?doc=web/task-setup.md) § 6.4 — the machine card
 
@@ -61,9 +61,9 @@ flowchart LR
    ([`configuration.md`](?doc=configuration.md) M-3).
 4. **Send the calculation and launch it there** — `jobset launch task --group N`
    on the target, the one launch door
-   ([`running-a-job.md`](?doc=execution/running-a-job.md) § 5.5): started any
+   ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.5): started any
    other way, the run script refuses. A run starts once, and to continue is to
-   launch again ([`project-layout.md`](?doc=execution/project-layout.md)
+   launch again ([`execution/project-layout.md`](?doc=execution/project-layout.md)
    § 1.6.1).
 
 **Why this shape.** A browser or a laptop does not have the cluster's facts.
@@ -139,9 +139,9 @@ The whole calculation folder travels; what matters in it:
 | in the calculation folder | written by | why it travels |
 |---|---|---|
 | the decks, run scripts and headers | prep | that is the point |
-| `task.json`, the template, `job-request.json` | describe / Task setup | the description and how it runs — launch sends what prep wrote, the groups too, and reads these to say what changed since ([`job-request.md`](?doc=execution/job-request.md) § 7) |
+| `task.json`, the template, `job-request.json` | describe / Task setup | the description and how it runs — launch sends what prep wrote, the groups too, and reads these to say what changed since ([`execution/job-request.md`](?doc=execution/job-request.md) § 7) |
 | `job-set.json` | prep | what each job is, and where it was placed |
-| the pseudopotentials | copied in at prep | the files are the same everywhere; the library path is not ([`project-layout.md`](?doc=execution/project-layout.md) § 2.6) |
+| the pseudopotentials | copied in at prep | the files are the same everywhere; the library path is not ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6) |
 | the structure pair | copied in | the same reason |
 | `environment.json` | the first prep | the target's facts are a fact of the calculation, not of whoever prepared it |
 
@@ -156,27 +156,22 @@ verbatim — not this workstation's. To change it, change that machine's
 `molbuilder.json` and probe there again; a record that states none is refused at
 prep, saying where to declare it. Which environment you *want* for a category
 stays a preference in `molbuilder.json`
-([`configuration.md`](?doc=configuration.md) § 4).
+([`configuration.md`](?doc=configuration.md) § 4). How the bootstrap is declared
+and copied: [`configuration.md`](?doc=configuration.md) § 4 and § 5 (M-1).
 
-**Nothing else a run reads names the machine it was prepared on**: the decks,
-run scripts and headers of a prepared calculation carry no absolute path of
-this machine — the bootstrap lines are the target's, and an env command they
-name (a missing package's) is typed in molbuilder's checkout there, `bash
-scripts/install-env.sh … in molbuilder's checkout`
-(`envs.hints.typed_in_checkout`); prepared for this machine, by this
-checkout's full path ([`ops/installation.md`](?doc=ops/installation.md) § 2).
-A run script's env stops say theirs as typed in molbuilder's checkout on every
-machine, since it is one file whichever machine it was prepared for
-([`architecture.md`](?doc=execution/architecture.md) § 9; the user,
-2026-11-22: "Run script: words everywhere"). The plan prep leaves beside them,
-`STAGE-PLAN.md`, is the record of the prep itself, and says where it ran: which
-files supplied its settings and its warm-file list.
-
-## 3. The bootstrap travels on the record
-
-What it means here is § 2, *The bootstrap and the environment inventory ride
-that record*; how the bootstrap is declared and
-copied is [`configuration.md`](?doc=configuration.md) § 4 and § 5 (M-1).
+**Nothing else a run reads names the machine it was prepared on.** The decks,
+run scripts and headers of a prepared calculation carry no absolute path of this
+machine. The bootstrap lines are the target's own. Where they name an env
+command — to install a missing package — it is written as you would type it in
+molbuilder's checkout on that machine, `bash scripts/install-env.sh …`
+(`envs.hints.typed_in_checkout`); when the target is this machine, by this
+checkout's full path. A run script's own env stops always say the command as
+typed in molbuilder's checkout, on every machine, because one file serves
+whichever machine it was prepared for *(the user, 2026-11-22: "Run script: words
+everywhere")*; both rules are [`ops/installation.md`](?doc=ops/installation.md)
+§ 2. `STAGE-PLAN.md`, the plan prep leaves beside them, is the record of the
+prep itself and says where it ran: which files supplied its settings and its
+restart-file list (`warm-files.toml`).
 
 ## 4. Choosing the machine is the user's, always
 
@@ -241,5 +236,5 @@ until it is probed again. The record carries when it was measured
    `-p` takes the calculation's folder as a path from where you are; `--bundle`
    names it from the projects root.
 
-   Using saved states is [`checkpointing.md`](?doc=execution/checkpointing.md)
+   Using saved states is [`execution/checkpointing.md`](?doc=execution/checkpointing.md)
    § 5.

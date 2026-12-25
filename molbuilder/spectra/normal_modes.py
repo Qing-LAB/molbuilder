@@ -18,8 +18,8 @@ TRAVELS AS ITSELF, in both bundles: the PySCF vibration script imports it
 from ``mb_pyscf.pyz`` and runs the projection inside its run
 (`runwrap.members`, `engines/pyscf.md` § 3), and a SIESTA
 vibration's `fc` record step runs it from ``mb_vibration.pyz``
-(`runwrap.members`, `engines/vibration.md` § 5.11, part 3) -- both where
-this package is not installed, so it imports only the ``constants``, the
+(`runwrap.members`, `engines/vibration-siesta-run.md` § 3) -- both where this
+package is not installed, so it imports only the ``constants``, the
 oscillator's mechanics (`oscillator`), the free atoms' rule
 (`atom_permutation.free_atoms`) and the units table's spelling of a unit
 (`units`, the caveat's wavenumber) that travel beside it.
@@ -41,15 +41,15 @@ THE MODES OF ONE FREQUENCY are read here from the structure's symmetry
 states them in, :func:`degenerate_set_rows`; `engines/vibration.md` § 4.5),
 which the one assembly, the reader's check (`spectra.derived`) and
 `Vibration.with_masses` ask; and two calculations' modes are aligned one by
-one (:func:`aligned_modes`, § 6.11, part 6), which `Vibration.aligned_to`
-and the displacement sweep ask -- on the host alone, its scipy imported
-there.
+one (:func:`aligned_modes`, `engines/vibration-record.md` § 6), which
+`Vibration.aligned_to` and the displacement sweep ask -- on the host alone, its
+scipy imported there.
 
 THE MODES' TEMPERATURES live here too, beside the thermochemistry's grid
 they extend (:func:`mode_temperatures`, `engines/vibration.md` § 6.6,
-§ 6.11, part 3): the list a result states each mode's spread and mean quanta
-at, asked by the derived values' writer and reader (`spectra.derived`) and
-by a result's modes (`spectra.results`).
+`engines/vibration-record.md` § 3): the list a result states each mode's spread
+and mean quanta at, asked by the derived values' writer and reader
+(`spectra.derived`) and by a result's modes (`spectra.results`).
 
 THE FREE ATOMS this path's block and motions are taken over are the order
 record's module's (`atom_permutation.free_atoms`, `engines/vibration.md`
@@ -309,7 +309,7 @@ def modes_of_block(block, free_idxs, masses, positions, axis_kind,
     returned with each mode's sign by § 4.5's rule
     (:func:`signs_fixed`).  Asked by the reader's check of a result's
     modes at the result's masses (`spectra.derived`, § 6.6) and by
-    `Vibration.with_masses` at others (§ 6.11, part 6)."""
+    `Vibration.with_masses` at others (`engines/vibration-record.md` § 6)."""
     n_atoms = len(masses)
     free = [int(i) for i in free_idxs]
     held = sorted(set(range(n_atoms)) - set(free))
@@ -722,13 +722,12 @@ def degenerate_set_rows(sets, frequencies_cm1):
 
 def aligned_modes(rows, masses, sets, reference_rows, reference_masses,
                   reference_sets):
-    """TWO CALCULATIONS' MODES, ONE BY ONE (`engines/vibration.md` § 6.11,
-    part 6, ``aligned_to``): ``rows`` and ``reference_rows`` each side's
-    canonical modes over its free atoms, ``(n_modes, n_free, 3)``, and
-    ``masses`` and ``reference_masses`` those atoms' masses -- each mode
-    made here a unit vector in its own masses' metric, ``sqrt(m) L /
-    |sqrt(m) L|``; ``sets`` and ``reference_sets`` each side's degenerate
-    sets, 0-based.
+    """TWO CALCULATIONS' MODES, ONE BY ONE (`engines/vibration-record.md` § 6,
+    ``aligned_to``): ``rows`` and ``reference_rows`` each side's canonical
+    modes over its free atoms, ``(n_modes, n_free, 3)``, and ``masses`` and
+    ``reference_masses`` those atoms' masses -- each mode made here a unit
+    vector in its own masses' metric, ``sqrt(m) L / |sqrt(m) L|``; ``sets`` and
+    ``reference_sets`` each side's degenerate sets, 0-based.
 
     1. Each mode to the reference's, one to one, so the total is largest
        (`scipy.optimize.linear_sum_assignment`), on each mode's weight in
@@ -963,18 +962,19 @@ THERMO_GRID_K = tuple(float(x) for x in
                       __import__("numpy").linspace(50.0, 1500.0, 30))
 
 
-#: THE MODES' OWN TEMPERATURES BELOW THE GRID (`engines/vibration.md`
-#: § 6.11, part 3; the user, 2026-11-23: "Add 0 K and low ones") -- where a
-#: junction is measured, 4-77 K, and a soft mode's spread changes most.
+#: THE MODES' OWN TEMPERATURES BELOW THE GRID (`engines/vibration-record.md`
+#: § 3; the user, 2026-11-23: "Add 0 K and low ones") -- where a junction is
+#: measured, 4-77 K, and a soft mode's spread changes most.
 MODE_TEMPERATURES_BELOW_GRID_K = (0.0, 4.0, 10.0, 20.0, 30.0, 40.0)
 
 
 def mode_temperatures(temperature_K, stated_k=None) -> list:
     """THE MODES' TEMPERATURES -- what a result states each mode's spread
-    and mean quanta at (`engines/vibration.md` § 6.6, § 6.11, part 3):
-    ``stated_k``, the list a result states, its own and kept; else today's
-    list, :data:`MODE_TEMPERATURES_BELOW_GRID_K`, the thermochemistry
-    grid's (:func:`thermo_temperatures`) and the record's ``temperature_K``
+    and mean quanta at (`engines/vibration.md` § 6.6,
+    `engines/vibration-record.md` § 3): ``stated_k``, the list a result states,
+    its own and kept; else today's list,
+    :data:`MODE_TEMPERATURES_BELOW_GRID_K`, the thermochemistry grid's
+    (:func:`thermo_temperatures`) and the record's ``temperature_K``
     -- ascending, each once; without the record's own where it states none.
     A later list changes new files only."""
     if stated_k is not None:

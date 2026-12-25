@@ -18,10 +18,10 @@ OUT is the geometry section, because a force-constant run moves nothing.
 THE RANGE IS THE FREE ATOMS, AND THEY ARE ONE RUN BECAUSE THE COPY WAS
 SORTED.  The person's held set is scattered; SIESTA cannot take a
 scattered range.  So `prep` renders this deck from a copy sorted with the
-``held-first`` key (`transport/sort.py`, `model/overview.md` § 2.2):
-held atoms first, free atoms last, the copy's order record stated in the
-deck's ATOM-METADATA block.  This module only CHECKS that shape and names the range; it
-does not sort, because a deck writer that reorders atoms is a second place
+``held-first`` key (`transport/sort.py`, `model/atom-index.md` § 3): held atoms
+first, free atoms last, the copy's order record stated in the deck's
+ATOM-METADATA block.  This module only CHECKS that shape and names the range;
+it does not sort, because a deck writer that reorders atoms is a second place
 deciding an atom's number.
 """
 from __future__ import annotations
@@ -38,7 +38,7 @@ from ..parse.engines.siesta_grammar import CHARGE_PARTITIONS
 from .vibration_phases import FC_FIRST, FC_LAST, PHASES
 
 #: THE PARTS A VIBRATION DECK IS, one per phase of the run
-#: (`vibration_phases.PHASES`, `engines/vibration.md` § 5.11, part 4) -- what
+#: (`vibration_phases.PHASES`, `engines/vibration-siesta-run.md` § 4) -- what
 #: `spec_for(part=)` renders; each spelled once, the phases table's.
 RELAX_PART, FC_PART, OPTICAL_PART = (p.part for p in PHASES)
 PARTS = tuple(p.part for p in PHASES)
@@ -47,14 +47,13 @@ PARTS = tuple(p.part for p in PHASES)
 def optical_facts(cfg, mesh) -> dict:
     """What the optical call derives, worked out when the SPEC is built
     (`script-preparation.md` § 4.2, *The membership rule*;
-    `engines/vibration.md` § 5.11, part 9): the
-    light's direction as the item states it, and the k-point mesh the
-    optical sum runs over -- the item's, or the stage's own k-point grid's
-    counts (``mesh.counts``, `kmesh.mesh_for`) when none is set, Γ-centred,
-    its offset not carried: for a molecule Γ alone, which is what SIESTA
-    takes for a cell it judges one.  The
-    light's direction is written as SIESTA's ``Optical.Vector`` block, the
-    mesh as ``Optical.Mesh``; each says where it came from."""
+    `engines/vibration-siesta-run.md` § 9): the light's direction as the item
+    states it, and the k-point mesh the optical sum runs over -- the item's, or
+    the stage's own k-point grid's counts (``mesh.counts``, `kmesh.mesh_for`)
+    when none is set, Γ-centred, its offset not carried: for a molecule Γ
+    alone, which is what SIESTA takes for a cell it judges one.  The light's
+    direction is written as SIESTA's ``Optical.Vector`` block, the mesh as
+    ``Optical.Mesh``; each says where it came from."""
     direction = [float(x) for x in cfg.optical_direction]
     if not any(abs(x) > 0 for x in direction):
         raise ValueError("optical_direction is the zero vector: the "
@@ -73,10 +72,10 @@ def optical_block(struct: Structure, cfg, derived: dict) -> str:
     """The optical single point -- structural text, like the force-constant
     block: a single point (no atom moves), the optical calculation on, the
     field's polarization and direction, the mesh the sum runs over
-    (`engines/vibration.md` § 5.11, parts 4 and 9; SIESTA 5.4.2 manual,
+    (`engines/vibration-siesta-run.md` § 4 and § 9; SIESTA 5.4.2 manual,
     *Optical properties*).  ``Optical.Broaden``, ``Optical.Energy.Maximum`` and
-    ``Optical.NumberOfBands`` are items and reach the deck through the
-    syntax door in their own section, with their declaration and note."""
+    ``Optical.NumberOfBands`` are items and reach the deck through the syntax
+    door in their own section, with their declaration and note."""
     o = derived["optical"]
     v = bool(getattr(cfg, "verbose_comments", True))
     out: List[str] = [""]
@@ -87,7 +86,8 @@ def optical_block(struct: Structure, cfg, derived: dict) -> str:
             "# then SIESTA's optical calculation: eps2(w) for a field along",
             "# Optical.Vector, summed over each pair of an occupied and an empty",
             "# state whose gap is at most Optical.Energy.Maximum (and two",
-            "# broadenings) (OpticalCalculation; engines/vibration.md 5.11),",
+            "# broadenings) (OpticalCalculation; "
+            "engines/vibration-siesta-run.md § 4),",
             "# written to",
             f"# {compose(cfg.system_label, SIESTA_EPSIMG)}.  The run's Raman "
             "phase runs one such",
@@ -165,8 +165,9 @@ def fc_first_line(atom: int, comment: Optional[str] = None) -> str:
     """THE ``FC.First`` LINE -- the atom, in SIESTA's numbering, a
     force-constant run starts at, as the deck states it: the deck this
     module writes, and a run's copy where launch continues a force-constant
-    call over runs, with ``comment`` beside it (`engines/vibration.md`
-    § 5.11, part 6) -- libfdf reads a ``#`` anywhere on a line as a comment."""
+    call over runs, with ``comment`` beside it
+    (`engines/vibration-siesta-run.md` § 6) -- libfdf reads a ``#`` anywhere on
+    a line as a comment."""
     return f"{FC_FIRST:<18}{atom}" + (f"  # {comment}" if comment else "")
 
 
@@ -199,12 +200,14 @@ def fc_block(struct: Structure, cfg, derived: dict) -> str:
             "# step after this call judges them with the forces of FC step 0,",
             f"# then writes {compose(cfg.system_label, ROLE_SPECTRA)} at the "
             "run's root",
-            "# (engines/vibration.md § 5.5; § 5.11, part 3).",
+            "# (engines/vibration.md § 5.5; "
+            "engines/vibration-siesta-run.md § 3).",
             f"# The range is the {f['n_free']} FREE atom(s); the {f['n_held']} held",
             "# atom(s) come first in this deck's numbering because the structure",
             f"# was sorted with the {SORT_HELD_FIRST!r} key -- the order record",
             "# back to the user order is this deck's ATOM-METADATA block",
-            "# (model/overview.md 2.2a).  Fixed by the kind, not a preference.",
+            "# (model/atom-index.md § 4).  Fixed by the kind, not a "
+            "preference.",
         ]
     out += [
         "MD.TypeOfRun      FC",
@@ -263,7 +266,7 @@ def start_state_lines(cfg) -> List[str]:
 def stage_science(cfg, derived: dict, part: Optional[str]) -> Optional[str]:
     """The one-line header for a vibration call, in the deck's own units
     (`engine_input.unit_word`) -- `_stage_science`'s job for each part of the
-    run (`engines/vibration.md` § 5.11, part 4): the force-constant run's
+    run (`engines/vibration-siesta-run.md` § 4): the force-constant run's
     range, the optical call's light; ``None`` for the relaxation, whose line is
     the optimisation's, said by `input._stage_science`."""
     from .engine_input import mesh_words, unit_word

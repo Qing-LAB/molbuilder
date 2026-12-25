@@ -194,8 +194,9 @@ def spec_for(struct: Structure,
     as documentation of the choices.
 
     ``names`` are the stage's (`runfiles.RunNames`): **which rung of the
-    ladder this deck is**, and every name it chooses.  `stages.md` § 1.1a: a
-    PySCF ladder is N decks and N jobs, and the stage's token is in every
+    ladder this deck is**, and every name it chooses.  `engines/stages.md`
+    § 1.1a: a PySCF ladder is one deck per stage (which stages share a job:
+    `execution/job-request.md` § 3.3), and the stage's token is in every
     name the script itself chooses (consequence 1): PySCF's own log
     (``<JOB>_<NN>_<stage>.log``), geomeTRIC's trajectory
     (``<JOB>_<NN>_<stage>_geom_optim.xyz``) and the molwatch trajectory log
@@ -1093,8 +1094,9 @@ def _emit_optimization(cfg: PySCFConfig,
                        names) -> List[str]:
     """The relaxation this deck runs — **one rung, one call**.
 
-    `stages.md` § 1.1a: a PySCF ladder is N decks and N jobs exactly as SIESTA's
-    is, so a deck carries one rung's targets and there is nothing here to loop
+    `engines/stages.md` § 1.1a: a PySCF ladder is one deck per stage exactly
+    as SIESTA's is (which stages share a job: `execution/job-request.md`
+    § 3.3), so a deck carries one rung's targets and there is nothing here to loop
     over.  The reason is *a ladder exists so that somebody looks between the
     rungs*, and a single process running every rung ends once, at the end.
 
@@ -1308,8 +1310,8 @@ def emit_molwatch_emitter(v: bool, cfg: "PySCFConfig", names,
                f'runtime_info={RUNTIME_NAME}, '
                f'convergence_targets={TARGETS_NAME}, '
                f'frozen_atoms={sorted(int(i) for i in frozen_atoms)!r}, '
-               # ITS ATOMS' INDICES (`model/overview.md` § 2.2b): PySCF
-               # sorts nothing, so its run lists them as the user did.
+               # ITS ATOMS' INDICES (`model/atom-index.md` § 5): PySCF sorts
+               # nothing, so its run lists them as the user did.
                f'atom_index_map=_mb_AtomIndexMap.of_engine_record('
                f'None, mol.natm).to_dict())')
     out.append("")
@@ -1352,9 +1354,9 @@ def sidecar_for(struct: Structure) -> dict:
     sidecar = StructureCodec().pair(
         struct.replace(info=info).in_engine_box(
             struct.cell, struct.axis_kind)).sidecar
-    # A DECK CARRIES NO ATOM INDEX MAP OF ITS OWN (`model/overview.md`
-    # § 2.2b): its ATOM-METADATA block states its order; each pair the run
-    # writes states its own map (`StructureCodec.write_moved`).
+    # A DECK CARRIES NO ATOM INDEX MAP OF ITS OWN (`model/atom-index.md` § 5):
+    # its ATOM-METADATA block states its order; each pair the run writes states
+    # its own map (`StructureCodec.write_moved`).
     from ..atom_permutation import MAP_KEY
     return {k: v for k, v in sidecar.items() if k != MAP_KEY}
 
@@ -1473,7 +1475,7 @@ def emit_gpu_probe() -> List[str]:
     """``_USING_GPU`` -- the GPU this run asked for (the block's
     ``USE_GPU``), probed when the run starts, on the node that runs it
     (`runtime_info.probe_gpu`): found, or the run stops, with no CPU
-    fallback (`engines/overview.md` § 3a)."""
+    fallback (`execution/gpu.md` G6)."""
     return ["# The GPU, when this run asks for it: found, or the run stops --",
             "# no CPU fallback (`runtime_info.probe_gpu`).",
             f"_USING_GPU = _mb_probe_gpu({RUNTIME_NAME}) if USE_GPU else False",

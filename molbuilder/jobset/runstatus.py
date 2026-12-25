@@ -130,9 +130,9 @@ class StageStatus:
     #: WHAT A STAGE NOT LAUNCHED YET, OR LAUNCHED AND NOT PLANNED YET, WILL
     #: RUN, where its kind knows it now --
     #: a Refine Raman stage's optical calls, each with its turn and its
-    #: kind's words (`points.PointsOf.to_come`; `engines/vibration.md`
-    #: § 5.12, part 0): rows as the declaration's ``queue`` reads them,
-    #: never a run's points, so kept apart from :attr:`points`; ``[]``.
+    #: kind's words (`points.PointsOf.to_come`; `engines/vibration-raman.md`
+    #: § 3): rows as the declaration's ``queue`` reads them, never a run's
+    #: points, so kept apart from :attr:`points`; ``[]``.
     to_come: List[Dict[str, Any]] = field(default_factory=list)
     #: What the run GATHERED from the rungs upstream -- ``<file> from <run>``
     #: each, the run's own ``.gathered-from`` (`runrecord.read_gathered_from`;
@@ -147,9 +147,9 @@ class StageStatus:
     why: Optional[str] = None
     #: THE RUN IT IS A COPY OF -- the newest run's ``.copied-from``, a run of
     #: the finished calculation a transport calculation reuses, tree-relative
-    #: (`runrecord.read_copied_from`; `engines/transport.md` § 2a.16);
-    #: ``None`` for a run made here, and for one whose record of it does not
-    #: read (:attr:`start_unread`).
+    #: (`runrecord.read_copied_from`; `engines/transport-reuse.md`); ``None``
+    #: for a run made here, and for one whose record of it does not read
+    #: (:attr:`start_unread`).
     copied_from: Optional[str] = None
     #: THE READER'S WORDS when the newest run's ``.copied-from`` does not
     #: read -- said beside its state, *copied in from* left blank, as a
@@ -250,9 +250,9 @@ class JobSetStatus:
         """WHERE THE TASK STANDS, in a line -- *every group finished*, by
         the next step's own rule (:func:`_every_group_finished`), or each
         group and its words (:attr:`steps`): the transport tab's meta line
-        for a calculation it extends (`engines/transport.md` § 2a.16, *On
-        the page*).  Not :attr:`complete`, every stage's newest run: a
-        group held by a job is not finished."""
+        for a calculation it extends (`engines/transport-reuse.md` § 11, *On
+        the page*).  Not :attr:`complete`, every stage's newest run: a group
+        held by a job is not finished."""
         if _every_group_finished(self.steps):
             return "every group finished"
         return "; ".join(f"group {g.group} {g.words.rstrip('.')}"
@@ -401,8 +401,8 @@ def _run_row(calc, n: int, folder: Path, point, *, state, detail,
             "deck": str(deck) if deck is not None else None,
             "validation": str(report) if report is not None else None,
             # A RUN COPIED IN from the finished calculation this one reuses,
-            # named by what it is a copy of (`engines/transport.md` § 2a.16),
-            # and said so of a run, never of a point (`job-system.md` § 5.4).
+            # named by what it is a copy of (`engines/transport-reuse.md`), and
+            # said so of a run, never of a point (`job-system.md` § 5.4).
             "copied_from": copied,
             "copied_said": (copied_in_said(copied)
                             if copied and attempt_index(folder.name) is not None
@@ -727,8 +727,8 @@ def _copied(base, run: Path) -> Tuple[Optional[str], Optional[str]]:
     """``(copy, unread)`` -- what ``run`` is a copy of
     (`runrecord.copied_of`), or ``None``; and, where its record of it does
     not read, the reader's words, *copied in from* left blank -- each said
-    in a field of its own on its row (`engines/transport.md` § 2a.12, as
-    the transport record says ``unreadable``)."""
+    in a field of its own on its row (`engines/transport-results.md`, as the
+    transport record says ``unreadable``)."""
     from ..runrecord import copied_of
     try:
         return copied_of(base, run), None
@@ -750,9 +750,9 @@ def _sweep_status(calc, job, *, run: Path, columns: dict) -> "StageStatus":
     # a Refine Raman stage not launched, or launched taking the force
     # constants over and its job not yet planning: its optical calls, each
     # with its turn -- by the one door to a stage's points
-    # (`continuation.stage_rows`; `engines/vibration.md`
-    # § 5.12, part 0.2), handed this reading; a run whose record does not
-    # read keeps its own *unreadable* row (`job-system.md`, *The next step*).
+    # (`continuation.stage_rows`; `engines/vibration-raman.md` § 3.2), handed
+    # this reading; a run whose record does not read keeps its own *unreadable*
+    # row (`job-system.md`, *The next step*).
     from .continuation import stage_rows
     to_come = (list(stage_rows(calc, job.name, run=run,
                                reading=got).to_come)
@@ -1118,11 +1118,10 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             elif bad is not None:
                 # LAUNCHED AGAIN: a run of points takes over every point
                 # done in its latest run (`engines/transport.md` § 2a.11,
-                # `engines/vibration.md` § 5.11, part 6); any other stage
-                # continues from its own latest run or starts over -- its
-                # job's one fact (`Job.relaunch_continues`); a latest run
-                # that left nothing to go on from, said so (`job-system.md`
-                # § 5.4).
+                # `engines/vibration-siesta-run.md` § 6); any other stage
+                # continues from its own latest run or starts over -- its job's
+                # one fact (`Job.relaunch_continues`); a latest run that left
+                # nothing to go on from, said so (`job-system.md` § 5.4).
                 again = relaunch_said(
                     calc, bad.name, launched_run(calc, calc.job(bad.name)),
                     state=bad.state)
@@ -1408,7 +1407,7 @@ def render_stage_status(status: JobSetStatus, stage_name: str, *,
         rows.append(("launched", "no" if s.state == "pending" else "-"))
     if s.copied_from:
         # A RUN COPIED IN from the finished calculation this one reuses
-        # (`engines/transport.md` § 2a.16): a launched run of this one.
+        # (`engines/transport-reuse.md`): a launched run of this one.
         rows.append((COPIED_IN_FROM, s.copied_from))
     elif s.start_unread:
         # ITS RECORD OF IT NOT READ, in the reader's words: *copied in

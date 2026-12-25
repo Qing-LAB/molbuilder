@@ -1,6 +1,6 @@
 """A point holds one computation, whichever calculation it is read from.
 
-PINS: ``docs/engines/transport.md`` § 2a.16 -- *Two folders hold the same
+PINS: ``docs/engines/transport-reuse.md`` -- *Two folders hold the same
 computation exactly when their origins are one* (`transport.reuse.origin`):
 what a point taken over is matched by, and what a copy's `.copied-from`
 says.  A finished calculation's device, launched again warm, took its 0 V
@@ -73,7 +73,7 @@ def test_a_point_taken_over_has_one_origin_in_a_copy_of_its_calculation(
 
 def test_a_point_taken_over_from_a_run_once_rung_takes_no_launch_record(
         tmp_path, monkeypatch):
-    """§ 2a.16, *what is copied*: a point taken over from a finished
+    """`engines/transport-reuse.md` § 6, *what is copied*: a point taken over from a finished
     calculation whose rung ran once -- its run folder the point's source --
     takes the engine's files and the run's own account, never its launch
     record (`materialize.take_over`, the one copier).  THE SILENT FAILURE:

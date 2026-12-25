@@ -336,7 +336,7 @@ def test_a_run_setting_as_a_column_is_refused_naming_the_run_card(name,
 #: (the stage's overrides, whether the force tolerance is advised about): a
 #: value outside its recommended range is warned on a rung that reads it,
 #: and a setting that enters nothing on its rung as resolved is given no
-#: advice (`engines/template.md` § 5, `active_when`).
+#: advice (`engines/template.md` § 6.2a, `active_when`).
 ADVICE_ROWS = [
     pytest.param({"relax_type": "CG", "relax_force_tol": 1.0}, True,
                  id="on-a-rung-that-relaxes"),

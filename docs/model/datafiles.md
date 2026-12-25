@@ -6,16 +6,16 @@
 one door, the tables) · `molbuilder/persist.py` (the atomic write) ·
 `molbuilder/atom_permutation.py` (the atom index map) ·
 `molbuilder/postprocess.py` (the one import).
-**Companions:** [`model/overview.md`](?doc=model/overview.md) § 2.2b (which
+**Companions:** [`model/atom-index.md`](?doc=model/atom-index.md) § 5 (which
 index a file's atoms are listed by) · **every name a data file holds — each
 file, group, variable and attribute, where it is and what it is — is in this
 chapter's catalogue, § 9** *(the user, 2026-11-16: "a unified place to find
 where it is and what it is")*; each file's own chapter explains its science
-and links to its entry: [`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12 (the transport data file), [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11 and § 6.10 (the optical calls, the Raman view, the vibration data
-file), [`model/parse.md`](?doc=model/parse.md) § 5e (a TBtrans data file's
-kept reading) · the worked examples a person
+and links to its entry: [`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 6 (the transport data file), [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+§ 8 (the optical calls), [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 (the Raman view), [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10 (the vibration data
+file), [`model/parse.md`](?doc=model/parse.md) § 5e (the digest,
+`<label>.TBT.digest.nc` — the reading of a TBtrans data file, kept beside it) · the worked examples a person
 starts from, [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md),
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md),
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md).
@@ -37,7 +37,7 @@ seven things, each kept by one piece of code:
 |---|---|
 | **every value says what it is** — its units, its meaning, how it was obtained, the file it came from — readable with no molbuilder installed | the variable record, `ncdata.Var` (§ 2) |
 | **every file and every group says what it is** — what it holds, which schema, which molbuilder wrote it, how its data were made — and each unit it uses, in words | the root's statement and each group's title, required by the one writer (§ 2b), one spelling for each unit (§ 2c) |
-| **every file says which atoms its rows are** — listed by user index or engine index, each atom's index in both lists, counting from 0 | the atom index map, given to the writer as the atom axis itself (§ 3; `model/overview.md` § 2.2b) |
+| **every file says which atoms its rows are** — listed by user index or engine index, each atom's index in both lists, counting from 0 | the atom index map, given to the writer as the atom axis itself (§ 3; [`model/atom-index.md`](?doc=model/atom-index.md) § 5) |
 | **one shape for each kind** — one structure at one voltage is a 1 × 1 grid, never a different layout; a value not computed is the stated fill, never left out | each file's variable table and the one writer (§ 3) |
 | **a file is written whole or not at all, and read as one version** | the one writer's atomic write; a long reading's version check at every step (§ 3, § 4) |
 | **reading never crashes the process or blocks a page** — the NetCDF libraries are not thread-safe, and crash a process that holds two handles on one file | the one door, `ncdata.reading` (§ 4) |
@@ -51,20 +51,20 @@ by a second reader: it is that composition on its grid, for analysis.
 
 | file | what it is | written by | schema | its chapter · its names |
 |---|---|---|---|---|
-| `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@15` | `engines/transport.md` § 2a.12 · § 9.1 |
-| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@15` — every version from the floor, molbuilder 2.72.3, read by key, § 9.0.7 | `engines/vibration.md` § 6.10, *The data file* · § 9.2 |
-| `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | `model/parse.md` § 5e · § 9.6 |
-| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: what the Raman phase has done so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — every version from the floor, molbuilder 2.72.3, read by key, § 9.0.7 | `engines/vibration.md` § 5.11, part 8 · § 9.3 |
-| `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@2` | `engines/optimization-postprocessing.md` § 6, `engines/vibration-postprocessing.md` § 7, § 9 · § 9.5 |
-| `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | `web/results.md` § 1.2 · § 9.7 |
-| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per mode computed `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | `engines/vibration.md` § 5.11, part 10 · § 9.4 |
+| `<label>.transport.nc` | every result of a transport calculation, in groups: the junction, each stage, each point and its device run, and the summary across the points | `jobset summarize task`; an export composes the same file | `molbuilder/transport-data@15` | [`engines/transport-results.md`](?doc=engines/transport-results.md) · § 9.1 |
+| `<label>.spectra.nc` | a vibration result, beside its JSON — the same payload, tied by the JSON's sha256 | the result's one writer, at every write on both engines | `molbuilder/spectra-data@15` — every version from its version floor ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, *The data file* · § 9.2 |
+| `<label>.TBT.digest.nc` (`.TBT_UP` / `.TBT_DN`) | a TBtrans data file's DOS per orbital, k-averaged once and kept | the reading of the `.TBT.nc` beside it | `molbuilder/tbt-digest@5` | [`model/parse.md`](?doc=model/parse.md) § 5e · § 9.6 |
+| `<label>.optical.nc` | a SIESTA vibration's optical calls — each frame's ε₂ on the photon energies, its mode, side and geometry, the settings the calls read — the Raman step among them: what the Raman phase has done so far | the run's own steps around its SIESTA calls (§ 9.0.7) | `molbuilder/optical-data@6` — every version from its version floor, molbuilder 2.72.3, read by key, § 9.0.8 | [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 · § 9.3 |
+| `<label>.optimization.nc` · `<label>.steps.nc` | a calculation's runs and their steps (§ 9.5): every step its runs finished on one grid — each atom's position and force, its charges where the run printed them, the energy, the stress, the largest force — each step's SCF cycles, and each run's own record: whether it converged, how it ended; an optimization's data file, and a vibration's runs beside its own data files | an export alone (`stepsdata`, through `optimization.export` and `spectra.export`), never into the calculation | `molbuilder/run-steps@2` | [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md) § 6, [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md) § 7, § 9 · § 9.5 |
+| `<label>.<chart>.nc` | what one chart on the Results page draws, as drawn: each curve of each tag, the thresholds, what the person had chosen | an export alone (`chartdata`, `POST /api/export/chart`), never into the calculation | `molbuilder/chart-data@1` | [`web/results.md`](?doc=web/results.md) § 1.2 · § 9.7 |
+| `<label>.raman.nc` | a SIESTA vibration's Raman view at the laser, width and share a person named — per mode computed `∂α/∂Q` and the strength, at the laser and static, its push and its verdict, the cut, the share it is of and the Raman step, and the equilibrium `α`; what it was derived from by name and sha256 — the result, `<label>.spectra.json`, and the optical calls' data file | an export alone (`spectra.export`), never into the calculation | `molbuilder/raman-view@6` | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 · § 9.4 |
 
 **An engine's NetCDF files molbuilder reads** come through the same door
 (§ 4): TBtrans's `<label>.TBT.nc` (through sisl, `sile=True`) and SIESTA's
-`<label>.MD.nc` history (`model/parse.md` § 5a). **Not data files**: the
+`<label>.MD.nc` history ([`model/parse.md`](?doc=model/parse.md) § 5a). **Not data files**: the
 JSON records a calculation keeps (written whole by `persist.write_bytes`, the
-atom index map under `atom_index_map` where they hold atoms — `model/overview.md`
-§ 2.2b), the text logs, the decks.
+atom index map under `atom_index_map` where they hold atoms — [`model/atom-index.md`](?doc=model/atom-index.md)
+§ 5), the text logs, the decks.
 
 ## 2. A variable states itself — `ncdata.Var`
 
@@ -76,7 +76,7 @@ content, named once, read by the writer and the reader alike; the catalogue
 |---|---|
 | name, dimensions | the variable, over its axes — every axis a row of § 2a and a coordinate of its own name, so a reader selects by value (`transmission.sel(bias_v=0.2)`) |
 | `kind` | `given` (an input as stated), `raw` (as the engine printed it), `derived` (molbuilder's computation), `state` (what happened: a run's state, why a value is missing), `coordinate` |
-| `units` · `long_name` · `definition` | one spelling a unit (`angstrom`, `A`, `eV`); what it is; how it is obtained — the formula for a derived one. **A value cited from another record keeps what it means**: a frame set's rows ([`structure.md`](?doc=model/structure.md) § 2.2f) are carried whole in the file's `structure_json`, each with its meaning as written (`note`), so a number carried into a file still says what it is and how it was obtained; no variable holds a maker's row — the one row a calculation reads, each frame's `weight`, is the file's own label with the calculation's own definition |
+| `units` · `long_name` · `definition` | one spelling a unit (`angstrom`, `A`, `eV`); what it is; how it is obtained — the formula for a derived one. **A value cited from another record keeps what it means**: a frame set's rows ([`model/structure.md`](?doc=model/structure.md) § 2.2f) are carried whole in the file's `structure_json`, each with its meaning as written (`note`), so a number carried into a file still says what it is and how it was obtained; no variable holds a maker's row — the one row a calculation reads, each frame's `weight`, is the file's own label with the calculation's own definition |
 | `source` | for a raw one, the file it was read from |
 | `auxiliary` | a label beside an axis (CF auxiliary coordinate, named in each variable's `coordinates`): an atom's element, a frame's folder — **of the kind its value is** (`given`, `raw`), never `coordinate`, which is an axis's own |
 | `atom_index` | its values are atom indices, counting by the file's atom index map (`free_atom`, a digest's `device_orbital_atom`) |
@@ -99,7 +99,7 @@ A result with parts is written in groups (the vibration result's `/structure`,
 `/equilibrium`, `/modes`; the transport data file's `/structure`,
 `/stages/<stage>`, `/points/<point>` and `/summary`, every group read alone
 — its axes its own coordinates — and a value two groups hold written once
-from one record entry, `engines/transport.md` § 2a.12).
+from one record entry, [`engines/transport-results.md`](?doc=engines/transport-results.md) § 6).
 
 **Which attributes are records is each file's stated list** — the transport
 data file's `transport.datafile.RECORD_ATTRS` — its frames' part's
@@ -118,101 +118,6 @@ rebuilds a record (§ 3a).
 A name on the list is a record the file promises,
 and its reader hands it over as data; any other attribute is text, as written,
 and promises nothing *(the user, 2026-11-04)*.
-
-## 2b. The file and each group say what they are
-
-*(Proposed 2026-10-27 — "one rule in the shared writer: every file and group
-says what it is, plus the versions and the units of numbers stored as
-attributes; then each file's own gaps get filled" — and the user's yes: "go
-ahead with the NetCDF self-description".)*
-
-Every file states, on its root, its `title`, `schema`, `molbuilder_version`,
-`source`, `Conventions` and `unit_meanings`, and every group its `title` —
-what each says: § 9.0.1.
-
-The root's are written by the file's own statement (`ncdata.state`), a
-group's title with its variables (`write_group(…, title=)`), and
-`unit_meanings` by the writer from the units the variables state; the one
-writer refuses a file whose root or any group lacks one (`ncdata.as_bytes`).
-**The writer states no time of its own**: a file composed again from the
-same records holds the same groups, variables, values and attributes — an
-export is the data file `summarize` writes (§ 1) — and when its data were
-made is its sources' own record (each run's launch and end, `run.json`); a
-time a record holds — the vibration result's `timestamp` — is that record's,
-carried as it is. **Its bytes are not the same**: the HDF5 library under
-NetCDF-4 stamps the file's root header with the time it was built (four
-times and their checksum), so two compositions a second apart differ in
-those bytes alone; a file is compared by what it holds, never by its
-sha256.
-
-## 2c. Units — one spelling each
-
-**Every unit a data file states a number in is a row of the table below**,
-spelled one way in every file, and the one writer refuses a number in another
-spelling. **A name carries its unit as the "in a name" column spells it** —
-`force_ev_per_ang`, `dos_total_per_ev`, `raman_activity_ang4_per_amu` — and a
-number with no unit (`1`) carries none *(the user, 2026-11-16: "fix all, style
-too")*. A new unit is a row here and there, in the change that first writes
-it.
-
-**The table is molbuilder's one list of units, in `units.py`** — one row per
-unit (`units._TABLE`), its columns `units.UNITS` (each spelling and what it
-means), `units.UNIT_IN_NAME` (each as a name spells it) and
-`units.UNIT_ON_A_PAGE` (each as a page shows it, the last column) — which
-travels with the constants alone, so the structure reads it too, and
-`ncdata`'s checks read it. **The unit a name carries** is read from its
-ending after an underscore by one function, `units.unit_of_name`: the
-longest ending, so `force_ev_per_ang` is eV/angstrom; a name ending in a
-unit's inverse (`x_per_ang`) carries none of the table's; the one-letter
-endings `_a`, `_k`, `_s`, `_v`, `_e` are read too; and a bare name — a
-lattice constant `a` — is a name, never a unit. A data file's variable
-states the unit its name carries (`ncdata.check_said` asks it); a
-structure's row whose name carries a unit leaves its own `unit` blank, and
-any other number states its unit there in any spelling, shown as written
-([`structure.md`](?doc=model/structure.md) § 2.2d) — a unit typed in its
-page look (`Å`) read as its spelling (`units.unit_spelled`).
-
-| spelling | means | in a name | on a page |
-|---|---|---|---|
-| `1` | no unit — a count, an index, a fraction or a flag | — | — |
-| `%` | per cent | `percent` | % |
-| `s` | second | `s` | s |
-| `K` | kelvin | `k` | K |
-| `V` | volt | `v` | V |
-| `A` | ampere — never ångström | `a` | A |
-| `e` | the elementary charge, 1.602176634×10⁻¹⁹ C | `e` | e |
-| `eV` | electronvolt, 1.602176634e-19 J | `ev` | eV |
-| `eV/angstrom` | electronvolt per ångström | `ev_per_ang` | eV/Å |
-| `eV/angstrom^2` | electronvolt per square ångström — a force constant as SIESTA's `.FC` states it; a displacement sweep's table ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | `ev_per_ang2` | eV/Å² |
-| `kbar` | kilobar, 10⁸ Pa | `kbar` | kbar |
-| `1/eV` | per electronvolt | `per_ev` | 1/eV |
-| `Eh` | hartree, the atomic unit of energy, 27.211386 eV | `eh` | Eₕ |
-| `Eh^2` | hartree squared | `eh2` | Eₕ² |
-| `Eh/K` | hartree per kelvin | `eh_per_k` | Eₕ/K |
-| `Eh/bohr` | hartree per bohr, the atomic unit of force (1 bohr = 0.529177 Å) | `eh_per_bohr` | Eₕ/bohr |
-| `Eh/bohr^2` | hartree per bohr squared, the atomic unit of a force constant (97.1736 eV/Å²) — a vibration's force constants (§ 9.2) | `eh_per_bohr2` | Eₕ/bohr² |
-| `atm` | standard atmosphere, 101325 Pa | `atm` | atm |
-| `G0` | the conductance quantum, 2e²/h = 7.748092×10⁻⁵ S | `g0` | G₀ |
-| `nm` | nanometre | `nm` | nm |
-| `cm-1` | wavenumber, per centimetre | `cm1` | cm⁻¹ |
-| `km/mol` | kilometre per mole | `km_per_mol` | km/mol |
-| `kcal/mol` | kilocalorie per mole, 4.184 kJ/mol — a chart's thermochemistry (§ 9.7) | `kcal_per_mol` | kcal/mol |
-| `GB` | gigabyte, 2^30 bytes — molbuilder's sizes are 1024-based, as Slurm's G is; a benchmark trial's memory peaks (§ 9.7) | `gb` | GB |
-| `angstrom` | ångström, 10⁻¹⁰ m | `ang` | Å |
-| `angstrom^3` | cubic ångström | `ang3` | Å³ |
-| `amu` | the unified atomic mass unit (dalton), 1.66053907e-27 kg | `amu` | amu |
-| `amu^1/2 angstrom` | square-root amu times ångström | `amu12_ang` | amu½·Å |
-| `amu^-1/2` | per square-root amu | `per_amu12` | amu⁻½ |
-| `angstrom^2/amu^1/2` | square ångström per square-root amu | `ang2_per_amu12` | Å²/amu½ |
-| `D/(angstrom amu^1/2)` | debye (3.33564×10⁻³⁰ C m) per ångström per square-root amu | `d_per_ang_amu12` | D/(Å·amu½) |
-| `angstrom^4/amu` | ångström to the fourth per amu | `ang4_per_amu` | Å⁴/amu |
-| `mdyn/angstrom` | millidyne per ångström, 100 N/m — a mode's force constant, as Gaussian prints it (`/modes`) | `mdyn_per_ang` | mdyn/Å |
-
-**CF-1.8 and its units**: CF reads a unit through UDUNITS, which has no
-name for the hartree, the conductance quantum or a square-root mass; those
-are spelled as the table says, and every file states each spelling it uses
-in words (`unit_meanings`, § 2b), so a reader without molbuilder reads what
-a number is in.
 
 ## 2a. The axes — one name for one concept, in every file
 
@@ -247,16 +152,37 @@ naming this section — in every file, every group, the root's included.
    variable named for one point (singular), an attribute that lists
    several plural (`spins`, `partitions`); a word whole (`index`, never
    `idx`) but for an abbreviation its field writes itself, used one way in
-   every file and said in its variable's words — `scf` (self-consistent
-   field), `dos` (density of states), `iv`, `ir`, `mo` (molecular orbital),
-   `homo`, `zpe` (zero-point energy), `vib`, `fc` (force constant), `es`
-   (electronic structure), `eq` (equilibrium), `neq` (non-equilibrium),
-   `negf`, `tbt` (TBtrans), `vha`, `kt` (k_B T), `ddmax` / `dhmax`
-   (SIESTA's own), `gnorm` / `ddm` (PySCF's own: the orbital gradient's
-   norm, the density matrix's change), `abs` (an absolute value, as a log
-   axis draws it), `imag` (imaginary), `fd` (finite
-   difference), `iscf` (an SCF cycle's own number), `cpu` / `gpu`,
-   `max`, `mtime`, `n_` (the number of). A count says what it counts
+   every file and said in its variable's words:
+
+   | abbreviation | means |
+   |---|---|
+   | `scf` | self-consistent field |
+   | `dos` | density of states |
+   | `iv` | current–voltage |
+   | `ir` | infrared |
+   | `mo` | molecular orbital |
+   | `homo` | highest occupied molecular orbital |
+   | `zpe` | zero-point energy |
+   | `vib` | vibration |
+   | `fc` | force constant |
+   | `es` | electronic structure |
+   | `eq` · `neq` | equilibrium · non-equilibrium |
+   | `negf` | non-equilibrium Green's function |
+   | `tbt` | TBtrans |
+   | `vha` | SIESTA's Hartree potential, Vha |
+   | `kt` | k_B T |
+   | `ddmax` · `dhmax` | SIESTA's own: the largest change of the density matrix, of the Hamiltonian, in an SCF cycle |
+   | `gnorm` · `ddm` | PySCF's own: the orbital gradient's norm, the density matrix's change |
+   | `abs` | an absolute value, as a log axis draws it |
+   | `imag` | imaginary |
+   | `fd` | finite difference |
+   | `iscf` | an SCF cycle's own number |
+   | `cpu` · `gpu` | central · graphics processing unit |
+   | `max` | maximum |
+   | `mtime` | a file's modification time |
+   | `n_` | the number of |
+
+   A count says what it counts
    (`scf_cycles`, `n_modes`, `removed_motions_count`). An axis or a variable of a physical
    quantity ends with its unit, spelled as § 2c's "in a name" column says
    (`energy_ev`, `bias_v`, `temperature_k`, `dos_total_per_ev`); the axis of
@@ -288,11 +214,11 @@ naming this section — in every file, every group, the root's included.
    every row for a concept already named. Until then the writer refuses it.
 5. **A row is never renamed in place.** A renamed axis is the same axis: its
    former name is read as its own, listed in
-   [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (*read under a
+   [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (*read under a
    former name*), and the file's version does not move — a version moves only
-   when a name stays and its meaning changes (§ 6.1b there). A kept reading of
-   another version is out of date and made again from its source (the digest,
-   `model/parse.md` § 5e).
+   when a name stays and its meaning changes (§ 6.1b there). A digest of
+   another version is out of date and made again from its source
+   ([`model/parse.md`](?doc=model/parse.md) § 5e).
 
 | axis | its points | its coordinate's values | units (— labels) | files |
 |---|---|---|---|---|
@@ -326,8 +252,8 @@ naming this section — in every file, every group, the root's included.
 | `window` | an orbital's place in the probe's window | from 0, ascending energy | 1 | vibration |
 | `degenerate_set` | a vibration's sets of modes of one frequency | the set's index, from 0, in the order of its first mode | 1 | vibration (`/modes/degenerate_sets`) |
 | `set_member` | a mode's place in its degenerate set | from 0, in the order of the set's modes' numbers | 1 | vibration (`/modes/degenerate_sets`) |
-| `node` | the nodes of a probed mode's state the probe computed at | from 0 in the set's order, 0 the equilibrium, then $+q_1, -q_1, +q_2, \dots$ ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4) | 1 | vibration |
-| `temperature_k` | the temperatures a quantity is stated at — the thermochemistry's grid, and the modes' own (`/modes/thermal`, which temperatures: [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 3) | each temperature | K | vibration |
+| `node` | the nodes of a probed mode's state the probe computed at | from 0 in the set's order, 0 the equilibrium, then $+q_1, -q_1, +q_2, \dots$ ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) | 1 | vibration |
+| `temperature_k` | the temperatures a quantity is stated at — the thermochemistry's grid, and the modes' own (`/modes/thermal`, which temperatures: [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 3) | each temperature | K | vibration |
 | `fc_step` | a SIESTA force-constant run's steps | from 0, step 0 the reference geometry, then each displacement in SIESTA's order | 1 | vibration (`/partial_charges`) |
 | `photon_energy_ev` | the light's energy, ħω — a concept apart from `energy_ev`, which is an electron's energy relative to the device's Fermi level at 0 V | each photon energy as SIESTA wrote it, ascending | eV | optical |
 | `run` | a calculation's runs, stage by stage and each stage's starts in turn | each run's folder below the calculation (`01_coarse/run-0`) | — | steps |
@@ -336,11 +262,143 @@ naming this section — in every file, every group, the root's included.
 | `curve` | a chart's curves of one tag | from 0, in the order the chart drew them; each one's legend name beside it (`curve_name`) | 1 | chart |
 | `curve_point` | a curve's points | from 0, in the order the chart drew them; a curve of fewer points padded with the fill | 1 | chart |
 
-**Files written before these names** — before molbuilder 2.72.3, the floor
-(the runs' steps, 2.74.0) — are not read, each refused with its way on
-(§ 9.0.7); a name renamed since is read under its former name, as rule 5
+**Files written before these names** — before molbuilder 2.72.3, the version
+floor (the runs' steps, 2.74.0; [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) — are not read, each refused with its way on
+(§ 9.0.8); a name renamed since is read under its former name, as rule 5
 says; a digest of another version is out of date, read again from its
 `.TBT.nc`.
+
+## 2b. The file and each group say what they are
+
+*(Proposed 2026-10-27 — "one rule in the shared writer: every file and group
+says what it is, plus the versions and the units of numbers stored as
+attributes; then each file's own gaps get filled" — and the user's yes: "go
+ahead with the NetCDF self-description".)*
+
+Every file states, on its root, its `title`, `schema`, `molbuilder_version`,
+`source`, `Conventions` and `unit_meanings`, and every group its `title` —
+what each says: § 9.0.1.
+
+The root's are written by the file's own statement (`ncdata.state`), a
+group's title with its variables (`write_group(…, title=)`), and
+`unit_meanings` by the writer from the units the variables state; the one
+writer refuses a file whose root or any group lacks one (`ncdata.as_bytes`).
+**The writer states no time of its own**: a file composed again from the
+same records holds the same groups, variables, values and attributes — an
+export is the data file `summarize` writes (§ 1) — and when its data were
+made is its sources' own record (each run's launch and end, `run.json`); a
+time a record holds — the vibration result's `timestamp` — is that record's,
+carried as it is. **Its bytes are not the same**: the HDF5 library under
+NetCDF-4 stamps the file's root header with the time it was built (four
+times and their checksum), so two compositions a second apart differ in
+those bytes alone; a file is compared by what it holds, never by its
+sha256.
+
+## 2c. Units — one spelling each; what a number is
+
+**Every unit a data file states a number in is a row of the table below**,
+spelled one way in every file, and the one writer refuses a number in another
+spelling. **A name carries its unit as the "in a name" column spells it** —
+`force_ev_per_ang`, `dos_total_per_ev`, `raman_activity_ang4_per_amu` — and a
+number with no unit (`1`) carries none *(the user, 2026-11-16: "fix all, style
+too")*. A new unit is a row here and there, in the change that first writes
+it.
+
+**The table is molbuilder's one list of units, in `units.py`** — one row per
+unit (`units._TABLE`), its columns `units.UNITS` (each spelling and what it
+means), `units.UNIT_IN_NAME` (each as a name spells it) and
+`units.UNIT_ON_A_PAGE` (each as a page shows it, the last column) — which
+travels with the constants alone, so the structure reads it too, and
+`ncdata`'s checks read it. **The unit a name carries** is read from its
+ending after an underscore by one function, `units.unit_of_name`: the
+longest ending, so `force_ev_per_ang` is eV/angstrom; a name ending in a
+unit's inverse (`x_per_ang`) carries none of the table's; the one-letter
+endings `_a`, `_k`, `_s`, `_v`, `_e` are read too; and a bare name — a
+lattice constant `a` — is a name, never a unit. A data file's variable
+states the unit its name carries (`ncdata.check_said` asks it); a
+structure's row whose name carries a unit leaves its own `unit` blank, and
+any other number states its unit there in any spelling, shown as written
+([`model/structure.md`](?doc=model/structure.md) § 2.2d) — a unit typed in its
+page look (`Å`) read as its spelling (`units.unit_spelled`).
+
+| spelling | means | in a name | on a page |
+|---|---|---|---|
+| `1` | no unit — a count, an index, a fraction or a flag | — | — |
+| `%` | per cent | `percent` | % |
+| `s` | second | `s` | s |
+| `K` | kelvin | `k` | K |
+| `V` | volt | `v` | V |
+| `A` | ampere — never ångström | `a` | A |
+| `e` | the elementary charge, 1.602176634×10⁻¹⁹ C | `e` | e |
+| `eV` | electronvolt, 1.602176634×10⁻¹⁹ J | `ev` | eV |
+| `eV/angstrom` | electronvolt per ångström | `ev_per_ang` | eV/Å |
+| `eV/angstrom^2` | electronvolt per square ångström — a force constant as SIESTA's `.FC` states it; a displacement sweep's table ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | `ev_per_ang2` | eV/Å² |
+| `kbar` | kilobar, 10⁸ Pa | `kbar` | kbar |
+| `1/eV` | per electronvolt | `per_ev` | 1/eV |
+| `Eh` | hartree, the atomic unit of energy, 27.211386 eV | `eh` | Eₕ |
+| `Eh^2` | hartree squared | `eh2` | Eₕ² |
+| `Eh/K` | hartree per kelvin | `eh_per_k` | Eₕ/K |
+| `Eh/bohr` | hartree per bohr, the atomic unit of force (1 bohr = 0.529177 Å) | `eh_per_bohr` | Eₕ/bohr |
+| `Eh/bohr^2` | hartree per bohr squared, the atomic unit of a force constant (97.1736 eV/Å²) — a vibration's force constants (§ 9.2) | `eh_per_bohr2` | Eₕ/bohr² |
+| `atm` | standard atmosphere, 101325 Pa | `atm` | atm |
+| `G0` | the conductance quantum, 2e²/h = 7.748092×10⁻⁵ S | `g0` | G₀ |
+| `nm` | nanometre | `nm` | nm |
+| `cm-1` | wavenumber, per centimetre | `cm1` | cm⁻¹ |
+| `km/mol` | kilometre per mole | `km_per_mol` | km/mol |
+| `kcal/mol` | kilocalorie per mole, 4.184 kJ/mol — a chart's thermochemistry (§ 9.7) | `kcal_per_mol` | kcal/mol |
+| `GB` | gigabyte, 2^30 bytes — molbuilder's sizes are 1024-based, as Slurm's G is; a benchmark trial's memory peaks (§ 9.7) | `gb` | GB |
+| `angstrom` | ångström, 10⁻¹⁰ m | `ang` | Å |
+| `angstrom^3` | cubic ångström | `ang3` | Å³ |
+| `amu` | the unified atomic mass unit (dalton), 1.66053907e-27 kg | `amu` | amu |
+| `amu^1/2 angstrom` | square-root amu times ångström | `amu12_ang` | amu½·Å |
+| `amu^-1/2` | per square-root amu | `per_amu12` | amu⁻½ |
+| `angstrom^2/amu^1/2` | square ångström per square-root amu | `ang2_per_amu12` | Å²/amu½ |
+| `D/(angstrom amu^1/2)` | debye (3.33564×10⁻³⁰ C m) per ångström per square-root amu | `d_per_ang_amu12` | D/(Å·amu½) |
+| `angstrom^4/amu` | ångström to the fourth per amu | `ang4_per_amu` | Å⁴/amu |
+| `mdyn/angstrom` | millidyne per ångström, 100 N/m — a mode's force constant, as Gaussian prints it (`/modes`) | `mdyn_per_ang` | mdyn/Å |
+
+**CF-1.8 and its units**: CF reads a unit through UDUNITS, which has no
+name for the hartree, the conductance quantum or a square-root mass; those
+are spelled as the table says, and every file states each spelling it uses
+in words (`unit_meanings`, § 2b), so a reader without molbuilder reads what
+a number is in.
+
+**What a number is, and a count.** The units module (`units`,
+[`architecture.md`](?doc=architecture.md) § 3, *infrastructure*) holds the
+project's one rule of each, which every door reads:
+
+- **A count is an integer.** A level, an average's order, a number of frames, a
+  size, a start and a stream key's entries are Python or numpy integers, 0 or
+  more (`nodes` 1 or more); `2.0` is refused by name, as a truth value is — and
+  so is a mode's number, 1 or more (`v.mode(2.0)`,
+  [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6). One
+  door answers what a count is, `units.whole_number(raw, what, least)`.
+- **A number is one finite real number**: a Python or numpy integer or real — a
+  0-d array of one too, or for a list of them, a list, a tuple or an array of
+  integers or reals — never a truth value, a text, NaN or an infinity, each
+  refused by name, never turned into a number (`True` is no 1, `"300"` no 300).
+  One door answers what a number is, `units.finite_number(raw)` — the float, or
+  `None` for anything else — and each call refuses a `None` in its own words,
+  naming its argument and keeping its own range. Text that spells a finite
+  number — what a request or a command line carries — is read by
+  `units.finite_number_in_text(text)`. (The vibration toolkit's list of what it
+  reads this way — a temperature, a mean, a frequency, a spread, a scale, a
+  mass, a weight, a chance on a level, a coordinate where points are placed —
+  stays in [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+  § 9.1, *Four facts*.)
+- **A refusal quotes what it was given one way**, `units.given_words(raw)`:
+  Python's spelling, a numpy number as the plain number it holds and a numpy
+  array as its list, inside a plain list, tuple or dict too — *got 2.0*, never
+  *got np.float64(2.0)*; a text in its quotes. A 0-d array says it is an array,
+  *array(2)*, and an array of Python objects its *dtype=object* — the arrays a
+  count or a number may be refused for being; an array past 1000 items is cut
+  on every axis longer than six to its first and last three, as numpy prints
+  one, and an empty one is *[]*; a value that breaks when read is said as
+  Python writes it.
+- `units` is written without numpy, which it never imports: it travels in the
+  monitor's bundle, which carries none
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What
+  ships beside a job*).
 
 ## 3. Writing — one writer
 
@@ -351,7 +409,8 @@ title, dimensions and variables from the table, each with its attributes and its
 — else it refuses, naming § 2a (`ncdata.check_axes`); a group states its own
 axes, never one its parent created. **Every variable says what it is**
 (`ncdata.check_said`, § 2): a long name, a definition, a number's unit
-from § 2c, a raw one its source. **The file states itself** (`ncdata.state`, § 2b) before it is
+from § 2c, a raw one its source. **Every number is stored compressed** (zlib,
+level 4), which any NetCDF reader undoes by itself; a text is not. **The file states itself** (`ncdata.state`, § 2b) before it is
 closed; `ncdata.as_bytes` refuses a root or a group that does not, and an
 attribute holding a real number. **The atom axis is given as its atom index map, never a
 count** (`dims={"atom": atoms, …}`, an `AtomIndexMap`): the writer states
@@ -391,27 +450,34 @@ seven ways.)*
 
 **A structure, one layout in every file.** The geometry a file is about is
 laid out by one door, `ncdata.structure_vars` with its values
-`structure_values` and its attribute `structure_attrs` — written whole for a
-file of one geometry by `write_structure_group`, its title saying which
+`structure_values` and its attribute `structure_attrs`. It is written whole
+for a file of one geometry by `write_structure_group`, its title saying which
 geometry it is (the vibration result, the optical calls), and read back by
-`read_structure_group`: in the group `/structure` (every variable and what
-it is: § 9.0.5), the atom axis listed by the file's atom index map; `xyz`, `cell_vector`; each atom's `element` (a
-label beside the atom axis), `mass_amu` (a value; the fill where the
-structure states none) and `held` (whether the atom was held — a vibration's file both held labels, any other file its structure's `frozen_atoms` — a flag);
-`position_ang` — over `atom`, `xyz` for one geometry, over `frame`, `atom`,
-`xyz` in a file whose kind runs over frames (the transport data file, one
-frame for one structure); `cell_ang` over `cell_vector`, `xyz`; `axis_kind`
-over **`cell_vector`** — each lattice vector's periodicity, never a Cartesian
-component's (§ 2a rule 1); and the attribute `structure_json`,
-`Structure.to_dict(view=False)` whole, **its labels among it — never a second encoding
-of them by hand**, read back as its dict by the framework. A kind adds its
-own variables to the same group in the same write (the transport file: each
-atom's region, the basis orbitals, each frame's `weight` — a frame set's
-other rows are `structure_json`'s, § 9.1); a reader asks the
-structure's labels of `Structure.from_dict(structure_json)`. A
+`read_structure_group`. The group `/structure` holds (every variable and what
+it is: § 9.0.5):
+
+- the atom axis, listed by the file's atom index map; `xyz`, `cell_vector`;
+- each atom's `element` (a label beside the atom axis), `mass_amu` (a value;
+  the fill where the structure states none) and `held` (whether the atom was
+  held — a vibration's file both held labels, any other file its structure's
+  `frozen_atoms` — a flag);
+- `position_ang` — over `atom`, `xyz` for one geometry, over `frame`, `atom`,
+  `xyz` in a file whose kind runs over frames (the transport data file, one
+  frame for one structure);
+- `cell_ang` over `cell_vector`, `xyz`; `axis_kind` over **`cell_vector`** —
+  each lattice vector's periodicity, never a Cartesian component's (§ 2a
+  rule 1);
+- the attribute `structure_json`, `Structure.to_dict(view=False)` whole, **its
+  labels among it — never a second encoding of them by hand**, read back as
+  its dict by the framework.
+
+A kind adds its own variables to the same group in the same write (the
+transport file: each atom's region, the basis orbitals, each frame's
+`weight` — a frame set's other rows are `structure_json`'s, § 9.1); a reader
+asks the structure's labels of `Structure.from_dict(structure_json)`. A
 calculation's runs and their steps (§ 9.5) are not laid out so: their
 geometry is a trajectory, each step's positions and each run's held atoms
-and cell, stated beside its steps (`engines/optimization-postprocessing.md`
+and cell, stated beside its steps ([`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md)
 § 6).
 
 **An SCF history, one layout in every file.** A run's SCF rows — a
@@ -463,50 +529,59 @@ only what it was derived from (the steps file, a TBtrans digest)
 states none.
 
 **A file read back by one door.** Every data file is opened by the one
-opener, `ncdata.opened`, which refuses what is no data file (a folder, a
-file that does not open as NetCDF) in the reader's own kind — the atom index
-map's reader and a TBtrans digest asking it alone, every other reader through
-one of the two doors that read the file by its family, `ncdata.checked` (its
-outline: groups, attributes and the variables' names, the values the
-reader's to read — so a row there reads an attribute or a group) and
-`ncdata.read_file` (read whole, § 4 — a row there reads a variable's values:
-the Raman view's, whose share a view before version 6 states none of); and
-its version answered by `persist.check_schema`, the one check of the schema
-convention for every record and every data file: a file of another schema is refused by
-name, one written before its floor (§ 9.0.7) is refused with its way on, and
-**a file of any version since is read by key** — its root attributes, its
-groups' attributes and its variables' names, and where it is read whole
-their values (`ncdata.read_file(…, family=)`), asked of `persist.by_key` —
-a variable
-absent said missing, one
-whose meaning changed since the file's version taken by its row of
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (converted,
-worked out again from the file, or left out and said, with the command that
-writes it again: the transport file's `summarize task`, an export, or the
-vibration run again), and the version, when not the current, one note.
+opener, `ncdata.opened`, which refuses what is no data file (a folder, a file
+that does not open as NetCDF) in the reader's own kind. The atom index map's
+reader and a TBtrans digest ask it alone; every other reader goes through one
+of the two doors that read the file by its family:
+
+- `ncdata.checked` — its outline: groups, attributes and the variables'
+  names, the values the reader's to read — so a row there reads an attribute
+  or a group;
+- `ncdata.read_file` — read whole (§ 4), so a row there reads a variable's
+  values: the Raman view's, whose share a view before version 6 states none
+  of.
+
+**Its version is answered by `persist.check_schema`**, the one check of the
+schema convention for every record and every data file:
+
+- a file of another schema is refused by name;
+- one written before its version floor (§ 9.0.8) is refused with its way on;
+- **a file of any version since is read by key** — its root attributes, its
+  groups' attributes and its variables' names, and where it is read whole
+  their values (`ncdata.read_file(…, family=)`), asked of `persist.by_key`:
+  a variable absent is said missing; one whose meaning changed since the
+  file's version is taken by its row of
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (converted, worked out again from the file, or left out
+  and said, with the command that writes it again: the transport file's
+  `summarize task`, an export, or the vibration run again); and the version,
+  when not the current, is one note.
+
 Each reader's refusal is its own type with one mark, `persist.FileRefused`,
 which the command line and the web server say at their edge
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). A TBtrans digest is not refused: one of another
-version is out of date and read again (`model/parse.md` § 5e). A file's
-groups are walked by one walk, `ncdata.groups`, a group after its parent —
-the tables (§ 5), the atom index door, the file's own statement. A file read
-back as variables alone — the transport data file, the steps file —
-is `ncdata.read_file(path, family=)`: `{attrs, groups: {path: {attrs,
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). A TBtrans digest is not refused: one of another
+version is out of date and read again ([`model/parse.md`](?doc=model/parse.md) § 5e).
+A file's groups are walked by one walk, `ncdata.groups`, a group after its
+parent — the tables (§ 5), the atom index door, the file's own statement.
+
+**A file read back as variables alone** — the transport data file, the steps
+file — is `ncdata.read_file(path, family=)`: `{attrs, groups: {path: {attrs,
 variables}}}`, the root under `""`, its records decoded and its flags as the
 file stores them — `1` yes, `0` no, `-1` not stated (xarray masks the last
 as NaN, a table leaves its cell empty): **test `== 1`**, which means yes on
-every road. A file whose reader rebuilds a record — the vibration result's
-payload, the optical calls' frames, the Raman view's modes — does that from
-the same doors and its writer's own tables read the other way: each value at
-its variable's record key — the vibration result's by `ncdata.put_at_key`,
-a dotted key making the blocks it passes through — and each record by the
+every road.
+
+**A file whose reader rebuilds a record** — the vibration result's payload,
+the optical calls' frames, the Raman view's modes — does that from the same
+doors and its writer's own tables read the other way: each value at its
+variable's record key — the vibration result's by `ncdata.put_at_key`, a
+dotted key making the blocks it passes through — and each record by the
 file's list, `json_attrs` read back (`ncdata.unjson_attrs` where the reader
 takes a group's attributes whole, as the vibration result's does;
 `ncdata.unjson_attr` name by name where it picks them, as the optical calls'
 and the Raman view's do).
 
 A file's version moves only when a variable keeps its name and changes what
-it means ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *the
+it means ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *the
 versions are frozen*); a variable added or removed never moves it, and every
 version of a file is read by its reader (above).
 
@@ -547,21 +622,34 @@ map's one reader, `AtomIndexMap.from_dict`, checked as it is read.
 
 **Outside molbuilder's process** — a notebook, a person's script —
 molbuilder's readers go through the same door; a handle the person opens is
-theirs, and the post-processing document says the libraries' limit: read
+theirs, and [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)
+§ 7 says the libraries' limit: read
 with `xr.load_dataset` (whole, no handle kept), or close an
 `xr.open_dataset` before the same file is read again.
 
 ## 5. As tables — `ncdata.as_tables`
 
-Any data file molbuilder writes, laid out for a spreadsheet from its bytes:
-**one long table per set of axes** in each group, named by them
-(`frame_bias_v_energy_ev.csv`), the variables of no dimension in its
-`scalars.csv`, one row; a group's tables keeping its enclosing
-groups' axes; each axis a column under its own name, each variable a column
-named with its units, a value not stated an empty cell; and a `README.txt`
-in the variables' own words — every variable's definition and source, the
-file's attributes, the atom axis's `atoms_listed_by` and `atom_index_base`.
-The atom axis's own table (`atom.csv`; a group's under its path, the transport file's `structure/atom.csv`) carries both index columns.
+Any data file molbuilder writes, laid out for a spreadsheet from its bytes —
+never a second reader of the calculation (`ncdata.as_tables`):
+
+- **one long table per set of axes** in each group, under its path, every
+  variable over the same axes in it, named by them (the transport file's
+  `summary/frame_bias_v_energy_ev.csv`, `summary/frame_bias_v.csv`,
+  `stages/seed/scf_cycle.csv`); the variables of no dimension in its
+  `scalars.csv`, one row; a group's tables keeping its enclosing groups'
+  axes;
+- **one row per point of those axes**, each axis a column of its
+  coordinate's values under its own name (a dimension with no coordinate,
+  its index), each variable a column named with its units
+  (`dos_total_per_ev [1/eV]`, `current_a [A]`), a value not stated an empty
+  cell;
+- **an axis's labels in the table of that one axis** (`frame_token`, a
+  frame's rows, an atom's `element`) — the atom axis's own (`atom.csv`; the
+  transport file's `structure/atom.csv`) carrying both index columns;
+- **a `README.txt`** in the variables' own words — the file's attributes,
+  then table by table each column's long name, units, kind, definition and
+  source, the atom axis's `atoms_listed_by` and `atom_index_base`, and that
+  the fill is an empty cell.
 
 ## 5a. An export — one door per kind, one route, one command
 
@@ -578,7 +666,7 @@ module provides two doors:
 - `export(calc, fmt, *, folder=None, spell=str, **asks)`, the composition —
   `folder` the folder it was asked at (a file named, the folder it lies
   in), which a vibration's export reads as the run it lies in
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10)
+  ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2)
   and the other kinds' do not need; `spell` how each ask is named in what
   it says (its refusals and its notes), as the door's caller wrote it;
   each declared ask a keyword by its name;
@@ -642,8 +730,8 @@ first which run it read, as the export's notes do (below; the user,
 without is said**, a tuple of sentences, `()` when there is nothing to say
 (`ncdata.Exported.said`) — and, first, which run it read where the path
 named reads as a run it does not name (a vibration's, *read
-CO2/01_freq/run-0, the stage's newest run*; [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11, part 10): the route's one attachment
+CO2/01_freq/run-0, the stage's newest run*; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+§ 2): the route's one attachment
 (`_shared.sent_export`) says them as every answer's notes are said
 (`persist.said`), carried in its `X-Molbuilder-Said`, a JSON list of
 sentences ([`web/web-api.md`](?doc=web/web-api.md) § 1).
@@ -669,7 +757,7 @@ postprocess.export(calculation, to, *, fmt="netcdf", **asks)
   in) — what a vibration's export reads. A vibration's export is one run's result, **the run the
   path names** *(the user, 2026-12-01)* — which run, a run that holds no
   result, a displacement sweep, and an example on the carried CO₂:
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10; a
+  [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2; a
   transport calculation's or an optimization's export is the whole
   calculation wherever it is asked. A path that is not there is refused
   (`FileNotFoundError`);
@@ -694,16 +782,16 @@ is there. It answers what it wrote, a
 - `files` — each file written; `size` — their bytes;
 - `said` — what the export holds without, a tuple of sentences, one for
   each thing left out — which run it read first, where a vibration's path
-  named no run — `()` when nothing is; the command prints one `note:` line
-  for each.
+  named no run — `()` when nothing is; the command prints
+  `wrote <path> (<size>)`, then one `note:` line for each.
 
 Nothing is written into the calculation, and its ledger has no line of
 it. A worked example on the carried SIESTA CO₂ is
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
 § 9. What each kind's export holds and names its files: a vibration's,
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10; a
-transport calculation's, [`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12; an optimization's,
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2; a
+transport calculation's, [`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 7; an optimization's,
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md) § 6.
 
 **The page's one Export bar** *(the user, 2026-11-16: "Every kind")* is
@@ -774,18 +862,14 @@ draws, so no request holds the server's memory; a path in no calculation.
 ## 6. One import — `molbuilder.postprocess`
 
 A person's script reads every data file with the functions molbuilder's own
-doors ask (`model/parse.md` § 3, *One layer*): `read_transport_data`,
-`read_spectra_data`, `read_optical_data` — each with its atom index map —
-`read_steps_data` for an exported calculation's runs and their steps, also with its map,
-`read_raman_data` for an exported Raman view, `read_chart_data` for what
-one chart drew (§ 9.7), `export(calculation, to, …)` for a calculation's
-export written into a folder (§ 5a), `infrared_view` and
-`raman_view` for the spectrum viewer's two derivations, `atom_index_map(path)`,
-`read_structure(path)` for a structure pair in the user order with the map
-of the structure it returns, `parse(path)` for an engine's file in its own order
-with the map on the answer, `read_steps(path)` for a run's steps in the user
-order, `list_runs(calculation)` for its runs, `read_xv(path)` for SIESTA's own `.XV`, in the engine's order. `pdos(data_file, point, atoms=, labels=, regions=, orbitals=)` for the PDOS of a mixed selection at a transport point, from the data file and the point's digests beside it, summed as the report sums (`engines/transport.md` § 2a.12). A notebook's kernel imports the molbuilder its server
-runs ([`web/jupyter.md`](?doc=web/jupyter.md) § 7).
+doors ask, through the one import `molbuilder.postprocess`
+([`model/parse.md`](?doc=model/parse.md) § 3, *One layer*). The transport,
+vibration, optical-call and steps files' readers hand back the file's atom
+index map with their data; the readers of an exported Raman view and of a
+chart's drawn data hand back their data alone. Every call is
+listed, kind by kind, in [`engines/reading-results.md`](?doc=engines/reading-results.md);
+a notebook's kernel imports the molbuilder its server runs
+([`web/jupyter.md`](?doc=web/jupyter.md) § 7).
 
 ## 7. The transport calculation — what the framework serves, file by file
 
@@ -798,11 +882,11 @@ same atoms.
 
 | file | where | holds | written / read | the framework at work |
 |---|---|---|---|---|
-| `T.TBT.nc` | each transmission point's folder | TBtrans's own data: everything per k-point, energy and orbital — gigabytes on a large junction | written by TBtrans; read **on a person's word only**, through the door with `sile=True`, **one k-point an access** (113 opens on Sol's AuBDTAu point: 1.4 s held, 5.6 s reopened), its version checked each step | the one door (§ 4); its atoms are its run's engine order, answered by the run's deck (`model/overview.md` § 2.2b, F3) |
+| `T.TBT.nc` | each transmission point's folder | TBtrans's own data: everything per k-point, energy and orbital — gigabytes on a large junction | written by TBtrans; read **on a person's word only**, through the door with `sile=True`, **one k-point an access** ([`model/parse.md`](?doc=model/parse.md) § 5e), its version checked each step | the one door (§ 4); its atoms are its run's engine order, answered by the run's deck ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F3) |
 | `T.TBT.digest.nc` | beside it | the DOS per orbital, k-averaged once, and the facts the report needs (energies, the device's atoms, each column's atom) | written by that reading through `write_group`, **listed by engine index** with each atom's user index (the point's run's map, handed to the parser by the caller that knows the run); read by the report's DOS by region and a selection's PDOS, its map **checked against the composed junction's record** (F7) | the one writer, the atom axis as its map, `device_orbital_atom` / `device_atom` marked `atom_index` (§ 2, § 3) |
 | `T.transport.nc` | the calculation's folder | every result in groups — `/structure` the junction whole (the structure layout every file shares, § 3a, with each atom's region), `/stages/<stage>` each once-run stage, `/points/<point>` each point's transmission and its `device` run, `/summary` what is compared across the points (the I–V, G and T(E) over the voltages) — each run's state and SCF history, the calculation's own records — one shape for one structure at one voltage too | written by `summarize task` from the record's one composition (`record.collect_record`), the atom axis **listed by user index** with each atom's engine index from the junction's order record; read by `read_data_file`, `postprocess.read_transport_data`, and the export | the variable record (§ 2), the one writer (§ 3), the one door (§ 4) |
-| `T.transport-csv/` | where an export is asked to write it | the same as long tables, a group's under its path — `structure/atom.csv` with both index columns — and `README.txt` | `ncdata.as_tables` of the data file's bytes, composed on request — the export reads no data file (`engines/transport.md` § 2a.12, *Export*) | the tables (§ 5) |
-| `T.transport-netcdf/` | where an export is asked to write it, with the DOS per orbital | the data file and, at the paths its points name, each kept digest as it is | the export's bytes copied, never read; read by `postprocess.pdos` from the folder, no `.TBT.nc` beside (`engines/transport.md` § 2a.12, *A PDOS of the atoms you choose, from the files*) | the one door's version rule, the reading a data file names (§ 4) |
+| `T.transport-csv/` | where an export is asked to write it | the same as long tables, a group's under its path — `structure/atom.csv` with both index columns — and `README.txt` | `ncdata.as_tables` of the data file's bytes, composed by the export on request ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 7) | the tables (§ 5) |
+| `T.transport-netcdf/` | where an export is asked to write it, with the DOS per orbital | the data file and, at the paths its points name, each kept digest as it is | copied by the export; read by `postprocess.pdos` from the folder ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 7, *NetCDF with the DOS per orbital*; § 6, *A PDOS of the atoms you choose, from the files*) | the one door's version rule, the reading a data file names (§ 4) |
 
 **The chain, for one selection.** A person selects the bridge's first atom,
 **user index 0**, on the report's Device view (it numbers it *#1*). The data
@@ -813,7 +897,7 @@ draws (`record.selection_pdos`, in through `Structure.map_from_user_index`,
 back through `map_to_user_index`). A notebook asks sisl the same question of
 `T.TBT.nc` with the same **9**, from the data file's own column — and gets
 the same curve to the digest's single precision. No step translates by hand:
-each crossing is the map's (`model/overview.md` § 2.2b), and each file
+each crossing is the map's ([`model/atom-index.md`](?doc=model/atom-index.md) § 5), and each file
 states the map it is listed by.
 
 **What the framework prevents, in this case**: a page that reads a
@@ -833,8 +917,9 @@ its own module, every variable with its units and words, every axis a row of
 first — every unit a row of § 2c; its root's statement and each group's
 title (§ 2b); one writer through
 `write_group`, its atom axis — if it holds atoms — given as the map from the
-door that knows the atoms' columns (`model/overview.md` § 2.2b, F2); a
-`schema` string, versioned when a variable changes; its reader through
+door that knows the atoms' columns ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F2); a
+`schema` string, versioned when a variable keeps its name and changes its
+meaning; its reader through
 `reading`, refusing another schema by name; its row in the run files'
 catalogue (`runfiles.WRITTEN`: its role, its writer, its door, `listed_by`)
 -- a file written only by an export, outside every calculation
@@ -850,8 +935,9 @@ release.
 here group by group, and every variable and attribute it holds is said once —
 where it is and what it is. Each variable's words here are the file's own
 (`long_name`, `definition`, written from its writer's `ncdata.Var` table),
-said plainer where they can be, never differently: a name changes here, in
-its writer's table and in the file's `schema` in one change (§ 2a rule 5). The
+said plainer where they can be, never differently: a name changes here and in
+its writer's table in one change; its former name is read as its own (§ 2a
+rule 5). The
 engine chapters keep the science and link here.
 
 ### 9.0 How to read it, and what every file shares
@@ -921,8 +1007,8 @@ the group that is their home; the coordinates more than one file shares are
 | attribute | on | what it says |
 |---|---|---|
 | `title` | the root, and every group | one sentence: what the file — the calculation and the result — or the group holds |
-| `schema` | the root | which file this is, at which version: `molbuilder/<file>@<n>`; a reader refuses another schema by name and reads every version of its own from the floor, the version a note (§ 9.0.7) |
-| `molbuilder_version` | the root | the molbuilder that wrote the file — for a file a job writes (the vibration result, the optical calls), the one that ran the job; the release the floor and a row whose meaning changed are dated by (§ 9.0.7) |
+| `schema` | the root | which file this is, at which version: `molbuilder/<file>@<n>`; a reader refuses another schema by name and reads every version of its own from its version floor, the version a note (§ 9.0.8) |
+| `molbuilder_version` | the root | the molbuilder that wrote the file — for a file a job writes (the vibration result, the optical calls), the one that ran the job; the release the version floor and a row whose meaning changed are dated by (§ 9.0.8) |
 | `source` | the root | how its data were made, one sentence: *computed by* the engine, in the engine table's words (*SIESTA*, *PySCF*), and its version *in* where it ran; *derived from* the files it was read from; or both, for a view derived from files an engine computed. *Its version not stated by its output* where the engine's output states none |
 | `engine_version` | the root, where an engine computed the data; each run's group in the transport file | the engine's version, as its output's build header states it (`5.4.2` for SIESTA, `2.14.0` for PySCF); empty where its output states none. A file that states only what it was derived from (9.5, 9.6, 9.7) has none |
 | `Conventions` | the root | `CF-1.8` |
@@ -944,7 +1030,7 @@ the group that is their home; the coordinates more than one file shares are
 | `content` | a text variable whose every value is a record | `json`: each value a JSON list or object, read back decoded; the empty text where none is stated |
 | `coordinates` | a variable over an axis that has labels | the names of those labels — CF auxiliary coordinates — so xarray and netCDF4 open them beside it |
 
-#### 9.0.3 The atom index map — which atoms a group's rows are (§ 3; [`model/overview.md`](?doc=model/overview.md) § 2.2b)
+#### 9.0.3 The atom index map — which atoms a group's rows are (§ 3; [`model/atom-index.md`](?doc=model/atom-index.md) § 5)
 
 Every group with an `atom` axis states it — the attributes on the group, the
 two indices as labels beside `atom`:
@@ -1029,7 +1115,8 @@ Every column is *from the run's own output*.
 
 #### 9.0.7 A vibration's files together — who writes, cites and reads each (9.2–9.5)
 
-In the run's folder lie two — the result and its data file — and a third
+In the run's folder lie two — the result and its data file (every other file
+of a run: [`engines/vibration.md`](?doc=engines/vibration.md) § 6.9) — and a third
 on a SIESTA run with optical calls (Raman asked, its range keeping a mode):
 the optical calls' file. Two more are written only by an export, never into
 the calculation. Each cites the files it rests on by their sha256:
@@ -1078,7 +1165,7 @@ flowchart LR
   planned optical calls — the optical calls' file, every call pending; each
   optical call's record step rewrites the optical calls' file alone; the
   run's finish step writes them all final. Which step writes what, and when, is
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3. The
+  [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3. The
   export writes `.raman.nc` and `.steps.nc` into a folder outside the
   calculation (§ 5a), the steps read from each call's own output.
 - **The citations.** `.spectra.nc` states the sha256 of the JSON written
@@ -1120,24 +1207,19 @@ True
 [('CO2.spectra.json', True), ('CO2.optical.nc', True)]
 ```
 
-**Which versions are read.** Every version from each file's floor, key by
-key, by the rule every persisted file follows
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): a variable
-absent said missing, one whose meaning changed taken by its row in § 6.1b's
-table — those rows' one home — and the version one note. A file written
-before its floor is not read: its reader refuses it, naming the molbuilder
-or the version that wrote it, the floor and the way on. Each file's floor is
-where its own layout and names took their present form — for the files whose
-variables were renamed by the one rule (§ 2a), molbuilder 2.72.3 (2026-11-16)
-— a transport data file stating no writer is one written before 2.47.0, the
-first to state it, so below it; for the steps file, molbuilder 2.74.0, when
-its variables moved out of the root into `/runs` and `/steps`. The Raman
-view's, its version 5 (2.92.0), is no layout change: before it a view held
-no verdict and no Raman step, both worked out from what it holds, and a view
-is an export written again in a moment, so it is exported again rather than
-worked out on read.
+#### 9.0.8 Which versions are read — every file (9.1–9.5, 9.7)
 
-| file | written | its floor | the way on |
+Each file is read in every version from its version floor, key by key, by
+the rule every persisted file follows: a variable absent said missing, one
+whose meaning changed taken by its row in
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b's table — those rows' one home — and the version one note;
+a file written before its version floor is refused, naming the molbuilder or
+the version that wrote it, the version floor and the way on. Why each version
+floor sits where it does — the renaming by the one rule (§ 2a) on 2.72.3, the
+steps file's groups on 2.74.0, the Raman view's verdict on its version 5 — is
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *the version floor*. Each file's version floor and way on:
+
+| file | written | its version floor | the way on |
 |---|---|---|---|
 | `.spectra.nc` | `molbuilder/spectra-data@15` | molbuilder 2.72.3 | run the vibration again |
 | `.optical.nc` | `molbuilder/optical-data@6` | molbuilder 2.72.3 | run the vibration again |
@@ -1148,8 +1230,8 @@ worked out on read.
 
 The steps file's former schema name, `molbuilder/optimization-data`
 (`stepsdata.FORMER_SCHEMA_NAMES`), is read as its own; its files, of 2.69.0
-to 2.73, lie below that floor. The JSON result's own schema version and its
-floor, version 9, are [`engines/vibration.md`](?doc=engines/vibration.md)
+to 2.73, lie below that version floor. The JSON result's own schema version
+and its version floor, version 9, are [`engines/vibration.md`](?doc=engines/vibration.md)
 § 6.1.
 
 ---
@@ -1160,10 +1242,10 @@ Every result of a transport calculation, in groups: the junction, each stage
 that runs once, each point and its device run, and a summary across the
 points. Written by `jobset summarize task` beside `<label>.transport.json`,
 and composed the same way by an export; schema `molbuilder/transport-data@15`
-— every version from its floor, molbuilder 2.72.3, read by key, one before
-refused, `summarize task` writing it again (§ 9.0.7). The science — the
+— every version from its version floor, molbuilder 2.72.3, read by key, one before
+refused, `summarize task` writing it again (§ 9.0.8). The science — the
 ladder, the bias treatment, how each number is computed — is
-[`engines/transport.md`](?doc=engines/transport.md) § 2a.12; reading it in a
+[`engines/transport-results.md`](?doc=engines/transport-results.md); reading it in a
 notebook, [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md).
 
 ```text
@@ -1178,14 +1260,17 @@ a frame set's:
 /points/<frame>/<point>        f000/v0.2 ... -- each point, as above, and its device
 ```
 
-**One table, cut into groups.** A value over `frame` × `bias_v` sits in each
-point's group at that point, and `/summary` gathers some of them over the whole
-grid from the same array — `/summary`'s `current_a` at 0.2 V and
-`/points/v0.2`'s `current_a` are one number. The summary, where every
+**One table, cut into groups** — the rule, that a value the summary gathers
+and the point's own are one number and that a point not done holds every
+variable at its fill, is
+[`engines/transport-results.md`](?doc=engines/transport-results.md) § 6
+(*The summary and the points are one composition*, *One shape for every
+transport calculation*). The summary, where every
 point's and every device's values sit together, names a value by its owner
 where its group does not — `/summary`'s `point_state` is a point's `state`,
 its `device_fermi_level_ev` the device group's `fermi_level_ev`; a stage's
-values are its group's, the stage's name the group's. A point not done holds every variable at its fill, `done` `0`.
+values are its group's, the stage's name the group's; a point not done says
+so in `done`, `0`.
 
 **A frame set** — a calculation citing several structures: a mode's own
 frames, snapshots of every mode, frames a person built
@@ -1216,7 +1301,7 @@ No variable.
 | `energies_relative_to_fermi_level` | `1`: T(E)'s energies are relative to the device's Fermi level by TBtrans's own convention — asserted, not measured |
 | `caveat` | the DFT-NEGF caveat: a plain GGA functional places the molecule's levels too close to E_F and overestimates a molecular junction's conductance — read T(E) for where the levels are and how they couple |
 | `n_frames` | how many frames the cited structure has: 1 for one structure |
-| `fermi_frames` | **record**: the Fermi levels, each in its run's own frame — the device's (`device_ef_ev`), the seed's (`seed_ef_ev`), each lead's (`lead_ef_ev`) — the JSON result's own keys; the `ts-Vha` of the device's periodic start (`vha_ev`, printed in `vha_from`) that relates the device's zero to the seed's; the device's E_F in the seed's frame and its difference from the seed's; and the same in words (`note`) ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *The Fermi levels*) |
+| `fermi_frames` | **record**: the Fermi levels, each in its run's own frame — the device's (`device_ef_ev`), the seed's (`seed_ef_ev`), each lead's (`lead_ef_ev`) — the JSON result's own keys; the `ts-Vha` of the device's periodic start (`vha_ev`, printed in `vha_from`) that relates the device's zero to the seed's; the device's E_F in the seed's frame and its difference from the seed's; and the same in words (`note`) ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 3, *The Fermi levels*) |
 | `scf_criteria` | **record**: each stage's SCF tolerances by phase — each criterion (`dDmax`, `dHmax`, `EDM`, `Eharris`, `FreeEng`), its tolerance, its unit and whether it is required |
 | `provenance_chain` | **record**: each stage's run (`attempt`) and which file it gathered from which run; for the device, each point's run and where it came from, in the one composer's words (`came_from`, `runrecord.point_source`): *taken over from* the point that computed it (`taken_from`), *started from* a point of its own run (`started_from`), or *continued from* its own last run's point (`continued_from`) — a reused point's run *copied in from* (`copied_from`) |
 | `citation` | the structure the junction was composed from, as the description cites it: a saved structure's path, or a run's folder |
@@ -1226,7 +1311,7 @@ No variable.
 | `job_request` | *JSON text*: the calculation's `job-request.json` |
 | *the frames' part*, where the cited structure states them — every other row is the maker's, carried in `/structure`'s `structure_json` (below): | |
 | `frame_warnings` | **record**: how the frames' weights break their rule ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — their sum off 1, frames that state none; empty where they meet it |
-| `average_assumptions` | **record**: what a frames' average assumes, where the frames' weights meet their rule — transport's own, said of frames, as [`engines/transport.md`](?doc=engines/transport.md) § 2a.12 lists them (their one home); the maker's own are its `assumptions` row, in `structure_json` |
+| `average_assumptions` | **record**: what a frames' average assumes, where the frames' weights meet their rule — transport's own, said of frames, as [`engines/transport-results.md`](?doc=engines/transport-results.md) § 5 lists them (their one home); the maker's own are its `assumptions` row, in `structure_json` |
 
 #### `/structure` — the junction
 
@@ -1243,22 +1328,20 @@ its basis and its frames:
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `frame` | frame | coordinate | 1 | a frame of the set, by its index from 0; molbuilder's pages and messages number it from 1 ([`model/structure.md`](?doc=model/structure.md) § 2.2e). 1 long for one structure |
+| `frame` | frame | coordinate | 1 | a frame of the set, by its index from 0; molbuilder's pages and messages number it from 1 ([`model/atom-index.md`](?doc=model/atom-index.md) § 1, *Frames*). 1 long for one structure |
 | `frame_token` | frame | given | — | **label**: the frame's folder name — `f000` for frame 0 ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); empty for one structure, which has no frame folder |
-| `weight` | frame | given | 1 | **label**: the frame's share of the frames' average, as the frame set's maker states it ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — the one row transport reads, every frame's required and their sum 1 (`model/structure.md` § 2.2f); NaN where a frame states none — only in a calculation an older molbuilder composed |
+| `weight` | frame | given | 1 | **label**: the frame's share of the frames' average, as the frame set's maker states it ([`model/structure.md`](?doc=model/structure.md) § 2.2f) — the one row transport reads, every frame's required and their sum 1 ([`model/structure.md`](?doc=model/structure.md) § 2.2f); NaN where a frame states none — only in a calculation an older molbuilder composed |
 | `atom_region` | atom | given | — | **label**: the region molbuilder owns that the atom lies in — `L-electrode`, `bridge`, `R-electrode` — from the composed junction's labels; empty for an atom in none. A point's `dos_region_per_ev` sums by it |
 | `orbital` | orbital | coordinate | 1 | an orbital of the junction's basis — every atom's, in the device run's order — by its index in the geometry, from 0; a digest's `device_orbital` (9.6) names a subset of these. 0 long where `orbitals_why` says why |
 | `orbital_atom` | orbital | given | 1 | **atom indices**: the atom the orbital sits on, by user index |
 | `orbital_n` · `orbital_l` · `orbital_m` · `orbital_zeta` | orbital | raw | 1 | the orbital's principal quantum number, angular momentum, magnetic number and zeta, as the device run's basis states them (n, l, m, z) — *from the device run's `<label>.ORB_INDX`* |
 | `orbital_type` | orbital | derived | — | its type from l and m, in the words a selection's orbital menu uses — `s`, `px`, `py`, `pz`, `d…`; empty for an l the menu does not offer |
 
-**The frames' part carries the frame set's rows as the structure carries
-them** ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12):
-`structure_json` holds the composed junction whole — the structure's rows and
-every frame's, each with its unit and meaning, its `info` and its channels —
-so no row is written a second time; each frame's `weight`, the one row
-transport reads, is the label above. A person reads the rows through the
-structure's own door, `postprocess.frame_rows(data_file)`
+**The frame set's other rows are not written again** — `structure_json`
+carries them, the composed junction whole, each frame's `weight` being the
+one row transport reads, the label above
+([`engines/transport-results.md`](?doc=engines/transport-results.md) § 6); a
+person reads them with `postprocess.frame_rows(data_file)`
 ([`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)
 § 3.2).
 
@@ -1287,7 +1370,7 @@ structure's own door, `postprocess.frame_rows(data_file)`
 | `scf_cycles` | — | | | how many SCF rows the run's last step holds — 9.0.6 |
 | SIESTA's SCF columns | scf_cycle | | | the run's last step's SCF rows — 9.0.6 |
 | `scf_phases` | — | state | — | **record**: the run's phases (`periodic`; a device's `negf` too) — for each, what it had to reach and how it ended: its cycles and whether it converged |
-| `copied_from` | — | state | — | the run this stage's newest run is a copy of, in a calculation that reuses a finished one ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty otherwise |
+| `copied_from` | — | state | — | the run this stage's newest run is a copy of, in a calculation that reuses a finished one ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6); empty otherwise |
 
 | attribute | what it says |
 |---|---|
@@ -1313,7 +1396,7 @@ frame, `f003/v0.2`.
 | `bias_v` | — | given | V | the point's voltage — `/summary`'s `bias_v` at this point |
 | `done` | — | state | 1 | **flag** (`1` or `0`): 1 when the point has its transmission; 0 otherwise, its transmission's values the fill — a gap, never filled in. Its device group holds its device run's values wherever that ran |
 | `state` | — | state | — | the transmission run's state, in the words of a stage's `state` (`/stages/<stage>`) |
-| `folder` | — | state | — | the transmission point's folder, relative to the calculation's: where its raw values were read — a point that shares a finished point's energies holds those in its `shared/` folder; for a point not done, where its attempt is · *its JSON key* `attempt` |
+| `folder` | — | state | — | the transmission point's folder, relative to the calculation's: where its raw values were read — a point that shares a finished point's energies holds those in its `shared/` folder; for a point not done, where its run is · *its JSON key* `attempt` |
 | `why` | — | state | — | for a point not done, why, in its run's words — pending, or failed and what stopped it |
 | `progress` | — | state | — | for a point not done, how far its TBtrans loop got — running, or where it stopped — in its run record's sentence ([`model/parse.md`](?doc=model/parse.md) § 5d.1b) · *its JSON key* `progress.said` |
 | `transmission_by_spin` | spin, energy_ev | raw | 1 | T(E), k-averaged, each spin channel's — *from `<label>.TBT.AVTRANS_<L>-<R>` (`TBT_UP` / `TBT_DN` polarized)* |
@@ -1321,23 +1404,23 @@ frame, `f003/v0.2`.
 | `conductance_g0` | — | derived | G0 | G / G0 = T at E − E_F = 0, linearly interpolated, G0 = 2e²/h; under a bias, T(0) of that bias's transmission — neither I/V nor dI/dV |
 | `current_by_spin_a` | spin | raw | A | the current TBtrans printed, each channel's own — a non-polarized point's one channel, half the junction's total; the fill for a point whose energies two runs computed — *from the transmission point's TBtrans output* |
 | `current_a` | — | derived | A | the junction's total current, as `current_from` says: `tbtrans` — twice the printed figure unpolarized, the channels' sum polarized; `joined` — the JSON result's integral over the point's joined grid |
-| `current_from` | — | state | — | which current `current_a` is: `tbtrans` or `joined` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
+| `current_from` | — | state | — | which current `current_a` is: `tbtrans` or `joined` ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8) |
 | `dos_total_per_ev` | energy_ev | raw | 1/eV | the device's Green-function DOS, k-averaged: a non-polarized point's one spin's, a polarized point's up + down — *from `<label>.TBT.AVDOS`* · *its JSON key* `dos.total` |
 | `dos_total_by_spin_per_ev` | spin, energy_ev | raw | 1/eV | the same DOS, each spin channel's own — *from `<label>.TBT.AVDOS` (`TBT_UP` / `TBT_DN` polarized)* |
 | `dos_region_per_ev` | region, energy_ev | raw | 1/eV | the device's DOS by region: the point's DOS per orbital summed over the orbitals of the region's atoms its DOS covers (`atom_region`, `dos_atom` 1); spin as `dos_total_per_ev`; the fill where the reading is not kept — *from the point's `<label>.TBT.digest.nc` (9.6)* |
 | `lead_spectral_dos_per_ev` | lead, energy_ev | raw | 1/eV | each lead's spectral DOS: the device's DOS of the states coming in from that lead, k-averaged by TBtrans. TBtrans writes it for every lead but the last; the last lead's row is the fill (`TBT.DOS.A.All` not set) — *from `<label>.TBT.AVADOS_<lead>`* |
 | `lead_bulk_dos_per_ev` | lead, energy_ev | raw | 1/eV | a lead's bulk DOS (`TBT.DOS.Elecs`), k-averaged; spin as `dos_total_per_ev` — *from `<label>.TBT.AVBDOS_<lead>`* |
 | `eigenchannel_transmission` | spin, eigenchannel, energy_ev | raw | 1 | each eigenchannel's transmission (`TBT.T.Eig`), k-averaged, each spin channel's own — *from `<label>.TBT.AVTEIG_<L>-<R>`* |
-| `dos_atom` | atom | state | 1 | **flag**: 1 for each atom of TBtrans's device region — the only atoms it computes a DOS for — 0 for every other, from the point's kept reading; `−1` where none is kept |
+| `dos_atom` | atom | state | 1 | **flag**: 1 for each atom of TBtrans's device region — the only atoms it computes a DOS for — 0 for every other, from the point's digest; `−1` where none is kept |
 | `dos_per_orbital_files` | — | state | — | **record**: the point's digests — each one's path from the calculation's folder, its spin channel, and the version of its `.TBT.nc` it states, [size in bytes, modification time in ns] — the reading `dos_region_per_ev` was summed from, which `postprocess.pdos` reads back; empty unless every reading of the point is kept · *its JSON key* `dos.per_orbital` |
 | `dos_per_orbital_reading` | — | state | — | the state of the point's DOS-per-orbital reading: `kept`, or each data file's state in words — not read yet, out of date, being read by …, or a reading just tried that failed ([`model/parse.md`](?doc=model/parse.md) § 5e); `dos_region_per_ev` is the fill where it is not kept |
 | `dos_why` | — | state | — | for a done point with no DOS, why, in its reader's words; its DOS variables the fill |
 | `tbt_kpoints` | — | raw | 1 | how many transverse k-points the transmission used; `−1` where not stated — *from the transmission point's TBtrans output* · *its JSON key* `k_points` |
 | `tbt_kpoint_method` | — | raw | — | how those k-points were chosen, as TBtrans states it — *from its output* · *its JSON key* `k_method` |
 | `loop_elapsed_s` | — | raw | s | the transmission's loop time: its passes' k-point × energy loops summed, as TBtrans measured them — *from its output* |
-| `copied_from` | — | state | — | the run this point is a copy of — a point of a run copied in from the finished calculation this one reuses ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty otherwise |
+| `copied_from` | — | state | — | the run this point is a copy of — a point of a run copied in from the finished calculation this one reuses ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6); empty otherwise |
 | `taken_from` | — | state | — | the point this point was taken over from, the point that computed it — of this calculation, or of the finished one it reuses, from the projects tree — by its run's index ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4); empty for a point its run computed |
-| `shared_from` | — | state | — | the finished point whose energies this point shares, by its folder ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); empty for a point that shares none · *its JSON key* `shared.from` |
+| `shared_from` | — | state | — | the finished point whose energies this point shares, by its folder ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8); empty for a point that shares none · *its JSON key* `shared.from` |
 | `shared_held` | — | state | 1 | how many energies of its grid that finished point and it hold in common — those its own run did not compute; `−1` where the point shares none · *its JSON key* `shared.held` |
 | `shared_computed` | — | state | 1 | how many energies this point's own run computes beside them; `−1` where it shares none · *its JSON key* `shared.computed` |
 
@@ -1356,7 +1439,7 @@ transmission done or not.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `charge_part` | charge_part | coordinate | — | a column of TranSIESTA's `ts-q:` line, as its header names it: `D` the bridge — TranSIESTA's device region; `E1`, `E2` each electrode block; `C1`, `C2` the overlap across each electrode's boundary with the bridge; `B` the buffer atoms, where there are some — the line prints no `O`, the rest, which its `dQ` counts ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12, *The device's charges*) |
+| `charge_part` | charge_part | coordinate | — | a column of TranSIESTA's `ts-q:` line, as its header names it: `D` the bridge — TranSIESTA's device region; `E1`, `E2` each electrode block; `C1`, `C2` the overlap across each electrode's boundary with the bridge; `B` the buffer atoms, where there are some — the line prints no `O`, the rest, which its `dQ` counts ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 8, *The device's charges*) |
 | `state` · `detail` | — | state | — | the device run's state, in the words of a stage's `state` (`/stages/<stage>`), and molbuilder's sentence for it |
 | `scf_converged` | — | state | 1 | **flag**: whether the device run's SCF converged |
 | `fermi_level_ev` | — | raw | eV | the device's Fermi level at its NEGF phase's last cycle, in TranSIESTA's frame · *its JSON key* `negf.ef` |
@@ -1409,7 +1492,7 @@ Every raw variable here is *from the device point's SIESTA output*.
 | `average_delta_transmission` | bias_v, energy_ev | derived | 1 | ⟨T(E)⟩ − T_0(E): the average's change from frame 0's |
 | `average_conductance_g0` | bias_v | derived | G0 | ⟨G⟩/G0 = Σ_f weight_f G_f/G0, at the same weights |
 | `average_conductance_change_percent` | bias_v | derived | % | 100 (⟨G⟩ − G_f0)/G_f0, G_f0 frame 0's conductance |
-| `average_why` | bias_v | state | — | why there is no average at this voltage: one structure, or frames whose weights break the rule — not every frame stating one as a number, or their sum not 1 within the tolerance (`model/structure.md` § 2.2f; only a calculation an older molbuilder composed, since a citation refuses such frames) — the same at every voltage — or the frames whose point at this voltage is not done yet |
+| `average_why` | bias_v | state | — | why there is no average at this voltage: one structure, or frames whose weights break the rule — not every frame stating one as a number, or their sum not 1 within the tolerance ([`model/structure.md`](?doc=model/structure.md) § 2.2f; only a calculation an older molbuilder composed, since a citation refuses such frames) — the same at every voltage — or the frames whose point at this voltage is not done yet |
 | `average_conductance_why` | bias_v | state | — | why the averaged conductance or its change is none: the window does not straddle E_F, or frame 0's conductance is zero |
 | `weight_sum` | — | derived | 1 | Σ_f weight_f, checked against 1 within `weight_tolerance`; NaN where the frames' weights break the rule (`frame_warnings` says how) |
 | `weight_tolerance` | — | given | 1 | how far from 1 the weights' sum may be; NaN where the frames' weights break the rule (`frame_warnings` says how) |
@@ -1428,7 +1511,8 @@ beside it, tied to it by that JSON's sha256 (`json_sha256`), written by the
 result's one writer (`write_spectra_payload`) with the JSON; schema
 `molbuilder/spectra-data@15`. The science is
 [`engines/vibration.md`](?doc=engines/vibration.md) § 4 (PySCF) and § 5
-(SIESTA); the result's keys, § 6.2–6.6.
+(SIESTA); the result's keys, § 6.2–6.6; how it is written beside its JSON,
+and why whole, § 6.10.
 
 ```text
 /                              the result's single values and its JSON texts, as attributes; four numbers
@@ -1537,17 +1621,17 @@ and no HOMO.
 | `removed` | removed | coordinate | 1 | a whole-body motion removed before diagonalising, from 0 |
 | `frequency_cm1` | mode | derived | cm-1 | the harmonic frequency, as a wavenumber; negative for an imaginary mode |
 | `has_imag` | mode | derived | 1 | **flag**: 1 for an imaginary frequency — the frequency's sign, negative, by the one rule ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) |
-| `eigenvector_canonical_per_amu12` | mode, free_atom, xyz | derived | amu^-1/2 | the Cartesian eigenvector L, normalised so that Σ_atoms m\|L\|² = 1, m in amu — the form intensities and amplitudes pair with ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) · *its JSON key* `eigenvector_canonical` |
+| `eigenvector_canonical_per_amu12` | mode, free_atom, xyz | derived | amu^-1/2 | the Cartesian eigenvector L, normalised so that Σ_atoms m\|L\|² = 1, m in amu — the form band strengths and amplitudes pair with ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) · *its JSON key* `eigenvector_canonical` |
 | `eigenvector_display` | mode, free_atom, xyz | derived | 1 | the same, scaled so its largest absolute Cartesian component is 1 — for drawing only |
 | `zero_point_amplitude_amu12_ang` | mode | derived | amu^1/2 angstrom | the zero-point amplitude Q_zp = √(ħ/2ω) in mass-weighted coordinates ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); NaN for an imaginary mode, which has none |
 | `zero_point_displacement_ang` | mode, free_atom, xyz | derived | angstrom | each free atom's displacement at the zero-point amplitude, Q_zp L_canonical; NaN for an imaginary mode |
-| `ir_intensity_km_per_mol` | mode | derived | km/mol | the IR intensity: the orientation average of \|dμ/dQ\|² ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode; 0 is a measured absence · *its JSON key* `ir_intensity_km_mol` |
+| `ir_intensity_km_per_mol` | mode | derived | km/mol | the IR strength: the orientation average of \|dμ/dQ\|² ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode; 0 is a measured absence · *its JSON key* `ir_intensity_km_mol` |
 | `raman_activity_ang4_per_amu` | mode | derived | angstrom^4/amu | Placzek's orientation-averaged Raman activity 45a′² + 7γ′² — a′ the mean and γ′ the anisotropy of the polarizability's change along the mode ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); NaN where not computed — every SIESTA mode, whose Raman is a view (9.4) · *its JSON key* `raman_activity_a4_amu` |
 | `polarizability_derivative_ang2_per_amu12` | mode, xyz, field_xyz | derived | angstrom^2/amu^1/2 | the polarizability change along the mode, dα/dQ: the engine's dα/dR projected on the canonical eigenvector — the tensor the Raman activity is Placzek's invariant of, and every polarized Raman number is computed from ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, § 6.3); NaN where none was kept — every SIESTA mode, and PySCF's with no Raman |
-| `dipole_derivative_d_per_ang_amu12` | mode, xyz | derived | D/(angstrom amu^1/2) | the dipole change along the mode, dμ/dQ: the engine's dμ/dR projected on the canonical eigenvector — the vector the IR intensity is the orientation average of; NaN where none was kept (SIESTA) |
+| `dipole_derivative_d_per_ang_amu12` | mode, xyz | derived | D/(angstrom amu^1/2) | the dipole change along the mode, dμ/dQ: the engine's dμ/dR projected on the canonical eigenvector — the vector the IR strength is the orientation average of; NaN where none was kept (SIESTA) |
 | `ir_active` · `raman_active` | mode | derived | 1 | **flag**: the activity class's verdict for IR, for Raman, at the default share ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); `−1` where the channel was not computed |
 | `activity_class` | mode | derived | — | the mode's class, judged over the whole run ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6): `both`, `ir-only`, `raman-only`, `silent`, or `partial` — a channel not computed |
-| `motion_share` | mode, free_atom | derived | 1 | each free atom's share of the mode's motion, $m_A\lvert L_A\rvert^2$ over its sum across the free atoms — the kinetic energy's share, summing to 1 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 3) |
+| `motion_share` | mode, free_atom | derived | 1 | each free atom's share of the mode's motion, $m_A\lvert L_A\rvert^2$ over its sum across the free atoms — the kinetic energy's share, summing to 1 ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 3) |
 | `largest_zero_point_move_ang` | mode | derived | angstrom | the largest single atom's move at the zero-point amplitude; NaN for an imaginary mode |
 | `reduced_mass_amu` | mode | derived | amu | the reduced mass by Gaussian's convention, 1 / Σ_atoms \|L\|² of the canonical eigenvector; NaN for a mode with no motion |
 | `force_constant_mdyn_per_ang` | mode | derived | mdyn/angstrom | the force constant by Gaussian's convention, the reduced mass times ω² — positive for an imaginary mode, as Gaussian prints it; NaN for a mode with no motion |
@@ -1578,7 +1662,7 @@ temperatures the modes are stated at is
 |---|---|
 | `title` | *each mode's spread and mean quanta …* |
 
-#### `/modes/electronic_structure` — the electronic-structure probe ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.8, § 6.11, part 4)
+#### `/modes/electronic_structure` — the electronic-structure probe ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.8, [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4)
 
 The probe: PySCF's SCF run again at a few geometries along a mode — its
 *nodes*, the Gauss rule's frames of the mode's thermal state at the probe's
@@ -1602,7 +1686,7 @@ otherwise.
 | `orbital_match` | probed_mode, node, window | derived | 1 | the window orbital's equilibrium partner — the equilibrium orbital it overlaps most, its place in the window; −1 outside the window or at a failed node |
 | `average_eh` | probed_mode, window | derived | Eh | each orbital's average over the state, $\sum_j w_j\varepsilon_j$; NaN where a node failed |
 | `shift_eh` | probed_mode, window | derived | Eh | that average less its equilibrium energy; NaN where a node failed |
-| `marks` | probed_mode, window | derived | — | each orbital's mark, `degenerate`, `reordered` or `noise`, empty for none ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4) |
+| `marks` | probed_mode, window | derived | — | each orbital's mark, `degenerate`, `reordered` or `noise`, empty for none ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) |
 | `scf_conv_tol_eh` · `scf_conv_tol_grad_eh` | probed_mode | given | Eh | the SCF's energy and orbital-gradient tolerances, read off the solver — the gradient's $\sqrt{\texttt{conv\_tol}}$ where none was set · *its JSON keys* `scf_conv_tol` · `scf_conv_tol_grad` |
 
 Every raw variable here is *from the probe's SCFs*.
@@ -1703,16 +1787,16 @@ charges (*Compute IR*); absent on PySCF.
 
 *Optical* is SIESTA's word: an optical call is one SIESTA run with
 `OpticalCalculation` on, at the reference geometry or one side of a mode
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11). What a
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)). What a
 SIESTA vibration's Raman phase has done so far: every optical call's ε₂ —
 the imaginary part of the dielectric function, the absorption spectrum — on
 the photon energies, its mode, side and geometry, its state and SCF facts,
 and the settings the calls read. Who writes it, and when, is 9.0.7; it is
 cited by the result's `optical` key (9.2). **The push** δQ is how far each
 optical call moves along its mode, in amu½·Å (`dq_amu12_ang` below).
-Schema `molbuilder/optical-data@6`, every version from the floor read by key (9.0.7). The
-science: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part
-8, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.
+Schema `molbuilder/optical-data@6`, every version from its version floor read by key (9.0.8). The
+science: [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8,
+[`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.
 
 #### `/`
 
@@ -1736,7 +1820,7 @@ No variable.
 | `step_rule` | the Raman step's rule as the run applied it — `force_constant_step` or `zero_point_fraction`, the catalogue's *Raman step* |
 | `keywords` | **record**: every optical keyword (`OpticalCalculation`, `Optical.*`) as the deck wrote it |
 | `direction` | **record**: the light's polarization direction, three Cartesian components (`Optical.Vector`) |
-| `selection` | **record**: the modes asked (`asked`: `all`, or a frequency `range` and its bounds — the modes on with no weight given) and planned (`applied`: every mode's 1-based index; the stage's weights chose which ran, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0) |
+| `selection` | **record**: the modes asked (`asked`: `all`, or a frequency `range` and its bounds — the modes on with no weight given) and planned (`applied`: every mode's 1-based index; the stage's weights chose which ran, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
 | `deck_name` · `deck_text` · `deck_sha256` | the optical deck's name, its whole text and its sha256 |
 
 #### `/structure` — the geometry the calls displace
@@ -1760,12 +1844,12 @@ order, with the result's masses.
 | `side` | frame | given | 1 | +1 or −1, the side of the displacement along the mode; 0 at frame 0 |
 | `dq_amu12_ang` | frame | given | amu^1/2 angstrom | δQ, the push along the mode, by `/settings`' Raman step: δQ = δ / max_A \|L_A\| under `force_constant_step`, max_A \|L_A\| the mode's largest atom row — the most-moving atom moves by δ — and f Q_zp under `zero_point_fraction`, δ / max_A \|L_A\| for an imaginary mode, which has no Q_zp; NaN at frame 0 |
 | `position_ang` | frame, atom, xyz | raw | angstrom | the geometry the call computed at, in the user order; NaN for a call that wrote none — *from the call's output, `<label>_<stage>.out`* |
-| `state` | frame | state | — | the call's state ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3): `finished` — done, its SCF converged and every file it must leave there; `not done` — it ran to its end but does not count: its SCF did not converge, or a file it must leave is missing; `failed` — it ran and ended with an error; `not run` — the run stopped before reaching it; `left out` — its mode was off, the run ended without picking it ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0); `pending` — no result yet, its row the fill (9.4 calls the same state `not ended`) |
+| `state` | frame | state | — | the call's state ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.3): `finished` — done, its SCF converged and every file it must leave there; `not done` — it ran to its end but does not count: its SCF did not converge, or a file it must leave is missing; `failed` — it ran and ended with an error; `not run` — the run stopped before reaching it; `left out` — its mode was off, the run ended without picking it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3); `pending` — no result yet, its row the fill (9.4 calls the same state `not ended`) |
 | `computed_in` | frame | state | — | the run that computed the call, its folder below the calculation — this run's, or the one a warm launch took it over from; empty while pending |
 | `scf_cycles` | frame | state | 1 | how many SCF rows the call's SCF holds — 9.0.6; `−1` where it wrote none · *its JSON key* `scf_iterations` |
 | `total_energy_ev` | frame | raw | eV | the Kohn–Sham energy E_KS of the call's SCF — *from its output* |
 | `fermi_level_ev` | frame, spin | raw | eV | each channel's Fermi level at the call's last SCF cycle: its own (Ef_up, Ef_dn) under `Spin.Fix`, else the one Ef every channel shares — *from its output* |
-| `homo_lumo_gap_ev` | frame, spin | derived | eV | each channel's Kohn–Sham HOMO–LUMO gap: its lowest eigenvalue above its `fermi_level_ev`, over the call's k-points, less the highest below — where the optical sum's pairs of states begin ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12); on a metal the level spacing at the Fermi level; NaN where the call left no eigenvalues — *from `<label>.EIG`* ([`model/parse.md`](?doc=model/parse.md) § 5g). A key added in molbuilder 2.110.0: a file written before holds none, each frame's gap read as not recorded |
+| `homo_lumo_gap_ev` | frame, spin | derived | eV | each channel's Kohn–Sham HOMO–LUMO gap: its lowest eigenvalue above its `fermi_level_ev`, over the call's k-points, less the highest below — where the optical sum's pairs of states begin ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 6); on a metal the level spacing at the Fermi level; NaN where the call left no eigenvalues — *from `<label>.EIG`* ([`model/parse.md`](?doc=model/parse.md) § 5g). A key added in molbuilder 2.110.0: a file written before holds none, each frame's gap read as not recorded |
 | `engine_elapsed_s` | frame | raw | s | SIESTA's wall time, launch to exit, as the call's session log measured it — *from its benchmark line* |
 | `f_sum` | frame, spin | raw | 1 | SIESTA's f-sum (Thomas–Reiche–Kuhn) check: V ∫ ω ε₂(ω) dω / (2π² N_e) over the range — near 1 when the interband transitions are in the range; the Drude term is left out of ε₂ — *from `<label>.EPSIMG`, its header* |
 | `drude_wp2_eh2` | frame, spin | raw | Eh^2 | the Drude plasma frequency squared — the intraband term SIESTA computes beside ε₂ and leaves out of it — *from `<label>.EPSIMG`, its header* · *its JSON key* `drude_wp2_ha2` |
@@ -1791,8 +1875,8 @@ from the stored files when asked, never stored in the result
 the one place a Raman view is kept, written only by an export with a laser
 asked (§ 5a), never into the calculation — the width the run's own and the
 share the default where not asked. Schema `molbuilder/raman-view@6`; which
-versions are read, 9.0.7. The science:
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10,
+versions are read, 9.0.8. The science:
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2,
 [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.2a.
 
 #### `/`
@@ -1877,7 +1961,7 @@ whose runs take steps: an
 optimization's data file, `<label>.optimization.nc`, and a vibration's,
 `<label>.steps.nc` — its relaxation's, its force constants' and its optical
 calls' runs — beside its own data files in its export. Schema
-`molbuilder/run-steps@2`; which versions are read, 9.0.7. Written only by an
+`molbuilder/run-steps@2`; which versions are read, 9.0.8. Written only by an
 export (§ 5a: the `jobset export` command, the Results tab's Export, a
 script's `postprocess.export`), never into the calculation. Its runs are
 every run of the calculation's stages, a SIESTA vibration's every call; a
@@ -1962,7 +2046,7 @@ group read alone is whole.
 
 ---
 
-### 9.6 `<label>.TBT.digest.nc` — a TBtrans data file's kept reading
+### 9.6 `<label>.TBT.digest.nc` — the digest of a TBtrans data file
 
 A transmission point's TBtrans data file `<label>.TBT.nc`, read once and kept
 beside it: the device's DOS per orbital averaged over the k-points, what the

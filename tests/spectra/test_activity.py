@@ -359,7 +359,7 @@ def test_the_rule_says_where_it_cut_and_the_gap_beside_it(row):
 
 #: THE CUT IN WORDS, a row per outcome -- each sentence the one
 #: `engines/vibration.md` § 6.6 states for it (*The cut in words*), the
-#: sentence a page shows as served (§ 5.11, part 10): the strengths, whether
+#: sentence a page shows as served (`engines/vibration-raman.md` § 2): the strengths, whether
 #: each mode's frequency is real (``None``: every one), and the sentence --
 #: each number in exactly three significant figures (the user, 2026-11-30:
 #: "True three figures"), 0.00016 as 0.000160.
@@ -403,7 +403,7 @@ def test_the_cut_is_said_in_one_sentence(row):
     strength the rule calls active, and under no band, only the modes
     with a strength called inactive (a mode not yet computed has no
     verdict), and with no real mode's strength no line at all.
-    CONTRACT: `engines/vibration.md` § 5.11, part 10, § 6.6."""
+    CONTRACT: `engines/vibration-raman.md` § 2; `engines/vibration.md` § 6.6."""
     from molbuilder.spectra.activity import channel_cut, cut_words
     values, real, words = WORDS_ROWS[row]
     c = channel_cut(values, _real(values) if real is None else real,
@@ -460,7 +460,7 @@ def test_the_verdict_is_taken_at_the_share_asked_and_says_it(row):
     activity the value), then the rule's door, its cut that share of the
     strongest and its words naming it -- by the one table of shares, any
     other share as its number.  CONTRACT: `engines/vibration.md` § 6.6, *The
-    share is the person's to judge* (the user, 2026-11-30), § 5.11, part 10's
+    share is the person's to judge* (the user, 2026-11-30), `engines/vibration-raman.md` § 2's
     words."""
     from molbuilder.spectra.activity import channel_cut, cut_words
     from molbuilder.spectra.derived import activity_classes

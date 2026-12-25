@@ -271,9 +271,9 @@ def _first_relaxation(calculation: str, engine: str) -> str:
     """What relaxes the structure before the Hessian when the box is
     unticked, in a person's words -- the pair's record (the kind table's
     ``relaxation``): SIESTA's one run, its `relax` phase
-    (`engines/vibration.md` § 5.11, part 1); the PySCF deck itself, its Phase 0
-    (§ 4.2).  A pair that states none is no pair that relaxes first, and
-    asking it is refused, naming the record."""
+    (`engines/vibration-siesta-run.md` § 1); the PySCF deck itself, its Phase 0
+    (§ 4.2).  A pair that states none is no pair that relaxes first, and asking
+    it is refused, naming the record."""
     from ..kind_table import KindTableError, kind
     words = kind(calculation).on(engine).relaxation
     if not words:

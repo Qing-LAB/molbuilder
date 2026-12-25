@@ -8,7 +8,7 @@ Refresh reads it again.  Two parts:
   1. ``/api/checkpoint/state`` is CHEAP: it returns the documented
      fields and does NOT read a big file it can rule out by size and
      timestamp.  It reports no archive total **at all** (checkpointing.md
-     § 12: the number was never true, since hard links counted in full,
+     § 11: the number was never true, since hard links counted in full,
      and it fed no decision because nothing prunes).  The two assertions
      below are therefore *the file is never opened* and *the field is
      absent*.
@@ -99,7 +99,7 @@ def test_state_returns_the_shape_the_sensor_reads(web_client, run_dir):
     """§ 5's vocabulary, and nothing that would need an archive walk.
 
     No archive size: the number was never true (hard links counted in full)
-    and fed no decision, since nothing prunes (checkpointing.md § 12).
+    and fed no decision, since nothing prunes (checkpointing.md § 11).
     """
     from molbuilder.checkpoint import Repo
     (run_dir / "siesta-test.fdf").write_text("SystemLabel test\n")

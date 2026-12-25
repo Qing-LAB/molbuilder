@@ -166,17 +166,17 @@ def done(folder, names, *, base, launched_in=None, must_hold=(),
     declaration's (`points.PointsOf.must_hold`; a transport rung's,
     `transport.stages.must_hold`): what the rungs downstream take from it,
     and where it shares energies, its ``shared/`` with its ``.copied-from``
-    (`engines/transport.md` § 2a.16).  ``base`` is the calculation's folder,
-    and ``launched_in`` the folder the run's launch record lies in when not
-    ``folder`` (a point's run's folder; `runs.concluded`).  ``verdict_counts`` False where
-    the kind says a point's verdict is not its done -- a vibration's
-    relaxation call, done finished, converged or not
+    (`engines/transport-reuse.md`).  ``base`` is the calculation's folder, and
+    ``launched_in`` the folder the run's launch record lies in when not
+    ``folder`` (a point's run's folder; `runs.concluded`).  ``verdict_counts``
+    False where the kind says a point's verdict is not its done -- a
+    vibration's relaxation call, done finished, converged or not
     (`points.PointsOf.verdict_counts`).  A point whose own step failed
     concluded failed, so finished says it (`execution/runs-of-points.md`
     § 4.1).  What a finished point lacks is said in the one rule's words
     (`_run_ending.not_done_why`), which the job's side asks too
-    (`runpoints.rows_of`).  ``st``: the folder's state where the caller
-    read it already, through the run door (`runs.concluded`)."""
+    (`runpoints.rows_of`).  ``st``: the folder's state where the caller read it
+    already, through the run door (`runs.concluded`)."""
     from ..parse.engines._run_ending import holds, not_done_why
     from ..runs import concluded
     folder = Path(folder)
@@ -597,8 +597,8 @@ def carried_points(calc, stage: str, cont: Continuation) -> list:
     with its folder, ``[(folder, point)]`` in the listing order -- what a
     displacement sweep's later stage measures at (`engines/vibration.md`
     § 5.9), and the force constants a *Refine Raman* stage plans its own
-    optical calls on (§ 5.12) -- never what a planner planned there.  ``[]``
-    for a kind whose run carries no point."""
+    optical calls on (`engines/vibration-raman.md` § 3) -- never what a planner
+    planned there.  ``[]`` for a kind whose run carries no point."""
     from .points import points_of
     base, task = Path(calc.base), calc.task
     from .points import carried_of
@@ -692,13 +692,13 @@ def resumed_in(calc, stage: str, ran) -> Tuple[Tuple[str, object], ...]:
     """THE CALLS A LAUNCH AGAIN CONTINUES, OR STARTS OVER -- of ``stage``'s
     run ``ran``, each its kind continues (its relaunch *continue*,
     `runs-of-points.md` § 1.2: a SIESTA vibration's relaxation and force
-    constants, `engines/vibration.md` § 5.11, part 6), not done there by the
+    constants, `engines/vibration-siesta-run.md` § 6), not done there by the
     one done door, whose folder there holds files its walk would hand it:
     ``(its words, where it goes on)`` -- the declaration's answer
     (:func:`continues_at`), ``None`` for a call its files carry on alone, a
-    `points.ContinuesAt` saying how far it got, or that it starts over and
-    why.  A call that never began says nothing.  ``()`` for a kind whose
-    points start over, or none left to continue."""
+    `points.ContinuesAt` saying how far it got, or that it starts over and why.
+    A call that never began says nothing.  ``()`` for a kind whose points start
+    over, or none left to continue."""
     from ..runpoints import CONTINUE
     from .points import points_of
     declared = points_of(calc.task)
@@ -931,22 +931,22 @@ def point_rows(calc, stage: str, run, names, *, index=None):
     `.continued-from`), each said by the one composer
     (`runrecord.point_source`: ``came_from``) -- what it is a copy of, a
     point of a run copied in whole (`runrecord.copied_of`,
-    `engines/transport.md` § 2a.16), and what it alone took (its
-    `.gathered-from`, beyond the run's own gather).  The one per-point
-    reader (`engines/transport.md` § 2a.11): the status door asks it for a
-    stage's latest run, the record for the run a transmission gathered
-    (§ 2a.12), so the two never read a point two ways.  Each row in the
-    job's own shape too (`runpoints.rows_of`, `execution/runs-of-points.md`
-    § 4.7): ``rel``, ``words``, ``phase``, ``round``, ``needs`` -- launch's,
-    from the run's index (``index``, read here when not handed in) --
-    ``ended`` and ``ran``, so one rule answers both sides.  WHAT THE JOB
-    DECIDED of a point is the index's alone (`runs-of-points.md` § 1.2,
-    *The kind's pick*, rule 9): a point its pick left out reads *left out*,
-    the kind's reason its why; where the pick failed, the job's ``not_run``
-    reason is a point's why (*the pick failed: …*, rule 8); its ``picked``
-    stamp rides its row -- its turn is composed by :func:`points_state`,
-    never the job's last.  Returns ``(rows, running)``, the second whether
-    any point not done is running."""
+    `engines/transport-reuse.md`), and what it alone took (its
+    `.gathered-from`, beyond the run's own gather).  The one per-point reader
+    (`engines/transport.md` § 2a.11): the status door asks it for a stage's
+    latest run, the record for the run a transmission gathered
+    (`engines/transport-results.md`), so the two never read a point two ways.
+    Each row in the job's own shape too (`runpoints.rows_of`,
+    `execution/runs-of-points.md` § 4.7): ``rel``, ``words``, ``phase``,
+    ``round``, ``needs`` -- launch's, from the run's index (``index``, read
+    here when not handed in) -- ``ended`` and ``ran``, so one rule answers both
+    sides.  WHAT THE JOB DECIDED of a point is the index's alone
+    (`runs-of-points.md` § 1.2, *The kind's pick*, rule 9): a point its pick
+    left out reads *left out*, the kind's reason its why; where the pick
+    failed, the job's ``not_run`` reason is a point's why (*the pick failed:
+    …*, rule 8); its ``picked`` stamp rides its row -- its turn is composed by
+    :func:`points_state`, never the job's last.  Returns ``(rows, running)``,
+    the second whether any point not done is running."""
     from ..parse.dirs.job import FINAL_STATES
     from ..parse.engines._run_ending import verdict_words
     from ..runpoints import (LEFT_OUT, PICK_FAILED, entry_of, index_at,
@@ -1094,15 +1094,15 @@ def taken_over(p) -> bool:
     index names the run that computed it (one hop, `engines/transport.md`
     § 2a.11; :func:`point_rows`' ``taken_from``), as launch decided it: a
     `relax` call continued warm from its own last run ran here, and is not
-    (`engines/vibration.md` § 5.11, part 6)."""
+    (`engines/vibration-siesta-run.md` § 6)."""
     return bool(p.get("taken_from"))
 
 
 def _walked_here(pts) -> list:
     """The points a run walks itself -- every point but those it took
     over from an earlier run (:func:`taken_over`) and those copies of the
-    finished calculation's points (`engines/transport.md` § 2a.16): taken
-    over from it, or a run copied in whole, which walks none."""
+    finished calculation's points (`engines/transport-reuse.md`): taken over
+    from it, or a run copied in whole, which walks none."""
     return [p for p in pts if not (p["done"] and (taken_over(p)
                                                   or p.get("copied_from")))]
 
@@ -1202,9 +1202,9 @@ def points_state(calc, stage: str, run, names, *, launch
     state, detail = points_verdict(pts, summary, record=record, index=index)
     # WHAT THE RUN NEEDS BEYOND ITS POINTS, by its kind (`points.PointsOf.
     # also_needs`): a vibration's finish, which writes the result after its
-    # last call (`engines/vibration.md` § 5.11, part 7) -- still running while
-    # the job that holds the run is going (its last call's record step, or
-    # the finish, at work).
+    # last call (`engines/vibration-siesta-run.md` § 7) -- still running while
+    # the job that holds the run is going (its last call's record step, or the
+    # finish, at work).
     if state == "finished":
         why = declared.also_needs(calc, stage, run, index)
         if why:
@@ -1364,12 +1364,11 @@ def read_points(calc, stage: str, run, names=None) -> PointsReading:
 
 @dataclasses.dataclass(frozen=True)
 class StageRows:
-    """A STAGE'S POINTS, read once (`engines/vibration.md` § 5.12, part 0.2,
-    *the queue*; `execution/runs-of-points.md` § 6): its newest launched
-    run (``None`` for none), that run's reading, and what is to come where
-    no run was launched or its run took its planners over and lists no
-    point they planned yet -- the declaration's ``to_come``, else
-    ``()``."""
+    """A STAGE'S POINTS, read once (`engines/vibration-raman.md` § 3.2, *the
+    queue*; `execution/runs-of-points.md` § 6): its newest launched run
+    (``None`` for none), that run's reading, and what is to come where no run
+    was launched or its run took its planners over and lists no point they
+    planned yet -- the declaration's ``to_come``, else ``()``."""
     run: Optional[Path]
     reading: Optional[PointsReading]
     to_come: Tuple[dict, ...] = ()
@@ -1383,17 +1382,16 @@ class StageRows:
 
 def stage_rows(calc, stage: str, *, run=None,
                reading: Optional[PointsReading] = None) -> StageRows:
-    """THE ONE DOOR TO A STAGE'S POINTS (`engines/vibration.md` § 5.12,
-    part 0.2): its newest launched run (`materialize.newest_launched`) and
-    that run's reading -- ``reading``, handed in by a caller that read
-    ``run`` already, used only where ``run`` is that newest run, never read
-    twice -- and the declaration's ``to_come`` where no run was launched,
-    or its run took its containers' planners over and lists no point
-    they planned yet (`runpoints.taken_over_unplanned`; a job waiting to
-    plan) -- a run that computes its planners itself, a *Refine Raman* launched
-    cold, has none, its points coming with them; nor has a run that does
-    not read.  A kind that is no run of points has none: its newest run
-    alone, unread.  Asked by `status`
+    """THE ONE DOOR TO A STAGE'S POINTS (`engines/vibration-raman.md` § 3.2):
+    its newest launched run (`materialize.newest_launched`) and that run's
+    reading -- ``reading``, handed in by a caller that read ``run`` already,
+    used only where ``run`` is that newest run, never read twice -- and the
+    declaration's ``to_come`` where no run was launched, or its run took its
+    containers' planners over and lists no point they planned yet
+    (`runpoints.taken_over_unplanned`; a job waiting to plan) -- a run that
+    computes its planners itself, a *Refine Raman* launched cold, has none, its
+    points coming with them; nor has a run that does not read.  A kind that is
+    no run of points has none: its newest run alone, unread.  Asked by `status`
     (its ``to_come``), `postprocess.raman_queue` and the weights the Spectra
     page is served (`spectra.raman_stages.weights_of`)."""
     from ..runpoints import index_at, taken_over_unplanned

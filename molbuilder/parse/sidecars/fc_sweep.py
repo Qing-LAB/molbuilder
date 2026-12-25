@@ -34,7 +34,7 @@ class FcSweepRecordError(FileUnreadable):
 
 #: The record's schema (`execution/job-contracts.md` § 6.1): each stage's
 #: force-constant range named as SIESTA's numbering,
-#: ``fc_range_engine_1based`` (`model/overview.md` § 2.2a).
+#: ``fc_range_engine_1based`` (`model/atom-index.md` § 4).
 SWEEP_SCHEMA = "molbuilder/fc-displacement-sweep@2"
 
 #: WHAT THE SWEEP'S READER DECLARES OF ITS FILE (`execution/

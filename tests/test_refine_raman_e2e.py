@@ -1,4 +1,4 @@
-"""A *Refine Raman* stage on a real run (`engines/vibration.md` § 5.12): the
+"""A *Refine Raman* stage on a real run (`engines/vibration-raman.md` § 3): the
 suite's CO2 vibration (`support.real_runs.vibration` -- Raman for its two
 stretches at the tight tier's 20 eV) with a stage added through Task setup's
 Save that refines the higher stretch alone at 25 eV, prepared and
@@ -21,7 +21,7 @@ from support.real_runs import (RealRun, copy_of, makes_a_real_run, prepped,
 #: of the shared run's two stretches (1250 and 1312 cm-1 at its 150 Ry), the
 #: higher alone, mode 4 -- a finer optical cutoff than the first stage's
 #: 20 eV, and its own Optical resolution, 0.054 eV beside the first stage's
-#: default 0.027 (`engines/vibration.md` § 5.12, item 3).
+#: default 0.027 (`engines/vibration-raman.md` § 4, item 3).
 REFINE = {"raman_refine": True, "raman_freq_min_cm1": 1280.0,
           "optical_energy_max": 25.0, "optical_broaden": 0.054}
 
@@ -49,10 +49,10 @@ def refined(real_co2_vibration, tmp_path_factory) -> RealRun:
 
 def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_calls(
         refined):
-    """§ 5.12, items 2 and 3: the refinement's run takes the first stage's
+    """`engines/vibration-raman.md` § 4, items 2 and 3: the refinement's run takes the first stage's
     relaxation and force-constant calls over from its run -- each entry's
     `taken_from` that run's call -- runs neither, and plans its own optical
-    calls from the force constants -- every mode's (§ 5.12, part 0), its own
+    calls from the force constants -- every mode's (`engines/vibration-raman.md` § 3), its own
     *Raman for* (the higher stretch alone) on and the rest left out, at its
     own cutoff, each computed frame's HOMO-LUMO gap recorded; its result
     states its own selection.  Its launch says the force
@@ -96,7 +96,7 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
 
 def test_a_refinement_finished_by_hand_states_what_its_own_finish_states(
         refined):
-    """`engines/vibration.md` § 5.5 (the finish by hand, step 3) and § 5.12
+    """`engines/vibration.md` § 5.5 (the finish by hand, step 3) and `engines/vibration-raman.md` § 5
     (a stage that took the force constants over reads its own `vibration`
     block wherever it reads the force constants -- the finish too): the
     analysis run by hand in the refinement's force-constant call's folder,
@@ -136,7 +136,7 @@ def test_a_refinement_finished_by_hand_states_what_its_own_finish_states(
 
 def test_the_calculation_is_read_across_its_stages_from_the_finest_cutoff(
         refined, tmp_path):
-    """§ 5.12, item 5: each computed mode's strength from the merged stage
+    """`engines/vibration-raman.md` § 4, item 5: each computed mode's strength from the merged stage
     with the finest cutoff that computed it -- the higher stretch
     from `refine` at 25 eV, the first stage's 20 eV beside it; the lower one
     from `freq` alone -- the refinement merged, its force constants the
@@ -166,7 +166,7 @@ def test_the_calculation_is_read_across_its_stages_from_the_finest_cutoff(
                                                     pytest.approx(25.0))
     assert [o["stage"] for o in modes[4].others] == ["freq"]
     # ...THE REFINEMENT LEFT THE LOWER ONE OUT: nothing of it beside
-    # (§ 5.12, part 0).
+    # (`engines/vibration-raman.md` § 3).
     assert (modes[3].stage, modes[3].others) == ("freq", ())
     written = export(refined.bundle, tmp_path / "export")
     assert any("freq's, refined by refine -- is postprocess.raman_stages "
@@ -266,8 +266,8 @@ def test_summarize_writes_the_table_at_the_laser_the_next_step_asks_for(
     task` as its next step, in a line that runs as printed and asks for the
     laser in words, and that line with `--laser-nm` must write the table --
     or the person never learns of the table, pastes a `<nm>` the shell
-    refuses, or types the laser and gets nothing (`engines/vibration.md`
-    § 5.12, part 0.1, item 7: *`status`'s next step prints a line you can
+    refuses, or types the laser and gets nothing (`engines/vibration-raman.md`
+    § 3.1, item 7: *`status`'s next step prints a line you can
     run*, *Without `--laser-nm` it writes no table and prints the line that
     asks for one*; `execution/job-system.md` § 5.3: *a value only the
     person knows ... is asked for in words*).  A copy of the refined CO2
@@ -344,7 +344,7 @@ def refine_prepared(real_co2_vibration, tmp_path_factory) -> RealRun:
 
 def test_what_a_refinement_not_launched_will_run_is_its_weights_over_the_first_stages_modes(
         refine_prepared, monkeypatch):
-    """`engines/vibration.md` § 5.12, part 0, the queue row; item 2: a
+    """`engines/vibration-raman.md` § 3.2, the queue row; § 4, item 2: a
     Refine Raman stage prepared, not launched -- what it will run is its own
     optical calls as its launch will plan them, the equilibrium and both
     calls of every mode of the first stage's newest result, each with its
@@ -388,7 +388,7 @@ def test_setting_a_refinements_weights_on_the_results_tab_writes_the_column_as_s
     (`web/spectra.md` § 3.4: "sends the column as shown, typed cells and the
     others as written"; *Write weights* "asks once, in the app's one
     confirm"; a blank sorting at its *Raman for* weight, ties in mode order;
-    `engines/vibration.md` § 5.12, part 0.1, item 6).  A copy of the
+    `engines/vibration-raman.md` § 3.1, item 6).  A copy of the
     prepared refinement (:func:`refine_prepared` -- its file ``4 2``, the
     other test reads it as it is), the first stage's result opened, no
     laser: `freq`'s column of its run-0, the stretches on at *Raman for*'s
@@ -533,7 +533,7 @@ def test_write_the_table_writes_the_table_as_shown(refine_prepared, page,
     """*Write the table* on the Results tab must write the table the page
     shows -- at the laser, width and share applied on the bar -- or the file
     a script reads holds other numbers than the person saw
-    (`engines/vibration.md` § 5.12, part 0.1, item 7: *writes the table at
+    (`engines/vibration-raman.md` § 3.1, item 7: *writes the table at
     the laser, the width and the share applied on the bar*; part 0.2, *the
     page's Write the table*; `web/spectra.md` § 3.3).  A copy of the
     prepared refinement (:func:`refine_prepared`), the first stage's result

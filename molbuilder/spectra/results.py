@@ -9,8 +9,8 @@ the record is made of:
 
   * :class:`ModeElectronicStructure` -- the per-mode probe's block: the
     orbital window's energies and the SCF energy at each node of the
-    mode's thermal state (`engines/vibration.md` § 6.11, part 4).  Populated
-    only for a mode the probe's selection picked.
+    mode's thermal state (`engines/vibration-record.md` § 4).  Populated only
+    for a mode the probe's selection picked.
   * :class:`ModeData` -- one vibrational mode: frequency, eigenvector
     (free atoms only), its two strengths where computed, and the optional
     :class:`ModeElectronicStructure`.
@@ -166,7 +166,7 @@ def _listed_by_user_index(_absent, payload):
     """A RESULT WRITTEN BEFORE ITS ATOM INDEX MAP (version 10, 2.32.0), its
     map as 2.32.0's reader made it: listed by user index -- the result was
     in the user order -- its engine index its stages' deck's, which the file
-    alone does not state (`model/overview.md` § 2.2b, F3)."""
+    alone does not state (`model/atom-index.md` § 5.2, F3)."""
     return AtomIndexMap.of_user_structure(
         int(payload["n_atoms_total"]),
         said=("written before 2.32.0: its engine index is its stages' "
@@ -381,12 +381,13 @@ def _no_equality(self, other):  # noqa: ARG001
 # --------------------------------------------------------------------- #
 
 
-#: A FRAME'S STATE as the optical citation states it (`engines/vibration.md`
-#: § 5.11, parts 6 and 7): its point's own word once it has ended
-#: (`runpoints.state_word`, from the one list, `_run_ending.ENDED_WORDS` --
-#: *left out* among them, a call of a mode the stage's weights left off,
-#: § 5.12, part 0) -- but *finished* for done, and *pending* for a call not
-#: yet ended (queued, running), the file's own two words.
+#: A FRAME'S STATE as the optical citation states it
+#: (`engines/vibration-siesta-run.md` § 6 and § 7): its point's own word once
+#: it has ended (`runpoints.state_word`, from the one list,
+#: `_run_ending.ENDED_WORDS` -- *left out* among them, a call of a mode the
+#: stage's weights left off, `engines/vibration-raman.md` § 3) -- but
+#: *finished* for done, and *pending* for a call not yet ended (queued,
+#: running), the file's own two words.
 OPTICAL_FINISHED, OPTICAL_PENDING = "finished", "pending"
 OPTICAL_STATES = (OPTICAL_FINISHED,
                   *(w for w in ENDED_WORDS if w != DONE), OPTICAL_PENDING)
@@ -394,10 +395,10 @@ OPTICAL_STATES = (OPTICAL_FINISHED,
 def modes_computed(optical: Mapping[str, Any]) -> List[int]:
     """THE MODES AN OPTICAL CITATION COMPUTED -- or computes, while its run
     goes: each mode it cites neither side of which is *left out*
-    (`engines/vibration.md` § 5.12, part 0) -- a mode with a side left out
-    has no strength, and reads *left out* wherever it is shown.  Every word
-    about the modes pushed names these, never a mode left out: the step's
-    words, the Methods sentence."""
+    (`engines/vibration-raman.md` § 3) -- a mode with a side left out has no
+    strength, and reads *left out* wherever it is shown.  Every word about the
+    modes pushed names these, never a mode left out: the step's words, the
+    Methods sentence."""
     return [int(r["mode"]) for r in optical.get("modes") or []
             if LEFT_OUT not in (r.get("plus"), r.get("minus"))]
 
@@ -405,7 +406,7 @@ def modes_computed(optical: Mapping[str, Any]) -> List[int]:
 def none_on(optical: Mapping[str, Any]) -> bool:
     """WHETHER AN OPTICAL CITATION'S EVERY CALL WAS LEFT OUT -- the
     equilibrium and every mode's both sides, its run ended with no mode on
-    (`engines/vibration.md` § 5.12, part 0): no optical calculation ran."""
+    (`engines/vibration-raman.md` § 3): no optical calculation ran."""
     return (optical.get("reference") == LEFT_OUT
             and not modes_computed(optical))
 
@@ -594,22 +595,21 @@ def _node_row(row, what: str, n: Optional[int]):
 
 @dataclass(eq=False)
 class ModeElectronicStructure:
-    """THE PROBE'S BLOCK FOR ONE MODE (`engines/vibration.md` § 6.11, part 4):
-    what the deck records at each node of the mode's thermal state, node 0
-    the equilibrium -- ``state`` the state the nodes are of (its record,
-    `vibration.probe_state`); ``mo_energies_eh`` the orbital window's
-    energies at each node (node x orbital, the window around that
-    geometry's own HOMO; an energy not finite ``None``); ``scf_energies_eh``
-    each node's SCF energy; ``orbital_match`` each window orbital's
-    equilibrium partner (`spectra.pyscf_vibration.orbital_match`, ``None``
-    outside the window); a node whose SCF failed (did not converge, or
-    stopped) ``None`` in all
-    three; ``homo_index_in_window`` the HOMO's place in the window;
-    ``scf_conv_tol`` and ``scf_conv_tol_grad`` the solver's tolerances, read
-    back.  The nodes, the weights, the average, the shift and the marks are
-    derived from these by the one derivation (`spectra.derived`,
-    `vibration.probe_derivations`): written beside them, checked on read,
-    and not held here.  Populated only for a mode the probe ran on."""
+    """THE PROBE'S BLOCK FOR ONE MODE (`engines/vibration-record.md` § 4): what
+    the deck records at each node of the mode's thermal state, node 0 the
+    equilibrium -- ``state`` the state the nodes are of (its record,
+    `vibration.probe_state`); ``mo_energies_eh`` the orbital window's energies
+    at each node (node x orbital, the window around that geometry's own HOMO;
+    an energy not finite ``None``); ``scf_energies_eh`` each node's SCF energy;
+    ``orbital_match`` each window orbital's equilibrium partner
+    (`spectra.pyscf_vibration.orbital_match`, ``None`` outside the window); a
+    node whose SCF failed (did not converge, or stopped) ``None`` in all three;
+    ``homo_index_in_window`` the HOMO's place in the window; ``scf_conv_tol``
+    and ``scf_conv_tol_grad`` the solver's tolerances, read back.  The nodes,
+    the weights, the average, the shift and the marks are derived from these by
+    the one derivation (`spectra.derived`, `vibration.probe_derivations`):
+    written beside them, checked on read, and not held here.  Populated only
+    for a mode the probe ran on."""
 
     state:                Dict[str, Any]
     mo_energies_eh:       List[Optional[List[Optional[float]]]]
@@ -948,8 +948,8 @@ def relaxation_block(*, enabled, already_relaxed, n_steps=0, record=None,
     shape, both engines' writers': every key stated from the first write,
     ``None`` where not yet known, ``record`` the record of the call that
     relaxed, whole, where one did -- SIESTA's `relax` call of the run, read
-    from its index (§ 5.11, part 3) -- else ``None``: PySCF relaxes inside its
-    one deck."""
+    from its index (`engines/vibration-siesta-run.md` § 3) -- else ``None``:
+    PySCF relaxes inside its one deck."""
     return {"enabled": bool(enabled), "already_relaxed": bool(already_relaxed),
             "n_steps": int(n_steps), "record": record,
             "max_force_eh_bohr": max_force_eh_bohr,
@@ -1120,7 +1120,7 @@ def result_modes(hessian, masses_amu, positions_ang, held, axis_kind,
     -- the modes', the
     patterns' and both atom axes of the force constants -- and
     ``free_atom_idxs`` are user indices.  With none, the block's order is
-    the user order (`model/overview.md` § 2.2a, I2)."""
+    the user order (`model/atom-index.md` § 4.2, I2)."""
     n = len(masses_amu)
     held_rows = sorted({int(i) for i in held})
     eigenvalues, canonical_rows, pattern_rows = vibrational_modes(
@@ -1242,8 +1242,8 @@ class SpectraResults:
     #:                          no intensities, on PySCF before its sweep
     #:                          has ended, or on SIESTA no mode was on --
     #:                          every optical call left out, the phase
-    #:                          complete (`engines/vibration.md` § 5.12,
-    #:                          part 0).
+    #:                          complete (`engines/vibration-raman.md`
+    #:                          § 3).
     raman_route:               str = ROUTE_NONE
     #: The step of that difference, in Angstrom, when the route ran.
     raman_fd_step_ang:         Optional[float] = None
@@ -1345,11 +1345,11 @@ class SpectraResults:
     #: ``None`` only while a PySCF run has no geometry yet.
     structure:                 Optional[Dict[str, Any]] = None
 
-    #: THE ATOM INDEX MAP (model/overview.md § 2.2b) -- the result is
-    #: listed by user index, and each atom's engine index is its stages'
-    #: deck order (held atoms first for SIESTA's; PySCF's the user order).
-    #: Every writer states it, from the run's first write; a result without
-    #: one is refused (:meth:`atom_index_map_stated`).
+    #: THE ATOM INDEX MAP (model/atom-index.md § 5) -- the result is listed by
+    #: user index, and each atom's engine index is its stages' deck order (held
+    #: atoms first for SIESTA's; PySCF's the user order).  Every writer states
+    #: it, from the run's first write; a result without one is refused
+    #: (:meth:`atom_index_map_stated`).
     atom_index_map:            Optional[Dict[str, Any]] = None
 
     #: THE FORCE-CONSTANT RUN'S CHARGES (engines/vibration.md § 5.10
@@ -1357,9 +1357,9 @@ class SpectraResults:
     #: from a deck that asked for none.
     partial_charges:           Optional[Dict[str, Any]] = None
 
-    #: THE OPTICAL CALLS' CITATION (engines/vibration.md § 5.11, part 8,
-    #: § 6.2) -- :func:`checked_optical`'s shape; ``None`` where no optical
-    #: call was planned, and on PySCF.
+    #: THE OPTICAL CALLS' CITATION (engines/vibration-siesta-run.md § 8, § 6.2)
+    #: -- :func:`checked_optical`'s shape; ``None`` where no optical call was
+    #: planned, and on PySCF.
     optical:                   Optional[Dict[str, Any]] = None
 
     #: THE MODES' TEMPERATURES the file states its ``modes_thermal`` at
@@ -1648,7 +1648,7 @@ class SpectraResults:
                     f"geometry they were taken at")
 
         # THE ATOM INDEX MAP, checked by its one reader over these atoms
-        # (`model/overview.md` § 2.2b) -- after the atom count is.
+        # (`model/atom-index.md` § 5) -- after the atom count is.
         self.atom_index_map_stated()
         # THE CHARGES, checked against the free atoms they were taken over.
         if self.partial_charges is not None:
@@ -1666,7 +1666,8 @@ class SpectraResults:
         one mode does not know the others), the zero-point amplitude and
         displacement, and the mode's mechanics -- through the one derivation
         every writer uses (`spectra.derived`, `engines/vibration.md` § 6.6,
-        § 6.11, part 3), by the masses the modes were weighted by."""
+        `engines/vibration-record.md` § 3), by the masses the modes were
+        weighted by."""
         return with_derived([m.to_dict() for m in self.modes],
                             self._free_masses())
 
@@ -1692,15 +1693,14 @@ class SpectraResults:
     def atoms_weighted(self, atoms: Optional[Sequence[int]] = None):
         """EACH ATOM AS THE MODES WEIGHT IT -- its element, its species
         label's name (`Structure.chemical_symbols`: prep has made every
-        label's name an element, `engines/vibration.md` § 6.11, part 3),
-        and its mass, the result's own (``equilibrium.masses_amu``, which
-        travels with the geometry): ``(elements, masses_amu)`` for the
-        ``atoms`` asked, in the order asked -- every atom in the user's order
-        where none are -- or ``None`` before any geometry exists.  The one
-        reading the load door's element shares (its free atoms alone),
-        :meth:`vibration` (every atom), the free atoms' infrared
-        (`spectra.infrared`) and a displacement sweep's mode matching ask
-        (§ 6.6)."""
+        label's name an element, `engines/vibration-record.md` § 3), and its
+        mass, the result's own (``equilibrium.masses_amu``, which travels with
+        the geometry): ``(elements, masses_amu)`` for the ``atoms`` asked, in
+        the order asked -- every atom in the user's order where none are -- or
+        ``None`` before any geometry exists.  The one reading the load door's
+        element shares (its free atoms alone), :meth:`vibration` (every atom),
+        the free atoms' infrared (`spectra.infrared`) and a displacement
+        sweep's mode matching ask (§ 6.6)."""
         stated = self.structure_stated()
         if stated is None:
             return None
@@ -1715,24 +1715,24 @@ class SpectraResults:
     def vibration(self, read_path: str = "", *,
                   result_sha256: Optional[str] = None):
         """THE RESULT'S MODES AS A PERSON COMPUTES WITH THEM
-        (`vibration.Vibration`, `engines/vibration.md` § 6.11, part 6): each
-        mode over every atom in the user's order, held atoms still, by the
-        masses the result states -- each atom by its element (its species
-        label's name), each atom's species label and the structure's region
-        labels as written, at the geometry the result states, the temperature
-        its thermochemistry states and the modes' own temperatures its
+        (`vibration.Vibration`, `engines/vibration-record.md` § 6): each mode
+        over every atom in the user's order, held atoms still, by the masses
+        the result states -- each atom by its element (its species label's
+        name), each atom's species label and the structure's region labels as
+        written, at the geometry the result states, the temperature its
+        thermochemistry states and the modes' own temperatures its
         ``modes_thermal`` is at (:meth:`_mode_temperatures`) -- each shared
         field the `Vibration`'s, its modes bound to it, with the structure the
         result states; ``read_path`` the file it was read from and
-        ``result_sha256`` the result JSON's (`sidecars.spectra.
-        result_sha256_of`, the read door's); and its bonds, by the
-        vibration's bond rule (`chemistry.bonds_of`, `engines/vibration.md` § 5.10
-        ①) -- across the cell's boundary by the nearest image along each
-        axis the result's engine computes on as repeating
-        (`cell.engine_axis_kinds`: none for a molecule in free space) --
-        found here on the host and handed to the `Vibration`, which travels
-        beside a job and holds no table of radii.  Refused by name before
-        any geometry exists."""
+        ``result_sha256`` the result JSON's
+        (`sidecars.spectra.result_sha256_of`, the read door's); and its bonds,
+        by the vibration's bond rule (`chemistry.bonds_of`,
+        `engines/vibration.md` § 5.10 ①) -- across the cell's boundary by the
+        nearest image along each axis the result's engine computes on as
+        repeating (`cell.engine_axis_kinds`: none for a molecule in free space)
+        -- found here on the host and handed to the `Vibration`, which travels
+        beside a job and holds no table of radii.  Refused by name before any
+        geometry exists."""
         # ON THE HOST ALONE: the bond rule's module does not travel beside a
         # job, and this read is a person's script's and the web layer's,
         # never a job's.
@@ -1775,9 +1775,10 @@ class SpectraResults:
                          result_sha256=result_sha256,
                          bonds=self._bonds(bonds_of, kinds, elements,
                                            structure),
-                         # WHAT `with_masses` DIAGONALISES WITH (§ 6.11,
-                         # part 6): the force constants the result stores,
-                         # and the axes its engine computed on.
+                         # WHAT `with_masses` DIAGONALISES WITH
+                         # (`engines/vibration-record.md` § 6): the force
+                         # constants the result stores, and the axes its engine
+                         # computed on.
                          hessian_eh_per_bohr2=self.hessian_eh_per_bohr2,
                          engine_axis_kinds=kinds, engine_cell_ang=box,
                          # THE MODES OF ONE FREQUENCY the result states
@@ -1797,9 +1798,8 @@ class SpectraResults:
 
     def atom_index_map_stated(self):
         """THE ATOM INDEX MAP the result states, read by the map's one reader
-        over the result's atoms (`model/overview.md` § 2.2b) -- refused by
-        that reader where the result states none, or not one of its
-        atoms."""
+        over the result's atoms (`model/atom-index.md` § 5) -- refused by that
+        reader where the result states none, or not one of its atoms."""
         return AtomIndexMap.from_dict(self.atom_index_map,
                                       n_atoms=int(self.n_atoms_total),
                                       source="the result's atom_index_map")
@@ -1845,8 +1845,8 @@ class SpectraResults:
             # largest zero-point move, the reduced mass and force constant.
             "modes":                self._modes_with_derived(),
             # EACH MODE'S SPREAD AND MEAN QUANTA at the modes' own
-            # temperatures (§ 6.11, part 3) -- null before the modes
-            # exist, stated so from the run's first write (§ 6.5).
+            # temperatures (`engines/vibration-record.md` § 3) -- null before
+            # the modes exist, stated so from the run's first write (§ 6.5).
             THERMAL_KEY:            thermal_block(
                 [m.to_dict() for m in self.modes], self._mode_temperatures()),
             "selected_mode_idxs_1based": [int(i) for i in self.selected_mode_idxs_1based],
@@ -1878,8 +1878,8 @@ class SpectraResults:
             "phase_es":             str(self.phase_es),
             "engine_metadata":      dict(self.engine_metadata),
             "runtime_info":         dict(self.runtime_info),
-            # THE ATOM INDEX MAP, always stated (§ 2.2b, F1): the result's
-            # own.
+            # THE ATOM INDEX MAP, always stated (`model/atom-index.md` § 5.2,
+            # F1): the result's own.
             MAP_KEY:                self.atom_index_map_stated().to_dict(),
             "partial_charges":      self.partial_charges,
             "optical":              self.optical,

@@ -1081,7 +1081,7 @@ class Artifact:
     #: machine with a queue*, *MOLBUILDER_PARSE_LOG set*.  A card that listed
     #: such a file unconditionally named a file the run may never write.
     only: str = ""
-    #: WHICH INDEX ITS ATOMS ARE LISTED BY (`model/overview.md` § 2.2b, F3):
+    #: WHICH INDEX ITS ATOMS ARE LISTED BY (`model/atom-index.md` § 5.2, F3):
     #: ``user_index`` or ``engine_index`` for a file molbuilder writes that
     #: holds atoms -- the answer for a file of this kind written before the
     #: file said so itself; ``""`` for any other row (an engine's own file is
@@ -1176,7 +1176,7 @@ NOTIFY_OFF_FILE = "notify-off"
 CONTINUED_FROM_FILE = ".continued-from"
 #: THE NEXT PLANNED POINT the walk's loop step runs, in its container's folder
 #: (`runs-of-points.md` § 1.2), and the weights a SIESTA vibration's stage
-#: orders its Raman points by (`engines/vibration.md` § 5.12).
+#: orders its Raman points by (`engines/vibration-raman.md` § 3).
 NEXT_POINT_FILE = "next-point"
 RAMAN_ORDER_FILE = "raman-order"
 GATHERED_FROM_FILE = ".gathered-from"
@@ -1287,8 +1287,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
              listed_by="user_index"),
     # THE DECK'S COMPANION REPORT: a file molbuilder writes and does not
     # declare reads as ENGINE OUTPUT.
-    Artifact(ROLE_VALIDATION, "what the generator checked before it wrote "
-                                "the deck",
+    Artifact(ROLE_VALIDATION, "both gates' findings — validate (the "
+                                "settings, before writing) and check (the "
+                                "deck's text, after)",
              when="prep", level="stage", kind="record",
              writer='prep, beside the deck',
              door="runs.Run.report"),
@@ -1350,7 +1351,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              listed_by="user_index"),
     # A SIESTA VIBRATION'S OPTICAL CALLS AS DATA, rewritten by the run's own
     # record step after each optical call and by its finish
-    # (`engines/vibration.md` § 5.11, part 8): the record of the Raman phase so
+    # (`engines/vibration-siesta-run.md` § 8): the record of the Raman phase so
     # far -- none where the run planned no optical call.
     Artifact(ROLE_OPTICAL, "the optical calls as data on their grids -- each "
                            "frame's eps2 over the photon energies, its mode, "
@@ -1551,9 +1552,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer="molbuilder's parser, reading the trajectory log",
              only="`MOLBUILDER_PARSE_LOG` set"),
     # The summary `jobset summarize task` writes.  It is the deliverable of the ladder
-    # (`engines/transport.md` § 2a.12: "the transmission stage's output ...
-    # everything else in the tree exists to make it trustworthy"), written
-    # once at the calculation root -- which is what `staged=False` says.
+    # (`engines/transport-results.md`: "the transmission stage's output ...
+    # everything else in the tree exists to make it trustworthy"), written once
+    # at the calculation root -- which is what `staged=False` says.
     Artifact(ROLE_TRANSPORT_RECORD, "the transport results, summarised by "
                                 "`summarize task` from the transmission "
                                 "points that ran",
@@ -1561,7 +1562,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              level="calculation", kind="result",
              writer='`jobset summarize task`',
              door="parse.sidecars.transport.TransportRecordFileParser"),
-    # THE SAME RESULTS AS DATA (`engines/transport.md` § 2a.12, *the data
+    # THE SAME RESULTS AS DATA (`engines/transport-results.md` § 6, *the data
     # file*): frame x voltage x energy, raw beside derived, every variable
     # defined -- written beside the record by the same verb.
     Artifact(ROLE_TRANSPORT_DATA, "the transport results as data on their grid "
@@ -1612,9 +1613,9 @@ WRITTEN: "tuple[Artifact, ...]" = (
              door="parse.sidecars.fc_sweep.FcSweepRecordFileParser",
              only="two or more force-constant stages"),
     # A SIESTA VIBRATION'S RAMAN ACROSS ITS STAGES, as a file (`engines/
-    # vibration.md` § 5.12, part 0.1, item 7): the merged table as it stood
-    # when written, the runs staying the data -- a record, so no folder
-    # opens at it; written whole by its one writer, whichever asks.
+    # vibration-raman.md` § 3.1, item 7): the merged table as it stood when
+    # written, the runs staying the data -- a record, so no folder opens at it;
+    # written whole by its one writer, whichever asks.
     Artifact(ROLE_RAMAN_STAGES, "the Raman across the stages at one laser, "
                                 "as it stood when written: each stage's run "
                                 "and width, each mode's strength from the "
@@ -1764,7 +1765,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              door="checkpoint.Repo"),
     # THE COORDINATES OF ONE SIESTA CALL, read by the deck beside it
     # (`%block AtomicCoordinatesAndAtomicSpecies < coordinates.fdf`,
-    # `parse.fdf.read_deck`; `engines/vibration.md` § 5.11, part 4).
+    # `parse.fdf.read_deck`; `engines/vibration-siesta-run.md` § 4).
     Artifact(name=COORDINATES_FILE,
              what="the coordinate rows of one SIESTA call, which the deck "
                   "beside it reads as its AtomicCoordinatesAndAtomicSpecies "
@@ -1783,7 +1784,7 @@ WRITTEN: "tuple[Artifact, ...]" = (
              writer='launch',
              door="runrecord.launch_record"),
     # THE RUN'S NOTIFICATION RECORD -- every event sent for the run, when
-    # (`run-reports.md` § 2.5, § 2.9; `engines/vibration.md` § 5.11, part 7a):
+    # (`run-reports.md` § 2.5, § 2.9; `engines/vibration-siesta-run.md` § 7a):
     # a run of points speaks as one run, its start, milestones, failed parts
     # and finish sent by its points' report steps, and each member monitor's
     # N-hour clock counts from the last event this record holds.

@@ -152,9 +152,9 @@ def write_spectra_payload(payload: dict,
     label = _stem_before(p.name, ROLE_SPECTRA)
 
     # EVERY DERIVED VALUE, stated beside what it comes from by the one
-    # derivation (`spectra.derived`, `engines/vibration.md` § 6.6, § 6.11,
-    # part 3) -- in this writer, so every engine's file states them alike at
-    # every write.
+    # derivation (`spectra.derived`, `engines/vibration.md` § 6.6,
+    # `engines/vibration-record.md` § 3) -- in this writer, so every engine's
+    # file states them alike at every write.
     payload = _payload_with_derived(payload)
 
     # THE CONTRACT'S REFUSAL (§ 6.8) of a number JSON cannot hold, where
@@ -297,7 +297,7 @@ def read_vibration_result(path: Union[str, "os.PathLike[str]"]
     :func:`parse_spectra_json`, its data file ``<label>.spectra.nc`` through
     the data file's reader (`spectra.datafile.read_spectra_data`) into the
     same typed result -- one answer whichever a person points at
-    (`engines/vibration.md` § 6.11, part 6).  Another name is refused."""
+    (`engines/vibration-record.md` § 6).  Another name is refused."""
     p = Path(os.fspath(path))
     role = result_role_of(p)
     if role == ROLE_SPECTRA:

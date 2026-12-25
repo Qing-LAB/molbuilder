@@ -208,7 +208,7 @@ def test_the_entry_point_offers_its_five_names_and_no_others(app_at, pairs):
     """§ 4, § 9.1: "`mount`, `formula`, `toDisplay`, `fromDisplay` and
     `geometryOf`. Nothing else in the module is importable, and this is the
     only import a consumer ever writes."  The two translations are the one
-    place a number is made from an index (`model/overview.md` § 2): frame
+    place a number is made from an index (`model/atom-index.md` § 2): frame
     index 0 reads as 1, and back."""
     out = _run(app_at, pairs,
         """

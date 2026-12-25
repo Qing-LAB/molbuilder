@@ -1,5 +1,5 @@
 """SIESTA's ``<label>.EIG`` -- the Kohn-Sham eigenvalues an SCF ends with,
-read (`model/parse.md` § 5g; `engines/vibration.md` § 5.12).
+read (`model/parse.md` § 5g; `engines/vibration-raman.md` § 3).
 
 MODULE  parse.engines.siesta_eig_reader (numpy and its siblings; it travels
         beside the job in ``mb_vibration.pyz``, `runwrap.members`)
@@ -62,9 +62,9 @@ class Eig:
         lowest eigenvalue above it, over every k-point, less the highest
         below it -- where an optical calculation's pairs of states begin,
         since SIESTA sums independent Kohn-Sham states
-        (`engines/vibration.md` § 5.12).  On a metal, the spacing of the
-        levels at the Fermi level.  ``None`` for a channel with no state on
-        one side."""
+        (`engines/vibration-raman.md` § 3).  On a metal, the spacing of the
+        levels at the Fermi level.  ``None`` for a channel with no state on one
+        side."""
         levels = list(fermi_by_channel_ev)
         if len(levels) != len(self.spin):
             raise ValueError(

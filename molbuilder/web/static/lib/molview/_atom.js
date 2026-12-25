@@ -33,8 +33,8 @@
  * filter panel's typed range, § 9.5) -- its messages otherwise name the
  * index, said as one -- and the number a user reads here is index + 1 of the structure this view holds: a
  * deck's own number for the atom where the deck lists the atoms as the view
- * does, not where a calculation sorted them (model/overview.md § 2.2b, F5).
- * Its single home is model/overview.md § 2; MolView defers to it rather than
+ * does, not where a calculation sorted them (model/atom-index.md § 5.2, F5).
+ * Its single home is model/atom-index.md; MolView defers to it rather than
  * restating it.
  */
 

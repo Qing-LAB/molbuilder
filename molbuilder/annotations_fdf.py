@@ -2,8 +2,8 @@
 (``model/structure-annotations.md`` § 4b).
 
 The two built-in channels have their own, Sol-validated emission:
-  * ``frozen`` flag  -> ``%block Geometry.Constraints`` (``siesta/input.py``)
-  * region tags      -> transport/electrode blocks (``transport/transiesta.py``)
+  * the ``frozen_atoms`` label -> ``%block Geometry.Constraints`` (``siesta/input.py``)
+  * region tags -> transport/electrode blocks (``transport/transiesta.py``)
 
 This module adds the EXTENSION POINT: an extensible channel in
 ``Structure.annotations`` may carry ``fdf = "<strategy-id>"``; a strategy

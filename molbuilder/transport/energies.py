@@ -1,13 +1,12 @@
-"""A TRANSMISSION POINT'S ENERGIES (`engines/transport.md` § 2a.16, *A
-transmission point's energies*): its grid (:func:`grid`); the rule of whether
-a window reaches a bias (:func:`window_short_of`); the contours a
-point computes when it shares energies with a finished point, and their
-record in its deck (:class:`Contours`); and **the one door that reads a
-point's energies and every value on them** -- from its own run and its
-``shared/``, recursively, in the grid's order (:func:`joined`), put on a
-point's grid (:func:`restricted`) -- asked by the record, the report's
-selection PDOS, a PDOS from the files (`tbtnc.pdos_from_files`) and the sharing
-test alike.
+"""A TRANSMISSION POINT'S ENERGIES (`engines/transport-reuse.md` § 8, *A
+transmission point's energies*): its grid (:func:`grid`); the rule of whether a
+window reaches a bias (:func:`window_short_of`); the contours a point computes
+when it shares energies with a finished point, and their record in its deck
+(:class:`Contours`); and **the one door that reads a point's energies and every
+value on them** -- from its own run and its ``shared/``, recursively, in the
+grid's order (:func:`joined`), put on a point's grid (:func:`restricted`) --
+asked by the record, the report's selection PDOS, a PDOS from the files
+(`tbtnc.pdos_from_files`) and the sharing test alike.
 
 Two energies are one when they lie within :data:`SAME_ENERGY_EV`: the
 energies of two runs agree to rounding (10⁻¹⁵ eV), and an energy a few
@@ -26,7 +25,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
-#: Two energies are one energy within this, in eV (§ 2a.16).
+#: Two energies are one energy within this, in eV
+#: (`engines/transport-reuse.md`).
 SAME_ENERGY_EV = 1e-9
 
 #: The folder a point's shared energies lie in, beside its own files
@@ -56,14 +56,14 @@ def spacing(window: Tuple[float, float, int]) -> float:
 
 #: HOW FAR PAST THE BIAS WINDOW the transmission must reach for a current
 #: computed from T(E, 0) to be whole: the Fermi functions' tails, in kT
-#: (`engines/transport.md` § 2a.10; the window gate, plan § 5x P2).
+#: (`engines/transport.md` § 2a.10).
 WINDOW_TAILS_KT = 5.0
 
 
 def window_short_of(emin_ev: float, emax_ev: float, volts: float,
                     kt_ev: float) -> Optional[str]:
     """ONE RULE for the transmission window against a bias
-    (`engines/transport.md` § 2a.10, P2): the window must reach
+    (`engines/transport.md` § 2a.10): the window must reach
     ±(|V|/2 + :data:`WINDOW_TAILS_KT`·kT) -- both leads' Fermi tails at
     μ = ±V/2 -- or the current integrated over it is cut short without a
     word from TBtrans.  ``None`` when it reaches; else the sentence naming
@@ -144,7 +144,7 @@ def same_grid(a: Sequence[float], b: Sequence[float]) -> bool:
     """Whether two points' energies are one grid: as many, each the same
     energy within :data:`SAME_ENERGY_EV` -- a point that shares energies
     holds the finished point's, which agree with its own run's to rounding,
-    never bit for bit (§ 2a.16)."""
+    never bit for bit (`engines/transport-reuse.md`)."""
     return len(a) == len(b) and all(abs(float(x) - float(y))
                                     <= SAME_ENERGY_EV for x, y in zip(a, b))
 
@@ -268,7 +268,7 @@ def _consecutive(indices: Sequence[int], step: int) -> List[List[int]]:
 _NOT_ALONG_E = frozenset(("atoms", "outside_device", "device_atoms"))
 
 #: The files an answer is read from -- each point's digests
-#: (`engines/transport.md` § 2a.12, *A PDOS of the atoms you choose, from
+#: (`engines/transport-results.md` § 6, *A PDOS of the atoms you choose, from
 #: the files*): a joined answer is read from both sides', so both are kept.
 _SOURCES = frozenset(("per_orbital",))
 
@@ -281,12 +281,12 @@ def joined(folder: Path, read: Callable[[Path], Dict], *,
     the point's ``shared/``, recursively, an energy the point computed
     itself taken from its own run, the whole in the grid's order; and, for
     a point that shares energies, only the energies of the grid it
-    describes (`engines/transport.md` § 2a.16).  A quantity one side
-    holds and the other does not is dropped: no point holds a value on part
-    of its grid.  ``window_of`` answers that grid for a folder, ``None`` for
-    a point that does not share -- by default the sharing its deck records
-    (:func:`sharing_of`); beside a job, which reads no deck, the run's
-    index's (`transport.run_words`)."""
+    describes (`engines/transport-reuse.md`).  A quantity one side holds and
+    the other does not is dropped: no point holds a value on part of its grid.
+    ``window_of`` answers that grid for a folder, ``None`` for a point that
+    does not share -- by default the sharing its deck records
+    (:func:`sharing_of`); beside a job, which reads no deck, the run's index's
+    (`transport.run_words`)."""
     own = read(folder)
     shared = Path(folder) / SHARED_DIR
     if not shared.is_dir():

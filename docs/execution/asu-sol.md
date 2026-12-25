@@ -3,11 +3,12 @@
 **Role:** reference
 **Domain:** execution
 **Owns:** a dated snapshot of what ASU Sol offers — its published hardware,
-partitions and QoS, and how its probed record reads — and the Sol examples the
+partitions and QoS (SLURM's *quality of service* — the policy an association
+grants: time limit and caps), and how its probed record reads — and the Sol examples the
 design was drawn against.
-**Read with:** [`scheduler.md`](?doc=execution/scheduler.md) — the queue model,
+**Read with:** [`execution/scheduler.md`](?doc=execution/scheduler.md) — the queue model,
 the fit, the header · [`configuration.md`](?doc=configuration.md) § 5 — the
-machine record · [`generator.md`](?doc=execution/generator.md) § 4.4a — where a
+machine record · [`execution/generator.md`](?doc=execution/generator.md) § 4.4a — where a
 benchmark runs
 
 ## The short version
@@ -20,7 +21,7 @@ snapshot of somebody else's facility — the published facts as read on
 and ASU Research Computing changes Sol without telling us. **Nothing in
 `molbuilder/` may hard-code a number from this page**: each job states its own
 queue, time limit, memory and shape
-([`architecture.md`](?doc=execution/architecture.md) § 5.2). Two facts here are
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2). Two facts here are
 load-bearing for the design (§ 1); where the published page and the record
 differ, the record is what prep reads.
 
@@ -33,11 +34,11 @@ Sol is the machine molbuilder is used on. Two of its facts shaped the design:
 1. **A queue's limits belong to the (partition, QoS) pair**, not to the
    partition: `htc` at the `debug` QoS allows 15 minutes, at `public` 4 hours.
    The machine record models a queue — a *domain* — as that pair
-   ([`scheduler.md`](?doc=execution/scheduler.md) § 4).
+   ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 4).
 2. **One partition holds many machines.** GPU nodes have 48 cores and standard
    nodes 128, and `htc`, `public` and `general` each hold both, so "run it with
    GPUs" and "run it on CPU" land on different machines with different core
-   budgets ([`scheduler.md`](?doc=execution/scheduler.md) R0, R11).
+   budgets ([`execution/scheduler.md`](?doc=execution/scheduler.md) R0, R11).
 
 ## 2. The hardware, by node type — as published
 
@@ -47,7 +48,7 @@ Sol is the machine molbuilder is used on. Two of its facts shaped the design:
 | **High Memory** | 2× AMD EPYC 7713 Zen3 | **128** | **2048 GB** | — |
 | **GPU A100** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GB | 4× NVIDIA A100 80 GB |
 | **GPU A30** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GB | 3× NVIDIA A30 24 GB |
-| **GPU MIG** | 2× AMD EPYC 7413 Zen3 | **48** | 512 GB | 16× A100 sliced (20/10 GB) |
+| **GPU MIG** (NVIDIA's *Multi-Instance GPU*: one card split into isolated slices) | 2× AMD EPYC 7413 Zen3 | **48** | 512 GB | 16× A100 sliced (20/10 GB) |
 | GraceHopper | NVIDIA Grace (aarch64) | 72 | 512 GB | 1× GH200 480 GB |
 | Xilinx FPGA | 2× AMD EPYC 7443 Zen3 | 48 | 256 GB | 1× Xilinx U280 |
 | NEC | 2× AMD EPYC 9274F Zen4 | 48 | 512 GB | 1× NEC Vector Engine |
@@ -56,9 +57,9 @@ Sol is the machine molbuilder is used on. Two of its facts shaped the design:
 **Totals, as published:** 21,000+ cores, 113+ TB RAM, 290+ GPUs, seven 2 TB
 high-memory nodes.
 
-The rows that matter for SIESTA are the first five. The FPGA, Vector Engine,
-Grace Hopper and MI200 rows are a different architecture (`aarch64`, ROCm) from
-anything molbuilder's environments are built for.
+The rows that matter for SIESTA are the first five. The Grace Hopper (aarch64),
+MI200 (AMD, ROCm), FPGA and NEC Vector Engine rows are hardware none of
+molbuilder's environments is built for.
 
 The probed record differs in places — its `highmem` queue lists 11 nodes of
 128 cores at 1007.3 GB, and newer GPU nodes (H100, H200, L40) appear in `htc` and
@@ -93,12 +94,12 @@ the published page's:
 
 The published page lists `debug` on `general` and `htc` only; the probed account
 holds it on every partition. The record's `debug` cap of 2 submitted jobs is the
-limit a benchmark meets ([`scheduler.md`](?doc=execution/scheduler.md) R14).
+limit a benchmark meets ([`execution/scheduler.md`](?doc=execution/scheduler.md) R14).
 
 ### 3.3 How the pair is named
 
 Each pair is one domain; the one at `public` takes the partition's name, every
-other `<partition>-<qos>` ([`scheduler.md`](?doc=execution/scheduler.md) § 4). On
+other `<partition>-<qos>` ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 4). On
 Sol the record holds 24: `htc`, `htc-debug`, `htc-private`, `public`,
 `public-debug`, `public-private`, `general`, `general-debug`, `general-private`,
 and the same three for `highmem`, `lightwork`, `gaudi`, `arm` and `fpga`.
@@ -116,17 +117,17 @@ and the same three for `highmem`, `lightwork`, `gaudi`, `arm` and `fpga`.
 
 | Sol's fact | what molbuilder does |
 |---|---|
-| **memory defaults to 2 GB per core** when unspecified (the record's `default_mem_per_core_gb: 2.0`) | never relies on it: a job states its memory, or prep refuses ([`architecture.md`](?doc=execution/architecture.md) § 5.2) |
-| **`--mem=0` means the whole node's memory** | read as no stated limit ([`scheduler.md`](?doc=execution/scheduler.md) R2) |
-| **a GPU ask can name the type** — `a100:1`, `a100.40gb:1`, `a100.20gb:1`, `a30:2` | asks a count, `--gres=gpu:N`, and names no card ([`gpu.md`](?doc=execution/gpu.md) § 1.2); the monitor's log (`.monitor.log`) records the card it landed on, in its `[MACHINE]` line ([`scheduler.md`](?doc=execution/scheduler.md) R12) |
-| **`-N` spreads a job over nodes** | every header asks one node, `-N 1` ([`scheduler.md`](?doc=execution/scheduler.md) § 6a) |
+| **memory defaults to 2 GB per core** when unspecified (the record's `default_mem_per_core_gb: 2.0`) | never relies on it: a job states its memory, or prep refuses ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) |
+| **`--mem=0` means the whole node's memory** | read as no stated limit ([`execution/scheduler.md`](?doc=execution/scheduler.md) R2) |
+| **a GPU ask can name the type** — `a100:1`, `a100.40gb:1`, `a100.20gb:1`, `a30:2` | asks a count, `--gres=gpu:N`, and names no card ([`execution/gpu.md`](?doc=execution/gpu.md) § 1.2); the monitor's log (`.monitor.log`) records the card it landed on, in its `[MACHINE]` line ([`execution/scheduler.md`](?doc=execution/scheduler.md) R12) |
+| **`-N` spreads a job over nodes** | every header asks one node, `-N 1` ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a) |
 
 ## 5. What this settles for the design
 
 ### 5.1 The benchmark and the run go to different queues
 
 A benchmark runs somewhere shorter and higher-priority than the run it informs
-([`generator.md`](?doc=execution/generator.md) § 4.4a). On Sol, by the record's
+([`execution/generator.md`](?doc=execution/generator.md) § 4.4a). On Sol, by the record's
 time limits:
 
 | | domain | why |
@@ -136,13 +137,13 @@ time limits:
 
 The benchmark's own `time` and `domain` make that split — Task setup's *What to
 measure* rows, `bench_allocation` — the queue card staying the run's
-([`job-request.md`](?doc=execution/job-request.md) § 3.4a).
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.4a).
 
 ### 5.2 On Sol, comparability is decided per machine
 
 Whether a measurement on one queue describes a run on another is decided by the
 machine each landed on, never by the queue
-([`scheduler.md`](?doc=execution/scheduler.md) R11, R12). A Sol queue cannot
+([`execution/scheduler.md`](?doc=execution/scheduler.md) R11, R12). A Sol queue cannot
 answer it, because each draws from several machines. The probed record
 (2026-10-19), at the `public` QoS:
 
@@ -161,7 +162,7 @@ either side could be a 48-core A100 node or a 128-core node with no device.
 ### 5.3 A queue's row in Sol's record
 
 `htc`, as the probe wrote it — the fields are
-[`scheduler.md`](?doc=execution/scheduler.md) § 2's (machines abridged):
+[`execution/scheduler.md`](?doc=execution/scheduler.md) § 2's (machines abridged):
 
 ```jsonc
 { "name": "htc", "partition": "htc", "qos": "public",

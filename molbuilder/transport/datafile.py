@@ -1,22 +1,22 @@
 """THE TRANSPORT DATA FILE -- ``<label>.transport.nc``, the record's results
-as data on their grid (`engines/transport.md` § 2a.12, *the data file*;
+as data on their grid (`engines/transport-results.md` § 6, *the data file*;
 every name it holds, `model/datafiles.md` § 9.1).
 
 MODULE  transport.datafile (L2; numpy, netCDF4 and molbuilder's own doors)
 ROLE    one NetCDF-4 file per transport calculation, in groups -- the
         junction, each stage that runs once, each point and its device run,
-        and a summary across the points (`engines/transport.md` § 2a.12,
+        and a summary across the points (`engines/transport-results.md` § 6,
         *The calculation as groups*): every point's raw outputs beside what
-        molbuilder derives from them, each frame's weight beside its values
-        and the frames' average -- that part the frames' post-process's
-        (`frame_average`), every other row of a frame set its maker's,
-        carried in the junction's ``structure_json`` -- each variable stating its units, its long name,
-        its definition and, for a raw one, the file it was read from.  The
-        variables are :data:`VARIABLES`, one table the writer fills and the
-        reader reads, each placed by :func:`_home` and :data:`SUMMARY`;
-        :func:`data_file_bytes` builds it from the composition `summarize
-        task` writes the JSON record from -- each value copied from the
-        record at the record key its variable states (`ncdata.copy_stated`)
+        molbuilder derives from them, each frame's weight beside its values and
+        the frames' average -- that part the frames' post-process's
+        (`frame_average`), every other row of a frame set its maker's, carried
+        in the junction's ``structure_json`` -- each variable stating its
+        units, its long name, its definition and, for a raw one, the file it
+        was read from.  The variables are :data:`VARIABLES`, one table the
+        writer fills and the reader reads, each placed by :func:`_home` and
+        :data:`SUMMARY`; :func:`data_file_bytes` builds it from the composition
+        `summarize task` writes the JSON record from -- each value copied from
+        the record at the record key its variable states (`ncdata.copy_stated`)
         -- :func:`write_data_file` writes it; :func:`read_data_file` is its
         door, :func:`point_groups` its points by group (`v0.2`, `f001/v0.2`)
 USED-BY `jobset summarize task`, beside `record.write_record`; an export
@@ -71,10 +71,10 @@ from .window import window_rung
 DATA_SCHEMA = "molbuilder/transport-data@15"
 
 
-#: THE FILE'S GROUPS by name (`engines/transport.md` § 2a.12, *The
-#: calculation as groups*): the junction, the stages that run once, the
-#: points -- each a group below ``points``, its device run's below it --
-#: and the summary across them; read by name by every reader of the file.
+#: THE FILE'S GROUPS by name (`engines/transport-results.md` § 6, *The
+#: calculation as groups*): the junction, the stages that run once, the points
+#: -- each a group below ``points``, its device run's below it -- and the
+#: summary across them; read by name by every reader of the file.
 STRUCTURE_GROUP, STAGES_GROUP, POINTS_GROUP, SUMMARY_GROUP, DEVICE_GROUP = (
     "structure", "stages", "points", "summary", "device")
 
@@ -191,7 +191,7 @@ def _variables() -> Tuple[Var, ...]:
     return (
         coordinate("frame", more=(
             "the frame set's, as MolView's API counts; a message and the "
-            "page number it from 1 (model/structure.md 2.2e)")),
+            "page number it from 1 (model/atom-index.md 1)")),
         Var("frame_token", ("frame",), "given", "", "the frame's folder",
             "the name of its folder: f000 is frame 0's "
             "(engines/transport.md 2a.11); empty for one structure, which "
@@ -221,8 +221,9 @@ def _variables() -> Tuple[Var, ...]:
         # `structure_json` -- its labels among it.
         *structure_vars(frames=True),
         # THE JUNCTION'S BASIS, every orbital in the device run's order --
-        # what a PDOS of chosen atoms narrows by (`engines/transport.md`
-        # § 2a.12, *A PDOS of the atoms you choose, from the files*).
+        # what a PDOS of chosen atoms narrows by
+        # (`engines/transport-results.md` § 6, *A PDOS of the atoms you choose,
+        # from the files*).
         Var("orbital", ("orbital",), "coordinate", "1", "orbital index",
             "its index in the geometry, from 0, the device run's order -- "
             "a digest's device_orbital names a subset of them", dtype="i4"),
@@ -240,8 +241,8 @@ def _variables() -> Tuple[Var, ...]:
             "its l and m in the orbital menu's words -- s, px, py, pz, d "
             "(tbtnc.ORBITAL_TYPES) -- empty for an l the menu does not "
             "offer", dtype=S),
-        # EACH ATOM'S REGION molbuilder owns (`engines/transport.md`
-        # § 2a.12, *The junction, whole*).
+        # EACH ATOM'S REGION molbuilder owns (`engines/transport-results.md`
+        # § 6, *The junction, whole*).
         Var("atom_region", ("atom",), "given", "", "the atom's region",
             "the region molbuilder owns that it lies in -- L-electrode, "
             "bridge, R-electrode -- from the composed junction's labels "
@@ -288,7 +289,7 @@ def _variables() -> Tuple[Var, ...]:
             "over its joined grid, its printed figure the fill value"),
         Var("current_from", ("frame", "bias_v"), "state", "",
             "which current current_a is", "tbtrans or joined "
-            "(engines/transport.md 2a.16)", dtype=S),
+            "(engines/transport-reuse.md)", dtype=S),
         Var("iv_current_a", ("frame", "iv_bias_v"), "derived", "A",
             "the I-V's current",
             "as the file's iv_computed says: tbtrans -- each point's own "
@@ -399,7 +400,7 @@ def _variables() -> Tuple[Var, ...]:
         Var("copied_from", ("frame", "bias_v"), "state", "",
             "the run a point is a copy of",
             "a point of a run copied in from the finished calculation this "
-            "one reuses (engines/transport.md 2a.16)", dtype=S),
+            "one reuses (engines/transport-reuse.md)", dtype=S),
         Var("taken_from", ("frame", "bias_v"), "state", "",
             "the point a point was taken over from",
             "the point that computed it -- of this calculation, or of the "
@@ -409,7 +410,7 @@ def _variables() -> Tuple[Var, ...]:
         Var("shared_from", ("frame", "bias_v"), "state", "",
             "the finished point whose energies a point shares",
             "that point's folder, in the calculation it reuses "
-            "(engines/transport.md 2a.16); empty for a point that shares "
+            "(engines/transport-reuse.md); empty for a point that shares "
             "none", dtype=S, key="shared.from"),
         Var("shared_held", ("frame", "bias_v"), "state", "1",
             "the energies a point shares",
@@ -454,7 +455,7 @@ def _variables() -> Tuple[Var, ...]:
             "electrode's boundary with the bridge; B the buffer atoms, "
             "where there are some.  The line prints no column for the rest "
             "(O), the overlap populations it leaves out, which its dQ "
-            "counts (engines/transport.md 2a.12)",
+            "counts (engines/transport-results.md)",
             dtype=S),
         Var("point_state", ("frame", "bias_v"), "state", "",
             "the transmission point's state",
@@ -502,7 +503,7 @@ def _variables() -> Tuple[Var, ...]:
             "frame's at 0 V -- 0 at 0 V itself; not stated where the frame "
             "has no 0 V point finished and converged; positive where the "
             "bridge gained electrons "
-            "(engines/transport.md 2a.12)", key="negf.d_change_from_0v_e"),
+            "(engines/transport-results.md)", key="negf.d_change_from_0v_e"),
         Var("device_contour_poles", ("frame", "bias_v"), "raw", "1",
             "the equilibrium contour's poles", "as TranSIESTA echoed it",
             source="the device point's SIESTA output", dtype="i4", fill=-1,
@@ -557,21 +558,21 @@ def _variables() -> Tuple[Var, ...]:
         Var("rung_copied_from", ("rung",), "state", "",
             "the run a stage's newest run is a copy of",
             "a calculation that reuses a finished one "
-            "(engines/transport.md 2a.16)", dtype=S, key="copied_from"),
+            "(engines/transport-reuse.md)", dtype=S, key="copied_from"),
     )
 
 
 #: THE FILE'S VARIABLES -- one table the writer fills and the reader reads.
 VARIABLES: Tuple[Var, ...] = _variables()
 
-#: WHAT THE SUMMARY GATHERS (`engines/transport.md` § 2a.12, *The
-#: calculation as groups*; the user, 2026-11-16: "to access the IV curve,
-#: the user could decide to take individual points from each calculation
-#: group, or ... just go for the summary ... consistent and coming from the
-#: same result"): what is compared across the points -- each point's
-#: numbers and its T(E) over frame x voltage, written from the same arrays
-#: as each point's own -- the I-V, and the frames' average, whose part is
-#: its post-process's to name (`frame_average.SUMMARY_PART`).
+#: WHAT THE SUMMARY GATHERS (`engines/transport-results.md` § 6, *The
+#: calculation as groups*; the user, 2026-11-16: "to access the IV curve, the
+#: user could decide to take individual points from each calculation group, or
+#: ... just go for the summary ... consistent and coming from the same
+#: result"): what is compared across the points -- each point's numbers and its
+#: T(E) over frame x voltage, written from the same arrays as each point's own
+#: -- the I-V, and the frames' average, whose part is its post-process's to
+#: name (`frame_average.SUMMARY_PART`).
 def _summary() -> Tuple[str, ...]:
     from ..frame_average import SUMMARY_PART
     return ("done", "point_state", "conductance_g0", "current_a",
@@ -599,9 +600,9 @@ def _record_attrs() -> Tuple[str, ...]:
 RECORD_ATTRS: Tuple[str, ...] = _record_attrs()
 
 #: THE PREFIX A VARIABLE DROPS in the group its path names
-#: (`engines/transport.md` § 2a.12): ``rung_fermi_level_ev`` is a stage's
-#: ``fermi_level_ev``, ``point_why`` a point's ``why`` -- the internal
-#: ``rung`` axis is cut away before any group is written.
+#: (`engines/transport-results.md`): ``rung_fermi_level_ev`` is a stage's
+#: ``fermi_level_ev``, ``point_why`` a point's ``why`` -- the internal ``rung``
+#: axis is cut away before any group is written.
 _PREFIX = {"stage": "rung_", "point": "point_", "device": "device_"}
 
 #: THE JUNCTION'S AXES: a variable over these alone -- an atom, an orbital,
@@ -616,12 +617,12 @@ def _is_axis(var: Var) -> bool:
 
 
 def _home(var: Var) -> str:
-    """Where a variable lives (`engines/transport.md` § 2a.12): a stage's
-    over ``rung``; a point's over ``frame`` and ``bias_v`` -- its device
-    run's where it is ``device_*`` -- the summary gathering those
-    :data:`SUMMARY` names besides; the summary's what it names of the rest;
-    the junction's over its axes alone.  A variable no rule places is
-    refused, naming it -- never laid in a group by default."""
+    """Where a variable lives (`engines/transport-results.md`): a stage's over
+    ``rung``; a point's over ``frame`` and ``bias_v`` -- its device run's where
+    it is ``device_*`` -- the summary gathering those :data:`SUMMARY` names
+    besides; the summary's what it names of the rest; the junction's over its
+    axes alone.  A variable no rule places is refused, naming it -- never laid
+    in a group by default."""
     if "rung" in var.dims:
         return "stage"
     if "frame" in var.dims and "bias_v" in var.dims:
@@ -631,7 +632,7 @@ def _home(var: Var) -> str:
     if var.dims and set(var.dims) <= _STRUCTURE_AXES:
         return "structure"
     raise ValueError(f"the data file's variable {var.name} has no group: "
-                     f"engines/transport.md § 2a.12 names one first")
+                     f"engines/transport-results.md names one first")
 
 
 #: EACH VARIABLE'S GROUP, placed once as the module loads -- a variable no
@@ -669,7 +670,7 @@ _KEYED: Dict[str, Tuple[Var, ...]] = {
     for record, names in _FROM_RECORD.items()}
 
 #: A POINT'S OWN PLACE on the summary's axes, in its group: its frame and its
-#: voltage, each the axis's value there (`engines/transport.md` § 2a.12).
+#: voltage, each the axis's value there (`engines/transport-results.md`).
 _POINT_AT = (
     Var("frame", (), "given", "1", "frame index",
         "the point's frame, counted from 0 -- the summary's frame axis at "
@@ -688,7 +689,7 @@ def data_file_path(base_dir, label: str) -> Path:
 
 def _frame_index(frame: Optional[int]) -> int:
     """A frame's index on the ``frame`` axis -- 0 for one structure, which
-    names none (`engines/transport.md` § 2a.12)."""
+    names none (`engines/transport-results.md`)."""
     return 0 if frame is None else int(frame)
 
 
@@ -749,7 +750,7 @@ def data_file_bytes(calc, record: Dict, *,
     # read as one not tried (`tbtnc.read_points`).
     tried = {o["file"]: o["said"] for o in readings
              if o.get("state") != "kept"}
-    # THE ATOM AXIS IN THE USER ORDER (`model/overview.md` § 2.2a, I1): the
+    # THE ATOM AXIS IN THE USER ORDER (`model/atom-index.md` § 4.2, I1): the
     # composed junction, in the engine's order, restored through its record.
     try:
         recorded = recorded_junction(base)
@@ -770,7 +771,8 @@ def data_file_bytes(calc, record: Dict, *,
     grid = done_points[0]["energy_ev"] if done_points else []
     for p in done_points:
         # ONE GRID, energy for energy (`energies.same_grid`): a point that
-        # shares energies holds the finished point's (§ 2a.16).
+        # shares energies holds the finished point's
+        # (`engines/transport-reuse.md`).
         if not same_grid(p["energy_ev"], grid):
             raise DataFileError(
                 f"{p['point']}'s transmission is on another "
@@ -808,7 +810,8 @@ def data_file_bytes(calc, record: Dict, *,
     # THE JUNCTION'S BASIS, each orbital's atom by user index -- the device
     # run's own order, the engine's (`record.device_orbital_index`).
     # A table that cannot be read is said, never the file refused for it:
-    # an export holds what exists (§ 2a.12, *Export*).
+    # an export holds what exists (`engines/transport-results.md` § 7,
+    # *Export*).
     from .record import device_orbital_index
     from .tbtnc import TbtError, basis_table, orbital_word
     orb_indx = device_orbital_index(calc) if recorded is not None else None
@@ -829,8 +832,8 @@ def data_file_bytes(calc, record: Dict, *,
                  for e, n, l, m, z in rows]
     # THE ATOM AXIS, LISTED BY USER INDEX, with each atom's engine index --
     # the map the device's deck writes (`runs.stage_atom_map`,
-    # `model/overview.md` § 2.2b, F2: a result for the user), so a script
-    # asks sisl about a point's `.TBT.nc` straight from this file.
+    # `model/atom-index.md` § 5.2, F2: a result for the user), so a script asks
+    # sisl about a point's `.TBT.nc` straight from this file.
     from ..atom_permutation import AtomIndexMap
     from ..runs import stage_atom_map
     atoms = (stage_atom_map(recorded.structure.n_atoms,
@@ -897,7 +900,7 @@ def data_file_bytes(calc, record: Dict, *,
                 values["atom_region"][a] = name
 
     # EACH RUN'S ENGINE, as its output states it: the stages', each point's
-    # TBtrans, each point's device run (`engines/transport.md` § 2a.12).
+    # TBtrans, each point's device run (`engines/transport-results.md`).
     versions: Dict[str, Dict] = {"stage": {}, "point": {}, "device": {}}
     # EVERY POINT, DONE OR NOT: what its entry states, each value at its
     # record key (:data:`_KEYED`), and its engine's version.
@@ -975,7 +978,7 @@ def data_file_bytes(calc, record: Dict, *,
         "label": str(task.label),
         "treatment": str(record.get("treatment") or ""),
         # WHETHER THE LOW-BIAS APPROXIMATION WAS MADE, 1 or 0
-        # (`engines/transport.md` § 2a.12, *The data file*).
+        # (`engines/transport-results.md` § 6, *The data file*).
         "low_bias_approximation": int(bool(
             record.get("low_bias_approximation"))),
         "treatment_note": str(record.get("treatment_note") or ""),
@@ -1011,7 +1014,7 @@ def data_file_bytes(calc, record: Dict, *,
     # frame by its index on this file's axis.
     attrs["iv_notes"] = [{**n, "frame": _frame_index(n["frame"])}
                          for n in iv.get("notes") or ()]
-    # THE FERMI FRAMES, EACH RUN'S TOLERANCES (§ 2a.12).
+    # THE FERMI FRAMES, EACH RUN'S TOLERANCES (`engines/transport-results.md`).
     attrs["fermi_frames"] = record.get("fermi_frames") or {}
     attrs["scf_criteria"] = {
         name: by_stage[name]["scf_criteria"] for name in TRANSPORT_STAGES
@@ -1059,14 +1062,14 @@ def _write_groups(ds, dims: Dict[str, Any], variables: Sequence[Var],
                   biases: Sequence[float], n_frames: int,
                   versions: Dict[str, Dict],
                   group_words: Dict[str, Dict[str, str]]) -> None:
-    """THE CALCULATION AS GROUPS (`engines/transport.md` § 2a.12): every
-    variable in its home (:func:`_home`) -- a stage's and a point's sliced
-    from the one array at its index, the prefix its group names dropped --
-    and the summary's (:data:`SUMMARY`) whole, so a value two groups hold is
-    one array's.  Each group holds the coordinate of every axis it runs
-    over, so it is read alone, and ``group_words`` the words a group's own
-    readers need beside its values: the I-V's computation in the summary,
-    why the junction holds no orbital table."""
+    """THE CALCULATION AS GROUPS (`engines/transport-results.md`): every
+    variable in its home (:func:`_home`) -- a stage's and a point's sliced from
+    the one array at its index, the prefix its group names dropped -- and the
+    summary's (:data:`SUMMARY`) whole, so a value two groups hold is one
+    array's.  Each group holds the coordinate of every axis it runs over, so it
+    is read alone, and ``group_words`` the words a group's own readers need
+    beside its values: the I-V's computation in the summary, why the junction
+    holds no orbital table."""
     from dataclasses import replace
     from ..ncdata import write_group
     from ..paths import frame_token
@@ -1225,7 +1228,7 @@ def _run_facts(run: Dict, home: str, cell: Tuple,
     figures -- and its SCF history."""
     copy_stated(run, _KEYED[home], cell, values)
     # A RUN THAT DID NOT RUN states no history: its count keeps the fill,
-    # -1, never 0, which is a count (§ 2a.12).
+    # -1, never 0, which is a count (`engines/transport-results.md`).
     if "scf" not in run:
         return
     scf_history_values(values, _scf_columns(), run["scf"] or (), cell,

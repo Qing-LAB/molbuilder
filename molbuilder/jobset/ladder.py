@@ -10,11 +10,12 @@ the rungs upstream (a transport rung's), or the stage its pair's rule says
 it continues from (the kind table's ``continues``: a SIESTA displacement
 sweep's later stage, the first, whose relaxation it takes over,
 `engines/vibration.md` § 5.9; a *Refine Raman* stage, the first, whose force
-constants it takes over, § 5.12), else nothing of another stage.  Read off
-the description and its template (:func:`stage_before`) -- by prep, which
-records it on the stage's job (`Job.continues_from`); a prepared stage's
-is what its prep recorded (`continuation.source_stage`).  Which RUN of that
-stage is taken is the layout's (`continuation.continuation_answer`).
+constants it takes over, `engines/vibration-raman.md` § 3), else nothing of
+another stage.  Read off the description and its template
+(:func:`stage_before`) -- by prep, which records it on the stage's job
+(`Job.continues_from`); a prepared stage's is what its prep recorded
+(`continuation.source_stage`).  Which RUN of that stage is taken is the
+layout's (`continuation.continuation_answer`).
 """
 from __future__ import annotations
 
@@ -91,14 +92,13 @@ def stage_before(task, stage: str,
     stage overrides, so an override's ``restart: clean`` is read); a
     linked kind's stage, the one its pair's rule names (the kind table's
     ``continues``: a displacement sweep's later stage and a *Refine Raman*
-    stage, its first, `engines/vibration.md` § 5.9, § 5.12) -- or
-    ``None``: any other
-    linked stage, the first stage, one that starts clean, one the
-    description does not hold (which prep refuses at its checkpoint 2).
-    The rule from the description: prep resolves it once and records it on
-    the stage's job (`Job.continues_from`); every reader asks the one door,
-    which reads that once the stage is prepared
-    (`continuation.source_stage`)."""
+    stage, its first, `engines/vibration.md` § 5.9,
+    `engines/vibration-raman.md` § 3) -- or ``None``: any other linked stage,
+    the first stage, one that starts clean, one the description does not hold
+    (which prep refuses at its checkpoint 2).  The rule from the description:
+    prep resolves it once and records it on the stage's job
+    (`Job.continues_from`); every reader asks the one door, which reads that
+    once the stage is prepared (`continuation.source_stage`)."""
     from ..identity import continues
     if not independent(task):
         # THE PAIR'S RULE (its kind-table ``continues``), resolved here as
@@ -131,8 +131,8 @@ def fresh_stages(calculation: str, engine: str) -> tuple:
     parameter tabs send (`web/handover-procedure.md`): the pair's ladder,
     each stage with no overrides (its record's ``ladder`` -- a transport
     calculation's rungs; a vibration's one stage, `engines/vibration.md`
-    § 2.2, § 5.11); else the ordinary start -- ONE stage carrying no
-    overrides, the calculation that is just the template
+    § 2.2, `engines/vibration-siesta-run.md`); else the ordinary start -- ONE
+    stage carrying no overrides, the calculation that is just the template
     (`engines/stages.md` § 6.5), named by the shared ladder vocabulary."""
     from ..config.stages import STAGE_NAMES
     from ..kind_table import pair

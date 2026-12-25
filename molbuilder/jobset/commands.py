@@ -497,7 +497,7 @@ def redo_launched(stage: Optional[str], *, calc) -> str:
     # A GROUP COPIED IN from the finished calculation a transport
     # calculation reuses was launched by no launch of this one: its state is
     # the one saved before the prep that copied it in
-    # (`engines/transport.md` § 2a.16).
+    # (`engines/transport-reuse.md`).
     if (stage is not None and g is not None
             and copied_in(calc.home(stage).dir)):
         what = (f"the prep that copied {group} in from "

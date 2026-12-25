@@ -100,7 +100,7 @@ def test_the_seeded_file_is_read_by_the_real_reader(fresh):
 
 def test_seeding_writes_molbuilders_examples_into_the_projects_tree(
         fresh, isolated_projects_root):
-    """`ops/installation.md` § 2.1, `execution/project-layout.md` § 2.6 (the
+    """`ops/installation.md` § 2.1, `execution/job-contracts.md` § 2.5 (the
     user, 2026-11-27: "all installation will cleanly put the correct version
     there"): `envs init-config` -- the seeding `bootstrap` runs -- writes
     every example notebook molbuilder ships into the projects tree's
@@ -151,7 +151,7 @@ def test_seeding_makes_the_trees_pseudopotential_library(
 
 def test_a_tree_that_cannot_be_written_is_said_and_the_seeding_finishes(
         fresh, tmp_path, monkeypatch):
-    """`execution/project-layout.md` § 2.6, `configuration.md` § 3.2: the
+    """`execution/job-contracts.md` § 2.5, `configuration.md` § 3.2: the
     tree's own folders are the seeding's last steps and never fatal -- a
     declared tree under a folder that cannot be written (0555) leaves
     `molbuilder.json` and this machine's record written, the library's line

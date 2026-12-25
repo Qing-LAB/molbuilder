@@ -597,7 +597,7 @@ def test_modify_orient_default_lays_anchor_pair_along_z(web_client):
 ], ids=["orient", "add_atom", "rotate-about-a-selection", "recenter-a-selection"])
 def test_a_stale_atom_index_is_refused_by_the_one_check(web_client, op, extra,
                                                          words):
-    """`model/overview.md` § 2.2a: an index that is not one of the
+    """`model/atom-index.md` § 4.4: an index that is not one of the
     structure's atoms -- a selection gone stale after an edit -- is refused
     by the one bounds check, in its words, as a 400 on every edit route that
     reads the atoms it names.

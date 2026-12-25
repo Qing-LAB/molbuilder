@@ -165,7 +165,7 @@ import { ask } from "../lib/server.js";
             || document.querySelector(".tabs"), {});
 
     // ----- What greys a field out -------------------------------------
-    // The catalogue's `active_when` (engines/template.md § 5), drawn by the
+    // The catalogue's `active_when` (engines/template.md § 6.2a), drawn by the
     // one renderer (`lib/form-schema.js`): a relaxation's step settings wait
     // on a relaxer, the PCM model on a solvent.  The page keeps no rule of
     // its own about which field locks which (form-schema.md § 1.3).

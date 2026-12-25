@@ -292,11 +292,11 @@ def emit_atom_metadata(struct: Any,
                        created_by: str = "molbuilder",
                        created_at: Optional[str] = None) -> str:
     """Emit the ATOM-METADATA block of ``struct``, the structure the deck is
-    written from -- **every deck's** (`model/overview.md` § 2.2b; the user,
+    written from -- **every deck's** (`model/atom-index.md` § 5; the user,
     2026-10-23: "every deck writes its block"): its ``n_atoms_total`` is the
-    count every atom index map of its run is made from, its ``atom_order``
-    the run's order record, ``null`` in the user order -- a structure with
-    nothing else to say still states its atoms.
+    count every atom index map of its run is made from, its ``atom_order`` the
+    run's order record, ``null`` in the user order -- a structure with nothing
+    else to say still states its atoms.
 
     This is **data-model persistence** (``model/structure-annotations.md`` § 4a) — the
     script's engine-agnostic, round-trippable copy of the structure's
@@ -310,7 +310,7 @@ def emit_atom_metadata(struct: Any,
     structure gains reaches the deck with no edit here: the label store, the
     reserved ``frozen_atoms`` among the rest; the channels; the named values
     (a deck is one frame, so its own and its frame's rows); and the order
-    record of a structure in an engine's order (``model/overview.md`` § 2.2a,
+    record of a structure in an engine's order (``model/atom-index.md`` § 4.2,
     I5), ``null`` in the user order.  Atom indices are 0-based, as in the
     sidecar and the ``Structure``.
     """
@@ -360,7 +360,8 @@ def emit_engine_offset(frame: Any, axis_kind: Any) -> str:
 def emit_vibration_record(payload: Mapping[str, Any]) -> str:
     """The VIBRATION block, format v7: the facts a SIESTA force-constant
     run's finish reads that no SIESTA keyword states (`engines/vibration.md`
-    § 5.3, § 5.5, § 5.11, part 4) -- ``force_criterion_ev_ang`` (the tolerance
+    § 5.3, § 5.5, `engines/vibration-siesta-run.md` § 4)
+    -- ``force_criterion_ev_ang`` (the tolerance
     the reference geometry is relaxed to, `prep`'s), ``temperature_K`` (the
     thermochemistry's, from the template), ``already_relaxed`` (the
     person's statement, as made), ``masses_amu`` (every atom's mass in the
@@ -485,8 +486,8 @@ def emit_user_custom_placeholder(zone: str = BLOCK_USER_CUSTOM,
 def generator_version() -> str:
     """What every deck and run script records as ``generator-version``:
     molbuilder's version and the git commit -- ``2.0.0 (git eecc65ea)``
-    (`job-contracts.md` § 3.2).  The version is what a later molbuilder
-    compares (`process/conventions.md` § 2, *Versioning*); the commit says
+    (`execution/job-contracts.md` § 3.2).  The version is what a later molbuilder
+    compares (`process/conventions.md` § 2a); the commit says
     which build, where the repository is at hand."""
     from . import __version__
     return f"{__version__} ({molbuilder_git_sha()})"
@@ -1584,7 +1585,7 @@ def prepare_deck(spec: "DeckSpec", struct, cfg, path, *, stated,
     written = write_script(path, rendered.text, plan=plan)     # 3.10 write
     # THE DECK AS THE ENGINE WILL READ IT: where its settings are keywords,
     # a block read from a file beside it inlined (`engine_table.read_deck`,
-    # `engines/vibration.md` § 5.11, part 4) -- the file the rung wrote before
+    # `engines/vibration-siesta-run.md` § 4) -- the file the rung wrote before
     # this deck, in the same plan.
     from .engine_table import read_deck
     text = read_deck(spec.engine, written,

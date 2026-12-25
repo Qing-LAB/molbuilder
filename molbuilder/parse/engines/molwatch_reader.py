@@ -124,9 +124,9 @@ class MolwatchReader:
     def _on_atom_index_map(self, line: str, line_no: int) -> None:
         """``# atom_index_map: {…}`` into ``runtime_info["atom_index_map"]``
         -- which index the log's atoms are listed by, as the log states it
-        (`model/overview.md` § 2.2b), read by the format's one reader of the
-        line (`molwatch_grammar.parse_atom_index_map_line`): a stated map
-        that does not read is refused, never read as none."""
+        (`model/atom-index.md` § 5), read by the format's one reader of the
+        line (`molwatch_grammar.parse_atom_index_map_line`): a stated map that
+        does not read is refused, never read as none."""
         block = _MG.parse_atom_index_map_line(line)
         if block is not None:
             self.runtime_info["atom_index_map"] = block

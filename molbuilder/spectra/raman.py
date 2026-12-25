@@ -1,7 +1,7 @@
 """THE RAMAN OF A SIESTA VIBRATION, AT A LASER -- derived on request from the
-optical calls' eps2 (`engines/vibration.md` § 5.11, part 10;
-`science/vibrational-optical-response.md` § 3, § 3.2a; every name its data
-file holds, `model/datafiles.md` § 9.4).
+optical calls' eps2 (`engines/vibration-raman.md` § 2;
+`science/vibrational-optical-response.md` § 3, § 3.2a; every name its data file
+holds, `model/datafiles.md` § 9.4).
 
 MODULE  spectra.raman (L2; numpy, the optical calls' data file, the variable
         record, the activity rule, the one reading of a number
@@ -24,8 +24,7 @@ ROLE    :func:`raman_view` -- the one derivation: each frame's eps2, the spin
         once, the view's and the table across the stages'; :func:`cut_estimate`
         -- each mode's strength read again with the spectra cut at three
         shares of the run's cutoff, or why that says nothing
-        (`engines/vibration.md` § 5.12);
-        :func:`raman_view_of`
+        (`engines/vibration-raman.md` § 3); :func:`raman_view_of`
         -- the same from a result on disk and the data file it cites, the
         files named with their sha256; :func:`read_ask` -- what a page or a script asks;
         :func:`raman_data_bytes` / :func:`read_raman_data` -- the view as
@@ -43,8 +42,9 @@ SIESTA mode's Raman activity null, and the view is served beside it.
 full width at half height is ``2 sqrt(ln 2) s``): two of them make one of
 width ``sqrt(s1^2 + s2^2)``, so a wider view is the run's spectrum spread
 once more by ``sqrt(s^2 - s_run^2)`` -- exact for a transition a few widths
-inside the stored grid (§ 5.11, part 12).  Near zero it is not: SIESTA keeps
-only the part of each Gaussian above zero, and that lost part is not spread.
+inside the stored grid (`engines/vibration-siesta-run.md` § 11).  Near zero it
+is not: SIESTA keeps only the part of each Gaussian above zero, and that lost
+part is not spread.
 
 **At the laser the polarizability is complex** -- its real part from
 Kramers-Kronig, its imaginary part ``V/4pi eps2`` -- and the strength is the
@@ -458,7 +458,7 @@ def run_cutoff_ev(optical: Mapping[str, Any]) -> float:
     """The run's own cutoff, eV -- the largest gap its optical calls summed a
     pair of states to: the optical deck's ``Optical.Energy.Maximum``
     (:func:`_run_optical_ev`), what a view's spectra may be cut below
-    (:func:`raman_view`'s ``cut_ev``; `engines/vibration.md` § 5.12)."""
+    (:func:`raman_view`'s ``cut_ev``; `engines/vibration-raman.md` § 3)."""
     return _run_optical_ev(optical, "optical_energy_max_ry",
                            "Optical.Energy.Maximum", "the run's cutoff")
 
@@ -543,24 +543,24 @@ def has_optical_route(result) -> bool:
 
 def none_computed(result) -> bool:
     """WHETHER THE RUN ASKED FOR ITS RAMAN AND COMPUTED NONE -- its phase
-    ended with no route (`engines/vibration.md` § 5.11, part 8): a SIESTA
-    run with no mode on, its every optical call left out (§ 5.12, part 0),
-    or one planned before every mode was whose *Raman for* range kept no
-    mode -- either way no optical call ran.  A PySCF
-    sweep still running states no route either, its phase not ended."""
+    ended with no route (`engines/vibration-siesta-run.md` § 8): a SIESTA run
+    with no mode on, its every optical call left out
+    (`engines/vibration-raman.md` § 3), or one planned before every mode was
+    whose *Raman for* range kept no mode -- either way no optical call ran.  A
+    PySCF sweep still running states no route either, its phase not ended."""
     return (result.phase_raman == PHASE_COMPLETE
             and result.raman_route == ROUTE_NONE)
 
 
 def _way_on_without_a_spectrum(result) -> str:
     """WHAT A RESULT WITH NO SPECTRUM TO TAKE A LASER TO OFFERS INSTEAD, from
-    its own facts (`engines/vibration.md` § 5.11, part 10): a run whose
-    Compute Raman was off, that setting; a PySCF result its Raman
-    activities, stored with its modes at no laser; a result whose optical
-    calls are not cited, the run again; a SIESTA run with no mode on, its
-    every call left out, a weight to raise (`engines/vibration.md` § 5.12,
-    part 0); a run whose *Raman for* kept no mode, planned before every
-    mode was, that choice; a run whose Raman is still to come, that."""
+    its own facts (`engines/vibration-raman.md` § 2): a run whose Compute Raman
+    was off, that setting; a PySCF result its Raman activities, stored with its
+    modes at no laser; a result whose optical calls are not cited, the run
+    again; a SIESTA run with no mode on, its every call left out, a weight to
+    raise (`engines/vibration-raman.md` § 3); a run whose *Raman for* kept no
+    mode, planned before every mode was, that choice; a run whose Raman is
+    still to come, that."""
     if result.phase_raman == PHASE_NOT_REQUESTED:
         from ..template import setting_label
         return (f"{setting_label('compute_raman')} was off, so the run "
@@ -623,13 +623,13 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
     same view of the run's spectra CUT THERE -- each frame's stored eps2 kept
     up to it, then spread, integrated and squared as the whole spectrum is:
     what a lower cutoff would have given, read from the run itself
-    (`science/vibrational-optical-response.md` § 3.1a; `engines/vibration.md`
-    § 5.12); ``None``, the run's own spectrum, uncut.  Refused by name: a
-    result whose Raman is not the optical route, a data file with no
-    optical call finished yet, whose deck states no width or whose structure
-    no cell, a width below the run's, a laser outside the stored spectrum, a
-    share that is not one, a cut above the run's own cutoff -- nothing lies
-    there to cut."""
+    (`science/vibrational-optical-response.md` § 3.1d;
+    `engines/vibration-raman.md` § 3); ``None``, the run's own spectrum, uncut.
+    Refused by name: a result whose Raman is not the optical route, a data file
+    with no optical call finished yet, whose deck states no width or whose
+    structure no cell, a width below the run's, a laser outside the stored
+    spectrum, a share that is not one, a cut above the run's own cutoff --
+    nothing lies there to cut."""
     require_optical_route(result)
     laser = _positive("laser_nm", laser_nm, "the laser's wavelength in nm")
     share = read_share(activity_share)
@@ -640,8 +640,8 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
     volume = _cell_volume_a3(optical)
     grid = np.asarray(optical["photon_energy_ev"], dtype=float)
     # NO SPECTRUM YET: the data file is written with every frame pending
-    # before the first optical call ends (§ 5.11, part 8), its photon energies
-    # none.
+    # before the first optical call ends (`engines/vibration-siesta-run.md`
+    # § 8), its photon energies none.
     if grid.size < 2:
         raise RamanError("no optical call has finished yet -- the spectrum "
                          "the Raman is derived from is stored once the "
@@ -746,7 +746,7 @@ def raman_view(result, optical: Mapping[str, Any], *, laser_nm: float,
 
 
 #: THE CUTS A RUN'S SPECTRA ARE READ AT, as shares of its own cutoff
-#: (`science/vibrational-optical-response.md` § 3.1a, the person's decision
+#: (`science/vibrational-optical-response.md` § 3.1d, the person's decision
 #: 2026-12-09): three, the largest move taken -- one cut landing on a line
 #: that moves between the two pushes misleads.
 CUT_SHARES = (0.45, 0.50, 0.55)
@@ -756,7 +756,7 @@ CUT_SHARES = (0.45, 0.50, 0.55)
 class CutEstimate:
     """HOW FAR EACH MODE'S STRENGTH MOVES WHEN THE RUN'S SPECTRA ARE CUT
     LOWER -- an estimate of the size of what its cutoff still leaves out,
-    never a bound (`science/vibrational-optical-response.md` § 3.1a) -- or
+    never a bound (`science/vibrational-optical-response.md` § 3.1d) -- or
     why the cuts say nothing (:func:`cut_estimate`)."""
     #: the energies the spectra were cut at, eV (:data:`CUT_SHARES` of the
     #: run's cutoff)
@@ -798,7 +798,7 @@ def cut_estimate(result, optical: Mapping[str, Any], view: RamanView, *,
     :data:`CUT_SHARES` of its own cutoff (:func:`run_cutoff_ev`), each the
     same view cut there (:func:`raman_view`'s ``cut_ev``) at ``view``'s laser
     and width -- each mode's largest relative move, by the science chapter's
-    rule (`science/vibrational-optical-response.md` § 3.1a): said only where
+    rule (`science/vibrational-optical-response.md` § 3.1d): said only where
     every cut lies above twice the laser's photon energy and, on a molecule
     (`cell.computes_a_molecule`), above its HOMO-LUMO gap at the equilibrium
     (the data file's ``homo_lumo_gap_ev``, its smallest channel's) -- below

@@ -1,12 +1,12 @@
 """A TRANSPORT CALCULATION DESCRIBED -- from its junction citation
 (`engines/transport.md` § 3.1), or from a finished calculation it extends
-(§ 2a.16, *Describing it*): the transport kind's description part
-``describe``, the one describe both roads take -- `molbuilder describe`,
-which asks it through the kind table (the doors
-`kind_table.DESCRIBE_DOORS` lists), and the Transport tab's Describe
-(`POST /api/transport/describe`).  Each road collects what the person said
-in its own way and says the answer in its own way; what is checked,
-composed and written is decided here, once.
+(`engines/transport-reuse.md` § 3, *Describing it*): the transport kind's
+description part ``describe``, the one describe both roads take -- `molbuilder
+describe`, which asks it through the kind table (the doors
+`kind_table.DESCRIBE_DOORS` lists), and the Transport tab's Describe (`POST
+/api/transport/describe`).  Each road collects what the person said in its own
+way and says the answer in its own way; what is checked, composed and written
+is decided here, once.
 
 In order, every refusal before anything is written: the engine (an
 extension's is the finished calculation's); the citation, resolved and
@@ -91,8 +91,8 @@ def not_taken(calculation: str, engine: Optional[str], *,
               reusing: bool) -> Dict[str, str]:
     """The inputs a describe of ``calculation`` does not take -- from a
     citation, or ``reusing`` a finished calculation -- each with why
-    (`engines/transport.md` § 3.1, § 2a.16): a road refuses one given,
-    naming it, before anything is read."""
+    (`engines/transport.md` § 3.1, `engines/transport-reuse.md`): a road
+    refuses one given, naming it, before anything is read."""
     from ..kind_table import kind
     stages = ""
     if engine and not kind(calculation).why_not_on(engine):
@@ -103,8 +103,8 @@ def not_taken(calculation: str, engine: Optional[str], *,
 
 def fit(reuses: str, lo: float, hi: float, finer: int = 1, *, tree_root):
     """THE TRANSMISSION WINDOW FITTED to the grid the finished calculation
-    ``reuses`` names computed (`engines/transport.md` § 2a.16): the one fit
-    the Transport tab's *use these* and `molbuilder describe --window` take
+    ``reuses`` names computed (`engines/transport-reuse.md`): the one fit the
+    Transport tab's *use these* and `molbuilder describe --window` take
     (`transport.window.fitted` over `reuse.finished_window`).  NotDescribed,
     :class:`ValueError`, in the reader's or the fit's words."""
     from .reuse import reused
@@ -216,8 +216,8 @@ def describe(*, calculation: str, engine: Optional[str],
             raise NotDescribed(str(exc)) from None
 
     # THE FINISHED CALCULATION IT EXTENDS, and its engine: an extension runs
-    # on the engine its finished calculation ran (§ 2a.16; the user,
-    # 2026-11-02) -- on another, nothing it computed is taken.
+    # on the engine its finished calculation ran (`engines/transport-reuse.md`;
+    # the user, 2026-11-02) -- on another, nothing it computed is taken.
     finished = reuses_rel = None
     if reuses:
         try:
@@ -242,7 +242,8 @@ def describe(*, calculation: str, engine: Optional[str],
     # THE CITATION, resolved and classified once through the door prep
     # composes through; a run that ended without finishing refused before
     # anything is written (§ 3.1).  An extension cites the finished
-    # junction, or a frame set of it in its place (§ 2a.16).
+    # junction, or a frame set of it in its place
+    # (`engines/transport-reuse.md`).
     if finished is not None and not junction:
         junction = citation_of(finished.task)
     if not junction:
@@ -270,7 +271,7 @@ def describe(*, calculation: str, engine: Optional[str],
     # THE VOLTAGES, STATED -- `[0.0]`, the single bias, where none is given
     # (§ 2a.10), never an empty list; an extension keeps its own unless
     # given, and voltages given with no treatment keep the finished
-    # calculation's (§ 2a.16).
+    # calculation's (`engines/transport-reuse.md`).
     if bias is not None and not bias:
         raise NotDescribed("bias: state the voltages -- [0.0] for a single "
                            "bias")
@@ -295,8 +296,9 @@ def describe(*, calculation: str, engine: Optional[str],
                            "name, as the transport tab sends the folder's")
 
     # THE RUNGS: each as the person holds it; an extension's, its own where
-    # none is given -- the rungs it keeps always its own (§ 2a.16) -- and a
-    # window fitted to the finished grid written into its rung's values.
+    # none is given -- the rungs it keeps always its own
+    # (`engines/transport-reuse.md`) -- and a window fitted to the finished
+    # grid written into its rung's values.
     ext = Extension.at(finished, reuses_rel) if finished is not None \
         else None
     if ext is not None and stages is None:
@@ -357,9 +359,10 @@ def describe(*, calculation: str, engine: Optional[str],
                                task=task)
 
     # THE TEMPLATE: an extension's is the finished calculation's (its
-    # shared values fixed, § 2a.16); a new one's DEFAULTED FROM THE
-    # CITATION (§ 2a.7), a row nobody answered valueless (§ 3.8.3), the
-    # pseudopotentials' rule first (§ 3.1).
+    # shared values fixed, `engines/transport-reuse.md`); a new one's DEFAULTED
+    # FROM THE CITATION (§ 2a.7), a row nobody answered valueless
+    # (`engines/transport-tab.md` § 5), the pseudopotentials' rule first
+    # (§ 3.1).
     try:
         if finished is not None:
             template = finished.template_text

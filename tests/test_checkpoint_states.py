@@ -504,7 +504,7 @@ def test_a_rerun_that_writes_identical_bytes_still_reads_clean(calc):
     makes both, so their timestamps agree by construction, and an `rsync -a`
     arrival would be caught exactly.
 
-    **Identical content is stored once (§ 12) is what breaks it.**  An archive's
+    **Identical content is stored once (§ 11) is what breaks it.**  An archive's
     copy carries the timestamp of the FIRST time those bytes were archived --
     here by the hard-link route, because `moving.bin` changed so a genuinely new
     archive was built while `steady.bin` was linked into it.  The archive's
@@ -535,7 +535,7 @@ def test_a_rerun_that_writes_identical_bytes_still_reads_clean(calc):
     old_copy = archive_dir(calc.root, first.archive) / "steady.bin"
     new_copy = archive_dir(calc.root, second.archive) / "steady.bin"
     assert old_copy.stat().st_ino == new_copy.stat().st_ino, (
-        "precondition: unchanged content is hard-linked, not copied (§ 12)")
+        "precondition: unchanged content is hard-linked, not copied (§ 11)")
     assert new_copy.stat().st_mtime < steady.stat().st_mtime - 60, (
         "precondition: the archive's copy is dated well before the working "
         "file, which is exactly what the repair would trip over")
@@ -1095,7 +1095,7 @@ def test_the_calculation_is_named_the_same_however_many_runs_appear(staged):
     its own outputs.
 
     The other half of S5 -- that the *run layer* never rewrites the id -- waits
-    on a run layer to test, and § 12 says so.
+    on a run layer to test, and plans/plan.md lists it.
     """
     names = {staged.standing_at().calculation}
     for n in (2, 3):
@@ -1616,7 +1616,7 @@ def test_a_save_killed_as_the_record_is_written_publishes_nothing(calc,
 
 def test_an_archive_published_but_never_committed_costs_nothing(calc,
                                                                 monkeypatch):
-    """The one interruption § 6 describes, and § 12 calls the only garbage.
+    """The one interruption § 6 describes, and § 11 calls the only garbage.
 
     *"The worst an interruption leaves behind is an archive nothing points at
     yet -- no lost data, and the next save writes the identical bytes to the
@@ -2208,7 +2208,7 @@ def test_a_restore_never_follows_a_symlink_standing_where_a_file_belongs(
 
 
 def test_identical_content_in_one_save_is_stored_once(calc):
-    """§ 12's *Disk cost*, inside a single save.
+    """§ 11's *Disk cost*, inside a single save.
 
     The property held only ACROSS saves: the index of what is already archived
     is built from **published** archives, so two paths carrying the same bytes
@@ -2230,7 +2230,7 @@ def test_identical_content_in_one_save_is_stored_once(calc):
     assert one.is_file() and two.is_file(), "both paths are in the archive"
     assert one.read_bytes() == two.read_bytes() == BIG
     assert one.stat().st_ino == two.stat().st_ino, (
-        "identical content was copied twice inside one archive (§ 12)")
+        "identical content was copied twice inside one archive (§ 11)")
     verify_archive(calc.root, state.archive)      # and it is still a valid one
 
     # The archive is named by its MANIFEST, and that did not change -- so this
@@ -2261,7 +2261,7 @@ def test_a_restore_recreates_directories_that_had_been_removed(staged):
 
 
 def test_identical_content_is_stored_once(staged):
-    """§ 12's *Disk cost* property: a second save of an unchanged 2 GB binary
+    """§ 11's *Disk cost* property: a second save of an unchanged 2 GB binary
     costs a directory entry.  It is the reason the archive is
     content-addressed rather than merely checksummed."""
     first = staged.standing_at()

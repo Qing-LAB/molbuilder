@@ -82,7 +82,7 @@ _FIXED_WITH_LEADS: Dict[str, Tuple[Any, str]] = {
 }
 
 #: A sampled axis whose periodic images sit at least this far apart earns a
-#: hint (`science/validation.md` § 4.1, user 2026-08-20).
+#: warning (`engines/siesta.md` § 6.1, user 2026-08-20).
 VACUUM_HINT_A = 5.0
 
 #: HOW MUCH DENSER THE TRANSMISSION'S K-POINT GRID STARTS than the shared
@@ -282,7 +282,7 @@ def _a_stripe(mesh: KMesh, i: int) -> bool:
 def check(meshes: Sequence[Optional[KMesh]], struct, *, cell=None,
           refused=frozenset()) -> List[Any]:
     """The findings on the k-point grids ONE deck writes -- one rule each
-    (`engines/siesta.md` § 6.1; `science/validation.md` § 4.1).
+    (`engines/siesta.md` § 6.1).
 
     Warnings: ``k > 1`` is the person's explicit statement (user,
     2026-08-20), and ``k = 1`` states nothing and is checked not at all --

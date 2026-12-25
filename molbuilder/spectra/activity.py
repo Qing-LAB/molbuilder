@@ -39,7 +39,7 @@ differently.  Every function here keeps the two apart.
 
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
 and in ``mb_pyscf.pyz`` beside the PySCF script (`runwrap.members`,
-`engines/vibration.md` § 5.11, part 3), so it imports its fellow members two
+`engines/vibration-siesta-run.md` § 3), so it imports its fellow members two
 ways -- the one reading of a number (`units.finite_number`) and the km/mol
 prefactor's one home (`constants`) -- and nothing else of molbuilder.
 """
@@ -251,11 +251,12 @@ class ChannelCut:
     def stated(self, unit_key: str, *, unit: str,
                active_word: str) -> Dict[str, Any]:
         """THE CUT AS A VIEW STATES IT (`engines/vibration.md` § 5.10 ②,
-        § 5.11, part 10) -- one shape for every view's ``cut``: the share, the
-        line, the strongest and the two values the widest gap lies between,
-        each number's key ending in its unit's (``unit_key``: ``a4_amu``,
-        ``km_mol``), the gap's width, and the sentence (:func:`cut_words`,
-        ``unit`` and ``active_word`` its words)."""
+        `engines/vibration-raman.md` § 2) -- one shape for every view's
+        ``cut``: the share, the line, the strongest and the two values the
+        widest gap lies between, each number's key ending in its unit's
+        (``unit_key``: ``a4_amu``, ``km_mol``), the gap's width, and the
+        sentence (:func:`cut_words`, ``unit`` and ``active_word`` its
+        words)."""
         return {"share": self.share,
                 f"cut_{unit_key}": self.cut,
                 f"strongest_{unit_key}": self.strongest,
@@ -393,9 +394,9 @@ def words_beside(row: Mapping[str, Any],
 
 def cut_words(c: ChannelCut, *, unit: str, active_word: str) -> str:
     """THE CUT IN WORDS -- the one sentence a page shows as served
-    (`engines/vibration.md` § 5.11, part 10): the line, a share of the
-    strongest, and the widest gap among the strengths, or why there is no
-    band.  ``active_word`` names the verdict (*Raman-active*), ``unit`` the
+    (`engines/vibration-raman.md` § 2): the line, a share of the strongest, and
+    the widest gap among the strengths, or why there is no band.
+    ``active_word`` names the verdict (*Raman-active*), ``unit`` the
     channel's."""
     u = f" {unit}" if unit else ""
     if c.found == FOUND_NO_REAL_STRENGTH:

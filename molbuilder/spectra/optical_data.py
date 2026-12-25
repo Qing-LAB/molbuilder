@@ -1,6 +1,7 @@
 """A SIESTA VIBRATION'S OPTICAL CALLS AS STRUCTURED DATA -- ``<label>.optical.nc``
-at the run's root, the record of the Raman phase so far (`engines/vibration.md`
-§ 5.11, part 8; every name it holds, `model/datafiles.md` § 9.3).
+at the run's root, the record of the Raman phase so far
+(`engines/vibration-siesta-run.md` § 8; every name it holds,
+`model/datafiles.md` § 9.3).
 
 MODULE  spectra.optical_data (L2; numpy, netCDF4 and the shared variable
         record; it travels beside the job, `runwrap.members`)
@@ -98,7 +99,8 @@ WHAT = ("SIESTA's optical calculation: the imaginary part of the dielectric "
         "local field (independent states) -- at the force-constant run's "
         "reference geometry and at +dQ and -dQ along every mode planned, "
         "those of the modes off left out "
-        "(engines/vibration.md 5.11; science/vibrational-optical-response.md "
+        "(engines/vibration-siesta-run.md § 8; "
+        "science/vibrational-optical-response.md "
         "3)")
 
 #: The payload's keys, and its settings' -- a key this file does not know
@@ -145,7 +147,7 @@ DQ_DEFINITION = (
     "delta / max_k |L_k| under force_constant_step -- max_k |L_k| the length "
     "of the largest atom's displacement vector, so the atom that moves most "
     "moves by delta -- and f Q_zp under zero_point_fraction, an imaginary "
-    "mode delta / max_k |L_k| (engines/vibration.md § 5.11, part 9)")
+    "mode delta / max_k |L_k| (engines/vibration-raman.md § 1)")
 
 #: The settings' number, ``/settings``' variable beside the Raman step's.
 _SETTINGS_VARS = (
@@ -210,8 +212,8 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
         coordinate("frame", more=(
             "the optical calls': frame 0 the force-constant run's reference "
             "geometry, then every mode's +dQ and -dQ sides, in the "
-            "order the calls were planned (engines/vibration.md § 5.11, "
-            "part 3)")),
+            "order the calls were planned (engines/vibration-siesta-run.md "
+            "§ 3)")),
         coordinate("atom"), coordinate("xyz"),
         Var("photon_energy_ev", ("photon_energy_ev",), "coordinate", "eV",
             "the photon energy",
@@ -241,8 +243,8 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
         # (`results.OPTICAL_FINISHED`, `OPTICAL_PENDING`), a point's
         # (`runpoints`).
         Var("state", ("frame",), "state", "", "the call's state",
-            "by the run's one done rule (engines/vibration.md § 5.11, part "
-            "6): "
+            "by the run's one done rule (engines/vibration-siesta-run.md "
+            "§ 6): "
             f"{OPTICAL_FINISHED}; {NOT_DONE} -- it ran to its end and is not "
             f"done; {FAILED} -- it ran and ended with an error; {NOT_RUN} -- "
             f"its run's walk ended before starting it; {LEFT_OUT} -- its "
@@ -268,7 +270,8 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "(fermi_level_ev), over the call's k-points, less the highest "
             "below -- where the optical sum's pairs of states begin, SIESTA "
             "summing independent Kohn-Sham states; on a metal the level "
-            "spacing at the Fermi level (engines/vibration.md § 5.12); NaN "
+            "spacing at the Fermi level (engines/vibration-raman.md § 4, "
+            "item 6); NaN "
             "where the call left no eigenvalues", source=eig),
         Var("engine_elapsed_s", ("frame",), "raw", "s",
             "the engine's wall time",
@@ -290,7 +293,7 @@ def _frame_vars(label: str) -> Tuple[Var, ...]:
             "for a field along /settings' direction, each transition spread "
             "as a Gaussian of Optical.Broaden (Src/optical.F); the width a "
             "person reads is composed when it is presented "
-            "(engines/vibration.md § 5.11, part 10)", source=epsimg),
+            "(engines/vibration-raman.md § 2)", source=epsimg),
     )
 
 
@@ -324,7 +327,7 @@ def write_optical_data(payload: Mapping[str, Any], path) -> Path:
     grid = np.asarray(payload.get("photon_energy_ev") or (), dtype=float)
     spins = [str(s) for s in payload.get("spin") or ()]
     structure = payload["structure"]
-    # THE ATOM AXIS AS ITS MAP (`model/overview.md` § 2.2b), over the
+    # THE ATOM AXIS AS ITS MAP (`model/atom-index.md` § 5), over the
     # structure's atoms as its own door counts them.
     atoms = AtomIndexMap.from_dict(
         payload["atom_index_map"],

@@ -2,13 +2,13 @@
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`spectra.md`](?doc=web/spectra.md) — the spectra viewer on the
+**Companions:** [`web/spectra.md`](?doc=web/spectra.md) — the spectra viewer on the
 Results tab (`lib/spectra/core.js`, mounted by `lib/inspectors/spectra.js`),
 which drives this chart: where the modes come from, what a Raman activity is,
 and what else on the page moves when a mode is picked;
-[`vibrationview.md`](?doc=web/vibrationview.md) — the viewer beside it on that
+[`web/vibrationview.md`](?doc=web/vibrationview.md) — the viewer beside it on that
 same tab: the mode a click here selects is the mode it animates, and the two never
-speak to each other directly; [`overview.md`](?doc=web/overview.md) — the register
+speak to each other directly; [`web/overview.md`](?doc=web/overview.md) — the register
 of web modules.
 
 SpectrumChart is the one component in the browser that draws a vibrational
@@ -20,7 +20,9 @@ which mode they meant.
 refuses to do, what it holds, what each API is for, and how its tests are derived.
 It is not a tour of the code; § 13 maps the parts to files.
 
-> **Words used in this document.**
+> **Words used in this document.** Words the whole project uses are in
+> [`README.md`](?doc=README.md), *Words this repository uses in a specific
+> way*; science terms in [`science/overview.md`](?doc=science/overview.md) § 8.
 >
 > - **A chart** — one mounted SpectrumChart: one drawing surface and everything
 >   it holds. Two on a page are two of these, sharing nothing.
@@ -41,6 +43,12 @@ It is not a tour of the code; § 13 maps the parts to files.
 > - **The band** — the invisible region around each stick within which a click
 >   counts as clicking that mode (§ 6.3). It is the reason picking a mode is not
 >   a test of aim.
+> - **A lane** — one channel's own stacked panel, on its own y-axis over the
+>   shared frequency axis: the infrared's, the Raman's, or the one lane of mode
+>   positions (§ 8.4, *Why lanes, and not one `sticks`*).
+> - **The rug** — the ticks on the zero line, one at every mode, all of one
+>   height, coloured by the mode's activity class: where each mode is,
+>   whatever its strength (§ 8.4, *The rug is position and nothing else*).
 > - **Heights only where strengths exist** — with strengths known, a stick's
 >   height means its strength; with none known the chart draws **mode
 >   positions** — one line of one height at each mode, no curve, no height
@@ -124,7 +132,7 @@ drift across.
 ```mermaid
 flowchart TB
     subgraph outside["Outside SpectrumChart"]
-      TAB["the spectra viewer (Results tab)<br/>the mode table, the broadening box,<br/>the viewer and the ES panel"]
+      TAB["the spectra viewer (Results tab)<br/>the mode table, the broadening box,<br/>the viewer and the electronic-structure panel"]
     end
     subgraph sc["One chart — everything below belongs to one owner"]
       H["the handle<br/>the modes, the selection,<br/>the broadening, and every draw"]
@@ -201,7 +209,7 @@ module, not found a shortcut.
 - **Nothing in the app outside the package names any path inside it but
   `index.js`** —
   review guards it, as every sealed viewer's boundary
-  ([`overview.md`](?doc=web/overview.md) § 1.1).
+  ([`web/overview.md`](?doc=web/overview.md) § 1.1).
 
 **Nothing it needs comes from the app's globals, and nothing it holds is published
 to one.** It does not read `window.molbuilder` and it does not write to it. A chart
@@ -275,18 +283,25 @@ of a number the tab displays.
 ### 5.3 The controls are not ours
 
 SpectrumChart draws **no controls** — no heading, no broadening box, no export
-button. It fills the element it was given with a spectrum. The drawing library's
-own toolbar is the library's, shown on hover — zoom, pan, reset — less its
-picture button, the chart's Export being the page's, in the wrap around the
-module ([`results.md`](?doc=web/results.md) § 1.2), reading the module through
-its one read-only door (§ 8.3); less box and lasso select, a selection picking
-nothing here; and less its logo and its share button, each a way off the page.
+button. It fills the element it was given with a spectrum.
+
+**The drawing library's own toolbar is the library's**, shown on hover — zoom,
+pan, reset — with these left out:
+
+- its picture button: the chart's Export is the page's, in the wrap around the
+  module ([`web/results.md`](?doc=web/results.md) § 1.2), reading the module
+  through its one read-only door (§ 8.3);
+- box and lasso select: a selection picks nothing here;
+- its logo and its share button: each is a way off the page.
+
 A press on the toolbar is not a pick, nor is the pointer over it a position
-(§ 8.4). **A zoom is the person's, and a reset returns the chart's own**: a
-range the person zoomed to stays theirs until the chart is drawn again; the
-toolbar's reset returns every lane, and a double-click the lane it lands in,
-to the range the chart set it at last, the note's row clear (§ 6.2) — never
-the range the library first drew it at, an empty lane's 0 to 1.
+(§ 8.4).
+
+**A zoom is the person's, and a reset returns the chart's own.** A range the
+person zoomed to stays theirs until the chart is drawn again. The toolbar's
+reset returns every lane, and a double-click the lane it lands in, to the
+range the chart set it at last, the note's row clear (§ 6.2) — never the range
+the library first drew it at, an empty lane's 0 to 1.
 
 ### 5.4 The host gives the width; the chart's frame states its height
 
@@ -377,12 +392,12 @@ ask first is whether it is a fact about *the picture* or about *the science* —
 the second belongs to the tab, and this list is how the boundary in § 2 stays
 real rather than aspirational.
 
-### 6.2 Heights only where strengths exist — decided by the data, not by a setting
+### 6.2 Heights only where strengths exist, and what each lane says — decided by the data, not by a setting
 
-A run computes frequencies before it computes intensities, and some results
+A run computes frequencies before it computes strengths, and some results
 carry none until a view is derived from them (SIESTA's, whose infrared is
 derived at every load and whose Raman waits on a laser, [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.10 ②, § 5.11, part 10), so a result can arrive with some strengths or with none:
+§ 5.10 ②; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2), so a result can arrive with some strengths or with none:
 
 ```
   SOME STRENGTHS KNOWN
@@ -421,8 +436,8 @@ wave-number plot. this visualization can be useful in selecting different modes
 for showing animation and electronic structure, just like the pyscf case the
 only differene is that there is no 'peak fitting with lorentz shape or peak
 height', just bar/line to show where the mode is".)* A list with no strength
-draws no curve: lines of one height under a broadened curve would read as an
-intensity spectrum wherever modes crowd (§ 9).
+draws no curve: lines of one height under a broadened curve would read as a
+spectrum of strengths wherever modes crowd (§ 9).
 
 **The marking is drawn in the plot**, as the picture shows: the `×` on the
 axis. It is not a label beside the chart or a banner above it — a chart made of
@@ -459,7 +474,7 @@ that gives it one.
 **Words that ask the person for something are drawn to be seen.** The caller
 says which: words the lane waits on the person for — the spectrum page's
 *type the laser's wavelength …*, or the server's reason it gave no value for
-what was asked, *not given: …* ([`spectra.md`](?doc=web/spectra.md) § 3.3) —
+what was asked, *not given: …* ([`web/spectra.md`](?doc=web/spectra.md) § 3.3) —
 come with the tone `attention` (`setAbsentWords`, § 8.3) and are drawn in the
 chart's attention colour; a reason the module or the caller's rule gives —
 *not computed*, *no band* — in the colour of what is not computed *(the user,
@@ -582,10 +597,10 @@ const chart = await mount(hostEl, { onSelect: (index) => …, broadening: 20 });
 The options are written out in § 8.2; this section is about what `mount` *gives
 back* and how it ends.
 
-**`mount` answers as every sealed viewer's does** ([`overview.md`](?doc=web/overview.md)
+**`mount` answers as every sealed viewer's does** ([`web/overview.md`](?doc=web/overview.md)
 § 1.1).
 
-**A failed handle carries the three keys § 1.1 names (`ok`, `error`, `dispose`) and no others** — no inert `setModes`,
+**A failed handle carries the three keys [`web/overview.md`](?doc=web/overview.md) § 1.1 names (`ok`, `error`, `dispose`) and no others** — no inert `setModes`,
 no `setSelected` that quietly does nothing. A caller that skipped the `ok` branch
 then fails at its first door, loudly and at the line that made the wrong
 assumption, instead of feeding data to a chart that was never there.
@@ -607,7 +622,7 @@ placeholder, a spinner, a chart from a previous result — is gone. The element
 itself, its width and its place on the page remain the host's (§ 5.4).
 
 `dispose()` releases the drawing surface, disconnects the box watcher and leaves
-the host element empty. Calling it twice is safe.
+the host element empty.
 
 ---
 
@@ -724,11 +739,29 @@ Data goes in one way; what comes back out is a click, and — asked, through
 | `setSelected` | one `index`, or `null` for *nothing chosen*. It is **remembered whether or not the current list holds it**, and drawn as soon as a list does | nothing — an index no list holds is not an error (below) | nothing |
 | `setBroadening` | a width in cm⁻¹, $\ge 0$. Zero means *no curve*: bare sticks, and click bands at their floor (§ 6.3) | a negative number or a value that is not a number — the width already set stands, because substituting a default would hide a caller's bug | nothing |
 | `setDisplayFloor` | a percentage, `0`–`100`, of each channel's strongest peak; `0` hides nothing | a value outside `0`–`100` or not a number — the floor already set stands, for the same reason | nothing |
-| `setAbsentWords` | a channel's key and the words its lane says across its panel in place of a spectrum (§ 6.2): while no mode has a value in it — *type the laser's wavelength …* where the strength waits on what the person names (`web/spectra.md` § 3.3) — and while it has values the caller's rule finds no band in — *no band*, *no real strength* — the lane then drawing no stick and no curve rather than scaling its residue to full height; `null` restores the lane's own: *not computed*, or its values drawn; the words already set, given again, draw nothing. The module names no quantity and knows no reason: the caller's words, drawn as given; `tone` `"attention"` where the words ask the person for something — what they must name, or why what they asked for was not given — drawn in the chart's attention colour, else left out and drawn in the colour of what is not computed (§ 6.2) | words that are not a non-empty string or `null`, or a tone other than `"attention"` or none — the words and tone already set stand | nothing |
-| `setLaneNote` | a channel's key and the words its lane names in its top-right corner — what its values are drawn at, the spectrum page's *laser 633 nm* (`web/spectra.md` § 3.3) — in the chart's ink, on the chart's ground, whether or not the lane has a value; `null` removes it; the words already set, given again, draw nothing. The caller's words, drawn as given | words that are not a non-empty string or `null` — the words already set stand | nothing |
-| `drawn` | — | — | `{lanes: [{key, sticks: {x, y}, curve}], image(fmt)}`: each lane's bands' frequencies and drawn values — `null` for a band not drawn, a relative lane's values its screen percentages — and its broadened curve (`null` at zero width); `image` the drawing's data URL, made inside the seal; after `dispose`, no lanes and an image that refuses |
+| `setAbsentWords` | a channel's key, the words its lane says across its panel in place of a spectrum, and a tone — in full below the table | words that are not a non-empty string or `null`, or a tone other than `"attention"` or none — the words and tone already set stand | nothing |
+| `setLaneNote` | a channel's key and the words its lane names in its top-right corner — what its values are drawn at, the spectrum page's *laser 633 nm* ([`web/spectra.md`](?doc=web/spectra.md) § 3.3) — in the chart's ink, on the chart's ground, whether or not the lane has a value; `null` removes it; the words already set, given again, draw nothing. The caller's words, drawn as given | words that are not a non-empty string or `null` — the words already set stand | nothing |
+| `drawn` | — | — | `{lanes: [{key, sticks: {x, y}, curve}], image(fmt)}`: each lane, under the `key` the caller declared, with its bands' frequencies and drawn values — `null` for a band not drawn (one the display floor hides), a relative lane's values its screen percentages — and its broadened curve as the module computed it (`null` at zero width); `image` the drawing's data URL, made inside the seal (§ 8.4); after `dispose`, no lanes and an image that refuses |
 | `refit` | — | — | nothing |
 | `dispose` | — | — | nothing; safe to call twice |
+
+**`setAbsentWords(key, words, tone)`, in full.** The words stand across the
+lane's panel in place of a spectrum (§ 6.2):
+
+- while no mode has a value in the lane — *type the laser's wavelength …*,
+  where the strength waits on what the person names
+  ([`web/spectra.md`](?doc=web/spectra.md) § 3.3);
+- while it has values the caller's rule finds no band in — *no band*, *no real
+  strength* — the lane then drawing no stick and no curve rather than scaling
+  its leftovers to full height.
+
+`null` restores the lane's own: *not computed*, or its values drawn; the words
+already set, given again, draw nothing. The module names no quantity and knows
+no reason: the caller's words, drawn as given. `tone` is `"attention"` where
+the words ask the person for something — what they must name, or why what they
+asked for was not given — and they are drawn in the chart's attention colour;
+else it is left out, and they are drawn in the colour of what is not computed
+(§ 6.2).
 
 **Order does not matter.** Any door may be called before any other, any number of
 times, in any order: selecting before there are modes, broadening an empty chart,
@@ -751,15 +784,12 @@ appears without the tab having to say it again.
 no `getSelected`, no `getBroadening` and no accessor of any kind: every one of
 those values was written by the caller, so a second copy inside the module would
 be a second place to believe something (§ 5.2). **One door reads back what the
-caller never had — what is drawn**: `drawn()` answers each lane's `key`, its
-bands' frequencies and drawn values (`sticks`: a band the display floor hides is
-`null`; a relative lane's values are its screen percentages) and its broadened
-curve as the module computed it (`curve`, or `null`), and `image(fmt)`, the
-drawing's data URL, which the seal makes (`image`, § 8.4) — so a chart's own
-Export reads the chart without opening the seal *(the user, 2026-11-17: "Add the
-one door"; [`results.md`](?doc=web/results.md) § 1.2)*. The module names no
-quantity: the caller tags each lane it declared. The chart's Export, in the
-wrap around it, is the one way out (§ 5.3). What the module knows that the caller does not is
+caller never had — what is drawn**: `drawn()`, whose answer the table above
+gives — so a chart's own Export reads the chart without opening the seal *(the
+user, 2026-11-17: "Add the one door"; [`web/results.md`](?doc=web/results.md)
+§ 1.2)*. The module names no quantity: each lane comes back under the key the
+caller declared. The chart's Export, in the wrap around it, is the one way out
+(§ 5.3). What the module knows that the caller does not is
 *where the marks landed on screen*, and that is the seal's business and never
 leaves it (§ 8.4).
 
@@ -868,8 +898,8 @@ stronger physics.
 no height in either, so the sticks cannot show it at all — and giving it one
 would be a lie in whichever direction it pointed. Ticks on the zero line carry
 every mode and never vary in height. `cls` is the activity classification
-**decided server-side** (`spectra/activity.py`): the line between a band and
-numerical residue is a judgement about a whole run, and a second copy of it
+**decided server-side** (`spectra/activity.py`): the line between a band and a
+numerical leftover is a judgement about a whole run, and a second copy of it
 here could not be tested against one.
 
 **A spectroscopically dark mode gets a line across the full height of every
@@ -877,7 +907,7 @@ panel**. Being invisible to both techniques does not mean the
 molecule is still there — it is a real vibration, and a tick on the axis alone
 would say the opposite: that it was a footnote to the spectra rather than one of the
 modes they are spectra *of*. Full height is what makes the mark honest, because
-a line spanning the axis asserts a FREQUENCY and no intensity at all, where any
+a line spanning the axis asserts a FREQUENCY and no strength at all, where any
 finite bar height would be a claim about a quantity that is zero. Drawn as a
 layout shape `below` the traces, so it marks the position without competing
 with a band.
@@ -909,8 +939,9 @@ data is how a drawing decision ends up in three places.
 
 **The palette is read from the stylesheet, not written in code.** Plotly takes
 colours as JavaScript values, so a chart cannot inherit them the way an element
-does — which is precisely how two tab controllers ended up carrying private copies
-of the same nine hex literals. The sealed layer reads **this module's own tokens**
+does, and a colour written in code is a second copy of the palette that drifts
+from the sheet the first time either is changed alone. The sealed layer reads
+**this module's own tokens**
 (§ 11) off the module's own outermost element and hands the library the answer,
 so the sheet stays the one source of truth for how the chart looks.
 
@@ -999,8 +1030,9 @@ Both are consequences of the width alone, so neither is a number anyone tunes.
 **And the grid is a window around each mode, not one ruler laid end to end.**
 Both draw the same curve where a curve is worth drawing; the difference is what
 they cost. One ruler at a sharp broadening spends nearly all its points on empty
-space between modes — at 0.05 cm⁻¹ across a 3,000 cm⁻¹ spectrum that is millions
-of points and the browser stops — while windows cost about eighty points per
+space between modes — at 0.05 cm⁻¹ across a 3,000 cm⁻¹ spectrum, eight samples
+per width, that is about half a million points and the browser stops — while
+windows cost about eighty points per
 mode at *every* width. The consequence worth stating: between two distant modes
 the curve is drawn as a straight line across a region where it is already near
 zero. That is a sampling choice, and it is the one place this module draws
@@ -1025,7 +1057,7 @@ not infrared shows no curve under the infrared lane's *not computed*.
 ## 10. Who drives it
 
 The spectra viewer on the Results tab (`lib/spectra/core.js`,
-[`spectra.md`](?doc=web/spectra.md)); the Spectrum calculation tab loads the same
+[`web/spectra.md`](?doc=web/spectra.md)); the Spectrum calculation tab loads the same
 script for its form and draws no chart. It hands the chart a result, tells it
 what is selected, and listens for clicks:
 
@@ -1054,34 +1086,35 @@ disagree with the viewer (§ 3).
 
 ## 11. The module's own stylesheet
 
-The module ships one stylesheet and links it itself at mount, once — the drawing
-library arrives the same way and for the same reason (§ 4), so a host provides one
-thing: an element. `mount` waits for the sheet to load, because the sealed layer
-reads the chart's colours out of it (§ 8.4) and a stylesheet loads asynchronously;
-appending it and carrying on would give the first chart fallback colours,
-invisibly, for exactly as long as the two agreed.
+**The sheet is sealed the way the code is.** It keeps every rule of
+[`web/ui-contract.md`](?doc=web/ui-contract.md) § 1.1, *A sealed module's own
+sheet*:
 
-Five rules, and they are the ones peculiar to *this* module:
+- its own names, `spectrumchart` (the frame) and `spectrumchart-…`, which
+  nothing else on the page styles and which style nothing else;
+- its values (the colours, the spacing, the type) in one block on its frame,
+  every rule reading them by name;
+- nothing inherited from the page;
+- linked by the module at mount, once, and waited for, since the seal reads
+  the chart's colours from it (§ 8.4) and a sheet not yet loaded would give
+  the first chart fallback colours.
 
-- **Its names are its own.** Every class is `spectrumchart` (the frame) or
-  starts `spectrumchart-`. Nothing else on
-  the page styles those names, and this sheet styles nothing else — the same
-  boundary as `mount`, in another language.
-- **Its values sit in one block at the top** — the colours, the spacing, the
-  type — and every rule below reads them by name. Changing how the chart looks is
-  changing that block, not hunting through the rules.
-- **It inherits nothing from the page.** Those values are the module's own, so
-  deleting every page stylesheet leaves the chart looking right — its type
-  among them: the library's toolbar is a line of it, and the words above the
-  plot keep clear of the toolbar by its height (§ 6.3.1). It matches the
-  app because its values were *chosen* to, not because it reads the app's — and
-  the app has one palette, with no light/dark switch to follow. If that ever
-  changes, what changes here is this one block.
+The drawing library arrives the same way and for the same reason (§ 4), so a
+host provides one thing: an element.
+
+Three rules are this module's own:
+
+- **Its values were chosen to match the app, and its type is its own.** The
+  library's toolbar is a line of the module's type, and the words above the
+  plot keep clear of the toolbar by its height (§ 6.3.1). The app has one
+  palette, with no light/dark switch to follow; if that ever changes, what
+  changes here is the one value block.
 - **The frame states its size; the surface fills it, carries no padding, and
-  never spills past it.** All three come from real breakage on one day: a height
-  that came from the plot being sized to it collapsed to a ten-pixel strip; a
-  padded surface drew wider than its frame, because the width the library asks for
-  counts padding in; and the drawing then overflowed across the panel beside it.
+  never spills past it.** Each part guards a failure the built chart showed: a
+  height taken from the plot sized to it collapses to a ten-pixel strip; a
+  padded surface draws wider than its frame, because the width the library
+  asks for counts padding in; and the drawing then overflows across the panel
+  beside it.
 - **It reacts to its own box, never to the window.** The chart can sit in a
   full-width panel, a half-width tab, or beside a sidebar that collapses; all
   change the box while the window sits still. There are no media queries in the
@@ -1092,20 +1125,17 @@ Five rules, and they are the ones peculiar to *this* module:
 **The repository's CSS conventions apply here as they do everywhere else** — one
 class per rule, no ids, no `!important`, no value written twice — and they are
 *not* restated in this contract. They live in
-[`ui-contract.md`](?doc=web/ui-contract.md) (§ 1 the layers, § 1.1 a module
+[`web/ui-contract.md`](?doc=web/ui-contract.md) (§ 1 the layers, § 1.1 a module
 owns its CSS, § 2 the tokens), which is also where the page-versus-module
 boundary is argued. A rule that would be true of any stylesheet
 in this repository does not belong in the design of a spectrum chart.
-
-The sheet stays a real `.css` file rather than a string inside JavaScript, so the
-repository's existing CSS audits can read it.
 
 ---
 
 ## 12. How the tests are designed
 
 **How the tests are designed is the sealed viewers' rule**
-([`overview.md`](?doc=web/overview.md) § 1.1), applied below.
+([`web/overview.md`](?doc=web/overview.md) § 1.1), applied below.
 
 | Level | Runs | Derived from | Shows |
 |---|---|---|---|
@@ -1202,7 +1232,7 @@ the difference, because § 8.4 is the whole of what it asks of that library.
 
 ---
 
-## 13. The file map, and where the code stands
+## 13. The file map
 
 Everything below lives under `lib/spectrumchart/`; the spectra viewer on the
 Results tab draws through it.
@@ -1214,17 +1244,13 @@ Results tab draws through it.
 | `_seal.js` | the only file naming Plotly — it fetches the library when the page lacks it, links the sheet, reads the palette from the tokens, and turns a click into a position |
 | `_style.css` | the module's own namespaced sheet |
 
-**What stays.** The mode table, the filter, the CSV export, the selection and its
-consumers, the watch poller, the load path, the generator form, the
-electronic-structure panel.
+**What the spectra viewer keeps.** The mode table, the filter, the CSV export,
+the selection and its consumers, the watch poller, the load path, the Generate
+panel's form, the electronic-structure panel.
 
 **The electronic-structure level diagram is not part of this module** and is not a
 module. It is a small figure belonging to the electronic-structure panel, with
 different data and a different job; it stays where it is.
-
-Converting `lib/spectra/core.js` to an ES module is still to do, and no plan item
-holds it ([`overview.md`](?doc=web/overview.md) § 6 lists what remains); its chart
-is already sealed here.
 
 **No general charting layer.** `_seal.js` is this module's seal over Plotly, not a
 shared abstraction waiting for consumers. If another module ever needs the same

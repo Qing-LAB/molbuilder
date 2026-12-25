@@ -527,12 +527,12 @@ def record_ended(where, *, asked_on: str, said: str) -> Path:
 
 def write_launch_relaid(where, record: dict, *, continued_from,
                         plan) -> Path:
-    """A RE-LAID COPY'S LAUNCH RECORD (`engines/transport.md` § 2a.16, *A
-    group copied in*): ``record``, the launch record of the finished run it
-    is a copy of, as it lies but its ``continued_from`` -- the run that run
-    continued from, where this calculation keeps it, or ``None`` where it
-    keeps none (one record per fact, `job-system.md` § 5.4) -- into
-    ``plan``, the copy's last act."""
+    """A RE-LAID COPY'S LAUNCH RECORD (`engines/transport-reuse.md` § 6, *A
+    group copied in*): ``record``, the launch record of the finished run it is
+    a copy of, as it lies but its ``continued_from`` -- the run that run
+    continued from, where this calculation keeps it, or ``None`` where it keeps
+    none (one record per fact, `job-system.md` § 5.4) -- into ``plan``, the
+    copy's last act."""
     return _persist().write_json(
         launch_record_path(where),
         {**record, "continued_from": continued_from}, plan=plan)
@@ -664,8 +664,8 @@ TAKEN_OVER_FROM, CONTINUED_FROM, STARTED_FROM = (
 CONTINUES_FROM = "continues from"
 
 #: A RUN COPIED IN, the one word: what prep copied a run of the finished
-#: calculation in as (`engines/transport.md` § 2a.16) -- said of a run,
-#: never of a point (`job-system.md` § 5.4).
+#: calculation in as (`engines/transport-reuse.md`) -- said of a run, never of
+#: a point (`job-system.md` § 5.4).
 COPIED_IN_FROM = "copied in from"
 
 
@@ -766,8 +766,8 @@ def carried_gather(base, source) -> "List[Tuple[RunRef, str]]":
 # line, written by the prep that copies a group in from the finished
 # calculation a transport calculation reuses (`transport.reuse.copy_in`,
 # :func:`write_copied_from`) and read by the readers that say *copied in
-# from* (:func:`copied_in_said`) and by the way back (:func:`read_copied_from`; `engines/transport.md`
-# § 2a.16).
+# from* (:func:`copied_in_said`) and by the way back (:func:`read_copied_from`;
+# `engines/transport-reuse.md`).
 
 
 def copied_from_path(where) -> Path:
@@ -801,9 +801,9 @@ def copied_of(base, folder) -> Optional[str]:
     point's folder), or its run's with the point's place in it (a run
     copied in whole), one hop; ``None`` for one computed in this
     calculation, or taken over by a launch -- its run's index says where
-    from (`runpoints.taken_from`) -- (`engines/transport.md` § 2a.16).
-    The one answer every reader that says *copied in from* asks: `status`,
-    the Results tab's ladder and the transport record."""
+    from (`runpoints.taken_from`) -- (`engines/transport-reuse.md`).  The one
+    answer every reader that says *copied in from* asks: `status`, the Results
+    tab's ladder and the transport record."""
     base, folder = Path(base).resolve(), Path(folder).resolve()
     said = read_copied_from(folder)
     if said:
@@ -821,8 +821,8 @@ def copied_in(stage_dir) -> Optional[str]:
     """What a stage's FIRST run is a copy of, tree-relative -- its
     ``.copied-from`` (:func:`read_copied_from`) -- or ``None`` for a stage
     whose runs were made here: a stage its calculation's prep COPIED IN from
-    the finished calculation it reuses (`engines/transport.md` § 2a.16),
-    asked by the way back -- the state saved before that prep."""
+    the finished calculation it reuses (`engines/transport-reuse.md`), asked by
+    the way back -- the state saved before that prep."""
     if stage_dir is None:
         return None
     runs = attempts_in(stage_dir)
@@ -837,8 +837,8 @@ COPY_LAST, COPY_ANEW, COPY_RUNS, COPY_CARRIED = "last", "anew", "runs", "carried
 class RunRecordFile:
     """ONE OF A RUN'S OWN RECORDS (`project-layout.md` § 1.6.3): its name,
     the catalogue's; the one function that forms its path in a run's
-    folder; and what a COPY of the run does with it (`engines/transport.md`
-    § 2a.16, *A group copied in*) --
+    folder; and what a COPY of the run does with it
+    (`engines/transport-reuse.md` § 6, *A group copied in*) --
 
     - :data:`COPY_LAST`: copied, the copy's last act, so a copy cut short
       reads as a run never launched -- as it lies, or, by a copy that lays the

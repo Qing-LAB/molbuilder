@@ -2,8 +2,8 @@
 
 **Role:** contract
 **Domain:** execution
-**Owns:** the file catalogue and the name grammar; the projects tree's names, its topics, `psml_lib` and `--bundle`; what each block of a run script is; the reserved deck blocks; the warm-file vocabulary and the MODE lines; the persisted-file registry and the schema rule; the parameter vocabulary; every naming rule.
-**Read with:** [`project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the folder tree) · [`running-a-job.md`](?doc=execution/running-a-job.md) § 3 (what the run script does at run time) · [`run-identity.md`](?doc=execution/run-identity.md) (the label, and the restart group) · [`architecture.md`](?doc=execution/architecture.md) § 3.2 (the code doors) · [`checkpointing.md`](?doc=execution/checkpointing.md) (saved history)
+**Owns:** where a run is started (no `cd`); the file catalogue and the name grammar; the projects tree's names, its topics, its example notebooks' folder, `psml_lib` and `--bundle`; what each block of a run script is; the reserved deck blocks; the restart-file lists (`warm-files.toml`) and the MODE lines; the persisted-file registry and the schema rule; how a file of another version is read, key by key (§ 6.1b); the parameter vocabulary; every naming rule.
+**Read with:** [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the folder tree) · [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3 (what the run script does at run time) · [`execution/run-identity.md`](?doc=execution/run-identity.md) (the label, and the restart group) · [`execution/architecture.md`](?doc=execution/architecture.md) § 3.2 (the code doors) · [`execution/checkpointing.md`](?doc=execution/checkpointing.md) (saved history)
 
 ---
 
@@ -38,7 +38,7 @@ developer: § 2.2a *Which door to call*, § 7.
   ATOM-METADATA, the sidecar) counts from 0; an engine's own coordinate block
   uses the engine's convention (SIESTA's `.fdf` counts from 1). The rule and
   its one conversion boundary are
-  [`model/overview.md`](?doc=model/overview.md) § 2.
+  [`model/atom-index.md`](?doc=model/atom-index.md) § 1.
 - **Schema versions are checked, never guessed.** A persisted file carries
   its schema; a reader handed a file of another schema refuses by name
   (§ 6.1). A version is a note: every file of the schema is read key by key,
@@ -52,13 +52,14 @@ developer: § 2.2a *Which door to call*, § 7.
 
 The engine runs inside one directory and reads only what is there; it knows
 nothing of stages, descriptions or earlier runs
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.0). So `prep`
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.0). So `prep`
 and `launch` put every file a run reads into its folder before it starts —
 as a copy, never a link
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5).
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5).
 
-**The caller's working directory is the contract.** The launcher puts the
-engine in its directory, and nothing else does:
+**The caller's working directory is the contract.** Whoever starts the run —
+`jobset launch` here, or the scheduler — puts the engine in its directory, and
+nothing else does:
 
 | launched | how the directory is set |
 |---|---|
@@ -68,54 +69,32 @@ engine in its directory, and nothing else does:
 
 The run script inherits that directory and changes it for nothing: no run
 script contains a `cd`
-([`project-layout.md`](?doc=execution/project-layout.md) invariant 6a; where
+([`execution/project-layout.md`](?doc=execution/project-layout.md) invariant 6a; where
 each run happens, § 1.5). Its own files land there because it writes them
-there; SIESTA writes where it runs; a PySCF deck writes beside itself
+there — the output, the monitor's files, the conclusion marker; SIESTA writes where it runs; a PySCF deck writes beside itself
 (§ 4.2). A run script that navigated would break the one property the engine
-depends on, and differently under the two launchers.
+depends on, and differently here and under a scheduler.
 
 **One carve-out: the run script asks the engine build it is about to run.**
 `siesta --version` tells it which parallelisations the binary has, and that
-decides the launcher (`mpirun` or the bare binary). The binary — the
+decides the MPI launcher (`mpirun` or the bare binary). The binary — the
 environment's own, the first in a folder of it on `PATH`
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.3) — may have been
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3) — may have been
 rebuilt since `prep`, so the answer cannot be baked. The probe reads the engine alone — never a config file, the
 description or anything molbuilder wrote; those had their moment at prep
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.1).
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.1).
 
-#### What a stage needs from the runs before it, and who checks
-
-*The user, 2026-08-08: "based on how the job is run inside the stage run
-subdir, that's where the check is done."* Continuing a relaxation means a
-known set of restart files (§ 4.2a). A transport stage needs files other
-stages made — the device needs the seed's `.DM` and each electrode's `.TSHS`;
-the transmission needs the device's `<label>.TS.HSX` and the electrodes'
-`.TSHS` — and that is the kind's own graph, never a field a description sets
-(`transport.stages.inputs_of`). Both arrive in the run
-folder at the stage's first launch, before anything is sent: the restart
-files by the hand-over, the stage's inputs by the gather, under its gates and
-with the record `.gathered-from`
-([`engines/transport.md`](?doc=engines/transport.md) § 6.1; `--gather` on a
-later launch, [`job-system.md`](?doc=execution/job-system.md) § 5.4). The run
-script checks none of it (§ 4.4).
-
-#### The monitor beside the engine
-
-Each run has a monitor, `mb_monitor.pyz`, which travels with the job, runs
-beside the engine, follows the run script's process, appends what it learns
-to its own log and sends the reports the calculation asks for. It observes
-and notifies; it never decides and never changes the calculation
-([`run-reports.md`](?doc=execution/run-reports.md) § 5; its lifecycle § 2.4).
+#### The two rules
 
 **Rule 1 — one calculation per directory.** Each calculation has its own
 folder, each stage a folder of its own and each run a folder below it
-([`project-layout.md`](?doc=execution/project-layout.md) § 1). A run folder
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1). A run folder
 holds its stage's input and the engine's outputs, and never the input of a
 *different* calculation — SIESTA's restart files (`<label>.XV`, `.DM`, `.CG`)
 are named on the label alone, so a second calculation's `SystemLabel` would
 overwrite them. PySCF's checkpoint and trajectory follow the same rule.
 
-**Rule 2 — every file shares one basename.** Every file the generator writes
+**Rule 2 — every file shares one basename.** Every file prep writes
 and a reader opens carries the same basename:
 
 - **SIESTA** — the deck's `SystemLabel`. A transport lead's is its own,
@@ -126,7 +105,7 @@ and a reader opens carries the same basename:
 
 The basename is one token of `[A-Za-z0-9_-]` — no space, dot or slash. What
 you type becomes one by
-[`run-identity.md`](?doc=execution/run-identity.md) § 3; a config holding
+[`execution/run-identity.md`](?doc=execution/run-identity.md) § 3; a config holding
 anything else is refused (`config/siesta.py::_validate_basename`).
 It stays the same across a calculation's stages, which is what lets SIESTA
 pick up `<basename>.XV` and `.DM` from the stage before.
@@ -142,6 +121,30 @@ takes the identity the deck was written *for* and checks that the deck states
 it, which accepts both emitted spellings (`JOB = "name"`, the vibration
 deck's aligned `JOB   = 'name'`) and answers the question that matters.
 
+#### What a stage needs from the runs before it, and who checks
+
+*The user, 2026-08-08: "based on how the job is run inside the stage run
+subdir, that's where the check is done."* Continuing a relaxation means a
+known set of restart files (§ 4.2a). A transport stage needs files other
+stages made — the device needs the seed's `.DM` and each electrode's `.TSHS`;
+the transmission needs the device's `<label>.TS.HSX` and the electrodes'
+`.TSHS` — and that is the kind's own graph, never a field a description sets
+(`transport.stages.inputs_of`). Both arrive in the run
+folder at the stage's first launch, before anything is sent: the restart
+files by the copy launch makes (`materialize.hand_over`), the stage's inputs by the gather, under its gates and
+with the record `.gathered-from`
+([`engines/transport.md`](?doc=engines/transport.md) § 6.1; `--gather` on a
+later launch, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4). The run
+script checks none of it (§ 4.4).
+
+#### The monitor beside the engine
+
+Each run has a monitor, `mb_monitor.pyz`, which travels with the job, runs
+beside the engine, follows the run script's process, appends what it learns
+to its own log and sends the reports the calculation asks for. It observes
+and notifies; it never decides and never changes the calculation
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 5; its lifecycle § 2.4).
+
 ### 2.2 The file catalogue
 
 **`molbuilder/runfiles.py::WRITTEN` declares every file molbuilder writes
@@ -154,13 +157,13 @@ each *(user, 2026-10-04)*. A row says:
 | `level` | where it sits: the calculation's root, a stage, a run, a benchmark, a launch folder, or transient |
 | `what` · `writer` | one line a person reads; who writes it, and when |
 | `when` | the moment it appears: setup, prep, launch, run or summarize |
-| `door` | the one function its readers ask ([`architecture.md`](?doc=execution/architecture.md) § 3.2) |
-| `kind` | source · input · derived · record · result · transient ([`project-layout.md`](?doc=execution/project-layout.md) § 5) |
+| `door` | the one function its readers ask ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) |
+| `kind` | source · input · derived · record · result · transient ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 5) |
 | `staged` · `engine` · `calculation` · `only` | whether its name carries the stage token; which engine and which kinds write it; the condition when it is written only sometimes |
 | `output` | whether it is evidence of how a run went ([`model/parse.md`](?doc=model/parse.md) § 5.5) |
 | `cut_from` | the output the run script cuts this file from, by its role (the SCF-timing log's: a SIESTA-family `.out`); the row's engine is that output's |
 | `fields` · `listed_by` · `counted_by` · `travels` | a templated name's fields; which atom index a file lists by; an engine input's numbering; whether it travels beside a deck into every folder the deck runs in |
-| `reads` · `stderr_apart` | for a file a reader of ours reads by its role, the reader that answers each question about it, `module:NAME` — how a run ended, its stops, its live reading pass, its loop's words, its SCF rows, its timing, the stamped rows its timing is taken over, the engine's log of what it read, the run record's fields, a deck's recorded settings (the questions, `runfiles.READ_QUESTIONS`); for a run output, whether its engine's stderr stays apart ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
+| `reads` · `stderr_apart` | for a file a reader of ours reads by its role, the reader that answers each question about it, `module:NAME` — how a run ended, its stops, its live reading pass, its loop's words, its SCF rows, its timing, the stamped rows its timing is taken over, the engine's log of what it read, the run record's fields, a deck's recorded settings (the questions, `runfiles.READ_QUESTIONS`); for a run output, whether its engine's stderr stays apart ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
 
 A fixed name's owner takes its name from the catalogue — `task.json`'s from
 the row `task.py` reads — so a name is spelled once; **a role is spelled once
@@ -178,15 +181,15 @@ every reader and writer import — but a deck's, asked by its engine
   file card shows ([`web/results.md`](?doc=web/results.md) § 3b);
 - `catalogue_row(path)`, on the run door — the row a file's atoms are read
   by, as `about` reads it where a label is known, by its name alone where
-  none is ([`model/overview.md`](?doc=model/overview.md) § 2.2b);
+  none is ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F3);
 - the row's `reads`, the reader it names for each question —
   `reader(role, question)`, which every reader of an output asks, on the
   machine and beside a job, resolves it; by the rows the readers' modules
   travel with the job (`runwrap.members`,
-  [`architecture.md`](?doc=execution/architecture.md) § 3.3): a new engine's
+  [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3): a new engine's
   output is one row *(the user, 2026-11-03: "One column on the catalogue
   row")*;
-- the manifest, [`project-layout.md`](?doc=execution/project-layout.md) § 5,
+- the manifest, [`execution/project-layout.md`](?doc=execution/project-layout.md) § 5,
   rendered from the rows by `tools/manifest.py`; a check fails when the two
   differ, so a row is edited in the catalogue and never in the document.
 
@@ -206,7 +209,7 @@ ours that reads it, or none; each named in code by its constant
 holds what molbuilder itself composes, reads or carries, and the other files
 of a run it explains by name (SIESTA's `MESSAGES`, `CLOCK`, …) *(the user,
 2026-11-03: kept)* — the
-rows [`project-layout.md`](?doc=execution/project-layout.md) § 5.4 is rendered
+rows [`execution/project-layout.md`](?doc=execution/project-layout.md) § 5.4 is rendered
 from — and *did the engine leave this?* is still answered by subtraction from
 `WRITTEN`. **Which of them carry is the engine's restart-file list's**
 (§ 4.2a): every file a shipped list names is a row here, checked when the list
@@ -217,8 +220,8 @@ never overlap, checked when the catalogue loads.
 
 **SIESTA's history is the run's own, under SIESTA's names.** SIESTA appends
 every step to `<SystemLabel>.MD.nc`, `.MD`, `.MDE` and `.ANI`, and reads none
-of them back. A run folder holds one start, and no hand-over copies a history
-into a new run, so the four hold that run's steps alone. Which of them a run
+of them back. A run folder holds one start, and no run's hand-over (`materialize.HandOver`)
+copies a history into a new run, so the four hold that run's steps alone. Which of them a run
 writes is its deck's: `WriteMDhistory` the first three, `WriteMDXmol` the
 animation.
 
@@ -263,7 +266,7 @@ stage's geometry and density to the next, so a token in them would make every
 stage look for a file only its own stage wrote.
 
 **A run file carries no counter.** The folder is the run and holds one start
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so nothing
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so nothing
 in a name numbers it. `_` introduces the stage, which is a name; that is what
 makes the name reversible.
 
@@ -281,7 +284,7 @@ other engine — a SIESTA relaxation into a PySCF spectrum *(user,
 
 ### Which door to call — before you write code that names a file
 
-**Rule A14** ([`architecture.md`](?doc=execution/architecture.md) § 7). If you
+**Rule A14** ([`execution/architecture.md`](?doc=execution/architecture.md) § 7). If you
 are about to build, find, glob or split the name of a file a run produces,
 you are calling `runfiles`. There is no case where concatenating one is
 right:
@@ -301,7 +304,7 @@ right:
 | a label and a stage → every file that will appear, a line each | `manifest(label, stage, engine, when, calculation)` |
 | a folder and a label → which of its files are that label's | `find(directory, label, role=, stage=)`; which of them molbuilder wrote is `about`'s |
 | a folder and a dotted role, before anything says whose | `find_by_role(directory, role)` |
-| a file → the run it belongs to, and that run's other files | `run_of(path)` → `Run`: `Run.file(role)`, `.on_label(role)`, `.deck`, `.stdout`, `.session_log` (`runs.on_label_at(folder, role)` at a run of points' root). The run door ([`architecture.md`](?doc=execution/architecture.md) § 3.2) reads the label from the description, never from a deck or a name |
+| a file → the run it belongs to, and that run's other files | `run_of(path)` → `Run`: `Run.file(role)`, `.on_label(role)`, `.deck`, `.stdout`, `.session_log` (`runs.on_label_at(folder, role)` at a run of points' root). The run door ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) reads the label from the description, never from a deck or a name |
 | a file → what it is | `about(path)`, on the run door |
 | a file → the catalogue row its atoms are read by (which index it lists them by, which numbering its own text counts them by) | `catalogue_row(path)`, on the run door: read back with its folder's label; where no label is known, by its name alone — `row_without_label`: a fixed name, else a dotted role |
 | a name known to be one of your run's outputs → its role | `role_of(name)` — never for a name met in a folder a calculation claims, which is read back with its label (`about`); where no label is known, a file's row by its name is `row_without_label` |
@@ -368,23 +371,23 @@ caller holding a role read off a name in a folder asks the rows first
 (`read_roles`): such a name may be no file of ours. `engine_of_role` and
 `cut_from_output` say what a row says, `None` for a role no row names.
 
-**The generator is the guarantee, and it is tested as one.**
+**The one module is the guarantee, and it is tested as one.**
 `tests/test_runfile_names.py` drives `compose` and `parse` over the product of
 their segments and asserts the round trip, and what each segment refuses: a
 label that could not be read back, a malformed stage, a stage *position*, a
 role neither table declares, a field its role does not carry, a counter. A name is correct because it came
-out of a checked generator, not because a search of the output found nothing
+out of the checked module, not because a search of the output found nothing
 wrong.
 
 ### 2.3 The stages of one calculation share the label
 
 The stages of a calculation keep **one** label, unsuffixed, so the engine's
 restart files carry between them under the engine's own names
-(`MD.UseSaveXV`, `DM.UseSaveDM`, `MD.UseSaveCG` read `<label>.XV`, `.DM`,
-`.CG`). Only the files molbuilder names for a stage carry its token,
+([`execution/run-identity.md`](?doc=execution/run-identity.md) § 3.2; the
+keywords that read them, § 4). Only the files molbuilder names for a stage carry its token,
 `<label>_<NN>_<name>…`: its deck and run script, written in the stage's folder
 and copied into each run, and each run's stdout and progress log (the tree is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.1). Every stage
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1). Every stage
 runs as a separate process, on both engines
 ([`engines/stages.md`](?doc=engines/stages.md) § 1.1a), and each run has its
 own `<label>_<token>.molwatch.log` — seeded by prep in the first run, written
@@ -401,7 +404,7 @@ a different question with its own answer — the benchmark summary
 When the Results tab is handed a folder instead of a file, the run door
 answers which one file opens (`runs.openable`, `runs.folder_answer`), by what
 the folder is
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.4a): a run of
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a): a run of
 ours opens at the first role its calculation produces in which it has a file;
 a container opens its calculation's product, or nothing; a folder no
 calculation claims tries the catalogue's roles, newest file first, and reads
@@ -416,7 +419,7 @@ the file inside it.
 A calculation is a folder at the third level of the projects tree:
 `projects/<project>/<topic>/<calculation>/`, or below it in folders of your
 own — never inside another calculation's folder
-([`project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a).
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a).
 Every door that describes refuses a folder above that place — the root, a
 project, a bare topic — and a file where a folder goes, naming it, measured
 from the tree the folder lies in, and holds each folder it makes on the way to
@@ -426,7 +429,7 @@ project makes one (`projects.populate_project_skeleton`, the one way a project
 comes to be).
 The three upper levels are organisational only; what is inside a calculation,
 and who creates each level, is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.1 and § 1.4a.
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1 and § 1.4a.
 
 **Each path segment is one token of `[A-Za-z0-9_-]`** (its one home
 `runfiles.NAME_CHARS`). `<project>` and `<calculation>` are what you type;
@@ -436,16 +439,42 @@ project is made whole with its topic folders; a new one under a project takes
 a topic's name; below, a token.
 **The tree's own folders at its root are no project**: its pseudopotential
 library (§ 2.5a) and `notebooks/`, holding molbuilder's example notebooks
-in `notebooks/examples/`
-([`project-layout.md`](?doc=execution/project-layout.md) § 2.6) — one list
+in `notebooks/examples/` (below) — one list
 of them (`projects._tree_own_folders`), which `projects.list_projects`
 lists none of, as it lists no hidden folder. No page makes a folder at the
 root, so every installation makes both
 ([`configuration.md`](?doc=configuration.md) § 3.2).
 
+**Beside the projects, the tree's root holds molbuilder's example notebooks**,
+`notebooks/examples/` — molbuilder's own folder *(the user, 2026-11-27)*,
+written by `molbuilder examples` and by every installation (`envs
+init-config`, which `envs bootstrap` runs;
+[`ops/installation.md`](?doc=ops/installation.md) § 2.1) through one door,
+`projects.write_examples`:
+
+- each notebook molbuilder ships (`molbuilder/data/examples/*.ipynb`) is
+  written there, the current version in place of the one there — one already
+  holding the shipped bytes kept — each said as written, replaced or kept;
+- an example changed there is replaced at the next `molbuilder examples` or
+  installation, so a person saves theirs under another name first;
+- a file there that molbuilder does not ship is left as it is, and a person's
+  own notebooks elsewhere in `notebooks/` are theirs.
+
+**The examples are installation's last step, and never fatal**
+([`configuration.md`](?doc=configuration.md) § 3.2: the seeding keeps what
+it made): a tree that cannot be written is said in that step's line, with
+`molbuilder examples` to write them once it can, and the seeding finishes;
+`molbuilder examples` itself refuses it in words. What an example reads stays
+in molbuilder's package — the vibration notebook's two carried runs, a PySCF
+methanol and a SIESTA CO₂, each of which in the tree would be a calculation
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1) —
+and every file it carries there is one git keeps in a commit. Held by
+`tests/test_the_shipped_examples.py`, and the installation's call by
+`tests/test_seeding_a_fresh_machine.py`.
+
 **The canonical topics** (`projects.CANONICAL_TOPICS`): the two storage
 topics, **one run topic per calculation kind** — the kind's `topic` in the
-kind table ([`architecture.md`](?doc=execution/architecture.md) § 3.3) — and
+kind table ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) — and
 the free-form `user`, in that order:
 
 | topic | from | used for |
@@ -485,9 +514,13 @@ every calculation in it would find no tree, and its citations and
 `psml_lib` would name nothing.
 
 **A launched job needs nothing from the checkout.** The run script, the decks
-and the code a run reads itself with travel inside the calculation
-(`mb_monitor.pyz`, and `mb_pyscf.pyz` beside a PySCF script,
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 2.0a), so a
+and the code a run reads itself with travel inside the calculation — the
+bundles `mb_monitor.pyz` beside every run, `mb_pyscf.pyz` beside a PySCF
+script and `mb_vibration.pyz` beside every call of a SIESTA vibration
+(`runwrap.BUNDLES`; what each carries and the rule for joining one,
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What
+ships beside a job*; at run time,
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.0a) — so a
 calculation moved to a cluster where you may install nothing still runs
 *(user, 2026-08-22)*.
 
@@ -498,8 +531,7 @@ The tree's API is `molbuilder/projects.py`: `validate_name`,
 `segments` and `address` (a folder's place in the tree, as segments and as an
 address),
 `populate_project_skeleton`, `examples_dir` / `write_examples` (molbuilder's
-example notebooks in the tree's `notebooks/examples/`,
-[`project-layout.md`](?doc=execution/project-layout.md) § 2.6), and
+example notebooks in the tree's `notebooks/examples/`, above), and
 `list_projects` / `list_topics` / `list_structures` (the `structure_*` names
 mean the calculation level).
 
@@ -521,7 +553,7 @@ root, so `projects/pseudopotential` looks for a `projects/` inside the tree;
 the refusal says so rather than stripping it.
 
 **Nothing is tried and discarded** (rule **A10**,
-[`architecture.md`](?doc=execution/architecture.md) § 7): a spelling names
+[`execution/architecture.md`](?doc=execution/architecture.md) § 7): a spelling names
 exactly one folder, and a miss is reported against that folder.
 
 **Which files are checked is which files are opened.** `prep` and the
@@ -530,7 +562,7 @@ calculation's own folder first, then the library for what it lacks — the
 template's `psml_lib` on SIESTA, the cited run's folder on transport. So a
 calculation whose files sit beside it needs no `psml_lib`, and a library
 missing a species the calculation already has refuses nothing. Before a
-calculation folder exists only the library can answer; how the web preflight and
+calculation folder exists only the library can answer; how the live preflight and
 the Send report a species no library covers is
 [`science/pseudopotentials.md`](?doc=science/pseudopotentials.md) § 1.
 
@@ -577,7 +609,7 @@ one `click` option shared by all seven verbs (`_cli._bundle_option`), so the
 rule, the fence and the refusal text exist once. `describe` differs in one
 parameter of it — its calculation may not exist yet, because describing
 creates it. `describe` is not a `jobset` verb
-([`job-request.md`](?doc=execution/job-request.md) § 9).
+([`execution/job-request.md`](?doc=execution/job-request.md) § 9).
 
 ### 2.6 The run script — `.run.sh` and `.sbatch`
 
@@ -588,17 +620,17 @@ through `jobset/prep.py`). The machine's preamble and activation are taken
 from its record and baked in as literals; at run time the script reads only
 what its launch and the scheduler tell it, the hardware, and the engine build
 (§ 2.1)
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.1;
-[`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.1;
+[`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
 A job that walks several members — a group, a run of points, a benchmark's
 shelves — has its header written at its prep (`prep.walk_header_of`) and its
 walk script written at its launch from the members still to run
-([`job-system.md`](?doc=execution/job-system.md) § 6.0). There is no
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0). There is no
 `molbuilder run`: `prep` makes the folder and its script, and `jobset launch`
 starts it *(user, 2026-08-11)*.
 
 **The engine's environment is chosen at prep, from its engine's record**
-([`architecture.md`](?doc=execution/architecture.md) § 3.3): its `environment`
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3): its `environment`
 category — `siesta`, `pyscf`, whose environments are `molbuilder-siesta`,
 `molbuilder-pySCF` — or its `gpu_environment`, `siesta-gpu`
 (`molbuilder-siesta-gpu`), when the job's GPU request says it uses a GPU
@@ -606,9 +638,9 @@ category — `siesta`, `pyscf`, whose environments are `molbuilder-siesta`,
 deck); an env you name always wins. **One run script serves every engine**: the
 record, the job, a catalogue item's declaration (`launch`, `limit_applied_by`) and the
 parse layer's tables for the output's role decide each block below, and nothing
-in it is chosen by the engine's name or the deck's suffix. A program's launcher is chosen on the node
+in it is chosen by the engine's name or the deck's suffix. A program's MPI launcher is chosen on the node
 by the build probe (§ 2.1); a deck that is a script runs on its environment's
-own python. Both are [`running-a-job.md`](?doc=execution/running-a-job.md)
+own python. Both are [`execution/running-a-job.md`](?doc=execution/running-a-job.md)
 § 2.3.
 
 #### What a run script is made of
@@ -616,7 +648,7 @@ own python. Both are [`running-a-job.md`](?doc=execution/running-a-job.md)
 **Each block is work on a compute node, so the list is closed.** A generated
 run script holds these and nothing else. The order they run in, step by
 step, and what each one does at run time — its exit codes and its
-refusals — is [`running-a-job.md`](?doc=execution/running-a-job.md) § 1.
+refusals — is [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 1.
 **Adding a block is a contract change**: anything that computes, decides or
 arranges files belongs to Python on the host.
 
@@ -626,11 +658,11 @@ arranges files belongs to Python on the host.
 | header comment | what the script is, that `jobset launch` starts it, what its deck reads of the restart files a launch copies in (§ 4.1), and that it changes no directory |
 | **Arguments** | the flags the script takes, read once before anything is written |
 | the time limit | the job's start (`MB_JOB_STARTED`) and the time-limit slack, for the engine |
-| **One start per run** | the guard that keeps a run folder to one start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) |
+| **One start per run** | the guard that keeps a run folder to one start ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) |
 | **Launch-door gate** | the guard that takes a start only from `jobset launch`, which says so in `MB_LAUNCHED_BY` |
 | **Session log** | `<stem>.runwrap.log`, the start's own log |
-| **The one exit trap** | the script's one EXIT trap, and one handler for every signal that stops a run (`runwrap._STOPPING_SIGNALS`); it writes the conclusion marker of a script that failed on its own ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3) |
-| **Preamble preflight** | *(a preamble line that sources a file by absolute path, on its own)* each such file checked readable on the node before the preamble runs; one missing stops the run, naming the path, the record it was baked from and where to fix it ([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.0a) |
+| **The one exit trap** | the script's one EXIT trap, and one handler for every signal that stops a run (`runwrap._STOPPING_SIGNALS`); it writes the conclusion marker of a script that failed on its own ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3) |
+| **Preamble preflight** | *(a preamble line that sources a file by absolute path, on its own)* each such file checked readable on the node before the preamble runs; one missing stops the run, naming the path, the record it was baked from and where to fix it ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.0a) |
 | **Baked preamble** | the target machine's own lines, verbatim from its record |
 | **Activation** | the record's one activation statement, verbatim |
 | the node's shape | the node's physical cores and sockets (`lscpu`), logged |
@@ -639,25 +671,25 @@ arranges files belongs to Python on the host.
 | **The job's python** | `$_mb_py`, the activated env's own python |
 | **Runtime status banner** | what the run holds of the restart files, read at run time, and the atoms its deck holds, stated at prep from its ATOM-METADATA record (§ 3.4); printed, with the program and its build, its counts and its time limit, once the launch is chosen |
 | **GPU load-balance** | *(the same)* each MPI rank matched to a visible GPU |
-| the occupancy notice | *(an engine that runs ranks)* the rank count set against the deck's own orbital estimate ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.1a) |
+| the occupancy notice | *(an engine that runs ranks)* the rank count set against the deck's own orbital estimate ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.1a) |
 | **Thread / BLAS pinning** | the OpenMP thread export; where the engine runs ranks, MKL and OpenBLAS pinned to one thread; where ranks are placed on GPUs, the threads bound (`OMP_PROC_BIND`, `OMP_PLACES`) |
 | **MPS daemon** | *(a job that uses a GPU, its engine running ranks)* the per-job daemon when ranks share a GPU |
-| the memory cap | *(the run states `max_memory_mb`, and the item's `limit_applied_by` says the run script applies it, [`engines/template.md`](?doc=engines/template.md) § 5)* `ulimit -v` before the program |
-| **The program: its env's own** | *(an engine that runs a program)* the program, the first on `PATH` in a folder of the job's environment; none there stops the job before its engine starts ([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.3) |
-| **Probe the program's build** | *(an engine that runs a program)* the build's parallelisations, which choose the launcher (§ 2.1) — under MPI the environment's own `mpirun`, none stopping the job |
+| the memory cap | *(the run states `max_memory_mb`, and the item's `limit_applied_by` says the run script applies it, [`engines/template.md`](?doc=engines/template.md) § 6, *A `wrapper` item's two keys*)* `ulimit -v` before the program |
+| **The program: its env's own** | *(an engine that runs a program)* the program, the first on `PATH` in a folder of the job's environment; none there stops the job before its engine starts ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3) |
+| **Probe the program's build** | *(an engine that runs a program)* the build's parallelisations, which choose the MPI launcher (§ 2.1) — under MPI the environment's own `mpirun`, none stopping the job |
 | **The deck is a script** | *(an engine whose deck is a script)* the launch on the job's python, one process |
 | **GPU<->CPU socket co-location** | *(a job that uses a GPU, its engine running ranks)* ranks pinned beside the GPU's NUMA node, each rank starting the job's program |
 | **Record resolved launch command + placement** | the command's shape and the placement, logged before the time limit is counted; the command as you would type it — the time limit's words included — logged as the engine starts (`the command:`, in the launch block) |
 | **Dry-run preview** | `--dry-run`: the command's shape and each value's source, nothing started |
 | **SCF per-iteration timing instrument** | *(where the file catalogue cuts a file from the output — the timing log's row names its `cut_from`, a SIESTA output — its rows recognised by the patterns the output's row names, its `reads`' `scf_rows`)* the per-iteration timing log a benchmark reads |
 | **How a run ended** | `_mb_ending`, the script's question to the framework's reader of endings, and the one ask `_mb_ending_able` — see below |
-| **Background job monitor** | `mb_monitor.pyz` at `nice 19`, watching the script's process ([`run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.6) |
+| **Background job monitor** | `mb_monitor.pyz` at `nice 19`, watching the script's process ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.6) |
 | **Can the job finish itself?** | *(a job with a finish)* the check that the finish bundle loads on the job's python ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) |
 | **Your own lines, before the engine** | USER-CUSTOM-BEFORE-ENGINE, the run script's zone run before the engine (§ 3.5) |
-| **The run's report step: point started** | *(a point of a run of points)* [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 9 |
-| **What the engine will read** | *(a deck that states keywords)* the `effective-parameters` record: a row for each catalogue item the stage reads (its kind's, its stage's roles') that writes a keyword into its deck, with its default, then the deck as the engine parses it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) |
+| **The run's report step: point started** | *(a point of a run of points)* [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 9 |
+| **What the engine will read** | *(a deck that states keywords)* the `effective-parameters` block: a row for each catalogue item the stage reads (its kind's, its stage's roles') that writes a keyword into its deck, with its default, then the deck as the engine parses it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) |
 | **Launch the engine + capture exit** | the job's start and the time limit it was told, logged (`wrapper_log.JOB_LINE`); the time limit left, told to the engine; the engine, run as a child, never `exec`'d; after a failure, `_mb_ending` — see below |
-| **The run's report step: point ended** | *(a point of a run of points)* [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 10 |
+| **The run's report step: point ended** | *(a point of a run of points)* [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, operation 10 |
 | **Your own lines, after the engine** | USER-CUSTOM, the run script's zone run after the engine and the run's own steps after it (§ 3.5) — then the conclusion marker |
 
 **`_mb_ending` is the script's question to the framework's reader of endings**
@@ -667,13 +699,13 @@ question it prints the ending in words; `out-of-time` answers by exit status, 0
 for yes, 1 for no; `advice` prints the advice for the cause, exit 0 where there is
 some and 1 where there is none; 2, for any of them, when the ending cannot be read
 — asked once first, *the one ask*. What it answers and what the script then prints
-is [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5.
+is [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5.
 
 #### Plain, readable bash
 
 - **Activation is the machine record's line, never `conda run`**: `conda
   activate <env>` or `source activate <env>`, after the record's preamble
-  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 5.2). The job's
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.2). The job's
   python is the env's own, found through `CONDA_PREFIX`.
 - **A run's outputs are its own and never overwritten.** stdout goes to its
   engine's stdout role in the file catalogue (`runfiles.stdout_roles`) —
@@ -682,17 +714,17 @@ is [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5.
 - **`run-` is a reserved folder prefix, and its members are numbers.** A run
   folder is made in Python — the first when the stage is prepared, each next
   by the launch that sends it — never by the script
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.2).
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.2).
 
 **Two layers.** For a machine whose scheduler has a queue, `prep` writes an
 outer `<stem>.sbatch` beside the `.run.sh` — the header, which runs
 `bash <stem>.run.sh "$@"` — and `jobset launch` alone sends it; a machine with
 no queue (`workstation`), or `prep --no-sbatch`, gets none, and `jobset launch`
 starts the `.run.sh` itself. The header's lines, when it is withheld and the
-line that sends it are [`scheduler.md`](?doc=execution/scheduler.md) § 6a.
+line that sends it are [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a.
 molbuilder does not manage the launched process: the monitor watches and
 tells, and the Results tab reads the folder back
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
 
 ### 2.7 What the layout does not govern
 
@@ -763,46 +795,56 @@ restore`) or the stage prepared again.
 
 **Which file carries which block:**
 
-| block | SIESTA `.fdf` | PySCF `.py` | TranSIESTA `.fdf` | run script `.run.sh` |
-|---|:--:|:--:|:--:|:--:|
-| PROVENANCE | ✅ | ✅ | ✅ | ✅ |
-| BENCH-MARKS | ✅ | — | — | — |
-| ATOM-METADATA | ✅ | ✅ | ✅ | — |
-| ENGINE-OFFSET | ✅ | ✅ | ✅ | — |
-| VIBRATION | ✅¹ | — | — | — |
-| SHARED | — | — | ✅² | — |
-| USER-CUSTOM | ✅ | ✅ | ✅ | ✅³ |
-| USER-CUSTOM-BEFORE-ENGINE | — | — | — | ✅³ |
-| RUN-SETTINGS | — | ✅ | — | — |
+| block | SIESTA `.fdf` | PySCF `.py` | TranSIESTA `.fdf` | run script `.run.sh` | written by |
+|---|:--:|:--:|:--:|:--:|---|
+| PROVENANCE | ✅ | ✅ | ✅ | ✅ | `script_emit.emit_provenance` |
+| BENCH-MARKS | ✅ | — | — | — | `script_emit.emit_bench_marks` |
+| ATOM-METADATA | ✅ | ✅ | ✅ | — | `script_emit.emit_atom_metadata` |
+| ENGINE-OFFSET | ✅ | ✅ | ✅ | — | `script_emit.emit_engine_offset` |
+| VIBRATION | ✅¹ | — | — | — | `script_emit.emit_vibration_record` |
+| SHARED | — | — | ✅² | — | the transmission deck's own writer (`transport/deck.py`) |
+| USER-CUSTOM | ✅ | ✅ | ✅ | ✅³ | `script_emit.emit_user_custom_placeholder` |
+| USER-CUSTOM-BEFORE-ENGINE | — | — | — | ✅³ | `script_emit.emit_user_custom_placeholder` |
+| RUN-SETTINGS | — | ✅ | — | — | `pyscf.input.emit_run_settings_block` |
+
+The machine-record banner before them is `script_emit.machine_record_banner`;
+`script_emit.render_deck` writes every deck's blocks after its engine body, so
+a change to a block lands in every engine at once.
 
 ¹ A force-constant deck only (`script_emit.emit_vibration_record`, read by
 `deck_record.extract_vibration_record`): the stationarity criterion, your
 statement, the thermochemistry's temperature, every atom's mass, *Raman
 for*, and the structure's title, identity columns and notes, which the job's
 record step and finish read
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3, § 5.11).
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3; [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 4).
 ² A transmission point that shares energies with a finished calculation's
 point: the energies it computes and the point it shares with, inside its
-engine body ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16).
+engine body ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8).
 ³ The run script's two zones of your own lines, one before its engine and
 one after it (§ 3.5).
 
 - **ENGINE-OFFSET** states where the deck's atoms were placed — the resolved
-  cell, the offset applied, the axis kinds, whether the origin was stated;
-  every deck carries it, and a spec without a frame is refused
+  cell (which holds the vacuum), the offset applied, the axis kinds, whether
+  the origin was stated; the box is stated once in a deck, here, and
+  ATOM-METADATA carries every other field. Every deck carries it, and a spec without a frame is refused
   ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
   § 6.0).
 - **RUN-SETTINGS** is a PySCF script's first lines, live code before its first
   import: the names it gives every run setting it carries — `THREADS`,
   `USE_GPU`, `GPU_COUNT`, `MAX_MEMORY_MB`, `WALL_SLACK` — which every other
-  line reads by name, the effective-parameters table included. The
+  line reads by name, the `effective-parameters` block included. The
   same-calculation door sets it aside, so a launched stage may be launched
   with another request and its script stay the same calculation
-  ([`job-request.md`](?doc=execution/job-request.md) § 6). A SIESTA deck needs
+  ([`execution/job-request.md`](?doc=execution/job-request.md) § 6). A SIESTA deck needs
   no such block: its door reads keywords by name.
 - **BENCH-MARKS is SIESTA's alone** *(user, 2026-09-03)*: the benchmark lane
-  speaks SIESTA ([`job-request.md`](?doc=execution/job-request.md) § 3.4), so a
+  speaks SIESTA ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.4), so a
   PySCF block would advertise something nothing can use.
+- **The `effective-parameters` block is no deck block.** It is printed into
+  the run log: by the run script at launch for a deck that states keywords
+  (§ 2.6, *What the engine will read*), by a PySCF script itself after its
+  setup. Its format, what each engine fills in and how the run record reads it
+  are [`model/parse.md`](?doc=model/parse.md) § 5d.3a.
 
 ### 3.2 PROVENANCE — the generation snapshot
 
@@ -837,14 +879,14 @@ script:
   the layout of the body. A TranSIESTA deck says `siesta`: same engine, same
   `.fdf` contract (`transport/deck.py::transport_spec`). How a reader weighs
   this against a run's other declarations is
-  [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2.
+  [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2.
 - **`generator-version`** is molbuilder's version and its git commit
   (`script_emit.generator_version`). A later molbuilder reads it
   (`deck_record.written_by`): `jobset status` says a stage another molbuilder
   prepared is *ready to launch (prepared by molbuilder X)*; the version moves
   with every change to what molbuilder writes
-  ([`process/conventions.md`](?doc=process/conventions.md) § 2), and what
-  changed is the [changelog](?doc=process/changelog.md). Nothing refuses on
+  ([`process/conventions.md`](?doc=process/conventions.md) § 2a), and what
+  changed is [`process/changelog.md`](?doc=process/changelog.md). Nothing refuses on
   it: the transport gather asks whether the upstream run ran the deck prep
   wrote for its stage, by what the engine computes from the two decks
   (`deck_record.same_calculation`), never by which molbuilder wrote them. A
@@ -859,7 +901,7 @@ script:
   `resolve`'s layer (*a pin · a sweep point · this stage's override · the
   stage's role*), a run setting's source (*the stage's run card · the calculation's
   run card · the catalogue's default · not chosen*,
-  [`job-request.md`](?doc=execution/job-request.md) § 4), or the template's
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 4), or the template's
   own record (*the template · from the junction you cited · you set this · not
   chosen · not recorded*). *Not chosen* marks a value nobody chose; for an
   optional item nobody set, the row says who answers instead — the
@@ -875,7 +917,7 @@ script:
   `mpi_np` (`n/a (PySCF runs one process)` for an engine that runs one
   process). Each is the stated value:
   both engines refuse an unstated count at prep
-  ([`architecture.md`](?doc=execution/architecture.md) § 5.2). A deck carries
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2). A deck carries
   none.
 - **Keys are additive.** PROVENANCE has no version tag; an old parser ignores
   a key it does not know.
@@ -908,7 +950,7 @@ Which engine-body fields a benchmark may override, and within what limits:
   `mpi_np`, the rank count the deck was rendered for. Nothing reads them as a
   launch: one prep renders a deck and its launch together, and launch sends
   what prep wrote (rule **A3**,
-  [`architecture.md`](?doc=execution/architecture.md) § 7).
+  [`execution/architecture.md`](?doc=execution/architecture.md) § 7).
 - **`field` lines declare the only parameters a tool may override**
   (SIESTA's, `siesta.input.BENCH_ITEMS`, beside its deck writer, each line
   built from its catalogue item, `siesta.input.bench_fields`). `anchor` names the keyword a value
@@ -931,7 +973,7 @@ Which engine-body fields a benchmark may override, and within what limits:
 - **`BlockSize`'s window is this deck's.** SIESTA distributes orbitals, not
   atoms, so the ceiling is the largest power of two under
   `min(256, floor(n_orbitals_est / mpi_np))` (on one rank, a size ladder up to
-  8); the floor is 1 on CPU and 8 on GPU; and the window widens to contain the
+  8); the lower bound is 1 on CPU and 8 on GPU; and the window widens to contain the
   value the deck carries (`siesta/input.py::_block_size_bounds`). A 20-atom
   molecule on 16 ranks has 200 estimated orbitals, a ceiling of 8. Why the
   value matters is [`engines/tuning.md`](?doc=engines/tuning.md) § 2.11.
@@ -951,8 +993,8 @@ uses it: a free string has no order to sweep.
 
 ### 3.4 ATOM-METADATA — labels that ride with the deck (`.fdf` / `.py`)
 
-The region, frozen-atom and annotation metadata a `.molstruct.json` sidecar
-carries beside an `.xyz`, embedded so a deck copied into a run does not strand
+The region labels (the held atoms' label among them) and annotations a
+`.molstruct.json` sidecar carries beside an `.xyz`, embedded so a deck copied into a run does not strand
 it. The payload is the sidecar's schema
 ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2), built
 by its owner, `molstruct.atom_metadata_record(struct, …)`, and read through the
@@ -985,7 +1027,7 @@ structure module ([`model/structure.md`](?doc=model/structure.md) § 0.1):
   empty where the structure has none — always its atom count
   (`n_atoms_total`, the count every map of its run is made from) and its order
   record (`atom_order`, the run's one order record, `null` in the user order;
-  [`model/overview.md`](?doc=model/overview.md) § 2.2a). A deck written from a
+  [`model/atom-index.md`](?doc=model/atom-index.md) § 4.2). A deck written from a
   reordered copy — a SIESTA vibration's every stage, every transport stage but
   the electrodes — states its order here. The block carries every metadata
   field but the box (ENGINE-OFFSET's) and the view's
@@ -1005,18 +1047,23 @@ structure module ([`model/structure.md`](?doc=model/structure.md) § 0.1):
 - **A block with nothing to say labels nothing.** The block is read through
   one predicate (`structure.atom_metadata_has_something`): a block with
   nothing to say — no label, channel, named value or order record — reads as
-  a deck that labels nothing and never hides a sidecar. A deck of a kind that
+  a deck that labels nothing and never hides a sidecar. The run's view asks
+  the same predicate (`runs.Declared.atom_metadata_for`), so a deck stating
+  only customized rows is read. A deck of a kind that
   reorders whose block states no `atom_order` is refused by name by a door
   that builds from its run, and a door that shows it says so
   (`runs.Declared.order_unstated`).
-- **Frozen atoms are a label inside `regions`**, named by
+- **A deck is one frame.** Read onto the several frames an engine wrote from
+  it, its named values are the structure's rows and the first frame's
+  (`Structure.apply_atom_metadata`).
+- **The held atoms are a label inside `regions`**, named by
   `structure.FROZEN_LABEL` (`frozen_atoms`), not a string typed here:
-  transport looks up electrode, bridge and frozen membership in this block.
+  transport looks up electrode, bridge and held membership in this block.
 - **Indices count from 0**, matching the sidecar and `Structure.regions`;
   SIESTA's `%block Geometry.Constraints` in the same file counts from 1. A tool
   must not assume one indexing for both.
 - **No `geometry_hash`**: the metadata and the coordinates are written by one
-  generator pass and cannot drift apart.
+  pass of the deck writer and cannot drift apart.
 - **The block wins over a sidecar.** A deck with this block beside a
   `.molstruct.json` is read from the block; the sidecar is for plain `.xyz`
   loads.
@@ -1071,14 +1118,15 @@ saved it:
 
 A launched stage is prepared again only when each deck is the same
 calculation its runs ran
-([`job-request.md`](?doc=execution/job-request.md) § 5).
+([`execution/job-request.md`](?doc=execution/job-request.md) § 5).
 
 **What a deck's zone is for.** Things an engine supports that molbuilder's
 forms do not model — a SIESTA `%block` with no form field, a PySCF call, a Lua
 script driving SIESTA. Text written into a stage's deck lives in that one
 folder: a first prep on another machine has no deck to read it from. A
-person's own engine text as an input of its own is
-[`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e.
+person's own engine text as an input of its own is not designed yet:
+[`plans/plan.md`](?doc=plans/plan.md), *After the finish line*, *a person's
+engine text as an input*.
 
 ### 3.6 Versioning and what a tool may assume
 
@@ -1099,8 +1147,8 @@ on the roads § 3.5 marks kept.
 
 ### 3.7 The template — `engines/template.md`
 
-A template is the description a deck is rendered **from** — not a generated
-file, not a deck — and its format, items and `kind` vocabulary are
+A template is the part of the description that holds every setting with its
+value — what a deck is rendered **from** — not a generated file, not a deck — and its format, items and `kind` vocabulary are
 [`engines/template.md`](?doc=engines/template.md). This document keeps its
 name, `<label>.template.toml` (§ 6.3), and its registry row (§ 6.1).
 
@@ -1112,25 +1160,27 @@ How a run starts from what a run before it left — the same to you on both
 engines though the machinery differs: SIESTA resumes inside its binary from
 `.DM` and `.XV`; a PySCF script carries the read branches itself. What a
 stage takes at its launch, `--from`, `--cold` and launching again are
-[`job-system.md`](?doc=execution/job-system.md) § 5.4.
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.4.
 
 ### 4.1 Warm and cold are decided at launch
 
 | | what happens |
 |---|---|
 | **the label** | every deck declares it in one literal (`SystemLabel` / `JOB = "…"`), and the engine names its restart files on it: `<label>.XV`, `<label>.chk` |
-| **warm** | `launch` copies the restart files of the run a stage continues from into its new run, and records which run (`run.json`'s `continued_from`, the one record of it). The engine reads them as its deck says — SIESTA's restart keywords, a PySCF script's reads gated on its described `continue` ([`run-identity.md`](?doc=execution/run-identity.md) § 4) |
+| **warm** | `launch` copies the restart files of the run a stage continues from into its new run, and records which run (`run.json`'s `continued_from`, the one record of it). The engine reads them as its deck says — SIESTA's restart keywords, a PySCF script's reads gated on its described `continue` ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 4) |
 | **cold** | `launch --cold` copies nothing: the run holds its stage's own files, and the engine starts from the deck |
 
 **Cold needs no sweep.** A run folder is opened empty and filled by prep and
-launch alone ([`project-layout.md`](?doc=execution/project-layout.md)
+launch alone ([`execution/project-layout.md`](?doc=execution/project-layout.md)
 § 1.6.2), so a cold run holds no restart file to remove, and the run script
 removes nothing.
 
-### 4.2 Per-engine warm-file inventory
+### 4.2 Restart files, per engine
 
-**These lists are the files that drive a warm start, not an inventory of what
-an engine writes.**
+**Restart files** are the files a continuing run takes from the run before it
+— the geometry, the density, an optimizer's history. The code and each
+engine's list, `warm-files.toml`, call them *warm files*. **These lists are the
+files that drive a warm start, not an inventory of what an engine writes.**
 
 > **molbuilder is not the engine. It is a setup and automation program, and
 > its job is to give the engine the right hint.** *(2026-08-08)*
@@ -1138,20 +1188,22 @@ an engine writes.**
 | question | answered by |
 |---|---|
 | which restart keywords a deck writes, and which files a launch carries | the engine's `warm-files.toml` (§ 4.2a) — documented restart files whose names the engine fixes: a hint, and a hint may be a small stable set |
-| has this run started? | its session log — a run is one start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) |
+| has this run started? | its session log — a run is one start ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) |
 | did the engine leave this file? | subtraction from the catalogue (§ 2.2) |
 
 **Nothing enumerates an engine's outputs to detect them.** The lists exist to
 be written into a deck and a launch, not matched against a folder. A restart
 file is in its reader's atom order by construction: every deck of one
 calculation is written from its one structure, which its description pins
-([`model/overview.md`](?doc=model/overview.md) § 2.2a, I6).
+([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I6).
 
 **SIESTA** — `siesta/warm-files.toml`. Three rows do the work a launch cares
 about: `.XV` (the geometry), `.DM` (the density) and `.CG` (the optimizer's
 history). The rest are inventory: SIESTA reads them when present, under the
 same label, with no help. Transport's `.TSHS` and `.TSDE` have their own
-section; the device's own `<label>.TS.HSX` (SIESTA 5) is in no list — tbtrans
+section — TranSIESTA reads a device point's `.TSDE` under `DM.UseSaveDM`, the
+same keyword as the `.DM`
+([`engines/transport.md`](?doc=engines/transport.md) § 2a.15); the device's own `<label>.TS.HSX` (SIESTA 5) is in no list — tbtrans
 reads it through the deck's `TBT.HS` line (`runfiles.SIESTA_TS_HSX`). A
 force-constant run's `.FC` / `.FCC` are inventory under `[vibration]`. **One
 base row means something else there**: a force-constant run writes its last
@@ -1163,12 +1215,12 @@ when the matching `MD.UseSave*` / `DM.UseSaveDM` keyword is set — the file's
 
 **The restart keywords are one group set by one field**, `restart` — why, and
 the two silent failures it prevents, are
-[`run-identity.md`](?doc=execution/run-identity.md) § 4.
+[`execution/run-identity.md`](?doc=execution/run-identity.md) § 4.
 
 **PySCF** — `pyscf/warm-files.toml`: the checkpoint in `[base]`, the optimized
 geometry under `[optimization]`, and `[vibration]` stating `resumes = false` —
 a vibration deck writes the checkpoint and reads none back, so a stopped one
-starts again. geomeTRIC's trajectory and scratch are not warm state and have
+starts again. geomeTRIC's trajectory and scratch are no restart files and have
 no row ([`engines/stages.md`](?doc=engines/stages.md) § 1.1a). The generated
 script carries the reads itself, which is why its rows have no `honoured_by`:
 
@@ -1188,16 +1240,16 @@ Every path above is `_mb_outfile`'s: a PySCF deck writes and reads its files
 beside itself — the run folder the run script runs it in — whatever the
 working directory (`pyscf/input.emit_outfile_helper`).
 
-### 4.2a The warm-file rules file — the inventory as data
+### 4.2a The restart-file list, `warm-files.toml` — the inventory as data
 
-**Each engine ships its warm-state vocabulary as one data file,**
+**Each engine ships its restart-file vocabulary as one data file,**
 `<engine>/warm-files.toml` in the engine's package, schema-stamped
 (`molbuilder/warm-files@1`), and every reader derives from it
 (`molbuilder/warmfiles.py`, the one reader). *Where do I check?* has a
 filename for an answer, and an engine version that adds a restart file is one
 reviewed edit. A disagreement between hand-kept lists would not crash: it
 would carry a file the deck will not read, or withhold one it would — the
-silent pair ([`run-identity.md`](?doc=execution/run-identity.md) § 4).
+silent pair ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 4).
 
 **The file is per engine, per calculation kind** *(user, 2026-08-13)*: a
 `[base]` section — what every calculation of the engine shares — and one
@@ -1223,7 +1275,7 @@ honoured_by  = "DM.UseSaveDM"
 [[optimization.file]]
 suffix        = ".CG"
 carry         = "when-continuing"
-requires_same = "optimizer"       # the pair condition
+requires_same = "optimizer"       # both stages must agree on it
 honoured_by   = "MD.UseSaveCG"
 
 # -- transport: a section's own facts, then its rows -------------
@@ -1267,18 +1319,18 @@ vocabulary cannot say belongs in the one interpreter,
   continues: its next run starts at the first free atom the runs before it
   did not finish whole, which launch writes into its deck, the atoms
   finished read where they lie
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6), so
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6), so
   `[vibration]` states `resumes = true`. `prep` asks it of the section each run script's
   work reads — a SIESTA vibration's `relax` phase reads `[optimization]`, its
   force-constant phase `[vibration]`, its optical calls `[optical]` — and
   bakes the answer into that run script (`Job.resumes`), so the script can say
   what a launch again will do
-  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5).
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5).
 - **`scratch`.** Under SIESTA's `[transport]`, the leads' surface Green's
   functions `.TSGFL` and `.TSGFR`, written and read back within the run; under
   `[optical]`, an optical call's breakdown by transition, `.contrib.EPSIMG`,
   which no reader of ours reads. PySCF names none.
-- **`scratch_dir`.** The device deck names `tsgf/`, the run's opener makes it
+- **`scratch_dir`.** The device deck names `tsgf/`, the run opener makes it
   with the run and stamps it `scratch` (`materialize.open_scratch`), `prep`
   records the name on the device's job (`transport.rung.scratch_dir_of` →
   `Job.scratch_dir`), and a run of points' walk empties it as each round begins
@@ -1303,8 +1355,8 @@ readers, each asking with the calculation's folder:
 
 - the declaration builder — `Job.warm` (a kind's carry rows, declared only for
   a stage whose `restart` is `continue`; a SIESTA vibration's, for each phase
-  that continues, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
-  part 6) and `Job.resumes`;
+  that continues, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+  § 6) and `Job.resumes`;
 - `jobset status`'s warm-files column;
 - the run script — its banner's list of restart files, written in at prep;
 - a run of points' hand-forward — what each point takes from the one before,
@@ -1324,11 +1376,11 @@ any engine's shipped file names `scratch` (`*.TSGFL`, `*.TSGFR`,
 `*.contrib.EPSIMG`), read once a process. No engine is asked for — no engine
 writes another's files — and a calculation's own copy decides none of it,
 because a copy can be edited between a save and a restore
-([`checkpointing.md`](?doc=execution/checkpointing.md) S1c). Its readers: the
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) S1c). Its readers: the
 checkpoint, which stores no scratch and removes it on a restore
-([`checkpointing.md`](?doc=execution/checkpointing.md) S1, I1); `jobset
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) S1, I1); `jobset
 scratch`, which lists it and empties it from every run not still going
-([`job-system.md`](?doc=execution/job-system.md) § 5.3); a run of points'
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3); a run of points'
 take-over, which never copies it; the walk's emptying of the scratch folder
 (`submit._empty_scratch_fn`); and the device's status line
 (`transport.gf_files`). `warmfiles.never_carried` adds the catalogue's
@@ -1358,8 +1410,8 @@ the description, the declaration and traits in `job-set.json`.
 **A calculation may carry its own copy** *(user, 2026-08-13 and
 2026-09-27)*. The engine's file is the default; a copy beside `task.json`,
 edited there, answers for that calculation instead — to withhold `.DM` for one
-debugging ladder, declare a file a new engine build writes, or tighten a pair
-condition. The copy is made by hand: the shipped files open with where it
+debugging ladder, declare a file a new engine build writes, or tighten a
+condition both stages must meet (`requires_same`). The copy is made by hand: the shipped files open with where it
 goes, what each key means and what an edit does. The run script and prep
 read the copy in effect, and `STAGE-PLAN.md` names the file that answered
 (`prep.py`), so a surprising carry is explained by the plan alone. The
@@ -1368,11 +1420,11 @@ calculation's own copy is not checked against its deck.
 
 **What stays code, and why:**
 
-- **`warm_carry` is the one interpreter** — the pair condition needs both
-  stages in hand, which exists only at the launch that takes them (a first
+- **`warm_carry` is the one interpreter** — a condition both stages must meet
+  (`requires_same`) needs both stages in hand, which exists only at the launch that takes them (a first
   launch, or one with `--from`).
-- **A file of its own, not a section of the parameter catalogue** — warm files
-  are not parameters: the catalogue's rows are things you tune, with bounds
+- **A file of its own, not a section of the parameter catalogue** — restart
+  files are not parameters: the catalogue's rows are things you tune, with bounds
   and units, and its readers have no use for suffixes.
 - **The agreement check is mandatory** — `honoured_by` must name the same
   keywords the catalogue's `restart` item writes (`tests/test_warmfiles.py`),
@@ -1389,7 +1441,7 @@ the label the engine names them by — `<label>_02_tight.fdf` says
 read back**: the script is rendered with `_warm_label="<label>"`, the
 description's own label, checked when its names were made (`runfiles.stem`),
 and the deck is not opened to recover a value molbuilder held when it wrote
-it ([`gpu.md`](?doc=execution/gpu.md) G7).
+it ([`execution/gpu.md`](?doc=execution/gpu.md) G7).
 
 ### 4.4 The status banner
 
@@ -1402,7 +1454,7 @@ restart files of the list in effect (§ 4.2a) that lie in the run, each named
 |---|---|
 | `a clean start (no restart file here)` | the run holds none — a first launch with nothing to take, or a cold one |
 | `continues (engine will load <files>)` | launch copied restart files in — or, a point of a run of points, the walk copied its start's in (a SIESTA vibration's `fc` and optical calls, the density they start from, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.3) — and the deck reads them; the run it continued from is its `run.json`'s `continued_from`, a point's start its `.continued-from` (`runrecord.point_source`) |
-| `clean (this deck reads no prior state; the files here are not read)` | restart files lie here, but the deck's `restart` is `clean` ([`run-identity.md`](?doc=execution/run-identity.md) § 4) |
+| `clean (this deck reads no prior state; the files here are not read)` | restart files lie here, but the deck's `restart` is `clean` ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 4) |
 | `from the first step (this kind of run does not resume)` | restart files lie here, on a kind that does not resume (`resumes = false`): it runs from its first step, reading back only what that step saved |
 
 From a real run's session log — the banner's labels are padded to the longest it prints:
@@ -1422,14 +1474,15 @@ files that lie there and starts the engine.
 
 ---
 
-## 5. No hand-over bundle
+## 5. A finished run is cited, never packed up
 
-A finished run is not packed up for the next calculation. A calculation that
-builds on one **cites** it — a transport calculation names its junction's run
-— and prep reads the citation
-([`engines/transport.md`](?doc=engines/transport.md) § 3.1). The structure
-hand-over from the building tabs to Task setup is a different thing, the
-structure pair of § 6.1.
+A finished run is not packed into a bundle for the next calculation. A
+calculation that builds on one **cites** it — a transport calculation names
+its junction's run — and prep reads the citation
+([`engines/transport.md`](?doc=engines/transport.md) § 3.1). A tab's hand-over
+to Task setup is a different thing: it hands over a structure pair and a
+description, rows of § 6.1
+([`web/handover-procedure.md`](?doc=web/handover-procedure.md)).
 
 ---
 
@@ -1444,7 +1497,7 @@ one name.
 **Every file molbuilder persists with a schema, one row each: what it is,
 where it lies, its schema, the module that owns it, and where its fields are
 described.** Which files exist, by name and level, is the manifest
-([`project-layout.md`](?doc=execution/project-layout.md) § 5).
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 5).
 
 **A key a reader does not know is said and not read; an acting verb refuses
 it** (§ 6.1b): every unknown key named at once, each with the known key it is
@@ -1463,90 +1516,59 @@ to when one is (`template.why_not_items`,
 | report card layouts | `report-cards.json` | `molbuilder/report-cards@1` | `report_cards.py` | [`configuration.md`](?doc=configuration.md) § 3.1 |
 | notebook settings | `data/jupyter.toml` | `molbuilder/jupyter@1` | `jupyter.py` | [`web/jupyter.md`](?doc=web/jupyter.md) |
 
-**The calculation's description**
+**The calculation's description (the template and `task.json`), and what lies beside it**
 
 | artifact | file | schema | owner module | fields |
 |---|---|---|---|---|
-| description | `task.json` | `molbuilder/task@2` | `task.py` | [`engines/stages.md`](?doc=engines/stages.md) § 6; a cited junction, [`engines/transport.md`](?doc=engines/transport.md) § 3.1 |
+| the description's stages | `task.json` | `molbuilder/task@2` | `task.py` | [`engines/stages.md`](?doc=engines/stages.md) § 6; a cited junction, [`engines/transport.md`](?doc=engines/transport.md) § 3.1 |
 | description hand-over | `task.1st.json`, beside where `task.json` will go; removed when the description is saved | `molbuilder/task-handover@1` | `web/blueprints/build.py` | [`engines/stages.md`](?doc=engines/stages.md) § 6.5a |
-| job request | `job-request.json`, beside `task.json` | `molbuilder/job-request@1` | `job_request.py` | [`job-request.md`](?doc=execution/job-request.md) § 3 |
+| job request | `job-request.json`, beside `task.json` | `molbuilder/job-request@1` | `job_request.py` | [`execution/job-request.md`](?doc=execution/job-request.md) § 3 |
 | template | `<label>.template.toml` | `molbuilder/template@3` | `template.py` | [`engines/template.md`](?doc=engines/template.md) § 4 |
 | structure pair | `<stem>.xyz` + `<stem>.molstruct.json`; a description's own `<label>.source.xyz` + `.source.molstruct.json` | a bare integer `schema_version`, `sidecars/molstruct.SCHEMA_VERSION` | `sidecars/molstruct.py`, `workingcopy_structure.StructureCodec` | [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2 |
-| warm-file vocabulary | `<engine>/warm-files.toml` in the engine's package; a calculation's own copy beside `task.json` | `molbuilder/warm-files@1` | `warmfiles.py` | § 4.2a |
+| restart-file list | `<engine>/warm-files.toml` in the engine's package; a calculation's own copy beside `task.json` | `molbuilder/warm-files@1` | `warmfiles.py` | § 4.2a |
 | slot provenance | `slot-provenance.json` at a transport calculation's root | `molbuilder/slot-provenance@2` | `transport/compose.py` | [`engines/transport.md`](?doc=engines/transport.md) § 3.1 |
 
 **What prep and launch record**
 
 | artifact | file | schema | owner module | fields |
 |---|---|---|---|---|
-| job set | `job-set.json` at the root, merged per stage; a benchmark's in `<NN>_<stage>/bench/` | `molbuilder/job-set@2` | `jobset/model.py` | below; what each field means, [`job-system.md`](?doc=execution/job-system.md) § 3 |
-| what each stage was prepared with | `prepared-with.json` at the root, merged per stage | `molbuilder/prepared-with@2` | `jobset/prepared_with.py` | [`job-system.md`](?doc=execution/job-system.md), *Changed since prepared* |
-| folder record | `calcdir.json` in every folder prep and launch make below the calculation — a container, a run, a run's scratch folder, a point's `shared/` | `molbuilder/calcdir@1` | `calcdirs.py` | [`project-layout.md`](?doc=execution/project-layout.md) § 1.4a |
-| run launch record | `run.json` in each run | `molbuilder/run-launch@1` | `runrecord.py` | [`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 |
-| sequence launch record | `launch/<label>_sequence-<tokens>.launch.json` | `molbuilder/sequence-launch@1` | `jobset/sequence.py` | [`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups* |
-| job address | `<state dir>/jobs/<host>-<pid>.json` for a run here; `<cluster>-<id>.json` for a queue job, `<id>.json` where its cluster was not read (`joblist._file_of`) | `molbuilder/job@1` | `joblist.py` | [`job-system.md`](?doc=execution/job-system.md) § 6.0a |
-| a run of points' index | `<stem>.points.json` at the run's root | `molbuilder/run-points@1` | `runpoints.py` | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3 |
-| notification record | `notified.json` in the run | `molbuilder/run-notified@1` | `runrecord.py` | [`run-reports.md`](?doc=execution/run-reports.md) § 2.9 |
+| job set | `job-set.json` at the root, merged per stage; a benchmark's in `<NN>_<stage>/bench/` | `molbuilder/job-set@2` | `jobset/model.py` | below; what each field means, [`execution/job-system.md`](?doc=execution/job-system.md) § 3 |
+| what each stage was prepared with | `prepared-with.json` at the root, merged per stage | `molbuilder/prepared-with@2` | `jobset/prepared_with.py` | [`execution/job-system.md`](?doc=execution/job-system.md), *Changed since prepared* |
+| folder record | `calcdir.json` in every folder prep and launch make below the calculation — a container, a run, a run's scratch folder, a point's `shared/` | `molbuilder/calcdir@1` | `calcdirs.py` | [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a |
+| run launch record | `run.json` in each run | `molbuilder/run-launch@1` | `runrecord.py` | [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 |
+| sequence launch record | `launch/<label>_sequence-<tokens>.launch.json` | `molbuilder/sequence-launch@1` | `jobset/sequence.py` | [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups* |
+| job address | `<state dir>/jobs/<host>-<pid>.json` for a run here; `<cluster>-<id>.json` for a queue job, `<id>.json` where its cluster was not read (`joblist._file_of`) | `molbuilder/job@1` | `joblist.py` | [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a |
+| a run of points' index | `<stem>.points.json` at the run's root | `molbuilder/run-points@1` | `runpoints.py` | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3 |
+| notification record | `notified.json` in the run | `molbuilder/run-notified@1` | `runrecord.py` | [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5 |
 | decision ledger | `jobset-decisions.log` at the root, append-only | one JSON object a line: `at`, `verb`, `decision` and its facts | `jobset/ledger.py` | every decision a verb makes — the mode and its source, the queue and its source, each question and answer, each refusal, what a stage continues from |
-| pipeline log | `<stem>.<engine>.hierarchical.pipeline.log` beside `STAGE-PLAN.md` | text: `in` / `⊕` / `out` per step | `pipeline_log.py` | [`script-preparation.md`](?doc=execution/script-preparation.md) § 4.5 |
-| checkpoint archive | `.binsnapshots/<sha256>/MANIFEST.do_not_edit` | no schema: the canonical format below | `checkpoint.py` | [`checkpointing.md`](?doc=execution/checkpointing.md) § 3 |
+| pipeline log | `<stem>.<engine>.hierarchical.pipeline.log` beside `STAGE-PLAN.md` | text: `in` / `⊕` / `out` per step | `pipeline_log.py` | [`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 4.5 |
+| checkpoint archive | `.binsnapshots/<sha256>/MANIFEST.do_not_edit` | no schema: the canonical format below | `checkpoint.py` | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 3 |
 
 **Results**
 
 | artifact | file | schema | owner module | fields |
 |---|---|---|---|---|
-| benchmark result | `<NN>_<stage>/bench/bench-result.json` | `molbuilder/bench-result@1` | `bench/result.py` | [`generator.md`](?doc=execution/generator.md) § 4.4b |
+| benchmark result | `<NN>_<stage>/bench/bench-result.json` | `molbuilder/bench-result@1` | `bench/result.py` | [`execution/generator.md`](?doc=execution/generator.md) § 4.4b |
 | vibration result | `<label>.spectra.json` in the run that computed it | a bare integer `schema_version`, `spectra/results.SCHEMA_VERSION` | `spectra/results.py`, `sidecars/spectra.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2 |
 | vibration data | `<label>.spectra.nc` beside it | `molbuilder/spectra-data@15` | `spectra/datafile.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.10 (part 5, *The data file*) |
-| optical data | `<label>.optical.nc` at a SIESTA vibration run's root | `molbuilder/optical-data@6` | `spectra/optical_data.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 |
+| optical data | `<label>.optical.nc` at a SIESTA vibration run's root | `molbuilder/optical-data@6` | `spectra/optical_data.py` | [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 |
 | displacement sweep | `<label>.fc-sweep.json` at the root | `molbuilder/fc-displacement-sweep@2` | `spectra/displacement_sweep.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9 |
-| Raman across the stages | `<label>.raman-stages.json` at the root | `molbuilder/raman-stages@1` | `spectra/raman_stages.py` | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0.1, item 7 |
+| Raman across the stages | `<label>.raman-stages.json` at the root | `molbuilder/raman-stages@1` | `spectra/raman_stages.py` | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7 |
 | Raman view | a NetCDF file an export writes | `molbuilder/raman-view@6` | `spectra/raman.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 1 |
 | runs and their steps | `<label>.optimization.nc`, a vibration's `<label>.steps.nc`, written by an export, never into the calculation | `molbuilder/run-steps@2` | `stepsdata.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5 |
 | a chart's drawn data | `<label>.<chart>.nc`, written by a chart's own Export, never into the calculation | `molbuilder/chart-data@1` | `chartdata.py` | [`model/datafiles.md`](?doc=model/datafiles.md) § 9.7 |
-| transport result | `<label>.transport.json` at the root | `molbuilder/transport-result@19` | `transport/record.py` | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12 |
-| transport data | `<label>.transport.nc` at the root | `molbuilder/transport-data@15` | `transport/datafile.py` | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12 |
+| transport result | `<label>.transport.json` at the root | `molbuilder/transport-result@19` | `transport/record.py` | [`engines/transport-results.md`](?doc=engines/transport-results.md) |
+| transport data | `<label>.transport.nc` at the root | `molbuilder/transport-data@15` | `transport/datafile.py` | [`engines/transport-results.md`](?doc=engines/transport-results.md) § 6 |
 | transmission point digest | `<label>.TBT.digest.nc` beside each point's TBtrans data (`.TBT_UP…`, `.TBT_DN…` for spin) | `molbuilder/tbt-digest@5` | `parse/engines/tbtrans_nc.py` | [`model/parse.md`](?doc=model/parse.md) § 5e |
 
 **A job set is written whole.** `job-set.json` holds `name` (the
 calculation's label), `engine`, `kind`, `shared` and `jobs[]`, and each job
 every one of `jobset.model.JOB_KEYS`, every time — `null` or `{}` where there
-is none:
-
-- `name`, `script`, `resources` (§ 6.2), `program` (the binary that runs the
-  deck: a stage's own, the transmission's `tbtrans`, `null` for the engine's);
-- `warm` and `traits` — what it would take from a run it continues, and the
-  values a condition on one is compared against (§ 4.2a); `resumes`;
-  `scratch_dir` (a device run's scratch folder, `null` for every other stage);
-- `point` (a trial's sweep coordinate, `{}` otherwise), `finish` (the bundle
-  that finishes a run its engine leaves unfinished), `phases` (a SIESTA
-  vibration's phases in walk order,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11),
-  `point_folders` (a transport stage's points by their folders in the listing
-  order,
-  [`engines/transport.md`](?doc=engines/transport.md) § 2a.11, `null`
-  otherwise);
-- `group` and `members` — the number of the group it was prepared in, and
-  the members of that job in ladder order, `null` for a group of one
-  ([`job-request.md`](?doc=execution/job-request.md) § 3.3): the job launch
-  sends and `status` shows ([`job-system.md`](?doc=execution/job-system.md)
-  § 3); `group` `null` for a trial;
-- `continues_from` — the stage its first launch continues from by default,
-  as its prep resolved it, `null` for none
-  ([`job-system.md`](?doc=execution/job-system.md) § 3); `carried` — the
-  phases its run takes over from that stage's, as its prep resolved them (a
-  SIESTA vibration's: the relaxation, a *Refine Raman* stage's the force
-  constants too, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12),
-  `null` for a stage of no run in phases. A plan before 2.110.0 states none:
-  one run in phases reads it as the relaxation alone, said; any other, as
-  `null`, unsaid;
-- `beside_deck` — the files that travel beside its deck, by name, as its prep
-  listed them: what every launch copies into a run with the deck
-  ([`job-system.md`](?doc=execution/job-system.md) § 3);
-- `placement` — for a run prepared for a queue, the queue (`domain`,
-  `partition`, `qos`) and where each value came from (`from`: `flag`, `run
-  card`, `bench card` or `allocation`, per field), what its header renders and launch sends
-  to ([`job-system.md`](?doc=execution/job-system.md) § 6.0).
+is none. Each job's keys and what each means are
+[`execution/job-system.md`](?doc=execution/job-system.md) § 3's table. A plan
+written before 2.110.0 states no `carried`: one run in phases reads it as the
+relaxation alone, said; any other, as `null`, unsaid
+(`jobset/model.py`'s `KeyChange` for `jobs[].carried`).
 
 None of these names another job as its dependency: `continues_from` names
 the stage, as its prep resolved it, and which of its runs is taken is decided
@@ -1556,11 +1578,11 @@ launch uses and the job lacks is refused by launch, naming the key and
 refused at acting.
 
 **A file that is not what it says is refused by name, in one kind** — with
-the floor, the refusals reading keeps (§ 6.1b): text that is not JSON or not
+the version floor, the refusals reading keeps (§ 6.1b): text that is not JSON or not
 one object, a file that does not open as NetCDF, a file of another schema
 (its name names another artifact, or none), a file that contradicts itself
 (an atom count its atoms do not have, a frame row set for a frame it does not
-hold); and a result or data file written before its floor, with its way on.
+hold); and a result or data file written before its version floor, with its way on.
 The refusal
 carries one mark beside its own type, `persist.FileRefused`
 (`persist.SchemaMismatch` is `check_schema`'s), **on a file's refusal
@@ -1592,7 +1614,7 @@ does not read is `RuntimeConfigError`, exit 2
 ([`configuration.md`](?doc=configuration.md) § 4).
 
 **What is no data file** is refused by its reader's own kind too, by the one
-opener (`ncdata.opened`): a folder named where a data file is asked —
+data-file opener (`ncdata.opened`): a folder named where a data file is asked —
 *CO2/01_freq/run-0 is a folder, not a data file: name the data file in it*,
 the path as given — and a file that does not open as NetCDF at all — another
 format, or one cut short — in the NetCDF library's words: *… does not open as
@@ -1602,7 +1624,7 @@ says 'molbuilder/Y@6', a file of another schema -- this molbuilder reads
 molbuilder/X* (`persist.ANOTHER_SCHEMA`), and one naming none, *… it names
 no schema*.
 
-What each version changed is the [changelog](?doc=process/changelog.md).
+What each version changed is [`process/changelog.md`](?doc=process/changelog.md).
 
 **The schema-string convention: `molbuilder/<name>@<major>`.** A reader checks
 the **name** — another artifact's, or none, is a file of another schema,
@@ -1629,7 +1651,7 @@ the same name (`persist.object_of`).
 character beyond ASCII written as itself (`Å`, a region label's `α`). Read by
 `persist.read_json`: UTF-8, a byte-order mark read past, since it says nothing
 of what a file holds and an editor may add one to a file a person keeps
-(`molbuilder.json`, [`job-request.md`](?doc=execution/job-request.md)'s two
+(`molbuilder.json`, [`execution/job-request.md`](?doc=execution/job-request.md)'s two
 records); text that is not UTF-8, or not JSON, does not read. A record is read
 as one JSON object (`persist.read_object`), by key through its family
 (`persist.read_record`, § 6.1b): any other value, or another
@@ -1645,7 +1667,7 @@ written into it so far, otherwise the file, its bytes decoded by
 **A run's status is not a file.** `run_status(run_dir, basename, launch=…)`
 answers it in memory (`parse/dirs/job.py`, asked through the run door's
 `runs.state_of(run)`; its fields,
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *The call*); a
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *The call*); a
 folder's served answer carries four of them — `state`, `detail`,
 `last_change_at`, `active_source` — and no version.
 
@@ -1653,7 +1675,7 @@ folder's served answer carries four of them — `state`, `detail`,
 
 **One set of files has exactly one possible MANIFEST, byte for byte**: an
 archive's folder is named by the sha256 of its MANIFEST
-([`checkpointing.md`](?doc=execution/checkpointing.md) § 3), so two ways of
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 3), so two ways of
 writing the same content would be two archives. The parser accepts exactly
 this and refuses everything else — no field-count fallback, no header, no
 comments, no BOM.
@@ -1679,7 +1701,7 @@ comments, no BOM.
 header, which the format forbids, and would change the digest that names the
 archive. What a MANIFEST lists — every large file of its state, never an
 engine's scratch — and how a save clears scratch from archives published
-before are [`checkpointing.md`](?doc=execution/checkpointing.md) S1 and I1.
+before are [`execution/checkpointing.md`](?doc=execution/checkpointing.md) S1 and I1.
 
 ### 6.1a Machine facts — `configuration.md`
 
@@ -1702,14 +1724,7 @@ while nothing really impacts calculation. this is the basic idea of having meta
 data separated"; "make it strict that we don't change version unless the change
 is critical and incompatible with calculation or parser … if it is just an
 addition of information that is easily managed by the key/value reading
-function - and correctly presented either present or not present".)* This
-replaces the refusal of every other version — the rulings of 2026-11-26/27
-("Drop all as asked"; "generic is the correct way") and 2.101.0's refusal of a
-calculation described before it — which the audit of 2026-12-11 found to have
-refused, nearly everywhere, files whose keys mean what they meant: of about 112
-version steps across every family, 16 changed what a kept key means, and 7
-more such changes shipped with no step at all
-([`archive/audits/2026-12-11-version-audit/`](?doc=archive/audits/2026-12-11-version-audit/README.md)).
+function - and correctly presented either present or not present".)*
 
 **Every access is judged key by key** *(the user, 2026-12-11: "we judge at
 key/value/api level instead of version number level for all access")*: a
@@ -1722,12 +1737,14 @@ roles, no more:
 2. **the date of a row** — since when a key means what it means: the release
    that wrote the file, where it states it (`written_by`, the data files'
    `molbuilder_version`), else its version;
-3. **the floor** — **a result or data file written before its own layout
+3. **the version floor** (`persist.FLOOR`; not README's *floor*, a role
+   1–7) — **a result or data file written before its own layout
    and names took their present form is not read**: the vibration and
    transport data files and the optical calls' file before molbuilder
-   2.72.3 (2026-11-16, `persist.FLOOR` — that day the transport data file
+   2.72.3 (2026-11-16 — that day the transport data file
    was split into its groups and every data file's variables and units were
-   named by the one rule — a transport data file states its writer from
+   named by the one rule, [`model/datafiles.md`](?doc=model/datafiles.md)
+   § 2a — a transport data file states its writer from
    2.47.0, one stating none written before); the vibration result before
    its version 9 (2.14.0 — the structure stated whole, the atoms' elements
    and positions no longer the equilibrium's); the transport record before
@@ -1740,20 +1757,33 @@ roles, no more:
    verdict and no Raman step, both worked out from what it holds, and a
    view is an export written again in a moment, so it is exported again
    rather than worked out on read. The displacement sweep and a chart's
-   data have none: every version holds today's keys. Since each floor, each change is a key added,
-   removed or a row below. The refusal says it in one sentence — *written by
+   data have none: every version holds today's keys. Since each version
+   floor, each change is a key added, removed or a row below; each data
+   file's version floor and way on is
+   [`model/datafiles.md`](?doc=model/datafiles.md) § 9.0.8's per-file table. The refusal says it in one sentence — *written by
    molbuilder 2.70.0, before molbuilder 2.72.3, when this file took its
    present layout and names* — and the way on: the command that writes it
    again (`jobset summarize task`, the export) or, for the vibration's own
    files, the vibration run again. The calculation's own records, the
-   structure pair and the machine record have no floor: every version is
-   read — a description of another layout apart, which no version of the
-   reader reads (`shape: "flat"`, 2.0.0–2.53: [`engines/stages.md`](?doc=engines/stages.md)
+   structure pair and the machine record have no version floor: every
+   version is read — a description of another layout apart, which no version
+   of the reader reads (`shape: "flat"`, 2.0.0–2.53: [`engines/stages.md`](?doc=engines/stages.md)
    § 6.7, its way on the calculation described again).
+
+**Why every version is read.** Earlier rulings refused every other version —
+2026-11-26/27 ("Drop all as asked"; "generic is the correct way") and
+2.101.0's refusal of a calculation described before it. The audit of
+2026-12-11 found that they refused, nearly everywhere, files whose keys mean
+what they meant: of about 112 version steps across every family, 16 changed
+what a kept key means, and 7 more such changes shipped with no step at all
+(the audit's record is in the archive). So a key, never a number, decides.
 
 **The words** *(the user, 2026-12-12: "clarify what said and read mean")* —
 what a reader does with a key it finds, in every sentence below and in every
-note and refusal molbuilder says:
+note and refusal molbuilder says. The project's word index is
+[`README.md`](?doc=README.md), *Words this repository uses in a specific way*;
+science terms are in [`science/overview.md`](?doc=science/overview.md) § 8.
+The words below are this chapter's own.
 
 | word | what it means |
 |---|---|
@@ -1781,9 +1811,8 @@ never decided in a reader:
 A key the reader does not know at all — a later molbuilder's, or a
 misspelling — is said and not read when reading, and refused at acting: this
 molbuilder cannot tell whether it decides the run. Each answer is checked
-against what the earlier releases themselves did with the key — the audit's
-list of what `jobset migrate` and the 2.100.0 readers translated — never
-against the version steps alone.
+against what each earlier release did with the key, never against the version
+steps alone.
 
 **Reading** opens every file of its family at any version, key by key: a key
 present and the same is read; one absent is said missing, never filled with a
@@ -1817,12 +1846,12 @@ current (prep merging `job-set.json` per stage, Task setup's Save).
 with them, 2026-12-13: "version of all config files is frozen")*. Each
 family's number stands as the registry above states it on 2026-12-11 — the
 configuration files' among them: the machine record @3, the card layouts @1,
-the notebook settings @1, the warm-file vocabulary @1. **The person's own
+the notebook settings @1, the restart-file list @1. **The person's own
 files carry no version, by design**: `molbuilder.json` is validated whole as
 it is read, every key it may not hold refused
 ([`configuration.md`](?doc=configuration.md) § 4), and a file in `secrets/`
 is a credential itself or the channels map, checked by its shape each time
-([`run-reports.md`](?doc=execution/run-reports.md) § 3) — there is no older
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 3) — there is no older
 form of either to tell apart. No file is renumbered —
 an older file's number keeps what it meant — and every past version of a
 family is read as one: the rows below are the only place a number matters.
@@ -1846,7 +1875,7 @@ writer and the version need not move for it either. **A file that states no
 writer is dated by its family's declaration**: the release since which its
 files state one (`written_by_since` — the template's 2.1.0, the description's
 and the job request's 2.108.0), a file stating none written before it; else a
-record saved with it (`dated_by` — a description by its template, the two
+record saved with it (`dated_by` — `task.json` by its template, the two
 written together at describe).
 
 **A key added is declared as one of four kinds**, in the change that adds it
@@ -1867,25 +1896,25 @@ may be empty exactly where today's format lets it be, and nowhere else.
 **The keys whose meaning changed** — every one the audit found, and how a
 reader takes it. Each row is read again in its reader's code when that reader
 is built; *before* names the first version or release with today's meaning.
-Rows before the floor of the result and data files are none of a reader's:
+Rows before the version floor of the result and data files are none of a reader's:
 those files are not read.
 
 | family | key | in a file before | what it held | read as |
 |---|---|---|---|---|
 | composition record | `citation` (`slot-provenance.json` @1) | @2 (2.10.0) | the junction it cites was composed in TranSIESTA's order, stated only in `atom-permutation.json`, which nothing reads | left out, said; prep refuses it — a new transport calculation of the same junction, described and run |
-| structure pair | `vacuum`, holding a padding | v5 (2026-07-15) | the whole padding before 2026-07-15, the gap on each side after — a version-4 file holds either; `null` (nobody chose one) and none on every axis mean one thing under both, and are read | said, not read; acting refuses it — the vacuum set on the Molbuilder tab's Cell page, the structure saved, the calculation described again from it |
+| structure pair | `vacuum`, holding a padding | v5 (2026-07-15) | the whole padding before 2026-07-15, the gap on each side after — a version-4 file holds either; `null` (nobody chose one) and none on every axis mean one thing under both, and are read | said, not read; acting refuses it — the vacuum set in the Modify card's Cell tab on the Molbuilder tab, the structure saved, the calculation described again from it |
 | structure pair | `pbc`, in a file whose `axis_kind` is absent or `null` | the axis kinds (2026-07-04) | the periodicity, before the axis kinds said it — no file then knew the transport axis | the axis kinds, one to one: periodic where it repeats, isolated where not — as molbuilder read it from 2026-07-04 to 2026-09-22 |
 | structure pair | `geometry_hash`, absent | v13 | none: the pair was pinned by its file's bytes (`structure_hash`) | unpinned — its geometry not checked against it, said |
-| structure pair | `atom_index_map`, absent | v15 | none stated | worked out by the one rule (`model/overview.md` F4): listed by engine index from its order record, else by user index |
+| structure pair | `atom_index_map`, absent | v15 | none stated | worked out by the one rule ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F4): listed by engine index from its order record, else by user index |
 | template | `item.optical_energy_max`, `item.optical_broaden` | @3 (2.101.0) | Ry, the item's `unit` stating it | converted by the unit it states |
 | template | `item.es_mode_selection`, a SIESTA vibration's | — (a SIESTA template holding it: 2.42.0–2.44.1 wrote it) | its Raman modes chosen by the probe's selector (2.42.0–2.44.1) | Compute IR intensities on, and Compute Raman intensities and Raman for as it chose them — `skip`, or `explicit` with no mode listed, no Raman; `all`, every mode, or the window its `freq_min_cm1` / `freq_max_cm1` state — as 2.100.0 read it; an `explicit` list of modes, which has no range to become, refused at acting |
 | template | `item.displacement_amplitude_ang`, a PySCF vibration's | molbuilder 2.89.0 — the template's writer | the orbital probe's fixed push | the probe at the nodes of each mode's thermal state, its temperature the thermochemistry's — the template's `temperature_K`, else its default — stated as `probe_temperature_K`; the push not read *(the user, 2026-11-22)* |
 | description | `stages[].overrides.optical_energy_max`, `optical_broaden` | molbuilder 2.101.0 — the description's writer, else its template's (`task@2` unchanged) | Ry | read in eV |
-| prepared-with | `stages.<s>.settings.optical_energy_max`, `optical_broaden` | @2 (2.101.0) | Ry — and, where no stage of the kind reads them, the old default of every stage, 3 Ry, where today's is 20 eV | read in eV; compared only on a stage that reads them, as every setting is ([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*) |
+| prepared-with | `stages.<s>.settings.optical_energy_max`, `optical_broaden` | @2 (2.101.0) | Ry — and, where no stage of the kind reads them, the old default of every stage, 3 Ry, where today's is 20 eV | read in eV; compared only on a stage that reads them, as every setting is ([`execution/job-system.md`](?doc=execution/job-system.md), *Changed since prepared*) |
 | template, description | a 0 for `negf_neq_eta_ev`, `tbt_contours_eta_ev` — an item's value, a stage's override | molbuilder 2.1.0 — the template's writer, a template stating none written before it; a stage's override by its description's, else its template's | not set: the engine's rule | not set |
 | machine record | `scheduler` | @3 | a word, its kind | that kind's block |
 | plan | `jobs[].group`, a list; `jobs[].resources.program` | @2 | a job's members (before 2.7.0); its program (before 2.27.0) | its `members`; its `program` |
-| plan | `jobs[].members`, `scratch_dir`, `phases`, `program`, absent | @2 | a job prepared alone (before 2026-10-07); no scratch folder (before 2.22.0); no run in phases (before 2.42.0); no program of its own (before 2.27.0) | none, each — as 2.100.0's migration read them |
+| plan | `jobs[].members`, `scratch_dir`, `phases`, `program`, absent | @2 | a job prepared alone (before 2026-10-07); no scratch folder (before 2.22.0); no run in phases (before 2.42.0); no program of its own (before 2.27.0) | none, each |
 | plan | `jobs[].carried`, absent, in a plan run in phases | molbuilder 2.110.0 — the plan's writer | a later stage took over the relaxation alone, the one phase carried before *Refine Raman* | the relaxation alone; in any other plan, none, unsaid |
 | prepared-with | `stages.<s>.flags`, absent | — | a stage prepared before 2.101.0 recorded no command-line values | none recorded |
 | vibration result | `atom_index_map`, absent | `.spectra.json` v10 (2.32.0) | none stated: the result was in the user order | listed by user index, its engine index its stages' deck's — as 2.32.0's reader made it |
@@ -1899,10 +1928,16 @@ those files are not read.
 | transport data | a point's device facts; `d_change_from_0v_e` | @13 (2.76.1) | possibly another point's device run, a change taken against an unconverged 0 V point | read, said; `jobset summarize task` writes them again |
 | Raman view | `/verdict/share` | @6 (2.93.0) | none stated: the verdict cut at the default share, the only one there was | the default share |
 
+How every door reads a structure pair, and what it refuses whatever its
+version, is [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md)
+§ 2; the structure pair's rows above are its keys whose meaning changed.
+
 **Read, under a former name or at its place now** — each meaning what it
 meant:
 - the structure pair's `fixed_atoms` (v ≤ 2) and its top-level
-  `frozen_atoms` (v ≤ 6), as the `frozen_atoms` label in `regions`;
+  `frozen_atoms` (v ≤ 6), as the `frozen_atoms` label in `regions` — a v3–v6
+  pair's empty `frozen_atoms` is no label (`sidecars/molstruct.py`,
+  `_into_regions`);
 - a template item a release renamed — `spin` and `spin_total` as
   `unpaired_electrons`, `elecs_bulk` as `electrodes_bulk` — in the template,
   in a stage's overrides and in `varies` alike (*the item history*, below);
@@ -1915,16 +1950,10 @@ meant:
   the stages' overrides — a stage card's its stage's, the calculation's card's
   every stage's that reads it and states none, one no stage reads said, not
   read — `varies` gaining them (2.27.0);
-- **a description written before 2.27.0's job request**, at its place then:
-  its allocation, run cards, groups, benchmark and notification, as the job
-  request Task setup proposes (`job_request.before_its_own`), and on the
-  calculation's run card each run setting the template holds that the person
-  chose (`template.run_settings_chosen`: one the template records as the
-  catalogue's default, at today's default, left out — a run takes it there
-  still) — 2.100.0's migration's
-  reading; Task setup's Save writes it, and until then prep refuses the
-  calculation, naming Save;
-- the plan's keys in the table above, as 2.100.0's migration read them;
+- **a description written before 2.27.0's job request**: read into the job
+  request Task setup proposes —
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 8;
+- the plan's keys, as the table above reads them;
 - the displacement sweep's `stages[].fc_range_1based` (@1, before 2.10.0)
   as `fc_range_engine_1based`, the same numbers (SIESTA's numbering);
 - a vibration's frame set of 2.82–2.84, which states no `background`: read
@@ -1935,7 +1964,7 @@ meant:
 - the machine record's `scheduler` word as its kind's block, and
   `script_generation` as `env_init`;
 - a file under its former schema name: the steps file's
-  `optimization-data@1`–`@3` (2.69.0–2.73, below that file's floor, so refused by
+  `optimization-data@1`–`@3` (2.69.0–2.73, below that file's version floor, so refused by
   it).
 
 **Said, not read** — each with the value it held:
@@ -1978,18 +2007,23 @@ meant:
 - a value outside today's choices of an electronic-state item
   (`method = "RKS"`, written before the electronic state's items,
   2026-09-28): the item chosen again;
-- a SIESTA vibration's `relax` stage (2.42.0): its overrides set on the
-  stages that hold it now, on Task setup;
+- a SIESTA vibration's `relax` stage (2.42.0) — its relaxation now the one
+  stage's, the stage's role and why recorded in the kind table (`retired`,
+  [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3): its
+  overrides set on the stages that hold it now, on Task setup, and saved. A
+  launched run is never prepared again; runs already made stay as they are,
+  read where they stand: `status` and the Results tab read such a
+  calculation's two stages by their folders;
 - a plan written before @2, at launch: prepared again; a job an older
   molbuilder prepared (no `beside_deck`, 2.101.0) — kept as it was by a prep
   of another group, `beside_deck` `null` — at its launch: its group prepared
   again;
 - a job whose plan says a re-run of its kind does not continue where its
-  kind's warm-file list now says it does (`resumes` false, the list's true,
+  kind's restart-file list now says it does (`resumes` false, the list's true,
   § 4.2a) — a SIESTA vibration prepared before 2.116.0, whose job code,
   copied from its prep into every run, cannot read a force-constant deck
-  continued over runs ([`engines/vibration.md`](?doc=engines/vibration.md)
-  § 5.11, part 6) — at its launch, first or again, warm or `--cold`: its
+  continued over runs ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+  § 6) — at its launch, first or again, warm or `--cold`: its
   group prepared again, said as the job above is, by launch's refusal and
   `status`'s step (`calculation.Calculation.older_prep`);
 - the rows above that say so: the structure pair's `vacuum` before v5
@@ -2011,7 +2045,7 @@ the change that makes it, and read by the one door, `persist.by_key`:
 | a key renamed, retired, added | its family's `renamed`, `retired` (with `runs` where some of its values decided the run), `added` |
 | a key whose meaning changed | a `KeyChange` row in its family, and its row in the table above |
 | a template item renamed or retired | a row of the item history |
-| a whole layout changed | the family's floor (`oldest`) |
+| a whole layout changed | the family's version floor (`oldest`) |
 | a new record | `written_by` in its writer, `written_by_since` in its family |
 
 A reader never compares a version, tests a key's presence to guess an older
@@ -2019,15 +2053,6 @@ layout, or carries its own words for an older file; a value it is handed is
 already read. A test row builds the older file as that release wrote it —
 its version, the keys it held, its writer stated or not — never a shape no
 release wrote ([`process/testing.md`](?doc=process/testing.md)).
-
-**What goes with this**: `jobset migrate`, which translated files of
-calculations whose template it refused first, so reached nothing
-([`job-request.md`](?doc=execution/job-request.md) § 8) — every translation
-it made is a declaration above, or a refusal with its reason; every door's
-own gentler answer, each now the rule; the one version read of the structure
-pair and of the vibration's three files; `/api/spectra/load`'s 422 for
-another version; the refusal of a vibration's frame set of 2.82–2.84, whose
-frames and weights mean what they meant (*Read*, above).
 
 **For developers — one reading framework, in `persist`.** `persist` (L1, the
 standard library, travelling with every job's bundle) owns the schema
@@ -2073,7 +2098,7 @@ is read at its own schema and made again at any other (TBtrans's digest,
   since that holds it holds a key its reader does not know), the way on; the keys added since the first
   version, each with the version or release it was added at (`added`: needed
   from then, said missing before) and, per acting verb that needs them, its
-  way on (`acting_way`); the floor (`oldest`), for a result or data file; and
+  way on (`acting_way`); the version floor (`oldest`), for a result or data file; and
   its rows of the table above, each a `persist.KeyChange` — the key's path
   (`points[].current_a`, `item.optical_energy_max`, or a data file's parts,
   whose group names may hold a dot), the version or release from which it
@@ -2135,7 +2160,10 @@ is read at its own schema and made again at any other (TBtrans's digest,
 concept has one name.** The config layer is the scientific settings you set
 (`SiestaConfig` / `PySCFConfig`, the job request); the exchange layer is the
 persisted files (`job-set.json`) and the scheduler flags they become, and
-`jobset.Resources` uses its names.
+`jobset.Resources` uses its names. The project's word index is
+[`README.md`](?doc=README.md), *Words this repository uses in a specific way*;
+science terms are in [`science/overview.md`](?doc=science/overview.md) § 8.
+The words below are this chapter's own.
 
 | concept | config name | exchange / SLURM name | translated at |
 |---|---|---|---|
@@ -2145,18 +2173,18 @@ persisted files (`job-set.json`) and the scheduler flags they become, and
 | memory | `mem` (`allocation`) | `mem` → `--mem` | `scheduler.quantities.canonical_mem`, the same way |
 | per-rank memory cap | `max_memory_mb` | `max_memory_mb` — no scheduler flag | the run script's `ulimit -v` before a program, or the deck where its engine applies the cap itself (PySCF's `mol.max_memory`) |
 | whole node | — no config name sets it | `exclusive` → `--exclusive --mem=0` (the kind's `whole_node`, written instead of `--mem`) | — |
-| GPU binding | `allocation.gpu_binding` | `gpu_binding` → `--gres-flags=enforce-binding` beside a GPU ask, unless `false` | prep's fold of the job request ([`gpu.md`](?doc=execution/gpu.md) G9) |
-| GPU request | `use_gpu`, `gpu_count` | `gres` → `--gres=gpu:<count>`; `use_gpu` rides `Resources` | a count, stated and never defaulted, naming no card ([`gpu.md`](?doc=execution/gpu.md) G5); carried, never read back out of the deck (G7) |
+| GPU binding | `allocation.gpu_binding` | `gpu_binding` → `--gres-flags=enforce-binding` beside a GPU ask, unless `false` | prep's laying of the job request's allocation under the flags and the run card (`prep_inputs.fold_allocation`; [`execution/gpu.md`](?doc=execution/gpu.md) G9) |
+| GPU request | `use_gpu`, `gpu_count` | `gres` → `--gres=gpu:<count>`; `use_gpu` rides `Resources` | a count, stated and never defaulted, naming no card ([`execution/gpu.md`](?doc=execution/gpu.md) G5); carried, never read back out of the deck (G7) |
 | partition · QoS | — the target's record | `partition` → `-p`, `qos` → `-q` | resolved from `domain` |
 | routing domain | `domain` (`allocation`, the run card) | `domain` | `--domain` → `-p` / `-q` |
 | eigensolver | `diag_algorithm` | `.fdf`: `Diag.Algorithm` | `siesta/input.py::spec_for` (an ELPA solver's MPI section) |
 
 - **The time limit** on the exchange side is SLURM's spelling and nothing else
-  ([`job-request.md`](?doc=execution/job-request.md) § 3.1).
+  ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1).
 - **Memory and the per-rank cap are different questions**: `mem` asks the
   scheduler; `max_memory_mb` is a guard applied on the node — by the run
   script, or by the deck, as its catalogue item says for each engine
-  (`limit_applied_by`, [`engines/template.md`](?doc=engines/template.md) § 5).
+  (`limit_applied_by`, [`engines/template.md`](?doc=engines/template.md) § 6, *A `wrapper` item's two keys*).
 - **`partition` and `qos` are not `Resources` fields**: they are the target
   record's, resolved from `domain`.
 
@@ -2171,7 +2199,7 @@ translated. Under a scheduler the header's cores per rank reach the job as
 scheduler the stated value is the whole answer.
 
 **A `Resources` crosses a boundary whole** (rule **A8**,
-[`architecture.md`](?doc=execution/architecture.md) § 7). A door that renders
+[`execution/architecture.md`](?doc=execution/architecture.md) § 7). A door that renders
 from one takes the object, and no caller passes a subset: a subset passed by
 hand lets a run script and its `.sbatch` disagree — a thread default of `1`
 beside `-c 8`, or an `.sbatch` with no `-c`.
@@ -2186,16 +2214,16 @@ lost fields on that road before.
 |---|---|---|
 | `domain` · `time` · `exclusive` · `mem` · `gres` · `gpu_binding` · `mpi_np` · `cpus_per_task` | the sender | the ask the scheduler reads (the table above) |
 | `max_memory_mb` | the run script, or the deck that applies it | the per-rank memory cap |
-| `wall_slack` | the run script | how much of the time limit the engine keeps to stop cleanly, its files saved ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) |
-| `use_gpu` | the run script | whether the run uses a GPU — carried, never read back out of the deck ([`gpu.md`](?doc=execution/gpu.md) G7): the environment it enters where its engine has a GPU build of its own (SIESTA's), the GPU placement where its engine runs ranks, the monitor's GPU sampling |
-| `notify_on_scf` · `notify_every_hours` | the monitor's command line | when the calculation speaks ([`run-reports.md`](?doc=execution/run-reports.md) § 2) |
-| `notify_channels` | the monitor's command line | which of the running machine's channels, by name: unset renders no flag and nothing is sent; `*` is every channel; an empty list is none ([`run-reports.md`](?doc=execution/run-reports.md) § 3.0) |
-| `notify_report` | the monitor's command line | which report fields a chat card shows, the name always sent: unset is every field, an empty list the summary line alone ([`job-request.md`](?doc=execution/job-request.md) § 3.5) |
+| `wall_slack` | the run script | how much of the time limit the engine keeps to stop cleanly, its files saved ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) |
+| `use_gpu` | the run script | whether the run uses a GPU — carried, never read back out of the deck ([`execution/gpu.md`](?doc=execution/gpu.md) G7): the environment it enters where its engine has a GPU build of its own (SIESTA's), the GPU placement where its engine runs ranks, the monitor's GPU sampling |
+| `notify_on_scf` · `notify_every_hours` | the monitor's command line | when the calculation speaks ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2) |
+| `notify_channels` | the monitor's command line | which of the running machine's channels, by name: unset renders no flag and nothing is sent; `*` is every channel; an empty list is none ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 3.0) |
+| `notify_report` | the monitor's command line | which report fields a chat card shows, the name always sent: unset is every field, an empty list the summary line alone ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.5) |
 
 **Where to send a report never rides here.** A run script is a file anyone
 who can read the folder can read, so an address and its credential stay in
 your own file on the machine that runs the job
-([`run-reports.md`](?doc=execution/run-reports.md) § 1); a channel name may
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 1); a channel name may
 ride, because it grants nothing.
 
 ### 6.3 Identifier and path conventions — every name in the system
@@ -2203,7 +2231,7 @@ ride, because it grants nothing.
 **This section is the one authority on naming rules**; if another document
 disagrees, this rule wins and the other is a defect. Which files exist, and
 each one's name, is the manifest
-([`project-layout.md`](?doc=execution/project-layout.md) § 5), every name in
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 5), every name in
 it made by these rules.
 
 #### The four separators, and what each one means
@@ -2228,8 +2256,8 @@ it:
   no engine output can take: an engine names every file on an identity
   (`WriteCoorXmol` writes `<SystemLabel>.xyz`). Without it, a SIESTA run
   beside its source, its label matching the structure's stem, would overwrite
-  its own input. The writers mark the pair (the hand-over and
-  `molbuilder describe`); every reader follows `task.json`'s
+  its own input. The writers mark the pair (a tab's hand-over to Task setup
+  and `molbuilder describe`); every reader follows `task.json`'s
   `structure.source`.
 - **A sweep coordinate renders as one qualifier.** The token is the point's
   axes in declaration order, joined with no separator: a machine axis as
@@ -2249,8 +2277,8 @@ it:
 
 | what | set | fixed by |
 |---|---|---|
-| **label** — the stem of every file | `[A-Za-z0-9_-]+`, one token | [`run-identity.md`](?doc=execution/run-identity.md) § 3 — normalised once, refused rather than truncated |
-| **run id** — a record, never a filename | `<label>_<formula>`, the same set | [`run-identity.md`](?doc=execution/run-identity.md) § 2 |
+| **label** — the stem of every file | `[A-Za-z0-9_-]+`, one token | [`execution/run-identity.md`](?doc=execution/run-identity.md) § 3 — normalised once, refused rather than truncated |
+| **run id** — a record, never a filename | `<label>_<formula>`, the same set | [`execution/run-identity.md`](?doc=execution/run-identity.md) § 2 |
 | **stage name** | `[A-Za-z0-9_]+`, no hyphen, compared case-insensitively | [`engines/stages.md`](?doc=engines/stages.md) § 2 |
 | **project-tree segment** | `[A-Za-z0-9_-]+`; a topic one of the topics | § 2.5 |
 | **a name the run script interpolates** | `[A-Za-z0-9._-]+` — the label's set plus the dot of a file's suffix (`<stem>.fdf`) | `runwrap._SAFE_WRAPPER_NAME_RE`: a shell-safety guard at emission, not the grammar |
@@ -2263,7 +2291,7 @@ and so it is already git-ref-safe: no second sanitiser exists for refs.
 The **label** is the only one of the three that is ever a file stem; the
 **id** is a record in `task.json`; the **folder** is what you named the
 calculation's directory. Which is which, and why, is
-[`run-identity.md`](?doc=execution/run-identity.md) § 2.0a. *Decided
+[`execution/run-identity.md`](?doc=execution/run-identity.md) § 2.0a. *Decided
 2026-08-09 (user)*: every name derives from the label, and sequence or run
 information is attached to it.
 
@@ -2286,18 +2314,18 @@ assigned once and never reassigned, which keeps it clear of
 [`engines/stages.md`](?doc=engines/stages.md) R5 (*decided 2026-08-10*).
 
 **A run's files carry no counter**: the run is a folder, `run-<n>/`, one
-start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1).
+start ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1).
 
 #### Directories
 
 | what | form | why that shape |
 |---|---|---|
-| **calculation** | what you type, `[A-Za-z0-9_-]+` | not derived — it holds `task.json`, which says which calculation it is ([`run-identity.md`](?doc=execution/run-identity.md) § 3.0) |
-| **stage** | `<NN>_<stage>`, two digits | the number orders, so it pads and sorts; assigned once ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
+| **calculation** | what you type, `[A-Za-z0-9_-]+` | not derived — it holds `task.json`, which says which calculation it is ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 3.0) |
+| **stage** | `<NN>_<stage>`, two digits | the number orders, so it pads and sorts; assigned once ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
 | **run** | `run-<n>`, not padded | a count of starts that happened, not a designed sequence; `run-` is reserved and its members are numbers |
 | **benchmark** | `bench/` inside the stage it measures | a benchmark nests in what it measures |
 | **trial** | `bench-G<gpus>N<ranks>C<cores-per-rank>` — `N` the ranks in all, `G0` a CPU trial | a sweep has no order, so the name says what was tried — which lets `summarize` map a folder back to its point |
-| **point of a run of points** | one level per axis that varies, inside one run: `f<NNN>` a frame (three digits, `paths.frame_token`), `v<V>` a voltage as `%g` (`task.bias_token`) — `<NN>_<rung>/run-<n>/f001/v0.2/`, prep's decks at `<NN>_<rung>/f001/v0.2/`; a SIESTA vibration's calls by their phase, `relax/`, `fc/`, `optical/f000/` | a point is a level inside one run, never a run of its own ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.4) |
+| **point of a run of points** | one level per axis that varies, inside one run: `f<NNN>` a frame (three digits, `paths.frame_token`), `v<V>` a voltage as `%g` (`task.bias_token`) — `<NN>_<stage>/run-<n>/f001/v0.2/`, prep's decks at `<NN>_<stage>/f001/v0.2/`; a SIESTA vibration's calls by their phase, `relax/`, `fc/`, `optical/f000/` | a point is a level inside one run, never a run of its own ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.4) |
 | **surface Green's functions** | `tsgf/` inside a device run — `tsgf/<label>.<v>.TSGF<lead>` | the vocabulary's `scratch_dir` (§ 4.2a): emptied by the walk, never saved, removed by a restore, emptied by `jobset scratch --empty` |
 | **launch group** | `launch/` in the folder its members share: the calculation's root for stages sent as one job, the stage's folder for a run of points' walk, the benchmark folder for its trials | the submission's own files apart from every run it starts (`runfiles.LAUNCH_DIR`) |
 
@@ -2312,19 +2340,20 @@ start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1).
 | a sequence of groups | `<label>_sequence-<every member's token>` | `h_tr_sequence-01_seed-02_electrode_L-03_electrode_R-04_device` |
 | a run of points | `<stem>-sweep` | `h_tr_05_transmission-sweep` |
 | a benchmark's trials run here | `bench-group` | `bench-group` |
-| a benchmark shelf sent to a queue | `bench-group-<side>-<cell>` | `bench-group-cpu-G0N4C1` ([`generator.md`](?doc=execution/generator.md) § 4.3a) |
+| a benchmark shelf sent to a queue | `bench-group-<side>-<cell>` | `bench-group-cpu-G0N4C1` ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a) |
 
 #### Scheduler
 
 | what | form |
 |---|---|
-| **job name** | `<label>/<job>` — the job set's name, then the job: `bdt_au/coarse`, a benchmark shelf's `bdt_au/bench-group-cpu-G0N4C1` (`submit._scheduler_job_name`). The calculation first, because that is what you tell apart when several are queued. The header's own `-J <stem>` line is the one the send line's `-J` overrides ([`scheduler.md`](?doc=execution/scheduler.md) § 6a) |
+| **job name** | `<label>/<job>` — the job set's name, then the job: `bdt_au/coarse`, a benchmark shelf's `bdt_au/bench-group-cpu-G0N4C1` (`submit._scheduler_job_name`). The calculation first, because that is what you tell apart when several are queued. The header's own `-J <stem>` line is the one the send line's `-J` overrides ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a) |
 
 #### History and schema strings
 
 A saved state's message is your note followed by its trailers
 (`Calculation: <folder>`, `Manifest-SHA256: <sha256>`) —
-[`checkpointing.md`](?doc=execution/checkpointing.md) **L3**. Schema strings
+[`execution/checkpointing.md`](?doc=execution/checkpointing.md) **L3** (every
+saved state carries a note and names its calculation). Schema strings
 are `molbuilder/<name>@<major>`, checked by name, the major a note (§ 6.1,
 § 6.1b).
 
@@ -2334,7 +2363,7 @@ are `molbuilder/<name>@<major>`, checked by name, the major a note (§ 6.1,
 
 A change to any format in this document needs, in the **same commit**, the
 code change, a test pinning the new rule, and this document updated to
-match. A generator that changes a filename, a reader that changes a
+match. A writer that changes a filename, a reader that changes a
 discovery rule, or a new restart file without its row in the engine's
 `warm-files.toml` is a defect, not a feature: the point of pinning these
 shapes here is that everything above them can rely on them without reading

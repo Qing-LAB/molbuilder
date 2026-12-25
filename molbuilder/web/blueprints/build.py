@@ -290,7 +290,7 @@ def api_periodicity():
     structure's ``metadata``, the box resolved beside it, so the client reads it
     through the same translator a load's answer goes through and there is one
     shape rather than two.  ``notices`` carries the rows, in the order,
-    ``web-api.md`` § 5's ``/api/structure/periodicity`` row gives, for the Cell
+    ``web/web-api.md`` § 4's ``/api/structure/periodicity`` row gives, for the Cell
     page (molview.md § 6.8).  There is no
     "the gate changed this" marker and there should not be: clause 1 forbids the
     gate writing a resolved value back, so nothing is ever changed to mark.
@@ -324,7 +324,8 @@ def api_periodicity():
         # so refusing the edit because the box is still bad would leave it
         # unfixable.  The RESULT is gated, inside the edit door: a box nothing
         # can be done with is refused there (`ValueError`, 400), which is
-        # what molview.md § 6.8 actually asks for.  What is otherwise true
+        # what `model/structure-periodicity.md` § 8.1 (seams 3 and 4) asks
+        # for.  What is otherwise true
         # of the box that now exists, its conditions, the one answer
         # builder says.
         new_struct, receipts = apply_edit(struct, op, body.get("payload"))
@@ -468,7 +469,7 @@ def api_structure_export():
         stem = "structure"
     # PLAIN XYZ, whatever the stem says: `name` is a stem, and the name the
     # pair is answered under is the codec's (`StructureCodec.named`;
-    # web-api.md, *the export door answers with named files*).
+    # `web/web-api.md` § 1, *The export door answers named files*).
     made = StructureCodec().files(struct, stem)
     return jsonify({"ok": True,
                     "files": [{"name": path.name,
@@ -569,7 +570,7 @@ def api_build_load():
     asks, and the transport report, which names its selections in the
     user order: then in the user order, the codec's ``in_user_order`` read, said in a
     ``structure.restored`` notice naming the order in its words
-    (``model/overview.md`` § 2.2a, I8).
+    (``model/atom-index.md`` § 4.2, I8).
     """
     # FILE-ONLY load through the ONE authority (``model/structure.md`` § 2.4): a project
     # ``path`` means the SERVER reads the .xyz + paired .molstruct.json via
@@ -588,8 +589,8 @@ def api_build_load():
         # A PAIR WHOSE GEOMETRY CHANGED OPENS HERE, said: this is the door the
         # Molbuilder tab fixes it through (`structure-molstruct.md` § 3) --
         # and so does a run whose order nothing states, for a viewer (I9).
-        # AN EDITOR HOLDS ONLY THE USER ORDER (`model/overview.md` § 2.2a, I8):
-        # its open asks for the file restored, said, and a run whose order
+        # AN EDITOR HOLDS ONLY THE USER ORDER (`model/atom-index.md` § 4.2,
+        # I8): its open asks for the file restored, said, and a run whose order
         # nothing states is refused it -- as the transport report's drawing
         # does, its selections named in the user order; any other viewer is
         # answered the file as it is, its order record attached.
@@ -1003,12 +1004,12 @@ def api_task_setup_handover():
     # count -- and a refusal while one is an error, its findings for the tab
     # to put beside the field.  The sender names the folder (`dest`).
     # THE FOLDER'S RULES ARE THE SERVER'S, as the transport describe door's
-    # are (`engines/transport.md` § 3.8.2a): a calculation lives under a
-    # topic -- project / topic / its folder, three levels inside the tree
+    # are (`engines/transport-tab.md` § 4): a calculation lives under a topic
+    # -- project / topic / its folder, three levels inside the tree
     # (`job-contracts.md` § 2.5; `describe.refuse_place`) -- and one
-    # calculation per folder (`describe.refuse_described`), the two rules
-    # every door that describes asks, `molbuilder describe` among them.
-    # THE FOLDER IS WHERE IT WRITES, so one is named or nothing is done.
+    # calculation per folder (`describe.refuse_described`), the two rules every
+    # door that describes asks, `molbuilder describe` among them.  THE FOLDER
+    # IS WHERE IT WRITES, so one is named or nothing is done.
     if not body.get("dest"):
         return err("dest: a hand-over is written into a calculation's "
                    "folder -- name it", 400)
@@ -2037,7 +2038,7 @@ def api_task_setup_bench_grid():
     # EACH ROW'S CLASS, by the one rule prep splits the lane with
     # (`prep_inputs._declared_execution_pins`, `generator.md` § 4.3a): a
     # one-point non-machine entry is CHOSEN (the trials' value), a
-    # machine-answered one the grid's axis, a multi-point one MEASURED.  The
+    # launch-shape one the grid's axis, a multi-point one MEASURED.  The
     # page paints what this says and decides nothing (2026-10-19).
     return jsonify({"ok": True, "cells": rows,
                     "rows": _row_kinds(calc.request, bench)})
@@ -2637,7 +2638,7 @@ def api_task_setup_folder():
         # AN EXTENSION'S LIMITS -- a transport calculation that reuses a
         # finished one: the rungs that run once, fixed by it, and the words
         # the page says them in (`web/task-setup.md` § 3;
-        # `engines/transport.md` § 2a.16, *Extending it*); null otherwise.
+        # `engines/transport-reuse.md` § 4, *Extending it*); null otherwise.
         "extension": _folder_extension(task, folder),
         # HOW A TRANSPORT DESCRIPTION TREATS ITS BIAS LIST, the
         # description's (`Task.treatment`) -- the record names the one its
@@ -2649,7 +2650,7 @@ def api_task_setup_folder():
         "treatment_note": _treatment_note(task),
         # WHAT THE CITED JUNCTION'S FRAMES ARE -- the count and the rows as
         # the set stores them -- by the describe door's own helper
-        # (`frame_average.answer`; `engines/transport.md` § 3.8.1); null for
+        # (`frame_average.answer`; `engines/transport-tab.md` § 2); null for
         # every other kind.  The "What came over" card draws them.
         **_folder_frame_set(task, folder),
         # THE MACHINE IT IS SET TO -- its first prep's, read from its copy
@@ -2715,8 +2716,8 @@ def _folder_extension(task, folder) -> Optional[dict]:
     -- its kind's ``extension`` part's wire form, served whole (a transport
     calculation's: the rungs it keeps, what it offers, what each control
     says and the rung a fit is written into) -- or ``None``; ``{"error"}``
-    when the finished calculation does not read (`engines/transport.md`
-    § 2a.16)."""
+    when the finished calculation does not read
+    (`engines/transport-reuse.md`)."""
     reuses = task.reuses if task is not None else ""
     if not reuses:
         return None
@@ -2871,7 +2872,7 @@ def _folder_frame_set(task, folder) -> Dict[str, Any]:
     kind table's ``description.cites`` -- a transport calculation's
     junction): the frames the calculation composed and ran once its first
     prep has, the cited pair as it is now before it (the kind's
-    ``cited_frames`` part, `engines/transport.md` § 3.8.1), its ``said`` the
+    ``cited_frames`` part, `engines/transport-tab.md` § 2), its ``said`` the
     cited pair against the sha256 that prep pinned (`_shared.cited_pair_said`,
     nothing before it); ``None`` for every other kind.  A citation, or once
     composed a junction, that does not read says why, in its words -- the

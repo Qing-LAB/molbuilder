@@ -56,7 +56,7 @@ BLOCK_USER_CUSTOM   = "user-custom"
 BLOCK_USER_BEFORE_ENGINE = "user-custom-before-engine"
 #: What a transmission point that shares energies with a finished
 #: calculation's point computes, and with which point
-#: (`transport.energies.Contours`; `engines/transport.md` § 2a.16).
+#: (`transport.energies.Contours`; `engines/transport-reuse.md`).
 BLOCK_SHARED        = "shared"
 #: A PySCF script's run settings, live lines at its head, which every other
 #: line reads by name (`execution/job-contracts.md` § 3.1): what the

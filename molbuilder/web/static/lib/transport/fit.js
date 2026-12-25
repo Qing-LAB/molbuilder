@@ -1,11 +1,11 @@
-/* THE TRANSMISSION WINDOW, FITTED TO A FINISHED GRID (engines/transport.md
- * § 2a.16) -- offered beside the window's fields of a calculation that
- * reuses a finished one, on the Transport tab and on Task setup: the range
- * asked (and how many times finer, an odd number), the fitted ends and count
- * the server answers (`/api/transport/fit`, `transport.window.fitted`), and
- * *use these*, which hands them to the page that writes them into its
- * fields.  A window typed value by value stays as typed; nothing is fitted
- * unasked.
+/* THE TRANSMISSION WINDOW, FITTED TO A FINISHED GRID
+ * (engines/transport-reuse.md) -- offered beside the window's fields of a
+ * calculation that reuses a finished one, on the Transport tab and on Task
+ * setup: the range asked (and how many times finer, an odd number), the
+ * fitted ends and count the server answers (`/api/transport/fit`,
+ * `transport.window.fitted`), and *use these*, which hands them to the page
+ * that writes them into its fields.  A window typed value by value stays as
+ * typed; nothing is fitted unasked.
  *
  * One builder for both pages, so the two cannot offer two fits.  The row
  * is made of the shared components both pages load (`form-components.css`
@@ -25,7 +25,8 @@ export function fitRow({ reuses, name, use }) {
                                 "aria-label": label });
         return [el("label", null, label + " ", i), i];
     };
-    // THE RANGE IS THE PERSON'S TO STATE (§ 2a.16): the row starts blank.
+    // THE RANGE IS THE PERSON'S TO STATE (engines/transport-reuse.md): the row
+    // starts blank.
     const [loLabel, lo] = num("", "from", "any");
     const [hiLabel, hi] = num("", "to", "any");
     const [finerLabel, finer] = num("1", "times finer", "2");

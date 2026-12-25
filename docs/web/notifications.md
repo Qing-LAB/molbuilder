@@ -2,9 +2,9 @@
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`runtime.md`](?doc=web/runtime.md) — the registry it registers
-with, and the other shared building blocks; [`workspace.md`](?doc=web/workspace.md)
-— the one built-in source today (a failed save); [`overview.md`](?doc=web/overview.md)
+**Companions:** [`web/runtime.md`](?doc=web/runtime.md) — the registry it registers
+with, and the other shared building blocks; [`web/workspace.md`](?doc=web/workspace.md)
+— the one source built into the module (a failed save or read); [`web/overview.md`](?doc=web/overview.md)
 — the module registry.
 
 `notify` (`lib/app-notifications.js`, `window.molbuilder.notify`) is the **one
@@ -13,7 +13,7 @@ tab you're on — a stack of notifications you clear individually. It is built a
 **general framework** any part of the app can call. What an action says once
 it has run — a refusal, a failure, an archive that came out incomplete — is a
 notification or the page's own status line, never the browser's own `alert()`
-([`ui-contract.md`](?doc=web/ui-contract.md) § 11); § 3 is the one source
+([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11); § 3 is the one source
 built into the module itself.
 
 ## 1. The API — any caller, any level
@@ -26,7 +26,7 @@ h.dismiss();
 
 | Call | What it does |
 |---|---|
-| `show({ level, message, id?, detail?, action?, onClear? })` → `{ dismiss }` | Push (or update) a message; returns a handle to dismiss it. `action: {label, href, newTab?}` puts one link in the row — *Sign in*, from the one reader of an answer ([`ui-contract.md`](?doc=web/ui-contract.md) § 12), opening a new tab. `onClear()` is called once the row is cleared — its ×, Esc, *Clear all*, or a caller's `clear` — so a caller can remember it (§ 3, the notes of what the server read). |
+| `show({ level, message, id?, detail?, action?, onClear? })` → `{ dismiss }` | Push (or update) a message; returns a handle to dismiss it. `action: {label, href, newTab?}` puts one link in the row — *Sign in*, from the one reader of an answer ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 12), opening a new tab. `onClear()` is called once the row is cleared — its ×, Esc, *Clear all*, or a caller's `clear` — so a caller can remember it (§ 3, the notes of what the server read). |
 | `clear(id)` | Remove one message. |
 | `clearAll()` | Remove all. |
 
@@ -36,8 +36,11 @@ h.dismiss();
   not fifty.
 - It **registers with the runtime** (`register("notify", …)`), so a consumer can
   `whenReady("notify")` regardless of load order.
+- **Nothing dismisses itself on a timer**: a row stays until it is cleared — its
+  ×, Esc, *Clear all*, a caller's `clear` — or, for the failed-save row, until a
+  save succeeds (§ 3).
 
-The persist-error toast is *not* baked into the API — it's just one caller (§3)
+The failed-save row is *not* baked into the API — it is just one caller (§ 3)
 layered on top of this general surface. The one reader of a server's answer
 (`lib/server.js`) is another: beside *Sign in*, each note of what the server
 read, an `info` row (§ 3).
@@ -58,7 +61,7 @@ show. Within it:
 - **A height it stops at** (`--notifications-max-h`, 30 % of the window):
   past it the rows scroll within the bar, *Clear all* held in view above
   them — the page body never scrolls, so a bar that grew without one would
-  squeeze the content pane to nothing ([`ui-contract.md`](?doc=web/ui-contract.md)
+  squeeze the content pane to nothing ([`web/ui-contract.md`](?doc=web/ui-contract.md)
   § 3.1).
 - **Accessibility:** an `error` row is `role="alert"` (assertive — announced at
   once); `warn`/`info` are `role="status"` with `aria-live="polite"`. Escape
@@ -86,23 +89,21 @@ into the module, but on every page: the one reader of a server's answer shows
 each note an answer carries in `X-Molbuilder-Said` — a file of another
 version, a key not read, a value read in today's meaning — as an `info` row,
 each note once a page, so a poll that reads the same older file says it once
-([`ui-contract.md`](?doc=web/ui-contract.md) § 12;
+([`web/ui-contract.md`](?doc=web/ui-contract.md) § 12;
 [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 **A note you clear stays cleared** *(the user, 2026-12-18)*: one you clear —
 its ×, Esc or *Clear all* — the bar shows in this browser never again, on any
 page, though the server still says it on every answer that reads the file;
-one you have not cleared comes back on each page you open, until you do. A
-cleared note still counts as said on its page, so the Export bar's line,
-which says only what no answer before it on the page gave
-([`ui-contract.md`](?doc=web/ui-contract.md) § 12), is as it would be had the
-bar shown it. The notes cleared are kept in this browser after it closes, by
-their words (`pagePrefs`, lasting — [`runtime.md`](?doc=web/runtime.md) § 3):
+one you have not cleared comes back on each page you open, until you do (how a
+caller that shows the notes itself is handed them, a cleared one among them:
+[`web/ui-contract.md`](?doc=web/ui-contract.md) § 12). The notes cleared are kept in this browser after it closes, by
+their words (`pagePrefs`, lasting — [`web/runtime.md`](?doc=web/runtime.md) § 3):
 a note about another file, or another key, is a note of its own.
 
 ## 4. Where the module stands
 
-`notify` is a **classic `window.molbuilder.*` script**. Nothing auto-dismisses:
-every message persists until it is cleared.
+`notify` is a **classic `window.molbuilder.*` script**
+([`web/overview.md`](?doc=web/overview.md) § 6).
 
 ## 5. Test map
 

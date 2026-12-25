@@ -114,11 +114,11 @@ def _the_structure(struct: Structure, *, cell: Optional[np.ndarray],
     (`cell.box_findings_for`); ``None`` -- `molbuilder validate` with no
     engine -- is whatever will be run on it, every fact of the box: a box
     that is no box (`cell.no_volume`, `cell.unresolvable`) is an error on
-    every road (`science/validation.md` § 4.1, *representability is
-    blocking*).  ``cell`` as :func:`validate` takes it (F4: omitted, the
-    structure's own, when it declares one); ``box`` is the one every
-    engine's and kind's check then reads -- resolved, and ``None`` for an
-    engine that computes in no box."""
+    every road (`science/overview.md` § 4, *Cell & periodicity*:
+    *representability is blocking*).  ``cell`` as :func:`validate` takes it
+    (F4: omitted, the structure's own, when it declares one); ``box`` is the
+    one every engine's and kind's check then reads -- resolved, and ``None``
+    for an engine that computes in no box."""
     issues: List[Issue] = []
     # WHETHER THE ENGINE COMPUTES IN THE BOX (`model/structure-periodicity.md`
     # § 2.1): PySCF builds a molecule in free space, so the
@@ -237,9 +237,10 @@ def validate(struct: Structure, cfg, *,
     part its record in the kind table names, so a caller runs
     ``validate(struct, cfg, calculation=..., stated=...)`` once instead of
     hand-concatenating a separate engine ``preflight()`` (the cross-tab
-    silent-skip class the backend-architecture review flagged; V1/V2).
-    What every check reads is worked out HERE, once -- the config's engine,
-    the box, the electronic state -- and handed to each.
+    silent-skip class the backend-architecture review flagged; V1/V2;
+    `architecture.md` § 3a.5, *One pass for every engine and kind*).  What
+    every check reads is worked out HERE, once -- the config's engine, the box,
+    the electronic state -- and handed to each.
     """
     from ..chemistry import every_label_resolves
     from ..electronic_state import electronic_state
@@ -268,7 +269,7 @@ def validate(struct: Structure, cfg, *,
     refusals = check_values(cfg, calculation, engine)
     refused = frozenset(i.where.split(".", 1)[1] for i in refusals)
     # ...AND WHAT ENTERS NOTHING HERE -- a greyed-out field's (`engines/
-    # template.md` § 5, `active_when`): said once below, and no advice is
+    # template.md` § 6.2a, `active_when`): said once below, and no advice is
     # given about it -- no recommended range, no probe's displacement.  A
     # value refused, and a setting waiting on it, draw that refusal alone.
     inactive = inactive_settings(cfg, calculation, engine, refused=refused)

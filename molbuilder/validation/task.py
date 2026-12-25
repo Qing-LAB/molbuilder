@@ -168,7 +168,7 @@ def preflight(task, *,
 
     # -- 4b. a value that may stand outside its recommended range is warned
     #  -- unless it enters nothing on its rung as resolved (`engines/
-    #  template.md` § 5, `active_when`: no advice about it).
+    #  template.md` § 6.2a, `active_when`: no advice about it).
     from ..template import inactive_settings
     out.extend(_values_in_range(
         task, cls, fields,

@@ -561,17 +561,17 @@ def spec_for(struct: Structure, config: "SiestaConfig",
     ``launch task <stage>`` would launch a different job (plan § 5w K12).
 
     ``part`` is which phase of a vibration run the deck is
-    (`siesta.vibration_phases.PHASES`, `engines/vibration.md` § 5.11, part 4):
+    (`siesta.vibration_phases.PHASES`, `engines/vibration-siesta-run.md` § 4):
     ``relax`` -- the optimisation layout under the vibration's catalogue;
     ``fc`` -- the force-constant run; ``optical`` -- a single point with the
     optical calculation.  A vibration deck is one of the three; every other
     kind's deck has no part.  ``vibration`` is the force-constant deck's
     `vibration` block, built by `prep`
     (`spectra.siesta_vibration.vibration_record`): placed in the record as
-    given and never read here, because only `prep` holds its facts
-    (§ 5.3).  Every vibration deck names the bundle that runs its phase's
-    Python steps and finishes the run (`DeckSpec.finish`, § 5.5, § 5.11,
-    part 3).
+    given and never read here, because only `prep` holds its facts (§ 5.3).
+    Every vibration deck names the bundle that runs its phase's Python steps
+    and finishes the run (`DeckSpec.finish`, § 5.5,
+    `engines/vibration-siesta-run.md` § 3).
 
     ``state`` is a transport calculation's electronic state, which `prep`
     resolves ONCE on the whole junction and hands to every rung
@@ -583,9 +583,10 @@ def spec_for(struct: Structure, config: "SiestaConfig",
     shared files; ``scratch_dir`` the folder of the run's own they live in
     (the vocabulary's, `warm-files.toml` [transport]; `engines/transport.md`
     § 2a.11); ``contours`` a transmission point's sharing with a finished
-    calculation's point (`transport.energies.Contours`, § 2a.16);
-    ``citation`` the cited junction's kind, by which its seed says where the
-    pseudopotentials came from (§ 3.1).  Only a transport deck reads them.
+    calculation's point (`transport.energies.Contours`,
+    `engines/transport-reuse.md`); ``citation`` the cited junction's kind, by
+    which its seed says where the pseudopotentials came from (§ 3.1).  Only a
+    transport deck reads them.
 
     The box is the structure's own -- the cell it states, or its vacuum box
     (isolated axes ``bbox + 2*vacuum``) for one nobody typed -- as the one
@@ -607,10 +608,11 @@ def spec_for(struct: Structure, config: "SiestaConfig",
         # The kind is a RENDER ARGUMENT, like the stage's names: the seam
         # stays ONE per engine, and the transport deck is this engine
         # learning a second calculation -- the same shape PySCF's
-        # vibration arm has (`engines/transport.md` § 3.6).
+        # vibration arm has (`engines/transport.md` § 3.6a).
         #
-        # Transport IS a kind on this engine, not a second engine: 39 of
-        # its 56 template items are this catalogue's shared rows (§ 3.3),
+        # Transport IS a kind on this engine, not a second engine: its
+        # template carries this catalogue's shared SIESTA rows -- the SCF,
+        # mesh, basis and XC -- beside its own (§ 3.3),
         # and its decks reuse THIS module's sections and syntax door
         # rather than restating them.
         # A RENDER ARGUMENT THIS ARM DOES NOT READ is refused by name: a
@@ -641,11 +643,10 @@ def spec_for(struct: Structure, config: "SiestaConfig",
     _kind(calculation).on("siesta")
     # THE VIBRATION KIND on this engine is one run of points, each phase's
     # deck a PART of the kind (`siesta/vibration_deck.py`, `engines/
-    # vibration.md` § 5.11, part 4): the relaxation, the optimisation layout;
+    # vibration-siesta-run.md` § 4): the relaxation, the optimisation layout;
     # the force-constant run, the optimisation deck's sections minus the
-    # geometry section plus the FC block; the optical single point.  A
-    # render argument, like the stage token -- the seam stays one per
-    # engine.
+    # geometry section plus the FC block; the optical single point.  A render
+    # argument, like the stage token -- the seam stays one per engine.
     _vibration = calculation == "vibration"
     from . import vibration_deck as _vib_deck
     if _vibration and part not in _vib_deck.PARTS:
@@ -769,18 +770,18 @@ def spec_for(struct: Structure, config: "SiestaConfig",
     # (`kmesh.mesh_for`, `engines/siesta.md` § 6.1).
     from .. import kmesh as _kmesh
     _mesh = _kmesh.mesh_for(config, struct.axis_kind, kind=calculation)
-    # WHAT THE PART DERIVES (`engines/vibration.md` § 5.11, part 4): the
-    # relaxation the geometry loop's keywords, as an optimisation; the
-    # force constants their range; the optical call its light and its mesh.
+    # WHAT THE PART DERIVES (`engines/vibration-siesta-run.md` § 4): the
+    # relaxation the geometry loop's keywords, as an optimisation; the force
+    # constants their range; the optical call its light and its mesh.
     _derived: dict = {**_spin_facts(state),
                       **_parallel_facts(config, _mesh),
                       "k_mesh": _mesh}
     if _vibration:
-        # THE COORDINATES IN A FILE BESIDE THE DECK (`engines/vibration.md`
-        # § 5.11, part 4): the rows the deck would hold, which it reads with
-        # `%block AtomicCoordinatesAndAtomicSpecies < coordinates.fdf` --
-        # prep writes the file (`jobset.rung.Rung.beside`), a call's own python
-        # its own.
+        # THE COORDINATES IN A FILE BESIDE THE DECK
+        # (`engines/vibration-siesta-run.md` § 4): the rows the deck would
+        # hold, which it reads with `%block AtomicCoordinatesAndAtomicSpecies <
+        # coordinates.fdf` -- prep writes the file (`jobset.rung.Rung.beside`),
+        # a call's own python its own.
         from .deck_lines import coordinates_text
         _derived["coordinates_file"] = coordinates_text(
             struct.elements, positions, species_index)
@@ -887,7 +888,8 @@ def spec_for(struct: Structure, config: "SiestaConfig",
         # run is finished by the bundle that derives the modes, and the
         # force-constant deck carries what that finish reads; every phase's
         # deck names the bundle, whose steps plan and record its call
-        # (`engines/vibration.md` § 5.3, § 5.5, § 5.11, part 3).
+        # (`engines/vibration.md` § 5.3, § 5.5,
+        # `engines/vibration-siesta-run.md` § 3).
         vibration=(vibration if _vibration else None),
         finish=(VIBRATION_BUNDLE if _vibration else None),
     )
@@ -1091,15 +1093,15 @@ def spec_for(struct: Structure, config: "SiestaConfig",
         out.append("# --- Atomic coordinates ---")
         if _vibration:
             # A VIBRATION CALL READS ITS COORDINATES FROM THE FILE BESIDE
-            # THE DECK (`engines/vibration.md` § 5.11, part 4; libfdf's own
-            # include): the structure's as prep wrote them, a call's own
-            # where its python wrote them (the relaxed geometry, a displaced
-            # frame) -- one deck for every call of a phase.
+            # THE DECK (`engines/vibration-siesta-run.md` § 4; libfdf's own
+            # include): the structure's as prep wrote them, a call's own where
+            # its python wrote them (the relaxed geometry, a displaced frame)
+            # -- one deck for every call of a phase.
             if config.verbose_comments:
                 out.append("# The rows are read from the file beside this "
                            "deck: the structure's as prep wrote them, or")
                 out.append("# this call's own, written by the run's python "
-                           "(engines/vibration.md 5.11).")
+                           "(engines/vibration-siesta-run.md § 4).")
             out.extend(coordinates_block(beside=COORDINATES_FILE))
         else:
             out.extend(coordinates_block(coordinates_rows(
@@ -1208,11 +1210,11 @@ def spec_for(struct: Structure, config: "SiestaConfig",
         if _vibration and part != _vib_deck.RELAX_PART:
             # A force-constant call's and an optical call's start state is
             # the KIND's, not the description's: the density is read -- the
-            # seed the walk copied in (`engines/vibration.md` § 5.11, part 3)
-            # -- the geometry never is, because a force-constant run leaves
-            # its last displacement in .XV (`vibration_deck.
-            # start_state_lines` says why, measured) and every call's
-            # geometry is its own coordinates file.
+            # seed the walk copied in (`engines/vibration-siesta-run.md` § 3)
+            # -- the geometry never is, because a force-constant run leaves its
+            # last displacement in .XV (`vibration_deck.start_state_lines` says
+            # why, measured) and every call's geometry is its own coordinates
+            # file.
             if v: out += [
                 "",
                 "# Start from: the converged density under this SystemLabel is",

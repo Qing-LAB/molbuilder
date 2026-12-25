@@ -31,7 +31,7 @@
  *
  * DOM is best-effort: state (claimed / reason / cancelers) is enforced
  * even where no document exists (the node test harness), so a consumer
- * like ``navigateTo`` can rely on ``isClaimed()`` unconditionally.
+ * like ``projects.setShared`` can rely on ``isClaimed()`` unconditionally.
  */
 
 let _claim = null;          // { reason: string, cancelers: Function[] } | null
@@ -283,7 +283,7 @@ export const pageBusy = {
     },
 
     /** Is the fence held?  Programmatic movers of shared state
-     *  (``projects.navigateTo``) refuse while this is true. */
+     *  (``projects.setShared``) refuse while this is true. */
     isClaimed() { return _claim !== null; },
 
     /** The current reason, or null — for refusal messages. */

@@ -4,7 +4,7 @@ PINS: ``docs/execution/job-system.md`` § 5.4, *the count* -- a point taken
 over is counted so, its run index naming where from (``taken_from``):
 a transport run *k of N points done, t taken over (F frames × V
 voltages)* (``docs/engines/transport.md`` § 2a.11), a vibration's one
-call *relax taken over* (``docs/engines/vibration.md`` § 5.11, part 6) --
+call *relax taken over* (``docs/engines/vibration-siesta-run.md`` § 6) --
 one rule for both kinds (`runpoints.tally`), read from the job's rows of an
 index its writers wrote (`runpoints.rows_of`).
 
@@ -82,7 +82,7 @@ def test_a_taken_over_planner_whose_planning_failed_is_counted_failed(
     """`docs/execution/runs-of-points.md` § 4.1: a point taken over ran,
     unless its kind's step run on it again here failed -- a Refine Raman
     stage's force constants, whose planning failed, read failed in that
-    step's words (`docs/engines/vibration.md` § 5.12, item 2).  PREVENTS: a
+    step's words (`docs/engines/vibration-raman.md` § 4, item 2).  PREVENTS: a
     refinement that planned nothing read as having its force constants."""
     rows = _refinement_rows(tmp_path, "mb_vibration.pyz record exited 1")
     fc = next(r for r in rows if r["rel"] == "fc")
@@ -94,10 +94,10 @@ def test_a_taken_over_planner_whose_planning_failed_is_counted_failed(
 
 
 def test_no_call_planned_is_said_once_the_planning_is_recorded(tmp_path):
-    """`docs/engines/vibration.md` § 5.11, part 7, *the count*: before a
+    """`docs/engines/vibration-siesta-run.md` § 7, *the count*: before a
     taken-over planner plans, the optical calls are *after fc*; *no call
     planned* once its planning is recorded (the index's ``selection``) and
-    planned none -- every mode's calls are planned (§ 5.12, part 0), so a
+    planned none -- every mode's calls are planned (`engines/vibration-raman.md` § 3), so a
     run of no mode.  PREVENTS: a refinement waiting to plan said to have
     planned nothing."""
     rows = _refinement_rows(tmp_path)

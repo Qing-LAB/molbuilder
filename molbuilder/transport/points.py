@@ -60,7 +60,7 @@ def _declared_rung_points(calc, stage: str, *, read=None):
     description's (:func:`_described_rung_points`).
     The junction's frames are read for every prepared rung of points, one
     that runs once too: its record is refused once such a rung is prepared
-    (`engines/transport.md` § 1.1, *The first prep*).  ``calc``'s plan
+    (`engines/transport.md` § 1.1, *The composition record*).  ``calc``'s plan
     as the caller holds it: a prep's, its rows merged in."""
     job = calc.job(stage)
     if job is None:

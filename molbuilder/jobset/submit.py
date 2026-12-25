@@ -1106,11 +1106,11 @@ def _first_launch(calc, job, *, member, container: Path,
     if points:
         # A RUN OF POINTS: prep's run, each point given its own gather --
         # none for a kind whose run takes nothing (a vibration's calls
-        # build on each other inside the run, `engines/vibration.md`
-        # § 5.11) -- and, continuing from another stage's run, the points
-        # its kind carries taken over from it by the walk (a sweep's later
-        # stage, the first stage's relaxation, § 5.9), the run recording
-        # the run it continues from.
+        # build on each other inside the run,
+        # `engines/vibration-siesta-run.md`) -- and, continuing from another
+        # stage's run, the points its kind carries taken over from it by the
+        # walk (a sweep's later stage, the first stage's relaxation, § 5.9),
+        # the run recording the run it continues from.
         sweep = open_sweep_run(calc, stage, plan=writes)
         _prep_files_back(sweep.dir, writes)
         took, gathered = _gather_sweep(base, sweep.dir, sweep.points,
@@ -2315,46 +2315,43 @@ def _walk_script(name: str, steps, *, where: str, log: str,
     failed -- unless ``needs`` names, for each step, the steps it builds
     on -- an index, a tuple of them, or ``None`` for none (a device point's
     start, the point before it in its frame, `engines/transport.md` § 2a.9; a
-    vibration's force constants its relaxation, § 5.11, part 5): a step whose
-    need failed, or was not run, is not run, and the walk goes on with the
-    rest.  Stopped by the person (Ctrl-C at a launch waited on, a lost
-    terminal, ``molbuilder jobs stop`` of one left in the background, a
-    cancel), it starts no further member.  What the scheduler tells the job
-    it reads in molbuilder's names, which the job's header says once for
-    everything it starts (`kinds.Kind.job_lines`).  ``one_start``: the
-    members share ONE WALL -- a run of points whose record says so (the
-    kind table's ``wall``, a vibration's calls) -- and THE RUN'S START the
-    walk states once itself for a
+    vibration's force constants its relaxation,
+    `engines/vibration-siesta-run.md` § 5): a step whose need failed, or was
+    not run, is not run, and the walk goes on with the rest.  Stopped by the
+    person (Ctrl-C at a launch waited on, a lost terminal, ``molbuilder jobs
+    stop`` of one left in the background, a cancel), it starts no further
+    member.  What the scheduler tells the job it reads in molbuilder's names,
+    which the job's header says once for everything it starts
+    (`kinds.Kind.job_lines`).  ``one_start``: the members share ONE WALL -- a
+    run of points whose record says so (the kind table's ``wall``, a
+    vibration's calls) -- and THE RUN'S START the walk states once itself for a
     run here (``MB_JOB_STARTED``, `running-a-job.md` § 3.6), so every member
     counts the one wall; every other walk's members count from their own
-    starts.
-    ``empties`` names, by the index of the step it stands before, a folder
-    whose scratch family the walk empties there -- a device run's ``tsgf/``
-    as each round begins -- and ``empty_at_end`` the folder emptied after
-    the last step, a failed member's included; both from the folder the
-    walk runs in (`engines/transport.md` § 2a.11).  Stopped by the person,
-    the walk starts no further member and empties nothing more.  ``walls``
-    are a walk run here's: each member's wall in seconds, told to it as a
-    sent job's is (``MB_WALL_S``, `running-a-job.md` § 3.6) -- its own
-    card's, ``None`` for one stating none; on a queue the job's line tells
-    every member the job's wall, from the job's start.
-    ``enters``: the environment the walk's own steps run in, entered before
-    the first -- a sequence's, whose steps run molbuilder: molbuilder's own,
-    by the one bootstrap every script uses (`runwrap.env_bootstrap`).
-    ``tag`` heads every line of its log, ``[<tag>]`` -- ``walk`` for a run
-    of points' walk, whose members are its points, not a group's stages.
-    ``started``: the session logs of the points a run of points' walk runs,
-    and the next-point file of each picking container (its first pick is
-    the walk begun, `runs-of-points.md` § 1.2, rule 3), each by its path
-    from the folder the
-    walk runs in: **the walk starts
-    once**, as every run does (`project-layout.md` § 1.6.1), so a walk that
-    finds any of them refuses before it starts a point -- a job its
-    scheduler requeued ends so, without running -- naming ``again``, the
-    launch that opens the next run (`execution/runs-of-points.md` § 3).
-    THE TWO-LAYER MODEL HOLDS (`scheduler.md` § 6a): this file orders, copies
-    the starts and bounds; each member's own ``.run.sh`` activates its
-    environment and launches its engine, exactly as when it runs alone."""
+    starts.  ``empties`` names, by the index of the step it stands before, a
+    folder whose scratch family the walk empties there -- a device run's
+    ``tsgf/`` as each round begins -- and ``empty_at_end`` the folder emptied
+    after the last step, a failed member's included; both from the folder the
+    walk runs in (`engines/transport.md` § 2a.11).  Stopped by the person, the
+    walk starts no further member and empties nothing more.  ``walls`` are a
+    walk run here's: each member's wall in seconds, told to it as a sent job's
+    is (``MB_WALL_S``, `running-a-job.md` § 3.6) -- its own card's, ``None``
+    for one stating none; on a queue the job's line tells every member the
+    job's wall, from the job's start.  ``enters``: the environment the walk's
+    own steps run in, entered before the first -- a sequence's, whose steps run
+    molbuilder: molbuilder's own, by the one bootstrap every script uses
+    (`runwrap.env_bootstrap`).  ``tag`` heads every line of its log,
+    ``[<tag>]`` -- ``walk`` for a run of points' walk, whose members are its
+    points, not a group's stages.  ``started``: the session logs of the points
+    a run of points' walk runs, and the next-point file of each picking
+    container (its first pick is the walk begun, `runs-of-points.md` § 1.2,
+    rule 3), each by its path from the folder the walk runs in: **the walk
+    starts once**, as every run does (`project-layout.md` § 1.6.1), so a walk
+    that finds any of them refuses before it starts a point -- a job its
+    scheduler requeued ends so, without running -- naming ``again``, the launch
+    that opens the next run (`execution/runs-of-points.md` § 3).  THE TWO-LAYER
+    MODEL HOLDS (`scheduler.md` § 6a): this file orders, copies the starts and
+    bounds; each member's own ``.run.sh`` activates its environment and
+    launches its engine, exactly as when it runs alone."""
     from ..identity import holds_a_start
     from ..runwrap import shell_literal
     from ..runtime_info import JOB_STARTED_VAR
@@ -2743,15 +2740,14 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     said first (``_Member.left_nothing_in``, `job-system.md` § 5.4).
     Cold, or at a first launch, nothing is taken over; a first launch of a
     calculation that reuses a finished one takes that one's points over by
-    the reuse's own rule (`engines/transport.md` § 2a.16).  A run
-    CONTINUING FROM ANOTHER STAGE'S RUN (``m.continuation``: a first
-    launch's default, or a run named by ``--from``) takes over the points
-    its kind carries, done there, and nothing of the stage's own runs --
-    each named for this stage, its record the point that computed it, its
-    entry what that run knew of it (a sweep's later stage, the first
-    stage's relaxation, `engines/vibration.md` § 5.9).  Every point
-    done and nothing more needed: refused, naming ``--cold``
-    (:func:`_all_done`).
+    the reuse's own rule (`engines/transport-reuse.md`).  A run CONTINUING FROM
+    ANOTHER STAGE'S RUN (``m.continuation``: a first launch's default, or a run
+    named by ``--from``) takes over the points its kind carries, done there,
+    and nothing of the stage's own runs -- each named for this stage, its
+    record the point that computed it, its entry what that run knew of it (a
+    sweep's later stage, the first stage's relaxation, `engines/vibration.md`
+    § 5.9).  Every point done and nothing more needed: refused, naming
+    ``--cold`` (:func:`_all_done`).
 
     THE WALK runs round by round -- the rounds in the order the listing
     first meets them, each round's points in the listing order -- a step
@@ -2846,7 +2842,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     is_planned = {pt.rel for _p, pt in planned}
     # A FIRST LAUNCH IN A CALCULATION THAT REUSES A FINISHED ONE takes that
     # calculation's points over, by its kind's reuse -- each matched by what
-    # this launch's gather gives it (`engines/transport.md` § 2a.16); --cold
+    # this launch's gather gives it (`engines/transport-reuse.md`); --cold
     # takes none.
     across = (reuse.takes_over(calc, stage, [pt for _p, pt in m.points],
                                m.took)
@@ -2868,13 +2864,12 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             + block(launch_lines(TASK, stage, base=base,
                                   typed=(("--cold", True),))))
     # A PLANNER CARRIED FROM ANOTHER STAGE'S RUN PLANS THIS STAGE'S POINTS
-    # AGAIN (`runs-of-points.md` § 1.2, § 3; `engines/vibration.md` § 5.12):
+    # AGAIN (`runs-of-points.md` § 1.2, § 3; `engines/vibration-raman.md` § 3):
     # what it planned there belongs to that run's computation and is never
     # carried, so this walk plans its own -- a Refine Raman stage's
     # force-constant call, its optical calls.  So does a planner taken over
-    # from the stage's own run that took it over too (its ``taken_from``)
-    # and lists no point it planned: that run's planning never ran, or
-    # failed.
+    # from the stage's own run that took it over too (its ``taken_from``) and
+    # lists no point it planned: that run's planning never ran, or failed.
     def _plans_again(c) -> bool:
         if c.planner.rel in carried_in:
             return True
@@ -2882,8 +2877,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             return False
         return taken_over_unplanned(prev_index, [c.planner.rel])
     plans_again = [c for c in containers if _plans_again(c)]
-    planned_from = (cont.source if cont is not None
-                    else rel_to(base, prev) if prev is not None else None)
     if not walked and not plans_again:
         # EVERY POINT DONE: refused, unless the run needs more than its
         # points -- then every point is taken over and the walk's one step
@@ -2902,11 +2895,12 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     every = [pt for _p, pt in calls]
     # THE POINTS TAKEN OVER, each copied by the one copier
     # (`materialize.take_over`), and where its kind reuses a finished
-    # calculation, the energies it shares with it (`engines/transport.md`
-    # § 2a.16).  Its one record is its index entry's ``taken_from``: the
-    # point that COMPUTED it, one hop -- a point the run it comes from took
-    # over itself names that point's origin, as that run's index says; one
-    # it walked is its own (`execution/runs-of-points.md` § 3, op. 3).
+    # calculation, the energies it shares with it
+    # (`engines/transport-reuse.md`).  Its one record is its index entry's
+    # ``taken_from``: the point that COMPUTED it, one hop -- a point the run it
+    # comes from took over itself names that point's origin, as that run's
+    # index says; one it walked is its own (`execution/runs-of-points.md` § 3,
+    # op. 3).
     opened = {pt.rel for _p, pt in m.points}
     taken_from: Dict[str, str] = {}
     for pdir, pt in taken:
@@ -3085,14 +3079,11 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         said.append(pt.words() + words)
         plan.reads += [_as_found(place.prepared(pt.prepared) / f, base)
                        for f in (job.script, names.run_script)]
-    def step_alone(prepared, pdir, rel, script, refused, words):
+    def step_alone(prepared, pdir, rel, script, words):
         # A STEP ALONE IN A POINT'S FOLDER, from this prep's script copied
         # there with this prep's bundles beside it -- never the copies the
-        # point was taken over with: what prep wrote is what runs.  A script
-        # prep did not write is an earlier molbuilder's: ``refused``, its way
-        # on preparing the group again.
-        mine = _prepared_script(calc, stage, place.prepared(prepared), script,
-                                refused)
+        # point was taken over with: what prep wrote is what runs.
+        mine = place.prepared(prepared) / script
         from ..runwrap import BUNDLES
         for f in (script, *sorted(BUNDLES)):
             if f == script or (mine.parent / f).is_file():
@@ -3106,10 +3097,7 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
     if finish_alone is not None:
         pdir, pt = finish_alone
         script = names.name(ROLE_FINISH_SCRIPT)
-        step_alone(pt.prepared, pdir, pt.rel, script,
-                   f"every {record.unit} of {rel_to(base, prev)} is done and "
-                   f"its finish is not, which a launch runs alone from "
-                   f"{script}", "its finish alone")
+        step_alone(pt.prepared, pdir, pt.rel, script, "its finish alone")
     # EACH PLANNER TAKEN OVER THAT PLANS AGAIN: its step after the engine
     # alone, from its plan script -- a step before its container's loop
     # step, which needs it.
@@ -3118,9 +3106,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         step_of[c.planner.rel] = len(steps)
         step_alone(c.planner.prepared, place.point(c.planner.rel),
                    c.planner.rel, script,
-                   f"{c.planner.words()} is taken over from {planned_from} "
-                   f"and plans this stage's {record.unit}s again from "
-                   f"{script}",
                    f"{c.planner.words()} taken over, planning this stage's "
                    f"{record.unit}s again")
     # A LOOP STEP PER CONTAINER whose planned points or planner this walk
@@ -3137,13 +3122,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
         start = declared.start_of(calc, stage, c.point, every)
         needs.append(tuple(step_of[n.rel] for n in start.needs
                            if n.rel in step_of))
-        # ITS PICK SCRIPT, as its prep wrote it (§ 1.2, *The kind's pick*,
-        # rule 2): one prepared before it existed is refused, naming its
-        # prep, as op. 17 refuses one prepared before the finish script.
-        _prepared_script(calc, stage, place.prepared(c.point.prepared),
-                         names.name(ROLE_PICK_SCRIPT),
-                         f"{record.unit}s are picked by "
-                         f"{names.name(ROLE_PICK_SCRIPT)}")
         steps.append((f"{stage}@{c.point.rel}",
                       place.walked(c.point.rel),
                       WalkLoop(run_sh=names.run_script,
@@ -3209,9 +3187,6 @@ def _points_walk(plan: LaunchPlan, m: "_Member", calc, *, mode: str,
             script = names.name(ROLE_FINISH_SCRIPT)
             step_alone(c.point.prepared, place.point(c.point.rel),
                        c.point.rel, script,
-                       f"nothing is left to pick in {rel_to(base, prev)} "
-                       f"and its end is not run, which a launch runs alone "
-                       f"from {script}",
                        f"its end alone -- nothing to pick: {dry.none_left}")
     write_index(index_path(run, names), index, plan=plan.writes)
     # WHAT THE RUN TAKES FROM THE RUN IT CONTINUES FROM: a point taken
@@ -3290,25 +3265,6 @@ def _send_walk(plan: LaunchPlan, w: _Walk, calc, *, machine,
                      redo=_redo(calc, w.member.job), rides="rides the sweep")
 
 
-def _prepared_script(calc, stage: str, prepared: Path, script: str,
-                     refused: str) -> Path:
-    """A SCRIPT A LAUNCH RUNS OR COPIES, as the stage's prep wrote it in
-    ``prepared`` -- the finish or plan script a step alone runs (§ 3, op.
-    17; § 1.2), the pick script a picking container's walk runs (§ 1.2,
-    *The kind's pick*, rule 2).  One prep did not write is an earlier
-    molbuilder's: refused, ``refused`` its words, its way on preparing the
-    group again."""
-    mine = Path(prepared) / script
-    if not mine.is_file():
-        from .commands import prep_of
-        raise SubmitError(f"{stage}: {refused} -- not among the files "
-                          f"{stage}'s prep wrote, an earlier "
-                          f"molbuilder's: prepare its group again, then "
-                          f"launch it again --\n"
-                          + block(prep_of([stage], calc=calc)))
-    return mine
-
-
 def _all_done(calc, stage: str, prev: Path, names, record, launch, *,
               nothing: Optional[str] = None) -> None:
     """NOTHING FOR A WARM LAUNCH TO RUN in ``prev`` -- every point done, or,
@@ -3341,13 +3297,12 @@ def _shares(calc, job, prepared: Path, folder: Path, pt, held,
             writes) -> None:
     """WHAT A POINT SHARES, given it at a launch that walks it -- a rung
     that runs once, its one point (``None``), the run itself
-    (`engines/transport.md` § 2a.16): nothing where its kind reuses no
-    finished calculation (its description's ``reuse`` part) or
-    the deck its prep wrote in ``prepared`` shares nothing (the part's
-    ``shared_into``, which answers it); else from ``held`` -- the newest run
-    here, at the point -- when its ``shared/`` holds them whole, or from the
-    point that deck names -- refused, in the launch's words, when neither is
-    there."""
+    (`engines/transport-reuse.md`): nothing where its kind reuses no finished
+    calculation (its description's ``reuse`` part) or the deck its prep wrote
+    in ``prepared`` shares nothing (the part's ``shared_into``, which answers
+    it); else from ``held`` -- the newest run here, at the point -- when its
+    ``shared/`` holds them whole, or from the point that deck names -- refused,
+    in the launch's words, when neither is there."""
     from ..kind_table import description_part
     reuse = description_part(str(calc.task.calculation), "reuse")
     if reuse is None:

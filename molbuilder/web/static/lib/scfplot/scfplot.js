@@ -1,7 +1,7 @@
 /* scfplot.js — a run's SCF, drawn: energy and residuals per iteration; one
  * run, or several on one axis.
  *
- * THE ONE SCF PLOT (`web/trajectory.md` § 2–3; `web/results.md` § 2.5): the
+ * THE ONE SCF PLOT (`web/trajectory.md` § 2–3; `web/results.md` § 1.3): the
  * trajectory viewer and the transport report both draw a run's SCF through
  * it, into the two elements each hands in — never by document id, so several
  * can share a page.

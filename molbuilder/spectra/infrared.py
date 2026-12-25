@@ -255,12 +255,12 @@ def source_of(result: SpectraResults) -> Optional[str]:
 
 def asked(result: SpectraResults) -> bool:
     """WHETHER THE RUN ASKED FOR ITS INFRARED -- the one reading the load
-    door answers and every surface reads (`engines/vibration.md` § 5.11,
-    part 8; `web/spectra.md` § 2, § 3), from what the result states.  A
-    result that states an infrared (:func:`source_of`) asked for it.  A
-    config that states the setting, ``compute_ir`` (PySCF's), says it.
-    Otherwise the phase does: *not requested* is the run's choice, Compute
-    IR off -- any other phase, the run asked, and why it carries none is
+    door answers and every surface reads (`engines/vibration-siesta-run.md`
+    § 8; `web/spectra.md` § 2, § 3), from what the result states.  A result
+    that states an infrared (:func:`source_of`) asked for it.  A config that
+    states the setting, ``compute_ir`` (PySCF's), says it.  Otherwise the phase
+    does: *not requested* is the run's choice, Compute IR off -- any other
+    phase, the run asked, and why it carries none is
     :func:`no_charges_reason`'s."""
     if source_of(result) is not None:
         return True
@@ -488,8 +488,7 @@ def infrared_view(result: SpectraResults, *,
     rows = []
     for m in result.modes:
         # PROJECTED ON THE MODE'S CANONICAL ROWS, by the one projection
-        # (`vibration.projected_on_mode`, `engines/vibration.md` § 6.11,
-        # part 2).
+        # (`vibration.projected_on_mode`, `engines/vibration-record.md` § 2).
         L = np.asarray(m.eigenvector_canonical, dtype=float)
         dmu = projected_on_mode(d_mu, L)
         dQ = projected_on_mode(d_q, L)

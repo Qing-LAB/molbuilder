@@ -189,7 +189,7 @@ def _plan_2_115_4(path: Path) -> None:
     """A plan as molbuilder 2.115.4 prepared a SIESTA vibration: its job
     saying a re-run of it does not continue (`resumes` false), before its
     force constants could continue over runs (2.116.0,
-    `engines/vibration.md` § 5.11, part 6) -- its other keys as today's."""
+    `engines/vibration-siesta-run.md` § 6) -- its other keys as today's."""
     plan = json.loads(path.read_text())
     plan["written_by"] = "2.115.4"
     for job in plan["jobs"]:
@@ -252,7 +252,7 @@ def typed(capsys):
 
 def _extended(calc: Path, typed):
     """`molbuilder describe --reuses` of the calculation (`engines/
-    transport.md` § 2a.16) -- an acting verb."""
+    transport-reuse.md` § 3) -- an acting verb."""
     from molbuilder.projects import address
     return typed("describe", "--engine", "siesta", "--calculation",
                  "transport", "--bundle", "P/transport/T2", "--reuses",
@@ -479,7 +479,7 @@ def _launched_2_115_4(tmp_path, monkeypatch):
     """The road's H2 vibration: ``freq`` prepared and launched here, its
     run failed at its activation; its plan then as molbuilder 2.115.4
     prepared it -- the person's stopped force constants, launched again on
-    2.116.0 (`engines/vibration.md` § 5.11, part 6, step 2)."""
+    2.116.0 (`engines/vibration-siesta-run.md` § 6, step 2)."""
     calc, _run, _names = prepared_here(tmp_path, monkeypatch, "false",
                                        name="H2vib",
                                        calculation="vibration", stage="freq")
@@ -499,7 +499,7 @@ def test_a_launched_stage_an_older_molbuilder_prepared_waits_for_its_prep(
     molbuilder prepared -- its plan stating no files beside its deck
     (2.100.0, kept as it was by a prep of another group), or a SIESTA
     vibration's stating a re-run of it does not continue (2.115.4,
-    `engines/vibration.md` § 5.11, part 6) -- launched again, warm or
+    `engines/vibration-siesta-run.md` § 6) -- launched again, warm or
     ``--cold``, is refused once, before any run is opened, with its group's
     prep line; where its group's next step is that launch, ``jobset
     status`` gives the prep instead; and Task setup's *Continues from* says
@@ -1082,8 +1082,8 @@ def _prepared_h2(tmp_path, monkeypatch) -> Path:
 #: A PAGE THAT OPENS A CALCULATION: the calculation, the route the page
 #: asks and how it names the calculation -- its folder, or its address in
 #: the tree -- and where its answer says what does not read
-#: (`web/results.md` § 2.4, `web/task-setup.md` § 11, `engines/transport.md`
-#: § 2a.16: the ladder, or the pick's summary).
+#: (`web/results.md` § 2.4, `web/task-setup.md` § 11, `engines/transport-reuse.md`
+#: § 3: the ladder, or the pick's summary).
 _CALCULATION_PAGES = {
     "the Results tab": (_prepared_h2, "/api/results/dir", "path",
                         lambda body: body["ladder"].get("unread")),

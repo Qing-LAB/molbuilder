@@ -6,14 +6,13 @@ ON THE DESCRIPTION'S FLOOR (2), beside `task`, whose door it reads through
 and the surfaces register it at start (`calculation.register_readers`).
 
 WHY THIS EXISTS.  A transport calculation's report is composed on read
-from the calculation's folder (`engines/transport.md` § 2a.12), so a
-ladder in progress has one before any `summarize task`; and
-`/api/results/dir` asks the registry *what reads this file*, dropping
-anything the answer is ``None`` for.  The file that makes the folder a
-transport calculation -- its description -- is what the Results panel
-opens at the root, as a benchmark's folder opens its ``job-set.json``
-(`jobset.sweep_reader`); ``<label>.transport.json`` is `summarize task`'s copy for
-the command line.
+from the calculation's folder (`engines/transport-results.md`), so a ladder in
+progress has one before any `summarize task`; and `/api/results/dir` asks the
+registry *what reads this file*, dropping anything the answer is ``None`` for.
+The file that makes the folder a transport calculation -- its description -- is
+what the Results panel opens at the root, as a benchmark's folder opens its
+``job-set.json`` (`jobset.sweep_reader`); ``<label>.transport.json`` is
+`summarize task`'s copy for the command line.
 
 WHY IT CLAIMS ONLY A TRANSPORT CALCULATION'S.  Every calculation has a
 ``task.json``; only a kind whose root opens its description has a report
@@ -75,10 +74,10 @@ def _load_transport_task(path: Path) -> dict:
 
 class TransportTaskFileParser(FileParser):
     """A transport calculation's ``task.json`` -- the handle of its report,
-    composed on read (`engines/transport.md` § 2a.12).  Returns a
+    composed on read (`engines/transport-results.md`).  Returns a
     :class:`SidecarResult` with ``schema = "transport-task/v<N>"``, ``N`` the
-    major of the description as its reader hands it over -- read by key,
-    in today's shape (`model/parse.md` § 6)."""
+    major of the description as its reader hands it over -- read by key, in
+    today's shape (`model/parse.md` § 6)."""
 
     name   = "transport-task"
     label  = "a transport calculation's description (its report's handle)"

@@ -70,7 +70,7 @@ def pairs(isolated_projects_root_module):
     # road's CO2 with an oxygen held, sorted held-first as a vibration's decks
     # are -- O O C still -- written as the product writes an engine's copy,
     # its order record beside it (`StructureCodec.write(..., engine_record=
-    # True)`, `model/overview.md` § 2.2a; a pair in the user order is refused
+    # True)`, `model/atom-index.md` § 4; a pair in the user order is refused
     # in an engine's order).
     from molbuilder.workingcopy_structure import StructureCodec
     from support.road import co2_in_engine_order
@@ -310,7 +310,7 @@ def test_the_context_applies_after_a_draft_restore_not_under_it(app_at,
 def test_a_selection_is_put_back_only_on_the_structure_it_was_made_on(
         app_at, pairs, now, restored):
     """§ 11.2b's `match`: an atom index holds only against the structure it
-    was made on (`model/overview.md` § 2.1), so the read-only viewer's
+    was made on (`model/atom-index.md` § 2), so the read-only viewer's
     selection comes back only where the elements, in order, and the order
     the structure is listed in are the ones it was made on.  The silent
     failure: a selection made on the user's pair put back onto a run's own

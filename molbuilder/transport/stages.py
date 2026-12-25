@@ -320,15 +320,15 @@ def run_folder_at(theirs, run: Path, pt, *, rung: str, downstream: bool
     voltage, matched as such (:func:`point_key`) among ``theirs``, the
     prepared points of ``rung``, the rung ``run`` is of
     (`transport.points`) -- THE ONE ANSWER, asked by the gather and the
-    reuse decision (`engines/transport.md` § 2a.11, § 2a.16): for a rung of
-    points, its point's folder at the same frame and voltage; for a rung
-    that ran once, the run itself at its own one point, frame 0 at 0 V, as
-    ``pt`` ``None`` is -- and to whichever point of a rung ``downstream``
-    asks where what it hands on holds no bias: a rung a sweep does not run
-    per point (:func:`per_point_rungs` -- the seed, the leads).  A device
-    that ran once holds one voltage's Hamiltonian, never another's (each
-    transmission point reads its own device point's, § 2a.10).  ``None``
-    when it holds no such point."""
+    reuse decision (`engines/transport.md` § 2a.11,
+    `engines/transport-reuse.md`): for a rung of points, its point's folder at
+    the same frame and voltage; for a rung that ran once, the run itself at its
+    own one point, frame 0 at 0 V, as ``pt`` ``None`` is -- and to whichever
+    point of a rung ``downstream`` asks where what it hands on holds no bias: a
+    rung a sweep does not run per point (:func:`per_point_rungs` -- the seed,
+    the leads).  A device that ran once holds one voltage's Hamiltonian, never
+    another's (each transmission point reads its own device point's, § 2a.10).
+    ``None`` when it holds no such point."""
     from ..calcdirs import RunPlace
     if not theirs:
         return (run if point_key(pt) == (0, 0.0)
@@ -439,9 +439,9 @@ def must_hold(stage: str, task_label: str, folder, *, base_dir,
     § 1.3): its rung's products (:func:`products_of`), and, a transmission
     point that shares energies with a finished calculation's point -- its
     deck records the sharing -- its ``shared/`` with its ``.copied-from``
-    (`engines/transport.md` § 2a.16).  The deck is the one in ``folder``,
-    or ``deck_text``, a prepared deck's no run holds yet -- launch writing a
-    run's index."""
+    (`engines/transport-reuse.md`).  The deck is the one in ``folder``, or
+    ``deck_text``, a prepared deck's no run holds yet -- launch writing a run's
+    index."""
     from ..parse.engines._run_ending import product_words
     from ..runfiles import COPIED_FROM_FILE
     from ..runrecord import copied_from_path
@@ -480,11 +480,11 @@ def warm_declaration(stage: str, task_label: str, base_dir=None):
 def rung_notes() -> Dict[str, str]:
     """What each rung computes and hands on -- the ONE-LINE NOTE a surface
     puts beside the rung's name (`engines/transport.md` § 2a.3 "the results
-    that propagate", § 6.1; the tab strip of § 3.8.2a), each number it
-    names asked of its home: the lead's k-point count along z (the
-    catalogue's ``electrode_kz``) and the transmission grid's factor
-    (`kmesh.TRANSMISSION_PER_SCF`).  The index a surface shows is the
-    rung's position in TRANSPORT_STAGES, one-based."""
+    that propagate", § 6.1; the tab strip of `engines/transport-tab.md` § 4),
+    each number it names asked of its home: the lead's k-point count along z
+    (the catalogue's ``electrode_kz``) and the transmission grid's factor
+    (`kmesh.TRANSMISSION_PER_SCF`).  The index a surface shows is the rung's
+    position in TRANSPORT_STAGES, one-based."""
     from ..kmesh import TRANSMISSION_PER_SCF as _TBT_FACTOR
     from ..template import catalogue, default_of, one
     from .window import window_rung
@@ -544,9 +544,9 @@ def stages_for_transport(engine: str, bags=None):
     have is refused by name.
 
     **Ownership is not decided here.**  The per-rung form asks the question
-    per rung (`engines/transport.md` § 3.8.2a), so a bag arrives already
-    placed, and the description's own check and ``resolve`` refuse a value
-    on a rung that does not read it (``template.why_not_in``).
+    per rung (`engines/transport-tab.md` § 4), so a bag arrives already placed,
+    and the description's own check and ``resolve`` refuse a value on a rung
+    that does not read it (``template.why_not_in``).
     """
     from ..jobset.ladder import fresh_stages
     from ..task import Stage

@@ -137,7 +137,7 @@ carry  = "when-continuing"
 # it did not finish whole, the FC.First launch writes into its deck, from
 # the reference density the last run saved (its .DM); the atoms finished
 # are read where they lie, so the .FC rows are inventory-only
-# (engines/vibration.md 5.11, part 6).
+# (engines/vibration-siesta-run.md § 6).
 #
 # THE BASE `.XV` ROW DOES NOT MEAN HERE WHAT IT MEANS FOR A RELAXATION.  An
 # FC run writes its LAST DISPLACEMENT to <SystemLabel>.XV (measured: the
@@ -155,7 +155,7 @@ resumes = true                  # A RE-RUN CONTINUES: SIESTA starts an FC
                                 # density it saved there before every
                                 # displacement (m_new_dm.F90); launch
                                 # writes FC.First where the call goes on
-                                # (engines/vibration.md 5.11, part 6;
+                                # (engines/vibration-siesta-run.md § 6;
                                 # job-contracts.md 4.2a)
 
 [[vibration.file]]
@@ -171,7 +171,7 @@ suffix = ".FCC"                 # the same with the held atoms' rows zeroed
 # A single point at one frame -- the equilibrium, or a mode's side at its
 # displacement -- seeded by the walk from the force-constant call's density
 # (siesta/vibration_phases.PHASES: seed) and run with SIESTA's optical
-# calculation (engines/vibration.md 5.11).  It takes no step, so the base
+# calculation (engines/vibration-siesta-run.md).  It takes no step, so the base
 # `.XV` row says nothing here it did not say for a relaxation: a re-run
 # continues from its own `.DM`, the one state it leaves.
 
@@ -187,12 +187,12 @@ scratch = [".contrib.EPSIMG"]   # THE ENGINE'S SCRATCH AT A CALL: SIESTA's
                                 # files, so no scratch_dir: never carried,
                                 # never taken over, never saved by the
                                 # checkpoint (checkpointing.md S1), emptied
-                                # by `jobset scratch` (engines/vibration.md
-                                # § 5.11, parts 6 and 8)
+                                # by `jobset scratch`
+                                # (engines/vibration-siesta-run.md § 6 and § 8)
 
 [[optical.file]]
 suffix = ".EPSIMG"              # the imaginary part of the dielectric
                                 # function along Optical.Vector: the PRODUCT
                                 # of the call, read beside it by the job's
-                                # Raman step (engines/vibration.md § 5.11,
-                                # part 8)
+                                # Raman step (engines/vibration-siesta-run.md
+                                # § 8)

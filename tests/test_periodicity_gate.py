@@ -647,7 +647,8 @@ class TestPeriodicityDoor:
         assert "a (isolated): atom indices 0, 1, 2" in said[0]["message"], said
 
     def test_a_fixed_box_is_not_still_reported_as_broken(self, web_client):
-        """molview.md § 6.8: a CONDITION describes the state the answer carries.
+        """`model/structure-periodicity.md` § 8.1 (a CONDITION, `web/molview.md`
+        § 6.8): a CONDITION describes the state the answer carries.
 
         The door used to validate what ARRIVED, then apply the edit, then return
         both sets together — so correcting a box that did not contain the
@@ -685,10 +686,10 @@ class TestPeriodicityDoor:
             f"the pre-edit warning that it does not: {_wheres(notices)}")
 
     def test_a_condition_is_reported_once_not_twice(self, web_client):
-        """§ 6.8: `apply_edit` emits RECEIPTS, `validate_periodicity` emits
-        CONDITIONS. Setting a cell whose result still does not contain the
-        structure used to produce the containment fact twice — once from each —
-        in two different wordings.
+        """`model/structure-periodicity.md` § 8.1: `apply_edit` emits RECEIPTS,
+        `validate_periodicity` emits CONDITIONS. Setting a cell whose result
+        still does not contain the structure used to produce the containment
+        fact twice — once from each — in two different wordings.
         """
         import numpy as np
         from molbuilder.structure import Structure

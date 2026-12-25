@@ -1,10 +1,17 @@
 # Reference full texts — what is here, and what is not
 
-Backing material for [`../normal-modes.md`](?doc=science/normal-modes.md).
+**Role:** index
+**Domain:** science
+**Companions:** [`science/normal-modes.md`](?doc=science/normal-modes.md)
+§ 11 (the references these back, each with what it is cited for);
+`science/references.bib` (every entry's record and its check).
+
+Backing material for [`science/normal-modes.md`](?doc=science/normal-modes.md):
+the references held or sought for it on 2026-09-21.
 Every article's bibliographic record below was checked against Crossref and
 the publisher on **2026-09-21** (`Wilson1955`, a book, carries an earlier
 mark); the result of each check is recorded beside the entry in
-`../references.bib`.
+`science/references.bib`.
 
 Each article is stored as the PDF **and** as a `.txt` rendering, so the prose
 can be grepped and quoted without opening a reader. The `.txt` files are

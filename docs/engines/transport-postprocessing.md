@@ -1,16 +1,21 @@
 # Post-processing a transport calculation
 
 **Role:** guide
-**Domain:** engines
+**Domain:** engines → transport
 **Companions:** [`engines/transport.md`](?doc=engines/transport.md) — the
 calculation these results come from;
+[`engines/transport-results.md`](?doc=engines/transport-results.md) — what each result is: the
+record, the data file, its export;
 [`model/datafiles.md`](?doc=model/datafiles.md) — `<label>.transport.nc` and
 what every data file shares;
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) —
 a frame set's average; [`web/jupyter.md`](?doc=web/jupyter.md) § 7 — the
 notebook that imports this molbuilder;
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md)
-— a run's steps (§ 3).
+— a run's steps (§ 3); [`engines/reading-results.md`](?doc=engines/reading-results.md)
+— every call of the one import, kind by kind.
+
+Part of the transport family; start at [`engines/transport.md`](?doc=engines/transport.md) § 0.
 
 *(The user, 2026-10-23: "the best way to do this is to give an example code
 … if user has already exported a data or want to read the data of the
@@ -28,7 +33,7 @@ a junction of 22 atoms whose device holds 4, its points at 0 and 0.2 V.
 
 ## 1. One import
 
-A notebook on the Notebook tab imports the molbuilder its server runs
+A notebook on the JupyterLab tab imports the molbuilder its server runs
 ([`web/jupyter.md`](?doc=web/jupyter.md) § 7); a script on the machine does
 the same from its checkout:
 
@@ -68,12 +73,13 @@ what to read it with.
 formats counts from 0 (`atom_index_base` says so); a deck and an engine's
 input count as their engine does — a SIESTA `.fdf`'s `elec-pos`,
 `TS.Atoms.Buffer` and `Geometry.Constraints` from 1 — and MolView numbers an
-atom its index + 1 on screen.
+atom its index + 1 on screen ([`model/atom-index.md`](?doc=model/atom-index.md)
+§ 1; § 5.2, F5).
 
 ## 3. The data file
 
-The calculation as groups ([`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12): `/structure` the junction, `/stages/<stage>` each stage that runs
+The calculation as groups ([`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 6): `/structure` the junction, `/stages/<stage>` each stage that runs
 once, `/points/v0.2` each point — a frame set's `/points/f003/v0.2` — with
 its `device` run, and `/summary` across the points. **The summary and each
 point are one composition**: a value both hold is one number. Each group is
@@ -110,8 +116,8 @@ float(p.current_a) == float(s.current_a.sel(frame=0, bias_v=0.2))
 
 A mode's own set, read along the mode — its frames' coordinate is a row of
 the frame set's rows, which the file carries in the structure it cites
-(`structure_json`, [`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12), read through the structure's door by `frame_rows` and set beside
+(`structure_json`, [`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 6), read through the structure's door by `frame_rows` and set beside
 `frame` in one line; each frame's `weight`, the one row the calculation
 reads, is a label beside `frame` already:
 
@@ -153,7 +159,8 @@ given, what it says beside the weights and what it refuses — are the
 toolkit's, stated once ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 2's table, § 7; the weights alone, `postprocess.weights_for_set(frame_rows(path),
 ...)`): the set re-weighted to its own state is not said to reach short
-or to be blind (science § 5.4's items 1 and 2), frames placed for another
+or to be blind ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 5.4's items 1 and 2), frames placed for another
 motion are; a weight below zero is said of any frames. **Frames re-weighted are
 exact to degree $m-1$ at least** ($m$ for an odd number of symmetric frames and
 a symmetric state): one mode's change of state read from one set
@@ -168,8 +175,8 @@ written *(the user, 2026-11-26: "api should allow user to take results from
 individual frames and assign its own weight as a post-processing and
 analysis")*: one finite number per frame, frame 0 first, summing to 1
 ([`model/structure.md`](?doc=model/structure.md) § 2.2f), each voltage by
-the record's own rule ([`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12):
+the record's own rule ([`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 5):
 
 ```python
 from molbuilder.postprocess import averaged_at
@@ -203,7 +210,8 @@ an `Estimate`, and `parts` for the spreads of the even and odd parts, [`engines/
 § 3.3, § 7). **More frames** are the same seed drawn further, or another seed,
 written as a set of their own: the two calculations' results put end to end,
 each set's frame 0 left out, each set's stored weights scaled by its share
-of the whole (science § 5.5; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+of the whole ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 5.5; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 7's worked lines), are averaged with their error from
 all their pairs together (`sampling.mean_with_error` over `sampling.pair_means`,
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.3,
@@ -300,7 +308,7 @@ file, the transport report's drawing and the Molbuilder tab use **the user
 order** — the **user index**; the Results tab's viewer of a sorted run's own
 file shows the engine's order, and says so. Every file says which it is
 listed by, and carries both where both are known
-([`model/overview.md`](?doc=model/overview.md) § 2.2b):
+([`model/atom-index.md`](?doc=model/atom-index.md) § 5):
 
 ```python
 atoms = atom_index_map("T.transport.nc")
@@ -376,8 +384,8 @@ pdos.plot(x="energy_ev")
 
 The PDOS of atoms you choose — by index, by label, by region, mixed, their
 union — summed as the report sums it, from the data file and each point's
-digest beside it ([`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12, *A PDOS of the atoms you choose, from the files*). In the
+digest beside it ([`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 6, *A PDOS of the atoms you choose, from the files*). In the
 calculation's folder, or in the folder of the Export's *NetCDF with DOS per
 orbital* — no `.TBT.nc` needed:
 
@@ -392,9 +400,9 @@ r["digests"], r["said"]             # what was read, and what the sum is
 pdos("F.transport.nc", "f001/v0.2", regions=["bridge"], orbitals="s")
 ```
 
-The selection, and so the sum, is yours. A point whose readings were not
-all kept when the file was written, a digest read again since, or an orbital
-type the basis does not hold is refused by name.
+The selection, and so the sum, is yours. When a selection is refused, and
+why: [`engines/transport-results.md`](?doc=engines/transport-results.md) § 6,
+*A PDOS of the atoms you choose, from the files*.
 
 ## 6. TBtrans's own file, with sisl
 

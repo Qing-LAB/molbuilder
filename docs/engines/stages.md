@@ -16,14 +16,20 @@ is resolved *from*, and the format every engine's parameters share;
 — the plan this contract was built from, kept as a record; the open work is in
 the one plan, [`plans/plan.md`](?doc=plans/plan.md).
 
-**Status: landed.** Remaining work stays in the plan, not
-here ([`process/conventions.md`](?doc=process/conventions.md)'s R3 — *status
-lives in the roadmap, never in a contract*; the `R1`–`R4` used inside § 4 below
-are that section's own, and unrelated).
+The `R1`–`R3` of § 4 and `R4`–`R5` of § 7.3 are this chapter's own rules,
+not README's R1–R7.
 
 **This contract owns:** what a stage is, which fields are a stage's and which are
 the shared schema's, how an effective config is formed, where a field
-lands, and the shape of `task.json`.
+lands, the shape of `task.json`, and the hand-over file `task.1st.json` that
+precedes it (§ 6.5a).
+
+**Who it is for.** Developers, and anyone writing `task.json` by hand. A
+person describing stages on the page starts at
+[`web/task-setup.md`](?doc=web/task-setup.md). Here § 1–§ 3 say what a stage
+is and which settings it may change, § 4 how a stage's settings resolve, § 5
+where each setting lands, § 6 the file on disk, and § 7 what prep writes for
+each stage.
 
 ---
 
@@ -33,19 +39,24 @@ lands, and the shape of `task.json`.
 `.py`. Neither knows the file it was handed is the second of three, or that
 anything preceded it. The word exists only inside molbuilder:
 
-> **A stage is a named set of the parameters a mission tunes, laid over the
-> shared description of the system it does not.**
+> **A stage is a named set of setting values — the ones this step of the
+> calculation changes — laid over the template, which holds everything the
+> steps share.**
 
-The base is *what the system is*. A stage is *how we are approaching it this
-time*.
+The template is *what the system is*. A stage is *how we are approaching it
+this time*.
 
 **Scope: one deck per stage, for every engine.** A three-stage calculation is
-three decks and three jobs, whichever engine renders them.
+three decks and three jobs, whichever engine renders them. A calculation's
+stages, in order, are its **ladder**
+([`execution/job-system.md`](?doc=execution/job-system.md) § 1): one
+calculation in stages, each a job you start once you have looked at the one
+it builds on.
 
 > **A ladder is separate decks and separate jobs for every engine** *(user,
 > 2026-08-18)*; § 1.1a says why.
 
-**A stage resolves completely at generate time.** What comes out is an ordinary,
+**A stage resolves completely at prep.** What comes out is an ordinary,
 complete engine input that does not need molbuilder to be interpreted and does
 not refer to a stage it follows.
 
@@ -65,8 +76,7 @@ calculation — a mesh cutoff, a basis, one relaxation tolerance. It has no
 
 The rule is **no authored stage list**: a structure `prep` derives from the
 resolved description and hands to the emitter one step later is not a
-declaration — it cannot disagree with the description. § 1.1a states the
-test.
+declaration — it cannot disagree with the description. The test is below.
 
 **The stage list lives in `task.json`, and nowhere else** (§ 6). It is not a
 field of an engine's config, because a stage is not a property of a calculation
@@ -79,27 +89,42 @@ each engine's shipped ladder is built from its tier presets by
 be the single parameter set § 4 resolves to, so neither engine's config holds
 one.
 
-### 1.1a Closing the PySCF exception — the ladder is declared once, and runs like SIESTA's
+**The rule is about where a ladder is DECLARED**, and neither engine's config
+declares one. `task.json` is the only thing anyone authors, for either
+engine; `prep` resolves it into one config per stage, and a stage's config
+carries THAT stage's values as ordinary flat fields — the same shape SIESTA's
+per-stage settings always had.
 
-*(user, 2026-08-17)*
+The practical test, and the one to keep: **can a person put a value there that
+the description does not say?** For a config holding a list of stages the answer
+is yes, which is what makes it a second declaration. For a config holding one
+value per setting it is no, because a stage's config is overwritten from the
+resolved description on every render.
 
-| | SIESTA | PySCF |
-|---|---|---|
-| **where the ladder is declared** | `task.json` | `task.json` |
-| **how the ladder executes** | N decks, N jobs, a person looks between them | N decks, N jobs |
+**The tier values are a table, not a field.** Each engine ships one —
+`SIESTA_STAGE_PRESETS` and `PYSCF_STAGE_PRESETS`, both keyed by the same three
+tiers and named by each engine record's `presets` — and
+`jobset/ladder.py::engine_ladder` turns it into the shipped ladder; a kind
+that grades other settings ships its own in its pair's record
+(`SIESTA_VIBRATION_PRESETS`, the optical cutoff,
+[`engines/tuning.md`](?doc=engines/tuning.md) § 4). A table of defaults is not a declaration: nothing reads it at
+render time, and a description that names no tier gets no value from it.
 
-A ladder is declared in one place and runs in the shape the engine requires; a
-declaration in an engine config would make a PySCF and a SIESTA description
-mean different things.
+### 1.1a Every engine: one deck and one job per stage
 
-#### And the second row went the same way *(decided 2026-08-18, user)*
+*(user, 2026-08-17 and 2026-08-18)*
 
-**A PySCF ladder is N decks and N jobs, exactly as SIESTA's is.**
+On every engine the ladder is declared in `task.json` and runs one deck per
+stage, the stages' jobs by their `group`: stages that build on each other are
+separate groups, each its own job unless sent as a sequence in one
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3), and a
+person looks between them. A declaration in an engine config would make a
+PySCF and a SIESTA description mean different things.
 
 **Why: a ladder exists so that somebody looks between the stages.** That is the
 whole reason stages do not chain — *"a run that continues on its own can spend a
 week refining a geometry you would have rejected in a minute"*
-([`project-layout.md § 1.6`](?doc=execution/project-layout.md)). Looking between
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6). Looking between
 stages requires a stage to have *ended*, and a single process running every stage
 ends once, at the end. Everything the workflow offers between stages — open the
 next run, say which run it continues from, read what happened, redo one stage
@@ -109,7 +134,7 @@ one job can reach none of it.
 **It works because PySCF already has the state a stage hands to the next one.** The
 two things a relaxation must carry are the geometry and the converged density, and
 PySCF writes both: `<JOB>_optimized.xyz` and `<JOB>.chk`, already declared in its
-warm-file vocabulary ([`job-contracts.md § 4.2a`](?doc=execution/job-contracts.md))
+warm-file vocabulary ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a)
 and already read by the generated script, which prefers the optimized geometry over
 the literal one and loads the checkpoint as its initial guess when it is there.
 That is the same pair SIESTA carries as `.XV` and `.DM`. Nothing new has to be
@@ -132,9 +157,9 @@ checkable.**
 2. **The `JOB` literal stays unsuffixed**, exactly as `SystemLabel` does and for
    the same reason: the engine finds the previous stage's files by that name, so a
    name that changed per stage would hide them
-   ([`run-identity.md`](?doc=execution/run-identity.md) § 2.0a).
+   ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 2.0a).
 3. **`restart` is both engines'.** One field
-   ([`run-identity.md § 4`](?doc=execution/run-identity.md) rule 3) serves both:
+   ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 4 rule 3) serves both:
    `continue` by default, so a stage reads what the stage before it left, and
    `clean` when somebody says so. It expands into three declared keywords for
    SIESTA and into generated control flow for PySCF, and no shipped ladder sets
@@ -144,11 +169,10 @@ checkable.**
    joins `.chk` as `carry = "when-continuing"` (`pyscf/warm-files.toml`). The
    geometry is what a stage hands the next one and the density is the other
    half — the same pair SIESTA carries as `.XV` and `.DM`. **geomeTRIC's
-   trajectory is not warm state, and is not carried** *(plan § 5w K10,
-   2026-10-01; the M11 review's PO-C16)*: geomeTRIC rewrites it from the first
+   trajectory is not warm state, and is not carried** *(2026-10-01)*: geomeTRIC rewrites it from the first
    step of every run (geomeTRIC 1.1.1 `optimize.py`, `progress.write(xyzout)`
    at each step; `Molecule.write(append=False)`), so a copied one is overwritten
-   before anything reads it — and each stage's carries the stage's token, which by `job-contracts.md`
+   before anything reads it — and each stage's carries the stage's token, which by [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
    § 2.2a's rule never crosses stages. **Nor is its scratch folder**, `<prefix>.tmp`: geomeTRIC
    makes it and PySCF's engine never writes into it — it computes in memory
    and has no `read_result` — and nothing reads it back, because the decks
@@ -175,11 +199,11 @@ Stage(name="coarse",
 *(No `restart`: the shipped ladders set none. Every stage takes the default,
 `continue`, and a stage that should start over says so in its overrides,
 `"overrides": {"restart": "clean"}` (§ 2) —
-[`run-identity.md § 4`](?doc=execution/run-identity.md) rule 3.)*
+[`execution/run-identity.md`](?doc=execution/run-identity.md) § 4 rule 3.)*
 
-**What that required was vocabulary, not a new shape** — a knob is only a legal
-override if it is an item of the shared schema, and PySCF's convergence knobs
-were not. They are:
+**What that required was vocabulary, not a new shape** — a setting is only a
+legal override if it is an item of the shared schema, so PySCF's convergence
+settings are catalogue items:
 
 | catalogue item | its `engine_key` |
 |---|---|
@@ -194,7 +218,7 @@ were not. They are:
 | `geom_continue_retries` | *(none — same reason)*, and meaningless without the one above it |
 
 All carry `engines = ["pyscf"]` and `group = "stage"`, and their per-tier values
-are [`tuning.md` § 2.4 and § 2.5](?doc=engines/tuning.md)'s — stated there,
+are [`engines/tuning.md`](?doc=engines/tuning.md) § 2.4 and § 2.5's — stated there,
 written down once in `PYSCF_STAGE_PRESETS` (`config/pyscf.py`), each value
 inside its catalogue item's range.
 
@@ -220,29 +244,6 @@ master, `overrides` names schema fields, the calculation's tiers give the
 columns a fresh table starts with (§ 1.3), `prep` resolves — every part is the
 one already in use for SIESTA.
 
-#### No engine config carries a stage list, and PySCF is not an exception to that
-
-**The rule is about where a ladder is DECLARED**, and after this decision
-neither engine's config declares one. `task.json` is the only thing anyone
-authors, for either engine; `prep` resolves it into one config per stage, and a
-stage's config carries THAT stage's values as ordinary flat fields — the same
-shape SIESTA's per-stage knobs always had.
-
-The practical test, and the one to keep: **can a person put a value there that
-the description does not say?** For a config holding a list of stages the answer
-is yes, which is what makes it a second declaration. For a config holding one
-value per knob it is no, because a stage's config is overwritten from the
-resolved description on every render.
-
-**The tier values are a table, not a field.** Each engine ships one —
-`SIESTA_STAGE_PRESETS` and `PYSCF_STAGE_PRESETS`, both keyed by the same three
-tiers and named by each engine record's `presets` — and
-`jobset/ladder.py::engine_ladder` turns it into the shipped ladder; a kind
-that grades other settings ships its own in its pair's record
-(`SIESTA_VIBRATION_PRESETS`, the optical cutoff,
-[`tuning.md`](?doc=engines/tuning.md) § 4). A table of defaults is not a declaration: nothing reads it at
-render time, and a description that names no tier gets no value from it.
-
 #### What stays PySCF's own
 
 The engine differs in **which parameters a stage varies** and in **how it
@@ -252,7 +253,7 @@ the number of decks, or the number of jobs. Two such answers today:
 - **`restart` is control flow rather than keywords.** SIESTA expands the field
   into three declared keys; PySCF's script reads `<JOB>.chk` and
   `<JOB>_optimized.xyz`, or does not. One field, two answers, and the mechanism
-  is the engine's business ([`run-identity.md § 4`](?doc=execution/run-identity.md)
+  is the engine's business ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 4
   rule 2).
 - **`on_nonconvergence` is real control flow**, which is why § 3 keeps it out of
   the *shared* stage schema and why it is a PySCF-only item: SIESTA has none.
@@ -264,16 +265,18 @@ is what limited a stage to four values.**
 
 | | Question | Who answers |
 |---|---|---|
-| the **catalogue** | *What settings exist? What type, unit, range and label does each carry?* | **the catalogue itself** — `molbuilder/data/catalogue.template.toml`, authored as TOML ([`template.md`](?doc=engines/template.md) § 4.3). *(A config class translates the catalogue on the way out and defines nothing — `template.md` § 2.1.)* |
+| the **catalogue** | *What settings exist? What type, unit, range and label does each carry?* | **the catalogue itself** — `molbuilder/data/catalogue.template.toml`, authored as TOML ([`engines/template.md`](?doc=engines/template.md) § 4.3). *(A config class translates the catalogue on the way out and defines nothing — [`engines/template.md`](?doc=engines/template.md) § 2.1.)* |
 | the **selection** | *Which of those settings vary per stage?* | **the user**, in the UI, recorded as `varies` in `task.json` (§ 6.2) |
 
 The settings a fresh table starts with — the keys of the calculation's tiers
 (§ 1.3) — are a **starting selection** over that catalogue, not a privileged
 class of parameter. Any field of the shared schema can be
 selected, except the items bound to the whole calculation — the items the catalogue marks `shared` for the kind, the
-electronic state first among them (§ 1.3's note; ES1) — the items the stage
+electronic state first among them (§ 1.3's note;
+[`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+§ 2a.2, rule ES1) — the items the stage
 itself fixes (`role`: SIESTA's per-step forces and coordinates, a transport
-stage's solver and bias; `template.md` § 6.4) — and the run settings, the
+stage's solver and bias; [`engines/template.md`](?doc=engines/template.md) § 6.4) — and the run settings, the
 catalogue's `execution` items, which each stage's run card states, in the job
 request ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2).
 
@@ -281,7 +284,7 @@ request ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2).
 
 **Every item in the catalogue carries a `group`** — the card a parameter form
 draws it in. The vocabulary is closed and lives in `template.GROUPS`
-([`template.md`](?doc=engines/template.md) § 5), in render order:
+([`engines/template.md`](?doc=engines/template.md) § 5), in render order:
 
 | group | meaning | SIESTA | PySCF |
 |---|---|---|---|
@@ -290,20 +293,20 @@ draws it in. The vocabulary is closed and lives in `template.GROUPS`
 | **`stage`** | **the settings that typically vary across a sequence** | *(37)* `basis_size`, `pao_energy_shift`, `mesh_cutoff`, `dm_tolerance`, `dm_energy_tolerance`, `scf_energy_converge`, `kgrid`, `kgrid_displacement`, `relax_type`, `relax_force_tol`, `relax_max_displ`, the transport stages' own, the vibration's optical calls' own, … | *(13)* `scf_conv_tol`, `scf_conv_tol_grad`, `grid_level`, … |
 | `budget` | what it is allowed to spend | *(3)* `max_scf_iter`, `scf_must_converge`, `relax_steps` | *(1)* `scf_max_cycle` |
 | `output` | what the run writes | *(17)* the `write_*` set, `verbose_comments`, the transmission's `tbt_*` outputs and `tbt_progress`, `ts_hs_save` | *(10)* `verbose`, `chkfile`, `log_file`, `save_*`, `write_trajectory`, `verbose_comments`, `write_molwatch_log`, `es_n_*` |
-| `staging` | answered by the staging surface, Task setup, not by a parameter form — every run setting on the run card ([`execution/job-request.md`](?doc=execution/job-request.md) § 2), and what a stage builds on in the stage table | *(13)* `mpi_np`, `omp_threads`, `use_gpu`, `gpu_count`, `max_memory_mb`, `wall_slack`, `diag_algorithm`, `block_size`, `parallel_over_k`, `ts_solution_method`, `ts_elecs_out_of_core`, `restart`, `raman_refine` (a vibration's *Refine Raman*, [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) | *(6)* `threads`, `use_gpu`, `gpu_count`, `max_memory_mb`, `wall_slack`, `restart` |
+| `staging` | answered by the staging surface, Task setup, not by a parameter form — every run setting on the run card ([`execution/job-request.md`](?doc=execution/job-request.md) § 2), and what a stage builds on in the stage table | *(13)* `mpi_np`, `omp_threads`, `use_gpu`, `gpu_count`, `max_memory_mb`, `wall_slack`, `diag_algorithm`, `block_size`, `parallel_over_k`, `ts_solution_method`, `ts_elecs_out_of_core`, `restart`, `raman_refine` (a vibration's *Refine Raman*, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) | *(6)* `threads`, `use_gpu`, `gpu_count`, `max_memory_mb`, `wall_slack`, `restart` |
 
 The counts are the whole group — an item the engine shares with the other
 counted in both — the names a readable sample where the group is long; `max_memory_mb` is in `staging` for **both** engines, because it is one of
 the five items that declare no `engines` list and therefore apply everywhere
 (`verbose_comments`, `write_molwatch_log`, `gpu_count`, `max_memory_mb`,
 `use_gpu`)
-([`template.md`](?doc=engines/template.md) § 4.2).
+([`engines/template.md`](?doc=engines/template.md) § 4.2).
 
 > **So `varies` starts as what the proposed stages vary and what the
 > calculation's tiers change** (`jobset.ladder.fresh_varies`): the keys the proposed
 > stages override (`task.varies_for`), then each key of the tiers the
 > calculation is offered (`jobset.ladder.tiers_of`,
-> [`tuning.md`](?doc=engines/tuning.md) § 4), its cells empty — the template's
+> [`engines/tuning.md`](?doc=engines/tuning.md) § 4), its cells empty — the template's
 > value. A fresh SIESTA vibration starts with its optical cutoff, an
 > optimization with the settings its engine's tiers grade (SIESTA's four
 > relaxation settings; PySCF's seven, its SCF tolerance and six of its
@@ -333,7 +336,7 @@ between stages; the second is the tiers', above.
 >
 > **The tag is a UI grouping**: `form-schema.js` orders the cards by it, and
 > `_shared.py::card_of_finding` routes a finding to the card of its field
-> (`web/ui-contract.md` § 5.1). **It is never a model constraint.** It keeps
+> ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 5.1). **It is never a model constraint.** It keeps
 > three honest jobs: ordering the form, grouping Task setup's column picker
 > by card ([`web/task-setup.md`](?doc=web/task-setup.md) § 5), and routing findings.
 >
@@ -343,7 +346,7 @@ between stages; the second is the tiers', above.
 > field turns out to vary in practice, the honest answer is to fix the tag;
 > `relax_type` was exactly that case and is now `stage` (below).
 >
-> **Four items are bound, and not by this tag** *(W34, decided 2026-09-25)*:
+> **Four items are bound, and not by this tag** *(decided 2026-09-25)*:
 > the electronic state — `net_charge`, `spin_treatment`, `unpaired_electrons`,
 > `method` — belongs to the calculation, and a stage override of it is refused,
 > because every stage's `.DM` or `.chk` is a density for one state. The binding
@@ -389,10 +392,15 @@ between stages; the second is the tiers', above.
 >
 > **`relax_type` is a `stage` item** (user, 2026-08-07): a ladder changes the
 > optimizer between stages — CG to warm up, Broyden once the geometry is close
-> ([`tuning.md`](?doc=engines/tuning.md) § 2.1).
+> ([`engines/tuning.md`](?doc=engines/tuning.md) § 2.1).
 
 **The stage table's columns are read off the catalogue, never a hard-coded list
 of names**: a list cannot follow a catalogue that gains items.
+
+**No engine's parameter form draws stages.** The form answers *what settings
+exist and how each is drawn*; the per-stage table belongs to Task setup, fed by
+the catalogue and by the selection in `task.json`
+([`web/task-setup.md`](?doc=web/task-setup.md) § 5).
 
 ### 1.4 One mechanism, engine-specific only where the science is
 
@@ -402,14 +410,14 @@ engine's own:
 | | Shared, written once | The engine's |
 |---|---|---|
 | the description | `task.json` + its reader | — |
-| the catalogue | **the file itself** — one authored TOML serving every engine, its schema, and the form-schema generator that reads it ([`template.md`](?doc=engines/template.md)) | **which items apply to it** — each item's `engines` list — and, per item, its `anchor` and `engine_key` |
+| the catalogue | **the file itself** — one authored TOML serving every engine, its schema, and the form-schema generator that reads it ([`engines/template.md`](?doc=engines/template.md)) | **which items apply to it** — each item's `engines` list — and, per item, its `anchor` and `engine_key` |
 | resolution | template ⊕ `overrides` → one config | — |
 | the per-stage table | one tab, driven by `varies` | — |
 | the deck | — | **the file the engine reads** (`.fdf` for SIESTA, `.py` for PySCF) |
-| correctness | the *structural* preflight (§ 6.6) | **the science** — is this basis adequate for that cutoff, does this ladder loosen |
+| correctness | the description's preflight (§ 6.6), structural only | **the science** — is this basis adequate for that cutoff, does this ladder loosen |
 
 **Everything generic happens first; the engine-specific judgement happens last,
-on the resolved config.** That is what R2 already requires — a stage is validated
+on the resolved config.** That is what § 4's R2 already requires — a stage is validated
 as a resolved whole, never as a diff — and it is why the split works: by the time
 an engine's validator is asked anything, it is looking at an ordinary complete
 config of its own type, exactly as it would for a single run.
@@ -425,7 +433,7 @@ config of its own type, exactly as it would for a single run.
 >
 > **This also decides an argument elsewhere.** `validate` takes a **config
 > object**. Any design in which a stage is resolved by rewriting lines of deck
-> text has nothing to hand it, and would lose both R1/R2 *and* the live advice a
+> text has nothing to hand it, and would lose both § 4's R1/R2 *and* the live advice a
 > user gets today — which is why the effective config must be a real config
 > (§ 4).
 
@@ -453,14 +461,22 @@ written twice: every tab already has a schema, so every tab gets this.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `name` | `[A-Za-z0-9_]+` — letters, digits, underscore, **no hyphen**; **compared case-insensitively everywhere** (two names differing only in case are ONE name, refused as a duplicate) | becomes the deck's suffix, `<label>_<NN>_<name>` (`job-contracts.md § 2.3`). The hyphen is excluded because it is the separator *around* a name, never inside one: a run is `run-0`, a trial is `bench-G1N4C6`, and a run of points' walk is `<label>_<NN>_<name>-sweep.run.sh`. A name free of hyphens means any of those can be split on one without knowing what it contains. Case folds because the name keys **filenames**, and the filesystems these run on include case-insensitive ones (macOS, some network mounts) — `Tight.fdf` and `tight.fdf` are one file there, so `Tight` and `tight` must be one stage everywhere. **One key, `identity.stage_key`**, compares a name the description holds with one from outside it — the duplicate check, the verbs' resolver (`launch task --stage TIGHT` is `tight`) and the role rule. A verb resolves once, at its entry, and works with the description's own spelling after that |
+| `name` | `[A-Za-z0-9_]+` — letters, digits, underscore, **no hyphen**; **compared case-insensitively everywhere** (two names differing only in case are ONE name, refused as a duplicate) | becomes the deck's suffix, `<label>_<NN>_<name>` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.3). The hyphen is excluded because it is the separator *around* a name, never inside one: a run is `run-0`, a trial is `bench-G1N4C6`, and a run of points' walk is `<label>_<NN>_<name>-sweep.run.sh`. A name free of hyphens means any of those can be split on one without knowing what it contains. Case folds because the name keys **filenames**, and the filesystems these run on include case-insensitive ones (macOS, some network mounts) — `Tight.fdf` and `tight.fdf` are one file there, so `Tight` and `tight` must be one stage everywhere. **One key, `identity.stage_key`**, compares a name the description holds with one from outside it — the duplicate check, the verbs' resolver (`launch task --stage TIGHT` is `tight`) and the role rule. A verb resolves once, at its entry, and works with the description's own spelling after that |
 | `overrides` | map | schema field name → that stage's value |
 
-**There is no `enabled`** *(W38 F5, agreed 2026-09-27 — user: "remove on/off
+**The check about the ladder, not a member of it, is the description's own.**
+A repeated name — compared case-insensitively — is refused by the
+description's reader (`molbuilder/task.py::Task`), so every road to a
+description passes it: `molbuilder describe`, the read on the cluster, a
+hand-edited file. The refusal names each repeat as written and says why: a
+stage's name keys its directory, its deck and its status row, and two stages
+sharing one would silently hand one the other's files.
+
+**There is no `enabled`** *(agreed 2026-09-27 — user: "remove on/off
 for optimization and vibration", "yes, drop the seed switch too")*. A
 stage is in the description or it is not. Removing one that left files leaves
 them untouched and keeps its number taken
-([`project-layout.md`](?doc=execution/project-layout.md) § 4.2); a transport
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2); a transport
 ladder keeps every stage, its seed among them — the leads and the device start
 from its density (user, 2026-10-12; the kind table's `stages`, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3). A description written before carries
 `"enabled"` on every stage — a key retired, said and not read; a stage it
@@ -474,17 +490,16 @@ the tier presets, its values filled in ([`web/task-setup.md`](?doc=web/task-setu
 nor an item bound to the whole calculation — the items the catalogue marks `shared` for the kind (the
 electronic state's four for every kind; the calculation's identity — its
 `system_label`, `species_order` and `psml_lib` for every SIESTA kind, its
-`job_name` for every PySCF kind (`template.md` § 5);
+`job_name` for every PySCF kind ([`engines/template.md`](?doc=engines/template.md) § 5);
 transport's electronic description) — nor an item the stage itself fixes (`role`:
 SIESTA's per-step forces and coordinates on every kind, a transport stage's
 solver and bias). A
 description carrying a stage-field name inside `overrides` is refused: two homes
-for one fact is how the previous model produced fields that lived in both places
-and silently disagreed. A bound item there is refused by name at resolve, saying
+for one fact let a field live in both places and silently disagree. A bound item there is refused by name at resolve, saying
 why it is the calculation's (`template.why_shared`; ES1 for the state: every stage's
 `.DM` or `.chk` is a density for one electronic state); a fixed one, saying why
 it is not a choice (`template.why_role`) — and the same refusal meets a pin or a
-sweep axis naming it (`template.md` § 6.4).
+sweep axis naming it ([`engines/template.md`](?doc=engines/template.md) § 6.4).
 
 **`overrides` say what this stage computes, and nothing else.** A mesh
 cutoff, a force tolerance — and **whether it builds on the stage before it**:
@@ -505,7 +520,7 @@ mis-sorts a field.
 
 > **1. Does it survive without a scheduler?**
 > A setting that means nothing until something else queues the work does not
-> describe a calculation. `execution/job-system.md` owns it.
+> describe a calculation. [`execution/job-system.md`](?doc=execution/job-system.md) owns it.
 >
 > **2. Of what is left: can a single run mean it?**
 > If yes, it is an ordinary field of the shared schema, which a stage may
@@ -516,22 +531,22 @@ mis-sorts a field.
 > **A stage types only what a single run cannot mean.**
 
 Question 2 deliberately does **not** ask where the field ends up. A promoted
-field may become a deck line, a wrapper setting, or a scheduler request; sorting
+field may become a deck line, a run-script setting, or a scheduler request; sorting
 fields by destination is what produces stage types that grow without limit.
 
 Sorted by them, only `name` is a stage's; every relaxation setting is a field
 of the shared schema; continuing is launching again
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1); and a
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1); and a
 policy whose only effect is an edge between jobs has nothing to mean, because a
 ladder emits no edges (§ 1.6 there). So SIESTA has no such item. On PySCF,
 `on_nonconvergence` is a catalogue item: one stage's own policy, written as
-control flow in its deck ([`pyscf.md`](?doc=engines/pyscf.md) § 3), never an
+control flow in its deck ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3), never an
 edge between two jobs.
 
 **One field arrives.** Whether a stage continues from what is already in the
 folder or starts clean has to be sayable, and by question 2 it is a shared field:
 a single run can mean it too. `restart` (`continue` | `clean`) joins the shared
-schema; what the generator does with it is
+schema; what prep does with it is
 [`execution/run-identity.md`](?doc=execution/run-identity.md) § 4.
 
 **And `group` is not a stage field.** It says which stages one launch runs
@@ -544,13 +559,19 @@ schema; what the generator does with it is
 
 > **effective config = the template's values ⊕ that stage's `overrides`**
 > — and, laid on last, what the stage itself fixes (`role`,
-> [`template.md`](?doc=engines/template.md) § 6.4), which no override may name.
+> [`engines/template.md`](?doc=engines/template.md) § 6.4), which no override may name.
 
-The template (`<label>.template.toml`) is the science backbone the generating tab
+Between the two lie the run settings and, for a benchmark trial, its sweep
+point and pins: the whole order `resolve` lays a stage's values in is
+[`engines/template.md`](?doc=engines/template.md) § 10a.2, and which value
+wins across every source a run has is
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2.
+
+The template (`<label>.template.toml`) is the science backbone the parameter tab
 wrote — **everything a script owns, with values**: what the user set, or the
 default where they did not touch it. A stage supplies only the cells it changes.
 
-**Its format is [`template.md`](?doc=engines/template.md)** — a TOML file with
+**Its format is [`engines/template.md`](?doc=engines/template.md)** — a TOML file with
 one table per parameter, each carrying the value in force plus everything known
 about it. That is what makes this section implementable: `prep` reads the values
 with one `tomllib.load`, and **nothing has to parse an `.fdf`** — which nothing
@@ -573,7 +594,7 @@ can each be individually reasonable and jointly wrong: a mesh cutoff that is
 fine, a basis that is fine, and a pair that is under-converged together. The
 validator is handed a whole config plus the stage's name as a label — never an
 overlay. The label travels beside `where`, never inside it
-(`science/validation.md § 4.1`).
+([`science/validation.md`](?doc=science/validation.md) § 4.1).
 
 **§ 4 R3 — the sequence is checked as well as its members.** § 4 R2 makes
 every stage
@@ -584,19 +605,19 @@ stage throws away what the first paid for. So a description is also read across
 its stages, and a finding about the sequence carries **no** stage label: it is a
 fact about the description, not about a member of it (the rule
 [`science/validation.md`](?doc=science/validation.md) § 4.1, R1a, states). What the checks *are* — which
-parameters must not go backwards, and by how much — is `engines/tuning.md`'s to
+parameters must not go backwards, and by how much — is [`engines/tuning.md`](?doc=engines/tuning.md)'s to
 say, not this contract's; **the catalogue carries it**, each item's `tightens`
-(`"down"` for a tolerance, `"up"` for a mesh cutoff — `template.md` § 5), set
-where a tier table gives the item's tiers — `tuning.md` § 2, or a kind's own
-([`vibration.md`](?doc=engines/vibration.md) § 3.1: the optical cutoff) — and
+(`"down"` for a tolerance, `"up"` for a mesh cutoff — [`engines/template.md`](?doc=engines/template.md) § 5), set
+where a tier table gives the item's tiers — [`engines/tuning.md`](?doc=engines/tuning.md) § 2, or a kind's own
+([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1: the optical cutoff) — and
 read on every engine. **Only stages of one role are
-compared** (`template.stage_roles`, `template.md` § 6.4): a ladder tightens one
+compared** (`template.stage_roles`, [`engines/template.md`](?doc=engines/template.md) § 6.4): a ladder tightens one
 calculation as it goes, and stages that are different programs on different cells
 — transport's five — are not one calculation tuned twice, so a transport stage's own tolerance never reads as
-a loosening (M11 T-F14). An optimization's stages have no roles and are compared
+a loosening. An optimization's stages have no roles and are compared
 whole.
 
-**An `error` in any stage blocks the whole produce**, not just its own deck.
+**An `error` in any stage blocks the whole prep**, not just its own deck.
 That is not a policy choice made here — it falls out of § 7.2: the folder appears
 whole or not at all, so there is no such thing as writing the stages that passed.
 
@@ -616,49 +637,48 @@ other's from the template and a stage's overrides
 | Kind | Examples | Lands |
 |---|---|---|
 | an ordinary deck line | `mesh_cutoff` → `MeshCutoff`; `diag_algorithm` → `Diag.Algorithm` | the stage's deck, and nowhere else |
-| **a deck line that is also a resource decision** | `use_gpu` → `Diag.ELPA.GPU` | the deck **and** the wrapper's env routing **and** a scheduler's `--gres` |
-| a field the deck never carries | `mpi_np`, `omp_threads`, `wall_slack` — on SIESTA; a PySCF script carries its run settings, `THREADS` and `WALL_SLACK` among them ([`pyscf.md`](?doc=engines/pyscf.md) § 3) | the **wrapper** — baked at prep (`wall_slack`) or resolved at run time (ranks, threads) — and a scheduler's `-n` / `-c` if one is asked |
-| **what a stage needs from the runs before it** | a transport stage's `.DM`, `.TSHS`, `.TS.HSX` | **not a field**: the kind's DAG (`transport.stages.inputs_of`), checked and copied by the gather at the stage's first launch (`transport/gather.py`; `job-contracts.md § 2.1`, *What a stage needs*) |
+| **a deck line that is also a resource decision** | `use_gpu` → `Diag.ELPA.GPU` | the deck **and** the run script's environment routing **and** a scheduler's `--gres` |
+| a field the deck never carries | `mpi_np`, `omp_threads`, `wall_slack` — on SIESTA; a PySCF script carries its run settings, `THREADS` and `WALL_SLACK` among them ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3) | the **run script** — written in at prep (`wall_slack`) or resolved at run time (ranks, threads) — and a scheduler's `-n` / `-c` if one is asked |
+| **what a stage needs from the runs before it** | a transport stage's `.DM`, `.TSHS`, `.TS.HSX` | **not a field**: the kind's DAG (`transport.stages.inputs_of`), checked and copied by the gather at the stage's first launch (`transport/gather.py`; [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, *What a stage needs*) |
 
 > **The second row is about where a value *lands*, not about who *chooses* it**
 > (clarified 2026-08-07, because the wording invited the other reading).
 > `use_gpu` is an **ordinary explicit option** — the user ticks it, and
 > nothing derives it from the machine. What makes it a resource decision is only
 > that the choice is *read* downstream as well as written into the deck, which
-> is exactly what [`template.md`](?doc=engines/template.md) § 6.1's `read_by`
+> is exactly what [`engines/template.md`](?doc=engines/template.md) § 6.1's `read_by`
 > records on the item itself. It is the **only** item in the catalogue that
-> carries one, and the list is `["wrapper"]`.
+> carries one, and the list is `["wrapper"]` — read by the run script.
 >
 > `diag_algorithm` decides nothing outside its own deck and declares no
 > `read_by`: conda-forge's SIESTA carries ELPA through ELSI and runs it on CPU
-> (`engines/siesta.md` § 7.2). `use_gpu` is the item that reaches past the
+> ([`engines/siesta.md`](?doc=engines/siesta.md) § 7.2). `use_gpu` is the item that reaches past the
 > deck — the GPU build, the `gres` ask, MPS, the NUMA pin and the rank/thread
 > budget turn on it.
 >
 > **And whether the engine can honour a solver choice is the engine's business**:
 > a deck asking for an ELPA solver a build does not have fails when SIESTA runs,
-> which is the right place to fail. The generator does not check.
+> which is the right place to fail. Prep does not check.
 >
 > **`block_size`** is written verbatim when set, under every target; unset
 > means SIESTA's own automatic and the keyword is not emitted at all
-> ([`tuning.md § 2.11`](?doc=engines/tuning.md) owns the rule; under GPU ELPA
-> SIESTA rounds the diagonaliser's block down to a power of two itself;
-> [`template.md`](?doc=engines/template.md) § 12).
+> ([`engines/tuning.md`](?doc=engines/tuning.md) § 2.11 owns the rule; under GPU ELPA
+> SIESTA rounds the diagonaliser's block down to a power of two itself).
 
 > **Why the fourth row is not the third one wearing a hat.** The third row's fields
-> are **values the wrapper uses**: a rank count becomes an `mpirun -np`, the
+> are **values the run script uses**: a rank count becomes an `mpirun -np`, the
 > time-limit slack the engine's own stop. What a stage needs from the runs before it is
 > not a value at all and not a field: it is the kind's DAG, and the gather at
 > the stage's first launch checks each input (the upstream prepared, its newest
 > run finished, the same engine input, the file there) and copies it into the
 > run with its record — before anything is sent
-> ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, *What a stage
-> needs*; `transport/gather.py`). The wrapper checks nothing of the kind.
+> ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, *What a stage
+> needs*; `transport/gather.py`). The run script checks nothing of the kind.
 
 **The routing is derivable, never a second list.** A field carries an
 `engine_key` when it is a line in the deck; the config ↔ exchange translation for
-the third row is already fixed by `job-contracts.md § 6.2` and applied by the
-producer at its boundary. The fourth row needs no translation at all — the
+the third row is already fixed by [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.2 and applied by the
+deck writer at its boundary. The fourth row needs no translation at all — the
 value is read where it is checked. Nobody maintains a mapping table by hand.
 
 **The time limit, memory and partition are deliberately absent from that table.** They
@@ -669,14 +689,14 @@ benchmark's `bench_allocation`
 § 3.4a), or
 `prep`'s flags — and a named `domain` resolves to a partition and QoS on the
 target's record. Each is stated or refused; none has a default
-([`architecture.md` § 5.2](?doc=execution/architecture.md)).
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2).
 
 ### 5.1 The middle row, and what it costs
 
-`job-contracts.md § 6.2` lists the eigensolver as a config value that becomes a
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.2 lists the eigensolver as a config value that becomes a
 `.fdf` keyword, and the GPU request as one carried on the job's resources, never
 read back out of the `.fdf` ([`execution/gpu.md`](?doc=execution/gpu.md) G7).
-`running-a-job.md § 2.3` says which of the two actually moves the wrapper:
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3 says which of the two actually moves the run script:
 **only a job that uses a GPU re-routes**, to `molbuilder-siesta-gpu` — the
 job's GPU request (`jobset.model.gpu_request`), the same `use_gpu` the deck
 writes as `Diag.ELPA.GPU .true.`. CPU-ELPA
@@ -690,23 +710,23 @@ Two consequences:
 
 - **Two stages in one folder may need two different environments.** A coarse
   stage on CPU and a tight stage on ELPA-GPU is an ordinary thing to want,
-  and it works: routing is per script, so each deck's own wrapper activates its
+  and it works: routing is per script, so each deck's own run script activates its
   own environment. Nothing about the folder has to change.
 - **A build the target lacks is said, not refused.** If a stage opts into a
   build whose environment the target's record does not list, prep says so in
   its notes — the env and its install command — and prepares the stage as
   asked ([`execution/gpu.md`](?doc=execution/gpu.md) G6); the run script
   enters that environment at its start and stops there without it. The
-  reading belongs to *wrapper* rendering, after the decks, and § 6.6 does not
-  duplicate it in the preflight.
+  reading belongs to writing the run script, after the decks, and § 6.6 does not
+  duplicate it in the description's preflight.
 
 ### 5.2 A deck line may depend on the launch
 
 **A deck carries values tied to the launch it was rendered for.** SIESTA's
-BENCH-MARKS block (`job-contracts.md § 3.3`) records the rank count (`mpi_np`)
+BENCH-MARKS block ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) records the rank count (`mpi_np`)
 and, when the deck carries a `BlockSize`, the window that rank count allows —
 **orbitals over ranks**, because the block distributes the Hamiltonian
-([`tuning.md § 2.11`](?doc=engines/tuning.md)). The `BlockSize` value itself is
+([`engines/tuning.md`](?doc=engines/tuning.md) § 2.11). The `BlockSize` value itself is
 never derived: it is the person's, written verbatim, or absent.
 
 **A deck is rendered with the launch it is prepared for**, by one prep, and
@@ -718,7 +738,7 @@ because each of its trials is rendered at its own point.
 
 ---
 
-## 6. `task.json` — the description on disk
+## 6. `task.json` — the description's stages, on disk
 
 ```jsonc
 {
@@ -783,11 +803,11 @@ because each of its trials is rendered at its own point.
 
 **The calculation kinds a description states**: `optimization`;
 **`vibration`** — the described vibrational-spectroscopy job, whose template
-the catalogue narrows by the `calculations` key (`template.md` § 6.3) and whose
+the catalogue narrows by the `calculations` key ([`engines/template.md`](?doc=engines/template.md) § 6.3) and whose
 warm files each engine's `warm-files.toml` declares in its `[vibration]`
 section; and **`transport`**, the composite
 with its own codec rules (`task.py`): exactly one `junction` slot, cited by its tree-relative path — a finished relaxation run's folder, or a structure pair's `.xyz` — which satisfies
-[`transport.md`](?doc=engines/transport.md) § 3.1, no `structure`; a `bias`
+[`engines/transport.md`](?doc=engines/transport.md) § 3.1, no `structure`; a `bias`
 object — `voltages_v`, a list starting at 0.0, and `low_bias_approximation`
 (true or false) when it holds several voltages; optionally
 `swap_electrodes: true` (the cited junction's electrodes trade names in this
@@ -797,24 +817,14 @@ vocabulary.
 
 ### 6.1 Four rules
 
-**The id is derived, and the reader proves it.** `run.id` is
+**The id is derived, and the reader proves it.** `run.id` must be
 `run_id(run.name, structure.formula)` — for a kind that cites,
-`run_id(run.name, <its citation>)` — checked on every parse
-(`molbuilder/task.py::Task._check_id`). `run-identity.md § 3` rule 1 —
-*"normalisation happens once, and the result is stored"* — only means something
-if the stored value is compared against what made it; without the check, `id` is
-a free string and this file can say two different things about which calculation
-it is. Since hand-editing is supported (the plan's decision 3), the edit that
-matters most is the cheapest to make: **rename `run.name`, leave `id` behind,
-and every warm file on disk is orphaned** — § 1's second failure mode, whose
-cost is a run that silently starts cold. A mismatch is **refused, not repaired**:
-a corrected formula and a renamed calculation are indistinguishable from inside
-the file, so guessing which one is right would be `§ 3` rule 3's *append a digit
-and carry on* wearing a different hat.
-
-*The `SystemLabel` is not a key here.* It is the id's first half, derived through
-the same normaliser (`Task.label`), and what makes deriving it safe is precisely
-that `id` **is** stored and checked (§ 2.0a).
+`run_id(run.name, <its citation>)` — and every parse checks it, refusing a
+mismatch rather than repairing it (`molbuilder/task.py::Task._check_id`).
+There is no `label` key: the label is derived from `run.name` through the same
+normaliser (`Task.label`). Why the id is checked, and what a mismatch would
+cost, is [`execution/run-identity.md`](?doc=execution/run-identity.md) § 2.0a
+and § 3, rule 1.
 
 **It names fields; it never defines them.** Every key in every `overrides` map,
 and every name in `varies`, must resolve to a field the shared schema already
@@ -829,13 +839,13 @@ config from the template and them; the emitters are unchanged. A reader that ren
 whatever keys the JSON happened to carry would throw away validation, defaulting
 and the `engine_key` mapping, and re-implement all three badly.
 
-**It carries the shipped schema convention.** `job-contracts.md § 6.1` fixes it:
+**It carries the shipped schema convention.** [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1 fixes it:
 `molbuilder/<name>@<major>`, checked through the one shared helper
 `molbuilder/persist.py` (`check_schema`), which refuses another schema or
 none. A description of any version is read key by key (`persist.by_key`,
 `task.family`), its version a note, and an acting verb refuses one a later
-molbuilder wrote (`job-contracts.md` § 6.1b). The artifact registry carries
-its row (`job-contracts.md § 6.1`).
+molbuilder wrote ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b). The artifact registry carries
+its row ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
 
 ### 6.2 `varies` declares the columns; `overrides` fills the cells it chooses to
 
@@ -878,9 +888,9 @@ column set with nothing left to decide.
 own home — the stage's run card in the job request ([`execution/job-request.md`](?doc=execution/job-request.md)
 § 3.2). A column would be a
 second home for one value, and a second home is how a stage's `use_gpu`
-reached its deck and not the scheduler's device ask (plan § 5w K5, SO-C1;
-2026-09-30). The template refuses a value on one, too
-([`template.md`](?doc=engines/template.md) § 7): a run setting is stated on a
+reached its deck and not the scheduler's device ask
+(2026-09-30). The template refuses a value on one, too
+([`engines/template.md`](?doc=engines/template.md) § 7): a run setting is stated on a
 run card and nowhere else.)*
 It is the same membership `prep` already applies when it accepts or refuses an
 override, a pin, or a benchmark axis, so a column the table offers is a column
@@ -915,12 +925,12 @@ Coordinates are what runs *produce*; a description that embedded them in
 `task.json` would be a second copy drifting from the file the moment either
 moved. So `source` records the reference, and `formula` and `atoms` travel
 beside it as evidence of what was there when the description was written —
-which is what the id was built from (`execution/run-identity.md § 2`) — with
+which is what the id was built from ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 2) — with
 `fingerprint`, the pair's own (`StructureCodec.fingerprint`: its two files'
 bytes, their stamps masked), so every atom, coordinate, label, held atom and
 the box are pinned. A description opened against a structure that has since
 changed can therefore *say so*, rather than silently building a different
-calculation under the same id (`run-identity.md § 5`): **every prep compares
+calculation under the same id ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 5): **every prep compares
 the fingerprint and refuses an edit**, naming it — every stage of a
 calculation is of the one structure it was described with, and describing
 again is the way to build on an edit *(user, 2026-10-14: a person who edits
@@ -935,10 +945,10 @@ keys it does not know (`jobset.rung.structure_for`;
 
 **The structure FILE is copied into the calculation at `describe`, exactly
 like the pseudopotentials**. What
-§ 6.3 forbids is coordinates embedded **in `task.json`**; what M9 requires
+§ 6.3 forbids is coordinates embedded **in `task.json`**; what it requires
 is the data file **beside it**, because the description is the portable
 package and a relative `source` recorded from another cwd was unresolvable
-the moment the bundle moved. `prep` resolves the reference
+the moment the calculation folder moved. `prep` resolves the reference
 beside-the-calculation FIRST, then at the recorded path; the file is the
 calculation's data, the PATH stays the describing machine's.
 
@@ -947,7 +957,7 @@ calculation's data, the PATH stays the describing machine's.
 Two things, and the first is why the file exists at all rather than the
 description living only in a browser tab.
 
-- **One producer for both surfaces.** The CLI and the browser stop being two paths
+- **One deck writer for both surfaces.** The CLI and the browser stop being two paths
   to a staged calculation: each writes a description, and the same reader turns it
   into decks from either. That is what makes "the web is additive on top of the
   CLI" checkable — the two must produce the same bytes for the same description,
@@ -967,6 +977,16 @@ ordinary starting point, not a special shape: it gets a name, it gets the ordina
 token like any other (`01_coarse`), and its artifacts are named the way every
 other stage's are. Adding a second stage later is adding a row.
 
+On the command line, `molbuilder describe` writes that one stage — named
+`coarse`, carrying no overrides, the calculation that is just the template —
+unless `--stage-strategy` picks one of an engine's shipped ladders
+(`publishable`, `loose-only`, `vib-quality`;
+[`engines/tuning.md`](?doc=engines/tuning.md) § 4). A kind with a ladder of
+its own — a transport calculation's five stages, a vibration's one — starts
+from it and takes no strategy (`jobset/ladder.py::fresh_stages`). No flag takes
+a ladder inline: beyond the shipped ladders, the ladder is `task.json`'s
+`stages` list, written by Task setup or by hand.
+
 A stage-less description would write files with no stage token, and a stage
 added later would leave that run belonging to no stage — so there is no
 stage-less form.
@@ -982,8 +1002,8 @@ Removing the last stage is refused.
 
 **A group is named or picked, never guessed — including when there is only
 one.** `prep task --group 1` names it; a bare `prep task` shows the groups
-and asks which — what it offers is [`job-system.md`](?doc=execution/job-system.md),
-§ 5.0, checkpoint 2a — on one stage exactly as on three, and with nobody
+and asks which — what it offers is [`execution/job-system.md`](?doc=execution/job-system.md),
+§ 5.0, prep's checkpoint 2a — on one stage exactly as on three, and with nobody
 to ask it is refused, naming the line that picks them. `prep bench
 coarse`, not `prep bench`; `--from 01_coarse/run-0`, not `--from run-0`.
 Taking the lone stage without asking would be a rule that holds only at length
@@ -1006,24 +1026,24 @@ the one layout's (§ 6.7).
 A hand-over carrying only a formula and an atom count is not one: the receiving
 folder has to be readable on its own, and a k-grid without the lattice it
 indexes is not a calculation anybody can check
-([`handover-procedure.md § 7`](?doc=web/handover-procedure.md) records what that
+([`web/handover-procedure.md`](?doc=web/handover-procedure.md) § 7 records what that
 cost).
 
 **Why not just write `task.json` early and fill it in.** Its *presence* is a
 claim, not a convenience: `calcdirs.described` treats a
 `task.json` as the marker that a folder **declares itself the root of one
-multi-directory unit of work** (`checkpointing.md` L1). A premature one makes a
+multi-directory unit of work** ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) rule L1: one history per calculation, at the folder `task.json` declares the root of). A premature one makes a
 folder claim to be a calculation root before it is one. The same shape as
 `run.json`, which "cannot exist before launch — its presence marks the run
 launched"
-([`project-layout.md § 1.6.3`](?doc=execution/project-layout.md)), and which
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3), and which
 answers with the same device: a private carrier between two steps of one act.
 
 **Three rules, and each one is doing work:**
 
 | | |
 |---|---|
-| **its own schema** | `molbuilder/task-handover@1`, never `molbuilder/task@2`. It has no `shape` and no settled `stages`, so it would fail that schema's reader — and a file claiming a schema it does not satisfy is worse than one that says what it is. `check_schema` refuses a wrong artifact **by name**, so nothing can read it as a description by accident (`job-contracts.md § 6.1`) |
+| **its own schema** | `molbuilder/task-handover@1`, never `molbuilder/task@2`. It has no `shape` and no settled `stages`, so it would fail that schema's reader — and a file claiming a schema it does not satisfy is worse than one that says what it is. `check_schema` refuses a wrong artifact **by name**, so nothing can read it as a description by accident ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1) |
 | **the extension is last** | `task.1st.json`, not `task.json.1st`. Highlighting is chosen by suffix, so the second spelling renders as plain text in the editor a person is meant to read it in; and nothing that looks for `task.json` matches it |
 | **it says what it is** | JSON carries no comments, so the file opens with a `_what` line and an `awaiting` list naming the keys Task setup still asks — `stages`; the `_what` line says the same, from the same list. It is read by a **person**, in an editor, and should not need a document open beside it |
 
@@ -1031,16 +1051,16 @@ answers with the same device: a private carrier between two steps of one act.
 is written and the hand-over is **deleted**, so the next visit to that folder
 finds one description and no ambiguity about which file is current. A folder
 holding both is a save that did not finish; the description wins, because it is
-the one that passed § 6.6's preflight.
+the one that passed the description's preflight (§ 6.6).
 
-### 6.6 The preflight
+### 6.6 The description's preflight
 
 In order, and all of it before anything is written:
 
 | Check | On failure |
 |---|---|
-| the schema string is `molbuilder/task@<major>` | refuse — not a description, or one a later molbuilder wrote (an acting verb's refusal, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
-| the engine is one this backend has a generator for | refuse, naming what it has |
+| the schema string is `molbuilder/task@<major>` | refuse — not a description, or one a later molbuilder wrote (an acting verb's refusal, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
+| the engine is one this backend has a deck writer for | refuse, naming what it has |
 | no stage is one the calculation's kind has retired | refuse, saying where it went: its overrides set on the stages that hold it now, on Task setup |
 | every named field exists in the shared schema | refuse, naming the field |
 | no `overrides` key names a stage field (§ 2) | refuse, naming the field |
@@ -1049,29 +1069,29 @@ In order, and all of it before anything is written:
 | every stage `name` matches `[A-Za-z0-9_]+` | refuse, naming the stage and the rule |
 | **stage names are unique**, compared case-insensitively | refuse, naming the repeat |
 | no `overrides` key names a run setting — the catalogue's `execution` items, the job request's ([`execution/job-request.md`](?doc=execution/job-request.md) § 2) | refuse, naming the item and its card |
-| the job request beside it: every stage with its entry and its group, no stage in a group with one it builds on — the job request's own check ([`execution/job-request.md`](?doc=execution/job-request.md) § 3, § 3.3), asked here with the template read, since the ladder's links need it (`group.check_groups`; [`job-system.md`](?doc=execution/job-system.md) § 5.0, checkpoint 3) | refuse, in its reader's words — a description with no job request beside it names Task setup's Save, which writes it; a job key a description holds (`task@1`'s run cards, allocation, benchmark and notification) is said with its value, not read ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
-| every value is one its item's declared type can hold — the catalogue's `type`, asked of the setting door in the value's home (`template.accepts`, [`template.md`](?doc=engines/template.md) § 5.4), never a config class's annotation | refuse, naming the field, the value and what the item declares |
-| every value may stand for its item on this kind — not a component the kind fixes, a choice the kind offers (`offered`, § 6.3a — a vibration's relaxation a relaxer), above its hard limit — one door, `template.why_not` ([`template.md`](?doc=engines/template.md) § 5.3) | refuse, naming the stage, the value and the one reason, the first that holds |
+| the job request beside it: every stage with its entry and its group, no stage in a group with one it builds on — the job request's own check ([`execution/job-request.md`](?doc=execution/job-request.md) § 3, § 3.3), asked here with the template read, since the ladder's links need it (`group.check_groups`; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0, prep's checkpoint 3) | refuse, in its reader's words — a description with no job request beside it names Task setup's Save, which writes it; a job key a description holds (`task@1`'s run cards, allocation, benchmark and notification) is said with its value, not read ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
+| every value is one its item's declared type can hold — the catalogue's `type`, asked of the setting door in the value's home (`template.accepts`, [`engines/template.md`](?doc=engines/template.md) § 5.4), never a config class's annotation | refuse, naming the field, the value and what the item declares |
+| every value may stand for its item on this kind — not a component the kind fixes, a choice the kind offers (`offered`, [`engines/template.md`](?doc=engines/template.md) § 6.3a — a vibration's relaxation a relaxer), above its hard limit — one door, `template.why_not` ([`engines/template.md`](?doc=engines/template.md) § 5.3) | refuse, naming the stage, the value and the one reason, the first that holds |
 | a stage that relaxes takes at least one step | **warn**, naming the stage — the run goes as set |
-| every value is inside its item's recommended `range` | **warn**, naming the field and both bounds — a recommendation, the same severity on every surface, and silent for a value refused above, or whose range is already said — an engine's own floor said as information, a stage that relaxes in no step ([`template.md`](?doc=engines/template.md) § 5.3) |
+| every value is inside its item's recommended `range` | **warn**, naming the field and both bounds — a recommendation, the same severity on every surface, and silent for a value refused above, or whose range is already said — an engine's own floor said as information, a stage that relaxes in no step ([`engines/template.md`](?doc=engines/template.md) § 5.3) |
 | the job request's run cards' values and a bench's points may stand for their items too — the same door, in their home: the type, the choices, the limits, and `null` only for an item whose unset is an answer ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2) | refuse, as a stage's value, in the item's words — they become run settings and sweep points, and prep would otherwise refuse them first, on the machine that runs it |
-| a transport description's bias list: numbers, starting at 0, no two points in one folder (`bias_token`) | refuse (the codec) — each point is one device run in its own `v<V>/` folder ([`transport.md`](?doc=engines/transport.md) § 2a.10) |
+| a transport description's bias list: numbers, starting at 0, no two points in one folder (`bias_token`) | refuse (the codec) — each point is one device run in its own `v<V>/` folder ([`engines/transport.md`](?doc=engines/transport.md) § 2a.10) |
 | each bias point inside `bias_voltage_v`'s recommended range | **warn**, as any value |
 
 **Two things are deliberately not checked here.**
 
 - **The engine's version.** Nothing in the shipped system records or gates one.
-  The version is known where the binary is — `running-a-job.md § 4.1`'s run banner
+  The version is known where the binary is — [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.1's run banner
   prints it — and the machine writing a description may not have the engine at
-  all. Gating here would break `job-system.md`'s decision 3, *the machine's
-  knowledge lives on the machine*.
+  all. Gating here would break [`execution/job-system.md`](?doc=execution/job-system.md)'s decision 3, *the machine's
+  facts come from the machine's record*.
 - **Declared requirements** (MPI, a GPU build, a library). Already answered twice,
   at well-defined moments: env routing derives the requirement from the deck
   (§ 5.1), and the doctor verifies prerequisites on the target
-  (`running-a-job.md § 2.2`). A third, hand-maintained list would only drift from
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.2). A third, hand-maintained list would only drift from
   what the deck actually asks for.
 
-**The preflight states no schema fingerprint**: each row names the parameter
+**The description's preflight states no schema fingerprint**: each row names the parameter
 and the problem, which one fingerprint string could not; `task.json` carries no
 `schema_fingerprint`.
 
@@ -1129,7 +1149,7 @@ that result away — always a mistake, and an expensive one.
 
 **`shape` is required, and its one legal value is `"hierarchical"`**: each
 stage a directory, each run a directory in it
-([`project-layout.md`](?doc=execution/project-layout.md) § 1). Every writer of
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1). Every writer of
 a description writes it — `molbuilder describe`, Task setup's Save, the
 Transport tab's describe door — and nothing asks for it, since there is
 nothing to choose. **The description's reader refuses any other value by
@@ -1156,30 +1176,31 @@ nothing else** — the rule both files keep is § 1 of that contract.
 
 ---
 
-## 7. What the generator must produce
+## 7. What prep must write
 
-> **Scope, so this section does not drift into its neighbours' territory.** What
-> a produce must *emit per stage* — decks, wrappers, the description, and the
-> transactional rule that they all appear or none does — is this contract's, and
-> that is § 7 proper and § 7.2. **Where those files land is not**: the levels of
-> the tree, how each is named, and who may write at each one belong to
-> [`project-layout.md`](?doc=execution/project-layout.md). § 7.1 below defers to
-> that contract rather than restating it.
-> **Nor is the saved history**: [`checkpointing.md`](?doc=execution/checkpointing.md)
-> owns it, and § 7.4 is a pointer rather than a specification. What stays here in
-> § 7.3 is only the part that is about a *stage* — that a stage's name is its
-> identity, and what follows from a description that grows.
+> **Scope.** What prep must write *per stage* — decks, run scripts, the
+> description — is this section's; that every file of a prep appears or none
+> does is [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0's
+> (§ 7.2 says it in a paragraph); where the files land — the levels of the
+> tree, how each is named, who may write at each one — is
+> [`execution/project-layout.md`](?doc=execution/project-layout.md)'s (§ 7.1
+> defers); the saved history is
+> [`execution/checkpointing.md`](?doc=execution/checkpointing.md)'s (§ 7.4 is
+> a pointer). What stays here in § 7.3 is only the part that is about a
+> *stage* — that a stage's name is its identity, and what follows from a
+> description that grows.
 
 A folder whose decks are correct on their own. Concretely, per rendered stage:
 
-- **the cell, explicit** — the description holds cell *parameters*; the generator
+- **the cell, explicit** — the description holds cell *parameters*; prep
   computes the vectors and shifts the atoms into the frame the deck must carry
-  (`model/structure-periodicity.md § 6.2`; design record `archive/2026-08-20-cell-plan.md`).
+  ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.2).
 - **pseudopotentials resolved** per species, through the path that already
   refuses a file SIESTA cannot open (and warns what a file says of its
-  physics), and written into the folder. (`job-contracts.md
-  § 2.7` says the layout does not *require* co-location; putting them there is
-  what makes the folder self-contained.)
+  physics), and written into the folder.
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.7 says
+  the layout does not *require* co-location; putting them there is what makes
+  the folder self-contained.)
 - **every value the description determined**, written rather than left to an
   engine default. A field the user set must appear in the deck; a field the
   description never touched may rely on the engine's own default, which is what
@@ -1189,8 +1210,8 @@ A folder whose decks are correct on their own. Concretely, per rendered stage:
 - **the engine's identity group set as one**, never key by key —
   [`execution/run-identity.md`](?doc=execution/run-identity.md) § 4.
 - **BENCH-MARKS declaring every line derived from a launch quantity** (§ 5.2).
-- **a run wrapper per deck**, built by the shipped builder
-  (`job-contracts.md § 2.6`). A folder of decks with no wrappers is not something
+- **a run script per deck**, built by the shipped builder
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6). A folder of decks with no run scripts is not something
   a user can run.
 - **a distinct trajectory-log basename per deck.** Two decks resolving to one
   basename would interleave their frames into a single file, and no reader
@@ -1207,8 +1228,8 @@ A folder whose decks are correct on their own. Concretely, per rendered stage:
 **The test:** the decks are portable — an engine with no molbuilder installed
 runs them correctly, a PySCF deck with the bundle of molbuilder's code it imports
 beside it (`mb_pyscf.pyz`, [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3),
-which is the same on every machine. The wrappers are not, and are not meant to
-be: they are baked for a target (§ 8).
+which is the same on every machine. The run scripts are not, and are not meant
+to be: they are written for a target (§ 8).
 
 ### 7.1 The layout: portable above, machine-specific below
 
@@ -1218,11 +1239,11 @@ stage produced **for one machine**. That separation is what makes the descriptio
 portable and the deck disposable.
 
 **How that separation is realised is not this contract's to say** — it is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1: each stage gets a
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1: each stage gets a
 directory, each run a directory in it.
 
 The tree below is drawn here only because § 7.2–7.4 refer to it.
-`project-layout.md` § 1 is the authority, and if the two ever disagree that
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1 is the authority, and if the two ever disagree that
 one wins.
 
 ```
@@ -1233,7 +1254,7 @@ projects/BDT-Au/optimization/bdt-relax/     ← the folder: the user typed this
 ├── pseudos/  Au.psml  S.psml  …       ← shared, stored ONCE
 ├── 01_coarse/                         ← written by `prep`, on the target
 │   ├── <label>_01_coarse.fdf             ← template ⊕ coarse ⊕ its run card
-│   ├── <label>_01_coarse.run.sh          ← its wrapper, for this machine
+│   ├── <label>_01_coarse.run.sh          ← its run script, for this machine
 │   ├── mb_monitor.pyz                 ← the monitor's one file, beside it
 │   ├── Au.psml  …                     ← a real copy of the shared pseudopotential
 │   └── run-0/  run-1/                 ← what each run produced
@@ -1246,7 +1267,7 @@ projects/BDT-Au/optimization/bdt-relax/     ← the folder: the user typed this
 
 **`<label>` is the `SystemLabel`, and it is the stem of every file here.** The
 **run id** — the label plus the structure's formula — is a field in `task.json`
-and never a filename (`run-identity.md § 2.0a`). A molbuilder-named file adds
+and never a filename ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 2.0a). A molbuilder-named file adds
 `_<stage>`; an engine-named one cannot, because SIESTA looks for
 `<SystemLabel>.XV` and nothing else.
 
@@ -1254,7 +1275,7 @@ and never a filename (`run-identity.md § 2.0a`). A molbuilder-named file adds
 
 ```mermaid
 flowchart LR
-    T["<b>&lt;label&gt;.template.toml</b><br/>functional · basis · k-grid<br/>every parameter — the hardware's<br/>named, not answered"]
+    T["<b>&lt;label&gt;.template.toml</b><br/>functional · basis · k-point grid<br/>every parameter — the hardware's<br/>named, not answered"]
     J["<b>task.json</b><br/>coarse: mesh 150, tol 0.04<br/>tight:  mesh 300, tol 0.01"]
     M["<b>its run card (else the catalogue's default),<br/>or prep's flags for ranks and GPUs</b><br/>for the machine it runs on"]
     DC["<b>01_coarse/&lt;label&gt;_01_coarse.fdf</b>"]
@@ -1268,7 +1289,7 @@ flowchart LR
 ```
 
 Two decks come out, as before — what changed is **who renders them and when**.
-The template is written once by the browser; each deck is produced by `prep`, in
+The template is written once by the browser; each deck is written by `prep`, in
 its own stage directory, for the machine that will run it.
 
 **The deck is rendered where the machine is known, and that is not deferral for
@@ -1276,19 +1297,19 @@ its own sake.** Some of what goes *inside* a `.fdf` is a fact about the hardware
 the BENCH-MARKS window a `BlockSize` may use is drawn from the rank count and
 whether there is a GPU (`siesta/input.py` `_block_size_bounds`), and whether
 the job uses a GPU picks both the numerics (`Diag.ELPA.GPU`) and the conda
-environment the wrapper activates — the job's GPU request
+environment the run script activates — the job's GPU request
 (`jobset.model.gpu_request`), the same `use_gpu` the deck writes (§ 5). A deck finished on a
 laptop is either wrong for the cluster or guessing. So the parent carries a
 **template** and `prep` completes it — the same shape `prep bench` already ships,
-where the bundle is portable until the target formats it
-(`project-layout.md § 2.2`).
+where the calculation folder is portable until the target formats it
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.2).
 
 **The template is not a fill-in-the-blanks file.** It is the effective config
 rendered with the machine-dependent keys left out; `prep` renders the stage's
 deck from the same renderer with those keys resolved. One renderer, two moments —
 not a text-substitution language.
 
-**This is not a new layout.** It is what `job-system.md § 5.2`'s `prep` already
+**This is not a new layout.** It is what [`execution/job-system.md`](?doc=execution/job-system.md) § 5.2's `prep` already
 builds, and its place in the wider tree is
 [`execution/project-layout.md`](?doc=execution/project-layout.md), and this contract reuses that materializer rather than writing a second
 one. Two of its properties are the reason:
@@ -1297,44 +1318,44 @@ one. Two of its properties are the reason:
   them** — the calculation's `pseudos/` is the one copy of a pseudopotential,
   and each stage holds a real copy beside its deck, never a link (user,
   2026-08-24: a run directory holds everything it needs, and a link holds
-  nothing; [`project-layout.md § 1`](?doc=execution/project-layout.md)).
+  nothing; [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1).
 - **What a stage continues from is copied, not linked.** Stage 2 writes to
   `<label>.XV` itself; a link would send that write straight through into stage 1's
   directory and destroy the result it started from. A real copy closes it, and
   the stage's **first launch** makes it *then and there* (prep copies nothing
   from another stage's run), because the run it takes has already finished —
   which is the whole payoff of stages not being chained
-  ([`project-layout.md § 1.6`](?doc=execution/project-layout.md)). The read-only
-  files — the deck, the wrapper, the monitor, the pseudopotentials — are real
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6). The read-only
+  files — the deck, the run script, the monitor, the pseudopotentials — are real
   copies too: **every file in a stage is a real file, never a link.**
 
 **Why a directory per stage.** `.XV`, `.STRUCT_OUT`, `.EIG` and every other
 engine output is keyed by `SystemLabel`, which is *identical* across stages by
 design. Stages sharing one folder would keep one set of results — the last.
-For a framework whose purpose is managing a mission across several parameter
-sets, losing every intermediate result is a defect.
+For a framework whose purpose is managing a calculation across several
+parameter sets, losing every intermediate result is a defect.
 
 **Stages are not chained**, and what that means on disk —
 no `depends_on`, no queued follow-on, nothing pointing at a file that does not
 exist yet, and a **copy** made at the stage's first launch from the run it
 builds on — is
-[`project-layout.md § 1.6`](?doc=execution/project-layout.md)'s, which owns the
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6's, which owns the
 rule and the reasoning.
 
 > **The rule is about a ladder: no stage of a ladder is scheduled after
 > another.** A transport sweep's points run in sequence under one submission
-> (`engines/transport.md` § 2a.11), a different relationship, and **the
+> ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11), a different relationship, and **the
 > difference is what the rule is protecting.** A ladder's stages are *attempts at one answer*: whether stage 2
 > should start is a judgement about the geometry stage 1 produced, and a chain
 > would spend a week refining something you would have rejected. Transport's
-> three runs are *one answer assembled from three pieces*: the electrode run
-> emits a `.TSHS` that is an **input**, not a result anybody evaluates, so there
-> is no judgement between them to take away.
+> five stages are *one answer assembled from five pieces*: the seed's density
+> and the two leads' `.TSHS` are **inputs** to the device, not results anybody
+> evaluates, so there is no judgement between them to take away.
 >
 > **What is true without exception is the narrower sentence:** *no **stage** of a
 > ladder is scheduled after another*. Whether a genuinely coupled set should get
 > a representation — and stop needing a shell script — is
-> [`job-system.md § 2`](?doc=execution/job-system.md) decision 6's recorded
+> [`execution/job-system.md`](?doc=execution/job-system.md) § 2 decision 6's recorded
 > limit, not a rule this contract may extend to cover it.
 
 **What this contract owns is only the part that is about a *stage*: which files
@@ -1342,8 +1363,8 @@ it declares.** `.XV` always, `.DM` when the config saves it, and `.CG` **only
 when the run it continues from used the same relaxation method** — *"a CG state
 is meaningless to a Broyden stage"*. The stage declares that as its `warm` list
 with `requires_same: "optimizer"`, and the comparison is made at the launch
-that takes the files, against the run it continues from (`job-system.md
-§ 4.1`).
+that takes the files, against the run it continues from
+([`execution/job-system.md`](?doc=execution/job-system.md) § 4.1).
 
 **And `restart` gets sharper.** In one directory, *continue* could only mean
 "whatever ran here last" — order-of-execution dependent, and wrong if you re-ran
@@ -1353,84 +1374,54 @@ what happened to run. `clean` carries nothing.
 
 ### 7.2 The folder appears whole, or not at all
 
-Rendering a description can fail after it has started: a pseudopotential does
-not resolve, a disk fills. **A half-written folder is worse than none**, because every rule in
-this contract about what a folder contains stops being true of it, and the run
-directory it half-occupies may already hold warm files from a previous
-calculation.
+A prep decides every deck, run script and other file with nothing written,
+saves the folder's state, then writes — so a refusal writes nothing and names
+the stage that stopped it, and a write cut short (a full disk) leaves the stage
+not prepared, the saved state the way back. The rule is
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 (agreement 3,
+prep's checkpoints 5–6); it is why an `error` in any stage blocks the whole
+prep (§ 4).
 
-So a produce is **transactional**: every deck, every wrapper and every other file
-it writes is decided first, with nothing written, and written only when all of
-them succeeded ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0,
-rule 3). On a refusal nothing is written, and the message names the stage that
-stopped it; a write that fails part way — a full disk — leaves the stage not
-prepared, and the folder's state saved before the prep is the way back.
-*(Until 2026-10-05 prep wrote as it went and put three files back when it
-refused, leaving the decks, wrappers and data files behind.)*
+> **A prep that replaces an earlier one saves the folder's state before it
+> writes anything.** A stage the description no longer contains keeps its
+> files, untouched
+> ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2) —
+> its deck and run script still there — and nothing is lost, because the
+> prior state is saved: restore it, or branch from it.
 
-This is the same discipline the sidecar and archive writers already use — build,
-verify, then write ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md)'s
-atomicity rule, which each file of a produce is still written by) — applied to a
-calculation rather than a file. What it must **not** do is remove warm files that were already
-there; producing twice is `execution/run-identity.md § 6`, and those files are
-the point.
-
-**And a produce that replaces an earlier one may make the folder match the
-description exactly — because it checkpoints first.** Remove a stage, and the
-deck it produced last time is still there, with a wrapper that still
-runs it, describing a calculation the description no longer contains. Left alone
-that breaks the premise every rule here rests on: that a folder's contents are
-what its description says they are.
-
-The answer is not to tiptoe around the orphans. It is
-[`molbuilder checkpoint`](?doc=execution/checkpointing.md) § 5, which already puts
-a run directory under a git-backed history — text tracked (including the small
-`.XV` / `.CG`, *"so a restore brings back a resumable state"*), large binaries
-archived by content and stored once, and the engine's scratch in neither
-store ([`checkpointing.md`](?doc=execution/checkpointing.md) S1):
-
-> **A replacing produce checkpoints the folder before it writes anything.**
-> A stage the description no longer contains keeps its files, untouched
-> ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2), and
-> nothing is lost, because the prior state is a commit — restore it, or
-> branch from it.
-
-A produce that only rewrites decks changes only text, so that half is cheap —
-and so is the binary half: an archive is named by the sha256 of its own
-MANIFEST, and a large file whose content an earlier archive already holds is
-hard-linked into the new one, so a checkpoint of unchanged binaries costs no
-disk ([`checkpointing.md`](?doc=execution/checkpointing.md) § 3.1, I1, § 12
-*Disk cost*). That is what lets a mission be checkpointed before every act that
-changes it (§ 7.3; [`checkpointing.md`](?doc=execution/checkpointing.md) § 9)
-without paying for its `.DM` set again at each save.
-
-The warm files are never removed by any of this: they belong to the calculation,
-not to any one stage (`execution/run-identity.md § 6`).
+The answer is not to tiptoe around such orphaned stages: the folder is under a
+history ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 3),
+and every prep that writes saves its state first (§ 9 there) — cheap enough
+for every act, since text goes to git and a large file already archived is
+hard-linked, not copied (§ 3.1 and § 11 *Disk cost* there). No prep touches a
+launched run, its restart files among them: they belong to the calculation,
+not to any one stage
+([`execution/run-identity.md`](?doc=execution/run-identity.md) § 6).
 
 ### 7.3 A description grows, and a stage that has run is a record
 
-A description is not written once and produced once. The ordinary way a mission
-goes is **incremental**: run a stage, look at what came out, decide the next one
-from what you saw, run that. So the stage list **grows over time**, and a produce
-usually lands in a folder where earlier stages have already run.
+A description is not written once and prepared once. The ordinary way a
+calculation goes is **incremental**: run a stage, look at what came out, decide
+the next one from what you saw, run that. So the stage list **grows over time**,
+and a prep usually lands in a folder where earlier stages have already run.
 
-**There is no fixed number of stages.** `job-system.md § 4.1`'s three-stage ladder
+**There is no fixed number of stages.** [`execution/job-system.md`](?doc=execution/job-system.md) § 4.1's three-stage ladder
 is a *default set* — a shipped strategy writes the stages it runs, and a tier it
 leaves out is added later from the tier presets (§ 2) — a starting proposal, not
 a bound. A fourth and fifth stage decided next month are ordinary, and each
 continues from the stage before it, because `restart: continue` means *carry
 from the previous stage* (§ 7.1). That is the payoff of the identity being
-blind to everything a stage tunes (`execution/run-identity.md § 4`): appending
+blind to everything a stage tunes ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 4): appending
 a stage does not change the id, so the state is still there to continue from.
 
 Two rules make growth safe, and both follow from one observation.
 
 > **A stage has run when the folder holds output keyed to its deck** — the run's
-> stdout and its trajectory log (`job-contracts.md § 2.6`). That is a fact on
+> stdout and its trajectory log ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6). That is a fact on
 > disk, not a flag anybody maintains.
 >
 > *Keyed to* is the load-bearing part: the output sits in the stage's run
-> folder (`project-layout.md § 1`), and that is what ties it to the deck.
+> folder ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1), and that is what ties it to the deck.
 
 **R4 — a stage that has run is a record, and the record is a checkpoint.** The
 outputs beside a deck were made by that deck as it was, so replacing it without
@@ -1442,42 +1433,35 @@ So the history keeps it: the folder's state is saved before the acts that
 change it — which acts, and the note each writes, are
 [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9's. What a
 launched stage computes is not prepared again — its way back is
-[`job-system.md`](?doc=execution/job-system.md)'s *How the checkpoint supports
+[`execution/job-system.md`](?doc=execution/job-system.md)'s *How the checkpoint supports
 you*; how it runs may be ([`execution/job-request.md`](?doc=execution/job-request.md) § 5).
 
 > `Repo.init` accepts a directory whose subdirectories hold working-dir markers
 > when the root carries its description (`task.json`), which says they are this
 > calculation's stages; a directory that declares nothing is refused
-> (`checkpointing.md` L1).
+> ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) rule L1: one
+> history per calculation, at the folder `task.json` declares the root of).
 
-#### What each checkpoint is called
+#### What each saved state is called
 
-A history is only worth taking if you can find the point you want in it, and
-the naming is small and sits where it belongs:
-
-| | What it is now |
-|---|---|
-| **the note** | written by the act that saves — the time the state was taken, then what was about to change it, `2026-10-03 14:05:12 · before prep task group 1 (coarse), group 2 (medium, tight)` (`checkpointing.md` § 9); yours, and required, when you save by hand (L3) |
-| **the calculation's name** | carried in the state's own `Calculation:` trailer, so a folder opened a year later still says which calculation its history is |
-| **a tag** | *yours*, and only yours. Nothing tags on your behalf |
-
-**Why the automatic tags went** (`checkpointing.md` L4): every state already
-carried a note saying what happened, written by whoever took the save — so the
-tags added no information, and they filled the one namespace you were meant to be
-naming things in yourself. A history where most tags are machine-made is one
-where your own are hard to find, which is the opposite of what a tag is for.
-
-**And re-entering costs no new verb.** The folder stops being *the current state
-of one calculation* and becomes a chain of states you can go back into: restore
-the state you want, change what you like, and save. The new state's parent is the
-one you restored, so both attempts stay listed and the list shows them as
-alternatives — that *is* the fork (`checkpointing.md § 7.1`). There is nothing to
-declare and nothing to name, so no branch verb is needed.
+Each saved state carries the note of the act that took it — the time, then
+what was about to change, `2026-10-03 14:05:12 · before prep task group 1
+(coarse), group 2 (medium, tight)` — or yours, required, when you save by hand;
+and the calculation's name, in its own `Calculation:` trailer. A tag is yours
+alone: nothing tags a state on your behalf. And going back costs no new verb:
+restore a state, change what you like and save again — the new state's parent
+is the one you restored, so both tries stay listed as alternatives, and that is
+the fork, with nothing to declare or name. The rules are
+[`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9 (which
+acts save, and the note each writes), rule L3 (every state carries a note, and
+names its calculation), rule L4 (a tag is yours) and § 7.1 (going back and
+trying something else).
 
 **R5 — a stage's name is its identity, and renaming is rewriting.** The name is
 in the deck's filename, in every output beside it, in the notes on the states
-that recorded it, and in the detector above. Renaming a stage that has run moves all four at once, so it
-is an R4 event and takes an R4 checkpoint.
+that recorded it, and in the has-run test above (output keyed to its deck,
+§ 7.3). Renaming a stage that has run moves all four at once, so it is an R4
+event and takes an R4 saved state.
 This is also why the stage's **position in the list** must never appear in a
 filename: insert a stage at the front, or reorder two, and every positional
 number after it shifts — silently reassigning outputs that already exist to
@@ -1489,12 +1473,13 @@ stages that did not produce them. **Names are stable; positions are not.**
 > | | shifts when the ladder grows? | may it be in a filename? |
 > |---|:--:|:--:|
 > | **position in the list** — where a row happens to sit today | **yes** | **no** — this rule |
-> | **`seq`, assigned once by the produce** (`project-layout.md § 4.2`) | **no** | **yes** |
+> | **a stage's number (`NN`), kept once its folder exists** ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2) | **no** | **yes** |
 >
-> § 4.2 is what makes the second row true: *"a `seq` is never changed, so a
-> stage can only be added at the end"*, and *"insert something between 1 and 2
-> is not an insertion — it is a new stage that happens to be coarser, and
-> numbering it `03` is the truth."* A number that cannot shift cannot cause the
+> § 4.2 is what makes the second row true: *"A stage's number is never changed,
+> so a stage can only be added at the end"*, and *"insert something between 1
+> and 2 is not an insertion: it is a new stage that runs from where stage 2 left
+> off, and numbering it `03` is the truth"* (one door numbers them,
+> `naming.stage_home`). A number that cannot shift cannot cause the
 > failure this rule exists to prevent. So the artifact token is `<NN>_<name>`
 > (`identity.stage_token`), carrying **both** halves: the ordinal so a
 > listing of eight decks sorts into the order they ran, the name so every
@@ -1504,9 +1489,9 @@ stages that did not produce them. **Names are stable; positions are not.**
 
 | What this layout needed | Where it now lives |
 |---|---|
-| **the repository at the parent**, not in each subdirectory — a per-stage repository cannot restore a shared file above it, and cannot express *branch the workflow at stage 2*, because no repository contains the workflow | [`checkpointing.md`](?doc=execution/checkpointing.md) **L1** |
-| **archive globs that match at depth** — `*.DM` does not match `<stage>/<label>.DM`, so every big binary would have gone into git as a blob, the exact outcome the archive exists to prevent | [`checkpointing.md`](?doc=execution/checkpointing.md) **L2** |
-| **nothing points at a file that does not exist** — this came free from stages not chaining (§ 7.1): whatever a stage continues from was copied in as a real file at that stage's first launch, so a checkpoint always holds real files | [`project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 4a (§ 1.6.5) |
+| **the repository at the parent**, not in each subdirectory — a per-stage repository cannot restore a shared file above it, and cannot express *branch the workflow at stage 2*, because no repository contains the workflow | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) rule **L1** (one history per calculation) |
+| **archive globs that match at depth** — `*.DM` does not match `<stage>/<label>.DM`, so every big binary would have gone into git as a blob, the exact outcome the archive exists to prevent | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) rule **L2** (the archive matches at depth) |
+| **nothing points at a file that does not exist** — this came free from stages not chaining (§ 7.1): whatever a stage continues from was copied in as a real file at that stage's first launch, so a checkpoint always holds real files | [`execution/project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 4a (§ 1.6.5) |
 
 **The general rule this leaves behind**, which is what belongs in *this* contract:
 a layout decision is not finished when the folder is right. It has to be carried
@@ -1517,20 +1502,20 @@ were written for files at one level and would silently have lost data in a tree.
 
 ## 8. What this contract does not own
 
-- **The environment, activation, and how a wrapper finds its engine** —
+- **The environment, activation, and how a run script finds its engine** —
   [`execution/running-a-job.md`](?doc=execution/running-a-job.md) §§ 2 and 5.
   Nothing here changes any of it. To restate only what a reader of this document
-  needs: molbuilder must be installed on the machine that *generates*; the
+  needs: molbuilder must be installed on the machine that *preps*; the
   activation form (`conda activate` / `source activate`) and any module preamble
-  come from the target machine's record, have **no default**, and generation of
-  any wrapper refuses without them; environment *names* are configurable per
+  come from the target machine's record, have **no default**, and writing
+  any run script refuses without them; environment *names* are configurable per
   category and must never be hard-coded; `.sbatch` is emitted unless the
   target's record names a scheduler with no queue, or prep is given
   `--no-sbatch`. Everything site-specific is
-  baked at generate/prep, and at run time the wrapper reads only the
+  written in at prep, and at run time the run script reads only the
   allocation -- what the scheduler granted, in molbuilder's names, said by the
   job's header; for a run here, the time limit its launch tells it (`MB_WALL_S`,
-  [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) -- and the
+  [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) -- and the
   hardware.
 - **The run id, its normalisation, and the engine's identity group** —
   [`execution/run-identity.md`](?doc=execution/run-identity.md).
@@ -1539,21 +1524,17 @@ were written for files at one level and would silently have lost data in a tree.
 - **What values a stage should carry** —
   [`engines/tuning.md`](?doc=engines/tuning.md).
 - **`Job.warm`, `Job.traits`, `Job.resources`, and every scheduler concern** —
-  [`execution/job-system.md`](?doc=execution/job-system.md). A producer reads
+  [`execution/job-system.md`](?doc=execution/job-system.md). Prep reads
   this file and turns each stage into a `Job`; **it asks for nothing this
   file does not carry**, because there are no edges left to thread.
 - **Carrying a finished run into the next calculation** — **it is CITED, never
-  bundled** (`job-contracts.md` § 5).  A
+  bundled** ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 5).  A
   calculation that builds on a finished result names it explicitly — a
   finished run's folder, or a structure pair that records the run its
-  geometry came from ([`transport.md`](?doc=engines/transport.md) § 3.1) — and `prep` composes from it —
-  [`archive/2026-09-01-transport-design.md`](?doc=archive/2026-09-01-transport-design.md) § 4.1 is the
-  shipped instance.  A citation names ONE run, so there is nothing to guess.
+  geometry came from ([`engines/transport.md`](?doc=engines/transport.md) § 3.1) — and `prep` composes from it.
+  A citation names ONE run, so there is nothing to guess.
 - **What a checkpoint history must always hold** —
   [`execution/checkpointing.md`](?doc=execution/checkpointing.md). This contract
   says *when* a checkpoint is taken and *what it is called*; that one says what
   must be true of it afterwards, in a form a test can assert.
-- **Phasing, status, and what is built when** —
-  [`archive/2026-08-19-staged-runs-implementation-plan.md`](?doc=archive/2026-08-19-staged-runs-implementation-plan.md) and
-  [`plans/plan.md`](?doc=plans/plan.md) — the *status-lives-in-the-plan* rule,
-  not § 4's R3.
+- **Phasing and status** — [`plans/plan.md`](?doc=plans/plan.md).

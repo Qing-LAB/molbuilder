@@ -8,7 +8,12 @@
 [`web/presenters.md`](?doc=web/presenters.md) — the registry that picks it;
 [`execution/project-layout.md`](?doc=execution/project-layout.md) — what a
 `bench/` directory is;
-[`engines/tuning.md`](?doc=engines/tuning.md) — what the measurements mean.
+[`engines/tuning.md`](?doc=engines/tuning.md) — what the measurements mean;
+[`execution/generator.md`](?doc=execution/generator.md) — the benchmark itself:
+its grid, its trials, choosing the winner (§ 4.3a, *The summary*), what a trial
+ran on (§ 4.4b);
+[`execution/scheduler.md`](?doc=execution/scheduler.md) — a queue holds many
+machine kinds (R0), and where a job was sent is not where it landed (R12).
 
 A sweep answers *which configuration should I run the real thing with?* A
 sweep's text report is written after the fact, and its trials open one file at
@@ -20,11 +25,11 @@ trials, and each trial's own progress underneath it.
 
 ## 1. What it is, and where it comes from
 
-**It is a presenter, not a mode of the tab.** `results.md` § 1 says adding a
+**It is a presenter, not a mode of the tab.** [`web/results.md`](?doc=web/results.md) § 1 says adding a
 result type is a new presenter module and never an edit to the controller, and
 this obeys that: the presenter claims **`job-set.json`**, which is a real file
 that a sweep already writes into its own `bench/` directory
-(`job-contracts.md` § 6.3). Its presence *is* what makes a directory a sweep,
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3). Its presence *is* what makes a directory a sweep,
 so there is nothing new to detect and no new kind of thing for the picker to
 list.
 
@@ -66,19 +71,18 @@ that showed nothing.
 *"last looked HH:MM:SS · measured HH:MM:SS"*: the browser's poll time, and the
 server's own `generated_at` stamp on the composition. The first says the poll
 is still running; it cannot say the ANSWER is old, because a response from a
-cache — or from a server running six-day-old code, which is how this was
-found — ticks just as freshly. A widening gap between the two is the tell, and
+cache — or from a server running old code — ticks just as freshly. A widening gap between the two is the tell, and
 it is only visible if both are printed.
 
 **A look that fails keeps the sweep on screen**: the last answer
 stays drawn with its two clocks, the foot adds *the look at HH:MM:SS failed:*
-and the reader's words for why (`ui-contract.md` § 12), and the next look comes
+and the reader's words for why ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 12), and the next look comes
 on time — as the trajectory viewer's poll does, so a server restart never
 freezes it on an error.
 
 **B5 — when trials ran on different machines, the page says so and stops
-there.** *(2026-08-27, with `generator.md` § 4.4b.)* A partition is a queue
-holding many machines (`scheduler.md` R0), so a sweep can span hardware without
+there.** *(2026-08-27, with [`execution/generator.md`](?doc=execution/generator.md) § 4.4b.)* A partition is a queue
+holding many machines ([`execution/scheduler.md`](?doc=execution/scheduler.md) R0), so a sweep can span hardware without
 anyone choosing that — and a GPU axis spans it *by construction*, since no
 queue offers a device and its widest CPU node at once.
 
@@ -139,7 +143,7 @@ and why none wins (B1) — then the charts and each trial's card:
 ```
 
 **The comparison charts** plot every measured quantity against the coordinate
-the sweep actually varied, read from each trial's `point` (`generator.md`
+the sweep actually varied, read from each trial's `point` ([`execution/generator.md`](?doc=execution/generator.md)
 § 4.3a). A sweep that varied nothing comparable gets the cards alone rather
 than a chart of one column.
 
@@ -168,8 +172,8 @@ Underneath, in the order a person reads them:
 | line | from | why it is there |
 |---|---|---|
 | the knobs | `knobs`, `bound` | what it was asked to run |
-| **where it ran** | `machine_brief` — the monitor's `[MACHINE]` line, spelled once by the composer (`scheduler.md` R12) | *what the other numbers on this card are a measurement of.* A queue holds many machines (R0), so two cards of one sweep can name two — see **B5**. The header's own machine fact comes from the composer's `machines` census |
-| **what it used** | `metrics` — `mem_peak_gb` (with `mem_peak_from`), `cpu_mean_pct`, `gpu_sm_mean_pct`, `gpu_vram_peak_gb`, `monitored_elapsed_s`; each memory figure drawn in the composer's words, `metrics_words` (`summarize.metrics_words`, each figure through `parse.instruments.utilisation.memory_words` — the monitor's figures are binary, GB, said in the one spelling of a size, `units.size_words` — as the Run panel says them) | the numbers a RUN script is written from: how much memory to ask for (the peak, not the request), and whether the accelerator paid for itself. **The peak is the job's own** (`model/parse.md` § 5c.1): the kernel's counter where the trial had a cgroup of its own, the largest sample otherwise. **All of these are the JOB's own** — read from its cgroup, `cpu_mean_pct` a fraction of the cores it held. The monitor log's `[UTIL-BASIS]` line says which basis a run used, and a figure on the node's basis is not comparable with one on the job's.  **Where the two MEANS come from** *(2026-09-03)*: from the monitor's own `[UTIL-SUMMARY]`, which averages every tick, when it wrote one — and from `util.csv`, whose rows are change-gated, when it did not (a killed trial has no summary).  The record's `util_basis` field says which, so an exact figure is never mistaken for a reconstruction |
+| **where it ran** | `machine_brief` — the monitor's `[MACHINE]` line, spelled once by the composer ([`execution/scheduler.md`](?doc=execution/scheduler.md) R12) | *what the other numbers on this card are a measurement of.* A queue holds many machines (R0), so two cards of one sweep can name two — see **B5**. The header's own machine fact comes from the composer's `machines` census |
+| **what it used** | `metrics` — `mem_peak_gb` (with `mem_peak_from`), `cpu_mean_pct`, `gpu_sm_mean_pct`, `gpu_vram_peak_gb`, `monitored_elapsed_s`; each memory figure drawn in the composer's words, `metrics_words` (`summarize.metrics_words`, each figure through `parse.instruments.utilisation.memory_words` — the monitor's figures are binary, GB, said in the one spelling of a size, `units.size_words` — as the Run panel says them) | the numbers a RUN script is written from: how much memory to ask for (the peak, not the request), and whether the accelerator paid for itself. **The peak is the job's own** ([`model/parse.md`](?doc=model/parse.md) § 5c.1): the kernel's counter where the trial had a cgroup of its own, the largest sample otherwise. **All of these are the JOB's own** — read from its cgroup, `cpu_mean_pct` a fraction of the cores it held. The monitor log's `[UTIL-BASIS]` line says which basis a run used, and a figure on the node's basis is not comparable with one on the job's.  **Where the two MEANS come from** *(2026-09-03)*: from the monitor's own `[UTIL-SUMMARY]`, which averages every tick, when it wrote one — and from `util.csv`, whose rows are change-gated, when it did not (a killed trial has no summary).  The record's `util_basis` field says which, so an exact figure is never mistaken for a reconstruction |
 | **ran with** | `effective`, less what the card's other lines already say — a knob it was asked (`bench.result.asked_and_ran`), the node the machine line names (`wrapper_log.NODE_KEYS`) and a value the mismatch line shows asked against ran — left out by the composer | the settled truth — the block size SIESTA chose, the ELPA build that answered |
 | asked vs ran | `mismatch` | only the DISAGREEMENTS |
 
@@ -189,17 +193,17 @@ non-empty the card shows both.
 
 `GET /api/bench/summary?path=<path to a job-set.json>` — writes no record and
 no proposal, safe to poll. Shape pinned in
-[`web-api.md`](?doc=web/web-api.md).
+[`web/web-api.md`](?doc=web/web-api.md) § 4.
 
 Composition happens **server-side**, in one place, for the same reason B1
 exists: the browser cannot import `summarize.py`, so a browser that assembled
 the sweep itself would be the second path B2 forbids. The route is a thin
 surface over `summarize.sweep_view` — an L2 verb, testable without a Flask
-app — and keeps only what a route owns: the picker's fence (the same
+app — and keeps only what a route owns: the picker's path fence (the same
 `_resolve_within_roots` `results.py` imports, so there is one answer to *"may
 this be read"*), the HTTP refusals, and JSON.
 
-> **The file's directory is NOT the bundle.** `job_dir_names` hands out trial
+> **The file's directory is NOT the calculation root.** `job_dir_names` hands out trial
 > directories relative to the **calculation root** (`01_coarse/bench/
 > bench-G1N1C1`), while a stage's sweep file sits at
 > `<calc>/<NN>_<stage>/bench/job-set.json`. Resolving the trials against the

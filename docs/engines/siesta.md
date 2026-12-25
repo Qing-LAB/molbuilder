@@ -17,25 +17,30 @@ and where its deck comes from); [`model/parse.md`](?doc=model/parse.md) (reading
 what SIESTA wrote: its output lines § 5d.5, the run record § 5d).
 
 This is how molbuilder turns a `Structure` + a `SiestaConfig` into a
-**SIESTA-runnable `.fdf` text**. SIESTA is a periodic-DFT code (Soler et al. 2002 — see References); a `.fdf`
+**SIESTA-runnable `.fdf` text**. SIESTA is a periodic-DFT code [Soler2002]; a `.fdf`
 ("Flexible Data Format") is its plain-text input file. The engine describes the
 deck — `spec_for(struct, config, *, names, calculation=…, …) ->
 DeckSpec` (`siesta/input.py`) — and `jobset prep` hands that spec to
 `script_emit.prepare_deck`, which validates, renders (`script_emit.render_deck`),
 writes and checks it.
 
-> **Vocabulary.** Cross-cutting terms (DFT, SCF, open/closed-shell, k-points,
-> pseudopotential, ELPA, PAO) are in the
-> [`science/overview.md` glossary](?doc=science/overview.md); SIESTA keyword names
-> (`SystemLabel`, `MeshCutoff`, `Diag.Algorithm`, …) are glossed inline where they
-> first appear. A few recurring ones up front: **XC** = the exchange-correlation
-> functional (the DFT approximation that sets accuracy); **DM** = the density
-> matrix (the electron distribution the SCF loop iterates on); **`.psml`** =
-> SIESTA's XML pseudopotential file format; **MD** = molecular dynamics; **Ry** =
-> Rydberg (an energy unit, 1 Ry ≈ 13.6 eV); the **diagonalizer / eigensolver** is
-> the routine that solves for orbital energies each SCF step (ScaLAPACK and ELPA
-> are two such libraries); **molwatch** = molbuilder's engine-agnostic run-progress
-> log; **runwrap** = the wrapper that picks the conda env before launching SIESTA.
+> **Vocabulary.** The project's own words are indexed in
+> [`README.md`](?doc=README.md), *Words this repository uses in a specific way*;
+> the science terms used across chapters (DFT, SCF, XC, DM, Ry, open/closed
+> shell, k-points, pseudopotential, PAO, Makov–Payne) are
+> [`science/overview.md`](?doc=science/overview.md) § 8, the glossary. SIESTA
+> keyword names (`SystemLabel`, `MeshCutoff`, `Diag.Algorithm`, …) are glossed
+> inline where they first appear. A few recurring ones up front: **XC** = the
+> exchange-correlation functional (the DFT approximation that sets accuracy);
+> **DM** = the density matrix (the electron distribution the SCF loop iterates
+> on); **Ry** = Rydberg (an energy unit, 1 Ry ≈ 13.6 eV); **`.psml`** =
+> SIESTA's XML pseudopotential file format; **MD** = molecular dynamics, the
+> prefix of SIESTA's relaxation keywords (`MD.TypeOfRun`, `MD.Steps`); the
+> **diagonalizer / eigensolver** is the routine that solves for orbital energies
+> each SCF step (ScaLAPACK and ELPA, a dense-matrix eigensolver library, are two
+> such); **molwatch** = molbuilder's engine-agnostic run-progress log; the **run
+> script** = the shell script prep writes beside each deck, which enters the
+> conda environment and starts SIESTA (written by the code's `runwrap`).
 
 ---
 
@@ -74,7 +79,7 @@ flowchart LR
   (`siesta/seam.py::_siesta_sibling_artifacts`).
 
   > **No engine has a verb of its own** *(the user, 2026-08-11;
-  > [`process/conventions.md § 3`](?doc=process/conventions.md))*: a deck comes
+  > [`process/conventions.md`](?doc=process/conventions.md) § 3)*: a deck comes
   > from `molbuilder jobset prep`, which calls exactly these functions on the
   > machine that will run it, so no value only that machine knows is guessed.
 - **Frontend (web).** The Structure-optimization tab **collects parameters and
@@ -92,7 +97,7 @@ description plus its template and emits one deck per element of the resolved
 `ParameterSet`, rebuilt into the class SIESTA's record names
 (`SiestaConfig`), through its seam's `spec_for`: the seam hands back the deck's **form**, a `DeckSpec`, and
 the framework renders, writes and checks it
-([`script-preparation.md § 4.3`](?doc=execution/script-preparation.md)).
+([`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 4.3).
 
 > **The deck starts from the layered description** — the template's items,
 > resolved through this stage and this machine into an ordinary `SiestaConfig`,
@@ -104,7 +109,7 @@ stays the one object of settings handed to the engine — `names`, the stage's
 (`runfiles.RunNames`), give its stage token and every name the deck prints —
 and `prep` hands the same object to `script_emit.prepare_deck`, which is what
 lets the *same* object be validated and rendered
-([`stages.md § 4`](?doc=engines/stages.md) R1). What changes is the layer above
+([`engines/stages.md`](?doc=engines/stages.md) § 4 R1). What changes is the layer above
 it — who builds that object, and from what.
 
 ```mermaid
@@ -124,16 +129,16 @@ flowchart LR
     C -.->|"keywords: kind in {engine, deck}"| R
 ```
 
-**Three things follow for the emitter, and each is a subtraction:**
+**Three things the emitter does not do:**
 
-| | what the emitter must stop doing | why |
+| | what the emitter does not do | why |
 |---|---|---|
-| **1** ✅ | **reading anything outside the config.** `molbuilder/siesta/` reads no `.stage` ([`stages.md § 1.1`](?doc=engines/stages.md): the emitter never learns the word) — and a person's own USER-CUSTOM text is not the emitter's to fetch either: the one writer, `script_emit.write_script`, merges it from the deck it replaces, and it is no item ([`template.md § 9.2`](?doc=engines/template.md)) | the template is meant to be complete. Anything the emitter fetches for itself is a value the description does not record, and therefore a deck nothing can reproduce |
-| **2** ✅ | **always computing, always emitting.** `BlockSize` has **two** states — a number you set or benchmarked, emitted verbatim, or **unset, in which case the keyword is not emitted at all** and SIESTA uses its own automatic ([`tuning.md § 2.11`](?doc=engines/tuning.md)) | an emitter that always writes a line cannot express the second, and the second is a legitimate scientific answer — the same shape as `Diag.Algorithm ScaLAPACK`, which § 7 also emits as nothing. Verified: an unset `block_size` produces no `BlockSize` line, and an explicit `24` is emitted as `24` rather than snapped to a power of two |
-| **3** | **emitting items that are not its own as keywords.** Only `kind` in `{engine, deck}` becomes a keyword; `wrapper` and `produce` items reach the writer with the config and shape only its comments, its records and the order of its species (`species_order`) ([`template.md § 6`](?doc=engines/template.md)) | *"a SIESTA producer must not try to emit a `wrapper` item as a keyword — SIESTA would not understand it"* |
+| **1** | **reading anything outside the config.** `molbuilder/siesta/` reads no `.stage` ([`engines/stages.md`](?doc=engines/stages.md) § 1.1: the emitter never learns the word) — and a person's own USER-CUSTOM text is not the emitter's to fetch either: the one writer, `script_emit.write_script`, merges it from the deck it replaces, and it is no item ([`engines/template.md`](?doc=engines/template.md) § 9.2) | the template is meant to be complete. Anything the emitter fetches for itself is a value the description does not record, and therefore a deck nothing can reproduce |
+| **2** | **always computing, always emitting.** `BlockSize` unset writes no keyword, and SIESTA uses its own automatic; set, it is written verbatim — a `24` as `24` ([`engines/tuning.md`](?doc=engines/tuning.md) § 2.11) | an emitter that always writes a line cannot say *SIESTA's own automatic*, which is a legitimate scientific answer — the same shape as `Diag.Algorithm ScaLAPACK`, which § 7 also emits as nothing |
+| **3** | **emitting items that are not its own as keywords.** Only `kind` in `{engine, deck}` becomes a keyword; `wrapper` and `produce` items reach the writer with the config and shape only its comments, its records and the order of its species (`species_order`) ([`engines/template.md`](?doc=engines/template.md) § 6) | *"a SIESTA producer must not try to emit a `wrapper` item as a keyword — SIESTA would not understand it"* |
 
 **What it does not change:** every block in § 3, the charge contract (§ 4), the
-spin contract (§ 5), the lattice and k-grid (§ 6), and the eigensolver rules
+spin contract (§ 5), the lattice and k-point grid (§ 6), and the eigensolver rules
 (§ 7). Those are about turning a config into text, and that job is unchanged —
 which is exactly why the config object is the right seam to keep.
 
@@ -152,7 +157,8 @@ class SiestaConfig: ...                                             # config/sie
 spec_for(struct, config, *, names,
          calculation, vibration=None,
          part=None, state=None, trial=None,
-         point=None, scratch_dir=None, contours=None) -> DeckSpec   # siesta/input.py
+         point=None, scratch_dir=None, contours=None,
+         citation=None) -> DeckSpec                                 # siesta/input.py
 copy_pseudopotentials(species, lib, dest_dir, *, plan=None, say=True) -> list[str]  # pseudos.py → the species labels whose <label>.psml was MISSING
 ```
 
@@ -168,10 +174,13 @@ molbuilder jobset prep task --group 1 --bundle P/optimization/hemeC --target thi
     --np 4 --cpus-per-task 1
 ```
 
-The deck `prep` writes **carries its provenance + bench-marks record at the
-tail**, behind the machine-record banner (job-contracts § 3.1, physics-first
-order), before that the engine header — so it does *not* start with
-`SystemName`. The header block itself reads:
+The deck `prep` writes opens with its *Run with* comment block
+(`# === Run with ===`, written when verbose comments are on, the default),
+then the runtime hints the run states (`# runtime.omp_threads_requested`,
+`# runtime.max_memory_mb`), then the header from `SystemName` on; its records
+— the machine-record banner, provenance, bench-marks — are its tail (§ 3
+below; [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1).
+The header block reads:
 
 ```fdf
 SystemName        hemeC
@@ -184,9 +193,9 @@ NumberOfSpecies   3
 copies them in (they are its data files), `prep` fetches from the same
 `psml_lib` any the folder still lacks — the folder wins — and refuses to
 render a deck whose pseudos are still absent, naming the elements and where it
-looked for the library (`job-contracts.md` § 2.5a). A deck whose
+looked for the library ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5a). A deck whose
 pseudopotentials are absent cannot run
-([`conventions.md § 3`](?doc=process/conventions.md)).
+([`process/conventions.md`](?doc=process/conventions.md) § 3).
 
 ---
 
@@ -194,9 +203,9 @@ pseudopotentials are absent cannot run
 
 The deck's spec lays these blocks out in order (`spec_for`'s layout), and
 `script_emit.render_deck` writes them in that order: the engine body IS the
-file's head (`job-contracts.md` § 3.1, physics-first order) — the file
-**begins at row 1 below**.  The shared script-contract blocks follow it as the
-tail, in § 3.1's order: `user-custom` placeholder, the machine-record banner,
+file's head ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1, physics-first order) — after
+its opening comments (§ 2), the file **begins at row 1 below**.  The reserved
+blocks every deck ends with follow it as the tail, in [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1's order: `user-custom` placeholder, the machine-record banner,
 `provenance`, `bench-marks`, `atom-metadata` and `engine-offset` on every
 deck, and `vibration` last on a force-constant deck — which is why
 `tail -40` on any deck shows its record.  Parsers find every block by its
@@ -210,22 +219,36 @@ fineness (Ry); `PAO` = the pseudo-atomic-orbital basis.
 | 1 | Header | `SystemName` / `SystemLabel` / atom + species counts | `SystemName` == `SystemLabel` == `cfg.system_label` (same value, default `"siesta"`) |
 | 2 | Lattice (3×3 Å) | `cell.to_engine` — the cell the structure states, or its vacuum box | § 6 |
 | 3 | Species table | `%block ChemicalSpeciesLabel`, in the one species order every engine asks (`chemistry.species_order`: by atomic number, hydrogen placed as a chemist writes the formula; the `species_order` item, when set, verbatim — [`model/chemistry.md`](?doc=model/chemistry.md) § 3a) | |
-| 4 | Atomic coordinates | `%block AtomicCoordinatesAndAtomicSpecies` (Å) | every atom, no reorder — but a vibration's call: held atoms first, from a sorted copy of the structure, the block read from `coordinates.fdf` beside the deck (`< coordinates.fdf`, [`vibration.md`](?doc=engines/vibration.md) § 5.11, part 4) |
-| 5 | **Frozen atoms** | `%block Geometry.Constraints` (1-based indices) | only if the structure holds atoms for its kind (`Structure.held_atoms`, handed the kind's `holds_for_spectrum`: a vibration's both held labels, every other kind's `frozen_atoms`); the 3-stage boundary carrier (see [`model/structure-annotations.md`](?doc=model/structure-annotations.md)) |
+| 4 | Atomic coordinates | `%block AtomicCoordinatesAndAtomicSpecies` (Å) | every atom, no reorder — but a vibration's call: held atoms first, from a sorted copy of the structure, the block read from `coordinates.fdf` beside the deck (`< coordinates.fdf`, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 4) |
+| 5 | **Held atoms** | `%block Geometry.Constraints` (1-based indices) | only if the structure holds atoms for its kind (`Structure.held_atoms`, handed the kind's `holds_for_spectrum`: a vibration's both held labels, every other kind's `frozen_atoms` label); the 3-stage boundary carrier (the labels: [`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2; the rule for every engine: [`engines/overview.md`](?doc=engines/overview.md) § 3) |
 | 6 | Basis & grid | `MeshCutoff`, `PAO.BasisSize`, `PAO.EnergyShift` | |
-| 7 | XC (+ dispersion template) | `XC.functional`, `XC.authors` | commented DFT-D template for non-vdW XC |
-| 8 | SCF | `SolutionMethod`, `SCF.Mixer.Weight`, `SCF.Mixer.History`, `DM.Tolerance`, `SCF.H.Tolerance`, … | Pulay = the DM-mixing scheme using past iterations. **Both tests SIESTA 5 requires of every SCF are stated**: `DM.Tolerance` bounds dDmax, the largest change of a density-matrix element per cycle, and `SCF.H.Tolerance` bounds dHmax, the largest change of a Hamiltonian element (eV) — a cycle is converged when both hold (`read_options.F90`; what the Results tab draws of them, [`web/trajectory.md`](?doc=web/trajectory.md) § 3.0). An optimization and a vibration offer `diagon` and `OMM` (`offered`, [`template.md`](?doc=engines/template.md) § 6.3a): `transiesta` is a transport device's, fixed by its stage. `DM.Tolerance`, `SCF.H.Tolerance` and `DM.EnergyTolerance` are written with two significant figures (`1.0e-05`), PySCF's tolerances the same ([`pyscf.md`](?doc=engines/pyscf.md) § 7.1) |
+| 7 | XC (+ dispersion template) | `XC.functional`, `XC.authors` | for an XC with no dispersion of its own, a commented template offering a vdW-aware XC, `DFTD3 T` (D3 [Grimme2010]) or the D2 pair potential in `MM.Potentials` (Grimme 2006) — checked against the manual and the parser, *Reference sources* below |
+| 8 | SCF | `SolutionMethod`, `SCF.Mixer.Weight`, `SCF.Mixer.History`, `DM.Tolerance`, `SCF.H.Tolerance`, … | both SCF tests stated; the solution methods each kind offers; tolerances to two significant figures — *The SCF row*, below the table |
 | 9 | Spin | `Spin <option>` (v5 single-line) + `Spin.Fix`/`Spin.Total` for a pinned count | `Spin` always, `non-polarized` included — § 5 |
 | 10 | NetCharge | `NetCharge ±N` | always, at 0 too, beside where it came from; never on a transport stage (its junction is neutral by rule) — § 4 |
-| 11 | k-grid | `%block kgrid_Monkhorst_Pack` — the stage's mesh, counts and offset, from `kmesh.write` | § 6.1 |
-| 12 | **Parallel (MPI)** | `BlockSize`, `Diag.ParallelOverK` | the ScaLAPACK/ELPA orbital-distribution block. **Tunable, and omitted entirely by default**, which is how SIESTA's own automatic is requested — the two states and the guidance are [`tuning.md § 2.11`](?doc=engines/tuning.md) |
+| 11 | k-point grid | `%block kgrid_Monkhorst_Pack` — the stage's k-point grid, counts and offset, from `kmesh.write` | § 6.1 |
+| 12 | **Parallel (MPI)** | `BlockSize`, `Diag.ParallelOverK` | the ScaLAPACK/ELPA orbital-distribution block. **Tunable, and omitted entirely by default**, which is how SIESTA's own automatic is requested — the two states and the guidance are [`engines/tuning.md`](?doc=engines/tuning.md) § 2.11 |
 | 13 | Diagonalizer | `Diag.Algorithm` / `Diag.ELPA.GPU` | § 7 |
-| 14 | Geometry optimisation | `MD.TypeOfRun` (CG / Broyden / FIRE) + `MD.Steps` + `MD.MaxForceTol` + `MD.MaxDispl`. molbuilder runs no molecular dynamics *(the user, 2026-10-25)*: `MD.FinalTimeStep`, which bounds SIESTA's dynamics and which SIESTA reads at its own default on every run, is not written, and the section's note says so | skipped if `relax_type == "none"` |
-| 15 | Output flags | `WriteForces`, `WriteCoorStep`, `WriteCoorXmol`, `SaveHS`, … | `WriteForces` and `WriteCoorStep` always `true`, on every kind: molbuilder reads each step's forces and coordinates back, so the stage fixes them (`role`, [`template.md` § 6.4](?doc=engines/template.md)). `SaveHS` on by default, as SIESTA's own — off on a vibration, whose `.HSX` nothing reads ([`vibration.md`](?doc=engines/vibration.md) § 3.1) |
+| 14 | Geometry optimisation | `MD.TypeOfRun` (CG / Broyden / FIRE — Bitzek et al. 2006) + `MD.Steps` + `MD.MaxForceTol` + `MD.MaxDispl`. molbuilder runs no molecular dynamics *(the user, 2026-10-25)*: `MD.FinalTimeStep`, which bounds SIESTA's dynamics and which SIESTA reads at its own default on every run, is not written, and the section's note says so | skipped if `relax_type == "none"` |
+| 15 | Output flags | `WriteForces`, `WriteCoorStep`, `WriteCoorXmol`, `SaveHS`, … | `WriteForces` and `WriteCoorStep` always `true`, on every kind: molbuilder reads each step's forces and coordinates back, so the stage fixes them (`role`, [`engines/template.md`](?doc=engines/template.md) § 6.4). `SaveHS` on by default, as SIESTA's own — off on a vibration, whose `.HSX` nothing reads ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1) |
 | 16 | Troubleshooting block | inline tuning hints | only if `verbose_comments` |
 
-**The vibration kind's force-constant deck** (its `freq` stage's `fc` phase;
-the run's `relax` phase renders the whole table) renders this table without row 14 — a
+**The SCF row (8).** The density matrix is mixed by Pulay's scheme, which
+extrapolates from past iterations [Pulay1980]. **Both tests SIESTA 5 requires
+of every SCF are stated**: `DM.Tolerance` bounds dDmax, the largest change of a
+density-matrix element per cycle, and `SCF.H.Tolerance` bounds dHmax, the
+largest change of a Hamiltonian element (eV); a cycle is converged when both
+hold (`read_options.F90`; what the Results tab draws of them,
+[`web/trajectory.md`](?doc=web/trajectory.md) § 3.0). An optimization and a
+vibration offer the solution methods `diagon` and `OMM` (`offered`,
+[`engines/template.md`](?doc=engines/template.md) § 6.3a); `transiesta` is a
+transport device's, fixed by its stage. `DM.Tolerance`, `SCF.H.Tolerance` and
+`DM.EnergyTolerance` are written with two significant figures (`1.0e-05`), as
+PySCF's tolerances are ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 7.1).
+
+**The vibration kind's force-constant deck** — the deck of a `freq` stage's
+force-constant phase (`fc`); the run's relaxation phase (`relax`) renders the
+whole table — renders this table without row 14 — a
 force-constant run relaxes nothing — plus a *Force constants* section and the
 `MD.TypeOfRun FC` block, from a copy of the structure sorted held-first so
 the free atoms are one `FC.First`..`FC.Last` range, with its own start
@@ -245,22 +268,20 @@ word, so each keyword the deck writes is one the manual names.
 
 ## 4. The charge contract
 
-The charge is the electronic state's (`electronic_state.electronic_state`,
-[`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a),
-resolved once per deck in the one order:
+The charge is the electronic state's (`electronic_state.electronic_state`),
+resolved once per deck in its one order — 0 on a transport stage (the leads set
+the electron number), else a stated `net_charge` (0 included, a statement, not
+a blank), else the charge the structure's run recorded (ES7), else the backbone
+phosphate rule (`formal_charge_from_phosphates`):
+[`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+§ 2a.1a; the rule itself is [`model/chemistry.md`](?doc=model/chemistry.md) § 1's.
 
-- on a transport stage, 0 by rule — the leads set the electron number, and the
-  kind's charge is asked before anything else;
-- otherwise a stated `net_charge` → used as it stands (including `0`, which is a statement,
-  not a blank);
-- otherwise the charge of the run the structure came out of, when it carries that
-  record (ES7);
-- otherwise the phosphate rule, `formal_charge_from_phosphates(struct)` (the
-  DNA/RNA backbone, see [`model/chemistry.md`](?doc=model/chemistry.md)).
-
-`NetCharge ±N` is written **always**, at 0 too — nothing reaches the engine by
-omission ([`template.md`](?doc=engines/template.md) § 6.6) — with a comment naming
+`NetCharge ±N` is written **always**, at 0 too, on every deck but a transport
+stage's — nothing reaches the engine by omission
+([`engines/template.md`](?doc=engines/template.md) § 6.6) — with a comment naming
 where it came from: *"NetCharge: -1 (detected: 1 deprotonated phosphate group)"*.
+A transport deck writes none and says so in its comment
+(`# NetCharge: not written -- +0 (rule).`), the junction neutral by rule.
 
 **Vacuum adequacy — report, never mutate.** The cell comes from
 `struct.resolve_cell()` (isolated axes = bbox + 2·vacuum — see
@@ -276,8 +297,7 @@ of its images; it does not make the image energy small. SIESTA gives any charged
 cell a uniform compensating background — that makes the periodic electrostatics
 finite, it corrects nothing — and the monopole's image energy falls only as
 1/L: q²α/2L, ≈ 0.37 eV for q = 1 at L ≈ 55 Å — 25 Å of vacuum on each side of a
-~5 Å molecule — in a simple cubic cell (α = 2.837, Makov–Payne — see
-References). The term is SIESTA's own where it applies it (`siesta: Emadel`, a
+~5 Å molecule — in a simple cubic cell (α = 2.837 [MakovPayne1995]). The term is SIESTA's own where it applies it (`siesta: Emadel`, a
 molecule in a simple, face- or body-centred cubic cell —
 [`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
 § 2a.4). A neutral molecule needs ≥ 8 Å, enough that basis orbitals (4–7 Å per
@@ -290,36 +310,37 @@ would reach SIESTA with nothing said. As an `Issue` the same advice reaches the 
 that is clause **R5** of the delivery contract,
 [`science/validation.md`](?doc=science/validation.md) § 4.1.
 
-Distinct from adequacy, and much smaller: the **default vacuum gap** — 3 Å per
-side on an isolated axis when the user set no vacuum at all, never over a
-vacuum set — is [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.1's.
+The **default vacuum gap** — 3 Å per side when no vacuum is set — is
+[`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.1's:
+it keeps the box well-formed, not converged, so a default-gap box is reported
+thin, correctly; the two thin-gap checks in one currency (vacuum per side, the
+image gap twice it) are its § 6.1a's.
 
-The default keeps the cell *well-formed*; it says nothing about the vacuum being
-*enough*, which is what the check above is for — and the two speak the same
-physics in different units. **Vacuum is per side, so the gap between periodic
-images is twice it:** the 3 Å default leaves 6 Å between a molecule and its image,
-while the adequacy check asks for 8 Å per side, i.e. a 16 Å gap. So a
-default-gap box is reported as thin, correctly: it is well-formed and not yet
-converged.
+**The Makov–Payne script (charged molecule).** When the resolved charge is not
+0, **`prep` writes** a `makov_payne_correction.py` post-process script beside
+every deck it writes — a stage's, and each phase folder of a vibration's run (a
+transport stage's charge is 0 by rule, so it never gets one) — through
+`siesta/seam.py::_siesta_sibling_artifacts` → `siesta/makov_payne.py`. After
+the run it estimates the residual image-charge energy. It is not part of
+the `.fdf` itself: the deck's own text instructs
+`"${CONDA_PREFIX:?}/bin/python" makov_payne_correction.py`, the run's env
+active — its own Python, by its path
+([`ops/installation.md`](?doc=ops/installation.md) M6; the script carries no
+interpreter line) — and that file has to exist, which is why one writer owns
+both routes.
 
-*(When the resolved charge ≠ 0, **`prep` writes** a `makov_payne_correction.py`
-post-process script beside every deck it writes — a stage's, each phase folder
-of a vibration's run (a transport stage's charge is 0 by rule, so it never gets
-one) — `siesta/seam.py::_siesta_sibling_artifacts` →
-`siesta/makov_payne.py` — that estimates the residual image-charge energy after
-the run. It is not part of the `.fdf` itself: the deck's own text instructs
-`"${CONDA_PREFIX:?}/bin/python" makov_payne_correction.py`, the run's env active — its own Python, by
-its path ([`ops/installation.md`](?doc=ops/installation.md) M6; the script
-carries no interpreter line) — and that file has to exist, which is why
-one writer owns both routes. **It reports the structure's own energy** — the
-step each phase's rule names (`vibration_phases.PhaseRule.energy_step`): a run's
-last, but a force-constant run's first, its reference geometry before the
-displaced ones (2.77.5; F12's review, D6: the last displaced geometry's energy
-was printed as the total). **It adds only what SIESTA did not** — it reads
-`siesta: Emadel` first — and a charged slab or crystal, where the monopole
-formula does not hold, gets no script:
-[`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
-§ 2b owns the rule.)*
+- **What it reads.** The stage's own output, `<label>_<NN>_<stage>.out` — its
+  last energy, its cell and SIESTA's own `Emadel` — with SIESTA's one reading
+  pass, from the monitor's bundle beside it in every run (`mb_monitor.pyz`), so
+  it runs where molbuilder is not installed and reads the output as every
+  other reader does.
+- **It reports the structure's own energy** — the step each phase's rule names
+  (`vibration_phases.PhaseRule.energy_step`): a run's last, but a
+  force-constant run's first, its reference geometry before the displaced ones.
+- **It adds only what SIESTA did not** — it reads `siesta: Emadel` first — and
+  a charged slab or crystal, where the monopole formula does not hold, gets no
+  script: [`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+  § 2b owns the rule.
 
 ---
 
@@ -380,12 +401,12 @@ from one copy of the cell to the next, apart from a phase shift; a k-point is
 one such shift — one value of the electrons' wavevector k, in reciprocal
 space. A calculation samples a regular set of them and averages. Every deck
 molbuilder writes for SIESTA or tbtrans samples k on a **k-point grid**
-(Monkhorst–Pack): a count and an offset along each axis of the cell, a
+(Monkhorst–Pack; Monkhorst & Pack 1976): a count and an offset along each axis of the cell, a
 4 × 4 × 1 k-point grid for example. *(This section says "k-point grid", never
 "mesh": in SIESTA the mesh is the real-space grid set by `MeshCutoff`.)*
 `(1, 1, 1)` — Γ alone, the single point k = 0 — is right for an isolated
 molecule in vacuum, where nothing repeats, and too coarse for a real crystal
-(`tuning.md` § 2.7 has the recipes). The counts and the offset are
+([`engines/tuning.md`](?doc=engines/tuning.md) § 2.7 has the recipes). The counts and the offset are
 calculation parameters — `kgrid`, `kgrid_displacement`, `tbt_k_grid`,
 `electrode_kz` — never `Structure` fields.
 
@@ -405,10 +426,10 @@ wrote, read back from the deck itself.
 
 | the axis | role | count | offset | answered by |
 |---|---|---|---|---|
-| periodic | sampled | `kgrid[i]` — on tbtrans, `tbt_k_grid[i]`, and when that is left blank, three times `kgrid[i]` where `kgrid[i]` is above 1 (`kmesh.transmission_start`; [`transport.md`](?doc=engines/transport.md) § 0.3b) | `kgrid_displacement[i]` | the template — a blank transmission k-point grid, by its rule (`KMesh.derived`) |
+| periodic | sampled | `kgrid[i]` — on tbtrans, `tbt_k_grid[i]`, and when that is left blank, three times `kgrid[i]` where `kgrid[i]` is above 1 (`kmesh.transmission_start`; [`engines/transport.md`](?doc=engines/transport.md) § 0.3b) | `kgrid_displacement[i]` | the template — a blank transmission k-point grid, by its rule (`KMesh.derived`) |
 | isolated | gamma | the same item | the same item | the template — above 1 it samples only the structure's periodic images, separated by vacuum, and is warned |
-| a transport calculation's transport direction (z), on the seed, the device and the transmission | open | **1** | **0** | the axis: on the device and the transmission it is the open boundary, where the leads' self-energies take the place of a sum over k-points along z; on the seed, a long cell whose density is only the device's starting point ([`transport.md`](?doc=engines/transport.md) § 0.2) |
-| the same axis on a lead's stage | lead | `electrode_kz` | **0** | the lead's own item: a lead is periodic bulk metal along z, and its Hamiltonian and Fermi level are what the device's self-energy is built from; TranSIESTA compares its offset with the device's on every axis ([`transport.md`](?doc=engines/transport.md) § 0.2) |
+| a transport calculation's transport direction (z), on the seed, the device and the transmission | open | **1** | **0** | the axis: on the device and the transmission it is the open boundary, where the leads' self-energies take the place of a sum over k-points along z; on the seed, a long cell whose density is only the device's starting point ([`engines/transport.md`](?doc=engines/transport.md) § 0.2) |
+| the same axis on a lead's stage | lead | `electrode_kz` | **0** | the lead's own item: a lead is periodic bulk metal along z, and its Hamiltonian and Fermi level are what the device's self-energy is built from; TranSIESTA compares its offset with the device's on every axis ([`engines/transport.md`](?doc=engines/transport.md) § 0.2) |
 | an axis declared `transport` in any other calculation — relaxing a junction | sampled | as periodic | as periodic | the template: the deck is periodic along it *(user, 2026-09-30)* |
 
 A transport calculation's transport direction is the cell's third vector,
@@ -416,7 +437,7 @@ A transport calculation's transport direction is the cell's third vector,
 `kmesh.TRANSPORT_AXIS`). **The seed takes one k-point there too**: it is
 periodic along z, but its cell is long there, and its density matrix is only
 the device's starting point
-([`transport.md`](?doc=engines/transport.md) § 0.2). The engines agree where
+([`engines/transport.md`](?doc=engines/transport.md) § 0.2). The engines agree where
 they force it: TranSIESTA's NEGF step and tbtrans put that axis at one k-point
 with zero offset whatever a deck says (`ts_kpoint_scf.F90`,
 `process_k_cell_displ`, in TS mode; `m_tbt_kpoint.F90`, `read_kgrid`: *"We
@@ -434,8 +455,8 @@ The list form, `TBT.k [3 3 1]`, carries no offset, so the block is written
 always too — one form whether or not the grid is displaced. The
 transmission deck carries two k-point grids: `TBT.k`, the transmission's own,
 and the ladder's shared SCF block, which tbtrans reads only when `TBT.k` is
-absent — kept as the deck keeps the other shared settings (TD12,
-[`archive/2026-10-13-plan-rows.md`](?doc=archive/2026-10-13-plan-rows.md)).
+absent — kept as the deck keeps the other settings the ladder shares (Class A,
+[`engines/transport.md`](?doc=engines/transport.md) § 2a.3).
 
 **What reads the k-point grid.** `Diag.ParallelOverK`'s automatic answer —
 *more than one k-point, and a solver other than ELPA* (SIESTA's manual: ELPA
@@ -452,11 +473,11 @@ both into the template, the transport axis laid on by the rule above.
 no stage reads the third component of `kgrid`, `tbt_k_grid` or
 `kgrid_displacement` as a choice: the open stages write 1 and 0, a lead
 writes `electrode_kz` and 0. Which stages are leads is the kind table's
-(`execution/architecture.md` § 3.3), asked by the stage's name.
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3), asked by the stage's name.
 `kmesh.fixed(item, kind)` names those components with the reason; the form
 shows them locked, and every door refuses another value through the one
 per-value door, `template.why_not`
-([`template.md`](?doc=engines/template.md) § 5.3).
+([`engines/template.md`](?doc=engines/template.md) § 5.3).
 
 **The checks — one each, on the k-point grids a deck writes** (`kmesh.check`,
 all of a deck's grids at once: the offset is one value every grid shares, so
@@ -467,25 +488,40 @@ refused is not judged — that refusal stands alone).
 |---|---|---|
 | an isolated axis sampled with more than one k-point | warn — `k > 1` is the person's explicit statement *(user, 2026-08-20)*; the extra k-points sample only the structure's periodic images, separated by vacuum, cost for nothing | `kmesh.check`, the settings gate |
 | on a transport calculation's SCF stages, an isolated axis sampled with more than one k-point **while the other axis of the electrode plane (x, y) is periodic** — a stripe | info — TranSIESTA stops the device: a lead that repeats along one axis of the electrode plane must take one k-point along the other, where it has no neighbours (`ts_electrode.F90`, `check_in_cell`: *"found incompatible k-grids"*), and the seed and both leads run first. Said beforehand, the deck written as set — the engine's stop is the engine's *(the user, 2026-11-02)*. A wire, isolated along both x and y, passes that check and is warned as above | `kmesh.check`, the settings gate — at the seed's `prep`, before anything runs |
-| a sampled axis with more than one k-point, whose periodic images sit ≥ 5 Å apart | warn, a hint — the geometric gap is the real vacuum, and images that far apart are usually meant not to interact; *"if deliberate, carry on"* | `kmesh.check` |
+| a sampled axis — periodic, or `transport` in a calculation that is not a transport one, where the deck is periodic along it *(user, 2026-09-30)* — with more than one k-point, whose periodic images sit ≥ 5 Å apart (the geometric gap: the cell's extent less the atoms' span on that axis) | warn — the geometric gap is the real vacuum, whether or not a vacuum was set, and images that far apart are usually meant to interact weakly or not at all; the finding names the gap and says *"if deliberate, carry on"*: a weak image interaction is a legitimate choice only the person can judge | `kmesh.check` |
 | an offset on an axis sampled with one k-point | warn — it moves that one k-point off Γ (SIESTA and tbtrans read the offset modulo 1, so 1.0 is Γ again) | `kmesh.check` |
-| a component a kind fixes, holding another value | refused — along z the device and the transmission are open, both engines take one k-point there, and the seed's density is only their starting point, while a lead samples z by its own count, `electrode_kz` ([`transport.md`](?doc=engines/transport.md) § 0.2) | `kmesh.fixed` through `template.why_not` — every door |
-| a count at or below 0, `electrode_kz`'s among them | refused — 0 samples nothing; a lead's count of 1 is warned by its range, below | the items' own limits, `above` (`template.md` § 5.3) — every door |
-| `electrode_kz` below 50 or above 200 | warn — outside its recommended range, `[50, 200]` ([`transport.md`](?doc=engines/transport.md) § 0.2); 50 is the SIESTA manual's floor ("at least >50 should easily be reachable"), not a proof of convergence: only raising it and seeing the lead's Fermi level stay put shows it has settled | its recommended `range` |
-| on a transport calculation, a transmission k-point grid the person set **above the Γ point while the shared k-point grid is Γ alone** (1 × 1, no offset) | warn, never refused *(user, 2026-10-17: "We should let tbtrans handle it. Prep can detect and warn but user decide what to do")* — a device computed at one k-point is saved in a form that works only there: tbtrans stops as it starts (*"Transiesta calculation was a Gamma calculation while you request transmission k-points"*, `tbt_init.F90`, its set-up) only when both its counts in the electrode plane are 3 or more; with a 1 or a 2 along x or y its grid starts at k = 0 and it runs on, every k-point given the k = 0 Hamiltonian, its T(E) invalid *(the user, 2026-10-20: "warn, worded truly")*; the cases, by example, and the two ways on are [`transport.md`](?doc=engines/transport.md) § 0.3b | `kmesh.check`, the settings gate, on the transmission's deck |
-| on a transport calculation, a transmission k-point grid the person set **coarser than the shared k-point grid** along x or y | warn — T(E) needs at least the k-points the density was converged on, and usually many more (the manual: "much denser"); a blank one is three times the shared grid and never coarser ([`transport.md`](?doc=engines/transport.md) § 0.3b) | `kmesh.check`, the settings gate, on the transmission's deck, which carries both grids |
-| on a transport calculation, one k-point (k = 1) along a periodic direction of the electrode plane (x, y) | warn — a single k-point there treats every sideways copy of the cell as in phase; known to add false peaks to T(E) and shift the conductance by tens of per cent *(the user, 2026-10-09; [`transport.md`](?doc=engines/transport.md) § 0.3b)*; said where the person sets the grid, never on a transmission grid worked out from the shared one | `kmesh.check`, the settings gate |
+| a component a kind fixes, holding another value | refused — along z the device and the transmission are open, both engines take one k-point there, and the seed's density is only their starting point, while a lead samples z by its own count, `electrode_kz` ([`engines/transport.md`](?doc=engines/transport.md) § 0.2) | `kmesh.fixed` through `template.why_not` — every door |
+| a count at or below 0, `electrode_kz`'s among them | refused — 0 samples nothing; a lead's count of 1 is warned by its range, below | the items' own limits, `above` ([`engines/template.md`](?doc=engines/template.md) § 5.3) — every door |
+| `electrode_kz` below 50 or above 200 | warn — outside its recommended range, `[50, 200]` ([`engines/transport.md`](?doc=engines/transport.md) § 0.2); 50 is the SIESTA manual's floor ("at least >50 should easily be reachable"), not a proof of convergence: only raising it and seeing the lead's Fermi level stay put shows it has settled | its recommended `range` |
+| on a transport calculation, a transmission k-point grid the person set **above the Γ point while the shared k-point grid is Γ alone** (1 × 1, no offset) | warn, never refused *(user, 2026-10-17: "We should let tbtrans handle it. Prep can detect and warn but user decide what to do")* — a device computed at Γ alone is saved in a form that works only at k = 0, so tbtrans either stops as it starts or runs on with an invalid T(E) (the cases, by example, and the two ways on: [`engines/transport.md`](?doc=engines/transport.md) § 0.3b) | `kmesh.check`, the settings gate, on the transmission's deck |
+| on a transport calculation, a transmission k-point grid the person set **coarser than the shared k-point grid** along x or y | warn — T(E) needs at least the k-points the density was converged on, and usually many more (the manual: "much denser"); a blank one is three times the shared grid and never coarser ([`engines/transport.md`](?doc=engines/transport.md) § 0.3b) | `kmesh.check`, the settings gate, on the transmission's deck, which carries both grids |
+| on a transport calculation, one k-point (k = 1) along a periodic direction of the electrode plane (x, y) | warn — a single k-point there treats every sideways copy of the cell as in phase; known to add false peaks to T(E) and shift the conductance by tens of per cent *(the user, 2026-10-09; [`engines/transport.md`](?doc=engines/transport.md) § 0.3b)*; said where the person sets the grid, never on a transmission grid worked out from the shared one | `kmesh.check`, the settings gate |
 
 `k = 1` on a periodic axis states nothing and is checked not at all *(user,
-2026-08-20)* — save on a transport calculation, the row above.
+2026-08-20)* — save on a transport calculation, the row above; a periodic axis
+sampled more than once whose images sit closer than 5 Å is silent, everything
+checking out.
+
+**Where the image-gap check can be quiet.** The gap's arithmetic is exact for
+an orthogonal cell with unwrapped coordinates, the common case: a skewed cell's
+axis length overstates the distance between images across it, and wrapped
+coordinates can hide the gap. Both err on the quiet side of a warning.
+
+**Nothing judges an axis the person stated nothing about** — yet a junction
+whose axis kinds were lost between tabs and kept its `2 2 1` grid is still
+caught: each axis wrongly declared isolated and sampled twice earns the first
+row's warning.
 
 ---
 
 ## 7. The eigensolver — `Diag.Algorithm` + the optional GPU accelerator
 
-> **The cross-engine rule is [`overview.md`](?doc=engines/overview.md) § 3a**
-> (G-1…G-5: the user decides, it changes speed and not the answer, it is a
-> legal bench axis, and each engine consumes it its own way). **This section is
+> **The cross-engine rules are [`execution/gpu.md`](?doc=execution/gpu.md)'s**
+> (G1–G11: the person decides, G1, G2; it is the same calculation, G11; nothing
+> falls back silently, G6; each engine renders the one item its own way, G1;
+> the bench's grid-family axis, § 3.1), and
+> [`engines/overview.md`](?doc=engines/overview.md) § 3a sets the two engines side by
+> side — where each stops and why the moment differs. **This section is
 > SIESTA's mechanism** — which keyword, which solver it requires, and why
 > availability is settled at `prep` rather than at run time.
 
@@ -503,7 +539,7 @@ Two **orthogonal** decisions:
 
 1. **`Diag.Algorithm` — the eigensolver, independent of hardware.** `ScaLAPACK`
    (SIESTA's default divide-and-conquer) / `ELPA-1STAGE` / `ELPA-2STAGE` (**ELPA** =
-   a dense-matrix eigensolver library). **ELPA runs on CPU *and* GPU.** Affinity
+   a dense-matrix eigensolver library; Marek et al. 2014). **ELPA runs on CPU *and* GPU.** Affinity
    (a hint, not a rule): GPU favours 1STAGE, CPU favours 2STAGE. **molbuilder's
    default is `ELPA-1STAGE`**, not SIESTA's own ScaLAPACK *(user, 2026-10-12:
    "we know that works better for most cases")* — so a deck states
@@ -513,7 +549,7 @@ Two **orthogonal** decisions:
    fallback. Off with an ELPA algorithm → CPU-ELPA (`Diag.ELPA.GPU .false.`).
    With any other solver the deck carries no `Diag.*` line, and the run is
    prepared as asked — its GPUs asked, its environment the GPU build
-   ([`gpu.md`](?doc=execution/gpu.md) G3). The solver and the GPU are two of
+   ([`execution/gpu.md`](?doc=execution/gpu.md) G3). The solver and the GPU are two of
    the person's choices; molbuilder couples neither to the other and says
    nothing of the pair *(the user, 2026-11-02)*.
 
@@ -542,23 +578,20 @@ The practical guidance:
   large, dense Hamiltonian — because ELPA is *one* call per SCF iteration; the rest
   (mesh integration, density-matrix mix, H rebuild) stays on the host. For small
   systems the GPU launch overhead isn't worth it — stay on ScaLAPACK or CPU-ELPA.
-- **Sharing the GPU across ranks (MPS).** On GPU, molbuilder uses NVIDIA **MPS**
-  (Multi-Process Service) so several MPI ranks share one GPU concurrently — via the
-  GPU's **Hyper-Q** hardware queues — needed because the ELPA build doesn't link
-  **NCCL** (NVIDIA's multi-GPU collective library), so without MPS the ranks serialise
-  on the GPU's driver context. MPS starts when the run uses the GPU (its GPU
-  request, whatever the solver), it is allowed (`--no-mps`, or
-  `MOLBUILDER_USE_MPS` other than 1, turn it off), `nvidia-cuda-mps-control` is
-  on the host PATH (it ships with the NVIDIA driver, not conda), a GPU is
-  visible, *and* the run has more ranks than GPUs, so ranks share one (a GPU per
-  rank needs no MPS). The rank count is the one the run states — there is no GPU default
-  ([`running-a-job.md` § 3.3](?doc=execution/running-a-job.md)); about **4 ranks
-  per GPU with MPS** is this no-NCCL build's tuned point
-  ([`tuning.md` § 2.12](?doc=engines/tuning.md)).
-- **Numerical equivalence.** ELPA-GPU and ELPA-CPU on the same `Diag.Algorithm` give
-  the same eigenvalues to ~1e-6 eV and the same converged total energy to ~1e-5 eV
-  across the build matrix — so develop and test on CPU-ELPA and run production on GPU
-  with confidence the physics is unchanged [ELPA GPU eigensolver, arXiv 2002.10991].
+- **Sharing the GPU across ranks (MPS).** Several ranks share one GPU through
+  NVIDIA's Multi-Process Service [NvidiaMPS], which this ELPA build needs because
+  it links no NCCL (NVIDIA's multi-GPU collective library). When the run script
+  starts it, and how to turn it off, is
+  [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.3; the rank
+  count is the one the run states — there is no GPU default — and about **4
+  ranks per GPU with MPS** is this build's tuned point
+  ([`engines/tuning.md`](?doc=engines/tuning.md) § 2.12).
+- **Numerical equivalence.** ELPA on the GPU and on the CPU, with the same
+  `Diag.Algorithm`, agree to about 1e-6 eV in the total energy on A100 GPUs
+  [Yu2021]; that molbuilder's own builds converge to the same total energy
+  within about 1e-5 eV across their build options is stated with no run on
+  record *(source needed)*. So develop and test on CPU-ELPA and run production
+  on the GPU with the physics unchanged.
 
 **What to look for.** The dangerous failure is a **silent CPU fallback**: ELPA can
 quietly run every SCF step on the CPU while `nvidia-smi` still shows a clean, busy
@@ -594,11 +627,10 @@ absent, which is a **missing build option, not a missing device**.
 So: a run that uses the GPU — its GPU request, whatever the solver — enters
 the engine table's `gpu_environment` (`siesta-gpu`); every other run enters
 `siesta`. The routing, and the names a person may set over it, are
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 2.3. What is *available* is filtered by what is *needed*, and the user
-picks from what survives.
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3.
 
 > **The solver never decides the environment**
-> ([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.3 says why).
+> ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3 says why).
 > **Knowing a keyword is not
 > providing the capability:** the packaged binary carries `ELPA-1stage`,
 > `ELPA-2stage` and `Diag.ELPA.GPU` as strings either way.
@@ -612,95 +644,50 @@ build, CMake flags, toolchain pinning — is a deployment concern documented und
 
 ---
 
-## 8. Staged optimization
+## 8. Continuing a SIESTA run — one deck per stage
 
-`prep` emits one `.fdf` per relaxation **stage**. Each is an
-ordinary complete deck; **nothing walks the ladder for you**, and that is the
-design rather than a missing piece — you prepare and submit one stage, look at
-what it produced, and then prepare the next
-([`project-layout.md § 1.6`](?doc=execution/project-layout.md)). And every
-verb names its stage, on a one-stage ladder exactly as on three
-([`stages.md § 6.5`](?doc=engines/stages.md)).
+What is SIESTA's own in a ladder of stages; the ladder itself — what a stage
+is, how it is described, resolved and checked — is
+[`engines/stages.md`](?doc=engines/stages.md)'s (§ 1.1–1.2, § 4), and which
+stages share a job is
+[`execution/job-request.md`](?doc=execution/job-request.md) § 3.3.
 
-> There is **one** wrapper emitter, `runwrap.render_run_wrapper`, and `prep`
-> renders one per deck; nothing chains the stages
-> ([`project-layout.md § 1.6`](?doc=execution/project-layout.md)).
-
-> **The ladder does not live in this engine's config, and that is the whole
-> shape of this section.** A stage is not a property of a calculation, so an
-> engine config carries no stage list; it is one parameter set, and the ladder
-> is the **user's** decision about what varies
-> ([`engines/stages.md`](?doc=engines/stages.md) § 1.1–1.2). PySCF's is the
-> same: declared in `task.json`, run as N decks and N jobs
-> ([`stages.md § 1.1a`](?doc=engines/stages.md)).
-
-- **Data model.** A stage is `molbuilder/task.py::Stage`: **`name`** (→ the
-  `<label>_<NN>_<name>.fdf` stem, ordinal and name together —
-  `identity.stage_token`), **`overrides`** — a map
-  naming *any* field of `SiestaConfig` and the value this stage uses for it.
-  There is no privileged set: `mesh_cutoff`, `basis_size` and `kgrid` are as
-  varyable as the four relaxation knobs, which is what
-  [`stages.md`](?doc=engines/stages.md) § 1.2 means by *the catalogue is the
-  schema's, the selection is the user's*. A field a stage does not name keeps
-  the template's value ([`stages.md`](?doc=engines/stages.md) § 6.2's subset rule).
-- **Resolution.** `molbuilder/resolve.py::effective_config(template,
-  overrides, *, where="", among=None)` is the **one** place a stage becomes a config:
-  `dataclasses.replace(template, **overrides)`, refusing an unknown field **by
-  name** and naming whoever supplied it. What it returns is an ordinary
-  `SiestaConfig`, so the shipped validator and the shipped emitter both take it
-  unchanged (R1, [`stages.md`](?doc=engines/stages.md) § 4). It is not
-  engine-specific: resolving a stage against a backbone is floor 3's job.
-- **The shipped ladder.** The one ladder rule
-  (`jobset/ladder.py::engine_ladder("siesta", strategy)`, [`tuning.md`](?doc=engines/tuning.md)
-  § 4) builds it: one stage per tier of `SIESTA_STAGE_PRESETS`, that tier's four
-  values as its `overrides`, the tiers `STAGE_STRATEGY_PRESETS` runs —
-  `publishable` (1+2), `loose-only` (1), `vib-quality` (1+2+3). CG warm-up
-  0.05 → Broyden publishable 0.04 → Broyden crystal-tight 0.01 eV/Å; the
-  per-tier values are owned by [`tuning.md`](?doc=engines/tuning.md)
-  § 2, each in its own section (§ 4 there sets the ladders side by side), and the presets are the one place those numbers enter, so no second
-  path can drift from them. The strategy names + masks
-  are one table both engines read, `molbuilder/config/stages.py`'s
-  `STAGE_STRATEGY_PRESETS`.
-- **Non-convergence policy does not exist for SIESTA**, and that is a decision
-  rather than an omission: a SIESTA ladder emits no edges
-  ([`project-layout.md § 1.6`](?doc=execution/project-layout.md);
-  [`stages.md § 3`](?doc=engines/stages.md)), so a stage that runs out of steps
-  simply stops, and you decide. **PySCF has one** as one stage's own policy —
-  what that deck does when geomeTRIC reports its criteria unmet at the step
-  budget ([`pyscf.md` § 3](?doc=engines/pyscf.md)).
-- **Validation.** A stage is validated as a **resolved whole, never as a
-  diff** (R2, [`stages.md`](?doc=engines/stages.md) § 4): the caller resolves it and runs the ordinary single-config
-  validator on the result, so there is no parallel copy of the knob rules to
-  drift. The check that is about the *ladder* rather than a member of it —
-  duplicate names, a collision that would silently overwrite a per-stage
-  `.fdf` — is the description's own (`task.py`), and a stage has no
-  `enabled` switch ([`stages.md`](?doc=engines/stages.md) § 2).
-- **How a ladder is asked for.** At `describe`: `--stage-strategy publishable`
-  picks one of the shipped ladders, and omitting it describes a calculation
-  with a **single parameter set** — one stage named `coarse`, named and tokened
-  like any other ([`stages.md § 6.5`](?doc=engines/stages.md)). Beyond the
-  shipped ladders, the ladder is `task.json`'s `stages` list, written by the
-  surface or edited by hand; there is no flag that takes a ladder inline. The
-  `SystemLabel` stays unsuffixed across stages so SIESTA's `.XV`/`.DM`/`.CG`
-  warm-restart files carry forward — which is what lets a later stage find an
-  earlier one's geometry with nobody instructing it
-  ([`run-identity.md § 1`](?doc=execution/run-identity.md)). How each deck is
-  then wrapped, sized and launched is `execution/`'s: `molbuilder jobset prep`
-  renders the wrapper against the target machine, and `jobset launch` starts one
-  stage ([`job-system.md § 5.3`](?doc=execution/job-system.md)).
-- **Form widget.** There is none on the engine's form: the form-schema
-  generator answers *what settings exist and how is each drawn*, and the
-  per-stage grid belongs to the shared Task Setup tab, fed by the catalogue
-  from here and the selection from `task.json`.
-
-Running the ladder as a real *job-set* — per-stage directories, per-stage
-resources, and **one submission per stage, by hand** — is `execution/`
-territory: `jobset/prep.py` renders one deck and wrapper per element of the
-resolved `ParameterSet`, and the `JobSet` is **derived from the description
-rather than emitted beside it**.
-**There are no dependency edges between stages**: a `JobSet` carries none, and
-nothing can ask for one ([`job-system.md § 2`](?doc=execution/job-system.md),
-decision 6).
+- **One complete deck per stage.** `prep` writes one ordinary `.fdf` per stage,
+  named `<label>_<NN>_<name>.fdf` (`identity.stage_token`), and one run script
+  beside each (`runwrap.render_run_wrapper`, the one writer); every verb names
+  its stage, on a one-stage ladder exactly as on three
+  ([`engines/stages.md`](?doc=engines/stages.md) § 6.5). The engine's config
+  carries no stage list: a stage's `overrides` name any field of
+  `SiestaConfig` — `mesh_cutoff`, `basis_size` and `kgrid` as freely as the
+  four relaxation settings — and `resolve.py::effective_config` turns it into
+  an ordinary `SiestaConfig`, so the one validator and the one deck writer take
+  it unchanged ([`engines/stages.md`](?doc=engines/stages.md) § 4).
+- **A later stage finds the earlier one's files by name.** `SystemLabel`
+  stays unsuffixed across stages, so SIESTA's restart files — `.XV` (the
+  geometry), `.DM` (the density matrix), `.CG` (the optimiser's state) — are
+  found under the one label with nobody instructing it
+  ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 1); which
+  files a stage takes from the one before is
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a.
+- **The shipped ladders.** `jobset/ladder.py::engine_ladder("siesta",
+  strategy)` builds one stage per entry of `SIESTA_STAGE_PRESETS`, its four
+  values as the stage's `overrides`, named `coarse`, `medium`, `tight`
+  (`config/stages.py::STAGE_NAMES`), for the stages the strategy runs
+  (`config/stages.py::STAGE_STRATEGY_PRESETS`, the one table both engines
+  read): `publishable` — `coarse` and `medium`, `loose-only` — `coarse`,
+  `vib-quality` — all three. `coarse` is a CG relaxation to 0.05 eV/Å,
+  `medium` a Broyden one to 0.04 eV/Å, `tight` a Broyden one to 0.01 eV/Å.
+  The values, and the ladders side by side, are
+  [`engines/tuning.md`](?doc=engines/tuning.md) § 2 and § 4; the presets are
+  the one place those numbers enter.
+- **No non-convergence policy.** A SIESTA stage that runs out of steps
+  stops, and you decide what comes next from its output; nothing follows on
+  a stage's verdict ([`execution/job-system.md`](?doc=execution/job-system.md)
+  § 2, decision 6). PySCF's one policy, what a deck does when geomeTRIC's
+  criteria are unmet at the step budget, is
+  [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3.
+- **No form widget.** The engine's form draws the settings; the per-stage grid
+  is Task setup's ([`web/form-schema.md`](?doc=web/form-schema.md)).
 
 ---
 
@@ -717,14 +704,14 @@ deck was written, so the run script passes both **on the command line** —
 `siesta -fdf MaxWalltime=<left>:s -fdf MaxWalltime.Slack=<slack>:s <deck>`,
 the binary's own `-fdf <label>=<value>[:<unit>]` override, in the words the
 catalogue's `wall_slack` item gives the `siesta` program (`launch`,
-[`template.md`](?doc=engines/template.md) § 5) — what is left, from
+[`engines/template.md`](?doc=engines/template.md) § 5) — what is left, from
 `MB_WALL_S` and `MB_JOB_STARTED`, and the run card's `wall_slack`, which
 SIESTA subtracts itself
 ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6). A
 `tbtrans` launch gets none: the item names no words for it, and it checks no
 clock. The output reads `failed` with the time limit as its cause, in SIESTA's own
 line (`siesta_grammar.OUT_OF_TIME_MARKER`; the `SCF_NOT_CONV` warning it
-prints on the way out is not the cause); the wrapper says what a launch
+prints on the way out is not the cause); the run script says what a launch
 again does with the run — the next run continues warm from the files this
 one saved, a point of a run of points not done starting again as its run's
 rule says ([`execution/project-layout.md`](?doc=execution/project-layout.md)
@@ -738,30 +725,26 @@ Alongside `<basename>.fdf`, **`prep`** also writes (unless
 `cfg.write_molwatch_log=False`) a `<basename>.molwatch.log` — one *initial-state
 preview block* (step 0: coordinates only, `kind: initial_preview`) so the Results
 tab can render the structure before SIESTA produces any output. The `.molwatch.log`
-format itself is engine-agnostic and specified in `pyscf.md`.
+format itself is engine-agnostic and specified in [`engines/pyscf.md`](?doc=engines/pyscf.md) § 4.
 
 **A stage's log is named for the deck that produced it** —
 `<label>_<NN>_<stage>.molwatch.log` beside `<label>_<NN>_<stage>.fdf`, seeded
 by prep into the stage's first run. One rule, derived from the deck rather than
 declared separately; the table for every
-name in the system is [`job-contracts.md § 6.3`](?doc=execution/job-contracts.md)
-and the reasoning is [`stages.md § 7`](?doc=engines/stages.md).
+name in the system is [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3
+and the reasoning is [`engines/stages.md`](?doc=engines/stages.md) § 7.
 
 The stage's names (`runfiles.RunNames`) take the stage's artifact token, and
 every reader reads it back through `runfiles.parse`, with the run's label —
 one spelling, no second regex.
 
-For a charged molecule **`prep`** also drops a `makov_payne_correction.py`
-script next to every `.fdf` it writes (§ 4); it reads the run's output --
-`<label>_<NN>_<stage>.out`, the run's one -- its last energy, its cell and SIESTA's own `Emadel` -- with SIESTA's one reading pass,
-from the monitor's bundle beside it in every run (`mb_monitor.pyz`), so it
-runs where molbuilder is not installed and reads the output as every other
-reader does. And each per-stage `.molwatch.log` carries
+For a charged molecule **`prep`** also writes the Makov–Payne script beside
+every `.fdf` (§ 4). And each per-stage `.molwatch.log` carries
 `# convergence.<token>.<key>: <value>` lines — the stage's targets under its
 own token (`max_force_tol_eV_per_A`, `max_geom_iter`; the keys
 `trajectory_log/keys.py`'s, one grammar) so the Results inspector draws the right threshold for the
 running stage, and `# frozen_atoms: <i> ...`, the atoms the run holds
-(`model/parse.md` § 5.3).
+([`model/parse.md`](?doc=model/parse.md) § 5.3).
 
 A verbose "Run with" header names the managed way first — `molbuilder jobset
 launch task`, its group's first launch, and `launch task --stage <stage>`, the
@@ -773,7 +756,7 @@ whose names come from
 `runfiles` like every name a deck prints. The Results tab opens the run's own
 `.out` before the seeded `.molwatch.log`
 ([`model/parse.md`](?doc=model/parse.md) § 5.5); how the `.out` is read — its
-lines, its two SCF phases, how it ended — is `model/parse.md` § 4a–4b, § 5d.5
+lines, its two SCF phases, how it ended — is [`model/parse.md`](?doc=model/parse.md) § 4a–4b, § 5d.5
 and § 2b.
 
 
@@ -790,40 +773,71 @@ variant tested must render end-to-end without raising.
 **Tests:** the SIESTA rows of `tests/data/the_deck.toml` (`tests/test_the_deck.py`),
 `test_review_fixes.py` (the thin-vacuum warning), `test_siesta_stages.py` (the ladder and its strategy
 presets),
-`test_k_point_mesh.py` (§ 6.1's mesh on every stage, through `molbuilder describe`
+`test_k_point_mesh.py` (§ 6.1's k-point grid on every stage, through `molbuilder describe`
 and `prep`), and `test_molwatch_preview.py` (the sibling log).
 
 ---
 
 ## References
 
-- **SIESTA method** — Soler, Artacho, Gale, García, Junquera, Ordejón,
-  Sánchez-Portal, *J. Phys.: Condens. Matter* **14**, 2745 (2002).
-- **Makov-Payne** charged-cell image-charge correction (§ 4) — Makov & Payne,
-  *Phys. Rev. B* **51**, 4014 (1995).
-- **Monkhorst-Pack** k-mesh (§ 6) — Monkhorst & Pack, *Phys. Rev. B* **13**, 5188 (1976).
-- **Pulay** DM mixing (SCF section) — Pulay, *Chem. Phys. Lett.* **73**, 393 (1980).
-- **ELPA** eigensolver (§ 7) — Marek et al., *J. Phys.: Condens. Matter* **26**,
-  213201 (2014). **FIRE** relaxation (§ 8) — Bitzek et al., *PRL* **97**, 170201 (2006).
-- Dispersion — **DFT-D2** (the `MM.Potentials` template) Grimme, *J. Comput.
-  Chem.* **27**, 1787 (2006); **DFT-D3** (the `DFTD3 T` route) Grimme, Antony,
-  Ehrlich, Krieg, *J. Chem. Phys.* **132**, 154104 (2010).
-  Kleinman-Bylander pseudopotential form — see
-  [`science/pseudopotentials.md`](?doc=science/pseudopotentials.md).
+Works with an entry in `docs/science/references.bib` (the References index reads it,
+[`web/tabs.md`](?doc=web/tabs.md) § 5.6) are cited by key in the text; the
+others are cited by author and year, and their full reference is here.
+
+**Cited by key:**
+
+- **[Soler2002]** — the SIESTA method (the chapter's opening).
+- **[MakovPayne1995]** — the charged cell's image-charge energy (§ 4).
+- **[Pulay1980]** — Pulay's density-matrix mixing (§ 3, *The SCF row*).
+- **[Yu2021]** — ELPA on GPUs, and its agreement with the CPU path (§ 7.1).
+- **[NvidiaMPS]** — NVIDIA's Multi-Process Service (§ 7.1).
+- **[Grimme2010]** — DFT-D3, the `DFTD3 T` route of the dispersion template (§ 3 row 7).
+
+**Not yet in the bibliography:**
+
+- **Monkhorst–Pack** k-point grid (§ 6.1) — Monkhorst & Pack, *Phys. Rev. B*
+  **13**, 5188 (1976).
+- **ELPA** eigensolver (§ 7) — Marek et al., *J. Phys.: Condens. Matter*
+  **26**, 213201 (2014).
+- **FIRE** relaxation (§ 3 row 14) — Bitzek et al., *Phys. Rev. Lett.* **97**,
+  170201 (2006).
+- **DFT-D2** (the `MM.Potentials` template, § 3 row 7) — Grimme, *J. Comput.
+  Chem.* **27**, 1787 (2006).
+
+The Kleinman–Bylander pseudopotential form is
+[`science/pseudopotentials.md`](?doc=science/pseudopotentials.md)'s.
 
 ### Reference sources — where the authoritative SIESTA documentation lives
 
 molbuilder does not vendor the SIESTA manual (it is versioned with SIESTA, and
-the Documents tab serves markdown, not PDF). When an fdf keyword's meaning,
-units, or default is in question, these are the sources that settle it, in
-descending order of authority:
+the Documents tab serves markdown, not PDF). Every SIESTA citation in these
+chapters is to **SIESTA 5.4.2** [SiestaManual542] — the tag the project pins
+and the packaged environment runs; the source tree is checked to be that tag,
+not assumed: `git describe --tags` reports `5.4.2` at commit `e486d120`. When
+an fdf keyword's meaning, units, or default is in question, these are the
+sources that settle it, in descending order of authority:
 
 | Source | Where | Settles |
 | --- | --- | --- |
 | Manual source (LaTeX) | `<siesta-gpu env>/opt/siesta-gpu-stack/src/siesta/Docs/tex/sections/` — one `.tex` per topic, e.g. `Options/Auxiliary_force_field.tex` for the `MM.*` keywords | The documented meaning, units, and defaults of every fdf entry |
 | The block/keyword parser | same tree, `Src/*.F90` — e.g. `Src/molecularmechanics.F90` for `MM.Potentials` | What the binary *actually* does when the manual is ambiguous |
 | Shipped utilities | `Util/` in the same tree; installed into the siesta env's `bin/` | Correct-by-construction input. `fdf2grimme <deck>.fdf` prints a complete D2 `MM.Potentials` block for the deck's species |
-| Online manual | <https://docs.siesta-project.org> | Same content, current release |
+| Online manual | <https://docs.siesta-project.org> — the keyword reference at <https://docs.siesta-project.org/projects/siesta/en/latest/reference/> | Same content, current release |
+
+**The manual and the source answer different questions, and each is wrong
+alone.** The manual is the only place deprecation is recorded (its
+`\fdfdeprecates` macro): SIESTA's parser accepts a deprecated keyword happily,
+so a deck is checked against the manual, not against whether the run
+succeeds. The source is the only place behaviour is recorded — which keyword
+a run type actually bounds on, what a default really resolves to, and the
+spelling SIESTA queries (`fdf_get('SaveHS', …)`, so `SaveHS` is what the fdf
+echo log shows, not the manual's `Save.HS`). The findings that taught each
+are [`engines/template.md`](?doc=engines/template.md) § 10b's. To re-derive
+the deprecation list after a version bump:
+
+```bash
+grep -rhoP '\\fdfdeprecates\{[^}]+\}' <siesta>/Docs/tex
+```
 
 Two facts worth keeping in view because they differ between our two envs:
 

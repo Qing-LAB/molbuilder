@@ -12,7 +12,7 @@ charge / spin science, and the amber methylene-H fix's chemistry);
 
 A **builder** is any function that takes a human-friendly description — a peptide
 sequence, a DNA/RNA sequence, a SMILES string, a compound name — and returns a
-fully-formed 3-D [`Structure`](?doc=model/structure.md) ready to feed a SIESTA or
+fully-formed 3-D `Structure` ([`model/structure.md`](?doc=model/structure.md)) ready to feed a SIESTA or
 PySCF job. This is the **server-side synthesis contract**: what each builder
 guarantees about its output, how the pluggable nucleic-acid backends are chosen,
 and how molbuilder papers over each external tool's quirks so the API stays uniform.
@@ -25,6 +25,10 @@ and how molbuilder papers over each external tool's quirks so the API stays unif
 > whitespace-stripped — BioPython hands back space-padded elements like `" C"`, and
 > the SIESTA/PySCF species detection downstream needs clean strings.
 
+> Words used across the documents are defined once: the science terms in
+> [`science/overview.md`](?doc=science/overview.md) § 8, the project's own words in
+> [`README.md`](?doc=README.md). The glosses below are this chapter's.
+>
 > **Vocabulary.** A **residue** is one monomer of a chain — an amino acid or a
 > nucleotide. **PDB** metadata = the atom / residue / chain names from the Protein
 > Data Bank file format. A **heavy atom** is any non-hydrogen atom. **SMILES** is a
@@ -75,7 +79,7 @@ Everything a builder returns is a starting geometry, not a converged one — a
 subsequent DFT relaxation is what produces the final structure. The builders' job is
 to hand that relaxation something chemically correct and free of atomic near-overlaps.
 
-**One build door** *(decided with the user, 2026-10-31, (b))*. Every surface —
+**One build door** *(decided with the user, 2026-10-31)*. Every surface —
 the build route, the command line — builds through `builders.build(kind, text,
 **asked)`: the builder its kind names (`builders.GENERATORS`, one row per kind:
 the builder, what it takes beside its input, whether a nucleic-acid backend builds
@@ -92,7 +96,13 @@ Each kind's row of `validation.builders._STRUCTURE_CHECKS` names its own
 checks, so no check asks which kind it was given. The route answers them as notices;
 the command line prints them as `validation.report` prints every finding.
 
-**What a nucleic build may ask, one home** — the helical forms each kind is
+**What a nucleic build may ask.** DNA is built in B form (the default), A or
+Z, RNA in A form only; a build names one of three backends (`threedna`,
+`amber`, `rdkit`) or `auto`, and one of four terminal states (`OH`, the
+default, `5P`, `3P`, `PP`). Anything outside these is refused before any
+backend runs, naming the choices.
+
+They have one home — the helical forms each kind is
 built in, its default first (`backends.KIND_FORMS`: DNA `B`, `A`, `Z`; RNA `A`
 alone, the one form any backend builds it in — *the user, 2026-11-18: "A only,
 everywhere"*), each form's words (`backends.FORMS`), the backends
@@ -118,7 +128,9 @@ what the person typed** — the panels check nothing of the builders' own rules
 text but its outer spaces: the grammar reads case and spaces (§ 2), and the
 builder's refusal is the one said, under the panel.
 
-**A refusal is one type.** What was asked that cannot be built — an empty
+**A refusal is one type.** When what you asked cannot be built, the page
+says why under the panel and the command line prints one `Error:` line, never
+a traceback. What was asked that cannot be built — an empty
 input (each builder's own: a sequence holding no residue, a SMILES holding no
 atom, no name), a letter the grammar does not take,
 a form no nucleic acid is built in, an ask the kind does not take, a duplex
@@ -132,8 +144,10 @@ build route answers it as a bad request (400), the command line as its
 over, a fault of ours — is a server fault (500), and keeps its traceback on
 the command line.
 
-**A tool this install lacks** is `chemistry.BackendUnavailable`, its
-`missing` naming it, whichever builder needs it. A Python package a builder
+**A tool this install lacks** is said as advice — the tool, the env that
+holds it and the command that installs it — never as a fault. In code it is
+`chemistry.BackendUnavailable`, its `missing` naming it, whichever builder
+needs it. A Python package a builder
 imports — PeptideBuilder for a peptide, RDKit for a SMILES, a name or an
 RDKit nucleic acid, PubChemPy for a name, OpenBabel for a SMILES's fallback,
 a duplex's clash relief or a peptide's Minimize — is imported through one door,
@@ -154,7 +168,7 @@ command is typed. A nucleic-acid backend's program is found by that backend's
 own detection (§ 4); the hydrogen engines by `add_hydrogens`' chain (§ 7).
 PubChem out of reach from here is said the same way (`missing="pubchem"`,
 § 6): somewhere else's, not this server's, no command. The route answers each
-as advice, never as a fault (`web-api.md` § 1), and the command line as its
+as advice, never as a fault ([`web/web-api.md`](?doc=web/web-api.md) § 1), and the command line as its
 `Error:` message.
 
 ---
@@ -218,9 +232,12 @@ strict parser** (`residues._strip_directionality`; `build_dna` reaches it via
 | `5'-ATGC` / `ATGC-3'` | one-sided label | refused (`BuildRefused`) |
 | `5'-ATGC-5'` / `3'-ATGC-3'` | self-contradictory | refused (`BuildRefused`) |
 
-A validation check guards this from the other side: `_check_polymer_orientation`
+**A strand stored backwards is said.** Every loaded structure is checked that
+each nucleic-acid chain starts at its 5′ end; a chain that does not is a
+`polymer.orientation` warning. The check guards the parser's rule from the
+other side: `_check_polymer_orientation`
 (`validation/geometry.py`, one of the structure checks every loaded structure
-gets, surfaced as a `polymer.orientation` issue) flags a chain whose
+gets) flags a chain whose
 *structural* 5′ end (the nucleotide with no incoming O3′–P link) doesn't match
 its lowest-numbered nucleotide, protecting against a future backend that lists
 residues 3′→5′. It counts **nucleotides only** (`residues.nucleobase`, which
@@ -283,7 +300,7 @@ relaxation explode. On **every DNA, RNA and peptide build** the closest inter-re
 is measured (`chemistry.steric_clash`, over `min_nonbonded_contact`) against two
 thresholds, and the check after the build (`validation.builders`,
 `build.steric_clash`) says a clash, the pair named — never repaired unasked
-*(decided with the user, 2026-10-31, (b))*. Three ways one is built:
+*(decided with the user, 2026-10-31)*. Three ways one is built:
 
 - **Between the two strands of a duplex**: a non-Watson-Crick pair placed at
   the standard frame *interpenetrates* (a canonical pair never does) — read off
@@ -329,14 +346,13 @@ relaxing the rest -- or minimize externally before a geometry optimization.
 A hydrogen OpenBabel placed is named by the atom it is bonded to (`H on N1`):
 the engine names every one plain `H`.
 
-`chemistry.CLASH_CONTACT_A = 1.3 Å` (a real steric overlap — below the tightest
-legitimate canonical contact) and `chemistry.NEAR_COINCIDENT_A = 1.0 Å` (near-
-coincident nuclei — the actual explosion risk). The relief
-([`model/chemistry.md`](?doc=model/chemistry.md) owns the mechanism) first deletes
-every mis-perceived inter-residue bond except the backbone (a peptide bond, a linked O3′–P), then runs
-steepest-descent + conjugate gradients so the overlapping atoms repel instead of
-staying pinned. The goal is only to clear the near-coincidence — the DFT relaxation
-does the rest.
+A contact under 1.3 Å (`chemistry.CLASH_CONTACT_A`) is a clash, and one
+under 1.0 Å (`chemistry.NEAR_COINCIDENT_A`) is near-coincident — the line
+past which the first SCF step explodes, and the only line relief has to
+clear; the DFT relaxation does the rest. Why each threshold sits where it
+does, and how the relief works:
+[`model/chemistry.md`](?doc=model/chemistry.md) § 4 (`steric_clash`,
+`relieve_clashes`).
 
 ---
 
@@ -474,7 +490,7 @@ and close hydrogens its library places (every RNA residue's C1′–C2′–O2�
 after tleap with its own force field — tleap's `saveamberparm`, sander in vacuum
 (`_amber.MINIMIZE_INPUT`: 100 steepest-descent steps, conjugate gradient to
 500, no cut-off), the coordinates read back by cpptraj — each in the MDtools
-env through the one tool door (`envs.run_tool`, `installation.md` M6); the
+env through the one tool door (`envs.run_tool`, [`ops/installation.md`](?doc=ops/installation.md) M6); the
 methylene repair (above) then places the C5′ hydrogens of sander's output, as
 of tleap's. Measured on AUGC: C1′–C2′–O2′ 109–111°, the closest hydrogens
 1.77 Å apart, about six seconds more; the title says *"minimized with
@@ -551,14 +567,16 @@ own residue by the engine's own split of its bonds (RDKit's `GetMolFrags`,
 OpenBabel's `ContigFragList`). A SMILES that holds no atom — empty, or spaces —
 is refused.
 
-**Several molecules, said where they overlap.** A SMILES naming several molecules
-(`O.O`, `[Na+].[Cl-]`, `CCCCCCCC.O`) is built as one structure where the embedder
-puts them — RDKit's on top of each other (0.00 Å; a water's oxygen 0.77 Å from an
+**Several molecules, said where they overlap.** A SMILES naming several
+molecules is built as one structure; where two of them overlap, the build
+warns, naming the pair, and you move them apart on the Molbuilder tab.
+A SMILES such as `O.O`, `[Na+].[Cl-]` or `CCCCCCCC.O` is built where the
+embedder puts the molecules — RDKit's on top of each other (0.00 Å; a water's oxygen 0.77 Å from an
 octane carbon; a chloride at a benzene ring's centre, 1.39 Å from each carbon;
 measured 2026-11-18). The check after the build says two of them whose atoms sit
 nearer than half the sum of the two atoms' van der Waals radii — the molecules
 reaching halfway into each other (`chemistry.van_der_waals_radius`: ASE's table,
-Bondi 1964 [`Bondi1964`] and Mantina et al. 2009 [`Mantina2009`]; for the 42
+Bondi 1964 [Bondi1964] and Mantina et al. 2009 [Mantina2009]; for the 42
 elements it holds no radius for — the transition metals, the lanthanides —
 RDKit's, from the Blue Obelisk Data Repository, *the user, 2026-11-18: "RDKit's
 radii for the gap"*) — naming the pair that overlaps
@@ -573,8 +591,7 @@ H–H bond is 0.74 Å — and two of the ion contacts OpenBabel places (Li⁺ 1.
 an oxygen); the halfway point is molbuilder's, chosen from those measurements.
 With the gap filled, a metal ion inside a molecule is said too (Cr 1.40 Å from
 benzene's carbons), and Fe²⁺ at a sensible contact (1.8–2.3 Å from O, F, Cl) is
-not. A warning only: nothing here stops a build or a calculation. The molecules
-are moved apart on the Molbuilder tab. Only a build knows its molecules: any other
+not. A warning only: nothing here stops a build or a calculation. Only a build knows its molecules: any other
 structure has the general check, atoms closer than 0.7 Å
 (`geometry.min_distance`), which also speaks below 0.7 Å.
 
@@ -611,17 +628,11 @@ Two independent controls decide the H content of a built nucleic acid:
   neutral, where the flag has nothing to do (measured 2026-11-14: a four-base
   strand's H, 50 with and without it on those, 50 against 47 on `amber`).
 
-The actual H placement lives in [`model/chemistry.md`](?doc=model/chemistry.md)
-§ 2 — each ring's bond orders from its chemistry (a base's, tryptophan's and
-histidine's), and two residues bonded only by their backbone: `add_hydrogens`
-tries **OpenBabel first** (geometric, no ghost-coordinate failure mode),
-**RDKit as fallback** (which can leave "ghost" H at parent coordinates on
-exocyclic -NH₂ sites — but only on the PDB-parse→`AddHs` path that the X3DNA
-heavy-skeleton takes; SMILES-built molecules are unaffected), then a
-`_drop_overlapping_hydrogens` pass strips any H that landed < 0.05 Å from another
-atom. AmberTools' `reduce` isn't used even though it's already a transitive
-dependency: keeping H-placement uniform and in-process across the peptide and nucleic
-flows is worth more than its marginal, protein-only tautomer edge.
+**Where each hydrogen goes** — OpenBabel first, RDKit as fallback, each
+ring's bond orders from its chemistry, two residues bonded only by their
+backbone, the pass that drops a hydrogen placed on top of another atom, and
+why AmberTools' `reduce` is not used — is `chemistry.add_hydrogens`'s:
+[`model/chemistry.md`](?doc=model/chemistry.md) § 2.
 
 ---
 

@@ -437,9 +437,9 @@ class WatchedRun:
     names: "_rf.RunNames"
     directory: Path = field(default_factory=lambda: Path("."))
     #: THE RUN'S FOLDER, for a member of a run of points (`run-reports.md`
-    #: § 2.1b; `engines/vibration.md` § 5.11, part 7a): where the run's one
-    #: launch record and its notification record lie -- ``None`` for a run
-    #: in its own folder, which holds them itself.
+    #: § 2.1b; `engines/vibration-siesta-run.md` § 7a): where the run's one
+    #: launch record and its notification record lie -- ``None`` for a run in
+    #: its own folder, which holds them itself.
     launched_in: Optional[Path] = None
     #: Each live output, and the reader fed from it.
     _growth: Dict[Path, "_Growth"] = field(default_factory=dict)
@@ -2379,8 +2379,9 @@ def run_monitor(watched: "WatchedRun", *,
             sent = watched.notified()
             if sent:
                 last_notify = max(float(e.get("at") or start) for e in sent)
-            # THE WALL WARNED OF ONCE FOR THE RUN (§ 5.11, part 7a): a
-            # `wall_near` its record holds is not sent again.
+            # THE WALL WARNED OF ONCE FOR THE RUN
+            # (`engines/vibration-siesta-run.md` § 7a): a `wall_near` its
+            # record holds is not sent again.
             warned_before = any(e.get("event") == "wall_near" for e in sent)
         except Exception as exc:                       # noqa: BLE001
             _append(log, f"[{t0}] [NOTIFY] the run's record not read: {exc}")
@@ -3118,7 +3119,7 @@ def _point_main(argv) -> int:
         # A PLANNER TAKEN OVER, ITS STAGE PLANNING AGAIN: its step after the
         # engine alone, the engine's exit the one its run stamped -- clean,
         # or the call would not have been taken over (`runs-of-points.md`
-        # § 3; `engines/vibration.md` § 5.12).
+        # § 3; `engines/vibration-raman.md` § 3).
         rc = (_own_step(a.after, a.deck, a.output or "", "--exit", "0")
               if a.after else 0)
         if said_as is None:
@@ -3308,7 +3309,7 @@ def _notify_main(argv) -> int:
 #: site-packages, no script directory on the path -- so what its members
 #: import is the bundle, first on the path, and the job env's packages,
 #: never a molbuilder or a module a person's environment puts in front
-#: (`configuration.md` § 2.3).
+#: (`execution/architecture.md` § 3.3, *Each bundle starts isolated*).
 BUNDLE_PYTHON_FLAGS = ("-I",)
 
 #: THE BUNDLE'S OTHER VERBS BY NAME, beside :data:`POINT_VERB` and the

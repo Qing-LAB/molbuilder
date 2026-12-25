@@ -2,14 +2,16 @@
 
 **Role:** guide
 **Domain:** ops
-**Companions:** [`access-control.md`](?doc=ops/access-control.md) — **the design
+**Companions:** [`ops/access-control.md`](?doc=ops/access-control.md) — **the design
 of the gates** (identity · hostility · admin · stopping the process), which this
-guide is the operational half of; [`installation.md`](?doc=ops/installation.md) —
+guide is the operational half of; [`ops/installation.md`](?doc=ops/installation.md) —
 getting molbuilder and its envs onto the host first;
-[`web-api.md`](?doc=web/web-api.md) — the HTTP
-API (its security section defers the full rate-limiter threat model to §4 here);
-[`execution/running-a-job.md`](?doc=execution/running-a-job.md) — `molbuilder.json`
-also carries the job-execution config.
+[`web/web-api.md`](?doc=web/web-api.md) — the HTTP
+API (its § 2 holds the headers every response carries; the limiter's settings
+and admin routes are § 4 here, why it judges what it judges
+[`ops/access-control.md`](?doc=ops/access-control.md) § 4);
+[`configuration.md`](?doc=configuration.md) § 4 — every `molbuilder.json` key,
+the server's among them.
 
 molbuilder serves its web UI with the **`molbuilder serve` verbs** (§ 1). On a laptop that's the
 whole story — it binds loopback, no auth, and you're done. Exposing it to other
@@ -22,17 +24,17 @@ front of it**.
 
 *(The user, 2026-11-22: "in the deployment section/part, explain what is the
 design/setup after bootstrap".)* `bash scripts/install-env.sh bootstrap --yes`
-([`installation.md`](?doc=ops/installation.md) § 2) leaves six parts on the
+([`ops/installation.md`](?doc=ops/installation.md) § 2) leaves six parts on the
 machine. Everything later in this guide runs on them.
 
 | part | where | what it is | made by |
 |---|---|---|---|
 | **the checkout** | the folder you cloned | molbuilder's source — the code every command and the server run. It is installed nowhere else, so a `git pull` in it is the update (then § 1.1: restart the server) | you |
 | **the host env** `molbuilder` | the manager's env folder | the Python molbuilder runs on and its packages (`molbuilder/envs/host-env.txt`), and **one path file in its `site-packages`, `molbuilder-source.pth`, naming the checkout** — so this env's own Python finds molbuilder from any folder. Nothing is copied; the file goes when the env does | the shim creates the env; `bootstrap` writes the path file every time it runs |
-| **the `molbuilder` command** | `~/.local/bin/molbuilder` | a small script running molbuilder on the host env's own Python, isolated, with nothing to activate — every printed line's `molbuilder <verb> …`; `~/.local/bin` has to be on your `PATH`, which `bootstrap` checks and says, with the line to add ([`installation.md`](?doc=ops/installation.md) § 4) | `bootstrap`, every time it runs |
-| **the engine envs** | beside the host env | `molbuilder-siesta`, `molbuilder-pySCF`, `molbuilder-MDtools` by default; the GPU build of SIESTA and the notebook's env when you install them — each entered only as [`installation.md`](?doc=ops/installation.md) M1–M6 say, its own programs by their paths | `bootstrap`, `install` |
-| **the config directory** | `~/.config/molbuilder/`, or `$MOLBUILDER_CONFIG_DIR` | `molbuilder.json`, this machine's record `environment.json`, the records of machines you prepare for in `environments/`, and every credential in `secrets/` ([`installation.md`](?doc=ops/installation.md) § 2's tree; § 5 here) | `init-config`, at the end of `bootstrap`; `jobset probe` |
-| **the projects tree** | `paths.projects`, asked at `bootstrap` | every calculation's folder — where the server reads and writes your work (§ 6) — and molbuilder's example notebooks in `notebooks/examples/` ([`installation.md`](?doc=ops/installation.md) § 2.1) | you, through the pages and `describe`; the examples `init-config` and `molbuilder examples` |
+| **the `molbuilder` command** | `~/.local/bin/molbuilder` | a small script running molbuilder on the host env's own Python, isolated, with nothing to activate — every printed line's `molbuilder <verb> …`; `~/.local/bin` has to be on your `PATH`, which `bootstrap` checks and says, with the line to add ([`ops/installation.md`](?doc=ops/installation.md) § 4) | `bootstrap`, every time it runs |
+| **the engine envs** | beside the host env | `molbuilder-siesta`, `molbuilder-pySCF`, `molbuilder-MDtools` by default; the GPU build of SIESTA and the notebook's env when you install them — each entered only as [`ops/installation.md`](?doc=ops/installation.md) M1–M6 (the package-manager rules) say, its own programs by their paths | `bootstrap`, `install` |
+| **the config directory** | `<config dir>` ([`configuration.md`](?doc=configuration.md) § 2.1c) | `molbuilder.json`, this machine's record `environment.json`, the records of machines you prepare for in `environments/`, and every credential in `secrets/` ([`ops/installation.md`](?doc=ops/installation.md) § 2's tree; § 5 here) | `init-config`, at the end of `bootstrap`; `jobset probe` |
+| **the projects tree** | `paths.projects`, asked at `bootstrap` | every calculation's folder — where the server reads and writes your work (§ 6) — and molbuilder's example notebooks in `notebooks/examples/` ([`ops/installation.md`](?doc=ops/installation.md) § 2.1) | you, through the pages and `describe`; the examples `init-config` and `molbuilder examples` |
 
 ```mermaid
 flowchart LR
@@ -70,7 +72,7 @@ cluster as well as here.
 
 - **Which checkout molbuilder runs:** `doctor` says it, and `bootstrap` sets
   it and says from which checkout to which
-  ([`env-framework.md`](?doc=ops/env-framework.md) § 6.2).
+  ([`ops/env-framework.md`](?doc=ops/env-framework.md) § 6.2).
 - **The checkout moved, or you cloned a second one:** run `bootstrap` from the
   one you work in; it points everything there and says so. Until then,
   `doctor` names the difference.
@@ -78,7 +80,7 @@ cluster as well as here.
   env on the machine — an opt-in one you installed included — what its
   audit finds missing, then checks an env whose recipe has post-install
   steps and runs those steps where its check fails
-  ([`env-framework.md`](?doc=ops/env-framework.md) § 4.4); where the
+  ([`ops/env-framework.md`](?doc=ops/env-framework.md) § 4.4); where the
   release's changelog row says a recipe's step changed, `bootstrap
   --every-step` runs every step again on the default stack, and
   `install <name>` on an opt-in env. Then restart the server (§ 1.1) so it
@@ -157,14 +159,14 @@ stale, never signalled.
 * **`stop`** is a polite `SIGTERM` to the supervisor, which takes the
   child down with it and removes the pidfile.
 
-### 1.0c What the supervisor does now (the 2026-08-28 hang's repairs)
+### 1.0c What the supervisor does
 
-The 2026-08-28 wedge found two gaps, both closed:
+Two rules, both from the server that hung on 2026-08-28:
 
 * **A child that dies by signal is respawned** (with a flap guard: two
-  crashes within 30 s and the supervisor gives up and says so). Before,
-  killing a hung child made the supervisor conclude *"that was not a
-  reload"* and quit — the site went down exactly when recovery was
+  crashes within 30 s and the supervisor gives up and says so). Otherwise
+  killing a hung child would read as *"that was not a reload"* and the
+  supervisor would quit — the site going down exactly when recovery is
   needed. A clean nonzero exit (a config error) still stops: respawning
   a server that cannot start is a tight loop, not a recovery.
 * **The child registers a stack-dump hook**: `kill -USR1 <child pid>`
@@ -189,7 +191,7 @@ probed for an answer, and says whether a notebook is held beside it; naming a
 port also names the servers that *are* up. **Two limits it states rather than
 implies:** a `serve foreground` writes no pidfile and cannot appear, and a
 stale file is reported stale, never signalled. `jupyter status` does the same
-for notebooks. *(User ruling 2026-09-15; [the archived plan](?doc=archive/2026-10-08-plan-consolidation.md) § 5n.4, J14.)*
+for notebooks. *(The user, 2026-09-15.)*
 
 **The log is the record — and nothing more is built.** Every daemon
 event line (child start, respawn, flap give-up, stop) is timestamped,
@@ -322,30 +324,15 @@ first** — anything you conclude before that describes the old build. A route
 that 404s while `create_app()` lists it is this, every time:
 
 ```bash
-conda activate molbuilder          # its Python below (installation.md M6)
+conda activate molbuilder          # its Python below (ops/installation.md M6)
 "${CONDA_PREFIX:?}/bin/python" -c "from molbuilder.web.app import create_app; \
 print([str(r) for r in create_app(config={}).url_map.iter_rules() if 'bench' in str(r)])"
 ```
 
-**Update every molbuilder that opens a calculation before a newer one saves
-there — this server included, restarted.** The server saves and restores
-calculations too (the checkpoint routes, Task setup's Prep and Save), and a
-molbuilder older than the records it reads reads them wrong. From 2.24.0 a
-save removes the engine's scratch from every archive of the calculation's
-checkpoint and keeps each archive's MANIFEST and name
-([`checkpointing.md`](?doc=execution/checkpointing.md) S1, I1). A molbuilder
-before 2.24.1 can check a MANIFEST entry of the scratch against its file —
-any release before 2.24.0, and 2.24.0 on a history that records no engine —
-so on such a folder it calls the archive damaged: it refuses to restore a
-state whose archive lost its scratch, and refuses a save that would reuse
-such an archive. So on every machine that opens the same calculation folders
-— the cluster you prep on, this server, a laptop holding a copy — update
-molbuilder and `serve restart` before the first save with 2.24.1.
-
 There is **no `--workers` flag and no built-in production server** — `serve`
 always runs Flask/Werkzeug's dev server in one process. To run it under gunicorn
 or behind nginx, *you* wrap it; molbuilder doesn't spawn workers, and its rate
-limiter (§4) is per-process, so multiple workers would each keep their own
+limiter (§ 4) is per-process, so multiple workers would each keep their own
 counters.
 
 > **If you wrap it, set `MOLBUILDER_SERVE_PORT`** to the port molbuilder's own
@@ -365,17 +352,11 @@ the network. You satisfy it by adding `--cert/--key`, putting it behind a
 TLS-terminating proxy (and binding loopback), or knowingly passing
 `--allow-insecure-binding`.
 
-> **⚠ TLS is not authentication.** The bind guard checks only *host + TLS* — it
-> **never checks whether auth is on**. And auth is **opt-in** (§3): with no `auth`
-> section in `molbuilder.json`, the server runs with **no authentication at all**.
-> So `molbuilder serve start --host 0.0.0.0 --cert … --key …` passes the guard yet
-> exposes a **public, unauthenticated, fully read/write/delete `projects/` tree** —
-> TLS only encrypts the wire. (The guard's own message says so: *"TLS IS NOT
-> AUTHENTICATION — it encrypts the wire and gates nothing"*.) A real public
-> deployment must
-> **turn auth on** (§3) **or** sit behind a
-> proxy that authenticates (§2); `--cert/--key` alone is defense-in-depth, not
-> access control.
+> **⚠ TLS is not authentication.** The guard checks only *host + TLS*, never
+> whether sign-in is on, and its own message says so: *"TLS IS NOT
+> AUTHENTICATION — it encrypts the wire and gates nothing"*. What that exposes,
+> and what a real deployment does instead (sign-in on, § 3, or a proxy that
+> authenticates, § 2): [`ops/access-control.md`](?doc=ops/access-control.md) § 7.
 
 ## 2. The production shape
 
@@ -387,15 +368,21 @@ flowchart LR
 ```
 
 The recommended production setup is a **reverse proxy terminating TLS** in front
-of `molbuilder serve` bound to loopback. With sign-in on, set `auth.trust_proxy`
-so it installs `ProxyFix`, trusting one hop of `X-Forwarded-For`, `-Proto`,
-`-Host` and `-Prefix`. Exactly one proxy must sit in front, and it must drop what
-a client sends in those headers. **HSTS** is emitted only once the request
-arrived over HTTPS. `auth.trust_proxy` exists only beside `auth.providers`.
-Without sign-in, set `rate_limit.trust_proxy` so the limiter reads the client
-from `X-Forwarded-For`; otherwise every visitor arrives from the proxy's
-loopback address, which is allowlisted. Direct TLS (`--cert/--key`) also works
-for simpler setups.
+of `molbuilder serve` bound to loopback. To set it up:
+
+1. Put **exactly one** proxy in front, and have it drop what a client sends in
+   the `X-Forwarded-*` headers.
+2. With sign-in on, set `auth.trust_proxy`: it installs `ProxyFix`, trusting one
+   hop of `X-Forwarded-For`, `-Proto`, `-Host` and `-Prefix` (`auth.trust_proxy`
+   exists only beside `auth.providers`).
+3. Without sign-in, set `rate_limit.trust_proxy` so the limiter reads the client
+   from `X-Forwarded-For`; otherwise every visitor arrives from the proxy's
+   loopback address, which is allowlisted.
+
+**HSTS** is emitted only once the request arrived over HTTPS. What each key
+trusts, and why the second reads an address a visitor can forge, is
+[`ops/access-control.md`](?doc=ops/access-control.md) § 4.2. Direct TLS
+(`--cert/--key`) also works for simpler setups.
 
 ## 3. Auth — turning on sign-in
 
@@ -475,9 +462,9 @@ ASURITE and molbuilder adds `@asu.edu`. Add lab members the same way,
 - With auth on, a browser request without a session is redirected to
   `/login`; an `/api/*` request gets a clean `401` JSON naming the
   login URL. What answers without a session is
-  [`access-control.md`](?doc=ops/access-control.md) § 3.2's list.
+  [`ops/access-control.md`](?doc=ops/access-control.md) § 3.2's list.
 - The session cookie is signed with the key at `<config dir>/secrets/secret_key`
-  — one home, not a configured path (`configuration.md` § 2.1e) —
+  — one home, not a configured path ([`configuration.md`](?doc=configuration.md) § 2.1e) —
   auto-generated `0600` on first run, and the cookie is
   `Secure` + `HttpOnly` + `SameSite=Lax`.
 - `--no-auth` skips login entirely and is refused on any
@@ -488,55 +475,30 @@ ASURITE and molbuilder adds `@asu.edu`. Add lab members the same way,
   `<config dir>/secrets/<kind>_client_secret`
   ([`configuration.md`](?doc=configuration.md) § 3.1).
 
-## 4. Security posture
+## 4. The limiter, the admin routes and the restart
 
 > **The design of the gates — why each question has its own, what each refuses and how,
-> and the rules underneath — is [`access-control.md`](?doc=ops/access-control.md).**
-> This section is the operational half: the headers, the knobs, and the routes.
+> and the rules underneath — is [`ops/access-control.md`](?doc=ops/access-control.md).**
+> This section is the operational half: the limiter's settings, the admin
+> routes, and how a restart from the browser works.
 
-Set on every response that does not already carry the header (a header hook
-using `setdefault`, so a route's own header wins: the notebook passed through at
-`/jupyter/` keeps its own policy and `X-Frame-Options: SAMEORIGIN`):
+The headers every response carries — the content security policy, `nosniff`,
+the frame and referrer rules, HSTS over HTTPS, the 50 MB request cap, and why
+`SameSite=Lax` cookies and not a token are the defence against cross-site
+requests — are [`web/web-api.md`](?doc=web/web-api.md) § 2's.
 
-- **Content-Security-Policy** — `default-src 'self'`; **`script-src 'self'`**
-  (no inline JS — a hard rule, enforced by a test); `style-src 'self'
-  'unsafe-inline'` (the 3D viewers need inline style); `img-src 'self' data:
-  blob:` (Plotly, and the image it makes in memory for a chart's PNG); `font-src 'self'` (KaTeX's math fonts, which ship in the vendor
-  folder, `installation.md` § 3); `object-src 'none'`; `frame-ancestors 'none'`; `base-uri`/`form-action`
-  `'self'`.
-- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
-  `Referrer-Policy: same-origin`, and **HSTS only when served over HTTPS**.
-- a **50 MB request cap** — over it, a JSON `413` naming the cap, not Flask's HTML default.
-- **no CSRF token layer**: cross-site request forgery is defended by
-  **`SameSite=Lax` cookies** (a third-party page can't ride your session on a
-  state-changing request); no CORS headers are emitted (same-origin only).
-  (`connect-src 'self'` and `form-action 'self'` limit where *molbuilder's own*
-  pages may send; neither is the CSRF defense.)
+### The rate limiter — its settings and routes
 
-### The rate limiter (the threat model `web-api.md` defers here)
-
-An **on-by-default** (`enabled`, below), **per-IP, in-process** limiter runs before every request. It blocks
-an IP for a **cooldown (default 1 hour)** on any of **three signals**:
-
-1. **Attack-string signature** — an immediate block. The path+query is
-   URL-decoded first (so `%3Cscript%3E` can't sneak through) and matched against
-   patterns for XSS (`<script`, `<meta http-equiv`, `document.cookie`), SQLi
-   (`union select`, `; drop table`), and path traversal (`/etc/passwd`,
-   `../../../`). This signal is on even when the count-based ones are off.
-2. **404-storm** — `threshold_404` (default **20**) *or more* 4xx responses within
-   `window_404_s` (default **30 s**): a scanner walking for files.
-3. **Total-burst** — `threshold_total` requests in `window_total_s`. **Disabled by
-   default** (`threshold_total = 0`) — a 60/60 s cap once throttled the app's own
-   1 Hz system-load poll, so it's opt-in.
-
-A blocked request gets an empty **`429`** with `Connection: close` and
-`Retry-After`. **Logged-in sessions and allowlisted IPs (loopback by default)
-bypass the limiter entirely.** State is in memory only — it clears on restart, and
-is per-process (another reason not to fan out to many workers).
+The limiter is `web/rate_limit.py`, a per-IP check run before every request (a
+Flask `before_request` hook), on by default and in process. The three signals,
+what each trips on, what a blocked address is answered, and who is never
+counted and why are [`ops/access-control.md`](?doc=ops/access-control.md) § 4.
+Its state is in memory only: it clears on restart, and each process keeps its
+own (another reason not to fan out to many workers).
 
 **Its settings** are the `rate_limit` section of `molbuilder.json`, each key
 checked where the config is read — a wrong type or an unlisted key is refused,
-naming it, before any server starts on it (`configuration.md` § 4):
+naming it, before any server starts on it ([`configuration.md`](?doc=configuration.md) § 4):
 
 | key | type | default | what it does |
 |---|---|---|---|
@@ -544,7 +506,7 @@ naming it, before any server starts on it (`configuration.md` § 4):
 | `window_404_s` · `threshold_404` | seconds above 0 · a count, `0` off | `30` · `20` | the 404-storm signal |
 | `window_total_s` · `threshold_total` | seconds above 0 · a count, `0` off | `60` · `0` | the total-burst signal (off by default) |
 | `cooldown_s` | seconds above 0 | `3600` | how long a block lasts |
-| `trust_proxy` | true / false | `false` | read the client's address from `X-Forwarded-For` |
+| `trust_proxy` | true / false | `false` | read the client's address from `X-Forwarded-For` — its first entry, which a visitor can forge ([`ops/access-control.md`](?doc=ops/access-control.md) § 4.2) |
 | `max_tracked_ips` | a count above 0 | `10000` | the most addresses held at once (the least recently seen dropped first) |
 | `allowlist` | addresses or networks | `["127.0.0.1", "::1"]` | never limited |
 
@@ -553,20 +515,17 @@ Two admin routes let an operator inspect and clear blocks:
 - `GET /api/admin/rate_limit/status` → `{enabled, blocked:[{ip,reason,ttl_s}], …}`
 - `POST /api/admin/rate_limit/clear` with `{"ip":"…"}` or `{"all":true}`
 
-Both require a logged-in **admin** — an email listed in the top-level `admin`
-section of `molbuilder.json`. **Absent or empty means anyone who can sign in** —
-which is already a named set, because `auth.providers[].allowed_users` is
-required — and naming addresses here narrows it. The restart route reads the
-same answer (`access-control.md` § 5):
+Both require a logged-in **admin**, named in the top-level `admin` section of
+`molbuilder.json`:
 
 ```json
 "admin": { "emails": ["operator@asu.edu"] }
 ```
 
-> **Gotcha:** the admin API needs **auth on**. Without an `auth` section (or under
-> `--no-auth`) there's no session key, so those two routes always answer `403`.
-> On the default localhost/no-auth shape that's fine — loopback is allowlisted and
-> can never be blocked — but if you want to *use* the admin API, enable auth.
+Who is an admin when the section is absent, and why, is
+[`ops/access-control.md`](?doc=ops/access-control.md) § 5; the restart route
+reads the same answer. With no sign-in both routes answer `403` — the admin API
+needs auth on ([`ops/access-control.md`](?doc=ops/access-control.md) § 7).
 
 ### Restarting the server from the browser
 
@@ -589,30 +548,17 @@ write, never the imports written inside the JavaScript itself — so a page coul
 run a new module beside an old one. A front-end change therefore needs no
 restart; a Python change does.
 
-**`POST /api/admin/reload` restarts the server only when two things are true** — absent
-(404) with no supervisor, refused (403) to a caller who is not an admin — so a
+**`POST /api/admin/reload` exists only on a supervised server and answers only
+an admin**: absent (404) with no supervisor — under `--no-supervise` or
+`--debug` — and refused (403) to a caller who is not an admin, so a
 misconfiguration reads as *the button is missing*, never as *anyone can restart
-the server*:
-
-1. **the server is supervised** — the default since 2026-08-04, so this gate is
-   normally already met. It is not met under `--no-supervise` or `--debug`,
-   because then nothing would bring the server back and stopping it would leave
-   a dead site with no way back from the browser. This one decides whether the
-   route **exists**, because it is a property of the deployment rather than of
-   who is asking;
-2. **the caller is an admin** — by default anyone who signed in, since reaching
-   a session required being named in a provider's required `allowed_users`. An
-   `admin` section narrows that when signing in and operating the process are
-   different privileges. This one decides what the route **answers**.
-
-The button is drawn hidden and revealed only after
-`GET /api/admin/reload/available` says this session may use it, so a session
-the `admin` section leaves out never sees it. It asks for confirmation first, naming the cost out loud: everyone
-using the server is disconnected, and workspace writes still in flight are lost
-(`persist` doesn't wait for the server — [`web/workspace.md`](?doc=web/workspace.md) § 6).
+the server*. Why each condition decides what it decides, the button drawn hidden
+until `GET /api/admin/reload/available` says this session may use it, and the
+confirm that names the cost: [`ops/access-control.md`](?doc=ops/access-control.md)
+§ 6.
 
 > **This does not make the dev server a production server.** Supervision only
-> respawns the same Werkzeug dev server; §2 still governs how it is exposed. Under
+> respawns the same Werkzeug dev server; § 2 still governs how it is exposed. Under
 > gunicorn or another process manager, pass `--no-supervise` — that manager owns
 > the process lifecycle, and a supervisor inside it is a second answer to a
 > question already answered. The route is then absent, because
@@ -620,19 +566,11 @@ using the server is disconnected, and workspace writes still in flight are lost
 
 ## 5. Configuration — `molbuilder.json`
 
-The server reads **`molbuilder.json`** from ONE place — the config directory
-(`configuration.md` § 2.1c); a `./molbuilder.json` in the launch directory is
-not read:
-
-```mermaid
-flowchart LR
-  ENV["$MOLBUILDER_CONFIG_DIR"] -->|"set"| USE["&lt;that dir&gt;/molbuilder.json"]
-  ENV -->|"unset"| XDG["$XDG_CONFIG_HOME/molbuilder/, else ~/.config/molbuilder/"]
-```
-
-The override is used **exactly as given** — no `molbuilder` component is
-appended, because the variable names *our* directory rather than a shared root.
-A malformed file refuses to start rather than silently misconfiguring.
+The server reads **`molbuilder.json`** from ONE place, `<config dir>` — where
+that is, and the order it is looked for in, is
+[`configuration.md`](?doc=configuration.md) § 2.1c; a `./molbuilder.json` in
+the launch directory is not read. A malformed file refuses to start rather than
+silently misconfiguring.
 
 **`molbuilder auth-setup` writes the file the server reads**, asked of the
 reader's own resolver (`runtime_config.write_config_scope`, as a merge), so the
@@ -647,10 +585,10 @@ the file may hold, what it is for and who reads it is
 | Key | Controls |
 |---|---|
 | `tls: {cert, key}` | HTTPS (CLI `--cert/--key` overrides) |
-| `auth: {providers:[…]}` | enable SSO login (§3) |
+| `auth: {providers:[…]}` | enable sign-in through an identity provider (§ 3) |
 | `auth.trust_proxy` | install `ProxyFix` for a reverse proxy |
-| *(run reports)* | **nothing goes here.** `molbuilder notify-token`, or the *This machine* tab, writes `notify_keys` in the config directory, and **that file is the switch**: it carries its own route, and the listener is registered because the file exists and names one. `notify_keys_file` and `notify_route` were retired on 2026-08-31 and are now refused ([`run-reports.md`](?doc=execution/run-reports.md) § 4.3) |
-| `rate_limit: {…}` | tune the limiter (§4 defaults) |
+| *(run reports)* | **nothing goes here.** `molbuilder notify-token`, or the *This machine* tab, writes `notify_keys` in the config directory, and **that file is the switch**: it carries its own route, and the listener is registered because the file exists and names one. `notify_keys_file` and `notify_route` are refused ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.3) |
+| `rate_limit: {…}` | tune the limiter (§ 4 defaults) |
 | `admin: {emails:[…]}` | who may clear the block list, restart the server, start the notebook and remove old run reports (§ 4) |
 | `paths: {projects}` | where the projects tree lives (§ 6) |
 | `envs: {siesta, pyscf, …}` | the conda-env names for the backends |
@@ -673,9 +611,9 @@ and the two values it asks, is [`configuration.md`](?doc=configuration.md)
 package writes both.
 
 **Your site's own values come from your site** — measured by `jobset probe`
-on it into its record, never written into this file (`configuration.md` § 4):
-partitions, QOS, GPUs and queue limits are the cluster's facts, and a job states
-which queue it uses. For ASU Sol specifically
+on it into its record, never written into this file ([`configuration.md`](?doc=configuration.md) § 4):
+the queues (each a partition and QoS pair), GPUs and queue limits are the
+cluster's facts, and a job states which queue it uses. For ASU Sol specifically
 those numbers and the reasoning behind them are in
 [`execution/asu-sol.md`](?doc=execution/asu-sol.md), which is documentation about
 a machine rather than a file you copy over your own config.
@@ -689,23 +627,18 @@ whereabouts. Every secret molbuilder keeps lives in its config directory's
 `secrets/`, each at a home molbuilder names; the config names only the TLS
 certificate and key, and a CAS server's `ca_certs`.
 
-**That directory is `$MOLBUILDER_CONFIG_DIR`, else `$XDG_CONFIG_HOME/molbuilder`,
-else `~/.config/molbuilder`** (`molbuilder.config_dir.config_dir`,
-`configuration.md` § 2.1c) — the same
+**That directory is `<config dir>`** (`molbuilder.config_dir.config_dir`,
+[`configuration.md`](?doc=configuration.md) § 2.1c) — the same
 one `molbuilder auth-setup` writes to, so a wizard-generated deployment and a
 hand-made one put their secrets in the same place.
-
-> **Files in an older `~/.molbuilder/` must move** to the config directory,
-> where the wizard and the server both look: `~/.molbuilder/` is not read, and
-> `secret_key_file` is refused by name (`configuration.md` § 2.1e).
 
 Being able to move the directory is not decoration. On an HPC login node
 `$HOME` is NFS-mounted and often snapshotted; `MOLBUILDER_CONFIG_DIR=/scratch/$USER/molbuilder`
 (or `XDG_CONFIG_HOME=/scratch/$USER`) is how you keep a credential off it.
 molbuilder cannot tell whether a directory is shared — it guarantees only that
-everything of its own lives under the one you name (`configuration.md`
+everything of its own lives under the one you name ([`configuration.md`](?doc=configuration.md)
 § 2.1c). That matters most for the run-report token
-([`run-reports.md`](?doc=execution/run-reports.md)), which is read on a
+([`execution/run-reports.md`](?doc=execution/run-reports.md)), which is read on a
 **compute node**.
 
 Initial setup (once per deployment host):
@@ -719,7 +652,7 @@ mkdir -p -m 700 "$cfg"
 # creates it on first run if you skip this.  Every credential lives in
 # `secrets/`; nothing molbuilder keeps sits beside the config.
 mkdir -p -m 700 "$cfg/secrets"
-conda activate molbuilder          # its Python below (installation.md M6)
+conda activate molbuilder          # its Python below (ops/installation.md M6)
 "${CONDA_PREFIX:?}/bin/python" -c "import secrets; print(secrets.token_hex(32))" > "$cfg/secrets/secret_key"
 chmod 600 "$cfg/secrets/secret_key"
 
@@ -739,7 +672,7 @@ Notes:
   tooling rotates them in place.
 - A CAS provider (e.g. ASURITE) has no client secret — nothing to create.
 - The same directory holds `molbuilder.json` itself — its one home: a file in
-  the launch directory is not read (`configuration.md` § 2.1a).
+  the launch directory is not read ([`configuration.md`](?doc=configuration.md) § 2.1a).
   Config and secrets sharing a directory is fine and is what the code does:
   the rule that protects you is *no secret in the config* — the config may be
   copied and diffed; the `0600` files in `secrets/` may not.
@@ -747,23 +680,21 @@ Notes:
 ## 6. What's on disk at runtime
 
 A running server keeps your work under **the projects tree**, found as
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5 says — the whole project/topic/structure/job tree. Config and secrets live in
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5 says — the whole `<project>/<topic>/<calculation>` tree. Config and secrets live in
 the config directory: `molbuilder.json` (`0600`) and `secrets/` (`0700`, each file in it `0600`). The rate-limiter's blocklist is memory
 only. The server writes nothing into its working directory and makes no
 shared-filesystem assumptions.
 
 ## 7. Test map
 
-- `test_rate_limit.py` — the full limiter contract (each signal, TTL expiry,
-  allowlist, XFF trust, the admin routes + role gate, the authenticated bypass).
-- `test_auth_config.py` — `molbuilder.json` auth validation + the session-cookie
-  security flags.
-- `test_cli_tls.py` — the TLS precedence (CLI > json), the bind/HTTPS behaviour;
-  a malformed `molbuilder.json` refused by the command that reads it.
-- `test_admin_reload.py` — a restart over a broken `molbuilder.json` refused
-  before anything is signalled: `serve restart`, `jupyter start`/`restart`, and
-  the Reload route (§ 1.0b).
-- `test_cli.py` — `--no-auth` refuses a non-loopback host.
-- `test_security_headers.py` — the header values, no page served carrying the
-  inline JavaScript the CSP `script-src 'self'` blocks, and a public bind
-  without TLS refused.
+The server's own tests. The gates' — the limiter, sign-in and the session
+cookie, `--no-auth`, the reload gate's 404 and 403 — are
+[`ops/access-control.md`](?doc=ops/access-control.md) § 9's map.
+
+| What | Where |
+|---|---|
+| TLS cert/key resolution — the flags over `molbuilder.json`, an incomplete pair falling back to HTTP; the bind and HTTPS behaviour; a malformed `molbuilder.json` refused by the command that reads it | `tests/test_cli_tls.py` |
+| The supervisor — the respawn loop; the supervisor never importing the app; a restart over a broken `molbuilder.json` refused before anything is signalled: `serve restart`, `jupyter start`/`restart`, and the Reload route's 409 (§ 1.0b) | `tests/test_admin_reload.py` |
+| The bind guard's refusal of a public interface without TLS (`serve foreground --host 0.0.0.0`, no certificate), before anything binds | `tests/test_security_headers.py::test_a_public_bind_without_tls_is_refused` |
+| The header values ([`web/web-api.md`](?doc=web/web-api.md) § 2) — the CSP's directives, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` on a page and on an API answer; HSTS over HTTPS (direct or `X-Forwarded-Proto`) and never over plain HTTP | `tests/test_security_headers.py` |
+| No inline JavaScript on any page served — a `<script>` with no `src`, an `on…` attribute, a `javascript:` URL, each of which the CSP's `script-src 'self'` would block in silence; every page of the route map, the sign-in page included, parsed as the browser parses it | `tests/test_security_headers.py::test_no_page_served_carries_inline_javascript` |

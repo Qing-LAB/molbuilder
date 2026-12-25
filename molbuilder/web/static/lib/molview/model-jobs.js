@@ -123,11 +123,10 @@ export function clone(v) {
  * box keys, inside the periodicity block -- the ones the answer names
  * (`box_fields`, the structure model's), kept with the structure as
  * `boxKeys`.  EVERY OTHER KEY of the structure's metadata -- today its order
- * record, `atom_order` (`model/overview.md` § 2.2a) -- rides whole in
- * `otherMetadata`, carried and never opened, so a key the server adds
- * reaches every road with no edit here.  The inbound translator reads it;
- * the outbound one writes `otherMetadata` back whole beside the keys it
- * unfolds. */
+ * record, `atom_order` (`model/atom-index.md` § 4) -- rides whole in
+ * `otherMetadata`, carried and never opened, so a key the server adds reaches
+ * every road with no edit here.  The inbound translator reads it; the outbound
+ * one writes `otherMetadata` back whole beside the keys it unfolds. */
 const shapedMetadataKeys = (boxKeys) =>
     ["regions", "annotations", "customized", ...boxKeys];
 
@@ -319,8 +318,8 @@ export function structureFromServer(payload) {
             boxKeys: boxKeys,
             /* THE ORDER THE ATOMS ARE IN, in the server's words -- worked
              * out there from the order record, like the resolved box
-             * (`model/overview.md` § 2.2a): null in the user order.  Shown, never
-             * sent back. */
+             * (`model/atom-index.md` § 4): null in the user order.  Shown,
+             * never sent back. */
             orderSaid: typeof payload.atom_order_said === "string"
                 ? payload.atom_order_said : null,
             /* THE LABELS SERVED BESIDE EVERY STRUCTURE (the answer's
@@ -677,7 +676,7 @@ function requestBodyFor(input) {
                                         : { frames: true };
     // A project file is read BY THE SERVER, which owns file access and the
     // pairing with the sidecar — the browser sends a path and no text — in
-    // the user order when the caller asks (`model/overview.md` § 2.2a).
+    // the user order when the caller asks (`model/atom-index.md` § 4).
     if (typeof input.path === "string" && input.path) {
         return Object.assign({ path: input.path },
                              input.restore === true ? { restore: true } : {},
@@ -780,19 +779,6 @@ export function createWriteOut(handed) {
  *                      one atom selected never reaches the network.  It says
  *                      nothing about zero: that case belongs to
  *                      `emptySelection` alone.
- *   `checkpoint`     — WHETHER THIS OPERATION LAYS DOWN A TIMELINE POINT
- *                      (user, 2026-09-07).  A row that declares `true` records
- *                      a state when it lands, so Retract steps back exactly
- *                      one of them; a row that declares `false` only refreshes
- *                      the draft -- what would be lost if the tab closed --
- *                      and leaves the sequence where it is.
- *                      IT IS A COLUMN RATHER THAN A BLANKET RULE because
- *                      "does this deserve a point to come back to?" is a
- *                      property OF AN OPERATION, and the table is where this
- *                      module keeps those.  Written as a rule in the gate
- *                      instead, the first operation that wanted the other
- *                      answer would have to be special-cased there, which is
- *                      how the gate stops being one piece of code.
  *   `ordered`        — WHICH TRACK THE GROUP COMES FROM, and it is the whole
  *                      of § 11.6's split expressed as data.  `selection` is a
  *                      SET -- `add()` sorts, and *All* / *Invert* / a filter
@@ -813,13 +799,13 @@ export function createWriteOut(handed) {
  */
 export const OPERATIONS = {
     translate:             { emptySelection: "all",    needsExactly: null,
-                             group: "indices", checkpoint: true },
+                             group: "indices" },
     rotate:                { emptySelection: "all",    needsExactly: null,
-                             group: "indices", checkpoint: true },
+                             group: "indices" },
     // ORDERED: the tilt direction is first -> second, so which was first is
     // the answer, not a detail of how the two were picked.
     orient:                { emptySelection: "refuse", needsExactly: 2,
-                             group: "anchors", ordered: true, checkpoint: true },
+                             group: "anchors", ordered: true },
     // NOT ordered, and the arity is the reason: a set of ONE has no ambiguous
     // first.  It also shares the Atom tab with Delete, which is a set gesture
     // -- turning the ruler on there to serve an op with no order problem would
@@ -833,15 +819,13 @@ export const OPERATIONS = {
     // structure could not start one.  The origin is where `slab` already
     // places from, so the two agree about where the world begins.
     add_atom:              { emptySelection: "origin", needsExactly: 1,
-                             group: "anchor_index", scalar: true,
-                             checkpoint: true },
+                             group: "anchor_index", scalar: true },
     delete:                { emptySelection: "refuse", needsExactly: null,
-                             group: "indices", checkpoint: true },
+                             group: "indices" },
     // Placed absolutely, so it reads no selection -- the one edit whose panel
     // gives the same answer with atoms picked or none (redesign plan § 3).
     slab:                  { emptySelection: "all",    needsExactly: null,
-                             wholeStructure: true, group: null,
-                             checkpoint: true },
+                             wholeStructure: true, group: null },
     /* A LOAD IS AN EDIT (user, 2026-09-07).  Loading a file or running a
      * generator ADDS to what is open rather than replacing it, so it comes
      * through the same door every other edit does -- which is what gives it
@@ -849,8 +833,7 @@ export const OPERATIONS = {
      * point for free.  It reads no selection: the incoming fragment is placed
      * on the world origin, so there is nothing a picked atom could mean. */
     append:                { emptySelection: "all",    needsExactly: null,
-                             wholeStructure: true, group: null,
-                             checkpoint: true },
+                             wholeStructure: true, group: null },
 };
 
 /* WHERE A STRUCTURE KEEPS THE RUN RECORDS IT CARRIED INTO A RUN -- one key of
@@ -977,11 +960,7 @@ export function createEdits(handed) {
          * nothing to say, which is a different thing from not being checked. */
         const adopted = handed.apply(applied.structure, applied.coordinates,
                      countChanged(structure, applied.structure),
-                     applied.notices,
-                     /* WHETHER THIS ONE IS WORTH COMING BACK TO -- the row's
-                        own declaration, carried to the gate rather than
-                        decided there. */
-                     spec.checkpoint !== false);
+                     applied.notices);
         // Not adopted (the model's gate, § 9.4): nothing happened.
         return adopted ? applied.structure : null;
     };

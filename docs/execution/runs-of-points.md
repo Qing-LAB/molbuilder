@@ -3,7 +3,7 @@
 **Role:** contract
 **Domain:** execution
 **Owns:** the run-of-points rules, stated once — the words, the data and configuration that drive a run of points, its operations, rules, readers and doors: what *ran*, *done*, *failed*, *not run* and *still to run* mean, the run's state, when a point's end sends an event, and the count and the pace.
-**Read with:** [`job-system.md`](?doc=execution/job-system.md) § 5.4 (what a stage takes, launching again) and § 6.0 (the launch) · [`project-layout.md`](?doc=execution/project-layout.md) § 1.4a (a folder's record) and § 1.6.1 (one start per run) · [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 (a run's states) · [`run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.8, § 2.9 (what a run says) · [`architecture.md`](?doc=execution/architecture.md) § 3.3 (the kind table) · [`engines/transport.md`](?doc=engines/transport.md) § 2a.11 and [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11 (each kind's own)
+**Read with:** [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4 (what a stage takes, launching again) and § 6.0 (the launch) · [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a (a folder's record) and § 1.6.1 (one start per run) · [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 (a run's states) · [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.8, § 2.9 (what a run says) · [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3 (the kind table) · [`engines/transport.md`](?doc=engines/transport.md) § 2a.11 and [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) (each kind's own)
 
 > *The user, 2026-10-30*: *"make sure this unification is a framework level, api level work, use config file and
 > dir design to drive this, abstraction helps to unify the two, and clear contract and config file/data design
@@ -59,6 +59,9 @@ converged in 38 NEGF iterations*.
 
 ## 1. The words
 
+The project's word index is [`README.md`](?doc=README.md), *Words this repository uses in a specific way*; science
+terms are in [`science/overview.md`](?doc=science/overview.md) § 8. The words below are this chapter's own.
+
 Every word below is used in one sense only, in this chapter, in the data keys (§ 2) and in the doors' names (§ 6).
 The kinds' own words map onto them in the last two columns.
 
@@ -74,20 +77,20 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
 | **listing order** | the order the run's points are listed in everywhere — `status`, the index, the Results ladder, the first point short of done | frames outer, each frame's voltages in the description's order | `relax`, `fc`, then the optical frames in the order they were planned |
 | **prepared point** | a point whose deck prep writes, in its **prepared folder** below the stage | every point: `04_device/f001/v0.2/` | `relax`, `fc`: `01_freq/relax/`, `01_freq/fc/` |
 | **planned point** | a point the run's own job adds while the run goes, by the after-step of its **planner** (§ 1.2), in a **container** below the run; its deck is its container's prepared folder's, copied from the run's own copy in the container | — | each optical frame, planned by `fc`, in `optical/`, its deck `01_freq/optical/`'s |
-| **container** | a folder below the run that holds planned points — a container folder ([`project-layout.md`](?doc=execution/project-layout.md) § 1.4a), opened with the run, holding the run's own copy of its points' prepared files, from which each is filled — and the job's programs its points run, one copy (§ 1.2, *What a planned point's folder holds*) | — | `optical/` |
-| **phase** | what work a point does — one kind of deck. Points of one phase cost alike, so a pace and a count are a phase's. (A run's phase, not a part of an engine's output, [`run-reports.md`](?doc=execution/run-reports.md) § 2.8) | the stage: every point one phase | `relax`, `fc`, `optical` |
+| **container** | a folder below the run that holds planned points — a container folder ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a), opened with the run, holding the run's own copy of its points' prepared files, from which each is filled — and the job's programs its points run, one copy (§ 1.2, *What a planned point's folder holds*) | — | `optical/` |
+| **phase** | what work a point does — one kind of deck. Points of one phase cost alike, so a pace and a count are a phase's. (A run's phase, not a part of an engine's output, [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.8) | the stage: every point one phase | `relax`, `fc`, `optical` |
 | **round** | the points walked together and reported together: every point of a round runs before the next round's, and the last of a round to end says the round's outcome | one voltage at every frame | one phase |
 
 ### 1.2 How a point runs
 
 | word | what it is | a transport stage | a SIESTA vibration |
 |---|---|---|---|
-| **start** | what a point starts from: another point of the run — its **source** — and the files it takes from it; one hand-over (§ 3, op. 5), recorded in `.continued-from` (below) | the closest earlier voltage in its frame, its `.TSDE`; a frame's first voltage none (its gathered seed) | `fc` from `relax`'s `.DM`; an optical frame from `fc`'s `.DM`; `relax` none |
+| **start** | what a point starts from: another point of the run — its **source** — and the files it takes from it; one run's hand-over (`materialize.HandOver`; § 3, op. 5) — not the page's hand-over to Task setup — recorded in `.continued-from` (below) | the closest earlier voltage in its frame, its `.TSDE`; a frame's first voltage none (its gathered seed) | `fc` from `relax`'s `.DM`; an optical frame from `fc`'s `.DM`; `relax` none |
 | **need** | a point that must have **ran** (§ 1.3) before this one runs: its start's source, and any whose result it reads. Up the chain, a need that ended without running ends what builds on it | its start's source | `fc` needs `relax`; an optical frame needs `fc` |
 | **taken over** | a point **done** in the stage's newest launched run, copied whole into the new run by a warm launch and not run again — its one record its index entry's `taken_from`, the point that computed it (one hop, § 2.3); or one carried from another stage, or taken from a finished calculation a reuse names (below) | `f000/v0`, done in `run-0`, copied whole into `run-1` | the first stage's `relax` call, taken over by a displacement sweep's later stage |
-| **relaunch** | what a launch again does with a point short of done: **again** — from its start, as the first walk ran it; or **continue** — from its own last state, its job's warm files handed over from its last run's folder, and where its kind says it goes on, written by launch into its deck (`continues_at`, § 2.2); a point its last run left none of those files, or one its kind says cannot go on from what it left (`continues_at`), is walked from its start, as *again* — one question, `continuation.warm_left`, asked by the walk and the run's record; the words ask its two parts, the files and the kind's answer, to say each (`continuation.resumed_in`) | again | `relax` continue, from its last geometry; `fc` continue, from the whole atoms the runs before it finished, its first atom written by launch ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6); the optical frames again |
-| `wall` | **one** — the run's points share the stage's one time limit, counted from the run's start; **each** — every point is told the card's time limit, the job's time limit their sum ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) | each | one |
-| **the walk** | the job's script that runs the run's points round by round, `launch/<stem>-sweep.run.sh`: a **walk step** for each prepared point it runs, a **loop step** for each container — the planned points there, as its kind's pick names them, before each (*The kind's pick*, below) | | the optical calls its pick names, by the stage's `raman-order` weights ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0) |
+| **relaunch** | what a launch again does with a point short of done: **again**, from its start, or **continue**, from its own last state (below) | again | `relax` continue, from its last geometry; `fc` continue, from the whole atoms the runs before it finished, its first atom written by launch ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6); the optical frames again |
+| `wall` | **one** — the run's points share the stage's one time limit, counted from the run's start; **each** — every point is told the card's time limit, the job's time limit their sum ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) | each | one |
+| **the walk** | the job's script that runs the run's points round by round, `launch/<stem>-sweep.run.sh`: a **walk step** for each prepared point it runs, a **loop step** for each container — the planned points there, as its kind's pick names them, before each (*The kind's pick*, below) | | the optical calls its pick names, by the stage's `raman-order` weights ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
 | **the kind's steps** | the kind's own work in the job around a point's engine, verbs of the job's bundle: **before**, **after** and the run's **finish step** (below) | none | `plan` (before), `record` (after), `pick` (before each optical call, in `optical/`), `finish-run` (finish) — § 8 |
 | **report steps** | the two steps around every point's engine — `point started`, `point ended` — which stamp the index, run the kind's steps in their place, and say the run's events | | |
 
@@ -96,108 +99,18 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
   before the point runs. A point with no start begins from what its run gathered, or from what prep wrote. A point
   **continued** from its own last run (§ 3, op. 4) has one too, naming that run's point — said *continued from*.
   **A point taken over has none**: where it came from is its index entry's `taken_from`, the one record (§ 2.3).
+- **Relaunch**: **again** — from its start, as the first walk ran it; **continue** — from its own last state,
+  its job's restart files handed over from its last run's folder, and, where its kind says it goes on, that place
+  written by launch into its deck (`continues_at`, § 2.2). A point its last run left none of those files, or one
+  its kind says cannot go on from what it left (`continues_at`), is walked from its start, as *again*: one
+  question, `continuation.warm_left`, asked by the walk and the run's record; the words ask its two parts — the
+  files and the kind's answer — to say each (`continuation.resumed_in`).
 - **The kind's steps**: *before* writes what the engine reads; *after* records what the point came to — and, for a
   planner, plans its points; the *pick* names the next of a container's points (below); the *finish step* runs once
   no point is left to run.
 - **The next point.** A container's planned points run as its kind's pick names them, one at a time, in a file in
   the container's folder, `next-point` (`runfiles.NEXT_POINT_FILE`; *The kind's pick*, below): a kind that plans
   points into a container picks them. **The shell decides nothing**: it reads one name.
-- **The kind's pick**
-  *(the person, 2026-12-19: "the weight is assigned to a mode by the user, and if this is an unfinished mode in the
-  current running, it will participate in the next round of weight-based selection"; "consolidate, and check again
-  for logic, practical and framework level design"; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12,
-  part 0)*. A kind **picks** where its kind table's `steps` name the moment **`pick`** — a verb of its bundle, the
-  one answer to *this kind picks*; its declaration's **`queue`** part (§ 2.2) is the same rule asked on this machine.
-  Its containers are planned as every container is and walked by its pick — the one way a container is walked
-  *(the person, 2026-12-19: no name order kept for a kind that does not pick: none plans into a container)*. These
-  rules are this design's one home; § 5.12 part 0 points here.
-  1. **The planner plans every point** (op. 11): the pick chooses which of them run, and when.
-  2. **The pick is made on the job, before each point.** Prep writes a **pick script** beside every point's run
-     script, as it writes the plan script and the finish script (`<label>_<NN>_<stage>.pick.sh`, its catalogue
-     row; rendered by `runwrap.render_step_alone`, its report step `point pick`); the launch copies it, with the
-     finish script and the bundles prep wrote beside them, into the run's container; **the loop step runs it there
-     each time round, before it reads `next-point`**. What the pick reads — a file the person changes while the run
-     goes — so counts from the very next point, the first of a walk included. Launch writes no first pick; the
-     after-step writes none. A stage prepared before the pick script existed is refused at launch, naming its prep,
-     as op. 17 refuses one prepared before the finish script.
-  3. **The pick writes `next-point`**: a planned point's name, and the loop step runs it; nothing, and the loop
-     step ends — no name order, no fallback. It stamps the point it names (`picked`, on its index entry) and
-     never names a point so stamped: a point is picked at most once a run. The first pick's `next-point` is the
-     walk begun, the mark a requeued job reads (§ 3, *the walk starts once*).
-  4. **What is to come: each point's `turn`** — its place in what is to come: 0 the point the pick names now, 1
-     the one after, and so on; none for a point the pick would not run, or one ended. **A point's state says what
-     happened to it** in the run (§ 1.3), **its turn what is to come**: two answers, never one word for both. Each
-     pick writes the turns on the index entries, on the job. On this machine they come from the declaration's
-     `queue` part — the kind's composer, given the run's rows and the stage's files as they are now — for **the
-     stage's newest run alone**: while its walk goes, as the walk will go on; once its walk has ended, as a launch
-     again would walk it (rule 10). An older run's rows carry no turn: they read as it ended.
-     `continuation.points_state` asks it — the one reader that knows whether the walk has ended and which run is
-     the stage's newest — before each count it makes: while the walk goes, over the rows `point_rows` gives; once
-     it has ended, after `never_reached`. **The rows carry the turn** (`runpoints.rows_of` on the job, the rows
-     `points_state` returns on this machine), with what the kind's composer gives beside it (a vibration: the
-     mode's weight and where it comes from), so the shared code reads it without naming a kind: the pace and the
-     time-limit warning count the points with a turn (§ 4.7), and the kind's count reads its rows.
-  5. **Left out.** At the run's end after an empty pick — on the job (rule 6), or the end alone a launch runs
-     (rule 10) — every point of the container **never picked** and not ended is stamped **left out** (`left_out`,
-     with the kind's reason — a vibration's *its mode is off*): it did not run, by the kind's choice — never *not
-     run*, never short of done. A point picked and not ended is *not run*; so is every point not ended of
-     a walk ended otherwise — the time limit, a stop, a pick that failed (§ 4.5) — and the run's words name the
-     first short of done in listing order (§ 4.4), which may be one the pick would not have run. **How the last
-     pick ended** is the index's top-level **`pick_ended`** (§ 2.3, beside `finish`): `empty`, with the kind's
-     reason for what it leaves out, or `failed`, with why — written by the pick, or by a launch whose own pick
-     found nothing (`empty`, with the reason the declaration's `queue` part gives with its empty answer, rule
-     10). The run's end reads it, so the shared close names no kind.
-  6. **The run's end runs once**: at the end of the point that leaves no point still to run (§ 4.6) —
-     a point left out has ended; else at the loop step's end, where the walk runs the finish script in the
-     container — `point finish`, as op. 17 runs it alone: the index closed (rule 5's stamps included), the
-     finish step run and stamped, `finish` sent — unless the index already holds a `finish`.
-  7. **The run's state**: finished when every point is done or left out (§ 4.4).
-  8. **A pick that fails** — its report step `point pick` — records `pick_ended: failed` and why, says it in the
-     walk's log and exits non-zero; the loop step ends and the run's end runs (rule 6), stamping each point not ended *not run*, *the pick
-     failed: …* (`runpoints.close`): the run is failed, its first point short of done named. `point finish` joins
-     `point ended` as a writer of § 2.3's `not_run`, `left_out` and `finish`.
-  9. **Who reads what the job decided.** A picking container's `left_out`, `not_run` reasons, `picked` stamps and
-     turns are the index's alone (§ 2.3: never a second record of what a point computed — its folder says that —
-     but the job's decisions about a point are the index's): **on the job** by `runpoints.rows_of`, whose `ended`,
-     `state` and `done` `close`, `run_state` and `still_to_run` read — a point left out has ended, and is not still
-     to run — the turns as rule 4 says; **on this machine** the stamps by the readers § 2.3 names, the turns never
-     (rule 4). **_Left out_ is a run's state word** wherever one is checked or shown:
-     `parse/dirs/job.py`'s `RUN_STATES` and `FINAL_STATES`, `_run_ending.ENDED_WORDS`, a run's states in
-     [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, and the pages' state maps (`trajectory/core.js`
-     `_badgeKind`, `state-chip.js`). `runpoints.tally` counts taken over, failed, not run and not done — a
-     point left out in none of them, as a done one is; the kind counts its points left out from its rows.
-  10. **A launch again** takes the done points over and opens the rest again, left-out points among them (op. 2,
-     op. 6). It asks the same pick, **dry, on this machine, as the next walk will see the run** — the
-     done points taken over, none picked yet — through the declaration's `queue` part: something to pick, and the
-     loop step is walked, the job's pick deciding each point; nothing to pick and no other point to walk, and
-     **no point runs**: **refused where the run is finished** — naming `--cold` where every point is done, as op. 17
-     does; in the kind's words of why nothing is left where some point is left out — **else** the new run takes the
-     done points over and opens the rest again, as above, and its walk's one step is **the run's end alone**
-     (`point finish`, op. 17's), in the container as rule 6 runs it, the launch writing `pick_ended: empty` — so the
-     end stamps rule 5's *left out* on every point not done: a run whose call failed, its mode then set off, ends
-     finished. For a picking kind op. 17's end alone always runs in the container. The next step asks the same dry
-     pick ([`job-system.md`](?doc=execution/job-system.md), *The next step*).
-- **What a planned point's folder holds** *(the person, 2026-12-19: "why the program
-  files, if identical, not able to share across calculation folder? isn't it just the data that is different?")*.
-  **What is its own**: what its planner writes for it — its coordinates, its start's record, its folder's record —
-  and, copied in, its deck and its run script. **What its engine reads only from the folder it runs in**: the
-  calculation's shared package (SIESTA's pseudopotentials). Nothing else. **The job's programs** — the monitor's
-  bundle and the kind's — and the scripts that run in the container (the finish and pick scripts) are the run's:
-  **one copy, in the container**, the run's own (§ 1.1), which every planned point in it uses; the plan script is
-  its planner's, beside the planner's run script. The run script names the folder its
-  programs are in once (`_mb_programs`, set beside the job's python `_mb_py`): `..` for a planned point, its
-  container; `.` for every other run. Every start of a program, and every check that one is there and loads, goes
-  through it — so a program missing or not loading stops the point before its engine, the words saying
-  where it looked; the words of a step that failed name its program by its file name alone. The catalogue marks
-  the travelling rows a planned point gets (`runfiles`, a column of its rows); `runfiles.beside_the_deck(…,
-  planned=True)` is the one list of them — the marked rows alone, the job's finish not appended — read by the
-  planner's step as it opens a point (op. 11) and by a launch as it opens one again (op. 6, `materialize.bring_files`
-  told that list, never prep's `Job.beside_deck`); op. 17's end alone copies nothing into a planned point (rule
-  10). [`project-layout.md`](?doc=execution/project-layout.md)
-  § 1.6.5 holds: every file is a real copy — the container lies in the run and travels with it, a path inside the
-  run, never a link — and nothing writes a program. A prepared point — `relax`, `fc`, a transport point — keeps its
-  copies. *Why*: the programs are the same in every point and about 1 MB in each folder; a run planning
-  every mode of 300 plans 601 points.
 - **A point carried**: for a stage that **continues from** another, a point its kind carries, done in that
   stage's run, is taken over with each file named for the stage it now lies in.
 - **A planner carried plans again.** What a planner planned in another stage's run belongs to that run's
@@ -206,11 +119,125 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
   step, from the **plan script** prep writes beside every point's run script as it writes the finish script
   (`<label>_<NN>_<stage>.plan.sh`), its report step `point planned`: the kind's after-step on the point as
   computed, told a clean exit, its failure the point's `step_error` and the run's end; where it plans nothing left
-  to run, the run's end (a SIESTA vibration's *Refine Raman* stage, [`engines/vibration.md`](?doc=engines/vibration.md)
-  § 5.12). The first pick after it, its next-point written, is the walk begun (*The kind's pick*, rule 3). **So does a planner
+  to run, the run's end (a SIESTA vibration's *Refine Raman* stage, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+  § 3). The first pick after it, its next-point written, is the walk begun (*The kind's pick*, rule 3). **So does a planner
   taken over from the stage's own run that took it over too** (its entry's `taken_from`) **and lists no point it
   planned** (`runpoints.taken_over_unplanned`, which `stage_rows` asks too): that run's planning never ran — its job stopped before it — or failed, and a launch again
   plans this stage's points from it, said *«planner» taken over, planning this stage's «unit»s again*.
+
+#### 1.2a The kind's pick
+
+*(the person, 2026-12-19: "the weight is assigned to a mode by the user, and if this is an unfinished mode in the
+current running, it will participate in the next round of weight-based selection"; "consolidate, and check again
+for logic, practical and framework level design"; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+§ 3)*
+
+A kind **picks** where its kind table's `steps` name the moment **`pick`** — a verb of its bundle, the one answer
+to *this kind picks*; its declaration's **`queue`** part (§ 2.2) is the same rule asked on this machine. Its
+containers are planned as every container is and walked by its pick — the one way a container is walked *(the
+person, 2026-12-19: no name order kept for a kind that does not pick: none plans into a container)*. These rules
+are this design's one home; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.2 points here.
+
+1. **The planner plans every point** (op. 11): the pick chooses which of them run, and when.
+2. **The pick is made on the job, before each point.** Prep writes a **pick script** beside every point's run
+   script, as it writes the plan script and the finish script (`<label>_<NN>_<stage>.pick.sh`, its catalogue
+   row; rendered by `runwrap.render_step_alone`, its report step `point pick`); the launch copies it, with the
+   finish script and the bundles prep wrote beside them, into the run's container; **the loop step runs it there
+   each time round, before it reads `next-point`**. What the pick reads — a file the person changes while the run
+   goes — so counts from the very next point, the first of a walk included. Launch writes no first pick; the
+   after-step writes none. A job an older molbuilder prepared is refused at launch
+   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+3. **The pick writes `next-point`**: a planned point's name, and the loop step runs it; nothing, and the loop
+   step ends — no name order, no fallback. It stamps the point it names (`picked`, on its index entry) and
+   never names a point so stamped: a point is picked at most once a run. The first pick's `next-point` is the
+   walk begun, the mark a requeued job reads (§ 3, *the walk starts once*).
+4. **What is to come: each point's place** (the field `turn`) — 0 the point the pick names now, 1 the one after,
+   and so on; none for a point the pick would not run, or one ended. **A point's state says what happened to it**
+   in the run (§ 1.3), **its place what is to come**: two answers, never one word for both. Each pick writes the
+   turns on the index entries, on the job. On this machine they come from the declaration's `queue` part — the
+   kind's composer, given the run's rows and the stage's files as they are now — for **the stage's newest run
+   alone**: while its walk goes, as the walk will go on; once its walk has ended, as a launch again would walk it
+   (rule 10). An older run's rows carry no turn: they read as it ended. `continuation.points_state` asks it — the
+   one reader that knows whether the walk has ended and which run is the stage's newest — before each count it
+   makes: while the walk goes, over the rows `point_rows` gives; once it has ended, after `never_reached`. **The
+   rows carry the turn** (`runpoints.rows_of` on the job, the rows `points_state` returns on this machine), with
+   what the kind's composer gives beside it (a vibration: the mode's weight and where it comes from), so the
+   shared code reads it without naming a kind: the pace and the time-limit warning count the points with a turn
+   (§ 4.7), and the kind's count reads its rows.
+5. **Left out.** At the run's end after an empty pick — on the job (rule 6), or the end alone a launch runs
+   (rule 10) — every point of the container **never picked** and not ended is stamped **left out** (`left_out`,
+   with the kind's reason — a vibration's *its mode is off*): it did not run, by the kind's choice — never *not
+   run*, never short of done. A point picked and not ended is *not run*; so is every point not ended of a walk
+   ended otherwise — the time limit, a stop, a pick that failed (§ 4.5) — and the run's words name the first
+   short of done in listing order (§ 4.4), which may be one the pick would not have run. **How the last pick
+   ended** is the index's top-level **`pick_ended`** (§ 2.3, beside `finish`): `empty`, with the kind's reason for
+   what it leaves out, or `failed`, with why — written by the pick, or by a launch whose own pick found nothing
+   (`empty`, with the reason the declaration's `queue` part gives with its empty answer, rule 10). The run's end
+   reads it, so the shared close names no kind.
+6. **The run's end runs once**: at the end of the point that leaves no point still to run (§ 4.6) — a point left
+   out has ended; else at the loop step's end, where the walk runs the finish script in the container — `point
+   finish`, as op. 17 runs it alone: the index closed (rule 5's stamps included), the finish step run and
+   stamped, `finish` sent — unless the index already holds a `finish`.
+7. **The run's state**: finished when every point is done or left out (§ 4.4).
+8. **A pick that fails** — its report step `point pick` — records `pick_ended: failed` and why, says it in the
+   walk's log and exits non-zero; the loop step ends and the run's end runs (rule 6), stamping each point not
+   ended *not run*, *the pick failed: …* (`runpoints.close`): the run is failed, its first point short of done
+   named. `point finish` joins `point ended` as a writer of § 2.3's `not_run`, `left_out` and `finish`.
+9. **Who reads what the job decided.** A picking container's `left_out`, `not_run` reasons, `picked` stamps and
+   turns are the index's alone (§ 2.3: never a second record of what a point computed — its folder says that —
+   but the job's decisions about a point are the index's): **on the job** by `runpoints.rows_of`, whose `ended`,
+   `state` and `done` `close`, `run_state` and `still_to_run` read — a point left out has ended, and is not still
+   to run — the turns as rule 4 says; **on this machine** the stamps by the readers § 2.3 names, the turns never
+   (rule 4). **_Left out_ is a run's state word** wherever one is checked or shown: `parse/dirs/job.py`'s
+   `RUN_STATES` and `FINAL_STATES`, `_run_ending.ENDED_WORDS`, a run's states in
+   [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, and the pages' state maps
+   (`trajectory/core.js` `_badgeKind`, `state-chip.js`). `runpoints.tally` counts taken over, failed, not run and
+   not done — a point left out in none of them, as a done one is; the kind counts its points left out from its
+   rows.
+10. **A launch again** takes the done points over and opens the rest again, left-out points among them (op. 2,
+    op. 6). It asks the same pick, **dry, on this machine, as the next walk will see the run** — the done points
+    taken over, none picked yet — through the declaration's `queue` part: something to pick, and the loop step is
+    walked, the job's pick deciding each point; nothing to pick and no other point to walk, and **no point runs**:
+    **refused where the run is finished** — naming `--cold` where every point is done, as op. 17 does; in the
+    kind's words of why nothing is left where some point is left out (a SIESTA vibration's *no mode on is left to
+    run: raise a weight in `<NN>_<stage>/raman-order`*, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+    § 3.1, item 4) — **else** the new run takes the done points over and opens the rest again, as above, and its
+    walk's one step is **the run's end alone** (`point finish`, op. 17's), in the container as rule 6 runs it, the
+    launch writing `pick_ended: empty` — so the end stamps rule 5's *left out* on every point not done: a run whose
+    call failed, its mode then set off, ends finished. For a picking kind op. 17's end alone always runs in the
+    container. The next step asks the same dry pick ([`execution/job-system.md`](?doc=execution/job-system.md),
+    *The next step*).
+
+#### 1.2b What a planned point's folder holds
+
+*(the person, 2026-12-19: "why the program files, if identical, not able to share across calculation folder? isn't
+it just the data that is different?")*
+
+| what | where it lies | why there, and whose |
+|---|---|---|
+| its coordinates, its start's record, its folder's record | the point's own folder | its planner writes them for it |
+| its deck and its run script | the point's own folder | copied in (the travelling rows, below) |
+| the calculation's shared package (SIESTA's pseudopotentials) | the point's own folder | its engine reads it only from the folder it runs in |
+| the job's programs — the monitor's bundle and the kind's — and the scripts that run in the container (the finish and pick scripts) | **one copy, in the container**, the run's own (§ 1.1), which every planned point in it uses | the run's |
+| the plan script | beside the planner's run script | its planner's |
+
+Nothing else lies in a planned point's folder.
+
+- **One folder names the programs.** The run script names the folder its programs are in once, `_mb_programs`
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 1, step 7): for a planned point it is `..`,
+  its container. Every start of a program goes through it — so a program missing or not loading stops the point
+  before its engine, the words saying where it looked; the words of a step that failed name its program by its
+  file name alone.
+- **The travelling rows.** The catalogue marks the travelling rows a planned point gets (`runfiles`, a column of
+  its rows); `runfiles.beside_the_deck(…, planned=True)` is the one list of them — the marked rows alone, the
+  job's finish not appended — read by the planner's step as it opens a point (op. 11) and by a launch as it opens
+  one again (op. 6, `materialize.bring_files` told that list, never prep's `Job.beside_deck`); op. 17's end alone
+  copies nothing into a planned point (§ 1.2a, rule 10).
+- **Real copies.** [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5 holds: every file is
+  a real copy — the container lies in the run and travels with it, a path inside the run, never a link — and
+  nothing writes a program. A prepared point — `relax`, `fc`, a transport point — keeps its copies.
+- *Why*: the programs are the same in every point and about 1 MB in each folder; a run planning every mode of 300
+  plans 601 points.
 
 ### 1.3 How a point and the run are judged
 
@@ -225,7 +252,7 @@ Where each of these lies on disk, and the one door that names each, is § 2.4.
 | **queued** | launched and not started yet: its job waits in the queue, or the walk has not reached it; *pending* before any launch |
 | **left out** | its kind's pick never chose it, and its run ended on a pick that found nothing — its reason beside it (§ 1.2, *The kind's pick*, rule 5). Never *not run*, never short of done: it did not run, by the kind's choice |
 | **ended** | it ran or failed, it was taken over, it is not run, or it is left out |
-| **not ended** | not ended yet — pending, queued or running, its result still to come: the one word (`runpoints.NOT_ENDED`) a reader says such a point by beside the ended ones — a transport record's pending points, the Raman view's side with no result ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) |
+| **not ended** | not ended yet — pending, queued or running, its result still to come: the one word (`runpoints.NOT_ENDED`) a reader says such a point by beside the ended ones — a transport record's pending points, the Raman view's side with no result ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2) |
 | **still to run** | not ended, and every need up its chain that has ended ran (§ 4.3) |
 | **the run finished** | by the kind's rule — **done**: every point done (a vibration's: its result is built from them all); **ran**: every point ran, converged or not (a transport stage's: the converged column says the rest) — a point left out counting as either. Otherwise failed, naming the first point short of done |
 
@@ -235,9 +262,9 @@ finished, not converged (SCF NO)*, each word composed by one function (`runpoint
 `runpoints.not_done_words`, a transport round's words and `status`'s point rows) — and count the wider set *short of
 done*, *9 of 121 calls short of done*, or *not done* where every one of them ran to its end (`run_state`, § 4.4); the
 run script's line after a point's failure says *this point failed: a launch again …*
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5). A reuse, which judges another calculation's results by
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5). A reuse, which judges another calculation's results by
 the done door alone, says the wider word and the door's reason — *… is short of done -- stopped before its end*
-([`engines/transport.md`](?doc=engines/transport.md) § 2a.16).
+([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 1).
 
 ```mermaid
 stateDiagram-v2
@@ -270,22 +297,24 @@ stateDiagram-v2
 | **the index** | the run's one record of its points as the job sees them, at the run's root (§ 2.3) | | |
 | **count** | the run's progress, in the kind's words; beside the points done, how many were *taken over*, and how many *failed*, are *not run* and ran but are *not done* — and, the kind's own, *left out* — each said where there are any *(the user, 2026-10-29)*; where its kind picks, what is to come | *7 of 12 points done, 3 taken over, 1 failed, 2 not run, 1 not done (3 frames × 4 voltages)* | *relax taken over · fc taken over · optical 7 of 11 done (4 taken over, 2 failed)* |
 | **outcome** | what a point came to, in its kind's words, written by its after-step; a **round's outcome** is the kind's words over the round's points | the round's: each frame's NEGF iterations, or its G/G₀ at E_F and the frames' average | the relaxation's moves and largest force; the force constants' modes, stationarity and the frames planned |
-| **events** | `start`, `milestone`, `part_failed`, `finish` — when each is sent is § 4.6; what each says is [`run-reports.md`](?doc=execution/run-reports.md) § 2.9 | | |
+| **events** | `start`, `milestone`, `part_failed`, `finish` — when each is sent is § 4.6; what each says is [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9 | | |
 
 ---
 
 ## 2. The data — what drives it
 
-Four declarations, each with one door; nothing in the shared code names a kind, a phase or a file of one.
+A run of points is declared per **kind on its engine** — a SIESTA vibration, a SIESTA transport stage — the kind
+table's `run_of_points(kind, engine)` (`kind_table.run_of_points`). Four declarations, each with one door; nothing
+in the shared code names a kind, a phase or a file of one.
 
 | declaration | holds | its door |
 |---|---|---|
-| the kind table's record of the pair's run of points (configuration, § 2.1) | what never changes for the pair: its unit, when its run is finished, its time limit, its words, its steps, its declaration | `kind_table` (`run_of_points`) |
-| the pair's declaration (code, floor 4, § 2.2) | what the kind's points are: which, what each must hold, where each starts, what a relaunch does, its containers | `jobset.points` (`points_of`) |
+| the kind table's record of the kind's run of points on its engine (configuration, § 2.1) | what never changes for the kind on its engine: its unit, when its run is finished, its time limit, its words, its steps, its declaration | `kind_table` (`run_of_points`) |
+| the kind's declaration (code, floor 4, § 2.2) | what the kind's points are: which, what each must hold, where each starts, what a relaunch does, its containers | `jobset.points` (`points_of`) |
 | the run's index (data, § 2.3) | the run's points as the job sees them — each self-describing, so the job judges every point with no molbuilder installed | `runpoints` (`read_index`) |
 | the folders' records (§ 2.4) | which folder is the run, a point, a container | `calcdirs.where` |
 
-### 2.1 The kind table — what a pair's run of points is
+### 2.1 The kind table — what a kind's run of points is, on its engine
 
 ```toml
 [transport.on.siesta.points]
@@ -308,24 +337,24 @@ steps       = { before = "plan", after = "record", finish = "finish-run", pick =
 
 | key | what it says | read by |
 |---|---|---|
-| `declaration` | the pair's declaration (§ 2.2), a part of floor 4 | every floor-4 door below |
+| `declaration` | the kind's declaration (§ 2.2), a part of floor 4 | every floor-4 door below |
 | `unit` | the unit (§ 1.1) | prep's words, launch's words and refusals; copied into the index |
 | `finished` | `done` or `ran` (§ 1.3) | `status`; copied into the index |
 | `wall` | `one` or `each` (§ 1.2) | prep (the header's time limit), the walk (the run's start stated once) |
 | `count` | the count's words, a part of floor 1 that travels beside the job | `status`, the monitor, the events; copied into the index |
 | `outcome` | a round's outcome, a part of floor 1 that travels | the events; copied into the index |
-| `steps` | the kind's steps, verbs of the job's bundle (`Job.finish`) — each one of the steps its bundle's module runs (its row's verbs, `runwrap.verbs` — neither `loads`, the wrapper's question before the engine, nor `finish`, a SIESTA vibration's analysis by hand), or prep refuses it, naming the steps there are; absent where the kind does no work between points. `pick` makes the kind one that picks (§ 1.2, *The kind's pick*), and is refused without a `finish` | prep renders them into each point's run script, and `pick` into a pick script beside it |
+| `steps` | the kind's steps, verbs of the job's bundle (`Job.finish`) — each one of the steps its bundle's module runs (its row's verbs, `runwrap.verbs` — neither `loads`, the run script's question before the engine, nor `finish`, a SIESTA vibration's analysis by hand), or prep refuses it, naming the steps there are; absent where the kind does no work between points. `pick` makes the kind one that picks (§ 1.2, *The kind's pick*), and is refused without a `finish` | prep renders them into each point's run script, and `pick` into a pick script beside it |
 
-A pair without the table runs each stage once. The door refuses a key it does not know, a value outside its words
+A kind on its engine without the table runs each stage once. The door refuses a key it does not know, a value outside its words
 and a part not named `module:NAME`, naming the file and the key. A part is resolved where it is asked
-([`architecture.md`](?doc=execution/architecture.md) § 3.3), and a part that does not resolve is refused there,
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3), and a part that does not resolve is refused there,
 naming it: on this machine by `kind_table.part`; beside the job by `runpoints.part`, among the modules that travel
 beside it — the module's last name, as the bundle holds it (`runwrap.members`); a part's module that states
 another name there (`TRAVELS_AS`) is refused when the bundle is gathered, naming the record.
 
 ### 2.2 The declaration — what a kind's points are
 
-`jobset.points.PointsOf`, one per pair, named by the record's `declaration`. Each part answers one question; the
+`jobset.points.PointsOf`, one per kind on its engine, named by the record's `declaration`. Each part answers one question; the
 shared code asks it and nothing else.
 
 | part | answers | transport | SIESTA vibration |
@@ -340,18 +369,37 @@ shared code asks it and nothing else.
 | `verdict_counts(point)` | whether its verdict counts toward done | yes | its phase's |
 | `start_of(calc, stage, point, points)` | its start — source and files — and its needs, among the run's points | the closest earlier voltage in its frame, the stage's `along` files; the transmission none | its phase's seed and needs (`PHASES`) |
 | `relaunch_of(point)` | `again` or `continue` | again | its phase's (`PhaseRule.relaunch`) |
-| `continues_at(calc, stage, point, last)` | where a point continued from its own last run (`last`, that run's point folder) goes on: the line launch writes into the point's deck, with its comment, and how far it got, in one set of words — launch's line, the walk's, and after *continue from it* in `status` and prep (`continuation.resumed_in`); or that the point cannot go on from what it left, and why — `continuation.warm_left` then hands it nothing, and launch walks it from its start, as *again* (§ 1.2); `None` for a point its handed files carry on alone | none | an `fc` call: the next free atom, its deck's `FC.First`, the comment *continues 01_freq/run-0/fc: 8 of 12 free atoms done*, and *8 of 12 free atoms done, goes on at SIESTA's atom 37 -- the stopped atom's 3 movements run again*; its runs holding no free atom whole, or every one, it cannot go on: *the force constants, not done, start over -- 01_freq/run-0 finished none of them*, *… -- every free atom is in 01_freq/run-0, but the call was not recorded done* (`spectra/vibration_points`' `POINTS.continues_at`, counting over `siesta_vibration.call_parts`, the line's text `siesta/vibration_deck`'s; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6); the `relax` call none |
-| `parts_of(folder)` | the runs a point's steps are read across, in order, each with the steps of its output it gives and that output — a point read in its own run, its folder alone | its folder alone | an `fc` call continued over runs ([`web/trajectory.md`](?doc=web/trajectory.md) § 4): from each run before the one opened, the steps its part gives (`siesta_vibration.CallPart.gives_steps`: the reference from the first run that gives an atom, then each atom's six movements, up to where the next run took over); then every movement of the run opened; of a call taken over, every run's — its runs `siesta_vibration.call_parts`'s, each output named as its run's stage names it; a call one run gave whole, taken over or not, and every other call, its folder alone |
+| `continues_at(calc, stage, point, last)` | where a point continued from its own last run goes on, or that it cannot go on from what it left, and why (below) | none | an `fc` call: the next free atom (below); the `relax` call none |
+| `parts_of(folder)` | the runs a point's steps are read across, in order, each with the steps of its output it gives and that output — a point read in its own run, its folder alone | its folder alone | an `fc` call continued over runs: its parts (below); every other call, its folder alone |
 | `containers(calc, stage)` | each container: its point (its folder and prepared folder), its planner, the inputs its planning writes into each planned point (its kind picks its points, § 1.2) | none | `optical/`, planned by `fc`, each frame's `coordinates.fdf` |
-| `queue(rows, facts, stage_dir)` | what is to come in a picking kind's containers (§ 1.2, *The kind's pick*, rule 4): a `runpoints.Queue` — the points its pick would run, in order, the kind's reason for one it leaves out, its words when none is left, and what it says beside each — from the run's rows, its facts and the stage's files as they are now; the rule its pick step runs on the job; `None` for a kind that does not pick | none | the optical calls by the stage's `raman-order` and *Raman for* (`siesta.vibration_phases.queue_of`; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0) |
+| `queue(rows, facts, stage_dir)` | what is to come in a picking kind's containers (§ 1.2, *The kind's pick*, rule 4): a `runpoints.Queue` — the points its pick would run, in order, the kind's reason for one it leaves out, its words when none is left, and what it says beside each — from the run's rows, its facts and the stage's files as they are now; the rule its pick step runs on the job; `None` for a kind that does not pick | none | the optical calls by the stage's `raman-order` and *Raman for* (`siesta.vibration_phases.queue_of`; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
 | `to_come(calc, stage)` | what a stage will run before its run plans its points — not launched yet, or launched taking its planners over and not planned yet — where its kind knows them then — rows as `queue` reads them, each with its turn; `[]` otherwise | none | a *Refine Raman* stage's optical calls, from the force constants it takes over — a run launched cold takes none, its calls coming with its own |
-| `run_facts(calc, stage, *, carried, deck)` | the kind's facts about the run, for its index — `carried`, those of the run whose planner this launch took over; `deck`, a prepared point's deck's path | what its points compute, the leads' pair, the spin, the frames' weights | the phases it walks; the selection, carried; the stage's own `vibration` block, read off its prepared force-constant deck, which a planner carried plans by (`vibration`; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
+| `run_facts(calc, stage, *, carried, deck)` | the kind's facts about the run, for its index — `carried`, those of the run whose planner this launch took over; `deck`, a prepared point's deck's path | what its points compute, the leads' pair, the spin, the frames' weights | the phases it walks; the selection, carried; the stage's own `vibration` block, read off its prepared force-constant deck, which a planner carried plans by (`vibration`; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2) |
 | `also_needs(calc, stage, run, index)` | what the run needs beyond its points done to be finished — `None` when nothing; a finish step that exited non-zero is the run's state's own rule (§ 4.4) | nothing | its finish step ended, and its result at the run's root |
-| `one_point()` | the one point a run of a stage is when the stage runs once — what `point_of` answers for the run of a stage whose folder opens its calculation's report at a point ([`architecture.md`](?doc=execution/architecture.md) § 3.2) | at 0 V and no frame (`Point()`) | none |
-| `carried(calc, stage, point)` | whether `stage`, continuing from another (below), takes `point` over from that stage's run rather than computing it — as its prep recorded it (`Job.carried`) | no point | the `relax` call for every later stage, and the `fc` call for a *Refine Raman* stage (`vibration_phases.carried_phases`; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9, § 5.12) |
+| `one_point()` | the one point a run of a stage is when the stage runs once — what `point_of` answers for the run of a stage whose folder opens its calculation's report at a point ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) | at 0 V and no frame (`Point()`) | none |
+| `carried(calc, stage, point)` | whether `stage`, continuing from another (below), takes `point` over from that stage's run rather than computing it — as its prep recorded it (`Job.carried`) | no point | the `relax` call for every later stage, and the `fc` call for a *Refine Raman* stage (`vibration_phases.carried_phases`; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2) |
 
-The stage a stage **continues from** is the one its pair's rule names, the kind table's `continues`
-(`ladder.stage_before`, resolved at prep and recorded on its job, `Job.continues_from`, which every reader asks through `continuation.source_stage`; [`job-system.md`](?doc=execution/job-system.md) § 5.4). A point is the kind's own type — `transport.stages.Point`, `siesta.vibration_phases.Call` — and every one answers
+- **`continues_at(calc, stage, point, last)`** — `last` is that run's point folder. It answers where a point
+  continued from its own last run goes on: the line launch writes into the point's deck, with its comment, and how
+  far it got, in one set of words — launch's line, the walk's, and after *continue from it* in `status` and prep
+  (`continuation.resumed_in`); or that the point cannot go on from what it left, and why —
+  `continuation.warm_left` then hands it nothing, and launch walks it from its start, as *again* (§ 1.2); `None`
+  for a point its handed files carry on alone. **A SIESTA vibration's `fc` call** goes on at the next free atom,
+  its deck's `FC.First`, the comment *continues 01_freq/run-0/fc: 8 of 12 free atoms done*, and the words *8 of 12
+  free atoms done, goes on at SIESTA's atom 37 -- the stopped atom's 3 movements run again*; its runs holding no
+  free atom whole, or every one, it cannot go on: *the force constants, not done, start over -- 01_freq/run-0
+  finished none of them*, *… -- every free atom is in 01_freq/run-0, but the call was not recorded done*
+  (`spectra/vibration_points`' `POINTS.continues_at`, counting over `siesta_vibration.call_parts`, the line's text
+  `siesta/vibration_deck`'s; [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6).
+- **`parts_of(folder)`, a SIESTA vibration's `fc` call continued over runs**
+  ([`web/trajectory.md`](?doc=web/trajectory.md) § 4): from each run before the one opened, the steps its part
+  gives (`siesta_vibration.CallPart.gives_steps`: the reference from the first run that gives an atom, then each
+  atom's six movements, up to where the next run took over); then every movement of the run opened; of a call
+  taken over, every run's — its runs `siesta_vibration.call_parts`'s, each output named as its run's stage names
+  it. A call one run gave whole, taken over or not, and every other call: its folder alone.
+
+The stage a stage **continues from** is the one its kind's rule names, the kind table's `continues`
+(`ladder.stage_before`, resolved at prep and recorded on its job, `Job.continues_from`, which every reader asks through `continuation.source_stage`; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4). A point is the kind's own type — `transport.stages.Point`, `siesta.vibration_phases.Call` — and every one answers
 `rel` (its folder below the run), `prepared` (its prepared folder below the stage), `words()` and `to_wire()`.
 
 ### 2.3 The run's index — what the job sees
@@ -426,7 +474,7 @@ Every write rewrites the file whole, atomically.
 Every run of points has the same levels. This section is their definition: what each level is, how it is named and
 by whom, what record it carries, what it holds, and the one door that composes it and the one that reads it. What a
 folder record is, and the grammar that reads and composes it for every folder, is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.4a.
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a.
 
 **A transport stage — the device, two frames × two voltages:**
 
@@ -479,12 +527,12 @@ CO2/                                  the calculation (task.json)
 | **stage folder** | one stage of the calculation | `<NN>_<stage>` — `Calculation.home(stage).dir`: a prepared stage's as its plan names it, else `naming.stage_home` | container | its prepared folders, its runs, `launch/` | prep |
 | **prepared folder** | where prep writes a point's deck and run script — what every run copies | the point's `prepared`: a transport point's own folder (`f001/v0.2`), a vibration call's phase (`fc`, `optical`) | container | the deck, the run script, the files beside them (`runfiles.beside_the_deck`) | `RunPlace.prepared(rel)`; at prep, `calcdirs.prepared_folder` |
 | **launch folder** | the job that walks the run | `launch` — `runfiles.LAUNCH_DIR`; its files `<stem>-sweep.*`, the same module's `GroupNames.of_points` | container | the walk script, its header, its log | launch |
-| **run** | one launch of the stage: the run of points | `run-<n>` — `paths.attempt_name(n)`, `paths.attempt_dir` | container | its launch record, its notification record, its index, its monitor log, its gathered inputs' record, the kind's result — each named by the catalogue (`runfiles`) | the opener (`materialize.open_sweep_run`), at prep for `run-0`, at a launch after |
+| **run** | one launch of the stage: the run of points | `run-<n>` — `paths.attempt_name(n)`, `paths.attempt_dir` | container | its launch record, its notification record, its index, its monitor log, its gathered inputs' record, the kind's result — each named by the catalogue (`runfiles`) | the run opener (`materialize.open_sweep_run`), at prep for `run-0`, at a launch after |
 | **point** | one engine run of the run | the point's `rel` (below) | run | its own copies of the deck and run script, its output, session log, monitor log, conclusion; its `.continued-from` / `.gathered-from` | `RunPlace.point(rel)` |
-| **frame folder** | a transport run's level above its voltages, where both vary — where only the frame varies, the frame's folder is its point | `f<NNN>` — `paths.frame_token` | container | the frame's points | the opener |
-| **container** | a folder below the run for points the job plans | the planned phase's name (`optical`) — `Call(phase).rel` | container | the run's copy of its points' prepared files — the deck, the run script, the files beside them, the shared package — and its planned points | the opener, with the run (`PointsOf.containers`, `materialize.open_sweep_run`) |
-| **planned point** | a point the job adds while the run goes | `<container>/f<NNN>` — `paths.frame_token` of its place in the planning (`Call.rel`) | run | as a point | the planner's own step, through the opener's travelling core (`calcdirs.record`, `planned.bring`) at `RunPlace.point(rel)`, from its container's copy; a launch again at the same, from the same |
-| **scratch** | the engine's scratch of the run | the stage's `scratch_dir` (`tsgf`) — the warm-files vocabulary, `Job.scratch_dir` | scratch | the round's leads' surface Green's functions | the opener, `RunPlace.scratch(name)` |
+| **frame folder** | a transport run's level above its voltages, where both vary — where only the frame varies, the frame's folder is its point | `f<NNN>` — `paths.frame_token` | container | the frame's points | the run opener |
+| **container** | a folder below the run for points the job plans | the planned phase's name (`optical`) — `Call(phase).rel` | container | the run's copy of its points' prepared files — the deck, the run script, the files beside them, the shared package — and its planned points | the run opener, with the run (`PointsOf.containers`, `materialize.open_sweep_run`) |
+| **planned point** | a point the job adds while the run goes | `<container>/f<NNN>` — `paths.frame_token` of its place in the planning (`Call.rel`) | run | as a point | the planner's own step, through the part of the run opener that travels with the job (`calcdirs.record`, `planned.bring`) at `RunPlace.point(rel)`, from its container's copy; a launch again at the same, from the same |
+| **scratch** | the engine's scratch of the run | the stage's `scratch_dir` (`tsgf`) — declared in `warm-files.toml`, `Job.scratch_dir` | scratch | the round's leads' surface Green's functions | the run opener, `RunPlace.scratch(name)` |
 | **shared** | a transmission point's energies shared with a finished calculation | `shared` — `SHARED_DIR` of `transport.energies` | shared | the finished point's files, `.copied-from` | the reuse (`reuse.shared_into`, `carry_shared`) |
 
 A point's `rel` is a transport point's `f<NNN>/v<V>` — `f<NNN>` where only the frame varies, `v<V>` where only the
@@ -567,7 +615,7 @@ flowchart TD
         O10 -->|"points left"| O8
     end
     O7 --> O8
-    CP -->|"the run's own copy (vibration § 5.11, part 2)"| O11
+    CP -->|"the run's own copy (engines/vibration-siesta-run.md § 2)"| O11
     O5 -->|"files copied just before the point runs"| O9
     O10 -->|"none left: the run's finish"| R["12 to 16 judged, counted and read: status, the views"]
     PK -->|"none named: the run's end, in the container, once"| R
@@ -578,14 +626,14 @@ flowchart TD
 | 1 | **prepare the points** | this machine · `prep` | the declaration's prepared points; the record's `steps` | each prepared point's deck and run script — its report steps, and the kind's steps where it has them — in its prepared folder; the run's first folder, its points and containers opened — each container with the run's copy of its points' prepared files | the conductor (`prep`), `materialize.open_sweep_run` |
 | 2 | **plan the walk** | this machine · `launch`, before the question | the stage's newest launched run: each point by the done rule, its index (the points it took over, the points each planner planned); a run continuing from another stage's run, that run and its index instead | nothing: the plan — which points are taken over, which are walked, each walked point's start and needs, the rounds' order, the loop steps | `submit._points_walk` |
 | 3 | **take a point over** | launch · the send | the done point's folder | its copy but the engine's scratch, its folder's stamp, a launch record and the records of where it came from (`.continued-from`, `.copied-from`) — what it was given, its `.gathered-from`, kept: where it came from is its index entry's `taken_from` (op. 7), the one record | `materialize.take_over` — the one copier, for a warm, a carried and a reused take-over |
-| 4 | **continue a point** | launch · the send | its last run's folder | its job's warm files, and its record; where its kind says it goes on, that line of its deck (`continues_at`, § 2.2) — a point handed no file is walked from its start (op. 5) instead | `materialize.hand_over`; the deck's line, the kind's `continues_at`, written by `materialize.write_deck_line` |
+| 4 | **continue a point** | launch · the send | its last run's folder | its job's restart files, and its record; where its kind says it goes on, that line of its deck (`continues_at`, § 2.2) — a point handed no file is walked from its start (op. 5) instead | `materialize.hand_over`; the deck's line, the kind's `continues_at`, written by `materialize.write_deck_line` |
 | 5 | **hand a start** | launch records it; the walk copies it | the source's files | the record now; the files just before the point runs — a planned point's by its loop step | `materialize.hand_over` (`walk=True`), the walk |
 | 6 | **open a planned point again** | launch · the send | its container's copy of its prepared files, in this run; the inputs its planning wrote in the last run | its folder, its deck and those inputs — never the last run's outputs — and its start's record (op. 5) | `materialize.open_run`, `bring_files`, `materialize.hand_over` |
 | 7 | **write the index** | launch · the send | the declaration's entries, the kind table's record | the index — never a next-point: the walk's pick writes each; with nothing to pick, how the pick ended (`pick_ended`, § 1.2, rule 10) | `runpoints.empty_index`, `add_point`; `submit._points_walk` |
 | 8 | **walk** | the job | the walk script | the walk's log | `submit._walk_script` |
 | 9 | **a point started** | the job · before the engine | the index | `started`; the before-step's work; the run's `start`, once | `mb_monitor.pyz point started` |
 | 10 | **a point ended** | the job · after the engine | the index; the point's output | `ended`, `exit`, `verdict`; the after-step's work and `step_error`; the run's end — `not_run`, the finish step, `finish` — and its events | `mb_monitor.pyz point ended` |
-| 11 | **plan points** | the job · a planner's after-step — or, where the walk plans its points again, that step alone (§ 1.2) | what its point computed; its container's copy of the points' prepared files; a carried planner's stage's own facts in the index | each planned point's folder, its inputs, its start's record (its planner, op. 5), its entry | the kind's after-step, through `runpoints.add_point` and the opener's travelling core (`calcdirs.record`, `planned.bring`); alone, the plan script's `mb_monitor.pyz point planned` (`runwrap.render_step_alone`) |
+| 11 | **plan points** | the job · a planner's after-step — or, where the walk plans its points again, that step alone (§ 1.2) | what its point computed; its container's copy of the points' prepared files; a carried planner's stage's own facts in the index | each planned point's folder, its inputs, its start's record (its planner, op. 5), its entry | the kind's after-step, through `runpoints.add_point` and the part of the run opener that travels with the job (`calcdirs.record`, `planned.bring`); alone, the plan script's `mb_monitor.pyz point planned` (`runwrap.render_step_alone`) |
 | 12 | **judge a point** | both sides | the job: its entry and its files; this machine: its own files | — | `runpoints.rows_of`; `continuation.point_done` |
 | 13 | **the run's state** | both sides | the points judged; this machine: the jobs launched from it | — | `runpoints.run_state`; `continuation.points_state` |
 | 14 | **count** | both sides | the points judged, the index's `facts` | — | the record's `count` |
@@ -599,13 +647,13 @@ flowchart TD
   **planned by** a point this launch takes over — a planner's points belong to its computation: taken over with it,
   and planned anew when it runs again.
 - **Warm**, every point done in the newest launched run is taken over (3); the rest are walked — a planned point
-  opened again (6), a point whose relaunch is *continue* given its warm files (4) and, where its kind says so, the
+  opened again (6), a point whose relaunch is *continue* given its restart files (4) and, where its kind says so, the
   line of its deck it goes on from (`continues_at`, § 2.2), every other walked point its start (5) — a *continue*
-  point its last run left none of its warm files, or one its kind says cannot go on from what it left, among them,
+  point its last run left none of its restart files, or one its kind says cannot go on from what it left, among them,
   as *again*, said as a first run's walk says it — one that ran, its kind's reason after it (`continues_at`).
   **Cold**, nothing is taken over.
 - **What the run continues from.** Warm, its own newest launched run; or the run it carries points from — but only
-  where it takes something from it: a point taken over, or a walked point's warm files. That is its launch
+  where it takes something from it: a point taken over, or a walked point's restart files. That is its launch
   record's `continued_from` (`run.json`), the run's one record of it. Points that start over take nothing: the run
   is launched, and not said to continue from the last.
 - **Nothing to continue from is no refusal** *(the person, 2026-12-22)*. Warm, each point not done whose
@@ -613,7 +661,7 @@ flowchart TD
   nothing, from its start. A run a launch again takes nothing from — no point done there, no point going on from
   what it left — left nothing to go on from: it is walked as its first run was, and said so as a run of one is,
   *01_freq/run-0 left nothing to go on from, so it starts from the beginning* (the one definition and sentence,
-  [`job-system.md`](?doc=execution/job-system.md) § 5.4, `commands.left_nothing_said`); a point that ran and cannot
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, `commands.left_nothing_said`); a point that ran and cannot
   go on from what it left is said with its kind's reason (`continues_at`). The run that finished nothing shows what it holds, as any run
   does: what matters is that the next run knows what is next.
 - **Another stage's points.** A run that **continues from another stage's run** — a first launch's default, or a run
@@ -622,13 +670,13 @@ flowchart TD
   that run knew of it, and nothing of its own stage's runs — never what a carried planner planned there, which it
   plans again (§ 1.2): its step alone, before its container's loop step. A first launch of a calculation that reuses a finished one takes that one's points over by its
   kind's reuse part, which the walk asks as prep does — `takes_over`, the walk leaving out each point its answer `covers` —
-  and a kind whose description names none takes nothing over ([`engines/transport.md`](?doc=engines/transport.md)
-  § 2a.16; [`architecture.md`](?doc=execution/architecture.md) § 3.3).
+  and a kind whose description names none takes nothing over ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md)
+  § 6; [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3).
 - **The walk's order.** Round by round — the rounds in the order the listing first meets them, each round's points
   in the listing order — a step for each walked prepared point, needing its walked needs, and a loop step for each
   container whose planned points or planner this walk runs. Where the stage keeps the engine's scratch in a folder of
   the run's own, the walk empties it as each round begins and when it ends.
-- **The walk starts once**, as every run does ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1): a
+- **The walk starts once**, as every run does ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1): a
   walk started again in a run any of whose points it walks already holds a start — its session log, or the next-point
   file of a container whose kind picks, its first pick's (§ 1.2) — refuses before
   it starts a point, naming the launch that opens the next run; a job its scheduler requeued ends so, without
@@ -654,7 +702,7 @@ never costs a point again)*. That step is the run's **finish script** (`<label>_
 row), which prep writes beside each point's run script where the kind has a finish step, and the launch copies, its
 prep's, into the run's last point's folder — a kind that picks, its container (§ 1.2, *The kind's pick*, rule 10) — with the bundles that prep wrote beside it, and runs there: the job's environment entered and the run's
 notification policy exported as the run script does them (`runwrap.notify_policy_exports`), then the report step `point finish` — the index closed, the finish step run and stamped, `finish` sent *(the
-person's choice, 2026-12-09)*. A stage prepared before the finish script existed is refused there, naming its prep.
+person's choice, 2026-12-09)*.
 
 **The report steps never fail a point** for their own sake: an index that does not read or a message that is not
 sent is logged in the point's session log. Only the kind's own steps fail it.
@@ -670,7 +718,7 @@ One rule each, asked on both sides by the same pieces.
 A stamped point ran when its engine's exit is 0 and it has no `step_error`; a point taken over ran, unless its kind's
 step run on it again here failed — a planner planning again (§ 1.2), its `step_error` — the job's rows and
 `status`'s alike (`runpoints.taken_over_failed`); a point the walk never ran did not. On this machine: its run finished by the one status door — its conclusion marker's code 0 and no
-stop in its output ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *What finished means*). The
+stop in its output ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2, *What finished means*). The
 conclusion's code is the engine's, or the failed step's after a clean engine, so the two sides agree.
 
 ### 4.2 Done
@@ -724,17 +772,19 @@ named. Three readers say the same:
 - **the job**, at its last `point ended`, stamping the index as above;
 - **`status`**, over its rows, which carry each point's `needs` from the index (`continuation.never_reached`);
 - **the point's own folder, read alone** — the run door, which reads no run of points
-  ([`architecture.md`](?doc=execution/architecture.md) § 2.1). It says *not run* once the folder holds no start of
-  its own (its session log) and its job is over: its end read *failed* (the answer about its job, its scheduler's or
-  its process gone, written once into its run's launch record), or its walk over as its run's row reads it — no job
-  launched from this machine holds its run going (`joblist.going_of`) and, where the walk started no point it walks
-  itself (the index's start stamps, `runpoints.walk_began`), the walk ended before a point
-  (`runs.ended_before_a_point`). Its words are *its run ended without starting it* (`runs.state_of`) — where its
-  run's pick failed, the index's reason, *the pick failed: …* (§ 1.2, rule 8); which other reason it was is its
-  run's rows'. A point its kind's pick left out reads *left out* and the kind's reason (§ 1.2, rule 9).
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1):
+  - **when it says *not run***: once the folder holds no start of its own (its session log) and its job is over —
+    its end read *failed* (the answer about its job, its scheduler's or its process gone, written once into its
+    run's launch record), or its walk over as its run's row reads it: no job launched from this machine holds its
+    run going (`joblist.going_of`) and, where the walk started no point it walks itself (the index's start stamps,
+    `runpoints.walk_began`), the walk ended before a point (`runs.ended_before_a_point`);
+  - **its words**: *its run ended without starting it* (`runs.state_of`, `runpoints.NOT_STARTED`) — where its run's
+    pick failed, the index's reason, *the pick failed: …* (§ 1.2a, rule 8); which other reason it was is its run's
+    rows';
+  - **a point its kind's pick left out** reads *left out* and the kind's reason (§ 1.2a, rule 9), never *not run*.
 
 A point's *not run* is counted only once the walk has ended, so a member monitor's line, its own point running,
-never says it ([`run-reports.md`](?doc=execution/run-reports.md) § 2.8).
+never says it ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.8).
 
 ### 4.6 What a point's end says
 
@@ -755,10 +805,10 @@ After `point ended` has stamped the point and run its after-step, the one rule `
   is not sent again: points of one run often fail alike — once the time limit is reached every point started after it
   stops, and a file every point needs, missing, fails each the same way — so the run speaks of its failures as one
   run. The `notify` verb keeps each reported reason in the run's notification record
-  ([`run-reports.md`](?doc=execution/run-reports.md) § 2.5).
+  ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5).
 - **Every event carries the run's count** and, once a point has started, the run's clock
-  ([`run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.8). What each message says, word for word, is
-  [`run-reports.md`](?doc=execution/run-reports.md) § 2.9.
+  ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.8). What each message says, word for word, is
+  [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.9.
 
 ### 4.7 The count and the pace
 
@@ -773,7 +823,7 @@ After `point ended` has stamped the point and run its after-step, the one rule `
   — and the time they need at the pace, beside the time limit's time left.
 - **Said in the unit**, with the phase before it where the run has more than one phase: *each optical call takes 2h
   (1 done) -- the 120 left need about 10d at that pace*, *each point takes 40m (3 done)*. How the status line and a
-  card say it is [`run-reports.md`](?doc=execution/run-reports.md) § 2.8.
+  card say it is [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.8.
 
 ---
 
@@ -785,7 +835,7 @@ Every file has one reader; every side asks it.
 |---|---|---|---|
 | the run's index | `<stem>.points.json` | `runpoints.read_index` — another schema refused by name; the registry parser `run-points-json` | the report steps, the kind's steps, the monitor; launch (the newest launched run's, and the run another stage's points are taken over from); `status` (taken over, planned points, the finish; a picking container's `left_out`, `picked` and a failed pick's `not_run`, § 1.2 rule 9); the run door (a point left out, or its run's pick failed: `runs.state_of`); a refusal naming a run's points, in its order (`runs.points_listed`, `atom_index`) |
 | where a point is | `calcdir.json` and the folders' names | `calcdirs.where` (its composing half, `calcdirs.RunPlace`, places every folder this table's readers are handed) | the report steps, the kind's steps, the monitor; the run door |
-| how a point's run ended | its conclusion marker | `parse.dirs.run_status` (with the run's launch record) | `status` (`continuation.point_rows`) |
+| how a point's run ended | its conclusion marker | `runs.concluded` (the run door, `rundir.run_state_of`, with the run's launch record) | `status` (`continuation.point_rows`) |
 | what its output says it converged | its output | `_run_ending.verdict_of` | `point ended` (stamped); `status` (through `run_status`) |
 | what it holds | its folder | `_run_ending.holds` | both sides |
 | what it started from | `.continued-from` — every point with a start, a planned point's written by its planner's step; a point continued from its own last run | `runrecord.read_continued_from` | `status`; the run record (`parse.dirs.record`, the Run panel's *Started from*, or *Continued from* for a point continued) |
@@ -793,7 +843,7 @@ Every file has one reader; every side asks it.
 | what the run gathered | `.gathered-from` | `runrecord.read_gathered_from` | `status`, the record |
 | the run's launch, and the run it continued from | `run.json` | `runrecord.launch_record` | `status`; the Run panel; the steps data file; each point's monitor (the time limit) |
 | what the run has said | `notified.json` | `runrecord.read_notified` | the `notify` verb; each point's monitor |
-| whether its messages are off | `notify-off` | `runrecord.notify_off` | the `notify` verb; each point's monitor; the Run panel, through the folder's answer at the run's root and each point's folder (`run-reports.md` § 3.0a) |
+| whether its messages are off | `notify-off` | `runrecord.notify_off` | the `notify` verb; each point's monitor; the Run panel, through the folder answer at the run's root and each point's folder ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 3.0a) |
 | a round's outcome | the round's points' files, or their stamped outcomes | the record's `outcome` part | `point ended` |
 
 ---
@@ -807,7 +857,7 @@ Every file has one reader; every side asks it.
 | `calcdirs` | 1, travels | the folders (§ 2.4): `where`, `read_with`, `RunPlace`, `prepared_folder` (below) |
 | `jobset.points` | 4 | `PointsOf`, `points_of(task)`, `record_of(task)`, `rung_points_of`, `carried_of` (the points a stage takes over from the run it continues from), `walls_of`, `point_of(calc, folder)` (the point a folder is) |
 | `jobset.submit` | 5 | `_points_walk` — the one walk; `_all_done`, `_walk_script` |
-| `jobset.continuation` | 4 | the run's one reading, `read_points` → `PointsReading` (below); a stage's points, `stage_rows(calc, stage, run=None, reading=None)` → `(run, reading, to_come)` — its newest launched run and its reading (a caller's reading of `run` used where `run` is that run), and its declaration's `to_come` where no run was launched or its run took its planners over and lists no point they planned yet — a run computing its planners itself, or one that does not read, none — a kind that is no run of points none; `point_done`, `point_rows`, `points_state`, `points_verdict`, `never_reached`; the warm files a point continued takes, `warm_left`, and whether a run left nothing to go on from, `left_nothing` (§ 3); `carried_points` — what a run continuing from another stage's takes over |
+| `jobset.continuation` | 4 | the run's one reading, `read_points` → `PointsReading` (below); a stage's points, `stage_rows(calc, stage, run=None, reading=None)` → `(run, reading, to_come)` — its newest launched run and its reading (a caller's reading of `run` used where `run` is that run), and its declaration's `to_come` where no run was launched or its run took its planners over and lists no point they planned yet — a run computing its planners itself, or one that does not read, none — a kind that is no run of points none; `point_done`, `point_rows`, `points_state`, `points_verdict`, `never_reached`; the restart files a point continued takes, `warm_left`, and whether a run left nothing to go on from, `left_nothing` (§ 3); `carried_points` — what a run continuing from another stage's takes over |
 | `jobset.runstatus` | 6 | a run of points as a reader sees it: `points_view`, `every_run`, `views_of`, `run_reading`, `run_answer`, `point_steps` (below) |
 | `monitor` | travels | `point started`, `point ended`, `point finish` (the run's end alone, § 3, op. 17, and at a picking container's loop's end — once), `point planned` (a planner's after-step alone, § 1.2), `point pick` (the kind's pick, its failure recorded, § 1.2), `notify`; a member's line |
 | `runwrap` | 3 | each point's run script: its monitor a member, its report steps, the kind's steps as their arguments — rendered by SIESTA's launch block, the engine every run of points runs on; the finish script, the run's end alone when every point was taken over (§ 3, op. 17) and at a picking container's loop's end (§ 1.2, rule 6), the plan script, a planner's after-step alone, and the pick script (§ 1.2) — each by one renderer, `render_step_alone` — each sent with this prep's bundles beside it; every program a script starts named through one setting, `_mb_programs`, `..` for a planned point (§ 1.2, *What a planned point's folder holds*) |
@@ -847,7 +897,7 @@ Every file has one reader; every side asks it.
 
 ## 7. A new kind of run of points
 
-1. the pair's record in the kind table (§ 2.1);
+1. the kind's record in the kind table, on its engine (§ 2.1);
 2. its declaration (§ 2.2) and its point type, which answers `rel` and `prepared` — which folder, below the run and
    below the stage; where that is, `calcdirs.RunPlace` composes (§ 2.4) — `words()` and `to_wire()`;
 3. its words — `count`, and `outcome`: its own where its rounds say more than their points' outcomes, else
@@ -856,10 +906,8 @@ Every file has one reader; every side asks it.
    <deck> <output> --exit <rc>`, `<finish> <deck>`, and, where it plans points into a container, `<pick> <deck>`
    (§ 1.2, *The kind's pick*), with its declaration's `queue` part and its pick script's catalogue row — named in
    its record; each finds its point by its folder (`calcdirs.where`) and the point's entry in the index;
-5. its pair on the catalogue's index row (`runfiles.ROLE_POINTS`, `calculation`), and an engine whose launch block
-   renders the report steps (SIESTA's);
-6. its pair among those whose member monitors state the run-of-points report fields a description may ask
-   (`report_fields.FIELDS`: `call_elapsed_s`, `units_left`, `left_at_pace_s`).
+5. its kind on its engine, on the catalogue's index row (`runfiles.ROLE_POINTS`, `calculation`), and an engine whose launch block
+   renders the report steps (SIESTA's).
 
 Nothing in the walk, the index, the report steps, `status` or the monitor changes.
 
@@ -869,8 +917,8 @@ Nothing in the walk, the index, the report steps, `status` or the monitor change
 
 - **A transport stage** ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11): its points — a frame of the
   cited set and a voltage; a round, one voltage at every frame; the leads' surface Green's functions in the run's
-  `tsgf/`, emptied as each round begins; a point that shares energies with a finished calculation's point (§ 2a.16).
-- **A SIESTA vibration** ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11): its phases — the relaxation,
+  `tsgf/`, emptied as each round begins; a point that shares energies with a finished calculation's point ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8).
+- **A SIESTA vibration** ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)): its phases — the relaxation,
   the force constants, the optical frames — and its `PHASES` table; its steps: the coordinates, the analysis, the
   frames planned, the pick of the call to run next, the result and the data file; a force-constant call continued
-  over runs — where it goes on, and its parts, read whole (§ 5.11, part 6).
+  over runs — where it goes on, and its parts, read whole ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6).

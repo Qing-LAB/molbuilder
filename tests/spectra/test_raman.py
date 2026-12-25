@@ -1,4 +1,4 @@
-"""The Raman view's numbers -- `engines/vibration.md` § 5.11, parts 10 and 13.
+"""The Raman view's numbers -- `engines/vibration-raman.md` § 2 and § 6.1.
 
 Three silent failures a SIESTA run cannot show by itself, since every
 frame's spectrum goes through the same arithmetic: the principal value or its
@@ -7,7 +7,7 @@ closed form); the real part wrong beside a line as narrow as a run stores it,
 where a laser near a transition reads it (against a Gaussian's closed form,
 Dawson's function); and the broadening composed wrong (a run's spectrum
 widened after the run against the same transitions spread at the wider width
-directly, which § 5.11, part 12 measured exact on SIESTA's own output).
+directly, which `engines/vibration-siesta-run.md` § 11 measured exact on SIESTA's own output).
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from molbuilder.spectra.raman import (eps1_minus_one, photon_energy_ev,
 
 #: SIESTA's grid at a run width of 0.002 Ry (0.0272 eV, about the default
 #: 0.027 eV): Optical.Broaden / 10 apart (`Src/optical.F`;
-#: `engines/vibration.md` § 5.11, part 9, *Optical resolution*), here up to
+#: `engines/vibration-siesta-run.md` § 9, *Optical resolution*), here up to
 #: SIESTA's own cutoff, 10 Ry -- a longer axis than molbuilder's default
 #: 20 eV (*Optical spectrum cutoff*), so the transform is checked well past
 #: every line it is given.
@@ -143,7 +143,7 @@ _ASKS = [
                               "a truth value", "a text"])
 def test_an_asked_laser_or_width_is_read_as_every_door_reads_a_number(
         asked, read):
-    """`engines/vibration.md` § 5.11, part 10 (the view's asks, read by
+    """`engines/vibration-raman.md` § 2 (the view's asks, read by
     `spectra.raman.read_ask`) and `engines/vibration-frames.md` § 9.1
     (*a number*, the one reading every door asks, `units.
     finite_number`): the laser and the width are one finite real number
@@ -164,7 +164,7 @@ def test_an_asked_laser_or_width_is_read_as_every_door_reads_a_number(
 
 
 def test_a_width_below_the_runs_is_refused_naming_both_apart():
-    """`engines/vibration.md` § 5.11, part 10 (step 2: never narrower than
+    """`engines/vibration-raman.md` § 2 (step 2: never narrower than
     the run's own width): a width a hair below the run's -- one a person
     types back from a figure of more digits -- is refused naming the width
     as asked and the run's as shown (`width_words`), two different numbers.
@@ -184,7 +184,7 @@ def test_a_width_below_the_runs_is_refused_naming_both_apart():
 
 def test_a_result_with_no_spectrum_to_take_a_laser_to_says_what_it_offers(
         isolated_projects_root):
-    """`engines/vibration.md` § 5.11, part 10: a Raman view asked of a
+    """`engines/vibration-raman.md` § 2: a Raman view asked of a
     result whose Raman is not SIESTA's optical route is refused naming the
     route -- and says what the result offers instead, from its own facts: a
     PySCF result's activities, stored with its modes at no laser, where a
@@ -209,10 +209,10 @@ def test_a_result_with_no_spectrum_to_take_a_laser_to_says_what_it_offers(
 
 def test_points_finished_in_any_order_read_back_by_mode_and_side(
         isolated_projects_root):
-    """`engines/vibration.md` § 5.12, item 4: the weights run a stage's
+    """`engines/vibration-raman.md` § 4, item 4: the weights run a stage's
     optical calls in any order, and a job may stop part-way -- so what its
     optical data file holds is read by each frame's own mode, side and state
-    (§ 5.11, part 8), never by the order the calls ran in.  The one view the
+    (`engines/vibration-siesta-run.md` § 8), never by the order the calls ran in.  The one view the
     Results tab and a person's script both reach (`raman_view`), on the
     carried CO2's data as a run ordered so would leave it: the equilibrium
     not yet run, the antisymmetric stretch's minus side not yet run, every
@@ -260,7 +260,7 @@ def _carried_co2_optical(root):
 
 def test_each_frames_homo_lumo_gap_is_read_back_as_written(
         isolated_projects_root, tmp_path):
-    """`model/datafiles.md` § 9.3; `engines/vibration.md` § 5.12, *a
+    """`model/datafiles.md` § 9.3; `engines/vibration-raman.md` § 5, *a
     molecule's gap*: each frame's HOMO-LUMO gap, per spin channel, written
     by the optical calls' one writer and read back by its one reader -- the
     equilibrium's number as written, a frame whose channel had no state on
@@ -291,8 +291,8 @@ def test_each_frames_homo_lumo_gap_is_read_back_as_written(
                          ids=["near-the-gap", "mid-range", "the-runs-own"])
 def test_the_spectra_cut_lower_are_the_runs_own_cut_there(
         isolated_projects_root, cut_ev):
-    """`engines/vibration.md` § 5.12, the lower cuts;
-    `science/vibrational-optical-response.md` § 3.1a: the view with its
+    """`engines/vibration-raman.md` § 5, the lower cuts;
+    `science/vibrational-optical-response.md` § 3.1d: the view with its
     spectra cut at an energy is the run's own data with every frame's eps2
     truncated there -- what a lower cutoff would have given, read from the
     run -- and cut at the run's own cutoff (20 eV) the view itself.  On the
@@ -322,7 +322,7 @@ def test_the_spectra_cut_lower_are_the_runs_own_cut_there(
 
 def test_a_cut_above_the_runs_own_cutoff_is_refused_naming_it(
         isolated_projects_root):
-    """`engines/vibration.md` § 5.12: nothing lies above the run's cutoff
+    """`engines/vibration-raman.md` § 5, the lower cuts: nothing lies above the run's cutoff
     to cut -- a cut there is refused, naming the run's cutoff and the ask
     it refuses (``cut_ev``), never read as the whole spectrum."""
     from molbuilder.spectra.raman import RamanError, raman_view
@@ -345,9 +345,9 @@ def test_a_cut_above_the_runs_own_cutoff_is_refused_naming_it(
         "a-cut-below-twice-a-uv-laser", "the-equilibrium-failed"])
 def test_the_three_cuts_say_how_far_a_strength_moves_only_above_the_gap_and_twice_the_laser(
         isolated_projects_root, gap_ev, laser_nm, why, failed):
-    """`science/vibrational-optical-response.md` § 3.1a, *Where the
-    estimate says something* (the person, 2026-12-09); `engines/vibration.md`
-    § 5.12: the carried CO2 read again with its spectra cut at 0.45, 0.50
+    """`science/vibrational-optical-response.md` § 3.1d, *Where the
+    estimate says something* (the person, 2026-12-09); `engines/vibration-raman.md`
+    § 4, items 5 and 6: the carried CO2 read again with its spectra cut at 0.45, 0.50
     and 0.55 of its 20 eV cutoff -- 9, 10 and 11 eV -- each active mode's
     largest relative move at the laser, and only where every cut lies above
     the molecule's HOMO-LUMO gap at the equilibrium and above twice the
@@ -390,7 +390,7 @@ def test_the_three_cuts_say_how_far_a_strength_moves_only_above_the_gap_and_twic
 
 def test_a_stage_in_the_table_across_the_stages_is_cut_lower_by_its_columns_verdicts(
         isolated_projects_root):
-    """`engines/vibration.md` § 5.12, item 5 (the person, 2026-12-15): a
+    """`engines/vibration-raman.md` § 4, item 5 (the person, 2026-12-15): a
     stage read into the table across the stages gives a move for each mode
     the merged column marks Raman-active -- the column the person reads --
     never by its own view's verdicts, so no row reads inactive with a move
@@ -416,7 +416,7 @@ def test_a_stage_in_the_table_across_the_stages_is_cut_lower_by_its_columns_verd
 
 def test_a_deck_whose_vibration_block_lacks_its_raman_is_refused_by_name(
         isolated_projects_root):
-    """`engines/vibration.md` § 5.11, part 4: the force constants' reader,
+    """`engines/vibration-siesta-run.md` § 4: the force constants' reader,
     which the record step and the finish both read through, refuses a
     `vibration` block with no `raman` -- what the optical calls are planned
     by -- naming the deck and the key, and *prepare the stage again*; never

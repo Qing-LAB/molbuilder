@@ -1,4 +1,4 @@
-"""Atom-identity binding (model/overview.md § 2): an atom a user labels is the
+"""Atom-identity binding (model/atom-index.md § 2): an atom a user labels is the
 same physical atom (element + position) a rule selects after the label has been
 through disk -- the place a wrong atom gets computed."""
 import numpy as np
@@ -29,10 +29,10 @@ def test_a_region_label_survives_the_sidecar_and_selects_the_same_atoms(tmp_path
     (`Structure.metadata_to_dict` -> the sidecar) and the read side (the
     sidecar -> `apply_metadata_dict` -> `evaluate(ByRegion(...))`) are each
     covered on their own; an index shift introduced BETWEEN them is invisible
-    there, and `model/overview.md` § 2 names index translation as exactly where
+    there, and `model/atom-index.md` § 2 names index translation as exactly where
     an off-by-one happens.
 
-    Contract: `model/overview.md` § 2 (the atom-identity binding) and
+    Contract: `model/atom-index.md` § 2 (the atom-identity binding) and
     `model/structure.md` § 2.2 (the pair is written and read by one codec).
 
     The assertion is on ELEMENT AND POSITION, never on the index: an index that

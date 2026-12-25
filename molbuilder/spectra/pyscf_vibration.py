@@ -264,15 +264,15 @@ def mo_window(mo_energy, homo, n_below, n_above, size=None):
 
 def orbital_match(mo_coeff_eq, mo_coeff_node, overlap, lo_eq: int,
                   lo_node: int, size: int):
-    """EACH WINDOW ORBITAL'S EQUILIBRIUM PARTNER (`engines/vibration.md`
-    § 6.11, part 4, the `reordered` mark's rule): the node's orbital at
-    ``lo_node + k``, for ``k`` in the window's ``size``, overlaps most --
-    the largest ``|C_0^T S C_j|`` over every equilibrium orbital -- the
-    equilibrium orbital it is the same state as; its place in the
-    equilibrium's window (which starts at ``lo_eq``), ``None`` outside it.
-    ``overlap`` the two geometries' basis functions' overlap,
-    ``gto.intor_cross('int1e_ovlp', equilibrium_mol, node_mol)``; the
-    coefficients a restricted reference's, ``(basis, orbitals)``."""
+    """EACH WINDOW ORBITAL'S EQUILIBRIUM PARTNER (`engines/vibration-record.md`
+    § 4, the `reordered` mark's rule): the node's orbital at ``lo_node + k``,
+    for ``k`` in the window's ``size``, overlaps most -- the largest ``|C_0^T S
+    C_j|`` over every equilibrium orbital -- the equilibrium orbital it is the
+    same state as; its place in the equilibrium's window (which starts at
+    ``lo_eq``), ``None`` outside it.  ``overlap`` the two geometries' basis
+    functions' overlap, ``gto.intor_cross('int1e_ovlp', equilibrium_mol,
+    node_mol)``; the coefficients a restricted reference's, ``(basis,
+    orbitals)``."""
     import numpy as np
     c0 = np.asarray(mo_coeff_eq, dtype=float)
     cj = np.asarray(mo_coeff_node, dtype=float)

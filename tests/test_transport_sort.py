@@ -167,7 +167,7 @@ class TestBookkeepingCrossesTheSort:
             assert name == f"n{got.map_to_user_index([j])[0]}"
 
     def test_an_index_that_is_no_atom_is_refused_never_wrapped(self):
-        """`model/overview.md` § 2.2a, *Forbidden*: every map door refuses an
+        """`model/atom-index.md` § 4.4, *Forbidden*: every map door refuses an
         atom index that is not one of the structure's atoms -- ``-1`` is no
         atom, never the last one -- the sorted copy's order record, a
         structure in the user order and the atom index map alike.  The
@@ -303,7 +303,7 @@ class TestRefusalsNameAtoms:
 
     @pytest.mark.parametrize("inverted, extending, says", [
         (True, False, True),
-        (True, True, False),     # the rename is the finished one's (§ 2a.16)
+        (True, True, False),     # the rename is the finished one's (`engines/transport-reuse.md` § 4)
         (False, False, False),
     ])
     def test_what_a_junction_says_of_itself(self, inverted, extending, says):
@@ -354,8 +354,8 @@ def test_the_free_atoms_are_every_atom_not_held_ascending(n_atoms, held,
     function* -- `atom_permutation.free_atoms(n_atoms, held)`, the
     held-first order's tail, is every atom not held, ascending, as a list;
     a held index that is no atom is refused by name, never wrapped (`-1` is
-    no atom) -- the map doors' one bounds check (`model/overview.md`
-    § 2.2a, § 2.2b), in words naming it and the atoms there are.
+    no atom) -- the map doors' one bounds check (`model/atom-index.md`
+    § 4.4, § 5.3), in words naming it and the atoms there are.
 
     THE SILENT FAILURES: a held atom among the free, or a free one left out
     (the path diagonalises a block with a row it must not hold, or without

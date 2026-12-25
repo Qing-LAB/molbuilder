@@ -233,9 +233,9 @@ class TestTheWarningReachesTheUser:
 
     def test_the_cell_page_says_what_it_did_then_what_is_now_true(self, web_client):
         """The Cell page's answer comes in one order (`_shared.
-        ok_structure_response`; molview.md § 6.8): what the edit did (the
-        receipt, `cell.edit`), then what is now true of the box (its
-        conditions), then what the boundary does to the crystal (the seam
+        ok_structure_response`; `model/structure-periodicity.md` § 8.1): what
+        the edit did (the receipt, `cell.edit`), then what is now true of the
+        box (its conditions), then what the boundary does to the crystal (the seam
         verdict, `science/junction-cell.md` § 6.1), then the geometry's
         advice (`science/overview.md` § 3).  Only the box's and the
         geometry's rows are marked conditions (`web-api.md` § 1): the receipt
@@ -378,5 +378,5 @@ class TestTheWarningReachesTheUser:
         body = {"structure": from_xyz("1\nx\nAu 0 0 0\n"), "element": "Au",
                 "plane": "111", "m": 2, "n": 2, "layers": 4, "start_z": 0.0}
         got = web_client.post("/api/modify/slab", json=body).get_json()["notices"]
-        assert got[0]["about"] == "slab", "receipts come first (molview.md § 6.8)"
+        assert got[0]["about"] == "slab", "receipts come first (model/structure-periodicity.md § 8.1)"
         assert all("where" in n for n in got)

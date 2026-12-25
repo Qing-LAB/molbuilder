@@ -1,11 +1,27 @@
-# Backend architecture — the four concerns (data · construction · validation · execution)
+# Backend architecture — the four concerns: the assessment, archived 2026-12-24
 
-**Role:** reference
-**Domain:** *(root — the spine)*
-**Companions:** [`architecture.md`](?doc=architecture.md) — the **same backend
-by *layer*** (L1/L2/L3), a task → tool index; [`design.md`](?doc=design.md) —
-mission · principles · decisions (its Architecture section gives the concise
-intro and cites this doc); [`README.md`](?doc=README.md) — the doc index.
+**Role:** record
+**Domain:** archive
+
+> **Not a source of truth.** `backend-architecture.md` as it stood at 2.116.3
+> — the Python backend read by functional concern (data · construction ·
+> validation · execution), an assessment of each concern and a verdict —
+> moved here whole on 2026-12-24, when its live parts were folded into
+> [`architecture.md`](?doc=architecture.md) § 3a (the person's choice of
+> 2026-12-24, in the documents review of 2.116.4). **§ 3a superseded it** and
+> is now the one home of the four core types and how they pass between the
+> concerns, the concern table, each concern's job and modules, which execution
+> module knows about an engine, the pipeline between the concerns and the
+> rules for placing new code — each made true against the code there: the
+> monitor reads a run through the parse layer's readers, not SIESTA `.out`
+> markers (§ 5's table below); OpenBabel and RDKit are imported through
+> `chemistry.require` (§ 3, nit 1); `validate` takes the structure too (§ 8);
+> the engines' and the kinds' own packages, which § 1's table left out while
+> § 6 drew them as a fifth group, have a column of their own; and the seam W3
+> is said in words, W5 dropped (this document filed `script_emit` under data
+> already). What lives only here is history: each concern's assessment, the
+> two construction nits, the seams W3 and W5 as seams, and § 7's verdict that
+> no new separation is needed.
 
 > **What this is.** A map of the Python backend organised by **functional
 > concern** — how the code separates *managing data*, *constructing

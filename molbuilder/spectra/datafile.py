@@ -522,21 +522,21 @@ def _mode_vars() -> Tuple[Var, ...]:
             "each free atom's share of the motion",
             "m_A |L_A|^2 over its sum across the free atoms -- the kinetic "
             "energy's share, the same at every phase, summing to 1 "
-            "(engines/vibration.md § 6.11, part 3)"),
+            "(engines/vibration-record.md § 3)"),
         Var("largest_zero_point_move_ang", ("mode",), "derived", "angstrom",
             "the largest zero-point move",
             "the largest single atom's move at the zero-point amplitude "
-            "(engines/vibration.md § 6.11, part 3); NaN for an imaginary mode"),
+            "(engines/vibration-record.md § 3); NaN for an imaginary mode"),
         Var("reduced_mass_amu", ("mode",), "derived", "amu",
             "the reduced mass",
             "Gaussian's convention, 1 over the sum across the atoms of "
-            "|L|^2 of the canonical eigenvector (engines/vibration.md "
-            "§ 6.11, part 3); NaN for a mode with no motion"),
+            "|L|^2 of the canonical eigenvector "
+            "(engines/vibration-record.md § 3); NaN for a mode with no motion"),
         Var("force_constant_mdyn_per_ang", ("mode",), "derived",
             "mdyn/angstrom", "the force constant",
             "Gaussian's convention, the reduced mass times omega^2 -- "
             "positive for an imaginary mode, as Gaussian prints it "
-            "(engines/vibration.md § 6.11, part 3); NaN for a mode with no "
+            "(engines/vibration-record.md § 3); NaN for a mode with no "
             "motion"),
         Var("removed_motion", ("removed", "free_atom", "xyz"), "derived", "1",
             "a removed whole-body motion",
@@ -576,15 +576,15 @@ def _force_constant_vars() -> Tuple[Var, ...]:
 
 
 def _thermal_vars() -> Tuple[Var, ...]:
-    """``/modes/thermal``'s variables (`engines/vibration.md` § 6.11, part 5):
-    the ``mode`` coordinate repeated, a group stating its own axes, and its
-    own ``temperature_k`` axis -- so the probe's group inherits none."""
+    """``/modes/thermal``'s variables (`engines/vibration-record.md` § 5): the
+    ``mode`` coordinate repeated, a group stating its own axes, and its own
+    ``temperature_k`` axis -- so the probe's group inherits none."""
     return (
         coordinate("mode"),
         Var("temperature_k", ("temperature_k",), "coordinate", "K",
             "the temperature",
             "each of the modes' own temperatures, as the result states "
-            "them (engines/vibration.md § 6.11, part 3)"),
+            "them (engines/vibration-record.md § 3)"),
         Var("thermal_spread_amu12_ang", ("mode", "temperature_k"), "derived",
             "amu^1/2 angstrom", "the thermal spread",
             "Q_zp sqrt(2n + 1), the r.m.s. coordinate at the temperature "
@@ -600,16 +600,16 @@ def _thermal_vars() -> Tuple[Var, ...]:
 
 def _es_vars() -> Tuple[Var, ...]:
     """``/modes/electronic_structure`` -- the probe's node record
-    (`engines/vibration.md` § 6.11, part 4): per probed mode, its state, its
-    nodes and weights, the SCF energy and the orbital window at each node,
-    each orbital's partner, average, shift and mark, the SCF's tolerances."""
+    (`engines/vibration-record.md` § 4): per probed mode, its state, its nodes
+    and weights, the SCF energy and the orbital window at each node, each
+    orbital's partner, average, shift and mark, the SCF's tolerances."""
     return (
         Var("probed_mode", ("probed_mode",), "coordinate", "1",
             "the probed mode", "the 1-based index of the mode this row is of",
             dtype="i4"),
         Var("node", ("node",), "coordinate", "1", "a node of the mode's state",
             "from 0 in the set's order: 0 the equilibrium, then +q1, -q1, "
-            "+q2, ... (engines/vibration.md § 6.11, part 4)", dtype="i4"),
+            "+q2, ... (engines/vibration-record.md § 4)", dtype="i4"),
         Var("window", ("window",), "coordinate", "1",
             "the orbital's place in the window", "from 0, ascending energy",
             dtype="i4"),
@@ -620,7 +620,7 @@ def _es_vars() -> Tuple[Var, ...]:
         Var("state", ("probed_mode",), "given", "",
             "the state the nodes are of",
             "its record: the chain, its temperature and where it came from "
-            "(engines/vibration.md § 6.11, part 4)", dtype=str, json=True),
+            "(engines/vibration-record.md § 4)", dtype=str, json=True),
         Var("q_amu12_ang", ("probed_mode", "node"), "derived",
             "amu^1/2 angstrom", "the node's coordinate along the mode",
             "the state's Gauss rule in the set's order (vibration.probe_rule)"),
@@ -653,8 +653,8 @@ def _es_vars() -> Tuple[Var, ...]:
             "failed"),
         Var("marks", ("probed_mode", "window"), "derived", "",
             "the orbital's mark",
-            "degenerate, reordered or noise (engines/vibration.md § 6.11, "
-            "part 4); "
+            "degenerate, reordered or noise (engines/vibration-record.md "
+            "§ 4); "
             "empty for none", dtype=str),
         Var("scf_conv_tol_eh", ("probed_mode",), "given", "Eh",
             "the SCF's energy tolerance", "conv_tol, read off the solver",
@@ -707,8 +707,7 @@ def write_spectra_data(payload: Mapping[str, Any], path, *,
         _write_root(ds, payload, json_sha256=json_sha256, label=label)
         # /structure -- the arrays an analysis reaches for, and the structure
         # whole as its one serialiser states it; THE ATOM AXIS AS ITS MAP
-        # (`model/overview.md` § 2.2b): the result's own, listed by user
-        # index.
+        # (`model/atom-index.md` § 5): the result's own, listed by user index.
         if MAP_KEY not in payload:
             raise SpectraDataError(
                 "the result states no atom_index_map: its data file says "
@@ -900,9 +899,9 @@ def _sets_back(group) -> List[Dict[str, Any]]:
 def _write_thermal(g, thermal: Mapping[str, Any],
                    modes: Sequence[Mapping]) -> None:
     """``/modes/thermal`` -- each mode's spread and mean quanta at the modes'
-    own temperatures (§ 6.11, part 5), a group of its own axes; always written,
-    no mode on it before the modes exist (§ 6.5); an imaginary mode's row
-    ``null``, its fill."""
+    own temperatures (`engines/vibration-record.md` § 5), a group of its own
+    axes; always written, no mode on it before the modes exist (§ 6.5); an
+    imaginary mode's row ``null``, its fill."""
     tvars = _thermal_vars()
     said = unknown_keys(thermal, [key_of(v) for v in tvars[1:]],
                         note=UNSTATED)
@@ -927,7 +926,8 @@ _PROBE_STATED = tuple(v for v in _es_vars() if v.kind != "coordinate")
 
 def _write_probe(g, modes: Sequence[Mapping]) -> None:
     """``/modes/electronic_structure`` -- one row per probed mode, at its
-    nodes (§ 6.11, part 4): one window and one node count per result."""
+    nodes (`engines/vibration-record.md` § 4): one window and one node count
+    per result."""
     probed = [m for m in modes
               if m.get("electronic_structure") is not None]
     # ONE WINDOW, its size the equilibrium's, and ONE NODE COUNT.
@@ -1042,7 +1042,7 @@ def read_spectra_data(path, *, data=None) -> Dict[str, Any]:
         relaxation = _block_back(attrs, held, _RELAXATION, "relaxation_")
         out["relaxation"] = relaxation
         # /structure, and THE ATOM INDEX MAP the file states of it
-        # (§ 2.2b), back as the result's own block.
+        # (`model/atom-index.md` § 5), back as the result's own block.
         st = read_structure_group(ds["structure"],
                                   source=f"{Path(path).name}/structure")
         structure, held_flags, masses = (st["structure"], st["held"],

@@ -9,7 +9,9 @@ run's end is read (§ 2b); [`web/jupyter.md`](?doc=web/jupyter.md) § 7 — the
 notebook that imports this molbuilder;
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
 and [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)
-— the same for a vibration and a transport calculation.
+— the same for a vibration and a transport calculation;
+[`engines/reading-results.md`](?doc=engines/reading-results.md) — every call
+of the one import, every kind's.
 
 What a finished — or a running — optimization holds, which call answers what,
 and worked examples in Python: the energy and the forces step by step, the final
@@ -19,7 +21,7 @@ both engines where it says so.
 
 ## 1. One import
 
-A notebook on the Notebook tab imports the molbuilder its server runs
+A notebook on the JupyterLab tab imports the molbuilder its server runs
 ([`web/jupyter.md`](?doc=web/jupyter.md) § 7); a script on the machine does the
 same from its checkout.
 
@@ -50,11 +52,14 @@ calc = structure_dir("BDT", "optimization", "relaxed")   # the folder, names che
 list_runs(calc)                          # its runs, stage by stage
 ```
 
-A calculation holds a folder per stage (`01_coarse`, `02_medium`, …), each stage a
-folder per start (`run-0`, `run-1`, …): a run is one of those. The newest start
-of the last stage is where a ladder finished; `molbuilder jobset status --bundle
-<calculation>` says how each stands. `list_runs` is the ladder's order, not always
-the order they ran in, since a stage can be launched again after a later one.
+A calculation holds a folder per stage (`01_coarse`, `02_medium`, …) and, in
+each, a folder per run (`run-0`, `run-1`, …), one per launch (a run is one
+start of its run script:
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1). The
+newest run of the last stage is where the calculation's stages finished;
+`molbuilder jobset status --bundle <calculation>` says how each stands.
+`list_runs` lists them in the stages' order, not always the order they ran in,
+since a stage can be launched again after a later one.
 
 ## 3. The steps, in your atoms' order
 
@@ -68,7 +73,9 @@ steps.positions_ang[-1, 0]                # your atom 0 at the last step, Å
 steps.forces_ev_per_ang[0, 0]             # the force on it at the first step, eV/Å
 steps.held_atoms                          # the atoms the run says it held, by your index
 steps.charges_e                           # each partition it printed: (step, atom), e
-                                          # SIESTA prints them where its deck asks (§ 6)
+                                          # SIESTA prints them where its deck asks: a vibration's
+                                          # with Compute IR on (engines/vibration.md § 5.3),
+                                          # an optimization's never, so {} here
 steps.stress_voigt_kbar                   # (step, component), kbar, SIESTA's order
 steps.scf_rows[0]                         # the first step's SCF rows, each its engine's columns
 steps.scf_criteria                        # what its SCFs had to reach
@@ -151,13 +158,8 @@ atoms.listed_by                           # 'user_index'
 **SIESTA's `.XV` read alone** is the engine's: `read_xv` says so, since the file
 says nothing of it. An optimization keeps your order, so here the two agree; a
 transport calculation's or a SIESTA vibration's run does not, and row 0 is not
-your atom 0 ([`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md) § 4).
-
-```python
-struct = read_xv("01_coarse/run-0/J.XV")       # engine order, as SIESTA wrote it
-atoms = atom_index_map("01_coarse/run-0/J.XV") # that run's map, from its deck
-mine, _ = atoms.map_rows_to_user_order(struct.positions)   # row i: your atom i
-```
+your atom 0: the three lines that put its rows in your order are in
+[`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md) § 4.
 
 ## 5. One file as it stands
 
@@ -180,7 +182,7 @@ file, so its own index answers are about your atoms:
 ```python
 xv = parse("01_coarse/run-0/J.XV")
 xv.structure.map_to_user_index([0])       # your index of this file's row 0
-xv.structure.restored()                   # its atoms put back in your order
+xv.structure.restored()                   # its atoms restored to your order
 ```
 
 | file | reads as |
@@ -189,7 +191,7 @@ xv.structure.restored()                   # its atoms put back in your order
 | `<label>.XV`, a PySCF run's `_optimized.xyz` and `_initial.xyz`, a `.pdb` | a structure: `structure`, `cell` |
 | any other `.xyz`: a pair's, geomeTRIC's `_geom_optim.xyz` | a trajectory: `frames`. `read_structure` reads a pair whole |
 | `fdf.*.log` | what SIESTA read: `params`, `blocks` |
-| `.scf-timing.log`, `.monitor.log`, `.util.csv` | what the wrapper measured: `metrics` |
+| `.scf-timing.log`, `.monitor.log`, `.util.csv` | what the run script measured: `metrics` |
 
 **SIESTA's and PySCF's other files** — `.EIG`, `.ORB_INDX`, `.DM`, PySCF's `.chk` —
 are the libraries': `sisl` reads SIESTA's, in the notebook's env and here alike, and
@@ -213,7 +215,10 @@ molbuilder jobset export --bundle <calculation> --format csv --to <folder>      
 
 The Results tab's Export, in its top line, hands over the same files —
 *NetCDF* the data file, *CSV* its tables as one zip
-([`web/results.md`](?doc=web/results.md) § 1.1).
+([`web/results.md`](?doc=web/results.md) § 1.1). A script writes the same with
+`postprocess.export(calculation, folder, fmt="netcdf")` (or `"csv"`); what an
+export refuses and says, on every road:
+[`model/datafiles.md`](?doc=model/datafiles.md) § 5a.
 
 ```python
 data = read_steps_data("exported/J.optimization.nc")
@@ -259,4 +264,4 @@ The framework it follows, and what every data file promises:
 Every atom index here counts from **0**; MolView numbers an atom its index + 1 on
 screen. A SIESTA `.fdf` and geomeTRIC's constraints count from 1, as their engines
 do. The rule and every file's statement:
-[`model/overview.md`](?doc=model/overview.md) § 2–2.2b.
+[`model/atom-index.md`](?doc=model/atom-index.md) § 1–§ 5.

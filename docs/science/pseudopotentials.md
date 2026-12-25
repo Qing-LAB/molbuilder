@@ -2,10 +2,10 @@
 
 **Role:** contract
 **Domain:** science
-**Companions:** [`validation.md`](?doc=science/validation.md) (the SIESTA
-preflight that *runs* these checks); [`engines/siesta.md`](?doc=engines/siesta.md)
+**Companions:** [`science/validation.md`](?doc=science/validation.md) (the SIESTA
+validator that *runs* these checks, behind the settings gate); [`engines/siesta.md`](?doc=engines/siesta.md)
 (the FDF emitter + the `psml_lib` config field);
-[`overview.md`](?doc=science/overview.md) (the science contract).
+[`science/overview.md`](?doc=science/overview.md) (the science contract).
 
 This is the **sole source of truth** for what molbuilder checks in a `.psml`
 pseudopotential set, **why**, and **how**. A **pseudopotential** is a stand-in for
@@ -15,15 +15,16 @@ are computed; `.psml` is the file format that carries one. The implementation
 check`) must conform to this document; the tests (`tests/test_pseudos.py`) pin
 each check to it. If a check here and the code disagree, that's a bug in one of
 them — fix it, don't let them drift. *(Cross-cutting terms — pseudopotential, KB
-projector, XC functional, valence, Ry — are in the
-[`overview.md` glossary](?doc=science/overview.md); this doc glosses its own
+projector, XC functional, valence, Ry — are in the science glossary,
+[`science/overview.md`](?doc=science/overview.md) § 8, and the README's
+*Words this repository uses in a specific way*; this doc glosses its own
 specialised ones inline.)*
 
 ## Why this guard exists
 
 A **defective `S.psml` shipped silently** into a real run (2026-06): PseudoDojo
 v0.5's sulfur — an `ONCVPSP-4.0.1` file (**ONCVPSP** is a widely-used
-pseudopotential *generator program*, and `-4.0.1` its release) among
+pseudopotential *generator program* [Hamann2013], and `-4.0.1` its release) among
 otherwise-`ONCVPSP-3.3.0` H/C/Au pseudos — whose valence p channel's
 Kleinman–Bylander projectors are written out as zeros (`ekb = 0`) with only the
 semilocal block carrying the channel, so SIESTA read sulfur with no p.
@@ -71,9 +72,9 @@ flowchart TB
     SEV --> DOOR
     CMP --> DOOR
     FLOOR --> DOOR
-    DOOR["<b>the ONE door</b> — validate() → report()<br/>(validation.md § 1.1)"]
+    DOOR["<b>the ONE door</b> — validate() → report()<br/>(science/validation.md § 1.1)"]
     DOOR --> S1["script generation<br/>render_deck"]
-    DOOR --> S2["the web preflight<br/>the issues panel"]
+    DOOR --> S2["the live preflight<br/>the issues panel"]
     DOOR --> S3["jobset prep"]
     DOOR --> S4["CLI — molbuilder pseudo check<br/>(layer 1 only; it audits a directory,<br/>and has no config to be fit for)"]
 ```
@@ -91,16 +92,16 @@ Both surfaces call the **same** `pseudos.check_coverage`, which parses each PSML
 header once (`parse_psml_header` → `PsmlInfo`) and returns
 `CoverageEntry(element, status, message, path)` — the same statuses, the
 `element` field holding the species label. Both then map status → severity
-through the **one shared constant** `pseudos.ERROR_STATUSES`, so the preflight
+through the **one shared constant** `pseudos.ERROR_STATUSES`, so the settings gate
 (which blocks script generation, `validation.siesta._check_siesta_pseudo_coverage`)
 and the CLI (which exits non-zero, `cli.cmd_pseudo_check`) **cannot disagree
-about what blocks**. And the preflight
+about what blocks**. And the settings gate
 asks about **the files the run will open**: at `prep` it is handed the
 calculation folder, and `pseudos.psml_sources` — the rule `prep` fetches by —
 says per species label whether that file comes from the folder or from `psml_lib`
 ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5a).
-**Where they come from is the gate's to refuse too** — no library named, one
-that is no folder, a file it lacks — so prep and the page say it in one set of
+**Where they come from is the gate's to refuse too** — no pseudopotential
+directory named (`psml_lib`), one that is no folder, a file it lacks — so prep and the page say it in one set of
 words; SIESTA's data-files step at prep copies what is there and refuses
 nothing (`siesta.seam.siesta_provide_pseudos`). (A transport
 calculation's cited run brings its own files, and one it lacks is refused by
@@ -113,24 +114,19 @@ naming the citation's way out.) The severities:
 | **WARN** (said loudly; the run goes as set) | `dead_projector`, `xc_family_mismatch`, `semilocal_only`, `xc_mismatch`, `relativistic_mismatch`, `generator_mismatch`, `parse_warning`, `partial_projectors` | what a file says of its physics. The first three are *silently* wrong — a valence channel physically missing (wrong Hamiltonian), the XC *family* another, a valence channel present and **claiming a strength of zero** (§ 2a.2): the run completes and the answer is not right — and still the calculation is the person's *(the user, 2026-11-18: "None of these things should stop any calculation being constructed or being run. It is totally user's decision")*. The rest are a smell that *might* be intentional (curated mix, deliberate SR/FR choice) |
 | `ok` | — | silent pass |
 
-**Settled before the folder exists — at the Send** *(user, 2026-09-30: "it
-seems user easily misses this in the first setup and only finds out after the
-script is generated")*. On the Build and Spectrum tabs' SIESTA
-form the directory is not drawn required: the `.psml` files already in the
-calculation's folder answer it too, so a blank one is no fault in itself. The live check (the web preflight) warns while it is unset — naming the
-tree's `pseudopotential` folder when that folder covers every species of the
-structure, a suggestion and never a fill — and checks each species' file and its
-XC family once it is set. The Send asks the same check of the folder it writes
-into (`validation.siesta.pseudopotential_findings`: pseudopotentials already
-beside the calculation count, as at `prep`) and refuses until every species is
-covered — its findings beside the field, the page brought to it; `molbuilder
+**Asked before the folder exists — at the Send.** The Send and the tabs' live
+check ask this check of the folder a Send writes into, its own files counting
+first as at `prep`, and the Send refuses until every species is covered. When,
+of which folder, and what the page shows are in
+[`web/handover-procedure.md`](?doc=web/handover-procedure.md) § 2.2. `molbuilder
 describe` asks the same before it writes
-([`execution/job-system.md`](?doc=execution/job-system.md) § 5.1). Not PySCF's (it
-reads no pseudopotentials) nor transport's (a cited run's come with it; a cited
-pair's from the directory `molbuilder describe --psml-lib` names, prep's door).
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.1). PySCF reads no
+pseudopotentials; a transport calculation's come with its citation — a cited
+run's files with it (above), a cited pair's from the directory
+`molbuilder describe --psml-lib` names, prep's door.
 
 One shared `pseudos.ERROR_STATUSES` decides what blocks on both surfaces, so
-the CLI never exits 0 on a file the preflight refuses
+the CLI never exits 0 on a file the settings gate refuses
 (`tests/test_pseudos.py::TestErrorStatusesSharedBySurfaces`).
 
 ---
@@ -174,7 +170,8 @@ looks physical.
 - **Family mismatch** (GGA vs LDA) → `xc_family_mismatch` → **WARN**, said
   loudly: never correct, and the calculation the person's.
 - **Author mismatch, same family** (PBE vs PBEsol) → `xc_mismatch` → **WARN**.
-  Minor (~1–2 kcal/mol).
+  Smaller than a family mismatch — about 1–2 kcal/mol *(source needed;
+  not measured here)*.
 
 **How:** `PsmlInfo.xc_family` / `xc_authors` are decoded from the `<libxc-info>`
 functional ids (**libxc** = the standard open-source library that assigns each XC
@@ -200,7 +197,7 @@ large majority of work. **How:** `PsmlInfo.relativistic` (from the header
 ### C4 — Generator / version consistency · WARN · `generator_mismatch`
 **What:** the whole set comes from ONE generator release (e.g. all PseudoDojo
 `ONCVPSP-3.3.0`), not a mix. (**PseudoDojo** = a curated, benchmark-validated open
-pseudopotential library — molbuilder's recommended source.) **Why:** a single stranger version is the *smell*
+pseudopotential library [vanSetten2018] — molbuilder's recommended source.) **Why:** a single stranger version is the *smell*
 that a pseudo was hand-swapped from a different source — exactly how the bad S
 entered. Mixed releases also mean the set was never validated together for
 **transferability** (whether a pseudo stays accurate across different chemical
@@ -209,7 +206,7 @@ each `creator` string to `name-MAJOR` (e.g. `"ONCVPSP-3"`); a patch difference
 (3.3.0 vs 3.3.1) does **not** warn, a major mix (3.x vs 4.x) does. The minority
 version(s) are named as the likely stranger(s). The set compared is the files
 the structure's labels open, wherever each is read from — the calculation's
-folder and the library as one set; a file no label opens is not in it. **False positives:** moderate —
+folder and the pseudopotential directory as one set; a file no label opens is not in it. **False positives:** moderate —
 mixing *can* be intentional (a curated set drawing the best pseudo per element
 from different releases). Hence WARN, not ERROR; the message says "confirm the
 odd-one-out is intended."
@@ -219,8 +216,8 @@ odd-one-out is intended."
 component) present in the nonlocal block has its **entire** set of KB
 projectors at `ekb ≈ 0` with nothing else carrying it.
 **Why (scientific basis):** SIESTA represents the
-nonlocal pseudopotential in separable Kleinman-Bylander form [Kleinman & Bylander,
-*PRL* **48**, 1425 (1982)]: `V_NL = Σ_l |χ_l⟩ E_KB,l ⟨χ_l|`. The KB energy `E_KB`
+nonlocal pseudopotential in separable Kleinman-Bylander form
+[KleinmanBylander1982]: `V_NL = Σ_l |χ_l⟩ E_KB,l ⟨χ_l|`. The KB energy `E_KB`
 (the PSML `ekb` attribute) **is** the projector's strength — `ekb=0` means that
 projector contributes nothing. If *every* projector of a given `l` is null, that
 angular momentum has **no nonlocal projection** at all; its scattering is left to
@@ -242,7 +239,8 @@ which a `<slps>` semilocal potential carries is not C5's: it is § 2a.2's
 `semilocal_only` (said loudly when the channel holds valence electrons — PseudoDojo
 v0.5's S, Ba, I, Rb, Xe), because SIESTA reads the zeros. C5 flags only a zero
 channel nothing carries.
-**Threshold:** `1e-6` (in the hartree-ish KB units of `ekb`) is heuristic — well
+**Threshold:** `1e-6` Ha, the file's declared unit (every PSML root states
+`energy_unit="hartree"`). It is heuristic — well
 below any physical `ekb` (real ones are O(0.1–20)) and just above
 exact-zero/round-off. **False positives:** believed none
 for standard ONCVPSP / PseudoDojo sets after the semilocal exemption.
@@ -289,7 +287,7 @@ element, unparseable Z, …).
 
 ---
 
-## 2a. Two layers, and why the second one is new *(design, 2026-09-03)*
+## 2a. Two layers: is the file sound, is it fit for this calculation *(design, 2026-09-03)*
 
 **Every check in § 2 answers one question: is this FILE sound?** One file in,
 one status out, keyed by the species label whose file it is — present under
@@ -326,7 +324,7 @@ answer two unrelated questions and key the answer to the wrong thing.
 flows through `pseudos.check_coverage`; layer 2 is an ordinary
 `validation/siesta.py` check, registered like every other. Both already reach
 all three surfaces through the one door — `validate(...)` is called by
-**script generation** (`render_deck`), the **web preflight**, and **`jobset
+**script generation** (`render_deck`), the **live preflight**, and **`jobset
 prep`**, and `report()` gates generation and prep — so the backend, the UI panel and the emitted deck get the new findings
 without a line of plumbing. A finding that needed new wiring to reach a surface
 would be a sign it was put in the wrong place.
@@ -334,7 +332,7 @@ would be a sign it was put in the wrong place.
 ### 2a.1 A declared number outranks a literature floor
 
 `_check_siesta_mesh_cutoff` warns below **150 Ry** — the screening floor
-(production work sits at 200–300 Ry, `engines/tuning.md` § 2.6), and a *guess
+(publishable work sits at 350 Ry, a semicore metal 400 and up, [`engines/tuning.md`](?doc=engines/tuning.md) § 2.6), and a *guess
 about this calculation*, because it knows nothing about the
 pseudos actually in it. A PseudoDojo v0.5 file states its own numbers
 (`cutoff_hint_low` / `_normal` / `_high`; sulfur: **72 / 147 / 162 Ry**).
@@ -342,13 +340,13 @@ pseudos actually in it. A PseudoDojo v0.5 file states its own numbers
 > **When the files say, the files win. The floor is what answers when they say
 > nothing.**
 
-The same shape as the rank count, settled the same day: *read from a record, and
-never guessed* (`running-a-job.md` § 3.1). A generic floor that overrides a
+The same rule the rank count follows ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.1: *stated by the
+run, never guessed*). A generic floor that overrides a
 file's own statement is a guess outranking a measurement.
 
 **The threshold is `normal`; `high` is named in the message.** `high` is for
 tight and vibrational work, which is what the `tight` stage exists to ask for
-(`tuning.md` § 1) — so it is information a person acts on, not a bar everyone
+([`engines/tuning.md`](?doc=engines/tuning.md) § 1) — so it is information a person acts on, not a bar everyone
 must clear.
 
 #### With more than one element, the HIGHEST wins — and silence is not a vote
@@ -471,14 +469,14 @@ verify:
   equation-of-state matches all-electron); molbuilder trusts a vetted source and
   checks only consistency + integrity.
 
-> **Both of those have a route now, and it is not header inspection.** ATOM —
+> **Ghost states and transferability have a route now, and it is not header inspection.** ATOM —
 > the SIESTA project's own pseudopotential program — measures them directly:
 > its `pt` mode compares all-electron and pseudopotential eigenvalues over a
 > series of atomic configurations (transferability), and its AE-vs-PS
 > logarithmic derivatives are the standard ghost-state diagnostic. It is
 > **not adopted**: ATOM writes PSML but cannot read one, so pointing it at a
 > downloaded PseudoDojo file needs a path that does not exist yet. See
-> [`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: ATOM as an optional extra check — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 9.2 — for the open question. Until then the
+> [`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: ATOM as an optional extra check (I2-223), for the open question and its design. Until then the
 > claim above stands as written.
 
 - **Basis ↔ pseudo consistency** — that the **PAO** (pseudo-atomic-orbital, SIESTA's
@@ -494,7 +492,7 @@ consistently.
 
 ## 4. Process — how to use it
 
-The SIESTA preflight runs these checks automatically before every SIESTA deck is
+The SIESTA validator runs these checks automatically before every SIESTA deck is
 rendered (`validate`, the first step of `script_emit.render_deck`) — ERRORs
 block, WARNs print in the issues panel. To screen a directory yourself
 (the CLI entry point is the `pseudo check` subcommand — `cli.pseudo_group` and
@@ -502,8 +500,8 @@ its `check` command):
 
 ```bash
 # screen a whole directory (CI gate; exits non-zero on any ERROR-status pseudo:
-# missing / misnamed, a file SIESTA cannot open -- the same set the preflight
-# blocks):
+# missing / misnamed, a file SIESTA cannot open -- the same set the settings
+# gate blocks):
 molbuilder pseudo check projects/pseudopotential --xc-functional GGA --xc PBE
 
 # require specific species labels + a relativistic level:
@@ -541,7 +539,7 @@ for e in check_coverage(["Au", "C", "H", "S"], Path("projects/pseudopotential"),
 
 **To fix a flagged pseudo:** download a replacement from
 <http://www.pseudo-dojo.org> (PSML format, matching the rest of your set's
-**generator version + XC**), drop it in the pseudo directory, and re-run the
+**generator version + XC**), drop it in the pseudopotential directory, and re-run the
 check until clean.
 
 ---
@@ -560,7 +558,7 @@ check until clean.
 | § 2a.2 semilocal-only channel | WARN | `parse_psml_header` → `semilocal_only_channels`, emitted by `check_coverage` → `semilocal_only` | `test_pseudo_requirements_layer.py`, `test_pseudos.py` |
 | § 2a.2 one of two projectors zero | WARN | `parse_psml_header` → `partial_projector_channels` → `partial_projectors` | `test_pseudo_requirements_layer.py` |
 | C6 parse | WARN | `parse_psml_header` → `parse_warnings` | `test_pseudos.py` |
-| severity set (shared) | — | `pseudos.ERROR_STATUSES` → `validation.siesta._check_siesta_pseudo_coverage` (preflight) + `cli.cmd_pseudo_check` (CLI exit) | `tests/test_pseudos.py::TestErrorStatusesSharedBySurfaces` |
+| severity set (shared) | — | `pseudos.ERROR_STATUSES` → `validation.siesta._check_siesta_pseudo_coverage` (the settings gate) + `cli.cmd_pseudo_check` (CLI exit) | `tests/test_pseudos.py::TestErrorStatusesSharedBySurfaces` |
 
 Any change to a check here REQUIRES the matching code + test change in the same
 commit (the "design doc is the source of truth, update it with the code" rule).
@@ -569,13 +567,13 @@ commit (the "design doc is the source of truth, update it with the code" rule).
 
 ## 6. References
 
-- Kleinman, L. & Bylander, D. M. *Efficacious Form for Model Pseudopotentials.*
-  Phys. Rev. Lett. **48**, 1425 (1982). — the KB separable nonlocal form; `ekb`
-  is the projector strength (basis for C5).
-- Hamann, D. R. *Optimized norm-conserving Vanderbilt pseudopotentials.* Phys.
-  Rev. B **88**, 085117 (2013). — ONCVPSP, the generator behind these PSML files.
-- van Setten, M. J. et al. *The PseudoDojo.* Comput. Phys. Commun. **226**, 39
-  (2018). — the vetted source + δ-factor transferability benchmarks molbuilder
-  trusts.
+Full entries are in `docs/science/references.bib`;
+each key here says what it supports.
+
+- [KleinmanBylander1982] — the KB separable nonlocal form; `ekb` is the
+  projector strength (basis for C5).
+- [Hamann2013] — ONCVPSP, the generator behind these PSML files.
+- [vanSetten2018] — the PseudoDojo: the vetted source and the δ-factor
+  transferability benchmarks molbuilder trusts.
 - PSML 1.1 format spec:
   <https://siesta-project.org/SIESTA_MATERIAL/Pseudos/Code/psml-1.1.pdf>.

@@ -2,16 +2,16 @@
 
 **Role:** contract
 **Domain:** model
-**Sub-document of:** [`structure.md`](?doc=model/structure.md) (its master). **Companions:**
-`structure-annotations.md` + `structure-periodicity.md` (the metadata this file
+**Sub-document of:** [`model/structure.md`](?doc=model/structure.md) (its master). **Companions:**
+[`model/structure-annotations.md`](?doc=model/structure-annotations.md) + [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) (the metadata this file
 carries), [`engines/overview.md`](?doc=engines/overview.md) § 3 (the
 **boundary-condition contract** — how the labels this file stores in `regions`,
 the two held labels among them, are delivered to an engine's input script; see
 § 6).
 
 When a structure is saved, its geometry goes in the `.xyz` and everything the
-`.xyz` has no room for — region labels, frozen atoms, the cell, per-atom
-annotations — goes in a companion JSON file next to it: `<stem>.molstruct.json`.
+`.xyz` has no room for — the labels (the held labels among them), the cell,
+per-atom annotations — goes in a companion JSON file next to it: `<stem>.molstruct.json`.
 This doc is the contract for that file: its layout, how it is versioned, how it
 is read and written, and how it stays paired with its `.xyz`.
 
@@ -19,15 +19,16 @@ is read and written, and how it stays paired with its `.xyz`.
 > place — the server module `sidecars/molstruct.py`. The browser **never**
 > authors it (a browser-written sidecar had no `schema_version` and the load
 > door rejected it — the save→reload breaker). The metadata *fields* it carries
-> are named only by `Structure`'s codec (see `structure.md § 2.2`); this file
-> just wraps them in an envelope.
+> are named only by `Structure`'s codec (see [`model/structure.md`](?doc=model/structure.md) § 2.2); this file
+> just adds a header of bookkeeping keys (§ 1).
 
 ---
 
-## 1. Layout — envelope + metadata
+## 1. Layout — the header (envelope) + metadata
 
-A `.molstruct.json` is a JSON object: a small **envelope** of bookkeeping keys,
-plus the structure's **metadata fields** spread in alongside them.
+A `.molstruct.json` is a JSON object: a small **header** of bookkeeping keys
+(`sidecars.molstruct.ENVELOPE_KEYS` — the code calls it the *envelope*), plus
+the structure's **metadata fields** spread in alongside them.
 
 ```json
 {
@@ -68,9 +69,9 @@ column appears only when it says something the server would not have
 synthesized itself (names ≠ elements, residues ≠ `MOL`, chains ≠ `A`,
 resids ≠ 1 — `Structure.identity_to_dict` owns that judgment, beside the
 synthesis it mirrors). `title` is not among them: it is the geometry file's
-own comment line, and the sidecar does not carry it (`model/structure.md`
+own comment line, and the sidecar does not carry it ([`model/structure.md`](?doc=model/structure.md)
 § 2.2c).  An xyz-born pair carries none
-of them: its sidecar holds the envelope and the metadata fields, and no
+of them: its sidecar holds the header and the metadata fields, and no
 identity column.
 
 **The species labels** *(v16, 2026-10-31)* ride beside them on the same
@@ -81,15 +82,15 @@ writes `Au` ([`model/chemistry.md`](?doc=model/chemistry.md) § 3;
 symbol the geometry file holds for its atom, or the pair is refused naming the
 atom; a sidecar that states none leaves the file's symbols as the labels.
 
-| Envelope key | Meaning |
+| Header key | Meaning |
 |---|---|
 | `schema_version` | the on-disk schema (§ 2) — the reader checks it first |
 | `n_atoms_total` | atom count the metadata was computed against; a mismatch on load is refused, never mis-applied |
 | `n_frames_total` | *(v11)* frame count of the paired document — what `customized.frames` is indexed against; a mismatch on load is refused like the atom count's (§ 3) |
 | `geometry_hash` | *(v13)* sha256 of the paired geometry's atom lines and the cell they sit in (hex) — the integrity pin (§ 3) |
 | `created_by` / `created_at` | provenance stamp (`created_at` is ISO-8601 UTC, `…Z`) |
-| `written_by` | the molbuilder release that wrote the pair ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); a pair written before 2.108.0 states none |
-| `atom_index_map` | *(v15)* which index the atoms are listed by and each atom's indices (`model/overview.md` § 2.2b) — written by the codec from the door that writes the pair, never a `Structure` field and never edited; read, it is checked against `atom_order` |
+| `written_by` | the molbuilder release that wrote the pair ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); a pair written before 2.108.0 states none |
+| `atom_index_map` | *(v15)* which index the atoms are listed by and each atom's indices ([`model/atom-index.md`](?doc=model/atom-index.md) § 5) — written by the codec from the door that writes the pair, never a `Structure` field and never edited; read, it is checked against `atom_order` |
 
 **Three kinds of information, one contract** *(user, 2026-08-20; the third
 2026-10-09)*: a fact is **per-atom** — it rides the atom list, one entry per
@@ -99,7 +100,7 @@ half) — or it is **system** — stored separately, whole (`cell`,
 `engine_offset` and `offset_by`, `axis_kind`, `vacuum`, each channel's kind/color/fdf, the
 structure's `customized` rows) — or it is **per-frame** — one entry per frame,
 indexed like the frames, exactly `n_frames_total` of them (`customized.frames`;
-`model/structure.md` § 2.2e).  Everything in this file is one of the three, and
+[`model/structure.md`](?doc=model/structure.md) § 2.2e).  Everything in this file is one of the three, and
 every layer (the codec, the wire, the viewer's two translation doors) folds and
 unfolds along exactly those lines.
 
@@ -107,16 +108,16 @@ The **metadata fields** (`regions`, `cell`, `engine_offset`, `offset_by`,
 `axis_kind`, `vacuum`, `annotations`, `customized`, `atom_order`) are exactly the set
 a file states of what `Structure`'s codec owns (`FILE_FIELDS`: `_METADATA_FIELDS`
 but the view's `order_unstated`, which a pair states only as its
-`atom_index_map`, `model/structure.md` § 2.2) — they are **spread in, not
+`atom_index_map`, [`model/structure.md`](?doc=model/structure.md) § 2.2) — they are **spread in, not
 re-listed**, by the writer and the reader alike
 (`_structure_fields_via_dataclass` round-trips them through a scratch `Structure`
 of `n_atoms_total` atoms and `n_frames_total` frames, so the sidecar can never
 carry a field the codec doesn't know, nor a frame row set for a frame the
-document does not hold; this is what closed the `cell_origin`-dropped-on-reload
-bug).
+document does not hold, and no field silently drops to its default on
+reload).
 
 **`atom_order`** *(v14, 2026-10-14 —
-[`model/overview.md`](?doc=model/overview.md) § 2.2a, plan § 5ab R1)* is `null`
+[`model/atom-index.md`](?doc=model/atom-index.md) § 4)* is `null`
 for a structure in the user order, and for one in an engine's order
 its **order record**, written whole:
 
@@ -126,8 +127,8 @@ its **order record**, written whole:
                "original_to_sorted": [1, 2, 0]}      the two inverse
 ```
 
-**`atom_index_map`** *(v15, 2026-10-23 — [`model/overview.md`](?doc=model/overview.md)
-§ 2.2b)* says it of the pair in the words every file molbuilder writes uses,
+**`atom_index_map`** *(v15, 2026-10-23 — [`model/atom-index.md`](?doc=model/atom-index.md)
+§ 5)* says it of the pair in the words every file molbuilder writes uses,
 written by the codec from the door that writes the pair (F2) — never made
 from `atom_order` alone, never edited: a pair the user saves, given to no
 engine, states no engine index, and why —
@@ -159,7 +160,7 @@ listed by user index, with a warning (F4).
 
 It is **system** information (stored whole, never per atom), and it holds
 only for the atom list as it stands — so an edit that adds or removes atoms
-refuses a remapped structure (`model/structure.md` § 2.2). It is a metadata
+refuses a remapped structure ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.4). It is a metadata
 field like the others, spread in and read through the scratch structure, which
 refuses an order record that is not two inverse bijections over
 `n_atoms_total` atoms, or names no key. **Present means remapped** (I2): a
@@ -167,14 +168,14 @@ sidecar carries one only for an engine's own record — the transport
 composer's junction, written through the codec's one door for it — since the
 codec refuses to write a remapped structure for a person (I1).
 
-**`customized`** (`model/structure.md` § 2.2d) is `null` when it holds no row
+**`customized`** ([`model/structure.md`](?doc=model/structure.md) § 2.2d) is `null` when it holds no row
 at all — as every other metadata field states its unset value — and otherwise
 written whole: `rows`, and `frames` with exactly `n_frames_total` entries, an
 empty list for a frame with no rows. Their meanings live in
-`structure-periodicity.md` and `structure-annotations.md`; the codec authority
-is `structure.md § 2.2`.
+[`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) and [`model/structure-annotations.md`](?doc=model/structure-annotations.md); the codec authority
+is [`model/structure.md`](?doc=model/structure.md) § 2.2.
 
-**`info`** (v9, `model/structure.md` § 2.2a) is the open store beside the
+**`info`** (v9, [`model/structure.md`](?doc=model/structure.md) § 2.2a) is the open store beside the
 fields, written whole. The run records a structure carried into a run are one key
 inside it, `record_history` — no field of the file, and **no version**: a
 key inside the open store is read by every release that reads `info`
@@ -185,7 +186,7 @@ rest of `info`, it is outside `geometry_hash` (§ 3).
 > **`vacuum` has three states, and all three are honoured.** `null` means
 > *nobody chose one* — which is what earns an isolated axis the default 3 Å gap
 > — while `[0, 0, 0]` means *no gap, deliberately*, and is used verbatim
-> ([`structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.1).
+> ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.1).
 >
 > A reader that read a deliberate zero as unset would lose the ability to
 > express one, so each is read as written.
@@ -196,27 +197,29 @@ rest of `info`, it is outside `geometry_hash` (§ 3).
 
 **The current schema is `sidecars.molstruct.SCHEMA_VERSION`, and a pair of any
 version is read, key by key**, by the rule every persisted file follows
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) *(the user,
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) *(the user,
 2026-12-11: "i am just tired of keep version incompatibility while nothing
 really impacts calculation. this is the basic idea of having meta data
 separated")*. Of its seventeen versions, one changed what a kept key means —
 a composed transport junction before v14, its atoms in TranSIESTA's order with
 nothing in the pair stating it, its row the composition record's — and
 before v5 `vacuum` may be the whole padding rather than the gap on each side
-(rows of § 6.1b's table); every
+(rows of [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b's table); every
 other difference between versions is a key added, removed or renamed. So a
 pair's sidecar is read:
 
 - **a metadata field present**, as it is; **one absent** leaves its field
   unset — *metadata is never required* (below);
-- **an envelope key added since** — `n_frames_total` (v11), `geometry_hash`
+- **a header key added since** — `n_frames_total` (v11), `geometry_hash`
   (v13), `atom_index_map` (v15) — needed in every pair from its version on:
   one that lacks it does not read (`sidecars.molstruct.FAMILY`, its
   `added`). In an older pair, `n_frames_total` is said missing; the other
   two are read by their rows, each said: a pair with no `geometry_hash`,
   pinned then by its file's bytes, is read as unpinned — its geometry not
   checked (§ 3); one with no atom index map has it worked out by the one
-  rule — listed by engine index from its order record, else by user index;
+  rule — listed by engine index from its order record, else by user index
+  ([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F4);
 - **a former name**, as its key: `fixed_atoms` (v ≤ 2) and the top-level
   `frozen_atoms` (v ≤ 6) as the `frozen_atoms` label in `regions`;
 - **a key a release retired** — `cell_origin`, `kgrid`, `title`,
@@ -225,33 +228,31 @@ pair's sidecar is read:
   *x.molstruct.json: cell_origin is not read: an origin stated by a person
   is the engine offset since version 10 -- it held …*; the pair saved again
   is written without it;
-- **a key no pair carries** — a later molbuilder's, a misspelling — said by
-  name, not read (`persist.check_keys` over
-  `sidecars.molstruct.carried_keys()`), and refused to an acting verb;
+- **a key no pair carries** — a later molbuilder's, a misspelling, neither a
+  metadata field nor a header key — said by name where the payload is still
+  whole (`load_record`, by `persist.check_keys` over
+  `sidecars.molstruct.carried_keys()`), never downstream of a normaliser that
+  would already have dropped it, and not read; the rest of the pair is read,
+  and an acting verb refuses it
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b). The
+  person is told, and nothing else is lost;
 - **its version**, when not the current, one note beside the read: *x.molstruct.json:
   written as version 10; this molbuilder writes version 17*.
 
 Every door reads a pair this way — the browser's load, `molbuilder describe`,
 prep reading a calculation's copy of its structure, a transport citation, the
-parse registry. A pair's `pbc` in a pair whose `axis_kind` is absent or
-`null` — written before the axis kinds, 2026-07-04 — is read as its axis
-kinds, one to one: periodic where it repeats, isolated where not, as
-molbuilder read it from that day to 2026-09-22 (no file then knew the
-transport axis); a v3–v6 pair's empty `frozen_atoms` is no label. **For
-acting** (§ 6.1b) — `molbuilder describe`, prep — a pair's `vacuum` before
-v5 holding a padding (the whole of it before 2026-07-15, the gap on each
-side after: a version-4 pair holds either), said and not read when reading,
-is refused with the way on: the vacuum set on the Molbuilder tab's Cell
-page and the structure saved, the calculation described again from it; so
-is a key no pair carries. A `vacuum` of `null` or none on every axis means
-one thing under both rules and is read.
-A composed junction before v14 — one composed before 2.10.0 — is refused by
-every prep through its composition record, whose citation is left out, with
-the way on: a new transport calculation of the same junction
-(`engines/transport.md` § 1.1). **What every door refuses** is what is no
+parse registry. How each key whose meaning changed is read — a `pbc` written
+before the axis kinds, a `vacuum` before v5 holding a padding (refused for
+acting, with the way on), a junction composed before v14 (refused at prep
+through its composition record, the way on a new transport calculation of the
+same junction, [`engines/transport.md`](?doc=engines/transport.md) § 1.1) — is
+its row in [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6.1b's table; a v3–v6 pair's empty `frozen_atoms` is no label.
+
+**What every door refuses** is what is no
 sidecar of a pair: text that is not one JSON object, a version that is not a
 whole number or none (no molbuilder wrote it — *it names no schema_version*),
-an envelope key added since missing from a pair of that version or later, a
+a header key added since missing from a pair of that version or later, a
 count its geometry does not have (§ 3's pairing guard), a payload that
 contradicts itself (an order record that is not two inverse bijections).
 
@@ -261,7 +262,7 @@ it is read as written, nothing retired translated, by its one reader,
 `deck_record.extract_atom_metadata`, and applied by
 `Structure.apply_atom_metadata`, which refuses a block whose `n_atoms_total`
 disagrees with the structure (`MolstructPairingError`;
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 3.4).
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4).
 
 ### Metadata is never required; only what is PRESENT can be wrong
 
@@ -272,7 +273,7 @@ one guard:
   coordinates must be in a form we read. Break either and the labels land on
   the wrong atoms, so those refuse.
 - **Metadata has none.** No file owes us any particular markings. A structure
-  with no regions, no frozen set, no annotations is an ordinary structure, not
+  with no labels, no held set, no annotations is an ordinary structure, not
   a damaged one — so their absence is never a finding, and nothing warns about
   it. There is nothing to compare against: *metadata is metadata.*
 
@@ -285,14 +286,6 @@ So: a run whose markings this build does not read opens with whatever it
 does read, the rest said. It is not a degraded run; it is a run with less
 metadata, which is a thing a run is allowed to be.
 
-### A key the reader does not know is said, not read
-
-A key that is neither a structure metadata field nor an envelope key is named
-where the payload is still whole (`load_record`, by `persist.check_keys` over
-`sidecars.molstruct.carried_keys()`), never downstream of a normaliser that
-would already have dropped it, and the rest of the pair read — and an acting
-verb refuses it (§ 6.1b). The person is told, and nothing else is lost.
-
 ### Version history
 
 Kept as a record of what each number meant. **Every version is read** (above);
@@ -303,24 +296,24 @@ it is written current.
 |---|---|
 | v1 / v2 | an older `fixed_atoms` key |
 | v3 | `regions` + a top-level `frozen_atoms`, no annotations |
-| v4 | adds the extensible annotation channels (`structure-annotations.md`) |
+| v4 | adds the extensible annotation channels ([`model/structure-annotations.md`](?doc=model/structure-annotations.md)) |
 | v5 | drops `kgrid` — a `SiestaConfig` sampling knob, not geometry |
 | v6 | `cell_origin` persisted |
 | v7 | the reserved `frozen_atoms` label moves **into** `regions` with every other label, and the top-level key is no longer written. One store, interpreted where it means something |
 | v8 | the optional **identity columns** (`atom_names`, `residue_ids`, `residue_names`, `chain_ids` — `title` was a fifth until 2026-09-23 and is now a retired key, said and not read, § 2), written only when real, applied **full-replace** on read (an absent column resets to the synthesized default, same as the metadata block) — so a PDB-born residue identity stops being erased by a save, and an xyz-born sidecar does not grow a byte |
-| v9 | *(2026-08-29)* the optional **`info` block** (`structure-info`): a free key→value store of what the caller knows about these atoms that is not the atoms. Applied **full-replace** like every other block, so a stale store cannot survive a pair that no longer carries one |
+| v9 | *(2026-08-29)* the optional **`info` block**: a free key→value store of what the caller knows about these atoms that is not the atoms. Applied **full-replace** like every other block, so a stale store cannot survive a pair that no longer carries one |
 | v10 | *(2026-09-25)* — `cell_origin` **retired** (never written; said and not read, § 2) and the optional stated **`engine_offset`** added (`null` = the rule) |
-| v11 | *(2026-10-09)* — the optional **`customized`** block (the structure's rows and each frame's) and the envelope's **`n_frames_total`** |
+| v11 | *(2026-10-09)* — the optional **`customized`** block (the structure's rows and each frame's) and the header's **`n_frames_total`** |
 | v12 | *(2026-10-11)* — the optional **`offset_by`**: whose the stated `engine_offset` is, `person` or `engine` |
 | v13 | *(2026-10-14)* — **`geometry_hash`**, the pin over the atom lines and the cell (§ 3), in place of `structure_hash`, which is retired |
-| v14 | *(2026-10-14)* — the optional **`atom_order`**, the order record of a structure in an engine's order (§ 1; `model/overview.md` § 2.2a) |
-| v15 | *(2026-10-23)* — **`atom_index_map`**, which index the atoms are listed by and each atom's indices (§ 1; `model/overview.md` § 2.2b), written into every pair |
-| v16 | *(2026-10-31)* — the optional **`species_labels`**, each atom's species label where one is not the name the geometry file holds (§ 1; `model/chemistry.md` § 3) |
+| v14 | *(2026-10-14)* — the optional **`atom_order`**, the order record of a structure in an engine's order (§ 1; [`model/atom-index.md`](?doc=model/atom-index.md) § 4) |
+| v15 | *(2026-10-23)* — **`atom_index_map`**, which index the atoms are listed by and each atom's indices (§ 1; [`model/atom-index.md`](?doc=model/atom-index.md) § 5), written into every pair |
+| v16 | *(2026-10-31)* — the optional **`species_labels`**, each atom's species label where one is not the name the geometry file holds (§ 1; [`model/chemistry.md`](?doc=model/chemistry.md) § 3) |
 | **v17** | **current** *(2026-11-04)* — **`selection_rules` retired**: never written, said where an older pair holds it (above). 2.87.0 to 2.107.0 read this version alone; every version is read again since the versions were frozen (§ 2) |
 
 ### Changing the schema
 
-**The version is frozen** ([`job-contracts.md`](?doc=execution/job-contracts.md)
+**The version is frozen** ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 § 6.1b, *the versions are frozen*): it moves only when a key keeps its name and
 changes what it means, with no other way in the file to say which meaning a pair
 holds — and that release adds the key's row to § 6.1b's table. A key added, a key
@@ -331,7 +324,7 @@ retired, a key renamed (its former name read as above) never moves it.
 ## 3. `geometry_hash` — the integrity pin
 
 *(v13.)* The pin leaves the comment line out, so a title a person edits
-(`model/structure.md` § 2.2c) never breaks it; `structure_hash`, a hash of the
+([`model/structure.md`](?doc=model/structure.md) § 2.2c) never breaks it; `structure_hash`, a hash of the
 file's bytes, is a retired key, said and not read (§ 2).
 
 The sidecar's labels are indexed by atom, and its cell is the box these atoms
@@ -355,7 +348,7 @@ The geometry pinned is always a `.xyz`: a `.pdb` is read, never written,
 and holds no sidecar ([`model/structure.md`](?doc=model/structure.md) § 2.4).
 
 **What it leaves out, and why.** The comment line — the title, the geometry
-file's own and a person's to edit (`model/structure.md` § 2.2c). The engine
+file's own and a person's to edit ([`model/structure.md`](?doc=model/structure.md) § 2.2c). The engine
 offset and whose it is — where the box is placed around the atoms, which moves
 no atom against another or against its periodic images. The labels, channels,
 identity columns, `customized` rows, `info` and timestamps — what the sidecar
@@ -365,7 +358,7 @@ not a different structure.
 **Who makes it.** Every writer of a pair, over the document it writes:
 `StructureCodec.pair` — a project save, an export, the CLI's writers, a
 calculation's `.source` pair — and `write_moved`, a run's saved geometry
-(`model/structure.md` § 2.4). Nothing else computes one to store.
+([`model/structure.md`](?doc=model/structure.md) § 2.4). Nothing else computes one to store.
 
 **Who checks it.** The one read door, `StructureCodec.load`, computes it over
 the file it read with the sidecar's cell and axis kinds and compares. A pair
@@ -381,7 +374,7 @@ checked against it*. When they differ:
 - **said** — the file opens, the load saying its labels and cell were saved for
   other coordinates — by the browser's load route, the one door of the
   Molbuilder and Results tabs, because reading does not judge
-  (`structure-periodicity.md` § 8.2) and the way out is there: the Molbuilder
+  ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 8.2) and the way out is there: the Molbuilder
   tab shows the structure with the sidecar's labels and cell, and saving it
   writes the pair anew, its hash made over what is saved.
 
@@ -397,7 +390,7 @@ calculations, and there is no second hash over the labels and identity
 columns: a cited pair — a frame-set citation among them — is pinned by its two
 files' sha256, as a cited run's files are, and refused when either changed
 afterwards; a calculation's structure edited between its stages is refused at
-prep (`engines/stages.md` § 6.3).
+prep ([`engines/stages.md`](?doc=engines/stages.md) § 6.3).
 
 ---
 
@@ -414,7 +407,7 @@ flowchart LR
     MD["metadata dict<br/>(structure.md §2.2)"]
     JSON[".molstruct.json<br/>on disk"]
     ST -- "metadata_to_dict()" --> MD
-    MD -- "to_dict(+envelope) → dumps() → StructureCodec.write" --> JSON
+    MD -- "to_dict(+header) → dumps() → StructureCodec.write" --> JSON
     JSON -- "load() → parse/ load_record()" --> MD2["the payload"]
     MD2 -- "apply_to_structure()" --> ST
 ```
@@ -422,8 +415,8 @@ flowchart LR
 | Function | Role |
 |---|---|
 | `sidecar_path_for(xyz)` | derive `<stem>.molstruct.json` from a geometry path, by the one rule a pair's names are spelled by (`runfiles.sidecar_of`) |
-| `to_dict(fields, n_atoms_total, n_frames_total, geometry_hash, …)` | THE ONE BUILDER of a sidecar's payload — the envelope + the validated metadata fields spread in, for a payload written and one read alike |
-| `atom_metadata_record(struct, *, created_by, created_at)` | a deck's ATOM-METADATA record, of the sidecar's shape: its envelope, its metadata fields but the box ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) |
+| `to_dict(fields, n_atoms_total, n_frames_total, geometry_hash, …)` | THE ONE BUILDER of a sidecar's payload — the header + the validated metadata fields spread in, for a payload written and one read alike |
+| `atom_metadata_record(struct, *, created_by, created_at)` | a deck's ATOM-METADATA record, of the sidecar's shape: its header, its metadata fields but the box ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) |
 | `dumps(payload)` | the one serialisation — written with its geometry, both or neither, by `StructureCodec.write` |
 | `load(path)` — its bytes read by `parse.sidecars.molstruct.load_record(data)` | read by key, every version (§ 2) → the payload, through the one builder |
 | `renewed(sidecar, …)` | a payload renewed for its moved geometry; a sidecar's `created_at` the moment it is written, by the clock every record of a run is stamped with (`runrecord.stamp`) |
@@ -431,8 +424,8 @@ flowchart LR
 | `MolstructJsonError` / `MolstructPairingError` / `GeometryChangedError` — named once in `structure_pair` (L1, standard library, travelling with the codec and the structure), raised by the codec and, for a deck's block, by the structure | the payload is no sidecar (§ 2: not one JSON object, a version that is none or no whole number, a payload that contradicts itself) / the payload is for a **different structure** (its atom or frame count) / the payload is for **these atoms at other coordinates** (§ 3's geometry hash). Separate types because each gets its own answer: none may forgive a wrong *pairing*, and the browser's load door opens a *changed geometry*, saying so, so it can be saved anew. A pair of another version is no error: it is read (§ 2) |
 
 Callers do not touch the field list — `Structure`'s two metadata methods are the
-sole namers (`structure.md § 2.2`). The higher-level paired-file door
-`StructureCodec` (`structure.md § 2.4`) wraps this codec together with the
+sole namers ([`model/structure.md`](?doc=model/structure.md) § 2.2). The higher-level paired-file door
+`StructureCodec` ([`model/structure.md`](?doc=model/structure.md) § 2.4) wraps this codec together with the
 `.xyz` read/write for atomic pair I/O.
 
 ---
@@ -450,10 +443,10 @@ both files in lockstep:
 
 | Concern | Behaviour |
 |---|---|
-| Detection | source must be a `.xyz` (`molstruct.is_paired`: a `.pdb` is read, never written, and holds no sidecar — `model/structure.md` § 2.4); pair the `<stem>.molstruct.json` if it exists (a bare `.molstruct.json` rename, or a `.pdb`'s, is single-file) |
+| Detection | source must be a `.xyz` (`molstruct.is_paired`: a `.pdb` is read, never written, and holds no sidecar — [`model/structure.md`](?doc=model/structure.md) § 2.4); pair the `<stem>.molstruct.json` if it exists (a bare `.molstruct.json` rename, or a `.pdb`'s, is single-file) |
 | Atomicity | rename/move use `os.replace` on both legs; a failed sidecar leg **rolls back** the geometry leg. Copy uses `shutil.copy2`; a failed sidecar leg unlinks the half-copy |
 | No-overwrite | the destination sidecar slot must be empty, else the whole op refuses with **409 before touching either file** |
-| Directories | `move`/`copy` refuse directory sources (v1); directories have no sidecar |
+| Directories | `move`/`copy` refuse directory sources; directories have no sidecar |
 
 Engine generators load the sidecar through `apply_to_structure`, not these
 file-ops endpoints, so the sidecar-as-source-of-truth contract is unaffected by
@@ -462,37 +455,36 @@ a rename.
 ### 5.1 One sidecar, many frames *(user, 2026-09-24)*
 
 A coordinate document may hold **several frames** — a structure holding a
-frame set is written as one XYZ document, a block per frame (`structure.md`
+frame set is written as one XYZ document, a block per frame ([`model/structure.md`](?doc=model/structure.md)
 § 2.2e, § 2.4), and `from_xyz` reads every frame of one back. **The pair stays one
-sidecar**: the per-atom facts (labels, frozen set, identity columns), the
+sidecar**: the per-atom facts (the labels — the held labels among them — and
+the identity columns), the
 periodicity, the `info` store and the structure's `customized` rows apply to
 **every** frame, because a frame is the same atoms, in the same order, moved.
 A frame carries its coordinates and its own `customized` rows
 (`customized.frames[f]`) and nothing else; a frame that restated a label or a
 cell would be a second source for it.
 
-| a reader that… | gets |
-|---|---|
-| asks for a structure (`load(path)`) | **frame 0**, with the sidecar applied and frame 0's rows as its own |
-| asks for one frame (`load(path, frame=i)`) | frame `i` the same way |
-| asks for the set (`load(path, frames=True)`) | every frame, in file order, in one structure — the shared facts once, each frame's rows at its index |
+Which frame a read answers — frame 0, one frame, or the whole set — is
+[`model/structure.md`](?doc=model/structure.md) § 2.3, *Which frame*.
 
 This is what makes a multi-frame pair a legal input everywhere a structure is
 one, and a **frame set** where a door is frame-aware:
-[`engines/transport.md`](?doc=engines/transport.md) § 2a.9 defines the
-transport frame group as exactly this pair — frame 0 the base, frames 1…N the
-displacements, cited as § 3.1's pair. The cell and the axis kinds are the sidecar's alone — the
-document's comment line is never metadata (`structure.md` § 2.3) — which is
+[`engines/transport.md`](?doc=engines/transport.md) § 2a.9 defines a
+transport calculation over a frame set as exactly this pair — frame 0 the
+set's reference, frames 1…N the displacements, cited as that chapter's § 3.1
+pair. The cell and the axis kinds are the sidecar's alone — the
+document's comment line is never metadata ([`model/structure.md`](?doc=model/structure.md) § 2.3) — which is
 one more reason the frames do not travel without it.
 
 **What is particular to one frame** — its displacement, its weight in an
 average — is the structure's `customized` section, one set of rows a frame
-(the mode the whole set samples is among the structure's own rows) (`model/structure.md` § 2.2d), never `info`. The rows are written by what makes
+(the mode the whole set samples is among the structure's own rows) ([`model/structure.md`](?doc=model/structure.md) § 2.2d), never `info`. The rows are written by what makes
 the frame set — the motion toolkit, a person's script, through
 `Structure.set_customized(…, frame=i)` — and never in the browser, which
 shows a frame set's rows read-only at the displayed frame. On the Molbuilder
 tab, which holds one frame, a person may add, change or remove a row of the
-structure or of that frame, saved with the pair (`web/molview.md` § 8.4a).
+structure or of that frame, saved with the pair ([`web/molview.md`](?doc=web/molview.md) § 8.4a).
 
 ---
 
@@ -521,7 +513,7 @@ dict**: a structure's `Structure.held_atoms(for_spectrum=…)`, and for code tha
 holds this file's payload — or a deck's ATOM-METADATA record, the same block —
 rather than the structure, `structure.held_atoms_in(payload, for_spectrum=…)`,
 the same read by the same rule
-([`structure-annotations.md`](?doc=model/structure-annotations.md) § 2). No
+([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2). No
 reader outside the module looks into a payload's `regions` for a name.
 
 **Sidecar consumers** (which code reads a `.molstruct.json`): its one read
@@ -532,4 +524,3 @@ load route and the parse registry's pair reader take a structure — and by
 `molstruct-json` parser reads one alone. A deck's generator is handed the
 structure prep read; the selection route reads no file; a progress log states
 its held atoms in its own header.
-The engines-wave contract carries the full, current consumer list.

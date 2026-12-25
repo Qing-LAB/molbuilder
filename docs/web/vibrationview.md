@@ -2,13 +2,14 @@
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`molview.md`](?doc=web/molview.md) — its **sibling** viewer, and the
+**Companions:** [`web/molview.md`](?doc=web/molview.md) — its **sibling** viewer, and the
 module this one's design is derived from (MolView never animates; VibrationView
-never selects or edits); [`spectrumchart.md`](?doc=web/spectrumchart.md) — the
+never selects or edits); [`web/spectrumchart.md`](?doc=web/spectrumchart.md) — the
 **sibling derived from this one**: it draws the spectrum a mode is picked from,
-and hands the index that this module then animates; [`spectra.md`](?doc=web/spectra.md) — the tab that drives
+and hands the index that this module then animates; [`web/spectra.md`](?doc=web/spectra.md) — the tab that drives
 it, and where the modes come from and what the two normalizations mean;
-[`overview.md`](?doc=web/overview.md) — the module registry and the seam doctrine.
+[`web/overview.md`](?doc=web/overview.md) — the module registry (§ 4) and the
+rules every sealed viewer keeps (§ 1, § 1.1).
 
 VibrationView is the one component in the browser that makes a molecule vibrate.
 Hand it a structure and a normal mode, and it shows the atoms oscillating along
@@ -19,10 +20,19 @@ file you can put in a talk or a paper.
 refuses to do, what it holds, how it is layered, what each API is for, and how its
 tests are derived. It is not a tour of the current code. § 15 maps the files.
 
-> **Words used in this document.**
+**How to read it.** A person using the animation starts at the tab that drives
+it, [`web/spectra.md`](?doc=web/spectra.md) (the Spectrum views, and how big a
+mode is drawn, § 4.1), and comes here for exporting the animation (§ 12). A
+developer reads § 4 to § 11: the module's seal, its ideas, the data it holds,
+its layers, its doors, how a frame is drawn and who drives it; § 14 is the test
+plan.
+
+> **Words used in this document.** Words the whole project uses are in
+> [`README.md`](?doc=README.md), *Words this repository uses in a specific
+> way*; science terms in [`science/overview.md`](?doc=science/overview.md) § 8.
 >
-> - **A viewer** — one mounted VibrationView: one 3D window and everything it
->   holds. Two on a page are two of these, sharing nothing.
+> - **A viewer** — one mounted VibrationView: one drawing surface (§ 9.3a) and
+>   everything it holds. Two on a page are two of these, sharing nothing.
 > - **The handle** — the object you get back from `mount`. It *is* the viewer;
 >   there is no other way to reach one.
 > - **The sealed layer** — the one file in this module allowed to name 3Dmol.js.
@@ -34,8 +44,8 @@ tests are derived. It is not a tour of the current code. § 15 maps the files.
 > - **The basis** — how to read a mode's array. A vibrational calculation is run
 >   over the atoms that were allowed to move, so the mode has one row per *free*
 >   atom, and the basis says which atom each row belongs to (§ 6.3).
-> - **Held still** — an atom the calculation froze. It has no row in the mode, so
->   it does not move, and it is drawn dead to say so.
+> - **A held atom** (held still) — an atom the calculation held still. It has no
+>   row in the mode, so it does not move, and it is drawn dead to say so.
 > - **The phase** — where in the cosine cycle the animation currently is. It
 >   advances one step per frame; pausing keeps it, so resuming never jumps.
 > - **`fps`** — how many frames one second of animation contains. Since a cycle
@@ -145,7 +155,7 @@ URL.
 - **Nothing in the app outside the package names any path inside it but
   `index.js`** —
   review guards it, as every sealed viewer's boundary
-  ([`overview.md`](?doc=web/overview.md) § 1.1).
+  ([`web/overview.md`](?doc=web/overview.md) § 1.1).
 - **The module links its own stylesheet** (§ 13). No template names it, so no page
   can forget it and no page has to know it exists.
 
@@ -156,9 +166,9 @@ page loads, and the GIF encoder it loads on the first GIF export and caches on t
 window. A viewer needs one thing at mount: an element to live in. Its starting
 `amplitude`, `fps`, `cycleSec` and `showLabel` may come with it (§ 8); everything
 else arrives through the handle. What the module keeps beyond a viewer — the
-sealed layer's **cleared windows** (§ 9.3a), its stylesheet's `<link>`, and the
-loaded GIF encoder — are resources of the page, holding nothing any viewer was
-given.
+sealed layer's **kept drawing surfaces**, cleared (§ 9.3a), its stylesheet's
+`<link>`, and the loaded GIF encoder — are resources of the page, holding
+nothing any viewer was given.
 
 A module that reads an app global it does not publish mounts only on a page that
 happens to publish it — and a test that supplies the global itself passes while
@@ -318,9 +328,11 @@ it.
 
 ### 6.3 The free/held-still partition is one fact, given once
 
-A calculation is usually run with some atoms pinned in place, and it only
-produces displacements for the ones that were free to move. So a mode has fewer
-rows than the molecule has atoms, and `basis` says which atom each row is about.
+A calculation is usually run with some atoms held, and it only produces
+displacements for the ones that were free to move. So a mode has fewer rows than
+the molecule has atoms, and `basis` says which atom each row is about — the
+page hands the result's free atoms, `free_atom_idxs`
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.10).
 
 Spreading those rows back over the whole molecule is the one piece of
 science-shaped arithmetic this module owns. It looks like this:
@@ -341,7 +353,7 @@ science-shaped arithmetic this module owns. It looks like this:
 
 **Which atoms are held still is worked out here, not handed in.** Given both
 lists, they could disagree — and an atom named in both would be drawn greyed as
-frozen while being moved as free, with nothing able to say which was meant.
+held while being moved as free, with nothing able to say which was meant.
 
 A mode with **no** basis means its rows are already one per atom, in order, and
 nothing is held still.
@@ -366,7 +378,7 @@ pass it.
 ### 6.4 What a viewer does not hold
 
 - **A file name, a path, or anything about where the structure came from.**
-- **A frequency, a temperature, an intensity, or a mode list.** It holds one
+- **A frequency, a temperature, a strength, or a mode list.** It holds one
   mode's displacements, an index it does not interpret, and a caption it draws
   without reading (§ 12.3). A sentence containing a frequency is not a frequency:
   nothing here can compare, round, convert or compute with it, which is what the
@@ -403,13 +415,12 @@ knowledge about a graphics library — it is knowledge about GIFs.
 const vib = await mount(hostEl, { amplitude: 0.15, fps: 30, showLabel: true });
 ```
 
-**`mount` answers as every sealed viewer's does** ([`overview.md`](?doc=web/overview.md)
+**`mount` answers as every sealed viewer's does** ([`web/overview.md`](?doc=web/overview.md)
 § 1.1).
 
 `dispose()` stops the clock, gives the drawing surface back to the sealed layer
-with everything drawn removed (§ 9.3a), and leaves the host element empty.
-Calling it twice is safe. So opening and closing viewers on a page any number of
-times leaves on it what one open and close left.
+with everything drawn removed (§ 9.3a), and leaves the host element empty
+([`web/overview.md`](?doc=web/overview.md) § 1.1).
 
 Defaults: amplitude **0.15 Å**, **30 fps**, cycle **1.0 s**, caption **shown**.
 
@@ -482,7 +493,7 @@ compositeCanvas()                    the molecule and its caption, on one surfac
 dispose()
 ```
 
-…and one door beside the window, `fail(hostEl, message)`: a box whose viewer
+…and one door beside the surface, `fail(hostEl, message)`: a box whose viewer
 could not be built shows why, in that sentence, marked failed by the
 package's own two class names — the one place they are written.
 
@@ -516,38 +527,41 @@ rather than asked for a frame at a time, so asking for the picture *is* the
 "repaint now" the encoder needs between frames — so one door serves a still and a
 recording.
 
-### 9.3a The windows are kept, and lent
+### 9.3a The drawing surfaces are kept, and lent
 
-**A window is the drawing library's 3D view, living in an element the sealed
-layer owns.** The library has no way to take a window down: making one attaches
-listeners to the page — on its body and on the browser window — and an observer to
-the element it lives in, and holds one of the browser's graphics contexts, and
-none of it can be given back. Twenty windows made and dropped leave twenty windows
-in memory, sixty listeners on the page, and the graphics contexts climbing to
-sixteen — the browser's limit, past which it takes the oldest live one away, from
-whichever viewer holds it.
+**A drawing surface is the drawing library's 3D view, living in an element the
+sealed layer owns**, and 3Dmol has no way to take one down: what one holds
+cannot be given back, so a surface is kept and lent, never remade — the rule
+both 3Dmol viewers keep, and why, is
+[`web/overview.md`](?doc=web/overview.md) § 1.1, *A drawing surface is kept
+and lent, never remade*. Measured here (2026-10-15, before the surfaces were
+kept; [`archive/2026-10-18-plan-rows.md`](?doc=archive/2026-10-18-plan-rows.md)):
+twenty animations opened and closed left twenty surfaces in memory,
+sixty listeners on the page, and the graphics contexts climbing to sixteen —
+the browser's limit on live graphics contexts (Chromium's; *(source needed)*),
+past which it takes the oldest live one away, from whichever viewer holds it.
 
-**So the sealed layer keeps the windows it has made.** A mount takes a kept
-window — or a new one, when every window is in use — and puts its element in the
-host; `dispose` gives it back: everything drawn removed, its element taken out of
-the host. The page holds as many windows as viewers were ever open on it at once.
-Two viewers open at once hold two windows: a window is never shared between
-viewers that are open (§ 3).
+**So the sealed layer keeps the surfaces it has made.** A mount takes a kept
+surface — or a new one, when every surface is in use — and puts its element in
+the host; `dispose` gives it back: everything drawn removed, its element taken
+out of the host. The page holds as many surfaces as viewers were ever open on
+it at once. Two viewers open at once hold two surfaces: a surface is never
+shared between viewers that are open (§ 3).
 
-**A window taken is a new one.** Two things a viewer leaves on a window outlast
-it, and the take sets each the way a new window has it:
+**A surface taken is a new one.** Two things a viewer leaves on a surface
+outlast it, and the take sets each the way a new surface has it:
 
 | left behind | at the take |
 |---|---|
 | the ground | the new host's own (§ 13) |
-| the camera | the view a new window opens with: no turn, no shift. `setStructure` fits it (§ 6.4) |
+| the camera | the view a new surface opens with: no turn, no shift. `setStructure` fits it (§ 6.4) |
 
 **Its size is the library's to follow**: the library watches the element the
-window lives in, so a window put in a host of another size takes that size. A
-window given back in the middle of an export (§ 12) therefore needs nothing
+surface lives in, so a surface put in a host of another size takes that size.
+A surface given back in the middle of an export (§ 12) therefore needs nothing
 undone: it comes back at its new host's size, on its new host's ground.
 
-**Nothing above the sealed layer knows windows are kept** (§ 5.4). A mount asks
+**Nothing above the sealed layer knows surfaces are kept** (§ 5.4). A mount asks
 for none; it is given one.
 
 ---
@@ -578,8 +592,8 @@ style is applied, so writing new coordinates updates the data and *not* the
 picture — the molecule stands perfectly still while the numbers advance underneath
 it. Making the new positions appear means re-applying the style, which regenerates
 the geometry. So a frame costs **one pass over the atoms**, not a constant:
-O(atoms), at the few hundred atoms this project works with, which is the
-difference between smooth and smooth. Recorded here because it is a property of
+O(atoms) — at the few hundred atoms this project works with, too small to
+notice. Recorded here because it is a property of
 the drawing library rather than a choice: a layer that writes the coordinates and
 skips the style pass shows a molecule standing still while its numbers advance,
 with no error anywhere.
@@ -699,7 +713,7 @@ for hertz.
 ## 11. Who drives it
 
 The spectra viewer on the Results tab (`lib/spectra/core.js`, mounted there by
-`lib/inspectors/spectra.js` — [`spectra.md`](?doc=web/spectra.md)), and nothing
+`lib/inspectors/spectra.js` — [`web/spectra.md`](?doc=web/spectra.md)), and nothing
 else. The Spectrum calculation tab loads the same script for its form and
 draws no mode.
 
@@ -888,97 +902,54 @@ asked for. The point is that six months later the zip still explains itself.
 ### 12.2 The two amplitudes
 
 A mode's eigenvector fixes the *shape* of the motion — which atoms move, which
-way, and how far relative to each other. It does not fix the *size*. The size is a
-separate number, and the animation is the two multiplied together:
+way, and how far relative to each other. It does not fix the *size*. The size is
+a separate number, and the animation is the two multiplied together (§ 6.1).
+**Which size, and the physics of each, are the spectrum's**, not this module's
+([`web/spectra.md`](?doc=web/spectra.md) § 4.1): the exaggerated drawing size,
+and the physical sizes at zero point and at a temperature,
 
-```
-     the eigenvector          ×      the amplitude      =    what you see
-     (which way, and how              (how big)
-      far relative to others)
+$$
+Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}, \qquad
+\sigma = Q_{\mathrm{zp}}\sqrt{\coth(\hbar\omega/2k_BT)} ,
+$$
 
-  ┌──────────────────────────────────────────────────────────────────────────┐
-  │  display-normalised      ×   0.15 Å                =  no atom's motion   │
-  │  (its largest                (whatever the slider     along any axis     │
-  │   component = 1)              says)                   exceeds 0.15 Å; an │
-  │                                                       atom moving        │
-  │                                                       off-axis swings up │
-  │                                                       to √3 × 0.15       │
-  │                                                       ≈ 0.26 Å           │
-  │                                                                          │
-  │                       exaggerated on purpose, so the motion is legible   │
-  └──────────────────────────────────────────────────────────────────────────┘
-  ┌──────────────────────────────────────────────────────────────────────────┐
-  │  mass-weighted           ×   √(ħ/2ω)               =  a hydrogen swings  │
-  │  (Σ mᵢ|Lᵢ|² = 1)             ≈ 0.13 amu½·Å at          0.13 Å, a carbon  │
-  │                               1000 cm⁻¹                0.037 Å           │
-  │                              (from the frequency)                        │
-  │                       true to life, and smaller than people expect       │
-  └──────────────────────────────────────────────────────────────────────────┘
+in amu½·Å, each atom moving that times its row of the mass-weighted
+eigenvector ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 2, the thermal spread; § 2b.1, the zero-point amplitude; § 2b.2, each atom's
+move). Both are the **server's**: the zero-point amplitude is written in the
+result file, and the thermal spread is served by the spectra viewer's load door
+at the temperature the tab asked. The tab passes the number on; VibrationView
+receives displacements and a number and animates them (§ 2).
 
-     ✗  NEVER crossed.  The two amplitudes are not in the same units, so a
-        display eigenvector with a physical amplitude — or the reverse —
-        produces a picture that is wrong without looking wrong.
-```
+**What this module meets is two pairings of eigenvector and amplitude**, named
+by the `norm` the tab hands with them (§ 6.2):
 
-Two ways to choose the size, then, and they answer different questions:
+| this chapter's word | `norm` the tab hands | the page's *Amplitude* option | eigenvector | amplitude is in |
+|---|---|---|---|---|
+| **display** | `"display"` | *exaggerated* | `eigenvector_display`: dimensionless, largest absolute Cartesian component = 1 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3, the one definition) | **Å** |
+| **physical** | `"physical, zero-point"`, or `"physical, thermal at <T> K"` | *physical, zero-point* or *physical, thermal* | `eigenvector_canonical`: amu⁻½, `Σᵢ mᵢ\|Lᵢ\|² = 1` | **amu½·Å** |
 
-**Display** — the largest Cartesian component of any atom's swing is the slider
-value, whatever the mode; an atom moving off-axis swings up to √3 times it. This
-is a drawing choice: real vibrational amplitudes are small, and a faithful one is
-often too subtle to read on screen, so the motion is exaggerated the way Jmol,
-Avogadro and Gaussian all exaggerate it. It uses the display-normalized
-eigenvector (its largest absolute Cartesian component is 1 — `engines/vibration.md`
-§ 6.3, the one definition), and the amplitude in ångström is
-whatever the user dragged.
+Under **display**, the largest Cartesian component of any atom's swing is the
+slider value, whatever the mode; an atom moving off-axis swings up to √3 times
+it ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3). It is a drawing
+choice — a faithful amplitude is often too small to read on screen — and the
+reason, and how other viewers (Jmol, Avogadro, GaussView) exaggerate the same
+way, are [`web/spectra.md`](?doc=web/spectra.md) § 4.1.
 
-**Physical** — the atoms swing by as much as they actually do. The size comes from
-the mode's own frequency, using the Cartesian eigenvector normalised so
-$\sum_i m_i\lvert L_i\rvert^2 = 1$ (`eigenvector_canonical`):
+**The two are never crossed.** Each pairing multiplies out to ångström of
+motion — but only within itself; a display eigenvector with a physical
+amplitude, or the reverse, produces a picture that is wrong without looking
+wrong.
 
-```
-zero-point:          Q_rms = √( ħ / 2ω )
-at temperature T:    Q_rms = √( ħ / 2ω · coth( ħω / 2k_BT ) )
-```
-
-and the per-atom Cartesian displacement is `Q_rms × L_canonical`, where
-`L_canonical` is normalized so that `Σᵢ mᵢ|Lᵢ|² = 1`. The thermal form reduces to
-the zero-point form as T → 0, which is the check that they are one expression and
-not two.
-
-Both are the **server's**: the zero-point amplitude is written in the result
-file, and the thermal spread is served by the spectra viewer's load door at the
-temperature the tab asked ([`web/spectra.md`](?doc=web/spectra.md) § 4.1). The
-tab passes the number on; VibrationView receives displacements and a number and
-animates them; the physics of how big a vibration is belongs with the spectrum,
-not with the viewer (§ 2).
-
-A physical amplitude is small but not invisible — hydrogen in a stiff stretch has
-a zero-point RMS around a tenth of an ångström, heavier atoms considerably less.
-That is the honest picture, not the legible one, which is exactly why both are
-offered and why **the export records which was used**.
-
-**The recorded amplitude means nothing on its own.** The two pairings do not share
-a unit:
-
-| | eigenvector | amplitude is in |
-|---|---|---|
-| display | dimensionless, largest absolute Cartesian component = 1 (`engines/vibration.md` § 6.3) | **Å** |
-| physical | amu⁻½, `Σᵢ mᵢ\|Lᵢ\|² = 1` | **amu½·Å** |
-
-Both give ångström of motion, because the units multiply correctly *within* each
-pairing — and only within it. So the export stamps the amplitude **and** `norm`
-together, and neither is to be read without the other. A manifest that said
-`amplitude: 0.13` and nothing else would be an invitation to write "0.13 Å" into a
-caption, which is true for one pairing and wrong for the other. This module cannot
-tell them apart, and does not try: it stores both strings and interprets neither
-(§ 6.2).
-
-**What an animation must get right is the relative displacement** — which atoms
-move, which way, and how far against each other: the mode itself *(user,
-2026-09-27: "animation is animation. nothing really physically true. the relative
-displacement is what matters")*. The size is a display aid and the temperature
-just a label on it; `setAmplitude(size, norm)` sets the two together, so a saved
-animation names the setting it was drawn at.
+**So the recorded amplitude means nothing on its own**, and the export stamps
+the amplitude **and** `norm` together; neither is to be read without the other.
+A manifest that said `amplitude: 0.13` and nothing else would be an invitation
+to write "0.13 Å" into a caption, which is true for one pairing and wrong for
+the other. This module cannot tell them apart, and does not try: it stores both
+strings and interprets neither (§ 6.2). On an animation the size is a display
+aid and the temperature a label on it (the user, 2026-09-27,
+[`web/spectra.md`](?doc=web/spectra.md) § 4.1); `setAmplitude(size, norm)` sets
+the two together, so a saved animation names the setting it was drawn at.
 
 ### 12.3 The caption
 
@@ -1000,8 +971,8 @@ byte-identical with the caption and without it, on screen and in a captured imag
 alike. A label positioned in the *scene* does draw — and then swings away with the
 camera, which is not a caption.
 
-So the caption is an ordinary element over the 3D window, exactly like MolView's
-timeline badge ([`molview.md`](?doc=web/molview.md) § 11.2), and every export draws the window and the caption onto
+So the caption is an ordinary element over the drawing surface, exactly like MolView's
+timeline badge ([`web/molview.md`](?doc=web/molview.md) § 11.2), and every export draws the surface and the caption onto
 one surface before encoding. **The caption is in the file because every export
 composites it**, not because it is part of the scene. It is also the better mechanism
 on its own terms: text drawn by the browser is crisper than text baked into a 3D
@@ -1009,7 +980,7 @@ scene, it takes its appearance from the stylesheet like everything else here, an
 a long caption wraps instead of running off the edge.
 
 Two things follow, and both are the kind that are cheaper to write down than to
-rediscover. It **never intercepts a pointer** — the window beneath it turns under
+rediscover. It **never intercepts a pointer** — the surface beneath it turns under
 the mouse, and a caption that swallowed drags would put a dead patch in the corner
 of it. And **one place composites**, feeding both a still and a recording, because
 two paths would eventually become two different pictures — the recording being the
@@ -1037,37 +1008,25 @@ are easier to write down than to rediscover:
 
 ## 13. The module owns its own stylesheet
 
-**The stylesheet is sealed the way the JavaScript is**, and it is a small system
-rather than a handful of rules:
+**The sheet is sealed the way the JavaScript is.** It keeps every rule of
+[`web/ui-contract.md`](?doc=web/ui-contract.md) § 1.1, *A sealed module's own
+sheet* (where MolView's departure, a sheet linked by the templates that mount
+it, is said too):
 
-- **One namespace.** Every class is `vibview-…`, so there is no bare name for a
-  page to collide with — and a page sheet reaching at one is a finding for review,
-  the same way a script reaching past `mount` is
-  ([`process/code-audit.md`](?doc=process/code-audit.md) § 1c).
-- **No value written twice, and none written in a rule.** Colours, spacing, type
-  and depth are tokens declared on the module's own root; the rules below read
-  them and carry no literals. Changing how the module looks is changing that
-  block.
-- **Nothing inherited.** The tokens are the module's own, not the page's with a
-  prefix. A viewer takes no palette from whoever mounted it, so it looks the same
-  on every tab — and deleting every other stylesheet in the app leaves it intact.
+- its own `vibview-` prefix — every class `vibview-…`;
+- its tokens — colours, spacing, type and depth — declared on the module's own
+  root, `.vibview-window`, and read by rules that carry no literals;
+- nothing inherited from the page;
+- linked by the module at mount, once, and waited for.
 
-**The module links it, not the page.** At mount the sealed layer adds its own
-`<link>` once, so no template names the file and none can forget it. This is the
-one place the design departs from MolView deliberately: `molview.css` is linked by
-six templates, so a page that mounts a viewer and omits the `<link>` renders it
-unstyled — a failure with no error, far from its cause, that only a person looking
-at the screen will find. A stylesheet stays a real `.css` file rather than a string
-inside JavaScript, so the repository's existing CSS audits still read it.
-
-**And the mount waits for it.** A `<link>` loads asynchronously, so the tokens it
-declares are not readable the instant it is appended — and the drawing surface
-reads two of them, because a WebGL clear colour cannot be styled and has to be
-handed over as a value. Appending and carrying on would give every first mount no
-token at all — the drawing library's own ground, the held-still atoms in their
-own colours. No value is written a second time in the code to stand in for one:
-a sheet that never answers leaves those to the library. `mount` is asynchronous
-already (§ 8), so waiting costs a caller nothing.
+**What is this module's own: the drawing surface reads two of the tokens**,
+the ground and the held atoms' colour (`--vibview-ground`,
+`--vibview-held-still`), because a WebGL clear colour cannot be styled and has
+to be handed over as a value. That is why the mount waits: a `<link>` loads
+asynchronously, and appending it and carrying on would give every first mount
+no token at all — the drawing library's own ground, the held atoms in the
+library's own colours. `mount` is asynchronous already (§ 8), so waiting costs
+a caller nothing.
 
 **What the host decides is the box**: how big it is and where it sits. Everything
 inside it is the module's. A host stylesheet that knew how the canvas positions
@@ -1084,14 +1043,12 @@ long as the capture does.
 ## 14. How the tests are designed
 
 **How the tests are designed is the sealed viewers' rule**
-([`overview.md`](?doc=web/overview.md) § 1.1), applied below.
+([`web/overview.md`](?doc=web/overview.md) § 1.1), applied below.
 
-No test reads the source. A **structural invariant** — "this module names no
-physical constant", "nothing above the seal names a colour for a held-still atom,
-or a font, size or corner for the caption", "this layer imports nothing outside
-the package" — is review's ([`process/code-audit.md`](?doc=process/code-audit.md)
-§ 1c): a test that reads the source for it measures spelling, not behaviour
-([`process/testing.md`](?doc=process/testing.md) § 3a).
+Its structural invariants — this module names no physical constant; nothing
+above the seal names a colour for a held atom, or a font, size or corner for the
+caption; this layer imports nothing outside the package — are review's, as the
+boundary is ([`web/overview.md`](?doc=web/overview.md) § 1.1).
 
 | Level | Runs | Derived from | Shows |
 |---|---|---|---|
@@ -1117,8 +1074,8 @@ the package" — is review's ([`process/code-audit.md`](?doc=process/code-audit.
 | § 6.3 — a mode that does not fit is refused | a basis naming an atom the structure lacks, and a mode with more rows than atoms, are each turned away with nothing of it drawn — never padded with zeros into a partial animation — and the mode that was showing ends: no clock, no caption, no held-still marks, the atoms at rest |
 | § 6.4 — it holds no structure | the handle offers no read of the structure, the mode's vectors, the mode's index, or the camera |
 | § 4 — no hatch, for anyone | the handle's keys are enumerated **unfiltered**: no accessor reaches the drawing surface or the internal state, and a test may not except one from the count |
-| § 8, § 9.3a — dispose gives the window back | opening and closing a viewer many times leaves on the page — listeners on the window, the document or an element still on it; live graphics contexts — what opening and closing it once left |
-| § 9.3a — a window taken is a new one | a viewer on the window another left — turned by the mouse, on another ground, closed in the middle of an export at another size on a transparent ground — draws, in a host of another size, the pixels a viewer on a new window draws: empty, and with a structure and a mode |
+| § 8, § 9.3a — dispose gives the drawing surface back | opening and closing a viewer many times leaves on the page — listeners on the window, the document or an element still on it; live graphics contexts — what opening and closing it once left |
+| § 9.3a — a surface taken is a new one | a viewer on the drawing surface another left — turned by the mouse, on another ground, closed in the middle of an export at another size on a transparent ground — draws, in a host of another size, the pixels a viewer on a new surface draws: empty, and with a structure and a mode |
 | § 8 — mount always resolves | a mount that cannot build a surface still resolves with `ok === false` **and** a working `dispose`; nothing rejects and nothing returns null |
 | § 8 — the handle is live | every door works on the first call after `await`, with no readiness wait |
 | § 9.2 — the knobs are live | amplitude, fps and cycle-length changes take effect on the next frame, issue no call to the drawing surface while the animation runs (a paused viewer is redrawn at once, so its still picture shows the change), and never stop a running animation |
@@ -1137,7 +1094,7 @@ the package" — is review's ([`process/code-audit.md`](?doc=process/code-audit.
 | § 10 — browsing modes keeps the camera | a mode change on an installed structure issues no refit |
 | § 12 — whole cycles | a one-cycle export's last frame joins its first without a jump, at any fps |
 | § 12 — the export records itself | the metadata carries the amplitude, the frame rate, the cycle length, the normalization, the resolution and the frame count that produced the file, read from the same places the animation reads |
-| § 12 — an export changes two things | the picture differs from the screen in size and background, and in nothing else — same maths, same amplitude, same rate, same style, same caption. **Not yet guarded**: what an export leaves alone is most of the module, and a check for it in the small is a check that passes by saying nothing |
+| § 12 — an export changes two things | the picture differs from the screen in size and background, and in nothing else — same maths, same amplitude, same rate, same style, same caption. No test guards this: what an export leaves alone is most of the module, and a check for it in the small is a check that passes by saying nothing |
 | § 12 — the surface is put back | after an export the drawing surface is the size and colour it was, and playback is what it was — on success, on failure, on cancel, and when the viewer is disposed part-way through |
 | § 12 — the viewer holds what the export was set to | a mode, an amplitude, the rate, the cycle length or the caption asked while an export runs reaches neither its frames nor their captions, a pause asked then is not undone by the export putting playback back, and each is applied when it ends |
 | § 12 — what waits is answered and taken at the call | a mode asked while an export runs is answered by the structure it will be shown against — a new structure asked before it, not the one being exported — and what the caller changes afterwards in what it handed over reaches nothing |
@@ -1152,7 +1109,7 @@ the package" — is review's ([`process/code-audit.md`](?doc=process/code-audit.
 
 ---
 
-## 15. The file map, and where the code stands
+## 15. The file map
 
 Everything below lives under `lib/vibrationview/`.
 
@@ -1168,8 +1125,3 @@ is the door, everything else is a room.
 
 **Deliberately not listed:** the sealed layer. No consumer names its file and
 neither does this document (§ 4).
-
-A module that borrows its drawing surface from a global is unmountable on every
-page that does not publish it, and its tests pass when they supply the global
-themselves — so this module carries its own sealed layer (§ 4), and its tests
-reach it only through `import` and the handle (§ 14).

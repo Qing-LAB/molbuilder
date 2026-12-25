@@ -32,7 +32,7 @@ from molbuilder import units
 _ANY = Oscillator(100.0)
 
 #: ``h c / k_B``, kelvin per cm-1, from CODATA (`scipy.constants`) -- never
-#: molbuilder's own constant (`engines/vibration.md` § 6.11, part 7).  Its
+#: molbuilder's own constant (`engines/vibration-record.md` § 7).  Its
 #: k_B to ten figures (`constants.BOLTZMANN_EV_K`, 8.617333262e-5 eV/K),
 #: molbuilder's differs from it by 1.7e-11; an expectation below holds the
 #: two within that, times the exponent ``h c nu / k_B T`` where it weighs.
@@ -679,7 +679,7 @@ def test_weights_the_statistics_cannot_take_are_refused_by_name(weights,
                                                                refused):
     """`engines/vibration-frames.md` § 9.1: the statistics take the weights
     given -- one finite number per value, each read by the one reading of a
-    number (*Four facts*: a truth value or a text is none), 0 or more,
+    number (`model/datafiles.md` § 2c: a truth value or a text is none), 0 or more,
     summing to 1 -- and count out none of their own; any other refused by
     name (the user, 2026-11-26: "weight ... will be checked for
     normalization").  THE SILENT FAILURES: a mean at weights that do not
@@ -836,8 +836,8 @@ def test_a_step_that_is_none_is_refused_by_name(make, refused):
     once it is placed; a thermal state is named once, and given no other
     temperature where it is placed; an open temperature is given there; a
     precision is a share; a list holds a chance, none below 0, each a
-    number (*Four facts*: a truth value or a text none, among frequencies
-    too); a spread and
+    number (`model/datafiles.md` § 2c: a truth value or a text none, among
+    frequencies too); a spread and
     a mean number of quanta are 0 or more; an oscillator has one frequency;
     a stream's key is whole numbers; a window of levels runs upward.  The silent failure: a number
     for a state that is none, or a value given and silently not used."""
@@ -846,7 +846,7 @@ def test_a_step_that_is_none_is_refused_by_name(make, refused):
 
 
 #: EVERY DOOR OF THE GENERIC TOOLS THAT READS A NUMBER, a row each, asked
-#: at 300 (`engines/vibration-frames.md` § 9.1, *Four facts*: a number is
+#: at 300 (`model/datafiles.md` § 2c: a number is
 #: one finite real number -- Python's or numpy's, a 0-d array too -- never a
 #: truth value or a text).
 _NUMBER_DOORS = {
@@ -871,7 +871,7 @@ _NUMBER_DOORS = {
 
 @pytest.mark.parametrize("door", list(_NUMBER_DOORS))
 def test_a_number_is_one_finite_real_never_a_truth_value_or_a_text(door):
-    """`engines/vibration-frames.md` § 9.1, *Four facts*: every door that
+    """`model/datafiles.md` § 2c: every door that
     reads a number asks the one door of a number, `units.finite_number`
     (`units`, the home of what a number is: `docs/architecture.md` § 3) --
     shown here at each door by one number as a script holds it, numpy's,
@@ -901,7 +901,7 @@ def test_a_number_is_one_finite_real_never_a_truth_value_or_a_text(door):
          "a 0-d array of a truth value", "a 0-d array of a text",
          "a 0-d array of an infinity", "a list"])
 def test_the_one_door_of_a_number(raw, number):
-    """`engines/vibration-frames.md` § 9.1, *Four facts*: the one door,
+    """`model/datafiles.md` § 2c: the one door,
     `units.finite_number`, gives the float of one finite real number and
     ``None`` for anything else -- never raising, each door's refusal its
     own; written without numpy (`units` travels in the monitor's bundle,

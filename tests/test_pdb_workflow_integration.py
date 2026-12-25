@@ -92,7 +92,7 @@ class TestPdbWorkflowEndToEnd:
     def _saved(self, web_client, pdb_path, regions):
         """The structure with ``regions`` saved through the save route as
         the Molbuilder tab saves it -- ``<stem>.xyz`` beside the PDB, the
-        pair written by the codec (`model/structure.md` § 3.1) -- and its
+        pair written by the codec (`web/projects.md` § 3) -- and its
         path returned."""
         saved = pdb_path.with_suffix(".xyz")
         r = web_client.post("/api/structure/save", json={

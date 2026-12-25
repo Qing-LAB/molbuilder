@@ -336,7 +336,7 @@ class KindOnEngine:
     #: phases it runs, the phases it takes over)]`` in ladder order (floor
     #: 3, `jobset.ladder`) -- or ``None`` where none continues from another
     #: (a displacement sweep's later stage and a *Refine Raman* stage, the
-    #: first, `engines/vibration.md` § 5.9, § 5.12).
+    #: first, `engines/vibration.md` § 5.9, `engines/vibration-raman.md` § 3).
     continues: Optional[str] = None
     #: With ``continues``: ``module:NAME`` of ``(resolved config) -> the
     #: phases it runs, by name`` -- what a prepared job records
@@ -350,7 +350,8 @@ class KindOnEngine:
     #: its own, or None`` -- a stage the default grouping puts in no group
     #: above it (`jobset.group.why_not_join`; `job-request.md` § 3.3): a
     #: *Refine Raman* stage, launched, read and stopped alone
-    #: (`engines/vibration.md` § 5.12).  ``None`` where every stage may join.
+    #: (`engines/vibration-raman.md` § 3).  ``None`` where every stage may
+    #: join.
     own_job: Optional[str] = None
     #: ``module:NAME`` of what ``summarize task`` adds up for it -- a
     #: `jobset.summarize.TaskSum` (floor 6) -- or ``None``: its stages each
@@ -494,7 +495,7 @@ class CalculationKind:
     def engine_label(self, engine: str) -> str:
         """``engine``'s name for this kind: its part's own (*TranSIESTA*),
         else the engine's (`engine_table`), for one it does not run on --
-        what an engine tab is named (`engines/transport.md` § 3.8.8)."""
+        what an engine tab is named (`engines/transport-tab.md` § 9)."""
         from .engine_table import engine as _engine
         got = self.parts.get(str(engine))
         return got.words if got is not None and got.words else \
@@ -503,7 +504,7 @@ class CalculationKind:
     def why_not_on(self, engine: str) -> Optional[str]:
         """Why it cannot be described on ``engine``, or ``None`` when it
         can -- the one sentence a disabled engine tab and every door that
-        refuses the engine say (`engines/transport.md` § 3.8.8)."""
+        refuses the engine say (`engines/transport-tab.md` § 9)."""
         from .engine_table import engines
         if str(engine) in self.parts:
             return None
@@ -910,8 +911,8 @@ def engine_tabs(name: str) -> List[Dict[str, Any]]:
     runs it, and, for one that does not, why -- a disabled tab's title --
     and whether it computes in free space (its record's ``free_space``,
     the door `cell.computes_in_cell` asks too): what every
-    tab that describes a kind draws its strip from (`engines/transport.md`
-    § 3.8.8, `web/spectra.md` § 5)."""
+    tab that describes a kind draws its strip from (`engines/transport-tab.md`
+    § 9, `web/spectra.md` § 5)."""
     from .engine_table import engine as _engine, engines
     rec = kind(name)
     return [{"name": e, "label": rec.engine_label(e), "runs": e in rec.engines,
@@ -955,7 +956,7 @@ def run_of_points(calculation: str, engine: str) -> Optional[RunOfPoints]:
 def own_structure(calculation: str, stage: Optional[str]) -> Optional[str]:
     """What a deck of ``stage`` (its name or its token) of a ``calculation``
     is when its atoms are A STRUCTURE OF ITS OWN -- a lead rung's cell, cut
-    from the region its role names (`model/overview.md` § 2.2a, *a structure
+    from the region its role names (`model/atom-index.md` § 4.1, *a structure
     derived from the user's*) -- in words, *a structure of its own (the
     L-electrode cell)*; ``None`` for every other deck."""
     from .identity import stage_name
@@ -973,7 +974,7 @@ def atom_order(calculation: str, engine: str,
     ``None``, the user order: a pair that states none, and a deck of a
     structure of its own (:func:`own_structure`).  Prep sorts by it, the
     composer too, and the run door and the working copy read from it which
-    runs' decks may be in an engine's order (`model/overview.md` § 2.2a,
+    runs' decks may be in an engine's order (`model/atom-index.md` § 4.2,
     I9)."""
     got = pair(calculation, engine)
     if got is None or got.atom_order is None:

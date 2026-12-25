@@ -1,7 +1,7 @@
 """Single-point CONVERSION of an atom index — canonical 0-based ``Structure``
 index ⇄ each engine's OWN numbering (both directions): *convert* changes where
 counting starts, never which list the atom is in -- that is *map*, the atom
-index map's (``model/overview.md`` § 2, *Map or convert*).
+index map's (``model/atom-index.md`` § 1, *Map or convert*).
 
 WHERE THE INDEX IS FIRST DEFINED (the fact).
     The canonical atom identity is the **0-based index into ``Structure``**
@@ -9,7 +9,8 @@ WHERE THE INDEX IS FIRST DEFINED (the fact).
     in the source file when it is parsed (``.xyz`` / ``.pdb`` / … → Structure);
     that order IS the identity.  Every layer references this identity, and all
     per-atom metadata (``regions`` -- every label, the held ones among them
-    -- and ``annotations``) are 0-based indices into it.  See ``model/overview.md`` § 2 + § 2.1.
+    -- and ``annotations``) are 0-based indices into it.  See
+    ``model/atom-index.md`` § 1 + § 2.
 
 WHERE THE CONVERSION HAPPENS (this module).
     The engine-facing translators (``siesta/input.py``, ``pyscf/input.py``,
@@ -28,8 +29,8 @@ DISPLAY CONSISTENCY.
     ``.fdf`` and geomeTRIC's ``$freeze`` count -- so ``toDisplay(i)`` is a
     deck's number for the same atom where the deck lists the atoms as the
     view holds them; a sorted calculation's deck numbers its engine index
-    + 1, while an editor shows the user index + 1 (``model/overview.md``
-    § 2.1, § 2.2b F5).
+    + 1, while an editor shows the user index + 1
+    (``model/atom-index.md`` § 2, § 5.2, F5).
 """
 from __future__ import annotations
 
@@ -81,13 +82,13 @@ def pdb_numbering(i: int) -> int:
 #
 # The functions above name each convention where a deck writes it; each
 # answers from this one table, so the named fact and the dispatch cannot
-# drift (`model/overview.md` § 2.1).  For code that handles the engine as a VARIABLE — a
-# generic parser reading whatever engine's output, or the round-trip below —
-# the dispatch entry points take the engine as an argument.  Each engine's
-# convention is one BASE OFFSET (its lowest atom number): forward =
-# ``i + base``, inverse = ``n - base``.  Adding an engine is one registry
-# line, and its two directions can never disagree because they derive from
-# the same base.  THE ENGINE IS ALWAYS NAMED -- no default: a default of SIESTA
+# drift (`model/atom-index.md` § 2).  For code that handles the engine as a
+# VARIABLE — a generic parser reading whatever engine's output, or the
+# round-trip below — the dispatch entry points take the engine as an argument.
+# Each engine's convention is one BASE OFFSET (its lowest atom number): forward
+# = ``i + base``, inverse = ``n - base``.  Adding an engine is one registry
+# line, and its two directions can never disagree because they derive from the
+# same base.  THE ENGINE IS ALWAYS NAMED -- no default: a default of SIESTA
 # made the dispatch read as SIESTA's own (the user, 2026-10-23).
 _ENGINE_INDEX_BASE = {
     "siesta":    1,   # SIESTA .fdf atom numbers are 1-based
@@ -128,6 +129,6 @@ def convert_from_engine_numbering(n: int, engine: str) -> int:
 
     (When engine output is order-preserved — coordinate / force blocks emit
     atoms in ``Structure`` order — the internal index is the row position and
-    no number translation is needed; see ``model/overview.md`` § 2.)
+    no number translation is needed; see ``model/atom-index.md`` § 1.)
     """
     return n - _engine_base(engine)

@@ -637,9 +637,9 @@ def describe_cmd(structure, bundle: str,
         # frozen atoms and cell -- frame 0 of a frame set, and said
         # (`model/structure.md` § 2.3, *Which frame*).
         said: list = []
-        # A CALCULATION'S STRUCTURE IS IN THE USER ORDER (`model/overview.md`
-        # § 2.2a, I1): a file in an engine's order is read restored, said,
-        # and one of a run whose order nothing states is refused (I9).
+        # A CALCULATION'S STRUCTURE IS IN THE USER ORDER (`model/atom-index.md`
+        # § 4.2, I1): a file in an engine's order is read restored, said, and
+        # one of a run whose order nothing states is refused (I9).
         whole = StructureCodec().load(structure, frames=True, said_out=said,
                                       in_user_order=True, a_copy=True)
         for notice in said:            # what the read says (structure.md § 2.3)
@@ -675,7 +675,8 @@ def describe_cmd(structure, bundle: str,
         # no strategy: its tiers would grade nothing, the convergence
         # settings the template's own, recommended by the kind
         # (`template.md` § 6.3a) -- a vibration's one stage, `freq`
-        # (`engines/vibration.md` § 2.2, § 5.11, part 1).
+        # (`engines/vibration.md` § 2.2, `engines/vibration-siesta-run.md`
+        # § 1).
         try:
             own = _rec.on(engine).ladder
         except KindTableError as exc:
@@ -1328,7 +1329,7 @@ def _ask_which_groups(calc, named) -> tuple:
         return [], None
     # WHAT EACH GROUP OFFERED COPIES, AND WHAT IT RUNS, for a calculation
     # that reuses a finished one -- so picking a group is agreeing to its
-    # copy (`engines/transport.md` § 2a.16, *The manifest*): the kind's own
+    # copy (`engines/transport-reuse.md` § 7, *The manifest*): the kind's own
     # reuse (its description's `reuse` part), where it has one.
     from ..kind_table import description_part
     _reuse = description_part(str(calc.task.calculation), "reuse")
@@ -1392,10 +1393,11 @@ def _echo_next_step(ans, base, *, ladder_next: bool) -> None:
 
 def _sum_options(command):
     """EVERY SUMMARY'S OPTIONS AS OPTIONS of ``command``
-    (`summarize.sum_options`; `engines/vibration.md` § 5.12, part 0.2) -- a
-    number each, its flag the option's name with dashes
-    (`commands.option_flag`), its help its declaration's words.  Built when
-    the verb is: the pairs' summaries are imported with it."""
+    (`summarize.sum_options`; `execution/job-system.md` § 5.3, *The summary's
+    options*) -- a number
+    each, its flag the option's name with dashes (`commands.option_flag`), its
+    help its declaration's words.  Built when the verb is: the pairs' summaries
+    are imported with it."""
     from .summarize import sum_options
     for option in reversed(sum_options()):
         command = click.option(option_flag(option.name), option.name,

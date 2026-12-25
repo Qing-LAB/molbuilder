@@ -193,7 +193,7 @@ _PYSCF = {
          "phases": _phases(_NOT, _DONE, _NOT, _NOT, _NOT)}),
 }
 
-#: ...AND A SIESTA RUN'S, from the record step on (§ 5.11, part 3, § 6.2):
+#: ...AND A SIESTA RUN'S, from the record step on (`engines/vibration-siesta-run.md` § 3, `engines/vibration.md` § 6.2):
 #: nothing is written before its force constants are.
 _SIESTA = {
     "its optical calls to come": (
@@ -456,7 +456,7 @@ def test_each_elements_share_is_its_part_of_the_mass_weighted_motion(
     row is the atom the free list names.  THE SILENT FAILURES: a row read as
     the atom of its own position -- with the oxygen held, a hydrogen's motion
     handed to the oxygen; a labelled water's owner split in two, "44% H1, 44%
-    H2".  Asked by label (`engines/vibration.md` § 6.11, part 6), the script
+    H2".  Asked by label (`engines/vibration-record.md` § 6), the script
     door gives each label its own share -- the one place the two hydrogens
     stand apart.  The trap the share exists for, a heavy atom owning a mode
     while moving less, is `spectra/test_motion_share.py`'s, on the numbers
@@ -476,7 +476,7 @@ def test_each_elements_share_is_its_part_of_the_mass_weighted_motion(
         total = sum(weight.values())
         assert mode["motion_share_by_element"] == pytest.approx(
             {el: w / total for el, w in weight.items()}, abs=1e-12)
-    # A LABEL'S SHARE, the script door's (§ 6.11, part 6): each label as
+    # A LABEL'S SHARE, the script door's (`engines/vibration-record.md` § 6): each label as
     # written, its atoms' m|L|^2 over the total -- the labelled hydrogens
     # apart, where their element is one.
     from molbuilder.postprocess import vibration
@@ -503,7 +503,7 @@ def test_a_pyscf_vibrations_export_holds_its_relaxations_steps(
     Hessian: its run folder opens the result, and the relaxation's steps are
     in the run's log beside it (`runs.steps_at`).  Every step ran an SCF, its
     last row's energy the step's (§ 2a rule 2, § 9.0.6).  And a share named
-    for it (`engines/vibration.md` § 5.11, part 10): the Raman view's, which a
+    for it (`engines/vibration-raman.md` § 2): the Raman view's, which a
     PySCF result has none of -- refused in the export's words, naming where
     its marks at another share are asked, never sending the person to name
     a laser it would refuse next.
@@ -813,7 +813,7 @@ def test_each_axis_title_fits_its_panel(real_co2_vibration, page,
     tall enough holds each title on one line.  The SIESTA CO2 vibration,
     Raman and infrared stacked, in a window 700 high -- the frame at its
     least height -- then 1400.  (The Results tab's other charts follow the
-    same rule through their one door, `web/results.md` § 2.5: the Load
+    same rule through their one door, `web/results.md` § 1.3: the Load
     card's is asked in `test_siesta_optimization_run_e2e.py`.)
 
     THE SILENT FAILURE: the walk's (2026-12-23): two stacked lanes' titles
@@ -1000,7 +1000,7 @@ def test_a_raman_spectrums_bands_are_each_modes_activity(real_water_vibration,
 
 
 #: A FILE OF ANOTHER VERSION, a row each (`engines/vibration.md` § 6.1,
-#: § 6.10, part 5, § 5.11, part 8; `execution/job-contracts.md` § 6.1b):
+#: § 6.10, part 5, `engines/vibration-siesta-run.md` § 8; `execution/job-contracts.md` § 6.1b):
 #: which run's file -- the SIESTA CO2's, or the PySCF water's whose modes the
 #: probe ran on -- which of its files, the version it is given -- what the
 #: run wrote, written again by the file's one writer with its version set,
@@ -1032,7 +1032,7 @@ _ANOTHER_VERSION = {
 def test_a_file_of_another_version_is_read_its_version_said(
         row, real_co2_vibration, real_water_probed, web_client, tmp_path,
         monkeypatch):
-    """`engines/vibration.md` § 6.1, § 6.7, § 6.10, part 5, § 5.11, part 8;
+    """`engines/vibration.md` § 6.1, § 6.7, § 6.10, part 5, `engines/vibration-siesta-run.md` § 8;
     `execution/job-contracts.md` § 6.1b: each of a vibration's files is read
     at any version from the floor, key by key, its version said beside what
     was read -- the result through the load door (its notes the answer's
@@ -1182,7 +1182,7 @@ def test_an_imaginary_mode_stays_negative_and_has_no_amplitude(
 
 
 # --------------------------------------------------------------------- #
-#  The probe (`engines/vibration.md` § 6.11, part 4)                    #
+#  The probe (`engines/vibration-record.md` § 4)                        #
 # --------------------------------------------------------------------- #
 
 
@@ -1200,7 +1200,7 @@ def _sigma_codata(nu_cm1: float, temperature_k: float) -> float:
 
 def test_a_probes_nodes_are_its_states_and_its_physics_holds(
         real_water_probed):
-    """`engines/vibration.md` § 4.8, § 6.11, part 4: a probed mode's block as a
+    """`engines/vibration.md` § 4.8, `engines/vibration-record.md` § 4: a probed mode's block as a
     real run wrote it -- its nodes the thermal state's Gauss-Hermite rule at
     the probe's temperature, 0 and +-sqrt(3) sigma(T) at 2/3, 1/6, 1/6, from
     the file's own frequency, sigma from CODATA; node 0 the equilibrium's own
@@ -1252,7 +1252,7 @@ def test_a_probes_nodes_are_its_states_and_its_physics_holds(
 
 
 def test_the_probe_stays_with_the_runs_own_modes(real_water_probed):
-    """`engines/vibration.md` § 6.11, part 6: the probe's nodes were placed
+    """`engines/vibration-record.md` § 6: the probe's nodes were placed
     along the run's own modes, so a mode at other masses has none -- the
     probed water's hydrogen at index 1 made deuterium, HOD, no mode then
     with a probe -- while an atom given the mass it has changes no free
@@ -1276,7 +1276,7 @@ def test_the_probe_stays_with_the_runs_own_modes(real_water_probed):
 
 def test_the_load_door_serves_each_probed_modes_view(
         real_water_probed, web_client, monkeypatch):
-    """`engines/vibration.md` § 6.11, part 4 and part 9, item 5;
+    """`engines/vibration-record.md` § 4 and § 9, item 5;
     `web/spectra.md` § 3.1: the load door serves each probed mode's probe --
     the record's values and the views across the nodes -- as
     `postprocess.vibration`'s mode answers them, the bond line in what it
@@ -1306,7 +1306,7 @@ def test_the_load_door_serves_each_probed_modes_view(
 
 def test_a_stored_probe_average_its_node_energies_contradict_is_refused(
         real_water_probed, tmp_path):
-    """§ 6.6, § 6.7, § 6.11, part 4: the probe's average over the state is
+    """§ 6.6, § 6.7, `engines/vibration-record.md` § 4: the probe's average over the state is
     written beside the node energies it comes from and checked on read; a
     file whose stored average its own energies contradict is refused by name,
     the mode, the key and the orbital said.  The run's file edited by hand,
@@ -1475,8 +1475,8 @@ def test_what_a_frame_sets_state_means_is_served_as_the_script_says_it(
 
 def test_write_frame_set_asks_the_state_and_writes_it(
         page, real_water_probed, monkeypatch):
-    """`web/spectra.md` § 4.3 (the user's decision, `engines/vibration.md`
-    § 6.11, part 9, item 2): *Write frame set…* asks which state the frames
+    """`web/spectra.md` § 4.3 (the user's decision, `engines/vibration-record.md`
+    § 9, item 2): *Write frame set…* asks which state the frames
     sample -- thermal with its temperature box, n quanta with its number --
     its note saying what the state in the fields means and what its
     straight line does to each bond (`engines/vibration-frames.md` § 4.1),

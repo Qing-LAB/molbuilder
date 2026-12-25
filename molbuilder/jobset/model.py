@@ -118,9 +118,9 @@ FAMILY = Family.of(
                     read=None, read_words="read as none")
           for key, held in _ABSENT_BEFORE_2.items()),
         # WHAT A LATER STAGE TAKES OVER, recorded since Refine Raman
-        # (`engines/vibration.md` § 5.12): before it, in a plan run in
-        # phases, the relaxation alone -- a displacement sweep's later
-        # stage's, the one phase carried; in any other plan, none, unsaid
+        # (`engines/vibration-raman.md` § 3): before it, in a plan run in
+        # phases, the relaxation alone -- a displacement sweep's later stage's,
+        # the one phase carried; in any other plan, none, unsaid
         # (:data:`_JOB_OPTIONAL`).
         KeyChange(path="jobs[].carried", since="2.110.0", absent=True,
                   when=_runs_in_phases,
@@ -493,7 +493,7 @@ class Job:
     members:    Optional[List[str]] = None
     #: THE PHASES OF A RUN OF POINTS, in the order the run walks them -- a
     #: SIESTA vibration stage's calls as its prep switched them on
-    #: (`siesta.vibration_phases.PHASES`; `engines/vibration.md` § 5.11):
+    #: (`siesta.vibration_phases.PHASES`; `engines/vibration-siesta-run.md`):
     #: what launch opens and walks, and what the run's own python follows.
     #: ``None`` for a stage that runs as one call.
     phases:     Optional[List[str]] = None
@@ -506,10 +506,9 @@ class Job:
     #: as its prep resolved them (`siesta.vibration_phases.carried_phases`,
     #: the kind table's ``carried``): a displacement sweep's later stage the
     #: relaxation, a *Refine Raman* stage the force constants too
-    #: (`engines/vibration.md` § 5.9, § 5.12) -- what its kind's
-    #: declaration asks of each point it would take over
-    #: (`points.PointsOf.carried`).  ``None`` for a stage of no run in
-    #: phases.
+    #: (`engines/vibration.md` § 5.9, `engines/vibration-raman.md` § 3) -- what
+    #: its kind's declaration asks of each point it would take over
+    #: (`points.PointsOf.carried`).  ``None`` for a stage of no run in phases.
     carried:    Optional[List[str]] = None
     #: THE STAGE ITS FIRST LAUNCH CONTINUES FROM BY DEFAULT, as its prep
     #: resolved the description (`ladder.stage_before`: an independent

@@ -1,7 +1,7 @@
 /* plot-theme.js — the charts' colours, read from the tokens.
  *
  * ONE PLACE a Plotly chart asks what its grid, axis and ink are, which colour
- * its n-th trace takes and which marks a target (`web/results.md` § 2.5):
+ * its n-th trace takes and which marks a target (`web/results.md` § 1.3):
  * every value a token of `lib/tokens.css`, read when the chart is drawn, so
  * a chart follows the page's palette instead of keeping one of its own -- the
  * app's font among them (`--font-sans`).  No second copy of any value: a page

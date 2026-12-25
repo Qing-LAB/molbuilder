@@ -152,7 +152,7 @@ CO2 = {"elements": ["O", "O", "C"],
        "regions": {FROZEN_LABEL: [2]},
        "cell": [10.0, 10.0, 10.0]}
 
-#: ITS HELD-FIRST ORDER RECORD -- the rule of `model/overview.md` § 2.2's
+#: ITS HELD-FIRST ORDER RECORD -- the rule of `model/atom-index.md` § 3's
 #: second key applied to it (the held carbon first, then the oxygens in their
 #: own order): C O O, [2, 0, 1] one way and [1, 2, 0] the other.  What every
 #: test of a deck, a run or a pair in that order expects.
@@ -632,7 +632,7 @@ def described_and_prepared(tmp_path, monkeypatch, struct, engine, *,
     deck = home.dir / home.names.name(deck_role(engine))
     if engine == "siesta" and calculation == "vibration":
         # ONE RUN IN PHASES: each phase's deck in its folder below the
-        # stage (`engines/vibration.md` § 5.11, part 2) -- the force-constant
+        # stage (`engines/vibration-siesta-run.md` § 2) -- the force-constant
         # phase's is the one the offset rule speaks of.
         from molbuilder.siesta.vibration_deck import FC_PART
         deck = home.dir / FC_PART / deck.name
@@ -1600,7 +1600,7 @@ def _road_progress_log_holds(want, bundle) -> None:
 
 def _road_steps_read(want, bundle) -> None:
     """Each progress log of a run the prep opened, as a person's script reads
-    it (`model/overview.md` § 2.2b).  The prep wrote no step: `read_steps`
+    it (`model/atom-index.md` § 5.4).  The prep wrote no step: `read_steps`
     refuses the log and the run's folder, where taking the log's input geometry
     for a result would answer a queued run with a last geometry and no energy.
     `parse` hands back the file's own order and says whose, and each structure
@@ -1987,8 +1987,8 @@ def _road_runs(bundle: Path, pattern: str) -> "list[Path]":
 def _the_runs(bundle: Path, pattern: str, part: "str | None" = None) -> Path:
     """The file of this name the run's prep wrote -- in the stage's
     folder and its first run, one text in both; of a SIESTA vibration,
-    ``part``'s, in its call's folder (`engines/vibration.md` § 5.11,
-    part 2)."""
+    ``part``'s, in its call's folder (`engines/vibration-siesta-run.md`
+    § 2)."""
     found = [p for p in _road_runs(bundle, pattern)
              if part is None or p.parent.name == part]
     assert found and len({p.read_text() for p in found}) == 1, found

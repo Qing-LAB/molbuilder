@@ -62,7 +62,7 @@ deck = ['_fh.write("xyz 2,4\n")', "JOB + '.constraints.txt'", "constraints = _FR
 deck_order = ["H 3.25000000 7.00000000 7.00000000", "C 4.75000000 7.00000000 7.00000000", "N 6.25000000 7.00000000 7.00000000", "O 7.75000000 7.00000000 7.00000000", "F 9.25000000 7.00000000 7.00000000", "H 10.75000000 7.00000000 7.00000000"]
 
 # A PERSON'S SCRIPT READS THE RUN IN THE USER ORDER, whatever order it ran
-# (`model/overview.md` § 2.2b): a SIESTA vibration moves its held atoms first,
+# (`model/atom-index.md` § 5.4): a SIESTA vibration moves its held atoms first,
 # so its log's rows are not the structure's -- five elements told apart.
 [[case]]
 name = "a person's script reading a sorted run that has written no step is refused, and parse says whose order its own answer is, its structures answering for the run's order"

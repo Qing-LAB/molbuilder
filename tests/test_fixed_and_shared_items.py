@@ -3,7 +3,7 @@ describe -> ``jobset prep`` -> the deck, or prep's refusal.
 
 PINS: ``docs/engines/template.md`` § 6.4 (`role` -- nobody is asked: the rung
 fixes the value, and no template value, stage override, pin or sweep axis
-may set it) and § 5 (`shared` -- the calculation's identity binds every
+may set it; and `shared` -- the calculation's identity binds every
 stage, on every SIESTA kind); ``docs/plans/plan.md`` § 5w K1.
 
 PREVENTS, each read in the code before 2026-09-29:

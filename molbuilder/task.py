@@ -565,11 +565,11 @@ class Task:
     #: voltage gets its own device SCF and transmission, a sweep.
     low_bias_approximation: Optional[bool] = None
 
-    #: THE FINISHED CALCULATION THIS ONE REUSES (`engines/transport.md`
-    #: § 2a.16) -- its folder, tree-relative as a slot's citation is: prep
-    #: copies in the groups it already computed, and a rung of points takes
-    #: its converged points over at its first launch.  Only a transport
-    #: description carries it; none writes no key.
+    #: THE FINISHED CALCULATION THIS ONE REUSES (`engines/transport-reuse.md`)
+    #: -- its folder, tree-relative as a slot's citation is: prep copies in the
+    #: groups it already computed, and a rung of points takes its converged
+    #: points over at its first launch.  Only a transport description carries
+    #: it; none writes no key.
     reuses: str = ""
 
     @property

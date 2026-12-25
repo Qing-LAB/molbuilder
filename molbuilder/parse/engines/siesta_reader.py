@@ -91,7 +91,7 @@ _OOM = frozenset(m for m, st in _G.FATAL_MARKERS if st == "out_of_memory")
 
 #: HOW THE ECHO'S ATOM RANGES COUNT -- TranSIESTA's ``Position in
 #: geometry 1 -- 9`` is SIESTA's numbers, from 1, of the deck's own atom
-#: list: each the engine index + 1 (`model/overview.md` § 2.2b, F5).
+#: list: each the engine index + 1 (`model/atom-index.md` § 5.2, F5).
 TS_ECHO_ATOM_NUMBERS = ("SIESTA's numbers, from 1, of the deck's own atom "
                         "list (engine index + 1): the electrodes' atom "
                         "ranges as TranSIESTA prints them")
@@ -795,7 +795,7 @@ class SiestaReader:
             return self.ts_info.setdefault("options", {})
         if where == "electrodes":
             # HOW ITS ATOM RANGES COUNT, said beside them: an engine's fact
-            # named as the engine's (`model/overview.md` § 2.2a, F5).
+            # named as the engine's (`model/atom-index.md` § 5.2, F5).
             self.ts_info.setdefault("atom_numbers", TS_ECHO_ATOM_NUMBERS)
             return self.ts_info.setdefault("electrodes", {}).setdefault(
                 name, {})

@@ -104,7 +104,7 @@ door = "take"
 order = [1, 0]
 expect = { atom_z_per_frame = [[3.74, 3.80, 3.68], [3.00, 3.00, 3.00]], regions = { frozen_atoms = [1] }, rows_unchanged = true }
 
-# ---- AN ENGINE'S ORDER, AND BACK (`model/overview.md` § 2.2a) ------------ #
+# ---- AN ENGINE'S ORDER, AND BACK (`model/atom-index.md` § 4) ------------- #
 # The silent failure: a set sorted for an engine and restored comes back with
 # frame 0 alone, or its frame rows on other frames.  Its atom 1 held, so the
 # held-first sort moves the atoms; the two directions are told apart by the

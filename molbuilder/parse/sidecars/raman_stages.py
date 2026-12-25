@@ -2,8 +2,8 @@
 
 Contract: `model/parse.md` § 5.5 (what a person can open is the REGISTRY's
 question); the record's own shape is `spectra/raman_stages.py`'s, which
-writes it (`engines/vibration.md` § 5.12, part 0.1, item 7; part 0.2, *the
-table as a file*).
+writes it (`engines/vibration-raman.md` § 3.1, item 7; § 3.2, *the table as a
+file*).
 
 The sweep record's twin (`sidecars/fc_sweep.py`) in how it claims and reads
 its file: by its role in the catalogue, read by key on parse

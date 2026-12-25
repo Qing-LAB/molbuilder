@@ -297,11 +297,8 @@
         }
         _loadedFrom  = saved.loadedFrom  || null;
         _lastSavedTo = saved.lastSavedTo || null;
-        // A note written before 2.68.2 holds no such fact: edited unless it
-        // names a file the structure came from or went to.
-        _edited      = (saved.edited !== undefined) ? !!saved.edited
-                       : !(_loadedFrom || _lastSavedTo);
-        // ...and not edited, what the view holds IS what was written.
+        _edited      = !!saved.edited;
+        // Not edited, what the view holds IS what was written.
         _writtenAs   = _edited ? null : _heldNow();
         _tellPanelReaders();
         return { loadedFrom: _loadedFrom, lastSavedTo: _lastSavedTo,

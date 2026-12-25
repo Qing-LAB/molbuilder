@@ -300,10 +300,10 @@ import { outcome, withoutConditions } from "/static/lib/validation-findings.js";
             const say = (text, kind) =>
                 window.molbuilder.status.set("status", text, kind);
             const load = async (which) => {
-                /* AN EDITOR HOLDS ONLY THE USER ORDER (`model/overview.md`
-                 * § 2.2a, I8): a file in an engine's order is answered
-                 * restored, and the answer says so -- said below with
-                 * what the read said.  THE ONE READER (ui-contract.md § 12). */
+                /* AN EDITOR HOLDS ONLY THE USER ORDER (`model/atom-index.md`
+                 * § 4.2, I8): a file in an engine's order is answered
+                 * restored, and the answer says so -- said below with what the
+                 * read said.  THE ONE READER (ui-contract.md § 12). */
                 const a = await ask("/api/build/load", {
                     method: "POST",
                     body:   Object.assign({ path: path, restore: true }, which),

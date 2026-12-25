@@ -656,7 +656,7 @@ def test_an_atom_past_a_face_is_named_to_a_distance(miss, outside):
     found = _by_id(assigned, "cell.atoms_outside")
     assert (found is not None) == outside, found
     if outside:
-        # The atom named by its index (`model/overview.md` § 2).
+        # The atom named by its index (`model/atom-index.md` § 2).
         import re
         where = re.compile(rf"c \(transport\): atom index {lo}(?!\d)")
         assert where.search(found.message), found.message

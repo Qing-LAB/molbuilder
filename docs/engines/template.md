@@ -2,8 +2,9 @@
 
 **Role:** contract
 **Domain:** engines
-**Companions:** [`engines/overview.md`](?doc=engines/overview.md) (the engine map
-and the three other cross-engine contracts) · [`engines/stages.md`](?doc=engines/stages.md)
+**Companions:** [`engines/overview.md`](?doc=engines/overview.md) (the engines map
+and the rules every engine shares: held atoms and labels, where each engine
+checks the GPU, adding an engine) · [`engines/stages.md`](?doc=engines/stages.md)
 (what a stage is, and `task.json`) · [`engines/tuning.md`](?doc=engines/tuning.md)
 (what number each knob should carry).
 **Upstream/downstream:** [`web/form-schema.md`](?doc=web/form-schema.md) § 1a
@@ -16,7 +17,7 @@ its name) · [`execution/architecture.md`](?doc=execution/architecture.md) § 2
 > **This document is the authority for what a template is, what is in it, and
 > what its file looks like.** Every engine has one and they share this format;
 > what differs between engines is only which items appear. Where the file sits
-> and what it is called is [`job-contracts.md`](?doc=execution/job-contracts.md)
+> and what it is called is [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 > § 6.3's, which is the cross-layer authority for every name in the system.
 
 ---
@@ -61,20 +62,18 @@ of the same entries:
 That is the whole idea. The rest of this document is what it takes to make it
 true and keep it true.
 
-**Six pieces of shorthand appear below.** They are defined here because a term
+**Seven pieces of shorthand appear below.** They are defined here because a term
 used and never expanded is a term that only helps the person who coined it.
 
 | you will read | it means |
 |---|---|
-| **floor 1 / 2 / 3** | which layer a thing belongs to. **Floor 1** is the machine you are on. **Floor 2** is the *description* — what the calculation is, portable, naming no machine. **Floor 3** is the *plan* — what gets rendered for one run on one machine. The full set is [`architecture.md`](?doc=execution/architecture.md) § 2 |
+| **floor 1 / 2 / 3** | which floor — which role — a thing sits on. **Floor 1** holds names and plain facts every other floor reads: what a machine is (`environment.json`), the catalogue and `template.py` among them. **Floor 2** is the *description* — what the calculation is, portable, naming no machine (`task.json`, the template, `job-request.json`). **Floor 3** is the *plan* — what gets rendered for one run on one machine. All seven floors: [`execution/architecture.md`](?doc=execution/architecture.md) § 2.1 |
 | **the deck** | the engine's own input file — a `.fdf` for SIESTA, a `.py` for PySCF. The thing the engine actually reads |
+| **the run script** | the shell script `prep` writes beside the deck, which starts the engine on the machine (`<label>.run.sh`, [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 1). The code calls it the run wrapper (`runwrap`), which is why the `kind` for its items is named `wrapper` (§ 6) |
 | **⊕** | *"with these values replaced"*. `template ⊕ overrides` is the template's settings with a stage's changes applied on top. One function does it, five times over (§ 10a.2) |
 | **G1…G6** | the six goals in § 1.2. When a rule below looks arbitrary it is holding one of them up |
 | **D1…D5** | the five design decisions in § 1.3, each with the alternative it rejected |
 | **an item** | one setting in the file — its value and everything known about it |
-
-Dated tags like *R10* or *A-9* are internal review references. Each is a
-pointer to where a rule was argued, never a rule you need to know by name.
 
 ### 1.1 What it is, said once more with the surrounding pieces
 
@@ -86,20 +85,20 @@ It is one of two files a generating surface writes, and they do not overlap:
 | file | holds | owned by |
 |---|---|---|
 | **the template** | every parameter of what is computed, with a value — **what the calculation is**. A run setting — ranks, threads, GPUs, memory, the solver and the other speed settings — is the job request's ([`execution/job-request.md`](?doc=execution/job-request.md) § 2), never here (§ 2) | this document |
-| **`task.json`** | which parameters vary, and each stage's overrides — **what the mission is** | [`stages.md`](?doc=engines/stages.md) § 6 |
+| **`task.json`** | which parameters vary, and each stage's overrides — **how the calculation is staged** | [`engines/stages.md`](?doc=engines/stages.md) § 6 |
 
 > **effective config = the template's values ⊕ that stage's `overrides`**
-> ([`stages.md`](?doc=engines/stages.md) § 4). A stage's override *replaces an
+> ([`engines/stages.md`](?doc=engines/stages.md) § 4). A stage's override *replaces an
 > item's value*. It never adds an item and never removes one.
 
 ### 1.1a Which parts of this contract are WIRED, and which are the target
 
 **Read this before you rely on anything below.** This document describes a
-design, and most of it is built. One piece is not, and other sections
-describe it in the present tense — so a reader who trusts the
-prose writes code against a mechanism that is not there. *(Measured
-2026-08-17; the same honesty [`workflow.md`](?doc=workflow.md) § 7 keeps for
-the engine seam, and for the same reason.)*
+design, and most of it is built. Two rows are not wired in full, and other
+sections describe them in the present tense — so a reader who trusts the
+prose writes code against a mechanism that is not there. *(The same honesty
+[`workflow.md`](?doc=workflow.md) § 7 keeps for the engine seam, and for the
+same reason.)*
 
 | the claim | today | where it is stated |
 |---|---|---|
@@ -108,17 +107,7 @@ the engine seam, and for the same reason.)*
 | **the template is the master; nothing derives it from a config class** | ✅ wired — the catalogue is authored TOML and `template_with_values` fills it from a config; nothing writes a template from a class | § 2.1 |
 | **a run setting in a template is not read** | ✅ wired — the template's family (`template.family`) says it with its value, never refusing; one the person chose Task setup proposes on the calculation's run card (`job_request.before_its_own`) | § 2, § 7 |
 | **`kind` lets a layer find its own items** | ⚠ **in part.** `resolve` asks `select(kind=("engine","deck"))` for the items a stage's deck is rendered from (its provenance rows), and the run script asks `select(kind="wrapper")` for the run settings every job must carry. `kind` also forces `anchor` on an engine item and `expands` on a deck one, and tells a reader who owns the item | § 6, § 8 |
-| **`read_by` tells the wrapper which items it depends on** | ⚠ **declared, and read by nothing.** The one value it names reaches the wrapper another way: it rides `Resources.use_gpu` — the allocation that already travels to the wrapper whole (A8) — and every reader asks the job's GPU request (`jobset.model.gpu_request`, `execution/architecture.md` § 3.2). The wrapper reads no deck keyword for it, which is what lets a PySCF GPU run route at all; no code reads the `read_by` declaration itself (§ 12.1 row 4) | § 6.1, § 11.3, `execution/gpu.md` G7 |
-
-**Why the declaration is kept while unconsumed.** The wrapper is told what it
-depends on, on the job's `Resources`, and reads no deck keyword for it
-([`execution/architecture.md`](?doc=execution/architecture.md) § 7, A4: ask,
-never work it out again). `read_by` records which item that is.
-
-**What that costs today, stated plainly.** A new engine still cannot declare a
-wrapper dependency and be served — it would declare `read_by` correctly and the
-wrapper would not look. § 11.6's *"a new engine adopts the format"* is true of
-the deck and the form, and not yet of the wrapper.
+| **`read_by` tells the run script which items it depends on** | ⚠ **declared, and read by nothing**: `use_gpu`, the one item it names, reaches the run script on the job's `Resources` instead — why the declaration is kept, § 6.1; what it costs, § 12.1 row 4 | § 6.1, § 11.3, [`execution/gpu.md`](?doc=execution/gpu.md) G7 |
 
 ### 1.2 The six goals, and what breaks without each
 
@@ -129,7 +118,7 @@ looks arbitrary, it is serving a row here.
 |---|---|---|---|
 | **G1** | **Portable** — the folder means the same thing on every machine | a description that names a queue or a rank count is wrong the moment it is copied somewhere else | § 2 — floor 2 must never name a machine |
 | **G2** | **Enough on its own for a surface** — a tab builds `task.json` from this file and nothing else | the browser has to ask a server what a field is, so the folder is not really portable | § 5 — every item carries `type` and `group`, and `range`, `default` and `choices` where it has them |
-| **G3** | **Self-describing across layers** — a layer finds its own items without a list of field names | every new engine means editing the deck writer, the wrapper writer and the monitor | § 6 — `kind` and `read_by`. `kind` is asked by the deck's provenance and by the run script's check of its run settings; `read_by` is declared and read by nothing (§ 1.1a) |
+| **G3** | **Self-describing across layers** — a layer finds its own items without a list of field names | every new engine means editing the deck writer, the run-script writer and the monitor | § 6 — `kind` and `read_by`. `kind` is asked by the deck's provenance and by the run script's check of its run settings; `read_by` is declared, not yet read (§ 6.1) |
 | **G4** | **Faithful** — the deck `prep` renders is the deck the surface would have rendered | a silently different calculation, which is the worst failure this system has | § 10 — render both ways and compare the text |
 | **G5** | **Readable and editable by a person** | the "reference" half of *one file that is both the reference and the source* is a claim nobody can check | § 4 — one value per parameter, prose beside it, a format that survives hand editing |
 | **G6** | **Complete** — everything the run needs that is not the structure and not the machine | text or labels stranded in a file that was never copied — the defect § 9 was written to close | § 7 total membership, § 9 the reserved blocks |
@@ -144,8 +133,8 @@ than re-arguing.
 | **D1** | **One file.** The parameters and their descriptions live together | *A deck plus a sidecar of metadata.* Two files that can disagree, and nothing keeps them in step — the worst correctness position of the four weighed in § 4.1 |
 | **D2** | **A data file, not the engine's format** | *An `.fdf` with the metadata in comments.* A deck is a floor-3 product (§ 2); a description shaped like one carries output from the floor above it, and cannot be run anyway because the machine-dependent values are missing |
 | **D3** | **Each value is stored once** | *A declaration and a payload line carrying the same number.* Then a hand edit of one is silently ignored — the file disagreeing with itself |
-| **D4** | **`prep` rebuilds a config and renders** | *Splicing a stage's overrides into text at their anchors.* Three shapes defeat it (§ 8.1), and without a config object [`stages.md`](?doc=engines/stages.md) § 4's R1 and R2 cannot hold — nothing would be validated as a resolved whole |
-| **D5** | **Membership is total** — every parameter is an item, classified by `kind` | *A curated list of which fields belong.* A list is a judgement call per field, it drifts, and it makes *which settings may vary* fixed again — the arrow [`stages.md`](?doc=engines/stages.md) § 1.2 exists to reverse |
+| **D4** | **`prep` rebuilds a config and renders** | *Splicing a stage's overrides into text at their anchors.* Three shapes defeat it (§ 8.1), and without a config object [`engines/stages.md`](?doc=engines/stages.md) § 4's R1 and R2 cannot hold — nothing would be validated as a resolved whole |
+| **D5** | **Membership is total** — every parameter is an item, classified by `kind` | *A curated list of which fields belong.* A list is a judgement call per field, it drifts, and it makes *which settings may vary* fixed again — the arrow [`engines/stages.md`](?doc=engines/stages.md) § 1.2 exists to reverse |
 
 ---
 
@@ -163,8 +152,8 @@ The template is a **floor 2 — description** object
   that will run the job (floor 1), and a description asserting one would not be
   portable **(G1)**.
 
-  **And no run setting is declared here, valueless or not** *(2.28.0; plan
-  § 1w, the user, 2026-10-21: "identify the nature of this problem, rather than
+  **And no run setting is declared here, valueless or not** *(2.28.0; the
+  user, 2026-10-21: "identify the nature of this problem, rather than
   hurrying to patch it up")*. A machine's answer — ranks, threads, GPUs,
   memory — and every other run setting is the **job request's** to state
   ([`execution/job-request.md`](?doc=execution/job-request.md) § 2): the
@@ -172,23 +161,22 @@ The template is a **floor 2 — description** object
   stay empty needs a reader to refuse what lands in it and a way on for the
   person, and the two drift apart: **a home that must stay empty is removed,
   never policed.** A surface asks the catalogue which questions a run has
-  (`/api/task-setup/sweepable`), and the wrapper is handed their answers on
+  (`/api/task-setup/sweepable`), and the run script is handed their answers on
   the job's `Resources` (§ 6.1). A template holding a run-setting item — one
   written before 2.28.0 held them, a run card read over each — is read
   without it: its family says each with its value, not read, and never
   refuses; for a calculation described before 2.27.0, which held its job
   request, Task setup proposes that job request with each run setting the
   person chose on the calculation's run card, and its Save writes it (§ 6.4;
-  [`job-request.md`](?doc=execution/job-request.md) § 2, § 8;
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 2, § 8;
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 - **But a parameter a person may set is still a parameter.**
   `BlockSize` is the case that makes the distinction sharp: a rank count's VALUE
   is a machine fact, while `BlockSize` is an ordinary SIESTA keyword
-  a person may set, benchmark, or leave to the engine
-  ([`tuning.md § 2.11`](?doc=engines/tuning.md)). It is a catalogue item with
-  **no `default`** — unset is the engine's own automatic — and a run setting,
-  so a person who sets it states it on a run card, and `prep` writes it
-  verbatim; left unset, the deck says so in its place (§ 6.6, obligation 4).
+  a person may set, benchmark, or leave to the engine — a run setting with no
+  `default`, stated on a run card when it is set; its two states (unset, set)
+  are [`engines/tuning.md`](?doc=engines/tuning.md) § 2.11's, and an unset
+  one's line in the deck § 6.6's (obligation 4).
 
   **The test is not *could a machine decide this?* but *may a person?*** — and
   for `BlockSize` they may *(the user, 2026-08-11)*.
@@ -198,9 +186,9 @@ The template is a **floor 2 — description** object
 **template → per-engine config → that engine's input file.** One direction, and
 everything else follows from it.
 
-`SiestaConfig` and `PySCFConfig` are **translators, not sources.** Their job is
-to take what the template says and hand the engine's writer an object shaped the
-way that engine needs. A parameter is **defined** in the template; a config
+The config classes, `SiestaConfig` and `PySCFConfig`, **carry values; they are
+not sources.** Their job is to take what the template says and hand the engine's
+deck writer an object shaped the way that engine needs. A parameter is **defined** in the template; a config
 object only **carries** it on the way out.
 
 | | |
@@ -212,7 +200,7 @@ object only **carries** it on the way out.
 **What this forbids: deriving the template from the config classes.** That makes
 the classes the master and the template a printout of them — so *enriching the
 template* would mean editing Python, two engines' catalogues could never live in
-one file, and the thing a surface and the generator are supposed to **share**
+one file, and the thing a surface and the deck writer are supposed to **share**
 would be a view rather than the source.
 
 ### 2.1a What a config class carries, and what it does not
@@ -318,50 +306,56 @@ engines     = ["siesta"]                # REQUIRED — which engines this
 
 > **`engines` is a list.** A template describes a calculation, and a
 > calculation may run on more than one engine, so the file lists them and each
-> item says which it applies to (§ 6.3). A template of any version is read
-> key by key, its version a note, and an acting verb refuses one a later molbuilder wrote,
-> naming the way on: open it with the molbuilder that wrote it
-> ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+> item says which it applies to (§ 6.3). How a template of another version is
+> read is the `schema` row below.
 
 | top-level key | why it must be there |
 |---|---|
-| `schema` | the `@major` convention ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): what the file is — another schema, or none, is refused; its version is a note and dates a value whose meaning changed, and an acting verb refuses a later one |
+| `schema` | the `@major` convention ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): what the file is — another schema, or none, is refused. A template of any version is read key by key, its version a note that dates a value whose meaning changed; an acting verb refuses one a later molbuilder wrote, naming the way on: open it with the molbuilder that wrote it |
 | `engines` | which schemas the items belong to. Without it a reader cannot know which config class to rebuild, and would have to infer it from the item names. A reader given an engine not in this list refuses rather than returning an empty catalogue — *"this calculation does not run on that engine"* and *"no items matched"* are different answers |
 
 **And one written by molbuilder since 2.1.0: `written_by`** — the molbuilder
 version that wrote the file (`written_by = "2.101.0"`;
-[`process/conventions.md`](?doc=process/conventions.md) § 2, *Versioning*).
+[`process/conventions.md`](?doc=process/conventions.md) § 2a).
 Not required; three whole numbers when present, refused otherwise.
 
-**A name that is no item is said, never dropped quietly — and refused by
-name to prep**, which acts on the template
-([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) — a
-misspelling, or a value written on a machine fact. **A name a release renamed
-or retired is the item history's** (`molbuilder/data/item_history.toml`;
-[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
-*The item history*), read at every place an item is named — the template, a
-stage's overrides and `varies`, a run card: a renamed item is read under its
-name now (`spin`, `spin_total` as `unpaired_electrons`), said; a retired one
-is said with the value it held, not read, and refused at an acting verb only
-at a value that decided the run, naming the item to state instead. A template of any version is read by key, its
-optical cutoff and broadening of before 2.101.0 in the unit each states. A
-blank one in a template asks nothing and is read as absent. Every door that reads a name — the template
-reader, the description's `varies` and a stage's overrides, a run card (the
-description's check and prep's alike, `job_request.why_not_on_card`) — says
-it in one sentence (`template.why_not_items`): the name, with the setting it
-is close to when one is, among the settings its place may hold, never one it
-may not (a template's, `template.template_settings`; a stage's overrides', a
-run card's and a benchmark row's, `template.settings_in`, by the one
-membership rule the stage table's columns read too, `template.items_in`).
-The settings are not listed, too many to read in a refusal, but for a run
-card's few *(the user, 2026-11-13: "suggest the closest")*. A benchmark
-row's names and its pins are refused in the one sentence for unknown keys
+**A name that is no item is said, never dropped quietly.** Three cases, and
+one sentence for all of them:
+
+- **An unknown name** — a misspelling, or a value written on a machine fact —
+  is said, and refused by name to prep, which acts on the template
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+- **A name a release renamed or retired** is read through the item history,
+  at every place an item is named — the template, a stage's overrides and
+  `varies`, a run card. A renamed item is read under its name now (`spin`,
+  `spin_total` as `unpaired_electrons`) and said. A retired one is said with
+  the value it held, not read, and refused at an acting verb only at a value
+  that decided the run, naming the item to state instead. A template of any
+  version is read by key, its optical cutoff and broadening of before 2.101.0
+  in the unit each states; a blank value (`""`) in a template asks nothing and
+  is read as absent (`molbuilder/data/item_history.toml`;
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b,
+  *The item history*).
+- **A run setting a release retired, on a run card**, is said and not read,
+  with why — the item history's row (`continue_retries`, *the user,
+  2026-10-31*; [`execution/job-request.md`](?doc=execution/job-request.md)
+  § 2, § 8).
+
+**Every door that reads a name says it in one sentence**: the name, with the
+setting it is close to when there is one, among the settings its place may
+hold, never one it may not. The settings are not listed — too many to read
+in a refusal — except a run card's few *(the user, 2026-11-13: "suggest the
+closest")*. The doors are the template reader, the description's `varies`
+and a stage's overrides, and a run card, at the description's check and at
+prep alike. A benchmark row's names and its pins are refused in the one
+sentence for unknown keys
 ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1),
-named with the setting a benchmark row may sweep that they are close to.
-**On a run card, a run setting a release retired is said and not read**,
-with why — the item history's row (`continue_retries`, *the user,
-2026-10-31*; [`execution/job-request.md`](?doc=execution/job-request.md)
-§ 2, § 8).
+named with the setting a benchmark row may sweep that they are close to
+(`template.why_not_items`; the settings a place may hold: a template's
+`template.template_settings`, a stage's overrides', a run card's and a
+benchmark row's `template.settings_in`, by the one membership rule the stage
+table's columns read too, `template.items_in`; a run card's
+`job_request.why_not_on_card`).
 
 **On every item — four required keys**, and each earns *required* by a goal:
 
@@ -380,12 +374,12 @@ with why — the item history's row (`continue_retries`, *the user,
 | `value` | **when the item has been answered.** Its absence is a real state — *explicitly unset* — distinct from the default and from an absent key elsewhere. A valueless item is not malformed: § 6.4 makes valueless the **normal** state for an item answered after the description is written — by the structure (`spin_treatment`), a cited run, or the stage |
 | `allocation` | when the item is the **launch shape** — ranks, threads, GPUs, the memory cap — the run settings the run itself states, on its run card or as a prep flag (§ 6.4). Like every run setting it is never in a template |
 | `citation` | **which calculation KINDS have this item answered by a cited run** rather than by a person — § 6.4's sibling, ruled 2026-09-15. A list, like `calculations`, and absence means *never* |
-| `shared` | **which calculation KINDS this item binds every stage of** — a scope, not an answerer (`engines/transport.md` § 3.8.6, decided 2026-09-24). A list, like `calculations`; absence means *any stage may own it*. Every `citation` row is shared but the SCF settings: the cited run's mixer and criteria start every SCF stage, each of which may set its own (`engines/transport.md` § 3.1, TD6, 2026-10-09); the marker exists because the shared set is larger than the cited one |
+| `shared` | **which calculation KINDS this item binds every stage of** — a scope, not an answerer ([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 7, decided 2026-09-24). A list, like `calculations`; absence means *any stage may own it*. Every `citation` row is shared but the SCF settings: the cited run's mixer and criteria start every SCF stage, each of which may set its own ([`engines/transport.md`](?doc=engines/transport.md) § 3.1, 2026-10-09); the marker exists because the shared set is larger than the cited one |
 | `expands` | `kind = "deck"` — it is how a reader learns what this item produces: the engine keywords when the product is keywords (`restart` → `DM.UseSaveDM`, …), or the deck MECHANISM by name when the product is control flow (`compute_raman` → `PySCF: the finite-difference polarizability loop, every mode at once` — the vibration kind's items generate loops, not lines, and inventing pseudo-keywords for them would send a reader grepping for spellings no engine has) |
 | `choices` | `type = "enum"` — an enum with no members cannot be validated or rendered as a control |
 
-Everything else — `default`, `range`, `unit`, `group`, `read_by` — is present
-when it applies and absent when it does not. **Absent is not a failure**; it is
+Everything else — `default`, `range`, `unit`, `group`, `read_by` and the rest
+of § 5's two tables — is present when it applies and absent when it does not. **Absent is not a failure**; it is
 the honest statement that the parameter has no default, no bounds, no unit, or
 no other reader.
 
@@ -400,7 +394,7 @@ no other reader.
 
 ### 4.0a `help` is TEXT with line structure, and never markup
 
-**Measured, not asserted: 78 of the 89 help strings a SIESTA calculation carries have line breaks**, and
+**Most help strings a SIESTA calculation carries have line breaks**, and
 they carry meaning — a lead sentence, then the warning that stops someone
 using the parameter for the wrong thing (`electronic_temperature` opens with
 what it is, then *"This is not the temperature of your simulation."* on its own
@@ -440,7 +434,7 @@ does.** A template is a few hundred lines read once per `prep`.
 > **The project's rule, stated once:** **JSON for machine-to-machine artifacts**
 > (`task.json`, `job-set.json`, `environment.json`, `run.json`); **TOML for the
 > one artifact a person reads and edits.** The template is that artifact —
-> [`project-layout.md`](?doc=execution/project-layout.md) § 2.1 puts it in the
+> [`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.1 puts it in the
 > package a person carries to a cluster and looks at.
 
 > **Writing it needs care that reading does not.** `tomllib` reads TOML and does
@@ -484,8 +478,9 @@ Per-tier: screening 150 · publishable 350 · tight 500."""
 
 # kind = "deck" — molbuilder's own item, reaching the deck as TWO keywords
 # where it writes any: a pinned count is `Spin.Fix` + `Spin.Total`.  This is
-# the shape § 8.1 uses to show why splicing cannot work.  (A merged item: the
-# third keyword is PySCF's -- § 6.3's one imprecise row.)
+# the shape § 8.1 uses to show why splicing cannot work.  (A merged item --
+# one row for both engines, § 6.3 "Items merge when ...": its third keyword,
+# gto.M, is PySCF's.)
 [item.unpaired_electrons]
 kind     = "deck"
 category = ["system"]
@@ -512,7 +507,7 @@ optional   = true
 group      = "profile"
 help       = """
 The order species are declared in.  A .XV read against a different order lands
-every coordinate on the wrong atom (run-identity.md § 4)."""
+every coordinate on the wrong atom (execution/run-identity.md § 4)."""
 
 ```
 
@@ -520,11 +515,9 @@ every coordinate on the wrong atom (run-identity.md § 4)."""
 `unpaired_electrons` has neither `value` nor `default` — it is `optional`, so
 *unset* is one of its legal answers and there is no default to fall back to:
 unset is *auto*, answered by the electronic-state class
-(`science/chemistry-correctness.md` § 2a). **And no run setting is here** —
-not `use_gpu`, not `block_size`, not `wall_slack`: each is a catalogue
-item the job request answers (§ 2; [`execution/job-request.md`](?doc=execution/job-request.md) § 2),
-a run card's value or else the item's `default` (`block_size` has none: SIESTA's
-own automatic).
+([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a). **And no run setting is here** —
+not `use_gpu`, not `block_size`, not `wall_slack`: each is a run setting, the
+job request's (§ 2).
 
 ---
 
@@ -565,13 +558,13 @@ flowchart TD
 | surface → template | **only the answers.** The items themselves are not re-invented; the surface is filling in a form whose questions the catalogue already asked |
 | template → config | narrowed to one engine first, **then** read as that schema's fields. Skip the narrowing and a two-engine file is refused for both engines, each seeing the other's items as names it does not know |
 | config → deck | the engine's own writer, which never sees the template. It receives an ordinary config object, which is why a config class is a **translator** and not a source (§ 2.1) |
-| prep ⇢ deck | the run settings — the `execution` category, the machine's answers among them (`allocation = true`: `mpi_np`, `omp_threads`, `max_memory_mb`, `gpu_count`, PySCF's `threads`) — are answered here, by the run's own ask: its run card in the job request, or prep's flags — a speed setting nobody stated, by the catalogue's default (`default_of`, § 5.4) — on the machine that runs it. The template holds none of them, not even declared (§ 2, § 6.4, § 7; [`execution/job-request.md`](?doc=execution/job-request.md) § 2) |
+| prep ⇢ deck | the run settings — the `execution` category, the launch shape among them — answered at `prep`, on the machine that runs it: the run card or prep's flags, else the catalogue's default (§ 5.4). The template holds none of them (a run setting — § 2, § 6.4) |
 
 > **⛔ There is no config → template writer, and there must not be one.** A
 > writer that reflected a class into a file would make the class the master and
 > the file its printout (§ 2.1): enriching the catalogue would mean editing
 > Python, two engines' parameters could not share one file, and what a surface
-> and the generator share would be a view of Python, not the source.
+> and the deck writer share would be a view of Python, not the source.
 
 **Why the catalogue is authored rather than generated, stated once.** A
 generated catalogue has a source, and that source becomes the real master
@@ -589,66 +582,99 @@ recorded because the reverse assumption produced a "leak" that was not one.)*
 
 ## 5. Anatomy of an item
 
+An item's keys come in two sets: those a calculation's template carries — every
+key the template writer has a line for (`template._item_payload`) — and those
+only the catalogue carries. Each row says what the key is in one sentence and
+points to the section that holds its rules.
+
+**Keys a calculation's template carries**
+
 | key | what it says |
 |---|---|
 | `kind` | which layer owns this item — § 6's closed vocabulary |
-| `value` | the value in force. Absent means **explicitly unset** |
-| `type` | the **validation** type — `int` · `float` · `str` · `bool` · `enum` · `pow2` · `int3` · `float3` · `strlist` · `intlist` · `text`. An `enum`'s members are strings **or whole numbers**, and a value must be one of them with its own type: `unpaired_electrons` is `0`–`10` or `"free"`, so `2` is a member and `"2"` or `true` is not *(2026-09-28, M6 — a count that also has a named state is a list, not a number with a magic value)* |
-| `source` | **where `value` came from** — `cited` · `person` · `default` (§ 6.6 obligation 2): a cited run, the person, or nobody — a blank item's too (a cited run's blank `psml_lib` is *cited*: the run brings its pseudopotentials). Absent beside a value is *not recorded* — never a guess |
-| `default` | what untouched means — the value a field nobody chose is written at, and the hint a surface shows beside a blank field. Whose a value is, `source` says |
-| `anchor` | the engine keyword this becomes. A bare keyword, never a sentence — it is what a **deck writer** matches on |
-| `engine_key` | how the engine **spells** this, in full — `gto.M(basis=...)`, `mf = mf.density_fit()`, or a `(molbuilder: …)` note when the setting never reaches the deck. A different fact from `anchor`, and a **surface** shows this one. Collapsing the two loses it: four PySCF controls would all read `gto.M`, three `mf`, and every molbuilder note would vanish — and the note is the only way a reader learns the setting is not an engine keyword at all |
-| `manual` | **where the engine's own documentation defines this keyword** — `SIESTA 5.4.2 §6.9.2 'Mixing options'`. Read by nobody but a person reviewing the catalogue, and **the one key no config class mirrors** — § 5.1. It rides into a calculation's own template like every other key; no config class mirrors it. |
-| `expands` | what a `deck` item produces, as a list — engine keywords, or the deck mechanism's name when the product is control flow (see § 3's row) |
-| `launch` | `kind = "wrapper"` — the words the run script passes the engine on its command line for this item, a table by the program it starts (`Job.program`, the engine's own by default): `launch.siesta = ["-fdf", "MaxWalltime={left}:s", "-fdf", "MaxWalltime.Slack={slack}:s"]`, the placeholders the script fills; a program not named takes the item some other way (a PySCF deck reads its environment) or not at all (`tbtrans`). The run script renders the words, never spells them ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6) |
-| `limit_applied_by` | `kind = "wrapper"` — **who applies this limit, for each engine**: `"run_script"` or `"deck"`. `limit_applied_by = { siesta = "run_script", pyscf = "deck" }` on `wall_slack` (SIESTA is given the time limit on its command line, the program's `launch` words; a PySCF deck keeps the deadline from its environment) and on `max_memory_mb` (the run script sets `ulimit -v` before a program; a PySCF deck passes the cap to `mol.max_memory`). **Every engine the item serves is named**, and nothing else, checked when the catalogue loads (`template.catalogue`) — a left-out engine would mean *the run script* without anyone saying so. For the time limit, a program the item gives no `launch` words is given nothing (TBtrans checks no clock); the memory cap is the run script's `ulimit -v` before any program ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.2, § 3.6) |
-| `read_by` | which **other** layers derive something from this value — § 6.1 |
-| `category` | which **question about the calculation** this answers — § 6.2's closed vocabulary. Engine-independent, so the same panels serve every engine |
-| `result` | **which result of the calculation this setting is for**, on a kind whose form is laid out by its results — a vibration's *Frequencies and mode shapes*, *Infrared*, *Raman*, *Thermochemistry*, *Orbital energies along a mode* (§ 6.2a) — a table keyed by kind, `result = { vibration = "raman" }`, each value one of that kind's results (the kind table's `results`); a kind or a result it does not list is refused at parse time. **It only decides where the setting is drawn**, as `category` does: no deck changes with it, and it is not written into a calculation's template |
-| `choice_labels` | **the words a person reads for each choice** — `choice_labels = { all = "All modes", range = "Modes in a frequency range" }`: what a form's list shows, a message says (`template.choice_words`) and Task setup's stage table and run card list (`template.value_labels`, with a switch's *on* / *off*); the value written stays the choice. Every key a choice of the item. Catalogue-only, like `result` |
-| `active_when` | **the values other settings must hold for this one to enter the calculation** — `active_when = { compute_raman = [true], raman_modes = ["range"] }`, every named setting at one of its listed values (2026-10-27) — or, for an optional setting, the word `"set"`: `active_when = { solvent = "set" }`, the setting holding any value, read *"it takes effect only while Solvent is set"* (the Structure-optimization tab's solvent model, whose solvent's blank is the gas phase); `"set"` on a setting that is not optional is refused, since it would always hold. Otherwise the setting enters nothing: the form draws it greyed out, keeping its value and saying what it waits on (`template.active_words`), and the settings gate says once that a value given to it enters nothing (`template.inactive_why`; a value nobody stated says nothing, whatever it holds — a default, *not chosen* or the cited run's — since the gate is told which values the person stated, `validation.validate`'s `stated`) — never a refusal for that, since nothing it holds is run, and **no advice about it**: no recommended range, no check of the run it would join (the orbital probe's displacement under `skip`). A value no setting can hold is still refused, as anywhere (§ 5.3): the template holds it, and it would run the day the switch is turned on. Each named setting is an item of the catalogue serving the same engines, each listed value passes that item's own type. Catalogue-only, like `result`. *(A relaxation's step settings wait on `relax_type = ["CG", "Broyden", "FIRE"]`, and the solvent model on its solvent being set.)* |
-| `engines` | which engines this item applies to, as a list. **Absent means all of them** — § 6.3 |
-| `calculations` | which calculation KINDS select this item, as a list — `engines`' exact sibling on the other axis. **Absent means every kind**, and a vibration's own items stay out of an optimization template by declaration |
-| `recommended` | a **per-kind recommended value**, `recommended = { vibration = 0.01 }` (§ 6.3a, 2026-09-24): what a form built for that kind shows as a blank field's hint and what `molbuilder describe` and the form doors write into that kind's template when nobody chose, in place of `value`/`default`, when the kind asks a different question of the same parameter than the general default answers — a frequency's relaxation is tighter than an optimization's. Absent means the general default. Each value passes the item's own `type` at parse time (`range` stays advisory, § 5.3) |
-| `offered` | **the choices a kind may take**, a subset of `choices` — `offered = { vibration = ["CG", "Broyden", "FIRE"] }` (§ 6.3a, 2026-09-30); on an item that serves two engines whose choices differ, the key names the engine too — `offered = { siesta.vibration = ["restricted", "unrestricted", "non-collinear", "spin-orbit"], pyscf.vibration = ["restricted"] }` (a TOML dotted key: one table per engine). Absent — for the kind, or on the item — means every choice. Read by the form, the stage table's cells, the description's own check, `resolve` and the settings gate (`template.offered`); a value outside it is refused by name, listing what the kind offers, with the reason `template.why_not_offered` gives. Each member passes the item's own `type` and `choices` at parse time, and each key names a calculation kind — a misspelled one is refused, since it would be a set nothing asks |
-| `not_offered` | **why a choice is not offered, beside it** — a list of rows `{ on, values, why }` (§ 6.3a, 2026-10-28): `on` an engine the item serves, a calculation kind or `"<engine>.<kind>"` — absent, wherever a value is withheld; `values` the withheld choices it explains — absent, every one withheld there; `why` the reason, read from the engine's source. A refusal of a value outside `offered` gives the first row that holds (`template.why_not_offered`). Checked at parse time: only on an item with `offered`, `on` naming an engine the item serves or a kind, every value one of the item's choices. Catalogue-only, never written into a calculation's template |
-| `refs` | citation keys into `docs/science/references.bib` — the paper(s) behind a scientific knob's guidance. Resolved server-side (title, and a DOI or — for a web page — its address, its host the link's words, each a link to follow) and rendered in the form's help, the bibliography's TeX marks shown as the typeset text they stand for — an accent on its letter (`{\"o}` ö, `{\l}` ł), `--` and `---` as – and —, ``` `` '' ``` as “ ”, a math subscript as one (`$_{20}$` ₂₀), `\S` as § — by the one reader (`references._clean`), which the documents' References index reads too ([`web/tabs.md`](?doc=web/tabs.md) § 5.6), every entry of the bibliography read with none left *(the person, 2026-12-24)*; `tests/test_catalogue_refs.py` pins that every key resolves |
-| `allocation` | **the run states this one, never the template** — ranks, threads, memory (§ 6.4). One boolean. |
-| `citation` | **a cited run answers this one, for these kinds** — `citation = ["transport"]` on `basis_size`, `mesh_cutoff`, `kgrid`, `pao_energy_shift`, `electronic_temperature`, `xc_functional`, `xc_authors`, the spin's `spin_treatment` and `unpaired_electrons` (2026-09-28), the grid's offset `kgrid_displacement` (2026-09-30, `engines/siesta.md` § 6.1), and the SCF's mixer and criteria — `mixing_weight`, `pulay_history`, `dm_tolerance`, `h_tolerance`, `dm_energy_tolerance`, `scf_energy_converge` — each SCF stage's starting value, not shared (2026-10-09, TD6). It is a LIST and not a boolean because those are the **same rows** an optimization uses, where the person answers them. One declaration on the item, which every reader asks through `select(t, citation=…)` ([`transport.md`](?doc=engines/transport.md) § 3.4.3). |
-| `shared` | **binds every stage of these kinds** — `shared = ["transport"]` on the `citation` rows and on `electrodes_bulk` (Class A, `engines/transport.md` § 2a.3; `electrodes_bulk` since 2026-09-29, one value for the two stages that read it, § 6.1b); on the electronic state's four items for **every** kind that has them — `net_charge` and `method` for optimization and vibration, `spin_treatment` and `unpaired_electrons` for those and transport — because the state belongs to the calculation, never to a stage (`science/chemistry-correctness.md` § 2a, ES1; M6); and on the calculation's identity for every kind its engine runs — SIESTA's `system_label`, `species_order`, `psml_lib` (2026-09-29, K1) and PySCF's `job_name` (2.77.5; F12's review, D3: a stage's own job name read and wrote files under it, starting cold and leaving the next stage nothing): each stage reads what the one before it wrote under that label, numbered by that species table (the `.XV` holds each atom's species index, `ioxv.F`) and built on that pseudopotential set, each row stating that reason as its own `why_shared`. Three readers ask it: the transport tab's shared panel shows these and nothing else, the per-stage form never offers one, and `prep` refuses a stage override naming one — for every kind, at the one resolve door ([`transport.md`](?doc=engines/transport.md) § 3.8.2), saying why (`template.why_shared`). Filtering on `citation` for this question would offer the species order as a per-stage override. |
-| `why_shared` | **why the stages it binds must hold one value**, in the sentence a refusal of one stage's own says — on a `shared` item whose reason is its own: *"the electrode and the device must not be able to disagree about it"* on the settings a transport calculation's cited run answers (`engines/transport.md` § 2a.7). Absent, the reason is one of `shared`'s own rules (`template.why_shared`): the electronic state belongs to the calculation, never to a stage; a value scoped by `stages` is read by those stages alone. The calculation's identity rows state theirs. A `shared` item none of those rules holds and that states no `why_shared` is refused when the catalogue loads — no reason is ever another's. Catalogue-only |
-| `role` | **nobody is asked: the stage fixes it, for these kinds** — `role = ["transport"]` on `solution_method`, `ts_hs_save`, `bias_voltage_v`, the device's `ts_hartree_fix` and the transmission's `tbt_solution_method` and `tbt_spin`; every SIESTA kind on `write_forces` and `write_coor_step`. A list of kinds, for `citation`'s reason. The answer is the catalogue's `value` unless `role_values` names the stage's own; `resolve` puts it into the stage's config, and every door that could set it refuses (§ 6.4, the third answerer) |
-| `role_values` | **a stage whose role gives another answer than `value`**, by the stage's name — `role_values = { device = "transiesta" }` on `solution_method`. Only on a `role` item; each value passes the item's own `type` at parse time, as `recommended`'s do. Like `recommended`, a catalogue key: it does not travel into a calculation's template, whose role items hold no value — `resolve` asks the catalogue (`template.role_answers`) |
-| `why_fixed` | **why the stage fixes this item**, in the sentence a refusal of any other value says — on a `role` item whose reason is its own: *"every SIESTA run writes each step's forces and coordinates, because molbuilder reads them back — the relaxation record, the trajectory and a vibration's finish"* on `write_forces` and `write_coor_step`; on `bias_voltage_v`, that the bias is the description's bias list. Absent, the reason is `role`'s own: the value is what makes the stage that stage, a choice with one correct answer (`template.why_role`). Only on a `role` item. Catalogue-only |
-| `per_point_from` | **the description field whose list answers this item point by point** — `per_point_from = "bias"` on `bias_voltage_v`: a stage renders one point of the description's bias list, and that point is its value ([`transport.md`](?doc=engines/transport.md) § 2a.10). Only on a `role` item, the field one a kind's description carries (`kind_table.DESCRIPTION_FIELDS`), checked when the catalogue loads. Such an item has no one answer, so `template.fixed_answers` leaves it out; the stages its `stages` names are the ones a sweep runs once per point (`transport.stages.per_point_rungs`). Catalogue-only |
-| `stages` | **which stages of the kind read it, by the stage's ROLE** — `stages = ["electrode_L", "electrode_R"]` on a lead's item, `stages = ["relaxation"]` on the relaxation settings (2026-09-30, plan § 5w K4) — or **the name of a set of roles**, `stages = "scf"`: every stage that runs an SCF, never the transmission, on the solver, mixer, tolerance, diagonaliser and GPU items alike (the roles that compute an SCF, `kind_table.role_set`; a fact eighteen rows share, stated once), read as its roles, a name no set has refused; only those stages may carry their own value, and on a `role` item, which nobody sets, it names the stages that write it. Absent means every stage reads it (§ 6.4). **With `shared`, one value carried by the named stages only** — `electrodes_bulk`, `stages = ["device", "transmission"]` (TD11, 2026-10-11): no stage sets its own, the other stages' decks never write it, and the shared panel and Task setup say which stages it is for (`template.shared_scope_words`); a refusal says why (`why_shared`) |
-| `tightens` | **which way a ladder makes this item tighter** — `"down"` for a tolerance, `"up"` for a mesh cutoff (2026-09-30, plan § 5w K4). Set where a tier table gives the item's tiers — [`tuning.md`](?doc=engines/tuning.md) § 2, or a kind's own tiers ([`vibration.md`](?doc=engines/vibration.md) § 3.1: the optical cutoff, `"up"`) — and nowhere else; the ladder check reads it on every engine ([`stages.md`](?doc=engines/stages.md) § 4 R3) |
-| `label` | the **human name** — *"MPI ranks (np)"*. Not the field name; a surface shows this |
-| `null_label` | what **unset** is called on an optional item — *"(auto)"*, *"(no cap)"* — in the words every surface says it: the form's blank, Task setup's stage cells, run cards and shared values, the deck's provenance table and the pipeline log. **Every optional item states one, and only an optional item** — checked when the catalogue is read, so no surface coins one |
-| `engine_default` | **the engine's own value for this keyword, and the line of its source that sets it** — `engine_default = { value = 0.001, source = "SIESTA 5.4.2 read_options.F90: fdf_get('SCF.H.Tolerance', 1.e-3_dp*eV, 'Ry')" }` on `h_tolerance` (`SCF.H.Tolerance`, eV) *(decided with the user 2026-10-15, plan UPG)* — or, when the engine has no one value and its value follows something else (another keyword, the build, the run), what it follows and that line: `engine_default = { none = "the ranks and the orbitals", source = "SIESTA 5.4.2 initparallel.F:229,230: …" }` on `block_size`. **Stated on every item whose anchor is a keyword (not a `%block`) of a deck its engine reads as keywords** (the engine record names its `keyword_reader` — SIESTA's fdf, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) — the catalogue refuses one that states neither, by name — each checked against SIESTA 5.4.2's source and, where a run used the default, SIESTA's own fdf log (`# default value`). The value passes the item's own `type` at parse time, as `value` and `default` do, in the item's own unit; the source is required. Read by the gather's *same engine input* ([`engines/transport.md`](?doc=engines/transport.md) § 6.1): a keyword one deck states at this value and the other leaves out is the same input; one whose value follows something else is a difference. And by the words a blank field's default is said in: where the default is this value, *SIESTA's own default* (`template.default_words`, [`web/form-schema.md`](?doc=web/form-schema.md) § 1.1; 2.68.1). Not `default`, which is molbuilder's own and differs from the engine's where § 5.2 says why. A catalogue key: it does not travel into a calculation's template |
-| `not_set` | **what the engine does when this item writes nothing**, in one sentence read from the engine's source — *"SIESTA works out its own block size from the ranks and the orbital count (`initparallel.F`, `set_blocksizedefault`)"*. Where an item's line would be and the engine's own default applies — an `optional` item at no value — the deck writes `# <keyword> not written: <not_set>` in its place, so no value reaches the engine by omission (§ 6.6 obligation 4). **Required on every `optional` item of kind `engine` or `deck` that the scheduler does not answer**, checked when the catalogue is read; an item in that state with none is refused where the deck is written. `null_label` names the same state in a few words on every surface; this is the deck's sentence *(named `not_set`, not `unset`, because unset reads as removed by a person — the user, 2026-10-11)* |
-| `range` · `unit` · `choices` | bounds, unit label, enum members. `unit` is also the **deck's unit word**: the SIESTA renderer writes it beside the number (`siesta/engine_input.unit_word`, one source), spelling Å as fdf's `Ang`; the bias, held in volts, is written `eV`, the one declared exception. A PySCF deck's header says a value in it too (`pyscf/layout.unit_of`, [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3). `range` is a **recommendation**: a value outside it is warned on every surface and refused on none (§ 5.3) |
-| `above` | **a hard limit: the value must be greater than `value`**, and `why` is the reason — `above = { value = 0, why = "SIESTA divides each force difference by it (ofc.f90)" }`. Refused on every surface with one message, through `template.why_not` (§ 5.3, 2026-09-30); for a triple, each component |
-| `group` | **which card**, from the closed vocabulary `template.GROUPS`, in render order: `setup` (what the run is called and where its pseudopotentials come from — nothing can be built without these, so they come first) · `profile` (the method and the physical character of the system) · `stage` (what counts as converged — the set a staged sequence tightens) · `budget` (how much compute) · `output` (what the run writes) · `staging` (answered by the staging surface, not by a parameter form). **What each card says** — its title and the line under it — has one home, `template.GROUP_WORDS`, served with every form schema in its `cards`, beside a kind's result cards (§ 6.2a; `web/form-schema.md` § 1.3); the *Setup* and *Run profile* cards' lines follow the fields a form shows them with, beside it (`SETUP_WORDS`, `PROFILE_STATE_WORDS`, `PROFILE_METHOD_WORDS`, chosen by `template.card_line`). Optional on a template item — it is presentation, and `prep` reading one headlessly never asks — but **required on every item of the catalogue**, which is what a form is built from: an item with none renders loose below the cards and its findings fall to the residual panel |
-| `optional` | whether **unset** is a state this item has. A surface must offer it — *(auto)*, *(no cap)* — in the item's own words (`null_label`, which every optional item states) (§ 1.2 of [`web/form-schema.md`](?doc=web/form-schema.md)) |
-| `tier` | `basic` or `advanced`. A judgement about the **parameter**, not about the widget: a surface dims the advanced ones so a first-time reader is not asked to weigh every knob at once |
-| `pattern` | a regex the value must match. Two items have one — `system_label`, `job_name` — and nothing else in the vocabulary can express *"letters, digits, hyphens, underscores; no dots"* |
-| `help` | what this is, in prose. Multi-line is ordinary TOML |
+| `value` | the value in force; absent means **explicitly unset** (§ 6.4) |
+| `source` | **where `value` came from** — `cited` · `person` · `default`: a cited run, the person, or nobody (§ 6.6, obligation 2). A blank item has one too: a cited run's blank `psml_lib` is *cited*, the run bringing its pseudopotentials. Absent beside a value is *not recorded* — never a guess |
+| `default` | what untouched means — the value a field nobody chose is written at, and the hint a surface shows beside a blank field; whose a value is, `source` says (the one default, `default_of`, § 5.4) |
+| `type` | the **validation** type — `int` · `float` · `str` · `bool` · `enum` · `pow2` · `int3` · `float3` · `strlist` · `intlist` · `text` (what it adds to TOML's own types, below the tables) |
+| `range` · `unit` · `choices` | bounds, unit label, enum members. `range` is a **recommendation**, warned on every surface and refused on none (§ 5.3); `unit` is also the deck's unit word (below the tables) |
+| `above` | **a hard limit: the value must be greater than `value`**, for the reason `why` — `above = { value = 0, why = "SIESTA divides each force difference by it (ofc.f90)" }` — refused on every surface with one message, each component of a triple (§ 5.3) |
+| `optional` | whether **unset** is a state this item has; a surface must offer it — *(auto)*, *(no cap)* — in the item's own words, its `null_label` ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.2) |
+| `null_label` | what **unset** is called on an optional item — *"(auto)"*, *"(no cap)"* — in the words every surface says it: the form's blank, Task setup's stage cells, run cards and shared values, the deck's provenance table and the pipeline log. **Every optional item states one, and only an optional item**, checked when the catalogue is read, so no surface coins one |
+| `not_set` | **what the engine does when this item writes nothing**, in one sentence read from the engine's source; the deck writes it where the item's line would be (§ 6.6, *the deck's not set line*) |
+| `anchor` | the engine keyword this becomes — a bare keyword, never a sentence: what a **deck writer** matches on (§ 6.0) |
+| `engine_key` | how the engine **spells** this, in full — `gto.M(basis=...)`, `mf = mf.density_fit()`, or a `(molbuilder: …)` note when the setting never reaches the deck — the fact a **surface** shows (why it is not `anchor`, below the tables) |
+| `expands` | what a `deck` item produces, as a list — engine keywords, or the deck mechanism's name when the product is control flow (§ 3's row, § 6) |
+| `launch` · `limit_applied_by` | a `wrapper` item's words for the engine's command line, and who applies its limit for each engine (§ 6, *A `wrapper` item's two keys*) — run-setting keys, so on no template item in practice (§ 2) |
+| `allocation` | **the run states this one, never the template** — the launch shape and the memory cap; one boolean (§ 6.4) — a run-setting key, on no template item in practice (§ 2) |
+| `read_by` | which **other** layers derive something from this value — declared, not yet read (§ 6.1) |
+| `category` | which **question about the calculation** this answers — § 6.2's closed vocabulary; engine-independent, so the same panels serve every engine |
+| `group` | **which card**, from the closed vocabulary `template.GROUPS`, in render order: `setup` (what the run is called and where its pseudopotentials come from — nothing can be built without these, so they come first) · `profile` (the method and the physical character of the system) · `stage` (what counts as converged — the set a staged sequence tightens) · `budget` (how much compute) · `output` (what the run writes) · `staging` (answered by the staging surface, not by a parameter form). What each card says, and where `group` is required, below the tables |
+| `tier` | `basic` or `advanced` — a judgement about the **parameter**, not about the widget: a surface dims the advanced ones so a first-time reader is not asked to weigh every knob at once |
+| `tightens` | **which way a ladder makes this item tighter** — `"down"` for a tolerance, `"up"` for a mesh cutoff (2026-09-30) — set only where a tier table gives the item's tiers ([`engines/tuning.md`](?doc=engines/tuning.md) § 2, or a kind's own, [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1: the optical cutoff, `"up"`), and read by the ladder check on every engine ([`engines/stages.md`](?doc=engines/stages.md) § 4 R3) |
+| `pattern` | a regex the value must match; two items have one — `system_label`, `job_name` — since nothing else in the vocabulary can express *"letters, digits, hyphens, underscores; no dots"* |
+| `citation` | **a cited run answers this one, for these kinds** — `citation = ["transport"]` on a transport calculation's electronic description and its SCF starting values (§ 6.4, *the second marker*) |
+| `shared` | **one value binds every stage of these kinds**, and no stage overrides it (§ 6.4, *`shared`*) |
+| `role` | **nobody is asked: the stage fixes it, for these kinds** (§ 6.4, *the third answerer*) |
+| `stages` | **which stages of the kind read it, by the stage's role** — a list of roles, or the name of a set of them; absent, every stage (§ 6.4, *`stages`*) |
+| `manual` | **where the engine's own documentation defines this keyword** — `SIESTA 5.4.2 §6.9.2 'Mixing options'`. Read by nobody but a person reviewing the catalogue (§ 5.1). It rides into a calculation's own template like every other key. |
+| `refs` | the keys this item cites, from `science/references.bib`, resolved server-side (title, and a DOI or — for a web page — its address, its host the link's words) and shown in the form's help, typeset as the References index shows them ([`web/tabs.md`](?doc=web/tabs.md) § 5.6); `tests/test_catalogue_refs.py` pins that every key resolves |
+| `label` | the **human name** — *"MPI ranks (np)"*, not the field name; a surface shows this |
+| `help` | what this is, in prose; multi-line is ordinary TOML (§ 4.0a) |
+
+**Keys only the catalogue carries**
+
+| key | what it says |
+|---|---|
+| `engines` | which engines this item applies to, as a list; **absent means all of them** (§ 6.3) |
+| `calculations` | which calculation KINDS select this item, as a list — `engines`' exact sibling on the other axis; **absent means every kind** (§ 6.3) |
+| `recommended` | a **per-kind recommended value** — `recommended = { vibration = 0.01 }` — used in place of the general default when nobody chose (§ 6.3a) |
+| `offered` | **the choices a kind may take**, a subset of `choices`, by kind or by engine and kind (§ 6.3a, *`offered`*) |
+| `not_offered` | **why a choice is not offered, beside it** — rows `{ on, values, why }` (§ 6.3a, *`offered`*) |
+| `result` | **which result of the calculation this setting is for**, keyed by kind; it decides only where the setting is drawn (§ 6.2a) |
+| `choice_labels` | **the words a person reads for each choice** (§ 6.2a) |
+| `active_when` | **the values other settings must hold for this one to enter the calculation** (§ 6.2a) |
+| `role_values` | **a stage whose role gives another answer than `value`**, by the stage's name (§ 6.4, *the third answerer*) |
+| `why_fixed` | **why the stage fixes this item**, in the sentence a refusal says (§ 6.4, *the third answerer*) |
+| `per_point_from` | **the description field whose list answers this item point by point** — `per_point_from = "bias"` (§ 6.4, *the third answerer*) |
+| `why_shared` | **why the stages it binds must hold one value**, in the sentence a refusal says (§ 6.4, *`shared`*) |
+| `engine_default` | **the engine's own value for this keyword, and the line of its source that sets it** (§ 5.2) |
+
+**Why only the catalogue carries the second set.** The selection already
+happened (§ 6.3), and every reader of these asks the catalogue — `resolve` and
+the gate a kind's choices and a stage's answers, the form where an item is
+drawn and what greys it out. The writer has no line for any of them
+(`template._item_payload`).
 
 **TOML types the storage; `type` types the validation.** `300.0` is already a
 float to any parser, so `type` is not repeating that — it carries what a parser
 cannot know: that `pow2` must be a power of two, that `enum` is drawn from
 `choices`, that `text` is verbatim engine text to be copied rather than
-interpreted.
+interpreted. An `enum`'s members are strings **or whole numbers**, and a value
+must be one of them with its own type: `unpaired_electrons` is `0`–`10` or
+`"free"`, so `2` is a member and `"2"` or `true` is not *(2026-09-28 — a count
+that also has a named state is a list, not a number with a magic value)*.
 
-**What only the catalogue carries.** A calculation's template states none of
-`engines`, `calculations`, `recommended`, `offered`, `not_offered`,
-`role_values`, `result`, `active_when`, `choice_labels`, `why_fixed`,
-`why_shared`, `per_point_from` or `engine_default`: the selection already
-happened (§ 6.3), and every reader of these asks the catalogue — `resolve`
-and the gate a kind's choices and a stage's answers, the form where an item is
-drawn and what greys it out. The writer has no line for any of them
-(`template._item_payload`).
+**`unit` is also the deck's unit word.** The SIESTA renderer writes it beside
+the number (`siesta/engine_input.unit_word`, one source), spelling Å as fdf's
+`Ang`; the bias, held in volts, is written `eV`, the one declared exception. A
+PySCF deck's header says a value in it too (`pyscf/layout.unit_of`,
+[`engines/pyscf.md`](?doc=engines/pyscf.md) § 3).
+
+**`engine_key` is a different fact from `anchor`.** Collapsing the two loses
+it: four PySCF controls would all read `gto.M`, three `mf`, and every
+molbuilder note would vanish — and the note is the only way a reader learns
+the setting is not an engine keyword at all.
+
+**What each card says** — its title and the line under it — has one home,
+`template.GROUP_WORDS`, served with every form schema in its `cards`, beside a
+kind's result cards (§ 6.2a; [`web/form-schema.md`](?doc=web/form-schema.md)
+§ 1.3); the *Setup* and *Run profile* cards' lines follow the fields a form
+shows them with (`SETUP_WORDS`, `PROFILE_STATE_WORDS`, `PROFILE_METHOD_WORDS`,
+chosen by `template.card_line`). `group` is optional on a template item — it
+is presentation, and `prep` reading one headlessly never asks — but **required
+on every item of the catalogue**, which is what a form is built from: an item
+with none renders loose below the cards and its findings fall to the residual
+panel.
 
 **Which key serves which reader** — this is G2 and G3 made concrete:
 
@@ -671,18 +697,18 @@ flowchart LR
     V --> PR["prep<br/><i>rebuilds the config</i>"]
     K --> DW["the deck writer"]
     A --> DW
-    K --> WW["the wrapper writer"]
+    K --> WW["the run-script writer"]
 ```
 
 > **`label` and `null_label` are the catalogue's**, because the UI is built
-> *from* the template ([`generator.md`](?doc=execution/generator.md) § 3.1):
+> *from* the template ([`web/form-schema.md`](?doc=web/form-schema.md) § 1):
 > without them a template cannot name its own fields, and `optional` says
 > *unset* is a real state while nothing says how to show it.
 
 > **BENCH-MARKS states a deck's own values, over the items it names, each line
 > built from the catalogue.**
 > A generated deck's
-> BENCH-MARKS block ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.3)
+> BENCH-MARKS block ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.3)
 > declares `type`, `range`, `unit` and `default` for the subset a tool may
 > override; a template declares them for every parameter. **BENCH-MARKS' values
 > are the deck's own** — the config the deck was rendered from
@@ -690,8 +716,8 @@ flowchart LR
 > exists to drift (§ 9). **Its fields are built from the catalogue**
 > (`siesta.input.bench_fields`, from the items `BENCH_ITEMS` names): each
 > line's keyword, type, unit and choices its item's, `BlockSize`'s type
-> narrowed to `pow2` — the same type, or a narrower one. Their `type` vocabularies differ in size on purpose: § 3.3's
-> `{int, float, str, pow2, enum}` is enough for the numeric knobs a benchmark
+> narrowed to `pow2` — the same type, or a narrower one. Their `type` vocabularies differ in size on purpose: BENCH-MARKS'
+> `{int, float, str, pow2, enum}` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) is enough for the numeric knobs a benchmark
 > turns, and the template adds `bool`, `int3`, `float3`, `strlist`, `intlist`
 > and `text`
 > because it must describe everything. **The narrower set is a subset, never a
@@ -703,7 +729,7 @@ flowchart LR
 > not declarable, each with its reason in the code. A second tuple beside it
 > would drift.
 
-### 5.1 `manual` — the citation, and why only the catalogue carries it
+### 5.1 `manual` — the citation of the engine's own manual
 
 Every item whose `kind` is `engine` names **where the engine's own
 documentation defines that keyword**:
@@ -732,16 +758,6 @@ worse than useless once the manual renumbers: it points somewhere confidently
 and wrongly, with nothing in the file to reveal that it moved. Naming the
 release the citation was taken against makes a stale pointer *visible* — the
 same reasoning as § 3's schema string.
-
-**The config classes mirror no catalogue fact** (§ 2.1a): a class carries a
-field's name, type and validators; its default is asked of the catalogue
-(`default_of`), and every other fact is the catalogue's, read through
-`items_of`.
-
-`manual` is deliberately outside it: its entire job is to let a reviewer
-**check the catalogue**, and a fact duplicated into the thing it is meant to
-check is a fact that can disagree with itself. One home, and the home is the
-master.
 
 **The citations were derived, not recalled.** The 5.4.2 manual sources were
 parsed for every `\begin{fdfentry}{…}` and its enclosing numbered heading, then
@@ -789,15 +805,47 @@ The rule matters most where the gap is widest: `SCF.Mixer.Weight` ships at
 wrong rather than silent is § 10b's case (*A `help` string is a claim about
 the engine*).
 
+**The engine's own default is stated beside ours — `engine_default`**, a
+catalogue key that does not travel into a calculation's template. It holds the
+engine's own value for the keyword and the line of its source that sets it —
+`engine_default = { value = 0.001, source = "SIESTA 5.4.2 read_options.F90:
+fdf_get('SCF.H.Tolerance', 1.e-3_dp*eV, 'Ry')" }` on `h_tolerance`
+(`SCF.H.Tolerance`, eV) *(decided with the user 2026-10-15)* — or, when the
+engine has no one value and its value follows something else (another
+keyword, the build, the run), what it follows and that line:
+`engine_default = { none = "the ranks and the orbitals", source = "SIESTA
+5.4.2 initparallel.F:229,230: …" }` on `block_size`.
+
+- **Where it is stated**: on every item whose anchor is a keyword (not a
+  `%block`) of a deck its engine reads as keywords — the engine record names
+  its `keyword_reader`, SIESTA's fdf
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3). The
+  catalogue refuses one that states neither form, by name. Each was checked
+  against SIESTA 5.4.2's source and, where a run used the default, SIESTA's
+  own fdf log (`# default value`).
+- **What is checked**: the value passes the item's own `type` at parse time,
+  as `value` and `default` do, in the item's own unit; the source is required.
+- **Who reads it**: the gather's *same engine input*
+  ([`engines/transport.md`](?doc=engines/transport.md) § 6.1) — a keyword one
+  deck states at this value and the other leaves out is the same input; one
+  whose value follows something else is a difference. And the words a blank
+  field's default is said in: where the default is this value, *SIESTA's own
+  default* (`template.default_words`,
+  [`web/form-schema.md`](?doc=web/form-schema.md) § 1.1; 2.68.1).
+
+It is not `default`, which is molbuilder's own and differs from the engine's
+where this section's rule says why.
+
 ---
 
-### 5.3 A recommended range and a hard limit — one severity each *(2026-09-30, plan § 5w K3)*
+### 5.3 A recommended range and a hard limit — one severity each *(2026-09-30)*
 
 **`range` is a recommendation, and every surface says so the same way: a
 warning.** A value outside it is a choice a person may make — a coarse test
 run, an unusual system — so the settings gate, the description's own check and
 the form all warn, and none refuses. One range, one severity, on every
-surface.
+surface. The pass that warns is `validation/metadata.py`, listed with every
+other check in [`science/overview.md`](?doc=science/overview.md) § 4.
 
 **A hard limit is declared, and refused everywhere with one message.**
 `above = { value = N, why = "<why>" }` says the value must be greater than
@@ -808,18 +856,18 @@ source:
 |---|---|---|
 | `fc_displacement` | 0 | SIESTA divides each force difference by it (`ofc.f90`) |
 | `temperature_K` · `pressure_atm` | 0 | PySCF's ideal-gas thermochemistry divides by kT and takes logarithms of kT/P (`pyscf/hessian/thermo.py`), so 0 writes inf and nan. The harmonic sums SIESTA's finish uses take 0 K as their limit, the zero-point energy alone — which every record carries at any temperature, so the one rule costs no answer |
-| `block_size` | 0 | a count of orbitals per rank; unset is SIESTA's own automatic (`tuning.md` § 2.11) |
+| `block_size` | 0 | a count of orbitals per rank; unset is SIESTA's own automatic ([`engines/tuning.md`](?doc=engines/tuning.md) § 2.11) |
 | `kgrid` · `tbt_k_grid` | 0 | a k-point count per axis: 0 samples nothing (SIESTA's `kgrid.F` counts the points as the grid's determinant) |
 | `mpi_np` · `omp_threads` · `threads` · `gpu_count` | 0 | a count of processes, threads or devices: 0 runs nothing — refused on the run card, on a benchmark row and on a prep flag alike |
 | `max_memory_mb` | 0 | a cap holds that many MB; *no cap* is the row left blank, never `0`, which one reader would take as no cap and another as no limit — one value, two meanings |
-| `electrode_kz` | 0 | a count of k-points along z: 0 samples nothing. A lead sampled at one point there is warned by the item's range, `[50, 200]`, and runs as set ([`siesta.md`](?doc=engines/siesta.md) § 6.1) |
+| `electrode_kz` | 0 | a count of k-points along z: 0 samples nothing. A lead sampled at one point there is warned by the item's range, `[50, 200]`, and runs as set ([`engines/siesta.md`](?doc=engines/siesta.md) § 6.1) |
 | `optical_broaden` | 0 | SIESTA spreads each transition as a Gaussian of this width on an energy grid a tenth of it (`optical.F`); 0 writes spikes on no grid |
-| `raman_step_zero_point_fraction` | 0 | a step of nothing puts both pushed frames at the equilibrium, and the change between them is divided by it (`vibration.raman_step_q`, [`vibration.md`](?doc=engines/vibration.md) § 5.11, part 3) |
+| `raman_step_zero_point_fraction` | 0 | a step of nothing puts both pushed frames at the equilibrium, and the change between them is divided by it (`vibration.raman_step_q`, [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) |
 
 **An engine's own floor is no limit**: it is the engine's stop, said
 beforehand as information and written as set *(the user, 2026-11-02)* —
 TranSIESTA's on `negf_neq_fermi_cutoff_kt` is said by the transport kind's
-validator on the device ([`transport.md`](?doc=engines/transport.md) § 3.4).
+validator on the device ([`engines/transport.md`](?doc=engines/transport.md) § 3.4).
 
 A value the engine takes is not a limit, however odd: `relax_steps = 0` is a
 single point, and `prep bench` pins exactly that to measure one SCF on the
@@ -827,7 +875,7 @@ stage's own deck — so the item keeps its range. On a stage that relaxes, the
 description's own check says what it means — the stage relaxes nothing, and a
 vibration's force constants are taken at a geometry nobody relaxed — beside a
 `relax_type` that moves atoms, on the stages that read it
-(`validation.stages.check_a_relaxation_takes_a_step`, plan § 5w K4), and the
+(`validation.stages.check_a_relaxation_takes_a_step`), and the
 range warning stands aside for it: never a stop, the run going as set *(the
 user, 2026-11-18)*, at every describe and at `prep`, never seeing the
 bench's pin, which is prep's own.
@@ -840,7 +888,7 @@ draws one refusal** — the first that holds of the declared type and the home
 
 1. **a component the kind fixes, holding another value** — a transport
    calculation's third k component, which no stage reads
-   (`kmesh.fixed`, [`siesta.md`](?doc=engines/siesta.md) § 6.1);
+   (`kmesh.fixed`, [`engines/siesta.md`](?doc=engines/siesta.md) § 6.1);
 2. **a choice the kind does not offer** (§ 6.3a) — the electronic state's items
    excepted, whose resolved values that family judges, and a value that is not
    one of the item's `choices` at all, which is the declared type's refusal;
@@ -848,13 +896,13 @@ draws one refusal** — the first that holds of the declared type and the home
    triple, the fixed components left to (1).
 
 **A value refused draws that refusal alone**: its range warning stands aside,
-and so does any check on what is built from it — the k-point mesh made from a
-refused grid is not judged — on every surface. **And an item the calculation
+and so does any check on what is built from it — the k-points made from a
+refused grid are not judged — on every surface. **And an item the calculation
 does not carry is no door's to judge**: the kind narrows the catalogue (§ 6.3),
 so a lead's `electrode_kz` in an optimization's config is neither refused nor
 warned — it reaches no deck of that kind. A stage *override* naming one is
 another thing: no stage reads it, so it is refused by name, by the door that
-refuses an override on a stage that does not read it (§ 6.4, plan § 5w K4).
+refuses an override on a stage that does not read it (§ 6.4).
 
 **A value is judged as `resolve` will read it.** A description's JSON has one
 number type, so a whole float for a count is the count it names — `0.0` for a
@@ -874,20 +922,20 @@ the same door of them — their type and their choices as well as their limits
 written, not first at prep.
 
 For a triple the limit holds for each component. The form computes no verdict
-of its own: the settings gate's refusal is its live check (`workflow.md` § 9,
-gate ①), and lands beside the field it names; a component the kind fixes is
+of its own: the settings gate's refusal reaches it through the live preflight
+([`workflow.md`](?doc=workflow.md) § 9, gate ①), and lands beside the field it names; a component the kind fixes is
 drawn locked, with its reason. A tab with no live check hears a refusal at
 Send — the Transport tab's describe runs the description's own check — or, for
 a value its shared panel writes into the template, from `resolve` at prep.
 
 **A list the description holds is held to its item.** The bias list
-(`task.bias`, [`transport.md`](?doc=engines/transport.md) § 2a.10) is the points
+(`task.bias`, [`engines/transport.md`](?doc=engines/transport.md) § 2a.10) is the points
 `bias_voltage_v` takes: a point outside the item's range is warned like any
 value — by the description's own check, which the Transport tab's Send shows
 among its notices — and a repeated point is refused where the description is
 read, two runs of one voltage sharing one folder (`v<V>/`).
 
-### 5.4 The setting door — every place a value lives asks it *(2.28.0, plan § 1w)*
+### 5.4 The setting door — every place a value lives asks it *(2.28.0)*
 
 *(The user, 2026-10-21: "you always break the rule of coding of unified api and
 framework level and keep creating different sets of handcrafted code".)*
@@ -901,11 +949,21 @@ vocabularies.
 
 | the question | the door | what it answers from |
 |---|---|---|
-| **may this value stand here?** | `accepts(item, value, home, *, engine, kind, stage=None)` → the one refusal clause, or none | in order, the first that holds: whether `home` may hold this item at all (`home_of`, below); `null` — *unset* — taken on a run card or an override only by an item whose unset is an answer (`optional`: the launch shape, `block_size`, `parallel_over_k`, an optional parameter of the description) and refused for any other, and **never a benchmark row's point** — a point is a value to try, and a setting left off the row runs at its own; the item's `type`, the **catalogue's** — the config class's annotation judges nothing; then § 5.3's door: a component the kind fixes, a choice the kind does not offer (`offered`), a limit (`above`) |
-| **what is it, spelled?** | `spell(item, value)` → the value in its declared type | lossless only — a whole float for a count is the count, a list of three a triple (`as_declared`); **what a page sends** — a cell's or a card row's text, a form's value — is read by the same door, `read_text(item, text)` → `(value, refusal)`, its type judged, so no page keeps a reader of its own: a number as JSON writes one — decimal, with an exponent if any (`1e3` is 1000), never `0x10` or `1_000` — `true` / `false`, an enum's member by its spelling, a grid as `4,4,1`, `4x4x1`, `4 4 1` or the list `[4, 4, 1]`, a list by commas or spaces; and a refusal quotes a value through `shown(value)` — `null` for unset, `true` / `false`, a triple as the list it is written as |
-| **what does nobody's statement mean?** | `default_of(item, kind)` → the value, or none | the kind's `recommended`, else the item's `default` — **the one default**: a config class's field takes it with no kind as an instance is made (§ 2.1a), `resolve` lays it for a run setting no card states, every door that writes a template from what was stated writes it for a value nobody stated (`stated_config`, § 6.3a) — and `molbuilder validate` judges a kind on that config, nothing stated — a form and Task setup show it beside a blank field or row, a run's record of its parameters states it as each setting's catalogue default ([`model/parse.md`](?doc=model/parse.md) § 5d.3a); for an item with neither, its `not_set` line says what applies (§ 6.6, obligation 4). A run setting states no `value` in the catalogue — no template starts from one — which the catalogue's reader checks |
-| **where may a value of it live?** | `home_of(item, kind)` → its homes; `why_not_in(item, home, *, engine, kind, stage=None)` → the clause for a home that may not hold it — `accepts`' first question, and asked alone where a name stands without a value (a `varies` column, a benchmark row's name) | read off the item's own markers: **a stage's overrides** — what is computed (not a run setting, not `role`, not `shared`), on a stage that reads it (`stages`); **a run card** — a run setting (`execution`); **a benchmark row** — a run setting a trial may vary (what every trial fixes, `TRIAL_PINS` — capped SCFs, no geometry step, a clean start, [`job-request.md`](?doc=execution/job-request.md) § 3.4 — says what is computed, so it is no run setting and that clause keeps it off a row), and of the launch shape only the grid's axes (`GRID_AXES` — ranks, cores per rank, devices; [`generator.md`](?doc=execution/generator.md) § 4.3a), a memory cap being no axis it sweeps; **a prep flag** — the launch shape (`allocation = true`). The scheduler's asks — `allocation`'s `domain`, `time`, `mem`, `gpu_binding`, a card's `time` and `domain` — are not catalogue items; the job request's reader judges and spells them, the allocation's and a card's alike ([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a) |
-| **who set it?** | `SAID` — one vocabulary, **declared in decision order**, the order a stage's rows are listed in (`pipeline_log.config_rows`): *a pin*, *a sweep point*, *this stage's override*, *the stage's run card*, *the calculation's run card*, *a prep flag*, *the run card* (the launch fold's, which records a card as one — the placement line), *the benchmark's own (What to measure)* (the same fold's, for a benchmark's queue and time limit), *the stage's role*, *the job request's allocation*, *the template* with its own source words (*from the junction you cited · you set this · not chosen · not recorded*, § 6.6), *the catalogue's default · not chosen* (*not chosen* alone, beside who answers it, for an item with no default) — composed once by `resolve` for every value of a stage (`ResolvedConfig.said`, the deck's table its own items' rows) and read by the deck's PROVENANCE rows, the pipeline log, prep's printed lines and its placement, and the page; none words its own |
+| **may this value stand here?** | `accepts(item, value, home, *, engine, kind, stage=None)` → the one refusal clause, or none | The first of these that holds: (1) `home` may not hold this item at all (`home_of`, below). (2) `null` — *unset* — where it is not an answer: a run card or an override takes it only for an item whose unset is an answer (`optional`: the launch shape, `block_size`, `parallel_over_k`, an optional parameter of the description), and **a benchmark row's point never does** — a point is a value to try, and a setting left off the row runs at its own. (3) The item's `type`, the **catalogue's**; the config class's annotation judges nothing. (4) § 5.3's door: a component the kind fixes, a choice the kind does not offer (`offered`), a limit (`above`) |
+| **what is it, spelled?** | `spell(item, value)` → the value in its declared type | Lossless only: a whole float for a count is the count, a list of three a triple (`as_declared`). **What a page sends** — a cell's or a card row's text, a form's value — is read by the same door, `read_text(item, text)` → `(value, refusal)`, its type judged, so no page keeps a reader of its own. It reads a number as JSON writes one — decimal, with an exponent if any (`1e3` is 1000), never `0x10` or `1_000`; `true` / `false`; an enum's member by its spelling; a grid as `4,4,1`, `4x4x1`, `4 4 1` or the list `[4, 4, 1]`; a list by commas or spaces. A refusal quotes a value through `shown(value)`: `null` for unset, `true` / `false`, a triple as the list it is written as |
+| **what does nobody's statement mean?** | `default_of(item, kind)` → the value, or none | The kind's `recommended`, else the item's `default` — **the one default**. Its readers: a config class's field takes it, with no kind, as an instance is made (§ 2.1a); `resolve` lays it for a run setting no card states; every door that writes a template from what was stated writes it for a value nobody stated (`stated_config`, § 6.3a), and `molbuilder validate` judges a kind on that config, nothing stated; a form and Task setup show it beside a blank field or row; a run's record of its parameters states it as each setting's catalogue default ([`model/parse.md`](?doc=model/parse.md) § 5d.3a). For an item with neither, its `not_set` line says what applies (§ 6.6, obligation 4). A run setting states no `value` in the catalogue — no template starts from one — which the catalogue's reader checks |
+| **where may a value of it live?** | `home_of(item, kind)` → its homes; `why_not_in(item, home, *, engine, kind, stage=None)` → the clause for a home that may not hold it — `accepts`' first question, asked alone where a name stands without a value (a `varies` column, a benchmark row's name) | Read off the item's own markers. **A stage's overrides**: what is computed (not a run setting, not `role`, not `shared`), on a stage that reads it (`stages`). **A run card**: a run setting (`execution`). **A benchmark row**: a run setting a trial may vary, and of the launch shape only the grid's axes (`GRID_AXES` — ranks, cores per rank, devices; [`execution/generator.md`](?doc=execution/generator.md) § 4.3a), a memory cap being no axis it sweeps; what every trial fixes (`TRIAL_PINS` — capped SCFs, no geometry step, a clean start, [`execution/job-request.md`](?doc=execution/job-request.md) § 3.4) says what is computed, so it is no run setting and that clause keeps it off a row. **A prep flag**: the launch shape (`allocation = true`). The scheduler's asks — `allocation`'s `domain`, `time`, `mem`, `gpu_binding`, a card's `time` and `domain` — are not catalogue items: the job request's reader judges and spells them, the allocation's and a card's alike ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a) |
+| **who set it?** | `SAID` — one vocabulary, **declared in decision order**, the order a stage's rows are listed in (`pipeline_log.config_rows`) | The words, in that order: *a pin*, *a sweep point*, *this stage's override*, *the stage's run card*, *the calculation's run card*, *a prep flag*, *the run card* (the launch fold's, which records a card as one — the placement line), *the benchmark's own (What to measure)* (the same fold's, for a benchmark's queue and time limit), *the stage's role*, *the job request's allocation*, *the template* with its own source words (*from the junction you cited · you set this · not chosen · not recorded*, § 6.6), *the catalogue's default · not chosen* (*not chosen* alone, beside who answers it, for an item with no default). `resolve` composes them once for every value of a stage (`ResolvedConfig.said`, the deck's table its own items' rows). They are read by the deck's PROVENANCE rows ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.2), the pipeline log ([`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 4.5; every run setting, the run script's own `wall_slack` included), prep's printed lines and its placement, and the page; none words its own. The same words by where the value was stated: the table below |
+
+**Who set it — the words, by where the value was stated** (`template.SAID`):
+
+| stated in | the words |
+|---|---|
+| the job request | *the stage's run card*, *the calculation's run card*, *the run card* (the launch shape as prep's fold records it), *the benchmark's own (What to measure)* (a benchmark's queue and time limit, [`execution/job-request.md`](?doc=execution/job-request.md) § 3.4a), *the job request's allocation* |
+| a flag | *a prep flag* |
+| the catalogue | *the catalogue's default · not chosen* |
+| the description | *this stage's override*, *the template · …* (with its own source words), *the stage's role* |
+| a benchmark | *a pin*, *a sweep point* |
 
 **The homes ask; none decides.** Each place a value is written or read asks
 the door with its own home, and keeps no check, spelling, default or word of
@@ -928,7 +986,7 @@ when none is set, are the job's (§ 6.6, obligation 4).
 ## 6. `kind` — which layer owns the item
 
 A template holds more than the engine's own parameters. Some items shape the run
-wrapper, some shape what the producer does.
+script, some shape how the deck writer writes the deck.
 **A layer must be able to tell which without carrying a list of field names
 (G3)**, so every item declares it.
 
@@ -937,15 +995,39 @@ wrapper, some shape what the producer does.
 | `engine` | one of the engine's own keywords | yes, as `anchor` | the deck writer |
 | `deck` | molbuilder's own, and it **produces** keywords — one item becoming several, or one whose keyword is chosen by another value | yes, via `expands` | the deck writer, through molbuilder's rule rather than one keyword |
 | `wrapper` | shapes the run script: the words a program takes on its command line (`launch`) and the limits applied to it | not as a keyword, except where `limit_applied_by` names the deck: a PySCF script states the run settings in its RUN-SETTINGS block, caps its own memory and keeps the time limit's deadline | `runwrap`, and the deck where `limit_applied_by` says so |
-| `produce` | shapes **how the script is written** without becoming a keyword itself | no | the producer |
+| `produce` | shapes **how the script is written** without becoming a keyword itself | no | the deck writer |
 
 **The vocabulary is closed.** An unknown `kind` is an error a reader reports,
-never something it silently drops (§ 3).
+never something it silently drops (§ 3). The `wrapper` kind takes its name from
+the code's word for the run script, the run wrapper (`runwrap`).
+
+**A `wrapper` item's two keys** — the run settings' own, which only a
+`wrapper` item states:
+
+- **`launch`** — the words the run script passes the engine on its command
+  line for this item, a table by the program it starts (`Job.program`, the
+  engine's own by default): `launch.siesta = ["-fdf", "MaxWalltime={left}:s",
+  "-fdf", "MaxWalltime.Slack={slack}:s"]`, the placeholders the script fills.
+  A program not named takes the item some other way (a PySCF deck reads its
+  environment) or not at all (`tbtrans`). The run script renders the words,
+  never spells them ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6).
+- **`limit_applied_by`** — **who applies this limit, for each engine**:
+  `"run_script"` or `"deck"`. `limit_applied_by = { siesta = "run_script",
+  pyscf = "deck" }` on `wall_slack` (SIESTA is given the time limit on its
+  command line, the program's `launch` words; a PySCF deck keeps the deadline
+  from its environment) and on `max_memory_mb` (the run script sets `ulimit -v`
+  before a program; a PySCF deck passes the cap to `mol.max_memory`). **Every
+  engine the item serves is named**, and nothing else, checked when the
+  catalogue loads (`template.catalogue`) — a left-out engine would mean *the
+  run script* without anyone saying so. For the time limit, a program the item
+  gives no `launch` words is given nothing (TBtrans checks no clock); the
+  memory cap is the run script's `ulimit -v` before any program
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.2, § 3.6).
 
 > **Where `deck` ends and `produce` begins, drawn on the case that decides
 > it.** `species_order` fixes the order species are declared in, and it is
 > `produce`: **it orders a block it does not produce.** The `ChemicalSpeciesLabel` block comes
-> from the structure; `species_order` only tells the producer which way round
+> from the structure; `species_order` only tells the deck writer which way round
 > to write it, which is why its `engine_key` is the note
 > `(molbuilder: the order of the ChemicalSpeciesLabel block)` rather than a keyword.
 >
@@ -954,7 +1036,7 @@ never something it silently drops (§ 3).
 > conditionally required, and an item that produces nothing has nothing to put
 > there. If it only changes *how* something else is written, it is `produce`.
 
-**This is what lets a producer refuse cleanly.** A SIESTA producer emits
+**This is what lets a deck writer refuse cleanly.** A SIESTA deck writer emits
 `kind="engine"` anchors and whatever `kind="deck"` items expand to, and **must
 not try to emit a `wrapper` item as a keyword** — SIESTA would not understand
 it. An item a layer cannot place is not a fault in the template; it belongs to a
@@ -1055,8 +1137,8 @@ help = "2S, or free.  SIESTA ignores Spin.Total unless Spin.Fix is also set, whi
 
 
 **3 · One question, a keyword chosen at render time.** Same shape, `|` instead
-of `+`. The deck writer picks; the check gate asks only for the line it
-actually wrote, so declaring both costs nothing.
+of `+`. The deck writer picks; the deck's read-back check asks only for the
+line it actually wrote, so declaring both costs nothing.
 
 **4 · One question, a different spelling per engine — a MERGED item (§ 6.3).**
 This is case 3 with the alternation running across engines rather than across
@@ -1093,37 +1175,44 @@ its value.** They are different questions and one key cannot answer both.
 > item, never something a reader drops.
 
 `use_gpu` reaches a deck in each engine's own way — the SIESTA keyword
-`Diag.ELPA.GPU`, PySCF's `mf.to_gpu()` — *and* the wrapper acts on it, because
-a GPU deck needs the source-built environment **and** a GPU runtime: the `gres`
-ask, MPS, the NUMA pin, the rank/thread budget. So it is `kind="deck"` (a
-merged item keeps no anchor, § 6.3) with `read_by = ["wrapper"]`.
+`Diag.ELPA.GPU`, PySCF's `mf.to_gpu()` — *and* the run script acts on it,
+because a GPU deck needs the source-built environment **and** a GPU runtime:
+the `gres` ask, MPS, the NUMA pin, the rank/thread budget. So it is
+`kind="deck"` (a merged item keeps no anchor, § 6.3) with
+`read_by = ["wrapper"]`.
 
-**Why that key earns its place.** A wrapper that found this out by **reading
-the deck text** would be a layer re-deriving an answer another layer already
-holds — the habit
+**Why that key earns its place.** A run script that found this out by
+**reading the deck text** would be a layer re-deriving an answer another layer
+already holds — the habit
 [`execution/architecture.md`](?doc=execution/architecture.md) § 7, rule A4 (ask,
-never work it out again), exists to remove. So the wrapper is *told*, and the
-key states which items it depends on:
+never work it out again), exists to remove. So the run script is *told*, and
+the key states which items it depends on:
 
-> The wrapper is told: `resolve` puts `use_gpu` on the element's
-> `Resources`, the same ride `wall_slack` takes, and the wrapper asks that. It
+> The run script is told: `resolve` puts `use_gpu` on the element's
+> `Resources` — the allocation that already travels to the run script whole
+> ([`execution/architecture.md`](?doc=execution/architecture.md) A8), the same
+> ride `wall_slack` takes — and every reader asks the job's GPU request
+> (`jobset.model.gpu_request`,
+> [`execution/architecture.md`](?doc=execution/architecture.md) § 3.2). It
 > reads no deck keyword, so it needs no engine's vocabulary, and a PySCF GPU
 > run routes like a SIESTA one.
 >
-> **The declaration is kept, and nothing reads it.** The wrapper reads no deck
-> keyword, so no test pairs a scan with a declaration: `read_by = ["wrapper"]`
-> states which item the wrapper depends on, for a person and for the day a
-> wrapper asks the catalogue (§ 12.1 row 4).
+> **The declaration is kept, and nothing reads it.** The run script reads no
+> deck keyword, so no test pairs a scan with a declaration:
+> `read_by = ["wrapper"]` states which item the run script depends on, for a
+> person and for the day the run script asks the catalogue — what that costs
+> meanwhile, § 12.1 row 4.
 
 `diag_algorithm` decides no environment and declares no `read_by`:
-conda-forge's SIESTA runs ELPA, both stages, on CPU (`engines/siesta.md`
+conda-forge's SIESTA runs ELPA, both stages, on CPU ([`engines/siesta.md`](?doc=engines/siesta.md)
 § 7.2).
 
 **It also explains an ordering the contract already forces.**
-[`script-preparation.md`](?doc=execution/script-preparation.md) § 3.0 renders
-the decks (step 3) before the wrappers (step 4), and § 3.1 says why that order
-is forced. `read_by = ["wrapper"]` is that dependency written on the item that
-creates it: the wrapper cannot be written until every value it reads is fixed.
+[`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 3.0 renders
+the decks (step 3) before the run scripts (step 4), and § 3.1 says why that
+order is forced. `read_by = ["wrapper"]` is that dependency written on the item
+that creates it: the run script cannot be written until every value it reads is
+fixed.
 
 ---
 
@@ -1156,7 +1245,7 @@ step"* is a sentence, not a taxonomy.
 
 > **`execution` is the exception, and stays precise.** A benchmark takes
 > `category="execution"` as the **sweepable set** — the knobs that change speed
-> and not the answer (§ 6.2) — and the job request takes it as **the run
+> and not the answer — and the job request takes it as **the run
 > settings**, which live on its run cards alone and never here (§ 6.4;
 > [`execution/job-request.md`](?doc=execution/job-request.md) § 2). Tagging something `execution` that changes the
 > answer means a sweep silently measures a different calculation at each point.
@@ -1184,19 +1273,18 @@ is the semantics; how many panels they become is the surface's call.
 oscillates should reach for `level_shift` or `soscf` — and must not be tempted
 to loosen `scf_conv_tol` instead, which "fixes" the symptom by accepting a worse
 answer. One panel holding both invites exactly that substitution. The escalation
-ladder in [`pyscf.md § 7.2`](?doc=engines/pyscf.md) is category 4, top to bottom.
+ladder in [`engines/pyscf.md`](?doc=engines/pyscf.md) § 7.2 is category 4, top to bottom.
 
 **Why `execution` is the benchmarkable set.** `diag_algorithm` and `block_size`
 change **speed, not the answer**; that is what makes a knob safe to sweep for
 performance. `mesh_cutoff` also changes speed, but it changes the answer too, so
 sweeping it measures a different calculation each time. So the rule a benchmark
-can rely on: **category 6 is sweepable; categories 1–3 are not.**
+can rely on: **only category 6 is sweepable** — a benchmark varies `execution`
+items alone. An item of categories 1–5 may change the answer (as `mesh_cutoff`
+does) or what the run carries out, so none is swept.
 
-**Why this replaces `section`.** `section` carried a free-text fieldset name per
-engine — `"SCF"`, `"Compute & budget"`, `"System"` — so two engines expressing the
-same idea disagreed on the label and no surface could group across them.
-`category` is closed and engine-independent, which is what lets ONE panel set
-serve every engine.
+**Why `category` is closed.** Two engines expressing one idea must share its
+label, so one panel set serves every engine.
 
 ### 6.2a `result` — which result a setting is for *(2026-10-27)*
 
@@ -1233,43 +1321,79 @@ its title already says what they are for — its basic settings before its
 advanced ones, a switch before what it switches on. `group` keeps its other
 job: that a run-card setting is not on a parameter form; which columns Task
 setup's stage table starts with is the calculation's tiers'
-([`stages.md`](?doc=engines/stages.md) § 1.3). So a setting moved into its result's
+([`engines/stages.md`](?doc=engines/stages.md) § 1.3). So a setting moved into its result's
 card changes where it is drawn and nothing else.
 
-**A setting every engine of the kind shares is drawn once — on the Spectrum
-calculation tab**, which offers the vibration on two engines and asks for the
-engine after the settings (the Structure-optimization tab draws each engine's
-form whole). There, a setting
-that is one catalogue row for every engine that runs the kind (its parts in
-the kind table, `template.shared_by_engines`) is drawn once, before the engine is
-chosen — the charge and spin in the chemistry card, beside the answer they
-are worked into, the others under *The calculation*; each engine's form
-then shows only that engine's own settings. One row is one meaning and one default on every
-engine (§ 6.3, *Items merge when …*), and its card does not depend on the
-engine, since `result` is keyed by kind. The value travels with whichever
+**A setting every engine of the kind shares is one setting.** A setting that
+is one catalogue row for every engine that runs the kind (its parts in the
+kind table, `template.shared_by_engines`) is one meaning and one default on
+every engine (§ 6.3, *Items merge when …*), and its card does not depend on
+the engine, since `result` is keyed by kind. The value travels with whichever
 engine is sent. Where one engine can take fewer choices than the other — a
 PySCF vibration's spin is *restricted* only — the shared field offers every
-choice either engine can take, and the chosen engine's checks refuse,
-beside the field and naming why, a choice it cannot run (§ 6.3a). **Where
-one engine has nothing to do with a shared setting's value, it is said, not
-hidden**: a PySCF vibration computes Raman for every mode at once, so
-*Raman for* narrows nothing there, and the deck and the settings gate say so
-in one line ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1).
+choice either engine can take, and the chosen engine's checks refuse, beside
+the field and naming why, a choice it cannot run (§ 6.3a). **Where one engine
+has nothing to do with a shared setting's value, it is said, not hidden**: a
+PySCF vibration computes Raman for every mode at once, so *Raman for* narrows
+nothing there, and the deck and the settings gate say so in one line
+([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1). The Spectrum
+calculation tab, which offers the vibration on two engines, draws such a
+setting once, before the engine is chosen (the Structure-optimization tab
+draws each engine's form whole) — how, [`web/form-schema.md`](?doc=web/form-schema.md)
+§ 1.3 and [`web/spectra.md`](?doc=web/spectra.md).
 
-**A setting that enters only under others' values says so** (`active_when`,
-§ 5): *Raman for* only while *Compute Raman* is on, its frequency range only
-under *Modes in a frequency range*, the probe's explicit list only under
-*explicit*. The form draws it greyed out, keeping what was typed, and the
-settings gate says once that a value given to it enters nothing
-(`template.inactive_why`; a value nobody stated says nothing, whatever it
-holds) — one declaration, read by both.
+**A setting that enters only under others' values says so — `active_when`**,
+the values other settings must hold for this one to enter the calculation:
+`active_when = { compute_raman = [true], raman_modes = ["range"] }`, every
+named setting at one of its listed values (2026-10-27). For an optional
+setting the listed value may be the word `"set"` — `active_when = { solvent =
+"set" }`, the setting holding any value, read *"it takes effect only while
+Solvent is set"* (the Structure-optimization tab's solvent model, whose
+solvent's blank is the gas phase); `"set"` on a setting that is not optional
+is refused, since it would always hold. Each named setting is an item of the
+catalogue serving the same engines, and each listed value passes that item's
+own type. (*Raman for* waits on *Compute Raman* being on, its frequency range
+on *Modes in a frequency range*, the probe's explicit list on *explicit*, a
+relaxation's step settings on `relax_type = ["CG", "Broyden", "FIRE"]`, and
+the solvent model on its solvent being set.)
+
+Otherwise the setting enters nothing, and one declaration is read by two
+places:
+
+- **the form** draws it greyed out, keeping its value and saying what it
+  waits on (`template.active_words`);
+- **the settings gate** says once that a value given to it enters nothing
+  (`template.inactive_why`). A value nobody stated says nothing, whatever it
+  holds — a default, *not chosen* or the cited run's — since the gate is told
+  which values the person stated (`validation.validate`'s `stated`).
+
+That is never a refusal, since nothing it holds is run, and **no advice about
+it** is given: no recommended range, no check of the run it would join (the
+orbital probe's displacement under `skip`). A value no setting can hold is
+still refused, as anywhere (§ 5.3): the template holds it, and it would run
+the day the switch is turned on.
+
+**`result` and `choice_labels` are the catalogue's alone**, never written
+into a calculation's template: `result` is a table keyed by kind,
+`result = { vibration = "raman" }`, each value one of that kind's results (the
+kind table's `results`), a kind or a result it does not list refused at parse
+time; it only decides where the setting is drawn, as `category` does, and no
+deck changes with it. `choice_labels` holds the words a person reads for each
+choice — `choice_labels = { all = "All modes", range = "Modes in a frequency
+range" }`, every key a choice of the item: what a form's list shows, a message
+says (`template.choice_words`) and Task setup's stage table and run card list
+(`template.value_labels`, with a switch's *on* / *off*); the value written
+stays the choice.
 
 ### 6.3 `engines` — one file, every engine
 
 **The catalogue describes every engine at once**: one file carries the items
 for every engine, `engines` on an item says which ones it applies to, and its
-absence means all of them. A calculation's template is that file narrowed to
-the engine in use (§ 4.3).
+absence means all of them — the items with no `engines` key: `use_gpu`,
+`gpu_count`, `max_memory_mb`, `verbose_comments`, `write_molwatch_log`. How
+many items each engine reads is not written here: the `[item.*]` tables of
+`molbuilder/data/catalogue.template.toml`, grouped by that key, are the count.
+A calculation's template is that file narrowed to the engine in use (§ 4.3).
 
 This is what makes the panel set engine-independent. Every engine has a *system*,
 a *method*, an *accuracy* — so a surface builds the same panels in the same
@@ -1336,7 +1460,7 @@ a reader treats it the same as absence.
 > is **the same question** *and* **the same answer**. A shared *name* is
 > evidence of neither, and a different keyword is evidence against neither.
 
-**The engine's spelling is the GENERATOR's, not the template's.** A merged item
+**The engine's spelling is the deck writer's, not the template's.** A merged item
 carries the answer; each engine's deck writer renders it however that engine
 needs — which is what `kind = "deck"` has always meant (§ 6): *molbuilder's own
 item, reaching the deck through molbuilder's rule rather than one keyword.* The
@@ -1455,30 +1579,39 @@ recommended = { vibration = 0.01 }   # a frequency deserves a real stationary po
 help = "The largest force allowed on any free atom when the relaxation stops."
 ```
 
-One door — the one default, `default_of(item, kind)`, whose readers § 5.4
-names — and three of them here: the form-schema door narrowed to a kind
-(`/api/build/schema/<engine>?calculation=<kind>`) presents it as the field's
-`default` — the hint beside a blank field, *not chosen* (`form-schema.md`
-§ 1.1, K7); every door that writes a template from what was stated lays it
-under what was given, for every item the catalogue carries for the engine and
-the kind, and says who gave each value —
-`template.stated_config(cls, kind, (values, who), …)` → `(config, sources)`,
-asked by `molbuilder describe`, the form doors and the hand-over, and by a
-transport describe with its citation's answers under the person's — so a
-field nobody chose is written at the one default, the kind's recommendation
-where it states one, and recorded as nobody's (`source = "default"`, § 6.6);
-and `template_with_values(..., calculation=)` writes it as the `default`
-beside whatever value the config holds. The config class's own default is
-the item's own, asked of the catalogue (§ 2.1a), a blank included — never a
-kind's recommendation: it is what a template is read with for an item it
-leaves unset or does not carry (`config_from_template`, § 8). After that
-the template is the answer and the person changes it like any other value —
-the recommendation is where the number starts, never a lock. A test compares every `recommended` value of a
-tier field against the engine's tier table, and the default of every item a
-kind's own tiers change against the kind's tight tier (a SIESTA vibration's
-optical cutoff, 20 eV), so the two homes of that number cannot drift.
+**One door — the one default, `default_of(item, kind)`, whose readers § 5.4
+names.** Three of them read it here:
 
-#### `offered` — the choices a kind may take *(2026-09-30, plan § 5w K2)*
+- **the form-schema door narrowed to a kind**
+  (`/api/build/schema/<engine>?calculation=<kind>`) presents it as the field's
+  `default`: the hint beside a blank field, *not chosen*
+  ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.1);
+- **every door that writes a template from what was stated** lays it under
+  what was given, for every item the catalogue carries for the engine and the
+  kind, and says who gave each value:
+  `template.stated_config(cls, kind, (values, who), …)` → `(config, sources)`.
+  `molbuilder describe`, the form doors and the hand-over ask it, and so does
+  a transport describe, with its citation's answers under the person's. So a
+  field nobody chose is written at the one default — the kind's
+  recommendation where it states one — and recorded as nobody's
+  (`source = "default"`, § 6.6);
+- **`template_with_values(..., calculation=)`** writes it as the `default`
+  beside whatever value the config holds.
+
+The config class's own default is the item's own, asked of the catalogue
+(§ 2.1a), a blank included, and never a kind's recommendation: it is what a
+template is read with for an item it leaves unset or does not carry
+(`config_from_template`, § 8). After that the template is the answer, and the
+person changes it like any other value: the recommendation is where the number
+starts, never a lock.
+
+A test compares every `recommended` value of a tier field against the engine's
+tier table, and the default of every item a kind's own tiers change against
+the kind's tight tier (a SIESTA vibration's optical cutoff, 20 eV), so the two
+homes of that number cannot drift. Each `recommended` value passes the item's
+own `type` when the catalogue is read (`range` stays advisory, § 5.3).
+
+#### `offered` — the choices a kind may take *(2026-09-30)*
 
 `recommended` says where a kind's value **starts**; `offered` says which
 values the kind **can take at all** — the sibling on the other side of the
@@ -1499,23 +1632,39 @@ help = "How the atoms are moved between steps."
 
 **Per engine where the item serves two.** `spin_treatment` is one item for
 both engines, and what each can run differs, so its keys name the engine:
-`offered = { siesta.transport = […], pyscf.vibration = […] }` — TOML reads a
-dotted key as one table per engine. A kind's key without an engine answers
-every engine; an engine's table answers only the kinds it names.
+`offered = { siesta.vibration = ["restricted", "unrestricted",
+"non-collinear", "spin-orbit"], pyscf.vibration = ["restricted"] }` — TOML
+reads a dotted key as one table per engine. A kind's key without an engine
+answers every engine; an engine's table answers only the kinds it names; a
+kind with no key, or an item with no `offered`, takes every choice. Each
+member passes the item's own `type` and `choices` when the catalogue is read,
+and each key names a calculation kind — a misspelled one is refused, since it
+would be a set nothing asks.
 
-**One door, five readers.** `template.offered(item, engine, kind)` is the
-set: the form offers only it (`catalogue_to_form_schema`) — on the part every engine of a kind shares, what any of them offers (`template.offered_by_any`, § 6.2a), the chosen engine's settings gate refusing the rest beside the field — the stage table's
-cells only it (`/api/task-setup/columns`), and the description's own check
-refuses a stage override outside it when the description is written
-(`validation/task.py`, gate ③), before anything reaches a machine. `resolve`
-refuses a resolved value outside it for the calculation's kind, naming the
-item, where the value came from and what the kind offers — for every item
-but the electronic state's, whose values are resolved from the structure at
-render: the settings gate holds those RESOLVED values to the sets, saying
-where each came from (`science/chemistry-correctness.md` § 2a.3, ES4). The
-gate also holds a rendered deck's other values to the set of the kind the
-deck renders as — its backstop for a render that skipped `resolve`. **Why a choice is not offered is declared beside it** — `not_offered`, a
-list of rows, each a reason and where it holds:
+**One door, five readers.** `template.offered(item, engine, kind)` is the set:
+
+1. **The form** offers only it (`catalogue_to_form_schema`). On the part every
+   engine of a kind shares, it offers what any of them offers
+   (`template.offered_by_any`, § 6.2a), and the chosen engine's settings gate
+   refuses the rest beside the field.
+2. **The stage table's cells** offer only it (`/api/task-setup/columns`).
+3. **The description's own check** refuses a stage override outside it when
+   the description is written (`validation/task.py`, the description's
+   preflight — [`workflow.md`](?doc=workflow.md) § 9, gate ③), before anything
+   reaches a machine.
+4. **`resolve`** refuses a resolved value outside it for the calculation's
+   kind, naming the item, where the value came from and what the kind offers.
+   The electronic state's items are the exception: their values are resolved
+   from the structure at render.
+5. **The settings gate** holds those resolved electronic-state values to the
+   sets, saying where each came from
+   ([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+   § 2a.3, ES4). It also holds a rendered deck's other values to the set of
+   the kind the deck renders as — its backstop for a render that skipped
+   `resolve`.
+
+**Why a choice is not offered is declared beside it** *(2026-10-28)* —
+`not_offered`, a list of rows, each a reason and where it holds:
 
 ```toml
 [[item.spin_treatment.not_offered]]
@@ -1530,7 +1679,7 @@ explains — absent, every one withheld there. A refusal's reason is the first
 row, in the file's order, that holds for the engine, the kind and the value
 (`template.why_not_offered`); a value no row explains is said as *"a <kind>
 on &lt;engine&gt; does not run it"*. Each reason is read from the engine's source
-(`science/chemistry-correctness.md` § 2a.3). The rows are checked when the
+([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a.3). The rows are checked when the
 catalogue loads: they stand only on an item with `offered`, `on` names an
 engine the item serves or a kind the kind table holds, every value is one of
 the item's choices, and `why` is a sentence. The rows are the catalogue's
@@ -1542,7 +1691,7 @@ offered set, checked when the catalogue loads.
 
 **A rule about two items together is not a choice set** and stays a check of
 the kind's, by name: PCM with held atoms, IR or Raman on a PySCF
-vibration, said as a warning ([`vibration.md`](?doc=engines/vibration.md)
+vibration, said as a warning ([`engines/vibration.md`](?doc=engines/vibration.md)
 § 4.6); a fixed spin
 count on a transport stage, which TranSIESTA cannot hold — written as stated,
 the stop said beforehand, never refused
@@ -1560,10 +1709,9 @@ later step in the workflow fills it, or the engine's own default applies.
 | `value` set | chosen | honoured verbatim, everywhere |
 | absent from the file | not a parameter of this calculation | nobody; the engine's own default applies |
 
-**There are answerers outside the template, not one** (the stage's `role`, the
-third, below).
-`allocation` marks an item the **scheduler** answers; `citation` marks one a
-**cited run** answers. `select(t, allocation=True)` / `select(t, citation=True)`
+**Two answerers sit outside the template, and the stage's `role` is a third**
+(below): `allocation` marks an item the **run** states (its run card or a prep
+flag); `citation` marks one a **cited run** answers. `select(t, allocation=True)` / `select(t, citation=True)`
 are how a layer asks which is which instead of carrying its own list of names
 — and `select(t, citation="transport")` which a transport calculation's cited
 run answers, since the marker names kinds (§ 8.0).
@@ -1572,9 +1720,9 @@ run answers, since the marker names kinds (§ 8.0).
 
 | marker | who answers | when | what the template holds |
 |---|---|---|---|
-| `allocation` | the job request's run card or a `prep` flag — the launch shape and the memory cap, the machine's answers; stated nowhere, the shape is refused and the cap is none ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) | at `prep`, on the machine that runs it | **no item** — a run setting is not a template item (§ 2); one an older template holds is said, not read (§ 2) |
-| the `execution` category's other items, the speed settings | the job request's run card, else the catalogue's default (`default_of`, § 5.4; [`execution/job-request.md`](?doc=execution/job-request.md) § 2, § 4) | at `prep` | **no item**, as above |
-| `citation` | the citation's recorded contract — a cited run's deck, or a cited pair's `info.calculation` (`engines/transport.md` § 3.1) | at **`molbuilder describe`**, once | **a value**, which the person may then change |
+| `allocation` | the run's own statement — the job request's run card or a `prep` flag: the launch shape and the memory cap ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) | at `prep`, on the machine that runs it | **no item** — a run setting is not a template item (§ 2) |
+| the `execution` category's other items, the speed settings | the job request's run card, else the catalogue's default (§ 5.4) | at `prep` | **no item**, as above |
+| `citation` | the citation's recorded contract — a cited run's deck, or a cited pair's `info.calculation` ([`engines/transport.md`](?doc=engines/transport.md) § 3.1) | at **`molbuilder describe`**, once | **a value**, which the person may then change |
 | `role` | the stage — the catalogue's `value`, or the stage's own `role_values` answer, or the bias point it renders | at `resolve`, for each stage | nothing — declared, valueless; no door may set it (the third answerer, below) |
 | `shared` | *(not an answerer — a scope)* | — | whatever answered it; the value binds every stage and no stage overrides it |
 
@@ -1592,11 +1740,20 @@ metal–molecule coupling, is ordinary practice and is expressible.
 
 The second marker exists because the transport kind's electronic contract —
 the electronic description the citation answers: basis, XC functional and
-authors, mesh, energy shift, k-grid and its displacement, electronic
+authors, mesh, energy shift, k-point grid and its displacement, electronic
 temperature, spin treatment and count — must be **one** value across the five
 stages; the SCF mixer and its tolerances are cited too, as each SCF stage's
 starting value, which a stage may override. The marker states it once, on the
-item, and every reader asks `select(t, citation=…)`.
+item, and every reader asks `select(t, citation=…)`
+([`engines/transport.md`](?doc=engines/transport.md) § 3.4.3). The sixteen
+items `citation = ["transport"]` marks: `basis_size`, `pao_energy_shift`,
+`mesh_cutoff`, `xc_functional`, `xc_authors`, `electronic_temperature`,
+`kgrid`, the grid's offset `kgrid_displacement` (2026-09-30,
+[`engines/siesta.md`](?doc=engines/siesta.md) § 6.1), the spin's
+`spin_treatment` and `unpaired_electrons` (2026-09-28) — all of them `shared`
+(below) — and the SCF's mixer and criteria, `mixing_weight`, `pulay_history`,
+`dm_tolerance`, `h_tolerance`, `dm_energy_tolerance`, `scf_energy_converge`,
+each SCF stage's starting value and not shared (2026-10-09).
 
 **And it is a LIST of kinds, where `allocation` is a boolean** — the one place
 the two differ, and it is forced rather than chosen. A rank count is a machine
@@ -1611,7 +1768,7 @@ means *never*.
 would stop an optimization overriding its own basis, because the row is shared.
 
 What the marker still drives is the WRITE side — and what a run's recorded
-contract carries (`parse.contract.recorded_keys`, `model/parse.md` § 5b). At
+contract carries (`parse.contract.recorded_keys`, [`model/parse.md`](?doc=model/parse.md) § 5b). At
 `molbuilder describe`,
 `transport/citation_defaults.py` asks the catalogue which items
 `citation = ["transport"]` marks, takes their answers from the citation, and
@@ -1621,10 +1778,51 @@ A valueless item still carries `choices`, `range`, `unit` and `help`, so a
 surface can offer the *right* options before any value exists — `spin_treatment`
 has its handful of legal treatments whether or not one has been picked.
 
+**`shared` — one value for every stage of these kinds.** Not an answerer but a
+scope: whatever answered the item, its value binds every stage of the kinds the
+list names, and no stage overrides it. It stands on:
+
+- **the transport calculation's cited electronic description** (Class A,
+  [`engines/transport.md`](?doc=engines/transport.md) § 2a.3) — the
+  `citation` rows above except the SCF's mixer and criteria — and
+  `electrodes_bulk` (since 2026-09-29, one value for the two stages that read
+  it, [`engines/transport.md`](?doc=engines/transport.md) § 6.1b);
+- **the electronic state's four items, for every kind that has them** —
+  `net_charge` and `method` for optimization and vibration, `spin_treatment`
+  and `unpaired_electrons` for those and transport — because the state belongs
+  to the calculation, never to a stage
+  ([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+  § 2a, ES1);
+- **the calculation's identity, for every kind its engine runs** — SIESTA's
+  `system_label`, `species_order`, `psml_lib` (2026-09-29) and PySCF's
+  `job_name` (2.77.5: a stage's own job name read and wrote files under it,
+  starting cold and leaving the next stage nothing). Each stage reads what the
+  one before it wrote under that label, numbered by that species table (the
+  `.XV` holds each atom's species index, `ioxv.F`) and built on that
+  pseudopotential set, each row stating that reason as its own `why_shared`.
+
+Three readers ask it: the transport tab's shared panel shows these and nothing
+else, the per-stage form never offers one, and `prep` refuses a stage override
+naming one — for every kind, at the one resolve door
+([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 3), saying why
+(`template.why_shared`). Filtering on `citation` for this question would offer
+the species order as a per-stage override.
+
+**Why one value — `why_shared`**, a catalogue key: the sentence a refusal of
+one stage's own value says, on a `shared` item whose reason is its own —
+*"the electrode and the device must not be able to disagree about it"* on the
+settings a transport calculation's cited run answers
+([`engines/transport.md`](?doc=engines/transport.md) § 2a.7); the identity rows
+state theirs. Absent, the reason is one of `shared`'s own rules
+(`template.why_shared`): the electronic state belongs to the calculation, never
+to a stage; a value scoped by `stages` is read by those stages alone. A
+`shared` item none of those rules holds and that states no `why_shared` is
+refused when the catalogue loads — no reason is ever another's.
+
 #### The third answerer — `role`, and its sibling `stages` *(2026-09-16; its answer's road, 2026-09-29)*
 
-`allocation` says the **scheduler** answers; `citation` says a **cited run**
-does. **`role` says nobody is asked: the stage that runs it fixes the value** —
+`allocation` marks what the run states; `citation` says a **cited run**
+answers. **`role` says nobody is asked: the stage that runs it fixes the value** —
 and the state is the same once more: declared, and valueless for the kinds it
 names.
 
@@ -1634,7 +1832,7 @@ And every SIESTA run writes each step's forces and coordinates into its output,
 because molbuilder reads them back: the relaxation record's force, the per-step
 trajectory, and a vibration's finish, which reads the reference step's forces
 and would otherwise fail after the whole force-constant run
-([`vibration.md`](?doc=engines/vibration.md) § 5.5; *user, 2026-09-29: "siesta
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5; *user, 2026-09-29: "siesta
 always write forces and always write cordinates - that's needed for later use
 of data"*). SIESTA prints neither unless asked (`Write.Forces` and
 `WriteCoorStep` default to `LongOutput`, `read_options.F90`). Offering any of
@@ -1642,13 +1840,18 @@ these presents a choice with exactly one correct answer, and a person who
 changed it would not be tuning the run — they would be stopping it being the
 run it is.
 
+**The role items**: `role = ["transport"]` on `solution_method`,
+`ts_hs_save`, `bias_voltage_v`, the device's `ts_hartree_fix` and the
+transmission's `tbt_solution_method` and `tbt_spin`; every SIESTA kind on
+`write_forces` and `write_coor_step`.
+
 **A list of kinds, for `citation`'s reason.** `solution_method` is the stage's
 business for *transport* and an ordinary person-answered choice for an
 *optimization*, where nothing else decides it. So the item says for which kinds,
 and absence means never; `write_forces` and `write_coor_step` name every SIESTA
 kind — on the stages that run an SCF (`stages = "scf"`):
 `tbtrans` writes neither, so a transport calculation's transmission does not
-carry them ([`transport.md`](?doc=engines/transport.md) § 6.1b).
+carry them ([`engines/transport.md`](?doc=engines/transport.md) § 6.1b).
 
 **The answer is the catalogue's `value`, unless the stage's own is declared.**
 Most role items have one answer on every stage that carries them — `true` for
@@ -1669,41 +1872,68 @@ role_values = { device = "transiesta" }     # the stage that answers otherwise
 help        = "Which solver produces the density matrix each SCF step."
 ```
 
+`role_values` stands only on a `role` item; each value passes the item's own
+`type` at parse time, as `recommended`'s do. Like `recommended`, it is a
+catalogue key: it does not travel into a calculation's template, whose role
+items hold no value — `resolve` asks the catalogue (`template.role_answers`).
+
 One answer lives outside the catalogue, because it is the description's: a
 stage renders one point of the bias list, and that point is its
 `bias_voltage_v` — the list is the bias's only home
-([`transport.md`](?doc=engines/transport.md) § 2a.10).
+([`engines/transport.md`](?doc=engines/transport.md) § 2a.10). The item says so
+with `per_point_from = "bias"`, a catalogue key standing only on a `role`
+item and naming a field a kind's description carries
+(`kind_table.DESCRIPTION_FIELDS`), checked when the catalogue loads. Such an
+item has no one answer, so `template.fixed_answers` leaves it out; the stages
+its `stages` names are the ones a sweep runs once per point
+(`transport.stages.per_point_rungs`).
 
-**It reaches the deck the way every other value does** *(2026-09-29, K1)*.
+**Why the stage fixes it — `why_fixed`**, a catalogue key standing only on a
+`role` item whose reason is its own: the sentence a refusal of any other value
+says — *"every SIESTA run writes each step's forces and coordinates, because
+molbuilder reads them back — the relaxation record, the trajectory and a
+vibration's finish"* on `write_forces` and `write_coor_step`; on
+`bias_voltage_v`, that the bias is the description's bias list. Absent, the
+reason is `role`'s own: the value is what makes the stage that stage, a choice
+with one correct answer (`template.why_role`).
+
+**It reaches the deck the way every other value does** *(2026-09-29)*.
 `resolve` puts the stage's answers into the stage's config as its last layer,
 with provenance `role` (`template.role_answers`), so the settings gate, the
-record and the deck read one answer, and the section walk writes a role item
-like any other, through the line door, where the check gate sees the line —
-beside a note that says it is fixed: not a setting, and no template, stage or
+record and the deck read one answer, and the deck writer's loop over its
+sections writes a role item like any other, through the function that writes
+one keyword line, where the deck's read-back check sees the line — beside a
+note that says it is fixed: not a setting, and no template, stage or
 pin changes it. So the device's config, its record and its deck say one
 solver.
 
-**No other door sets it.** `resolve` refuses a stage override, a pin or a sweep
-axis naming a role item of the kind, as it refuses a `shared` one, saying why
-(`template.why_role`: the row's `why_fixed`, else `role`'s own reason); and a
-template value, unless the value is the item's one answer wherever it is read —
-no `role_values`, and not answered point by point as the bias is (the row's
-`per_point_from`) — (`template.fixed_answers`). The
-items every stage of a kind reads among them (`template.fixed_on_every_rung`) are
-what a whole-calculation surface echoes and the settings gate holds a config
-to. A template that states such an item's one answer (`write_forces = true`)
-is read as it, and any other value is refused
-(`resolve._refuse_a_stated_answer`). An item answered stage by stage (the
-device's solver, the bias point each stage runs) has no one answer a
-calculation-wide file could state. **Wrong when a deck is rendered without
-`resolve`** — a library call or a test hands the walk a bare config — so the
-settings gate refuses a config holding another value for an item every stage
-fixes alike, and a caller of `spec_for` lays the stage's answers on first
-(`template.role_answers`). A role item is never a form control or a
-stage-table column; a form SHOWS it read-only, at the stage's answer and why —
-§ 6.6 obligation 3's echo (`locked`, [`form-schema.md`](?doc=web/form-schema.md)
-§ 1.1; K7, 2026-09-30): a form for one stage echoes that stage's answers, a form
-for the whole calculation the ones every stage gives alike.
+**No other door sets it.**
+
+- **A stage override, a pin or a sweep axis** naming a role item of the kind
+  is refused by `resolve`, as a `shared` one is, saying why
+  (`template.why_role`: the row's `why_fixed`, else `role`'s own reason).
+- **A template value** is refused too, unless it is the item's one answer
+  wherever it is read: no `role_values`, and not answered point by point as
+  the bias is (the row's `per_point_from`; `template.fixed_answers`). A
+  template that states such an item's one answer (`write_forces = true`) is
+  read as it, and any other value is refused
+  (`resolve._refuse_a_stated_answer`). An item answered stage by stage (the
+  device's solver, the bias point each stage runs) has no one answer a
+  calculation-wide file could state.
+- **The items every stage of a kind fixes alike**
+  (`template.fixed_on_every_rung`) are what a whole-calculation surface
+  echoes and what the settings gate holds a config to.
+- **A deck rendered without `resolve`** — a library call or a test hands the
+  deck writer a bare config — would be wrong, so the settings gate refuses a
+  config holding another value for an item every stage fixes alike, and a
+  caller of `spec_for` lays the stage's answers on first
+  (`template.role_answers`).
+
+A role item is never a form control or a stage-table column. A form SHOWS it
+read-only, at the stage's answer and why — § 6.6 obligation 3's echo
+(`locked`, [`web/form-schema.md`](?doc=web/form-schema.md) § 1.1;
+2026-09-30): a form for one stage echoes that stage's answers, a form for the
+whole calculation the ones every stage gives alike.
 
 **The name is the one the templates on disk already carry** — every per-kind
 template copies each item's declaration, `role` with it — so the two output
@@ -1711,21 +1941,22 @@ switches joined under it, although what fixes them is what molbuilder reads
 back rather than a stage's part in a ladder.
 
 **`stages` is `calculations` one level down — by the stage's ROLE** *(roles,
-2026-09-30, plan § 5w K4)*. `calculations` says which KINDS have this parameter
+2026-09-30)*. `calculations` says which KINDS have this parameter
 at all; `stages` says which STAGES of such a kind read it, naming each stage by
 what it does in the kind:
 
 | kind | its stages' roles (the kind table's `roles`, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3) | a stage's roles (`template.stage_roles`, from the part's `stage_roles`) |
 |---|---|---|
 | transport | `seed`, `electrode_L`, `electrode_R`, `device`, `transmission` | its name — the five stages are fixed |
-| vibration | `relaxation`, `force_constants`, `optical` | a SIESTA stage carries every role: its one run relaxes, measures the force constants and runs the optical calls, each phase's deck rendering the items of its role ([`vibration.md`](?doc=engines/vibration.md) § 5.11, part 9); a PySCF vibration relaxes inside its one deck, so each of its stages is the force-constant run (§ 5.2a there) |
+| vibration | `relaxation`, `force_constants`, `optical` | a SIESTA stage carries every role: its one run relaxes, measures the force constants and runs the optical calls, each phase's deck rendering the items of its role ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 9); a PySCF vibration relaxes inside its one deck, so each of its stages is the force-constant run ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.2a) |
 | optimization | none | — every stage reads every item the kind carries: one calculation tuned N ways |
 
 | state | means |
 |---|---|
 | no `stages` | **every stage of the kind reads it** — the ordinary case |
 | `stages = [...]` | only stages of these roles read it, and only they may carry their own value. On a `role` item, which nobody sets, it names the stages that write it — a lead's `TS.HS.Save` |
-| `stages = "<set>"` | the same, for the roles of a named set — what the stage computes, in the kind table (`kind_table.COMPUTES`, `role_set`) — `"scf"`, every stage that runs an SCF. A calculation's own template writes the roles out |
+| `stages = "<set>"` | the same, for the roles of a named set — what the stage computes, in the kind table (`kind_table.COMPUTES`, `role_set`) — `"scf"`, every stage that runs an SCF, never the transmission, on the solver, mixer, tolerance, diagonaliser and GPU items alike: a fact eighteen rows share, stated once. A name no set has is refused. A calculation's own template writes the roles out |
+| `stages` with `shared` | one value, carried by the named stages only — `electrodes_bulk`, `stages = ["device", "transmission"]` (2026-10-11): no stage sets its own, the other stages' decks never write it, and the shared panel and Task setup say which stages it is for (`template.shared_scope_words`); a refusal says why (`why_shared`) |
 
 **One door asks it, for every kind** — `template.reads(item, engine, kind,
 stage, role=)` (`role`, the one role a point of a run of points plays — a
@@ -1736,10 +1967,10 @@ an override on a stage that does not read the item — or of an item the kind do
 not carry at all — by name, with `template.why_unread`'s reason, instead of
 writing it into a deck that ignores it. The stage table draws such a cell
 disabled, naming the stages that read it, and fills a preset only into the stages
-that read each value (`task-setup.md` § 5). A kind without roles reads every
+that read each value ([`web/task-setup.md`](?doc=web/task-setup.md) § 5). A kind without roles reads every
 item on every stage, so one declaration serves an item two kinds share: the
-relaxation settings declare `stages = ["relaxation"]`, which a SIESTA
-vibration's one stage renders into its `relax` phase's deck and an
+relaxation settings declare `stages = ["relaxation"]` (2026-09-30), which a
+SIESTA vibration's one stage renders into its `relax` phase's deck and an
 optimization reads on every stage. A name in `stages`
 must be a role of a kind that carries the item, and a kind with roles that
 the item's `calculations` names must find one of its own there — both refused when the catalogue is
@@ -1747,9 +1978,9 @@ read. Without roles, a vibration's force-constant stage would be offered the
 relaxation's settings, and its copy of `relax_force_tol` would become the
 finish's criterion.
 
-It exists because a composite kind's stages are **different programs on different
+It exists because a transport calculation's stages are **different programs on different
 cells** rather than one calculation tuned N ways
-([`engines/transport.md` § 2a.3](?doc=engines/transport.md)). A transmission
+([`engines/transport.md`](?doc=engines/transport.md) § 2a.3). A transmission
 energy window is the transmission stage's and nothing else's; a lead's
 transport-axis k-density is an electrode's. **Without it a surface has to
 guess** which stage an override belongs to, and a value written into a deck the
@@ -1762,43 +1993,14 @@ items are `fixed_by_role(engine, kind)`, and one stage's answers
 `ts_hs_save` is the leads' and the device's; the seed's and the transmission's
 configs carry none.
 
-**Where a machine fact comes from — the whole chain, and it is four steps.**
-
-```
-  probe          ->  environment.json  ->  run / bench     ->  the engine
-  detects and        saves it              says what THIS      sees the
-  saves the                                run asks for        reconciled
-  capability                                                   answer
-```
-
-1. **`probe` detects and saves the capability** — cores, GPUs, scheduler, the
-   queues you can reach. How it detects is its own business and no caller
-   needs to know.
-2. **`environment.json` holds it**, and two doors read it:
-   `scheduler.record.machine_for(bundle_dir, target=)` — the record a prep
-   targets, the calculation's own copy first — and
-   `scheduler.record.calculation_environment(bundle_dir)` — the copy a
-   calculation carries from its first prep, which launch, the run door,
-   `molbuilder jobs` and `summarize` read. **Nothing else asks the machine
-   anything.**
-3. **A run or a benchmark states what it wants** — ranks, threads, GPUs,
-   memory, on its run card or as prep's flags. One number for a run, a set
-   of them for a sweep.
-4. **`prep` reconciles the two and hands the engine the answer.** How the
-   ask fits on what exists is said, never enforced (`scheduler.md` R6); a
-   sweep is bounded by what was asked — a cell past the allocation is left
-   out by name when the grid is enumerated (`prep_inputs.bench_inputs`), and
-   `resolve` refuses a point past it (`resolve._check_fits`), **never
-   clamped** — clamping would silently measure something other than what was
-   asked.
-
-**That is the entire API.** A consumer that wants a machine fact asks one of
-those two doors. It never runs `sinfo`, never reads the file, never carries a
-default for "how many cores are there".
-
-**What the catalogue contributes is step 3's QUESTION and never its answer** —
-which is what the flag below is for; a calculation's template holds neither
-(§ 2).
+**Where a machine fact comes from.** The probe saves what the machine has
+(`environment.json`), the run or the benchmark states what it asks for, and
+`prep` reconciles the two — the chain, its two doors and who reads them are
+[`configuration.md`](?doc=configuration.md) § 5, *Where a machine fact comes
+from — four steps*; where each launch value is
+stated or refused, [`execution/architecture.md`](?doc=execution/architecture.md)
+§ 5.2. **What the catalogue contributes is the question and never its answer**
+— the `allocation` flag below; a calculation's template holds neither (§ 2).
 
 **`allocation` says the RUN states this one, never the template.** One boolean on the item,
 and it is the whole mechanism:
@@ -1808,8 +2010,8 @@ and it is the whole mechanism:
 kind       = "wrapper"
 category   = ["execution"]
 type       = "int"
-allocation = true      # the run states it; a description may never
-                       # state a value, and a reader refuses one
+allocation = true      # the run states it; a template holding one
+                       # is not read -- said with its value (§ 2)
 optional   = true
 group      = "staging"
 help       = "How many MPI ranks to run with."
@@ -1817,8 +2019,8 @@ help       = "How many MPI ranks to run with."
 
 | the item | what it means | unset → | may it carry a value? |
 |---|---|---|---|
-| `allocation = true` | ranks, threads, memory — **stated for the run, not the template** | the run states its ranks and threads — on its run card or as a prep flag — or prep refuses the run ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2); a memory cap left unset is no cap -- a PySCF deck's run-settings block writes `MAX_MEMORY_MB = None`, which its `gto.M` hands PySCF as `max_memory`, read as not given, keeping its own setting (`PYSCF_MAX_MEMORY`, else 4000 MB), on every PySCF deck. Nothing fills one: not the machine's record, not what the queue grants | **it is no template item at all** (§ 2, G1) |
-| `optional = true`, no value | *unset is a legal answer* | what its blank's words (`null_label`) say: the engine's own value, which the deck's not-set line names, or what molbuilder works out from the run (*Parallel over k-points*: from the k-point grid and the solver) | yes — and a run setting (the `execution` category) is no template item at all: its value is the job request's run card (`execution/job-request.md` § 2) |
+| `allocation = true` | ranks, threads, memory — **stated for the run, not the template** | the run states its ranks and threads — on its run card or as a prep flag — or prep refuses the run ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2); a memory cap left unset is no cap — a PySCF deck's run-settings block writes `MAX_MEMORY_MB = None`, which its `gto.M` hands PySCF as `max_memory`, read as not given, keeping its own setting (`PYSCF_MAX_MEMORY`, else 4000 MB), on every PySCF deck. Nothing fills one: not the machine's record, not what the queue grants | **it is no template item at all** (§ 2, G1) |
+| `optional = true`, no value | *unset is a legal answer* | what its blank's words (`null_label`) say: the engine's own value, which the deck's not-set line names, or what molbuilder works out from the run (*Parallel over k-points*: from the k-point grid and the solver) | yes — and a run setting (the `execution` category) is no template item at all: its value is the job request's run card ([`execution/job-request.md`](?doc=execution/job-request.md) § 2) |
 
 **Five items carry it** — `mpi_np`, `gpu_count`, `omp_threads`, `max_memory_mb`, `threads` (PySCF's) — and
 `select(t, allocation=True)` is the one way to ask which. Nothing hand-lists
@@ -1830,26 +2032,26 @@ axes a benchmark's grid sweeps (`template.GRID_AXES`,
 [`execution/generator.md`](?doc=execution/generator.md) § 4.3a); none of
 them answers which items are run settings.
 
-**`block_size` is the case that shows why one flag is enough.** The scheduler
-does not grant it: the person sets it on the run card, or a benchmark measures
-it — a speed setting, `optional`, with no default ([`execution/job-request.md`](?doc=execution/job-request.md) § 4). It
-says that by being **unflagged** — no extra key, no second name.
+**`block_size` is the case that shows why one flag is enough.** A block size
+is no launch shape: a speed setting the run states — set on the run card or
+measured by a benchmark, `optional`, with no default (its two states,
+[`engines/tuning.md`](?doc=engines/tuning.md) § 2.11) — and it says so by being
+**unflagged**: no extra key, no second name.
 
 There is no list of who answers an item and no second name for it:
 `allocation` is one boolean on the item, and `select(t, allocation=True)` asks
 it. A second vocabulary would be two spellings of one fact *(the user,
 2026-08-17: unify them into one parameter and one API)*.
 
-**`execution` items do not live here at all** (§ 2). The
-catalogue says *"rank count is a parameter of a run"*; the job request says
-*"this run has 8 ranks"*; the template says neither. The rule's failure case
-was a hand-edited `mpi_np` **with a value** rendering a deck for ranks the
-allocation never granted — which stays impossible, because a template holding
-the item is refused and the value arrives at `prep` from the run's own ask — its run card
-in the job request ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2) or prep's flags. The catalogue carries the
-**question**, the run states the **ask**, and `prep` resolves it.
-Same distinction `bench/result.py` draws between `asked` and `effective`, and for
-the same reason.
+**`execution` items do not live here at all** (§ 2): the catalogue says
+*"rank count is a parameter of a run"*, the job request says *"this run has 8
+ranks"*, the template says neither. The failure case the rule prevents is a
+hand-edited `mpi_np` **with a value** rendering a deck for ranks the
+allocation never granted — impossible, because a template holding the item is
+not read (§ 2). The catalogue carries the **question**, the run states the
+**ask** ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2),
+and `prep` resolves it — the same distinction `bench/result.py` draws between
+`asked` and `effective`, and for the same reason.
 
 ### 6.5 One source, six readers — the whole workflow
 
@@ -1864,7 +2066,7 @@ flowchart TB
     UI["<b>surface</b><br/>builds panels"]
     PREP["<b>prep step 2</b><br/>resolve → ParameterSet"]
     DECK["<b>deck writer</b><br/>prep step 3"]
-    WRAP["<b>wrapper writer</b><br/>prep step 4"]
+    WRAP["<b>run-script writer</b><br/>prep step 4"]
     BENCH["<b>bench</b><br/>sweeps a set"]
     T -->|"category ordered<br/>engines ∋ this engine"| UI
     UI -->|"values the user chose"| T
@@ -1899,19 +2101,19 @@ Five obligations, each naming the reader it binds.
 
 | | obligation | held by |
 |---|---|---|
-| **1 — declared once** | The catalogue states, for every item, **who answers it** — the person; a cited run (`citation`); the stage's role (`role`); the run's own statement, never a template (`allocation`); the job request's run card (the `execution` category); the catalogue default when nobody has — and **where it binds**: every stage of a kind (`shared`), named stages (`stages`), or this stage alone. **Whether the person may edit it, and where, is DERIVED from those two and never declared separately**: the owner's surface edits it, every other surface echoes it. | § 6.4 and its markers, `shared` among them (§ 5) |
+| **1 — declared once** | The catalogue states, for every item, **who answers it** — the person; a cited run (`citation`); the stage's role (`role`); the run's own statement, never a template (`allocation`); the job request's run card (the `execution` category); the catalogue default when nobody has — and **where it binds**: every stage of a kind (`shared`), named stages (`stages`), or this stage alone. **Whether the person may edit it, and where, is DERIVED from those two and never declared separately**: the owner's surface edits it, every other surface echoes it. | § 6.4 and its markers, `shared` among them |
 | **2 — recorded with its source** | The description on disk — this calculation's template, and the stage bags in `task.json` — carries each item's value **and where it came from**. The three states a shared panel shows (*from the junction you cited · you set this · not chosen*) are states of the FILE, not of a screen. A file that holds `400` and cannot say whose `400` it is holds a number nobody can check. | § 4.3's writer; `transport/citation_defaults.py` at `molbuilder describe` |
-| **3 — shown everywhere, edited in one place** | Every surface that presents the calculation presents **every** parameter of it, at every stage: as a control where this surface owns it, otherwise as a **read-only echo naming the source and the reason** — *shared by all five stages, change it in the shared block* · *fixed by this stage's role* · *the run states this, on its run card*. Leaving a parameter off a screen because it is not editable there is a defect: it makes the parameter look absent, which is the failure every rebuilt transport form has had. | [`form-schema.md`](?doc=web/form-schema.md); [`transport.md`](?doc=engines/transport.md) § 2a.6, *one editing surface, many read-only echoes* |
+| **3 — shown everywhere, edited in one place** | Every surface that presents the calculation presents **every** parameter of it, at every stage: as a control where this surface owns it, otherwise as a **read-only echo naming the source and the reason** — *shared by all five stages, change it in the shared block* · *fixed by this stage's role* · *the run states this, on its run card*. Leaving a parameter off a screen because it is not editable there is a defect: it makes the parameter look absent, which is the failure every rebuilt transport form has had. | [`web/form-schema.md`](?doc=web/form-schema.md); [`engines/transport.md`](?doc=engines/transport.md) § 2a.6, *one editing surface, many read-only echoes* |
 | **4 — explicit in the deck** | Every item of a stage's layout is written into that stage's deck with the value that will apply. A value nobody chose is written as the documented default **and marked as such**. An item deliberately unset (`optional`, at `None`) states so in the deck, naming the engine default that therefore applies. **No value reaches the engine by omission.** § 6.4's third state — *absent from the file: not a parameter of this calculation* — still says which items a KIND has; it never licenses silence for an item the kind has. | § 8.1 `prep`; the deck writers |
-| **5 — traceable** | From any deck line a reader reaches the item, its value, its source at prep (pin · sweep · stage · role · the stage's run card · the calculation's run card · the catalogue's default · allocation · template — `resolve.provenance`, [`execution/job-request.md`](?doc=execution/job-request.md) § 4) **and the template value's own origin from obligation 2**, and the decision that set it (`pipeline.log`, `jobset-decisions.log`) — **on every road, browser and CLI alike**. | `resolve.py`, `pipeline_log.py`, `jobset/ledger.py` |
+| **5 — traceable** | From any deck line a reader reaches the item, its value, its source at prep, in § 5.4's words (`template.SAID`, § 5.4's tables) **and the template value's own origin from obligation 2**, and the decision that set it (`pipeline.log`, `jobset-decisions.log`) — **on every road, browser and CLI alike**. | `resolve.py`, `pipeline_log.py`, `jobset/ledger.py` |
 
 **Three mechanisms carry the obligations:**
 
 | the choice | how |
 |---|---|
-| the source key on a template item, and its vocabulary | `source`, one of `cited` · `person` · `default`. The one writer (`template_with_values`) writes it from what its caller knows: a cited run's answers are `cited`, what the person's form sent `person`, and everything else `default` — *not chosen* (its value is what the writer wrote before: the documented default, or none for transport's unanswered `citation` rows, § 3.8.3). The one reader (`read_template`) reads it, and every form field carries it (`form-schema.md` § 1.1). An item without `source` — one written into the file by hand — reads as *not recorded*, said so and never guessed |
-| where a deck carries its per-parameter table | the PROVENANCE reserved block grows it — the deck is what is opened months later, `.validation.txt` is never read back, and G4's text comparison already tolerates that block's rendering moment — rather than a file beside the deck. **Its shape** *(2026-10-11)*: `parameters:`, one row per item the stage's deck is rendered from — the kind's `engine` and `deck` items the stage reads (`reads`), the scheduler's excepted — each by its name — the template's own word for it — and **who set its value**, in the words of `resolve`'s layers (`template.SAID`, § 5.4's table; [`execution/job-request.md`](?doc=execution/job-request.md) § 4) and, for the template's, the template's own (*the template · from the junction you cited · you set this · not chosen · not recorded*), an optional item nobody set with who answers it — the electronic state (`resolve.BLANK_ANSWERED_BY`), else the item's own blank in the catalogue's words (`null_label`, § 5) — and a `SystemLabel` prep spells as the stage's or the trial's (`resolve.SET_AFTER`); the rows a stage decided first, as the pipeline log orders them (`pipeline_log.config_rows`). `resolve` puts them on each element (`ResolvedConfig.deck_sources`), and every road that renders a deck hands them over — prep's, and the re-render the gather compares with (`job-contracts.md` § 3.2) |
-| the deck's *not set* line for an `optional` item at `None` | a comment where the line would be, `# <keyword> not written: <not_set>` — the item's `not_set` (§ 5), written by whatever writes the item: the engine's line door, which alone knows whether an item it writes nothing for is not set or does not apply to this run (a target temperature in a CG relaxation), or the block that writes it (PySCF's solvent decoration and the vibration deck's density-fitting keywords). One helper words it for both engines (`script_emit.not_set_line`) *(2026-10-11)* |
+| the source key on a template item, and its vocabulary | `source`, one of `cited` · `person` · `default`. The one writer (`template_with_values`) writes it from what its caller knows: a cited run's answers are `cited`, what the person's form sent `person`, and everything else `default` — *not chosen* (its value is what the writer wrote before: the documented default, or none for transport's unanswered `citation` rows, [`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 5). The one reader (`read_template`) reads it, and every form field carries it ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.1). An item without `source` — one written into the file by hand — reads as *not recorded*, said so and never guessed |
+| where a deck carries its per-parameter table | the PROVENANCE reserved block grows it — the deck is what is opened months later, `.validation.txt` is never read back, and G4's text comparison already tolerates that block's rendering moment — rather than a file beside the deck. **Its shape** *(2026-10-11)*: `parameters:`, one row per item the stage's deck is rendered from — the kind's `engine` and `deck` items the stage reads (`reads`), the scheduler's excepted — each by its name — the template's own word for it — and **who set its value**, in the words of `resolve`'s layers (`template.SAID`, § 5.4's tables) and, for the template's, the template's own (*the template · from the junction you cited · you set this · not chosen · not recorded*), an optional item nobody set with who answers it — the electronic state (`resolve.BLANK_ANSWERED_BY`), else the item's own blank in the catalogue's words (`null_label`, § 5) — and a `SystemLabel` prep spells as the stage's or the trial's (`resolve.SET_AFTER`); the rows a stage decided first, as the pipeline log orders them (`pipeline_log.config_rows`). `resolve` puts them on each element (`ResolvedConfig.deck_sources`), and every road that renders a deck hands them over — prep's, and the re-render the gather compares with ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.2) |
+| the deck's *not set* line for an `optional` item at `None` | a comment where the line would be, `# <keyword> not written: <not_set>`, so no value reaches the engine by omission. `not_set` is the item's sentence for what the engine does when the item writes nothing, read from the engine's source — *"SIESTA works out its own block size from the ranks and the orbital count (`initparallel.F`, `set_blocksizedefault`)"*. It is **required on every `optional` item of kind `engine` or `deck` that the scheduler does not answer**, checked when the catalogue is read; an item meeting this state with none is refused where the deck is written. The line is written by whatever writes the item: the engine's function that writes one keyword line, which alone knows whether an item it writes nothing for is not set or does not apply to this run (a target temperature in a CG relaxation), or the block that writes it (PySCF's solvent decoration and the vibration deck's density-fitting keywords). One helper words it for both engines (`script_emit.not_set_line`) *(2026-10-11)*. `null_label` names the same state in a few words on every surface; this is the deck's sentence *(named `not_set`, not `unset`, because unset reads as removed by a person — the user, 2026-10-11)* |
 
 ---
 
@@ -1929,9 +2131,9 @@ Three things are **not** items, each excluded by a rule that already exists:
 
 | not an item | why | where it lives instead |
 |---|---|---|
-| **a run setting** — how many ranks, which solver, the GPU; and a machine fact's value, which queue, what time limit | this file must never *assert* a machine (§ 2, G1), and how a calculation runs is not what it computes | the job request: a run card states each run setting, the allocation the queue's asks, checked at `prep` against the target's record (`execution/architecture.md` § 5.2). The catalogue declares the item; a template holding one is **not read** — said with its value (§ 2) |
-| **the ladder** — the list of stages | an item is a parameter; a list of stages is the mission | `task.json` ([`stages.md`](?doc=engines/stages.md) § 1.1) |
-| **the structure** — which atoms exist, and their labels | an input to the calculation, never edited by the generator, and it travels as its own file (§ 9.1) | the data files ([`project-layout.md`](?doc=execution/project-layout.md) § 2.1) |
+| **a run setting** — how many ranks, which solver, the GPU; and a machine fact's value, which queue, what time limit | this file must never *assert* a machine (§ 2, G1), and how a calculation runs is not what it computes | the job request: a run card states each run setting, the allocation the queue's asks, checked at `prep` against the target's record ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2). The catalogue declares the item; a template holding one is **not read** — said with its value (§ 2) |
+| **the ladder** — the list of stages | an item is a parameter; a list of stages is how the calculation is staged | `task.json` ([`engines/stages.md`](?doc=engines/stages.md) § 1.1) |
+| **the structure** — which atoms exist, and their labels | an input to the calculation, never edited by prep, and it travels as its own file (§ 9.1) | the data files ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.1) |
 
 > **This rule is the TEMPLATE's, and it stays absolute.** The template's reader never reads `mpi_np`,
 > or any run setting, from a template — it says it (`template.family`): this file is what a
@@ -1943,7 +2145,7 @@ Three things are **not** items, each excluded by a rule that already exists:
 > are the design's own channel for it ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2). A one-point
 > `bench` entry
 > is NOT that channel: `mpi_np: [8]` is *measure eight*, one trial, and the
-> run never reads it ([`generator.md § 4.3a`](?doc=execution/generator.md)).
+> run never reads it ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a).
 > Nothing about this section changes: the item is not here, and one written
 > here is not read. The two files simply are not one rule.
 
@@ -1976,15 +2178,15 @@ no layer carries a field list — this is G3 in operation.
 
 | the reader | floor | what it takes | how it filters |
 |---|:--:|---|---|
-| a **generating surface** — builds `task.json` without asking a server | 7 | `type` · `choices` to pick a control, `range` · `unit` to bound it, `default` to show what untouched means; the columns it starts with by the one rule (`jobset.ladder.fresh_varies`: the stages' overrides, then the keys of the calculation's tiers, [`stages.md`](?doc=engines/stages.md) § 1.3) | the engine's items, less the `staging` group, the items the kind does not carry, and those the stage fixes (shown locked) |
+| a **generating surface** — builds `task.json` without asking a server | 7 | `type` · `choices` to pick a control, `range` · `unit` to bound it, `default` to show what untouched means; the columns it starts with by the one rule (`jobset.ladder.fresh_varies`: the stages' overrides, then the keys of the calculation's tiers, [`engines/stages.md`](?doc=engines/stages.md) § 1.3) | the engine's items, less the `staging` group, the items the kind does not carry, and those the stage fixes (shown locked) |
 | **`prep` step 2** — resolve the parameters | 2 → 3 | every item's `value`, then this stage's `overrides` on top | none — it wants them all |
 | **validation** | its own contract | the resolved config object | none |
 | the **deck writer**, `prep` step 3 | 3 | the parameters it renders from | `kind` in `engine`, `deck` |
-| the **wrapper writer**, `prep` step 4 | 5 | what shapes the run script | `kind == "wrapper"`, plus every item whose `read_by` names it |
+| the **run-script writer**, `prep` step 4 | 5 | what shapes the run script | `kind == "wrapper"` (`read_by`: declared, not yet read — § 6.1) |
 
 **A reader never asks a second source.** That is what makes the folder portable
 in the sense that matters: the surface does not call an API to learn what a field
-is, and the wrapper does not read someone else's artifact to learn what it needs.
+is, and the run script does not read someone else's artifact to learn what it needs.
 
 > **Which rows of that table are calls, and which are the design.** Three
 > rows are calls: a surface calls `select(t, engine=…)`, `prep` step 2 takes
@@ -2006,7 +2208,9 @@ is, and the wrapper does not read someone else's artifact to learn what it needs
 allocation=None, citation=None, role=None, stages=None, shared=None,
 calculation=None)` → items, in category order.** One function, one file, every reader. Each argument is a
 filter on an axis the item already declares; omitting one means *do not filter on
-it*. The § 8 table above is then a table of **calls**, not of bespoke code:
+it*. Three of the § 8 table's rows are calls of it (the note under the table);
+the other rows say which items belong to whom. Each reader's call is the
+table after the two notes below.
 
 > **Every filter takes one value or several, and several means ANY-OF.**
 > `kind=("engine", "deck")` is the deck writer asking for both in one question,
@@ -2034,7 +2238,7 @@ it*. The § 8 table above is then a table of **calls**, not of bespoke code:
 | a surface, one panel | `select(t, category="accuracy", engine="siesta")` |
 | `prep` step 2 | `select(t)` |
 | the deck writer | `select(t, kind=("engine", "deck"), engine=e)` |
-| the wrapper writer | `select(t, kind="wrapper", engine=e)` + `select(t, read_by="wrapper", engine=e)` |
+| the run-script writer | `select(t, kind="wrapper", engine=e)` (`read_by`: declared, not yet read — § 6.1) |
 | a benchmark | `select(t, category="execution", engine=e)` |
 | what a kind's stages fix, what binds its stages | `select(t, engine=e, role=kind)`, `select(t, engine=e, shared=kind)` |
 
@@ -2044,9 +2248,8 @@ its absence here is an answer, not a fault. It **raises** only when the name is
 not in the file at all — a name this template never carried — because *"does
 not apply"* and *"should be here and is not"* must never read the same.
 
-**That rule has a name in this project and it is worth spelling out here, since
-this is the only place the name appears:** *an absence and a refusal must never
-return the same value.* An empty list that means *nothing matched* and an empty
+**The rule: an absence and a refusal must never return the same value.** An
+empty list that means *nothing matched* and an empty
 list that means *you asked for something that does not exist* send a caller
 down the same branch, and only one of those callers is right. It is the same
 reasoning behind `select` refusing an engine the template does not serve
@@ -2073,22 +2276,22 @@ a fact about the engine, not about our code:
 |---|---|---|
 | **one parameter decides where another lands** | a stage moving `relax_type` from `CG` to `none` takes the step budget's `MD.Steps` line away with the whole relaxation block | the site itself is decided by another value, so there is no fixed place to aim at |
 | **one parameter writes two keywords** | a pinned `unpaired_electrons` writes `Spin.Fix` *and* `Spin.Total`, and the first is required or the second is silently ignored | substituting one keyword writes one line |
-| **a parameter writes no line at all** | ten SIESTA fields emit nothing at their defaults | there is nothing to substitute into — it would have to *insert*, and where to insert is the emitter's knowledge |
+| **a parameter writes no keyword line** | an optional item left unset (`block_size`) writes no keyword line — only its not-set comment (§ 6.6) | there is no keyword to substitute into — it would have to *insert*, and where to insert is the emitter's knowledge |
 
 > **The alternative considered and rejected** was to allow only single-keyword,
 > always-emitted parameters to vary — which would make *which settings may vary*
-> a fixed list again, the exact arrow [`stages.md`](?doc=engines/stages.md) § 1.2
+> a fixed list again, the exact arrow [`engines/stages.md`](?doc=engines/stages.md) § 1.2
 > exists to reverse.
 >
 > **And rendering is what keeps R1 and R2 true.**
-> [`stages.md`](?doc=engines/stages.md) § 4 requires that *one object is
+> [`engines/stages.md`](?doc=engines/stages.md) § 4 requires that *one object is
 > validated and rendered* and that *a stage is validated as a resolved whole,
 > never as a diff*. Splicing text produces no config object, so there would be
 > nothing for the science validators to be handed.
 
 **`anchor` names the keyword an item becomes**: the deck writer writes the
 line under it (`Parameter.writes`), and BENCH-MARKS
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) greps for it.
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) greps for it.
 Nothing splices at it.
 
 ---
@@ -2096,17 +2299,17 @@ Nothing splices at it.
 ## 9. The reserved blocks — what reaches the final script, and from where
 
 A generated deck carries reserved comment blocks
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.1, the list and its order) — and **§§ 3.4-3.6
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1, the list and its order) — and **its §§ 3.4–3.6
 are the format authority for what they carry and how it is read back.**
 
 > **The deck is not write-only, and that is why this section exists.** The
 > reserved blocks are a **persistence channel**: ATOM-METADATA carries the
-> structure's regions, frozen set and annotation channels forward so a
+> structure's regions, held atoms and annotation channels forward so a
 > relaxation cannot lose which atom is which, and a later calculation —
-> **transport above all** — reads electrode / bridge / frozen membership back
-> out of it (§ 3.4's own example names those labels). USER-CUSTOM carries a
-> person's own engine text the same way (§ 3.5). § 3.6 states what a tool may
-> assume: **ATOM-METADATA round-trips** through `Structure.apply_atom_metadata`,
+> **transport above all** — reads electrode / bridge / held membership back
+> out of it ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4's own example names those
+> labels). USER-CUSTOM carries a person's own engine text the same way (the
+> same chapter's § 3.5). That chapter's § 3.6 states what a tool may assume: **ATOM-METADATA round-trips** through `Structure.apply_atom_metadata`,
 > which ends in the same `apply_metadata_dict` door the sidecar's reader uses,
 > and **USER-CUSTOM survives regeneration** — with no
 > autodetection, no silent upgrade, and no translation.
@@ -2114,9 +2317,10 @@ are the format authority for what they carry and how it is read back.**
 > A change that drops, reorders or lossily rewrites either block breaks its
 > readers — for ATOM-METADATA the run door, a SIESTA vibration's finish and the
 > run script's held-atom notice, for USER-CUSTOM the merge that carries it
-> forward — and every later calculation that reads labels back. The deck is
-rendered at `prep`, on a machine that may be seeing this calculation for the
-first time — so for each block there is one question: **where does its content
+> forward — and every later calculation that reads labels back.
+
+The deck is rendered at `prep`, on a machine that may be seeing this
+calculation for the first time — so for each block there is one question: **where does its content
 come from, and does that source travel in the portable folder?** This is G6.
 
 ```mermaid
@@ -2143,11 +2347,11 @@ flowchart LR
 | block | its content comes from | what carries it | emitted by |
 |---|---|---|---|
 | **PROVENANCE** | molbuilder's version, the moment of rendering, and who set each value (`parameters:`, `resolve`'s rows — § 6.6) | nothing — generated at `prep`, which is the honest answer for a *generation* snapshot | the deck writer |
-| **BENCH-MARKS** | the deck's own values, beside each field's type and unit | nothing — the values derived from the deck's config; the fields built from their catalogue items (`siesta.input.bench_fields`, § 5; [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) | the deck writer — **SIESTA only.** A PySCF deck declares no override surface, so a benchmark has nothing to read from one ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.1) |
-| **ATOM-METADATA** | the structure's regions, frozen atoms and annotations | **the structure and its `.molstruct.json` sidecar** — data files in the folder (§ 9.1) | the deck writer |
-| **USER-CUSTOM** | text a person wrote | **the deck it replaces** — every writer merges the zone forward (`script_emit.write_script`, [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5); a first prep writes it empty, and the text travels in no other file. A person's own engine text as an input of its own is [`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e, not built | the deck writer, verbatim |
+| **BENCH-MARKS** | the deck's own values, beside each field's type and unit | nothing — the values derived from the deck's config; the fields built from their catalogue items (`siesta.input.bench_fields`, § 5; [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) | the deck writer — **SIESTA only.** A PySCF deck declares no override surface, so a benchmark has nothing to read from one ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1) |
+| **ATOM-METADATA** | the structure's regions, held atoms and annotations | **the structure and its `.molstruct.json` sidecar** — data files in the folder (§ 9.1) | the deck writer |
+| **USER-CUSTOM** | text a person wrote | **the deck it replaces** — every writer merges the zone forward (`script_emit.write_script`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5); a first prep writes it empty, and the text travels in no other file. A person's own engine text as an input of its own is not built (§ 12.1 row 1) | the deck writer, verbatim |
 | **ENGINE-OFFSET** | where the atoms were placed — the cell, the offset applied, the axis kinds, whether the offset was the structure's own | **the structure and its sidecar** (cell, axis kinds, a stated offset), placed by the rule (`cell.to_engine`) | the deck writer, on every deck |
-| **VIBRATION** | what a SIESTA vibration's record step and finish read that no keyword states — the force criterion, the temperature, the relaxation statement, every atom's mass, *Raman for* | **the template and `task.json`** ([`vibration.md`](?doc=engines/vibration.md) § 5.3) — the relaxation's record is the run's own `relax` call's, read by its finish (§ 5.11, part 3 there) | the deck writer, SIESTA force-constant decks only |
+| **VIBRATION** | what a SIESTA vibration's record step and finish read that no keyword states — the force criterion, the temperature, the relaxation statement, every atom's mass, *Raman for* | **the template and `task.json`** ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.3) — the relaxation's record is the run's own `relax` call's, read by its finish ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) | the deck writer, SIESTA force-constant decks only |
 | **SHARED** | the energies a transmission point computes and the finished point it shares them with | the transport description | the deck writer, TranSIESTA transmission decks only |
 | **RUN-SETTINGS** | the run settings a PySCF script reads by name (threads, the GPU, its count, the memory cap, the time-limit slack) | the job request's run card, resolved at `prep` | the PySCF script writer, every PySCF script |
 
@@ -2157,7 +2361,7 @@ from a source in the folder or from `prep` itself.
 ### 9.1 Labels ride with the atoms, not with the parameters
 
 **ATOM-METADATA is not a template item, and should not become one.** A region
-label or a frozen flag is a fact about *which atoms* — it belongs to the
+label — the two held labels among them — is a fact about *which atoms* — it belongs to the
 structure, and it already has a carrier: the `.molstruct.json` sidecar beside the
 structure file ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md)).
 `task.json` holds a `StructureRef`, which is *"a reference plus a witness, never
@@ -2165,15 +2369,15 @@ a copy"*, so the structure and its sidecar live in the project tree and travel
 with the folder. The deck writer reads them at `prep` exactly as it does today.
 
 **Two things are named alike and must not be merged**, and the distinction is
-the one [`overview.md`](?doc=engines/overview.md) § 3 already draws:
+the one [`engines/overview.md`](?doc=engines/overview.md) § 3 already draws:
 
 | | what it is | where it lives |
 |---|---|---|
 | the held atoms — the reserved held labels in the structure's regions, `frozen_atoms` and a vibration's `frozen_for_spectrum` | the structure's own label; the deck writer reads it at `prep` | with the structure, in the sidecar |
-| the held set, written | `%block Geometry.Constraints`, from the atoms the structure holds for its kind (`Structure.held_atoms`, handed the kind's `holds_for_spectrum`) — the same fact, in SIESTA's 1-based numbering | `siesta/input.py`, from the structure; **no template item** — the held set is a structure fact for every engine ([`overview.md`](?doc=engines/overview.md) § 3) |
+| the held set, written | `%block Geometry.Constraints`, from the atoms the structure holds for its kind (`Structure.held_atoms`, handed the kind's `holds_for_spectrum`) — the same fact, in SIESTA's 1-based numbering | `siesta/input.py`, from the structure; **no template item** — the held set is a structure fact for every engine ([`engines/overview.md`](?doc=engines/overview.md) § 3) |
 
 Note that the two use different index bases in one file on purpose
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.4: the metadata block
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4: the metadata block
 is 0-based, SIESTA's constraints block is 1-based).
 
 ### 9.2 A person's own text survives a prep of its own deck, and nothing else
@@ -2185,16 +2389,16 @@ which reads the plan's copy or the file on disk through
 `merge_user_custom_from_target`): a stage prepared again keeps it, a first
 prep writes it empty, and a first prep on another machine has no deck to read
 it from. It is never validated: molbuilder copies it and the engine judges it
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5).
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5).
 
 Which roads keep your text is
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5's table: every
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5's table: every
 writer of a generated file merges the zone from what it replaces; the web
 edit-save skips the merge, because there you are committing your own text.
 
 A person's own engine text as an input to the writer — engine-specific, placed
-by the writer, never a catalogue item and never a stage's override — is
-[`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e, not built.
+by the writer, never a catalogue item and never a stage's override — is not
+built (§ 12.1 row 1).
 
 ---
 
@@ -2226,7 +2430,8 @@ value is stored once, in the vocabulary the schema defines, and every reader
 takes it from there.
 
 **A template carries no digest of the shape it was written against.** The
-preflight's per-field checks name the parameter that moved, which a digest
+description's preflight (`validation.task`) names, field by field, the
+parameter that moved, which a digest
 could only announce less usefully, and a shape change to a parameter the
 description does not set cannot affect that description. The file has two
 required top-level keys, `schema` and `engines` (`written_by` is a record of
@@ -2246,7 +2451,7 @@ who wrote it, § 3).
 > | § | the question it answers | what it leaves out |
 > |---|---|---|
 > | **4.3** | *where does a template come from?* — the authored catalogue narrowing to one calculation | everything downstream of the file |
-> | **6.5** | *who reads it, and what does each take?* — six consumers, each filtering on the axes it owns. **The design, not the call graph** (§ 1.1a) | the order they run in |
+> | **6.5** | *who reads it, and what does each take?* — six consumers, each filtering on the axes it owns. **The design, not the call graph** (§ 8, the note under the table) | the order they run in |
 > | **10a** (here) | *what actually happens, call by call, and on which floor?* | what any single parameter looks like |
 > | **10a.4** | *what becomes of ONE parameter?* — nine lines of TOML into a control, a warning and a deck line | everything past the deck |
 > | **10a.5** | *what reaches the LAUNCH?* — the same item into the environment, the GPU runtime and the submission | every item that stops at the deck, which is most of them |
@@ -2260,7 +2465,8 @@ who wrote it, § 3).
 about a chain of calls, and a chain nobody has written down is a chain nobody
 can judge. This is that chain, function by function, with **where each one
 lives** — because the floor a function sits on is half of whether it is right
-(§ 2.1, and `generator.md` § 6's rule that imports go DOWN only).
+(§ 2.1, and the floors' rule that imports go down only,
+[`execution/architecture.md`](?doc=execution/architecture.md) § 2.1).
 
 ```mermaid
 flowchart TD
@@ -2287,7 +2493,7 @@ flowchart TD
     ASK["the run's ask — its run card (job-request.json)<br/>or prep's flags<br/><i>ranks · threads · GPUs · the run settings</i>"]
 
     subgraph F3["floor 3 · plan — engine-agnostic"]
-      EFF["resolve.effective_config(cfg, overrides, where=)<br/><b>the ⊕ operator — stages.md § 4's one place</b>"]
+      EFF["resolve.effective_config(cfg, overrides, where=)<br/><b>the ⊕ operator — engines/stages.md § 4's one place</b>"]
       RES["resolve.resolve(text, task, allocation=, stage=, sweep=, pins=, run_settings=, environment=)<br/><i>→ ParameterSet</i>"]
       RC["element.render_config()<br/><i>values ⊕ the allocation</i>"]
     end
@@ -2315,22 +2521,24 @@ flowchart TD
 | # | call | floor | what it does | why it cannot be folded into its neighbour |
 |---|---|---|---|---|
 | 1 | `load_catalogue()` | 1 | reads the master file | — |
-| 2 | `read_catalogue(text)` · `read_template(text)` | 1 | parses and **refuses** a file that breaks § 3 — the catalogue by its version alone, a calculation's template by key, an older one's items as its family declares them ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | parsing is where a hand edit is caught; a reader that guessed would produce a different calculation silently |
+| 2 | `read_catalogue(text)` · `read_template(text)` | 1 | parses and **refuses** a file that breaks § 3 — the catalogue by its version alone, a calculation's template by key, an older one's items as its family declares them ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | parsing is where a hand edit is caught; a reader that guessed would produce a different calculation silently |
 | 3 | `select` / `one` | 1 | the **only** read API (§ 8.0) | every other reader is a caller of these; a second reader is a second answer |
 | 4 | `template_with_values` | 1 | the catalogue → **this calculation's** template | § 4.3: the surface fills in answers to questions the catalogue already asked |
 | 5 | `config_from_template` | 1 (called at prep, floor 3) | narrows to one engine, rebuilds the config | the deck writer takes an ordinary config, not a template (D4: `prep` **rebuilds and renders**, it never splices) |
-| 6 | `effective_config` | 3 | **⊕** — the template's values plus a mapping of overrides | R1: what comes back is an ordinary config, so the shipped validator and emitter both take it unchanged and nothing downstream learns the word *stage* |
-| 7 | `resolve` | 3 | applies the whole precedence and returns a `ParameterSet` | it is where **allocation ⊇ sweep** holds — a point past the allocation refused (`_check_fits`), never clamped; the bench grid has already left such a cell out by name (`prep_inputs.bench_inputs`); the allocation's fit on the capability is said, never enforced ([`scheduler.md`](?doc=execution/scheduler.md) R6) |
+| 6 | `effective_config` | 3 | **⊕** — the template's values plus a mapping of overrides; an override naming no field of the config is refused, by name, naming whoever supplied it (`where`, a stage's name usually) | [`engines/stages.md`](?doc=engines/stages.md) § 4 R1: what comes back is an ordinary config, so the shipped validator and emitter both take it unchanged and nothing downstream learns the word *stage* |
+| 7 | `resolve` | 3 | applies the whole precedence and returns a `ParameterSet` | it is where **allocation ⊇ sweep** holds — a point past the allocation refused (`_check_fits`), never clamped; the bench grid has already left such a cell out by name (`prep_inputs.bench_inputs`); the allocation's fit on the capability is said, never enforced ([`execution/scheduler.md`](?doc=execution/scheduler.md) R6) |
 | 8 | `element.render_config()` | 3 | values **⊕ the allocation** | a deck records what it assumed in BENCH-MARKS; one rendered without a rank count says `mpi_np auto` and is then launched at 32 |
 | 9 | `engine_seam(engine).spec_for` | 3 (engine) | the deck's **form** — its layout, and how this engine spells one setting | the only step that knows an engine's spelling, and the only thing about the deck that is the engine's to say |
 | 10 | `script_emit.prepare_deck` | 3 | the `.fdf` / `.py`, **written and checked** | the order — validate, render, write, read back — has one owner; stated per caller it drifted |
-| 11 | `runwrap.render_wrappers` → `write_run_wrapper` | 3 | the `.run.sh` (and `.sbatch`) | rendering returns text and the writer writes it, so *"what would a run of this deck look like?"* can be asked without producing files (§ 5, W7) |
+| 11 | `runwrap.render_wrappers` → `write_run_wrapper` | 3 | the `.run.sh` (and `.sbatch`) | rendering returns text and the writer writes it, so *"what would a run of this deck look like?"* can be asked without producing files |
 
 ### 10a.2 Precedence, in the order `resolve` applies it
 
 **template ⊕ stage overrides ⊕ run settings ⊕ sweep point ⊕ pin ⊕ the stage's
 answers** — and every one of those ⊕ is the same function, `effective_config`,
-called five times:
+called five times. (Which kind of value comes from where, across every
+chapter, is [`execution/architecture.md`](?doc=execution/architecture.md)
+§ 5.2; this is the order one stage's values are laid in.)
 
 | step | where the cells come from | refused if they name a machine fact | refused if they name what the stage fixes (§ 6.4) |
 |---|---|---|---|
@@ -2338,7 +2546,7 @@ called five times:
 | ⊕ stage | `task.json`'s stage `overrides` | **yes** — § 7 | **yes** |
 | ⊕ run settings | every run setting that is not the launch shape: the job request's run cards, the stage's over the calculation's (`prep_inputs.prep_run_inputs`) — a benchmark trial's, the calculation's card alone — else the catalogue's default (`default_of`, § 5.4), laid over whatever the config class held ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.4, § 4) | **yes** | **yes** |
 | ⊕ sweep | the sweep point | **yes** | **yes** |
-| ⊕ pin | a benchmark trial's alone: its one-point declarations and its measurement pins (`generator.md` § 4.2) | **yes** | **yes** |
+| ⊕ pin | a benchmark trial's alone: its one-point declarations and its measurement pins ([`execution/generator.md`](?doc=execution/generator.md) § 4.2) | **yes** | **yes** |
 | ⊕ the stage's answers | `template.role_answers`, provenance `role` — last, so it replaces nothing a person said | — | — |
 
 And then one question of the result, whatever layer set each value: **is it
@@ -2354,8 +2562,8 @@ have to be found, and there is nowhere for one to hide.
 ### 10a.3 What the trace makes visible
 
 **The engine appears only at the seam** — steps 9 to 11. Everything above is
-engine-agnostic, which is the engine seam's rule (`generator.md` § 7,
-`architecture.md` A18: *adding an engine adds records and a seam; no shared
+engine-agnostic, which is the engine seam's rule ([`engines/overview.md`](?doc=engines/overview.md) § 5,
+[`execution/architecture.md`](?doc=execution/architecture.md) A18: *adding an engine adds records and a seam; no shared
 code branches on its name*) stated as a property of this diagram rather than
 as a hope. Any import from `siesta/` or `pyscf/` above step 9 is a leak:
 `effective_config` is floor 3's, in `resolve`, because floor 3 and the
@@ -2454,7 +2662,7 @@ flowchart TB
       direction TB
       S2["<b>step 2</b> · resolve<br/><i>the value survives into the config,<br/>and rides the job's Resources (use_gpu)</i>"]
       S3["<b>step 3</b> · the deck<br/><code>Diag.ELPA.GPU .true.</code>"]
-      S4["<b>step 4</b> · the wrapper<br/><i>asks the job's GPU request (gpu_request)</i>"]
+      S4["<b>step 4</b> · the run script<br/><i>asks the job's GPU request (gpu_request)</i>"]
       S2 --> S3 --> S4
     end
 
@@ -2479,8 +2687,9 @@ look exactly like the defaults, which is
 [`workflow.md`](?doc=workflow.md) § 5's argument for why step 4 cannot precede
 step 3.
 
-**This is why the deck is rendered before the wrapper**, stated as a fact about
-one item rather than as a sequencing rule. The wrapper cannot be written until
+**This is why the deck is rendered before the run script**, stated as a fact
+about one item rather than as a sequencing rule. The run script cannot be
+written until
 `use_gpu` is fixed, because three of its decisions are functions of it.
 
 **Step 4 is handed the value, never reads it back from the deck.** It asks the
@@ -2496,22 +2705,11 @@ Every rule below was written after something broke. They are recorded here
 rather than in commit messages because a rule with no reason attached is a rule
 someone will "simplify" away.
 
-> **Where the SIESTA citations come from, so they can be re-checked rather than
-> believed.** Everything below cites **SIESTA 5.4.2** — the tag this project
-> pins and the version the packaged environment runs. The tree is verified to be
-> that tag rather than assumed: `git describe --tags` reports `5.4.2` at commit
-> `e486d120`. Two sources are used and they are not interchangeable:
->
-> - **the manual**, `Docs/tex/sections/**.tex` in that tag — the only place
->   deprecation is recorded, via the `\fdfdeprecates` macro. It is also
->   published at [docs.siesta-project.org](https://docs.siesta-project.org/projects/siesta/en/latest/reference/);
-> - **the source**, `Src/*.F90` — the only place the *behaviour* is recorded,
->   including which keyword a run type actually bounds on and what a default
->   really resolves to.
->
-> **Both are needed and each is wrong alone**, which is the lesson of the second
-> and third rules below. To re-derive the deprecation list after a version bump:
-> `grep -rhoP '\\fdfdeprecates\{[^}]+\}' <siesta>/Docs/tex`.
+**Everything below cites SIESTA 5.4.2** — its manual (`Docs/tex`, where
+deprecation is recorded) and its source (`Src/*.F90`, where behaviour is): how
+the tree is checked to be that tag, why each source is wrong alone, and how to
+re-derive the deprecation list are
+[`engines/siesta.md`](?doc=engines/siesta.md), *References* — *Reference sources*.
 
 **The manual is a source the code is not.** SIESTA's parser accepts a
 deprecated keyword happily — deprecation is a fact only the manual carries
@@ -2590,8 +2788,8 @@ terms of another's value, the help says so, because no reader will guess it.
 
 ### 11.1 Describe on a laptop, run on a cluster
 
-The path [`project-layout.md`](?doc=execution/project-layout.md) § 2.1 splits and
-[`architecture.md`](?doc=execution/architecture.md) § 6 walks end to end.
+The path [`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.1 splits and
+[`execution/architecture.md`](?doc=execution/architecture.md) § 6 walks end to end.
 
 ```mermaid
 sequenceDiagram
@@ -2600,14 +2798,14 @@ sequenceDiagram
     participant B as a generating tab
     participant P as prep (on the cluster)
     participant D as the deck writer
-    participant W as the wrapper writer
+    participant W as the run-script writer
 
     U->>B: describe the calculation
     B->>B: write the template + task.json + job-request.json + data files
     Note over B: names NO machine (G1)
     U->>P: scp the folder, then `jobset prep task --group 1`
     P->>P: step 1 — read the target's record (machine_for)
-    P->>P: step 2 — template values ⊕ coarse's overrides
+    P->>P: step 2 — template values, with the coarse stage's overrides applied
     P->>D: one config object
     D-->>P: the deck, with its reserved blocks
     P->>W: the job — its resources (ranks, threads, the GPU request, the time-limit slack), env and queue
@@ -2621,7 +2819,7 @@ rank count, and `prep` never chose a mesh cutoff.
 
 `task.json` says `varies = ["mesh_cutoff"]` and the tight stage says
 `overrides = {mesh_cutoff = 500.0}`. `prep` reads every item's `value`, replaces
-that one, and renders — [`stages.md`](?doc=engines/stages.md) § 4's
+that one, and renders — [`engines/stages.md`](?doc=engines/stages.md) § 4's
 `effective config = template ⊕ overrides`, seen on disk.
 
 **The item is not edited and the template is not rewritten.** A stage is a lens
@@ -2634,31 +2832,31 @@ group's first launch — get the same deck.
 > block — the *site itself* is decided by another value. Rebuilding and
 > rendering handles that; splicing at anchors has nothing to aim at.
 
-### 11.3 The wrapper needs to know the eigensolver
+### 11.3 The run script needs to know whether the deck uses the GPU
 
 A **GPU** deck must run in `molbuilder-siesta-gpu` — the source build is the
-only one whose ELPA was compiled with GPU support. The wrapper writer needs
+only one whose ELPA was compiled with GPU support. The run-script writer needs
 `use_gpu`'s value to pick both the environment and the GPU runtime.
 
-**How it gets it.** The value is handed to the wrapper renderer on the job's
-`Resources`, and the renderer asks the job's GPU request
-(`jobset.model.gpu_request`; § 1.1a). The design is that it asks for every
+**How it gets it.** The value is handed to the run-script renderer on the
+job's `Resources`, and the renderer asks the job's GPU request
+(`jobset.model.gpu_request`; § 6.1). The design is that it asks for every
 item whose `read_by` names it and is handed `use_gpu` — the item already
-carries that declaration, and nothing reads it yet (§ 1.1a's second row,
-§ 12.1 row 4).
+carries that declaration, and nothing reads it yet (§ 6.1, § 12.1 row 4).
 
 **A CPU-ELPA deck needs neither**: routing keys on the GPU alone, and why is
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 2.3.
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3.
 
-**A new engine will need no change to the wrapper writer** — it declares
-`read_by = ["wrapper"]` on its own item and is served by the same code. That is
-the payoff, and it is the part still owed: the wrapper reads no deck keyword,
-so a PySCF GPU run routes through the same `Resources` ride, but a new item's
-`read_by` reaches no wrapper until the wrapper asks the catalogue for it.
+**The payoff, still owed: a new engine needing no change to the run-script
+writer.** Once the run script asks the catalogue for the items whose `read_by`
+names it, a new engine declares `read_by = ["wrapper"]` on its own item and is
+served by the same code. Today the run script reads no deck keyword — so a
+PySCF GPU run routes through the same `Resources` ride — but a new item's
+`read_by` reaches no run script (§ 12.1 row 4).
 
 ### 11.4 A benchmark measures this calculation
 
-[`project-layout.md`](?doc=execution/project-layout.md) § 2.3 calls benchmarking
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.3 calls benchmarking
 *"prep whose parameters are a set rather than a point"* — several rank counts
 over the same science.
 
@@ -2675,8 +2873,8 @@ anything else refused: `category="execution"` is which items may be stated.)*
 
 ### 11.5 You open the file before submitting a week of compute
 
-You read `mesh_cutoff`'s prose and its tier ladder, see `value = 300.0` beside
-`default = 300.0` and know nobody touched it, decide 400 is right, and change one
+You read `mesh_cutoff`'s prose and its tier ladder, see `source = "default"`
+and know nobody touched it, decide 400 is right, and change one
 number in one place (**G5**, **D3**). Then `prep`, then look at the rendered
 deck, then `launch` — the deck being the artifact you inspect, and the template
 being the description you edit.
@@ -2684,68 +2882,46 @@ being the description you edit.
 ### 11.6 A new engine adopts the format
 
 It declares its parameters with the same metadata its form is built from,
-classifies each with a `kind`, and is finished: the surface renders it, `prep`
-resolves it, the wrapper reads what `read_by` names. **No shared code learns the
+classifies each with a `kind`, and is finished for the deck and the form: the
+surface renders it and `prep` resolves it. Its run-script dependencies are
+declared in `read_by`, which the run script does not read yet (§ 12.1 row 4).
+**No shared code learns the
 new engine's field names** — which is § 5 of
-[`overview.md`](?doc=engines/overview.md)'s plug-in rule extended to the
+[`engines/overview.md`](?doc=engines/overview.md)'s plug-in rule extended to the
 description.
 
 ---
 
-## 12. Open, and recorded rather than guessed
-
-- **A hand-edited value is the authority**: the file is meant to be edited and
-  each value appears once.
-- **A parameter whose default is derived rather than literal is an ordinary
-  item with no `value`** *(the user, 2026-08-11)*. `BlockSize` was the example and it is now the pattern. A surface shows the item,
-  its `type = "int"` and its guidance; an empty `value` means *omit the keyword
-  and let the engine use its own default*; a value the user states is written
-  verbatim ([`tuning.md § 2.11`](?doc=engines/tuning.md)) — and `block_size`
-  being a run setting, that value is the job request's run card's,
-  never the template's ([`execution/job-request.md`](?doc=execution/job-request.md) § 2).
-
-  ```toml
-  # NOT `allocation`: the scheduler does not grant a block size.  The
-  # person sets it on the run card, or a benchmark measures it -- a run
-  # setting, a CATALOGUE item no template carries (§ 2, § 6.4).
-  [item.block_size]
-  kind     = "engine"
-  category = ["execution"]
-  anchor   = "BlockSize"
-  type     = "int"
-  optional = true
-    # no `value`, and no `range` -- both settled in tuning.md § 2.11, which owns
-  # this knob.  Read it there rather than here.
-  group    = "staging"
-  help     = """
-  The ScaLAPACK/ELPA distribution block, in orbitals.  TWO STATES: left as
-  (auto) the keyword is NOT WRITTEN and SIESTA uses its own automatic; set to a
-  number, that number is written verbatim.  Guidance if you set one by hand:
-  powers of two (16, 32, 64, 128), smaller for few orbitals, larger for
-  thousands, under n_orbitals / ranks.  On GPU, SIESTA rounds the ELPA
-  diagonaliser's block down to a power of two itself (tuning.md 2.11)."""
-  ```
-  *(The `help` above is abridged from the catalogue's own, which is longer and
-  is the text a user actually reads.)*
+## 12. What is owed, and what took work to answer
 
 ### 12.1 What this contract describes and the code does not do yet
 
 **Every row is a claim made somewhere above in the present tense.** They are
-gathered here so the list is one thing rather than six asides, and so that
+gathered here so the list is one thing rather than scattered asides, and so that
 closing one is a visible act.
 
 | # | owed | stated at | why it matters, in one line |
 |---|---|---|---|
-| 1 | a person's own engine text has no input of its own ([`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input — its design, [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 5e) | § 9, § 9.2 | it lives only in a prepared deck's USER-CUSTOM zone: kept when that deck is prepared again, absent from a first prep on another machine |
-| **4** | **`read_by` is declared and unconsumed** (the wrapper reads no deck keyword; the value is handed to it) | § 6.1, § 11.3 | a new engine cannot yet be served by declaring a wrapper dependency |
-| **8** | **`required` is not an item, by design** | [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1 | what a stage needs from the runs before it is the kind's DAG (`transport.stages.inputs_of`), checked and copied by the gather at its first launch, or at a launch with `--gather` — never a field a description sets; a relaxation's warm files are the restart list's ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
+| 1 | a person's own engine text has no input of its own ([`plans/plan.md`](?doc=plans/plan.md), *After the finish line*: a person's engine text as an input) | § 9, § 9.2 | it lives only in a prepared deck's USER-CUSTOM zone: kept when that deck is prepared again, absent from a first prep on another machine |
+| **4** | **`read_by` is declared and unconsumed** (the run script reads no deck keyword; the value is handed to it on the job's `Resources`) | § 6.1, § 11.3 | a new engine cannot yet be served by declaring a run-script dependency: it would declare `read_by` correctly and the run script would not look. § 11.6's *a new engine adopts the format* is true of the deck and the form, and not yet of the run script |
 
-Row 4 is the seam: no wrapper reads an item by its `read_by` yet.
+Row 4 is the seam: no run script reads an item by its `read_by` yet.
 
 ### 12.2 Answered, and kept because the answer took work
 
+- **A hand-edited value is the authority**: the file is meant to be edited and
+  each value appears once.
+- **A parameter whose default is derived rather than literal is an ordinary
+  item with no `value`** *(the user, 2026-08-11)*: an empty value means *omit
+  the keyword and let the engine use its own default*, a stated one is written
+  verbatim. `BlockSize` was the example and is now the pattern — a block size
+  is no launch shape but a speed setting the run states, so its value is the
+  job request's run card's, never the template's; its two states are
+  [`engines/tuning.md`](?doc=engines/tuning.md) § 2.11's.
 - **PySCF's stages are declared in `task.json`, like SIESTA's, and run like
-  SIESTA's** ([`stages.md`](?doc=engines/stages.md) § 1.1a): a PySCF ladder is
-  N decks and N jobs, each stage its own deck warm-started from the previous
-  stage's checkpoint, so `PySCFConfig` carries no stage list. The test: *can a
-  person put a value there the description does not state?* — they cannot.
+  SIESTA's** ([`engines/stages.md`](?doc=engines/stages.md) § 1.1a): one deck
+  per stage, each warm-started from the previous stage's checkpoint, so
+  `PySCFConfig` carries no stage list; which stages share a job is
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3. The test:
+  *can a person put a value there the description does not state?* — they
+  cannot.

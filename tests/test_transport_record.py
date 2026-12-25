@@ -50,7 +50,7 @@ def test_a_perfect_channels_low_bias_current_is_g0_times_v():
 
 
 def test_a_spin_polarized_points_transmission_is_its_two_channels_averaged():
-    """`engines/transport.md` § 2a.12: G = G0 · T(E_F), G0 = 2e²/h already
+    """`engines/transport-results.md` § 8: G = G0 · T(E_F), G0 = 2e²/h already
     counting both spins, so a spin-polarized point is read on (T↑ + T↓)/2
     -- G/G0 = 0.6 for a channel of 1 up and 0.2 down -- and an unpolarized
     one on its one channel as it is; a polarized point whose run wrote one

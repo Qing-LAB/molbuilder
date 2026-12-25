@@ -2,7 +2,7 @@
 
 **Role:** contract
 **Domain:** ops
-**Companions:** [`installation.md`](?doc=ops/installation.md) — the GUIDE a
+**Companions:** [`ops/installation.md`](?doc=ops/installation.md) — the GUIDE a
 person installing molbuilder reads; this page owns the machinery underneath it.
 [`engines/template.md`](?doc=engines/template.md) — the catalogue, which is a
 different registry for a different thing (calculation parameters, not env
@@ -22,7 +22,7 @@ packages) and must not be confused with this one.
 | **Optionality means different things to a solver and to a per-package installer** — a non-fatal step for pip, a degraded attempt for conda | § 4.3 |
 | **One door runs every step** — `run_step` — so no phase has a dispatch of its own | § 5 |
 | **A step enters the env through the MANAGER's own mechanism**, and a manager's measured bug is worked around inside that one door, never on the default path | § 5.6 |
-| **Five outcomes, one transition rule**, and every step in a result carries one | § 5.1 |
+| **Five outcomes, one transition rule**, and every step in a result carries one | § 2.2 (the rule), § 5.1 (what each means) |
 | **A step's success criteria ride on the STEP**, so the runner has no per-phase special cases | § 5.2 |
 | **The verdict is DERIVED from the steps**, never tracked beside them | § 5.3 |
 | **One channel rule for every env** — the override, else the manager's own configuration, else the recipe's | § 3.5 |
@@ -31,36 +31,22 @@ packages) and must not be confused with this one.
 | **`doctor` says which checkout each part of the machine runs**, and the `molbuilder` command and `PATH` | § 6.2 |
 | **Repair re-reads the RECORD**, never a flattened copy of an instruction | § 7 |
 
-```
-recipes.py ── Recipe ──┬── CondaPackage(spec, optional, reason, opt_in)
-  (the registry)       ├── PipPackage(name, source, extras, optional,
-   § 3                 │              force, fallback_to_index,
-                       │              reason, opt_in)
-                       └── ExtraStep(argv, opt_in)              § 3.2a
-                                    │
-          ┌─────────────────────────┴──────────────────┐
-   create_step_for · conda_packages_step_for ·        audit_packages
-   pip_steps_for · pip_step_for · extra_steps_for ·   (reads disk only)
-   verify_step_for · remove_step_for ·                           § 6
-   conda_step_for                                            │
-     conda_argv            pip_argv                          │
-        (record  ->  InstallStep; the ONLY translators)      │
-                    │                                        │
-              plan_install            ── steps, no side      │
-                    │                    effects (--dry-run) │
-                    ▼                                        │
-              ┌─ _run_steps ─────────────────┐               │
-              │   one loop, called per       │               │
-              │   stage; branches on         │               │
-              │   StepRole, never on a label │               │
-              └──────────┬───────────────────┘               │
-                         ▼                                   ▼
-                      run_step  ◄──────────────────────────  repair   § 7
-                   (the one door)  ◄───────────────────  doctor verify
-                         │                                         § 6
-                   Outcome.decide      ── the one transition rule
-                         │
-                 OK · RECOVERED · DEGRADED · FAILED · SKIPPED     § 5.1
+```mermaid
+flowchart TB
+  REG["recipes.py — the registry (§ 3)<br/>Recipe: CondaPackage(spec, optional, reason, opt_in) ·<br/>PipPackage(name, source, extras, optional, force,<br/>fallback_to_index, reason, opt_in) · ExtraStep(argv, opt_in) (§ 3.2a)"]
+  TR["record → InstallStep, in these functions only:<br/>create_step_for · conda_packages_step_for · pip_steps_for ·<br/>pip_step_for · extra_steps_for · verify_step_for ·<br/>remove_step_for · conda_step_for<br/>(command lines: conda_argv, pip_argv)"]
+  PLAN["plan_install<br/>steps, no side effects (--dry-run)"]
+  LOOP["_run_steps<br/>one loop, called per stage;<br/>branches on StepRole, never on a label"]
+  AUD["audit_packages<br/>reads disk only (§ 6)"]
+  REP["repair (§ 7)"]
+  VER["doctor verify (§ 6)"]
+  DOOR["run_step — the one door (§ 5)"]
+  DEC["Outcome.decide — the one transition rule (§ 2.2)"]
+  OUT["OK · RECOVERED · DEGRADED · FAILED · SKIPPED (§ 5.1)"]
+  REG --> TR --> PLAN --> LOOP --> DOOR
+  REG --> AUD --> REP --> DOOR
+  VER --> DOOR
+  DOOR --> DEC --> OUT
 ```
 
 ---
@@ -78,32 +64,33 @@ Installing an env asks two different questions, and each has its own small,
 closed set of answers. Keeping them apart is the point: one is about the env
 *before* we touch it, the other about each command *after* we run it.
 
+```mermaid
+stateDiagram-v2
+  direction LR
+  state "EnvState — three observations, five states" as probe
+  state "a dispatched step — its Outcome" as dispatched
+  [*] --> probe
+  probe --> FRESH: not listed · no directory
+  probe --> PRESENT: listed · directory · conda-meta
+  probe --> ORPHAN: not listed · directory · conda-meta
+  probe --> GHOST: listed · no directory
+  probe --> BROKEN: directory · no conda-meta
+  FRESH --> dispatched: dispatch create
+  PRESENT --> SKIPPED: resume into the env
+  ORPHAN --> FAILED: names rm -rf prefix
+  BROKEN --> FAILED: names rm -rf prefix
+  GHOST --> FAILED: names --clean
+  dispatched --> OK: accepted, first attempt
+  dispatched --> RECOVERED: accepted, a declared fallback
+  dispatched --> DEGRADED: nothing accepted, optional
+  dispatched --> FAILED: nothing accepted, required
 ```
-        ┌──────────────────── 1. EnvState ─────────────────────┐
-        │   three observations  ──►  five states               │
-        │                                                      │
-        │     registry lists it?  ─┐      FRESH    PRESENT     │
-        │     directory exists?   ─┼──►   ORPHAN   GHOST       │
-        │     conda-meta/ there?  ─┘      BROKEN              │
-        └───────────────────────┬──────────────────────────────┘
-                                │  decides exactly ONE step
-              ┌─────────────────┼──────────────────┐
-           FRESH             PRESENT        ORPHAN/GHOST/BROKEN
-              │                 │                   │
-        dispatch create      SKIPPED              FAILED
-                                      (ORPHAN, BROKEN: "rm -rf <prefix>";
-                                       GHOST: "re-run --clean")
-                                │
-        ┌──────────────────── 2. Outcome ──────────────────────┐
-        │   what became of ONE dispatched step                 │
-        │                                                      │
-        │     accepted, first attempt        ──►  OK           │
-        │     accepted, a declared fallback  ──►  RECOVERED    │
-        │     nothing accepted, optional     ──►  DEGRADED     │
-        │     nothing accepted, required     ──►  FAILED       │
-        │     deliberately not attempted     ──►  SKIPPED      │
-        └──────────────────────────────────────────────────────┘
-```
+
+The state the probe reads decides exactly one step: FRESH dispatches
+`conda create`; PRESENT is `SKIPPED` (the fifth outcome: deliberately not
+attempted); ORPHAN and BROKEN are `FAILED`, naming `rm -rf <prefix>`; GHOST is
+`FAILED`, naming `--clean`. A dispatched step then lands in one of the other
+four outcomes.
 
 ### 2.1 `EnvState` — is this env installable-into?
 
@@ -174,11 +161,6 @@ command that failed.
 
 Two predicates read these states, and they answer **different questions**:
 
-**One vocabulary for the five, on the state** *(2026-09-13)*: `Outcome.word` is
-what both the live line and the recap print, with `Outcome.note` adding the
-*why* where there is room, so the live line and the recap cannot name one
-step's outcome differently.
-
 | | asks about | answer for `DEGRADED` |
 |---|---|---|
 | `is_success` | did the env get what this STEP was for? | **False** — the package is honestly absent |
@@ -187,6 +169,11 @@ step's outcome differently.
 `DEGRADED` is the only state where the two disagree, and that disagreement is
 the entire point of optionality. Using the wrong predicate turns one
 unavailable GPU wheel into a failed CPU env.
+
+**One vocabulary for the five, on the state** *(2026-09-13)*: `Outcome.word` is
+what both the live line and the recap print, with `Outcome.note` adding the
+*why* where there is room, so the live line and the recap cannot name one
+step's outcome differently.
 
 ## 3. The registry
 
@@ -208,8 +195,9 @@ it at import, so a command that reads no recipe never runs `nvidia-smi`.
 
 ### 3.1 One rule for both package kinds
 
-A **bare string is the ordinary case** and is normalised into a record. A record
-is written out only when the package needs something a name cannot say:
+A **bare string is the ordinary case** and is normalised into a package record
+(`CondaPackage`, `PipPackage`). A record is written out only when the package
+needs something a name cannot say:
 
 ```python
 conda_packages=(_PYTHON_SPEC, "pip", "numpy"),
@@ -242,30 +230,7 @@ informational, and the installer does not let its failure abort the install:
 a non-fatal step of its own for pip, the fallback solve without it for conda
 (§ 4.4).
 
-#### 3.2b Two packages are in EVERY recipe, and that is a rule
-
-`python` and `git` are declared by every recipe, and a test holds it
-(`test_every_recipe_declares_the_uniform_packages`). Both are about what is
-available at RUN time on a machine this process cannot probe, which is why
-neither can be left to "whatever that env happened to need":
-
-* **`python`** — every python a generated job runs is the activated env's
-  own, `$CONDA_PREFIX/bin/python3` (`running-a-job.md` § 2), and a job whose
-  env holds none stops before it starts. Its version is `host-env.txt`'s
-  `python` line (§ 3.4). See [`installation.md`](?doc=ops/installation.md)
-  *"Choosing the Python every env is built on"*.
-* **`git`** — `checkpoint.py`'s `GitNotInstalledError` tells the person to
-  activate a molbuilder env *because* "every molbuilder env ships git as a
-  conda_packages entry". That is a promise the registry has to keep, and HPC
-  sites' system git versions are inconsistent enough that the env's is the only
-  one under our control. When a save is taken is `checkpointing.md` § 9's
-  rule — every prep that writes, Task setup's Save and a group's first launch,
-  never a running job's run script.
-
-*The rule is written here and held by a test, because a package every recipe
-declares by hand, with no rule written, is how one recipe comes to lack it.*
-
-### 3.2a `opt_in` is a third thing, and it is not `optional` *(2026-09-18)*
+#### 3.2a `opt_in` is a third thing, and it is not `optional` *(2026-09-18)*
 
 `optional` means **attempted, but failure does not abort**. `opt_in` means
 **not attempted at all unless asked**. Both are string-or-flag fields on the
@@ -328,7 +293,7 @@ prefix of the env it runs in. A pin is changed in `package.json`, and the lockfi
 rewritten in that folder by the host env's own npm, its cache in that env:
 
 ```
-conda activate molbuilder      # its $CONDA_PREFIX, whose own npm runs below (installation.md M6)
+conda activate molbuilder      # its $CONDA_PREFIX, whose own npm runs below (ops/installation.md M6)
 cd molbuilder/envs/js
 npm_config_cache="$CONDA_PREFIX/var/cache/npm" "${CONDA_PREFIX:?}/bin/npm" install --package-lock-only --ignore-scripts
 ```
@@ -343,6 +308,29 @@ health check — otherwise `doctor` would be red on every machine that simply di
 not want the tooling. It is still *reported*, with the command that adds it,
 because an absence nobody can see is one nobody acts on.
 
+#### 3.2b Two packages are in EVERY recipe, and that is a rule
+
+`python` and `git` are declared by every recipe, and a test holds it
+(`test_every_recipe_declares_the_uniform_packages`). Both are about what is
+available at RUN time on a machine this process cannot probe, which is why
+neither can be left to "whatever that env happened to need":
+
+* **`python`** — every python a generated job runs is the activated env's
+  own, `$CONDA_PREFIX/bin/python3` ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2), and a job whose
+  env holds none stops before it starts. Its version is `host-env.txt`'s
+  `python` line (§ 3.4). See [`ops/installation.md`](?doc=ops/installation.md)
+  § 2.2, *Choosing the Python every env is built on*.
+* **`git`** — `checkpoint.py`'s `GitNotInstalledError` tells the person to
+  activate a molbuilder env *because* "every molbuilder env ships git as a
+  conda_packages entry". That is a promise the registry has to keep, and HPC
+  sites' system git versions are inconsistent enough that the env's is the only
+  one under our control. When a save is taken is [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9's
+  rule — every prep that writes, Task setup's Save and a group's first launch,
+  never a running job's run script.
+
+*The rule is written here and held by a test, because a package every recipe
+declares by hand, with no rule written, is how one recipe comes to lack it.*
+
 ### 3.3 What a pip record can say that a string cannot
 
 A spec string conflates three things that only coincide for an indexed package:
@@ -353,15 +341,12 @@ A spec string conflates three things that only coincide for an indexed package:
 | **source** | which index or URL supplies it | it isn't PyPI |
 | **staleness** | whether comparing versions proves it current | two trees share a version |
 
-`pyscf-properties` splits all three; `installation.md` § 3.1 tells that story.
+`pyscf-properties` splits all three; [`ops/installation.md`](?doc=ops/installation.md) § 3.1 tells that story.
 The fields that follow from it are `source`, `force` (the installed version
 cannot prove it is the declared build, so install unconditionally) and
 `fallback_to_index` (an unreachable source must not cost us the package).
 
-**`fallback_to_index` carries no flags, deliberately.** Its job is to make sure
-the package EXISTS, not to replace what is there — with a force flag, an
-unreachable source during an unrelated install would overwrite a good tree with
-a worse one.
+**`fallback_to_index` carries no flags, deliberately** — § 4.4 says why.
 
 ### 3.4 The host env's package list is one file, and two readers read it *(2026-10-04)*
 
@@ -377,9 +362,12 @@ molbuilder/envs/host-env.txt           one entry per line; `#` is a comment
     channel conda-forge                a channel the host env is solved from
     conda numpy                        a conda package, one spec
     pip PeptideBuilder <reason>        a pip package, optional, with why
+```
 
-scripts/install-env.sh     ── reads it ──►  creates the host env (`bootstrap`)
-molbuilder/envs/recipes.py ── reads it ──►  `_HOST`'s channels and packages; every recipe's python
+```mermaid
+flowchart LR
+  F["molbuilder/envs/host-env.txt"] -->|"read by"| SH["scripts/install-env.sh<br/>creates the host env (bootstrap)"]
+  F -->|"read by"| RC["molbuilder/envs/recipes.py<br/>_HOST's channels and packages;<br/>every recipe's python"]
 ```
 
 The channel rule's values are a second file of the same kind, read by the same
@@ -411,21 +399,29 @@ has one ... list" — no second copy is kept equal by a test.)*
 ### 3.5 The channels — one rule for every env *(the user, 2026-12-10, 2026-12-16)*
 
 Where a conda package comes from is decided one way for every env, the host's
-and each engine's: an explicit override first (`MOLBUILDER_CHANNELS`,
-comma-separated), as given; else, when the package manager's own configuration
-(`<manager> config --get channels`, your `.condarc`) lists a channel other than
-conda's stock `defaults`, no channel is passed, and that configuration drives
-the solve, its mirror and order with it; else the env's own channels alone, at
-strict priority (`--override-channels --strict-channel-priority`): nothing the
-configuration lists is mixed in, and a package comes from the first channel
-that has it. A site that serves conda through a mirror set in `.condarc`
-reaches every env, not the host's alone; a stock Miniconda, whose `defaults`
-carries none of the stack, is no configuration, and every env is solved from
-its own channels alone. A manager that cannot say its channels (`config --get
-channels` answering nothing it reads) is read as listing none: a mirror listed
-only in its configuration's channels is then named through
-`MOLBUILDER_CHANNELS`; one set as conda's channel alias still applies. Your
-`.condarc` is never written.
+and each engine's — the first of these that applies:
+
+1. **An explicit override** — `MOLBUILDER_CHANNELS`, comma-separated — as given.
+2. **The package manager's own configuration**
+   (`<manager> config --get channels`, your `.condarc`), when it lists a
+   channel other than conda's stock `defaults`: no channel is passed, and that
+   configuration drives the solve, its mirror and order with it.
+3. **The env's own channels alone, at strict priority**
+   (`--override-channels --strict-channel-priority`): nothing the
+   configuration lists is mixed in, and a package comes from the first channel
+   that has it.
+
+What follows from it:
+
+- A site that serves conda through a mirror set in `.condarc` reaches every
+  env, not the host's alone.
+- A stock Miniconda, whose `defaults` carries none of the stack, is no
+  configuration, and every env is solved from its own channels alone.
+- A manager that cannot say its channels (`config --get channels` answering
+  nothing it reads) is read as listing none: a mirror listed only in its
+  configuration's channels is then named through `MOLBUILDER_CHANNELS`; one set
+  as conda's channel alias still applies.
+- Your `.condarc` is never written.
 
 The rule's values — the variable, the stock list, the words that pass an env's
 own channels alone — are one declared file, `molbuilder/envs/channels.txt`,
@@ -520,8 +516,8 @@ so every install would re-attempt `conda create` on an existing env.
 ### 4.3 How a field covers each situation
 
 Each row is something an env actually needs. **None of them is a branch in the
-runner** — every one is a field on a record that a translator turns into a
-step the one door can run.
+runner** — every one is a field on a record that one of § 5's `*_step_for`
+functions turns into a step the one door can run.
 
 | the situation | expressed as | what happens | outcome when it goes wrong |
 |---|---|---|---|
@@ -598,7 +594,7 @@ provide said once, in the closing `doctor` report (§ 6) *(the person,
 resumes a source build and removes nothing; then its rebuild line. A healthy
 env is still untouched: the check reads, it installs nothing. The host env's one
 default step, its path file naming this checkout, is `bootstrap`'s own
-([`deployment.md`](?doc=ops/deployment.md) § 0).
+([`ops/deployment.md`](?doc=ops/deployment.md) § 0).
 
 **Absence only.** A version or build mismatch is `repair --include-version-fix`,
 deliberately: those rebuilds are destructive and opt-in. `install` closes
@@ -687,10 +683,9 @@ launched is never accepted.
 steps at the end. A verdict tracked beside the steps can drift from them (a
 failure announced as "SKIPPED"), so there is none.
 
-Note **which** predicate. `is_success` asks about one STEP — and is `False` for
-`DEGRADED`, because an optional package that could not be installed is honestly
-absent. `stops_the_install` asks about the INSTALL. `DEGRADED` is exactly where
-the two answers differ, and that difference is the whole point of `optional`.
+The verdict is read with `stops_the_install`, the second of § 2.2's two
+predicates — not `is_success`, which asks about one step and is `False` for
+`DEGRADED`.
 
 ### 5.4 What is deliberately outside the door
 
@@ -702,7 +697,7 @@ the verdict is derived from (§ 5.3).
 `validate.py`'s post-install probes (SIESTA's `ctest`, ELPA's `make check`)
 are not install steps and do not become them — ELPA's check enters the env
 through the one door (§ 5.6), so the bare `mpiexec` its scripts start is the
-env's ([`installation.md`](?doc=ops/installation.md) M6), and the others run
+env's ([`ops/installation.md`](?doc=ops/installation.md) M6: what runs in an env is the env's own), and the others run
 the env's binaries by path: they
 answer "is this build scientifically sane", they need a working directory and
 their own output parsing, and they report a `ProbeResult`. The rule is that every
@@ -723,7 +718,7 @@ than re-derives.
 `run_step` decides *whether* a step is accepted; this is about *how* its argv
 reaches the env's packages — and the rule is that molbuilder does not answer
 that question itself. **What it reaches is the env's own**
-([`installation.md`](?doc=ops/installation.md) M6): the door hands the manager
+([`ops/installation.md`](?doc=ops/installation.md) M6): the door hands the manager
 no active env, so the manager's activation puts the env's `bin` first on
 `PATH`; a Python it carries is named by its path, or refused
 (`builds.env_python_argv`); a tool molbuilder routes runs from its env by its
@@ -751,12 +746,16 @@ rejects. Two things follow:
   process on a broken manager, none at all on a working one — **and none on a
   machine whose record remembers it** *(2026-10-18)*: the dispatch that
   measures it saves it in this machine's record there and then
-  (`builds.remember_manager_run`, `manager_run`,
-  [`configuration.md`](?doc=configuration.md) § 5 M-2; `jobset probe` makes
+  (`builds.remember_manager_run`, `manager_run`, kept as
+  [`configuration.md`](?doc=configuration.md) § 5 M-2 says — the record's one
+  shape; `jobset probe` makes
   the same measurement for a record it writes); the door reads this machine's
   record before the first try and takes the record's word for the manager it
-  names. A record about another manager, or none to write into: the try, the
-  note and the switch, as before.
+  names, going straight to the activation hooks and saying nothing. A record
+  about another manager, or none to write into: the try, the note and the
+  switch, as before — and the note says there was no record to keep it in
+  (`jobset probe --write` writes one). Nobody re-runs anything to record a fact
+  molbuilder has measured.
 * **Not `RECOVERED`.** A declared alternative on a step means *this package may
   come from another source* (§ 4.3), and an `Outcome` describes what became of a
   package. A broken manager is a property of the **machine**: reporting every
@@ -773,22 +772,24 @@ inside `run_step` (and by `builds.build_env` for a build phase and `envs validat
 choose its environment; `run_step` takes none from its caller.
 
 **What this does NOT cover: a generated job script.** `runwrap.py` writes the
-activation line into a wrapper **verbatim from the target's record** (its
+activation line into a run script **verbatim from the target's record** (its
 `env_init`, copied by `jobset probe` on that machine from its
 `molbuilder.json`) and must keep
 doing so. That script runs on a machine this process cannot probe -- a cluster
 node, after `module load`, possibly minutes or days later -- so the only
 correct source is what was declared for that machine
-([`configuration.md`](?doc=configuration.md) § 5 M-1).
-[`installation.md`](?doc=ops/installation.md) M1 is about the env manager **on
-this machine, now**; the wrapper's activation is a declared fact
+([`configuration.md`](?doc=configuration.md) § 5 M-1: the split of fact
+against preference).
+[`ops/installation.md`](?doc=ops/installation.md) M1 (the manager activates) is
+about the env manager **on this machine, now**; the run script's activation is a declared fact
 of the target, and detecting it here would be the same error in the other
 direction.
 
 **A prefix is asked for, never derived**, and a printed remedy names the
 detected manager and never proposes destroying the env the process is running
-from: [`installation.md`](?doc=ops/installation.md) § *"One door for RUNNING"*
-M2, M3, M5.
+from: [`ops/installation.md`](?doc=ops/installation.md) § 1a, *One door for
+RUNNING*, M2 (a path is asked for), M3 (a remedy names the detected manager),
+M5 (a remedy destroys no working state).
 
 **Where it lives.** `dispatch_into_env`, `env_python_argv`, `as_carried` (the
 line a dry run prints, as the door carries it), `activation_wrapper`,
@@ -869,7 +870,7 @@ After the envs, one block about the machine:
 * **which checkout molbuilder runs** *(the user, 2026-12-10: "doctor should
   detect this, bootstrap should check and set this up")*: the checkout the host
   env's path file names, the one `doctor` runs from, the one the running server
-  loaded (its own record, [`deployment.md`](?doc=ops/deployment.md) § 1.0a) and
+  loaded (its own record, [`ops/deployment.md`](?doc=ops/deployment.md) § 1.0a) and
   the one the `molbuilder` command calls — the same, said once; different, each
   named, with the line that points them back: `bootstrap`, run from the one you
   mean (a checkout no longer there named so, with no line), and for a server
@@ -906,18 +907,20 @@ forwards: **`--dry-run` means nothing gets installed, including by the shim.**
 Creating the host env is the largest install in the flow, and planning needs
 that env, so where it is absent `bootstrap --dry-run` refuses and names the
 command that makes it work.
-The shim *consumes* two flags — `--gcc` and `--python` — and this one it reads
-and also passes on.
+The shim *consumes* two flags — `--gcc` and `--python` — and reads two it also
+passes on: `--yes` (its own confirmation as well as Python's) and this one,
+`--dry-run`.
 
 **The flag reference is Python's.** The shim's help names only what Python
 cannot know — `--gcc` and `--python`, which it consumes because `recipes.py`
 reads `MOLBUILDER_GCC` and `MOLBUILDER_PYTHON` at import time, and the two
-flags it reads and forwards — and
+flags it reads and forwards, `--yes` and `--dry-run` — and
 points at `<subcommand> --help` for the rest. **A consumed flag is parsed
 before anything reads it**: `--python` reaches the bash array of the host env's
 packages, built before any python exists, so a later parse would build the host
-env on one python and every other env on another. `--gcc` is read only
-Python-side. The help does not re-specify Python's flags: a second copy of a
+env on one python and every other env on another. `MOLBUILDER_GCC`, which
+`--gcc` sets, is read only Python-side, so the order of `--gcc`'s parse does not
+matter. The help does not re-specify Python's flags: a second copy of a
 flag surface nothing can keep in sync drifts, down to flags the Python layer
 prints as the command to run.
 
@@ -930,7 +933,7 @@ announced, so nothing is hidden.
 **`bootstrap --clean` is the shim's third owned concern** *(2026-09-17)*, and it
 is the host-env chicken-and-egg again rather than a new job: `dispatch` runs
 `<host env>/bin/python`, so the Python layer cannot wipe the env its own
-interpreter lives in (`installation.md` M5, which is why `install --clean`
+interpreter lives in ([`ops/installation.md`](?doc=ops/installation.md) M5, which is why `install --clean`
 refuses that env outright). This shell is not in that env — `${ENV_MGR}` is the
 manager's own binary — so `env remove` here is an ordinary conda command
 followed by the `create` the shim already owns. The window between them is real

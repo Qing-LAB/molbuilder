@@ -16,16 +16,16 @@ below.  ``docs/process/screenshots.md`` carries the human-facing capture
 guide (URL, viewport, zoom region per shot) for manual re-shoots when
 Playwright is unavailable; that doc and this script are two
 independent paths to the same 10-PNG set.  Any time a route is added,
-renamed, or split, BOTH this script and ``SCREENSHOTS.md`` must be
-updated.
+renamed, or split, BOTH this script and ``docs/process/screenshots.md``
+must be updated.
 
 The script obeys three load-bearing constraints documented in the
 molbuilder code; each is cited inline at the implementation site:
 
   (1) Package discovery. ``-m molbuilder`` is run from outside
       the repo root, so ``PYTHONPATH`` must include the repo root --
-      molbuilder is not pip-installed (see ``feedback_no_pip_install_e``
-      in memory + ``docs/ops/installation.md``).
+      molbuilder is not pip-installed (see ``docs/ops/installation.md``
+      M6).
   (2) Its own folders.  The server reads its config from its config
       folder (``$MOLBUILDER_CONFIG_DIR``, ``config_dir.machine_config_dir``)
       and keeps its state and runtime files under ``$XDG_STATE_HOME`` and

@@ -17,7 +17,7 @@
 # (`tests/data/prep_protocol.toml`).
 #
 # THE ORDER RECORD rides the same sidecar (v14, `structure-molstruct.md` § 1;
-# `model/overview.md` § 2.2a): null for a pair in the user order -- every pair
+# `model/atom-index.md` § 4): null for a pair in the user order -- every pair
 # written for a person -- and, for an engine's own record in the engine's
 # order, the key and both directions, read back whole or refused.
 #

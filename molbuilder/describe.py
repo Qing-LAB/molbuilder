@@ -297,9 +297,9 @@ def refuse_described(dest) -> None:
     calculation's folder, or one holding a calculation below it, is
     refused, naming that calculation.  Asked by every door that
     describes -- `molbuilder describe`, the hand-over and a kind's own
-    describe (`transport.describe`, `engines/transport.md` § 3.8.2a) --
-    before anything is written.  Each folder is named by its address from
-    the projects root (`projects.address`)."""
+    describe (`transport.describe`, `engines/transport-tab.md` § 4) -- before
+    anything is written.  Each folder is named by its address from the projects
+    root (`projects.address`)."""
     from .calcdirs import calculation_above, calculation_below, described
     from .projects import address
     if described(dest):
@@ -340,7 +340,7 @@ def write_description(desc: Description, dest, *,
 
     A transport calculation's junction is never written here: its first
     prep composes it from its citation, or takes the one a finished
-    calculation ran (`engines/transport.md` § 2a.16).
+    calculation ran (`engines/transport-reuse.md`).
     """
     out_dir = Path(dest)
 

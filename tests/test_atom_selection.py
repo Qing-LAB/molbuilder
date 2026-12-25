@@ -71,7 +71,7 @@ class TestPrimitives:
         "everything except ..." -- the bridge of a centred junction, the standard
         lead-picker recipe below -- silently loses or gains atoms, and the deck is
         written for the wrong ones. Grammar: `selection.py`; the 0-based internal
-        index is `model/overview.md` § 2.
+        index is `model/atom-index.md` § 1.
         """
         assert evaluate(All(), junction_struct) == frozenset(range(11))
 
@@ -82,7 +82,7 @@ class TestPrimitives:
         the first contiguous run would give a junction one lead and nothing
         downstream would notice, because every consumer just takes the set it is
         handed. `by_element` is also the kind name the JS filter translates to
-        (`structure-annotations.md` § 6).
+        (`web/molview.md` § 9.5).
         """
         # All Au atoms across both electrodes:
         sel = evaluate(ByElement(("Au",)), junction_struct)
@@ -176,7 +176,7 @@ class TestPrimitives:
 
         Both conventions this could drift to are silent: a half-open upper bound
         drops the last atom of every electrode, and 1-based parsing shifts the whole
-        selection by one atom. `model/overview.md` § 2 fixes the internal base
+        selection by one atom. `model/atom-index.md` § 1 fixes the internal base
         at 0; a range typed on the filter panel comes as typed, with ``first``
         1, and is counted from there (`ByIndexRange.first`, `web/molview.md`
         § 9.5).
@@ -199,7 +199,7 @@ class TestPrimitives:
         """Atom numbers typed on a CJK keyboard (`１-３`) came to the filter
         refused, though they are the numbers a person reads.  The one reader
         of a number list reads them as the digits they are (NFKC,
-        `model/overview.md` § 2; `web/molview.md` § 9.5)."""
+        `model/atom-index.md` § 2; `web/molview.md` § 9.5)."""
         sel = evaluate(ByIndexRange("１-３", first=1), junction_struct)
         assert sel == frozenset([0, 1, 2])
 
@@ -252,7 +252,7 @@ class TestPrimitives:
         A click set is the one selection with no rule behind it: it is stored as data
         so the panel can round-trip it through `/api/selection/eval` and get the same
         atoms back. Renumbering here would move the highlight off the atom the person
-        clicked. 0-based, per `model/overview.md` § 2.
+        clicked. 0-based, per `model/atom-index.md` § 1.
         """
         sel = evaluate(ByClick((3, 5, 8)), junction_struct)
         assert sel == frozenset([3, 5, 8])
@@ -475,7 +475,7 @@ class TestRoundTrip:
 
         A CROSS-LANGUAGE contract, which is why it is asserted rather than left to
         review: `rowToRule` in `lib/molview/stores.js` builds these dicts by
-        hand (`structure-annotations.md` § 6 -- `by_element` to `by_element`,
+        hand (`web/molview.md` § 9.5 -- `by_element` to `by_element`,
         `by_index` to `by_index_range`, `by_residue` to `by_residue_name`,
         `by_label` to `by_region`), and nothing in Python fails when the two sides
         disagree: the browser simply gets a 400 "unknown op" for a filter it drew

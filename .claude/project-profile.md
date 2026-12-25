@@ -18,7 +18,8 @@
   domain (R2) — a guide explains, a reference is never binding — and the
   index's *Owns* column says what each chapter owns; the owner of a rule is
   the contract that states it. `docs/toc.json` is their index, regenerated
-  only by `GET /api/docs/toc`, never by hand. `docs/archive/` is history, not rules.
+  by `GET /api/docs/toc`; its only hand edits are a new folder's group and a
+  top-level document's spine line (`docs/web/tabs.md` § 5.3). `docs/archive/` is history, not rules.
 - `docs/architecture.md` § 3 indexes the modules by layer and object;
   `docs/execution/architecture.md` names each module's floor and the door
   (the one function) other code asks for each fact — "one home" means a fact
@@ -28,7 +29,7 @@
   saves; `job-system.md` and `job-request.md` the jobs; `runs-of-points.md`
   the run of points — the walk, the index, the declaration
   (`jobset.points.PointsOf`), the kind's pick and what a planned point's
-  folder holds (§ 1.2); `run-reports.md` a run's events and who sends each.
+  folder holds (§ 1.2b); `run-reports.md` a run's events and who sends each.
 
 ## Prior art
 
@@ -62,7 +63,7 @@ imports. Check: build the bundle in scratch and import every member with the
 job env's own Python, by its path, `-I` and no molbuilder on the path;
 `tests/test_monitor_notify_policy.py::test_each_bundle_loads_on_the_packages_its_row_allows_alone`
 does every bundle on its row's packages alone. A point its job plans in a
-container holds only what is its own (`runs-of-points.md` § 1.2, *What a
+container holds only what is its own (`runs-of-points.md` § 1.2b, *What a
 planned point's folder holds*): it runs the container's one copy of the
 programs, and every program a run script starts or checks is named through
 `_mb_programs` (`runwrap.PROGRAMS_VAR`, `runwrap._program`; `..` for a planned point, `.` otherwise)
@@ -147,7 +148,7 @@ its readers.
   `read_force_constant_run`, the declaration's `continues_at` and `parts_of`,
   and the Results tab's joined steps (`runstatus.point_steps`); it travels in
   the SIESTA vibration's bundle, so a change is checked there too
-  (`engines/vibration.md` § 5.11, part 6).
+  (`engines/vibration-siesta-run.md` § 6, *The call's parts*).
 
 ### The pages
 
@@ -168,7 +169,7 @@ its readers.
   `web/molview.md` § 6.8).
 - `lib/plot-box.js` `draw` — every Results chart but the spectrum's: its box,
   its toolbar, each y-axis title fitted to its panel (`web/results.md`
-  § 2.5); the spectrum chart's sealed copy keeps the same rule
+  § 1.3); the spectrum chart's sealed copy keeps the same rule
   (`web/spectrumchart.md` § 6.2), so a change to one is made to both, and
   asked at each (the Load card's test and the spectrum's).
 
@@ -278,7 +279,7 @@ carries because a test cannot) and `docs/process/conventions.md`.
 | **execution** | `docs/execution/` | `jobset/`, `bench/`, `scheduler/`; `runwrap`, `script_emit`, `runpoints`, `runfiles`, `warmfiles`, `runrecord`, `runs`, `report_cards`, `report_fields`, `calcdirs`, `calculation`, `checkpoint`, `monitor`, `monitor_log`, `wrapper_log`, `pipeline_log`, `identity`, `job_request`, `joblist`, `jobs_cli`, `describe`, `paths`, `persist`, `projects`, `resolve`, `deck_record`, `catalogue_tables`, `engine_table`, `kind_table` |
 | **pages** | `docs/web/` | `web/`; `jupyter`, `modify` |
 | **installing and serving** | `docs/ops/` | `envs/`, `scripts/install-env.sh`; `serve_daemon`, `auth_setup`, `reload_protocol`, `diagnostics` |
-| **the spine** | `docs/README.md`, `docs/toc.json`, `docs/architecture.md`, `docs/design.md`, `docs/workflow.md`, `docs/configuration.md`, `docs/backend-architecture.md`, `docs/process/`, `docs/plans/`, `docs/img/`, `README.md` | `cli`, `cli_edge`, `__main__`, `__init__`, `constants`, `units`, `placement`, `config_dir`, `runtime_config`; `tools/`, `scripts/` but `install-env.sh`; `tests/`, the notes-and-tests reader's alone; the repository's own files (`pyproject.toml`, `Makefile`, `package-lock.json`, `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `LICENSE`, this profile) |
+| **the spine** | `docs/README.md`, `docs/toc.json`, `docs/architecture.md`, `docs/design.md`, `docs/workflow.md`, `docs/configuration.md`, `docs/process/`, `docs/plans/`, `docs/img/`, `README.md` | `cli`, `cli_edge`, `__main__`, `__init__`, `constants`, `units`, `placement`, `config_dir`, `runtime_config`; `tools/`, `scripts/` but `install-env.sh`; `tests/`, the notes-and-tests reader's alone; the repository's own files (`pyproject.toml`, `Makefile`, `package-lock.json`, `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `LICENSE`, this profile) |
 
 ## Milestones
 

@@ -1,5 +1,5 @@
 """WHICH INDEX A FILE'S ATOMS ARE LISTED BY -- the one reader of the atom
-index map, for any file or run folder (`model/overview.md` § 2.2b).
+index map, for any file or run folder (`model/atom-index.md` § 5.4).
 
 MODULE  atom_index (floor 2: it reads a run's deck through the run door)
 ROLE    :func:`atom_index_map` -- the map a file states of itself (F1), its
@@ -42,12 +42,12 @@ _RUNS_NAMED = 8
 
 
 def atom_index_map(path) -> AtomIndexMap:
-    """THE ATOM INDEX MAP of ``path`` (`model/overview.md` § 2.2b): a file
-    molbuilder wrote (its own fields, F1), a structure pair (its sidecar,
-    F4), a deck (its own block), an engine's file or a run folder (its run's
-    deck, F3).  A folder that is no run is refused, naming the run folders
-    it holds; a lead's file in another rung's run, naming its rung (I6).
-    An engine's input says its own text counts as its engine does (F5)."""
+    """THE ATOM INDEX MAP of ``path`` (`model/atom-index.md` § 5.4): a file
+    molbuilder wrote (its own fields, F1), a structure pair (its sidecar, F4),
+    a deck (its own block), an engine's file or a run folder (its run's deck,
+    F3).  A folder that is no run is refused, naming the run folders it holds;
+    a lead's file in another rung's run, naming its rung (I6).  An engine's
+    input says its own text counts as its engine does (F5)."""
     p = Path(path)
     if p.is_dir():
         return _of_folder(p)
@@ -61,11 +61,11 @@ def atom_index_map(path) -> AtomIndexMap:
 
 def parsed(path, **kwargs):
     """A FILE'S PARSE WITH WHOSE ORDER IT IS -- ``postprocess.parse``'s
-    question, answered here (its words there; `model/overview.md` § 2.2b):
-    the registry's parse in the file's own order, a parser that keeps its
-    reading handed the run's map (:func:`atom_index_map`), and on a reading
-    of a structure or of a run's steps the map of that reading
-    (:func:`of_reading`) and each structure on its run's order record
+    question, answered here (its words there; `model/atom-index.md` § 5): the
+    registry's parse in the file's own order, a parser that keeps its reading
+    handed the run's map (:func:`atom_index_map`), and on a reading of a
+    structure or of a run's steps the map of that reading (:func:`of_reading`)
+    and each structure on its run's order record
     (:func:`_on_the_order_record`)."""
     from .parse import detect
     parser = detect(path)
@@ -85,8 +85,8 @@ def parsed(path, **kwargs):
 
 def _on_the_order_record(res, path, atoms):
     """``res`` with the order record of the file ``path`` on each structure it
-    reads (`model/overview.md` § 2.2a, I5) -- a file listed by engine index, the
-    record its run's deck states, of the atoms that record is over; a
+    reads (`model/atom-index.md` § 4.2, I5) -- a file listed by engine index,
+    the record its run's deck states, of the atoms that record is over; a
     mid-flight placeholder is not.  Nothing else of the run is put on it: this
     is the file's reading.  A pair's reading carries its sidecar's record
     already: every reader of a `.xyz` with its sidecar reads it through the
@@ -112,16 +112,16 @@ def _on_the_order_record(res, path, atoms):
 
 
 def of_reading(path, reading) -> AtomIndexMap:
-    """THE ATOM INDEX MAP a reader states of a file it read (§ 2.2b, F3):
-    ``reading`` that file's parse, a structure or a run's steps.  The block the
-    reading itself carries (a trajectory log's header), read by the map's one
-    reader and checked; else what :func:`atom_index_map` answers of ``path``
-    (its sidecar, its run's deck); else -- ``path`` ``None`` the standard input,
-    a file nothing of ours answers, a run whose deck states no order (I9) or no
-    atom count, a file whose atom count that answer disagrees with -- the engine
-    column the file's own rows are, the user's not known, ``atom_index_why``
-    saying why (F1).  A reading with no finished geometry yet has no count to
-    set against."""
+    """THE ATOM INDEX MAP a reader states of a file it read
+    (`model/atom-index.md` § 5.2, F3): ``reading`` that file's parse, a
+    structure or a run's steps.  The block the reading itself carries (a
+    trajectory log's header), read by the map's one reader and checked; else
+    what :func:`atom_index_map` answers of ``path`` (its sidecar, its run's
+    deck); else -- ``path`` ``None`` the standard input, a file nothing of ours
+    answers, a run whose deck states no order (I9) or no atom count, a file
+    whose atom count that answer disagrees with -- the engine column the file's
+    own rows are, the user's not known, ``atom_index_why`` saying why (F1).  A
+    reading with no finished geometry yet has no count to set against."""
     structure = getattr(reading, "structure", None)
     if structure is not None:
         n_atoms, stated = structure.n_atoms, None
@@ -413,7 +413,7 @@ def _of_pair(geometry: Path,
             stated_by=str(geometry))
     # THE PAIR AS THE CODEC'S READ TAKES IT -- one reader: a map against its
     # order record, a geometry changed since its pin, refused here as there
-    # (`model/overview.md` § 2.2b; `structure-molstruct.md` § 1, § 3).
+    # (`model/atom-index.md` § 5; `structure-molstruct.md` § 1, § 3).
     from .workingcopy_structure import ORDER_UNSTATED, StructureCodec
     if geometry.is_file() and molstruct.is_geometry(geometry):
         StructureCodec().load(geometry, frames=True, said_out=[],
@@ -475,11 +475,11 @@ def _of_nc(p: Path) -> Optional[AtomIndexMap]:
 
 def _of_json(p: Path) -> Optional[AtomIndexMap]:
     """The map a JSON record that holds atoms states of itself -- its
-    ``atom_index_map`` block (`model/overview.md` § 2.2b, F1:
-    `molbuilder runtime-info`'s file, under its catalogue name or an
-    ``--out`` one, a kept `watch parse` answer) -- read as every record is
-    (`persist.read_object`); ``None`` where it states none, and a file or a
-    stated map that does not read refused."""
+    ``atom_index_map`` block (`model/atom-index.md` § 5.2, F1: `molbuilder
+    runtime-info`'s file, under its catalogue name or an ``--out`` one, a kept
+    `watch parse` answer) -- read as every record is (`persist.read_object`);
+    ``None`` where it states none, and a file or a stated map that does not
+    read refused."""
     from .persist import read_object
     try:
         block = read_object(p).get(MAP_KEY)

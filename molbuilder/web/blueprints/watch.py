@@ -246,10 +246,10 @@ def _frame0_structure(
     Returns ``None`` when there are no frames.  A field the run's deck states
     that the structure refuses is REFUSED, the structure's own
     ``ValueError``, which the path load answers with its sentence: the view
-    applies every field the deck states (`model/overview.md` § 2.2a, I5),
-    and a run shown without the one it could not apply would be shown in an
-    order nothing marks.  (A block that cannot be read at all is refused
-    before here, by the run door.)
+    applies every field the deck states (`model/atom-index.md` § 4.2, I5), and
+    a run shown without the one it could not apply would be shown in an order
+    nothing marks.  (A block that cannot be read at all is refused before here,
+    by the run door.)
     """
     frames = (data or {}).get("frames")
     if not frames:
@@ -274,9 +274,9 @@ def _load_view(data: Optional[Dict[str, Any]], *,
 
 def _run_notices(view) -> List[Dict[str, Any]]:
     """WHAT THE LOAD SAYS OF THE RUN its file belongs to -- a deck written
-    before the order its atoms are in was recorded (`model/overview.md`
-    § 2.2a, I9) -- the load's one run view (:func:`_load_view`) asked; none
-    for an upload, which has no run.
+    before the order its atoms are in was recorded (`model/atom-index.md`
+    § 4.2, I9) -- the load's one run view (:func:`_load_view`) asked; none for
+    an upload, which has no run.
 
     What the run says about the structure it ran on -- the labels its deck
     declared, its box, its ``info`` -- rides frame 0's envelope

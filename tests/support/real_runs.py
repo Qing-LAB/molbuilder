@@ -36,7 +36,7 @@ Each is the session fixture of its name in `tests/conftest.py`:
   run in phases of the road's CO2, listed O O C with the carbon held, so its
   decks are in the engine's held-first order (`support.road.CO2`; plan
   T-CO2): its `relax` call, its `fc` call and the two stretches' five
-  optical calls (`engines/vibration.md` § 5.11), waited on;
+  optical calls (`engines/vibration-siesta-run.md`), waited on;
 * :func:`sweep` (``real_h2_sweep``) -- a SIESTA vibration's displacement
   sweep (:func:`swept`) on the road's H2 stated relaxed: two force-constant
   stages, each launched and waited on, the calculation summarized
@@ -835,21 +835,21 @@ def _result_kept_as_it_grows(run: RealRun, tmp_path_factory, stage: str):
 def vibration(tmp_path_factory, *, order: Optional[str] = None,
               name: str = "vibration") -> RealRun:
     """The vibration kind's one run in phases of the road's CO2
-    (`engines/vibration.md` § 5.11): the one stage `freq`, one rank, one
+    (`engines/vibration-siesta-run.md`): the one stage `freq`, one rank, one
     thread, its optical phase asked for the two stretches
     (:data:`CO2_OPTICAL`), prepared and launched here, waited on -- its
     `relax` call, its `fc` call and the nine optical calls, the equilibrium
     and every mode's two sides, each a point of the run -- the stretches'
-    run, the bends' left out (§ 5.12, part 0).  ``order``, the stage's
-    ``raman-order`` as a person writes it before the launch (§ 5.12, part
-    0, item 2); ``name``, the road's."""
+    run, the bends' left out (`engines/vibration-raman.md` § 3).  ``order``, the stage's
+    ``raman-order`` as a person writes it before the launch (`engines/vibration-raman.md`
+    § 3.1, item 2); ``name``, the road's."""
     with on_the_road(tmp_path_factory, name) as tree:
         run = RealRun(tree=tree, bundle=co2_vibration(tree, optical=True))
         prepped(run, "prep freq", 1)
         if order is not None:
             from molbuilder.jobset.naming import stage_home
             from molbuilder.task import of as task_of
-            # THE FILE BY THE NAME THE CHAPTER GIVES IT (§ 5.12, part 0, item 2).
+            # THE FILE BY THE NAME THE CHAPTER GIVES IT (`engines/vibration-raman.md` § 3.1, item 2).
             (stage_home(run.bundle, task_of(run.bundle), "freq").dir
              / "raman-order").write_text(order)
         with _result_kept_as_it_grows(run, tmp_path_factory, "freq"):
@@ -857,7 +857,7 @@ def vibration(tmp_path_factory, *, order: Optional[str] = None,
                   "--mode", "direct", "--foreground", "--yes")
     # IT REACHED ITS END, by the one status door: every reader of the run
     # reads a run that finished, every call of it done or left out -- its
-    # mode off (`engines/vibration.md` § 5.12, part 0;
+    # mode off (`engines/vibration-raman.md` § 3;
     # `runs-of-points.md` § 1.2, *The kind's pick*, rule 7).
     status = stage_status(run.bundle, "freq")
     assert status.state == "finished", (status.state, status.detail)
@@ -1097,7 +1097,7 @@ def water_probed(tmp_path_factory) -> RealRun:
     """Free water, infrared on, the per-mode probe on the modes the list names
     -- ``1, 3, 9``, of three: 9 names none (`engines/vibration.md` § 4.8) --
     at three nodes of each mode's thermal state at 300 K, the bend and the
-    antisymmetric stretch, both stiff against kT (§ 6.11, part 4).  Raman's 6N
+    antisymmetric stretch, both stiff against kT (`engines/vibration-record.md` § 4).  Raman's 6N
     SCFs are not its subject, and Raman is off by default."""
     return water_vibration(
         tmp_path_factory, "probed",

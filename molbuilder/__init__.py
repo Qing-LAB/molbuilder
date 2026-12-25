@@ -49,8 +49,8 @@ from .structure import Structure
 #: moves with new functionality, the last with everything else -- a change
 #: to what a file says among it -- each version with its line in
 #: `docs/process/changelog.md`; the first with a release the user declares
-#: (`process/conventions.md` § 2, *Versioning*).
-__version__ = "2.116.3"
+#: (`process/conventions.md` § 2a).
+__version__ = "2.116.4"
 
 #: THE BUILDERS ARE NOT RE-EXPORTED HERE.  Python loads this module before
 #: any module inside the package, so whatever it imports loads under every

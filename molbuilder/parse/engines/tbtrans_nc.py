@@ -298,7 +298,7 @@ def kept_state(path, *, need_user: bool = False) -> Kept:
     """What is kept of data file ``path``'s reading, without reading it or
     the digest's tables (`model/parse.md` § 5e) -- ``need_user``: a run of
     ours holds the file, so a digest stating no user index is out of date
-    (`model/overview.md` § 2.2b)."""
+    (`model/atom-index.md` § 5)."""
     path = Path(path)
     size = path.stat().st_size
     claim = _read_claim(_claim_path(path))
@@ -379,11 +379,11 @@ def _digest_at(digest: Path, version: Tuple[int, int], part: Tuple[str, ...],
 def kept_at(digest, version, *, need_user: bool = False
             ) -> Optional[TransmissionResult]:
     """THE READING A DIGEST IS, where its data file is not beside it -- an
-    export's zip (`engines/transport.md` § 2a.12, *A PDOS of the atoms you
+    export's zip (`engines/transport-results.md` § 6, *A PDOS of the atoms you
     choose, from the files*): ``digest`` read when it states the data file
-    ``version`` -- ``(size, modification time in ns)``, the reading a
-    transport data file was composed from -- ``None`` when it states
-    another, or does not read (``need_user`` as :func:`kept_state`)."""
+    ``version`` -- ``(size, modification time in ns)``, the reading a transport
+    data file was composed from -- ``None`` when it states another, or does not
+    read (``need_user`` as :func:`kept_state`)."""
     digest = Path(digest)
     if not digest.is_file():
         return None
@@ -520,7 +520,7 @@ def _digest_variables(path: Path, result: TransmissionResult,
     reading, what the data file states of its geometry and electrodes, and
     TBtrans's own k-averages from their text files -- ``(dims, variables,
     values)``; the atom axis as ``atoms``, its atom index map
-    (`model/overview.md` § 2.2b)."""
+    (`model/atom-index.md` § 5)."""
     import numpy as np
     from molbuilder.ncdata import Var, axis_values, coordinate
     data = path.name
@@ -749,7 +749,7 @@ class TBTransNcFileParser(FileParser):
         handed by the caller that knows the run (this parser knows no
         calculation): the digest states it, and a kept one stating no user
         index is read again; none -- a file no run of ours holds -- the
-        engine index alone (`model/overview.md` § 2.2b, F3)."""
+        engine index alone (`model/atom-index.md` § 5.2, F3)."""
         path = Path(path)
         need_user = atoms is not None and atoms.user is not None
         if not (fresh or take_over):

@@ -121,7 +121,7 @@ def test_the_declared_TYPE_agrees_with_the_annotation(engine, cls):
 
 
 def test_the_probes_node_counts_are_the_rules():
-    """`engines/vibration.md` § 6.11, part 4: the probe's node counts have one
+    """`engines/vibration-record.md` § 4: the probe's node counts have one
     home, `vibration.OFFERED_NODES`, which travels beside the job -- the
     catalogue's `probe_nodes` offers exactly those, its default the rule's
     (`vibration.DEFAULT_NODES`).  THE SILENT
@@ -134,7 +134,7 @@ def test_the_probes_node_counts_are_the_rules():
 
 
 def test_the_raman_steps_offered_are_the_rules():
-    """`engines/vibration.md` § 5.11, part 9: the Raman step's two rules have
+    """`engines/vibration-raman.md` § 1: the Raman step's two rules have
     one home, `vibration.RAMAN_STEPS`, which the record step plans each optical
     call by beside the job -- the catalogue's `raman_step` offers exactly
     those, its default half of each mode's zero-point amplitude (the user,

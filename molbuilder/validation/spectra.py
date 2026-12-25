@@ -277,7 +277,7 @@ def spectra_render_checks(struct: Structure, cfg, *,
     frozen_now = sorted(int(i) for i in (cfg.frozen_indices or []))
     if frozen_now:
         # NAMED IN THE USER ORDER -- a viewer's structure may be an engine's
-        # (`model/overview.md` § 2.2a, `Structure.atoms_named`).
+        # (`model/atom-index.md` § 4, `Structure.atoms_named`).
         named = (struct.atoms_named(frozen_now)
                  if hasattr(struct, "atoms_named") else atom_words(frozen_now))
         issues.append(Issue(
@@ -370,7 +370,7 @@ def spectra_render_checks(struct: Structure, cfg, *,
             ))
 
     # A METHOD WITH NO SOLVENT enters nothing: the catalogue says so, its
-    # `active_when` waiting on a solvent being set (engines/template.md § 5)
+    # `active_when` waiting on a solvent being set (engines/template.md § 6.2a)
     # -- the settings gate says it once, for every kind.
 
     # --- symmetry: honoured where the deck can (engines/vibration.md § 4.2)
@@ -429,7 +429,7 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     is this route's own: the two states of the person's box -- unticked the run's relaxation phase runs
     first, ticked the force constants are taken at the geometry as given
     and the job's finish measures it (`engines/vibration.md` § 2.2, § 5.8,
-    § 5.11).
+    `engines/vibration-siesta-run.md`).
     """
     from ..template import setting_label
     issues: List[Issue] = []
@@ -463,11 +463,11 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
     # THE RELAXATION IS THE PERSON'S EXPLICIT CHOICE (`engines/vibration.md`
     # § 2.2, § 5.8), made with one box.  Unticked, the run relaxes first --
     # its relaxation call before the force constants, to this template's own
-    # tolerance (§ 5.11) -- and the finding says so.  Ticked, nothing relaxes, and the
-    # finding is a WARNING in plain words: off a stationary point the
-    # frequencies will be off; the job's finish measures the reference-step
-    # forces against the same tolerance and says whether the statement held.
-    # Never a refusal: the statement is the person's to make.
+    # tolerance (`engines/vibration-siesta-run.md`) -- and the finding says so.
+    # Ticked, nothing relaxes, and the finding is a WARNING in plain words: off
+    # a stationary point the frequencies will be off; the job's finish measures
+    # the reference-step forces against the same tolerance and says whether the
+    # statement held.  Never a refusal: the statement is the person's to make.
     _tol = getattr(cfg, "relax_force_tol", None)
     _tol_text = (f"{float(_tol):g} {_FORCE_UNIT}" if _tol is not None
                  else "the template's relax_force_tol")
@@ -746,20 +746,19 @@ def check_vibration_description(task, ladder, *,
     """A VIBRATION DESCRIPTION'S OWN CHECKS, before any deck is written --
     the kind table's ``description_checks``, run by the description's check
     (`validation.task.preflight`): a *Refine Raman* stage's notes
-    (`engines/vibration.md` § 5.12, item 3).  A stage that takes the first
+    (`engines/vibration-raman.md` § 4, item 3).  A stage that takes the first
     stage's force constants over (the kind table's ``carried`` part,
-    `kind_table.part_of`; none on an engine that names none) is told
-    each level-of-theory setting (`parse.contract.contract_fields_of`) and
-    k-point setting it states otherwise than the first stage, compared as a
-    record's settings are (`sidecar.same_setting`) -- the modes it takes over were
-    computed at the first stage's, so its Raman is not its own model's --
-    and a light's direction it states otherwise -- it would refine another
-    quantity; the first stage with the switch on is told it takes nothing
-    over.  ``ladder`` is the resolved ladder, ``[(stage, config)]``, empty
-    where no template is in hand.  Notes, never refusals: the run goes as
-    set.  ``refused`` is the description check's, unread here -- the
-    switch and the settings it compares are no override the setting door
-    refuses."""
+    `kind_table.part_of`; none on an engine that names none) is told each
+    level-of-theory setting (`parse.contract.contract_fields_of`) and k-point
+    setting it states otherwise than the first stage, compared as a record's
+    settings are (`sidecar.same_setting`) -- the modes it takes over were
+    computed at the first stage's, so its Raman is not its own model's -- and a
+    light's direction it states otherwise -- it would refine another quantity;
+    the first stage with the switch on is told it takes nothing over.
+    ``ladder`` is the resolved ladder, ``[(stage, config)]``, empty where no
+    template is in hand.  Notes, never refusals: the run goes as set.
+    ``refused`` is the description check's, unread here -- the switch and the
+    settings it compares are no override the setting door refuses."""
     from ..kind_table import part_of
     carried_phases = part_of(str(task.calculation), str(task.engine),
                              "carried")

@@ -101,7 +101,8 @@ def _emitter_fields(config_cls) -> tuple:
     Deliberately not every field of ``Resources``: a partition or a wall time
     reaches the wrapper and never the deck, and handing them to the emitter
     would invite it to render one.  The line between them is already drawn on
-    the field itself, by the machine-answered flag, so this asks it.
+    the field itself, by the launch-shape flag (``allocation``), so this asks
+    it.
     """
     import dataclasses
     from .template import items_of
@@ -916,8 +917,8 @@ def effective_config(template, overrides: Mapping[str, Any], *,
 
     **It lives HERE, in floor 3, and not in an engine package**.  The body is
     entirely engine-agnostic — it reads the dataclass's own fields.
-    ``generator.md`` § 7's rule (`architecture.md` A18): adding an engine
-    adds records and a seam, and no shared code branches on its name.
+    `execution/architecture.md` A18: adding an engine adds records and a
+    seam, and no shared code branches on its name.
 
     Two rules from § 4 shape what this returns, and both are about keeping a
     stage from becoming a special case:
@@ -1166,8 +1167,8 @@ def card_values(request, stage=None):
     return out
 
 
-# THE RUN CARD'S TWO HALVES, split by the catalogue's own answer: a
-# machine-answered item is the launch SHAPE (:func:`declared_run_shape`), any
+# THE RUN CARD'S TWO HALVES, split by the catalogue's own answer: an
+# ``allocation`` item is the launch SHAPE (:func:`declared_run_shape`), any
 # other a run setting over the catalogue's default (:func:`card_settings`) --
 # each value read through the setting door (:func:`card_values`), so the two
 # cannot disagree about what a name means.  The catalogue's words for a launch

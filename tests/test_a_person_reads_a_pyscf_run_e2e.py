@@ -165,7 +165,7 @@ def test_the_trajectory_beside_a_run_s_progress_log_and_the_atom_index_door_read
     the same whichever of the two files a person opens -- and it says which
     files it took them from (rule 4): the progress log, and PySCF's own log,
     counting the steps it gave an SCF history.  The atom index door answers the
-    log by the map its header states (`model/overview.md` § 2.2b), not by
+    log by the map its header states (`model/atom-index.md` § 5.4), not by
     its run's deck.
 
     THE SILENT FAILURE: the two files of one run telling a person two

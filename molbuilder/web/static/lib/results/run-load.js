@@ -12,7 +12,7 @@
  *           the server's words (`_words`); what each percentage is a fraction
  *           of (`computation.memory.basis_said`); the phases' words
  *           (`verdict.phase_words`).
- * Draws through the page's framework alone (§ 2.5, *Shared, not copied*):
+ * Draws through the page's framework alone (`web/results.md` § 1.3):
  *           the one plot box (`lib/plot-box.js`), the theme and its series
  *           palette (`lib/plot-theme.js`), a threshold's dashed line
  *           (`thresholdMark`), the legend under the axis (`legendBelow`), the

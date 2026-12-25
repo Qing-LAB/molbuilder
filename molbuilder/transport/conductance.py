@@ -31,11 +31,11 @@ except ImportError:                         # beside a job
 def per_spin_channel(curves: Dict[str, Sequence[float]], spin: str
                      ) -> List[float]:
     """T(E) PER SPIN CHANNEL, the transmission G = G0 · T(E_F) is read on
-    (`engines/transport.md` § 2a.12): the unpolarized channel's as it is; a
-    polarized point's two averaged, (T↑ + T↓)/2.  ``curves`` holds each
-    channel the run wrote, its T on the one grid; a channel the deck's
-    ``spin`` has TBtrans write and ``curves`` lacks is :class:`ValueError`,
-    in the words that say the point not done."""
+    (`engines/transport-results.md`): the unpolarized channel's as it is; a
+    polarized point's two averaged, (T↑ + T↓)/2.  ``curves`` holds each channel
+    the run wrote, its T on the one grid; a channel the deck's ``spin`` has
+    TBtrans write and ``curves`` lacks is :class:`ValueError`, in the words
+    that say the point not done."""
     want = TBT_SPIN_CHANNELS[spin]
     missing = [c for c in want if c not in curves]
     if missing:
@@ -77,10 +77,9 @@ def spin_of(params) -> str:
 def frames_average(weights: Sequence[float], values: Sequence[float]
                    ) -> float:
     """THE FRAMES' AVERAGED CONDUCTANCE, one value a frame each at the
-    frames' stated weights, ``sum_f W_f G_f`` (`engines/transport.md`
-    § 2a.12) -- the one rule the record's averaged conductance
-    (`frame_average`) and a round's report line (`transport.run_words`,
-    beside the job) take."""
+    frames' stated weights, ``sum_f W_f G_f`` (`engines/transport-results.md`)
+    -- the one rule the record's averaged conductance (`frame_average`) and a
+    round's report line (`transport.run_words`, beside the job) take."""
     return math.fsum(float(w) * float(x) for w, x in zip(weights, values))
 
 

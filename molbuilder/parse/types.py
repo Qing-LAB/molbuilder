@@ -132,7 +132,7 @@ class TrajectoryResult(ParseResult):
     runtime_info:  Dict[str, Any] = field(default_factory=dict)
     parse_warnings: List[ParseWarning] = field(default_factory=list)
     result_kind:   str = "trajectory"
-    #: WHOSE ORDER ITS ATOMS ARE IN (`model/overview.md` § 2.2b): what the
+    #: WHOSE ORDER ITS ATOMS ARE IN (`model/atom-index.md` § 5): what the
     #: post-processing layer, which knows the run, states on the answer;
     #: ``None`` from the registry itself, which knows none.
     atom_index_map: Any = None
@@ -213,7 +213,7 @@ class TransmissionResult(ParseResult):
     the file it read (``version``: its size, its modification time in ns),
     whether it was answered from the file's kept reading (``kept``), and
     its atoms' index map (``atom_index_map``, listed by engine index --
-    `model/overview.md` § 2.2b)."""
+    `model/atom-index.md` § 5)."""
     channel: str = ""
     energy_ev: Tuple[float, ...] = ()
     dos: Any = None

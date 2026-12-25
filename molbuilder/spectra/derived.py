@@ -1,6 +1,6 @@
 """A mode's DERIVED values -- one derivation, for every writer of a result
-file and for the reader's check (`engines/vibration.md` § 6.6, § 6.11, part 3,
-I16).
+file and for the reader's check (`engines/vibration.md` § 6.6,
+`engines/vibration-record.md` § 3, I16).
 
 MODULE  spectra.derived (L2 by the index, `architecture.md`; it imports
         the activity classes, the oscillator's mechanics (`oscillator`), a
@@ -22,14 +22,13 @@ ROLE    from what a mode STATES -- its frequency, its canonical eigenvector
         largest zero-point move, the reduced mass and force constant, and
         the block of each mode's spread and mean quanta at the modes' own
         temperatures, and a probed mode's nodes, weights, average, shift and
-        marks (`vibration.probe_derivations`, `engines/vibration.md` § 6.11,
-        part 4) -- each by its one home (`oscillator`, `vibration`), composed
-        there; this module states them -- and, where a result stores its
-        force constants, the modes themselves checked against them by
-        the one harmonic path (:func:`modes_disagreements`, § 6.6); the
-        degenerate sets its modes make (:func:`sets_of`), and those a
-        result states checked against them (:func:`sets_disagreements`,
-        § 4.5, § 6.6)
+        marks (`vibration.probe_derivations`, `engines/vibration-record.md`
+        § 4) -- each by its one home (`oscillator`, `vibration`), composed
+        there; this module states them -- and, where a result stores its force
+        constants, the modes themselves checked against them by the one
+        harmonic path (:func:`modes_disagreements`, § 6.6); the degenerate sets
+        its modes make (:func:`sets_of`), and those a result states checked
+        against them (:func:`sets_disagreements`, § 4.5, § 6.6)
 USED-BY the one writer of a result file, every engine's
         (`sidecars.spectra.write_spectra_payload`); `SpectraResults.to_dict`;
         the reader's check (`SpectraResults.from_dict`) -- the derived values,
@@ -521,8 +520,9 @@ def sets_disagreements(payload: Mapping[str, Any], *, masses_amu,
 
 def _probe_disagreements(m: Mapping[str, Any]) -> List[str]:
     """What a probed mode's block states of its derived values that their
-    derivation does not (`vibration.PROBE_DERIVED_KEYS`, § 6.11, part 4) -- a key not
-    stated among them; ``[]`` for a mode not probed."""
+    derivation does not (`vibration.PROBE_DERIVED_KEYS`,
+    `engines/vibration-record.md` § 4) -- a key not stated among them; ``[]``
+    for a mode not probed."""
     block = m.get("electronic_structure")
     if block is None:
         return []

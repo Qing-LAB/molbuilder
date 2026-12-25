@@ -3,11 +3,11 @@
 **Role:** contract
 **Domain:** execution
 **Owns:** what a generated run script does on the node, from its start to its conclusion — the standalone rule, detection, env routing, counts and threads, GPU placement, the time limit, how a run ends, its flags and the launch-door gate — and a run's states: the order of evidence and what *finished* means (§ 4.2).
-**Read with:** [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 (the blocks a run script is made of) · [`job-system.md`](?doc=execution/job-system.md) § 6.0 (the launch that starts it) · [`project-layout.md`](?doc=execution/project-layout.md) § 1.6 (a run on disk) · [`scheduler.md`](?doc=execution/scheduler.md) § 6a (its header and send line) · [`run-reports.md`](?doc=execution/run-reports.md) (the monitor beside it) · [`runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of many engine runs) · [`configuration.md`](?doc=configuration.md) § 5 (the machine record it is written for)
+**Read with:** [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 (the blocks a run script is made of) · [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 (the launch that starts it) · [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6 (a run on disk) · [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a (its header and send line) · [`execution/run-reports.md`](?doc=execution/run-reports.md) (the monitor beside it) · [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of many engine runs) · [`configuration.md`](?doc=configuration.md) § 5 (the machine record it is written for)
 
 ## The short version
 
-- `jobset prep` writes a **run script**, `<stem>.run.sh`, beside each deck, for the machine that will run it, and — where that machine has a queue — a scheduler header `<stem>.sbatch` that starts it. `jobset launch` starts it, here or through the queue ([`job-system.md`](?doc=execution/job-system.md) § 6.0); nothing else does (§ 5.5).
+- `jobset prep` writes a **run script**, `<stem>.run.sh`, beside each deck, for the machine that will run it, and — where that machine has a queue — a scheduler header `<stem>.sbatch` that starts it. `jobset launch` starts it, here or through the queue ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); nothing else does (§ 5.5).
 - It is **self-contained**: everything about the machine is baked in at prep, and on the node it reads only what the scheduler granted and the hardware (§ 2, § 2.1).
 - In order, it reads its arguments, refuses a folder that already holds a start, checks the launch's claim, enters its environment, resolves its counts (§ 3.1, § 3.2), places GPU ranks (§ 3.3), starts the monitor, tells the engine its time limit (§ 3.6), runs the engine as its child, says how a failure ended and what a launch again will do (§ 3.5), and writes the conclusion marker as its last act. § 1 shows the whole sequence.
 - **A run is one start.** To continue, launch the stage again; it opens the next `run-<n>/` (§ 3.4).
@@ -61,7 +61,7 @@ sequenceDiagram
 ```
 
 Each step, in the order the rendered script runs it (`runwrap.render_run_wrapper`). What each block of the
-script *is* is [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6; what it *does* is here, in the
+script *is* is [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6; what it *does* is here, in the
 section named in the last column.
 
 | # | step | what the run script does | rule |
@@ -72,28 +72,34 @@ section named in the last column.
 | 4 | the launch-door gate | `MB_LAUNCHED_BY` must be `jobset-launch`; anything else is refused (exit 2) | § 5.5 |
 | 5 | the session log | opens `<stem>.runwrap.log`, its stdout and stderr teed into it, and prints `launched-by: jobset-launch` | § 4.1 |
 | 6 | the exit trap | sets one EXIT trap and one handler for every signal that stops a run; logs its start (time, host, user, folder, arguments) and what the scheduler told the job | § 2.0a |
-| 7 | the environment | checks each file a preamble line sources on its own, then runs the target record's preamble and activation verbatim, with `set +u` around them; sets the job's python, `$_mb_py`, and logs it; logs the node's physical cores and sockets | § 2.0a, § 2.2, § 5.2 |
+| 7 | the environment | checks each file a preamble line sources on its own, then runs the target record's preamble and activation verbatim, with `set +u` around them; sets the job's python, `$_mb_py`, and logs it; logs the node's physical cores and sockets; names where the job's programs are, `$_mb_programs` (`..` for a planned point, otherwise `.`), and every start of a program goes through it | § 2.0a, § 2.2, § 5.2; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2 |
 | 8 | the job's python | checks that `CONDA_PREFIX` names its environment and `$_mb_py` is there; otherwise it concludes `no env python (<path>)` | § 2.2a |
 | 9 | the counts | resolves the rank and thread counts (flag, then environment, then the stated value); one that is not a positive integer stops the start, concluding `a count that is not a positive integer (<flag>)` | § 3.1, § 3.2 |
 | 10 | threads, GPUs, memory | exports the thread count; where the engine runs ranks, pins BLAS to one thread, balances the ranks over the GPUs of a job that uses one, starting MPS where ranks share a GPU, and prints the occupancy notice; sets the memory cap the run states, unless its engine's deck applies it | § 3.1a, § 3.2, § 3.3 |
 | 11 | the banner | where the engine runs a program, takes its environment's own (otherwise it concludes `<program> not in its env (<env folder>)`), asks it what it was built with and picks its environment's own `mpirun` (none: `mpirun not in its env (<path>)`) or the program alone — a deck that is a script runs on the job's python; prints the banner (§ 4.1), its held atoms as prep read them from the deck's own record | § 2.3, § 4.1 |
 | 12 | the resolved launch, and a dry run | logs the command's shape, the launch mode and the counts (`resolved launch :`) — the time limit's words are counted at step 17; `--dry-run` then prints them with each count's source and exits 0, nothing started | § 3.4 |
-| 13 | the monitor | starts `mb_monitor.pyz` at `nice 19`, watching the run script's own PID (`MB_MONITOR=0`: none) | [`run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.6 |
+| 13 | the monitor | starts `$_mb_programs/mb_monitor.pyz` at `nice 19`, watching the run script's own PID (`MB_MONITOR=0`: none) | [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.4, § 2.6 |
 | 14 | can the job finish itself | *(a job with a finish)* checks that the finish bundle loads on the job's python; otherwise it concludes `finish cannot load (<bundle>)` | § 2.2a |
-| 14a | your own lines before the engine | runs the lines of the run script's zone before the engine, in this shell, so what they set reaches it | [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5 |
-| 15 | point started | *(a point of a run of points)* stamps its start and runs its kind's step before the engine | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 9 |
-| 16 | what the engine will read | where the deck states keywords the engine reads, writes into the log a row for each catalogue item this stage reads that writes a keyword into its deck — carried by the calculation's kind and read by its stage — or, for a point of a run of points that plays one role, by that role: a SIESTA vibration's force-constant call lists the force constants' settings, never the relaxation's (`template.reads`, the one rule: a TBtrans step lists TBtrans's settings, never a relaxation's) — with its default, then the deck as the engine will read it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) | [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6 |
+| 14a | your own lines before the engine | runs the lines of the run script's zone before the engine, in this shell, so what they set reaches it | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5 |
+| 15 | point started | *(a point of a run of points)* stamps its start and runs its kind's step before the engine | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 9 |
+| 16 | what the engine will read | where the deck states keywords the engine reads, writes the `effective-parameters` block into the log: a row for each catalogue item this stage reads that writes a keyword into its deck, with its default (which items: below the table), then the deck as the engine will read it, read by the bundle beside it with the engine's keyword reader (`mb_monitor.pyz deck READER DECK`) | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6; the block, [`model/parse.md`](?doc=model/parse.md) § 5d.3a |
 | 17 | the time limit | logs the job's start and the time limit it was told (`job: started at …, time limit …`, read by the run record); counts what is left of it and tells the engine on its own channel | § 3.6 |
 | 18 | the engine | logs the command as it starts it, as you would type it, the time limit's words of step 17 included (`the command:`); runs it as a child, its stdout written to the output — where the file catalogue cuts a file from the output (the timing log's row's `cut_from`: a SIESTA output), its SCF rows stamped and teed into `<stem>.scf-timing.log` too — its exit code captured; logs the engine's wall time (`benchmark:`) | § 2.0a, § 4.1 |
 | 19 | after a failure | says how it ended, the advice for its cause where the output's family keeps some (SIESTA's `propor` hint), and what a launch again will do | § 3.5 |
-| 20 | point ended | *(a point of a run of points)* stamps its end, runs its kind's step after the engine, and — no point left — the run's finish | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10 |
-| 20a | your own lines after the engine | runs the lines of the run script's zone after the engine, whatever its code, and after steps 19 and 20 | [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.5 |
+| 20 | point ended | *(a point of a run of points)* stamps its end, runs its kind's step after the engine, and — no point left — the run's finish | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10 |
+| 20a | your own lines after the engine | runs the lines of the run script's zone after the engine, whatever its code, and after steps 19 and 20 | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.5 |
 | 21 | the conclusion | writes `<stem>.concluded`, `rc=<code> at <date>`, its last act on the main line, and exits with the engine's code | § 4.2 |
 | 22 | the exit trap runs | a failure of the script's own that wrote no marker concludes here, `stopped before its end`; then it stops the monitor (waiting up to 10 s), removes the rank helper and stops the MPS daemon it started | § 2.0a |
 
+**Which items step 16 lists** follows one rule, `template.reads`: the items the
+calculation's kind carries and its stage reads — or, for a point of a run of
+points that plays one role, the items that role reads. A SIESTA vibration's
+force-constant call lists the force constants' settings and a TBtrans step
+lists TBtrans's, never a relaxation's.
+
 **One run script, every engine.** Which of these steps a run takes is a fact of its engine's record
-([`architecture.md`](?doc=execution/architecture.md) § 3.3), of a catalogue item's declaration (`launch`,
-`limit_applied_by`; [`engines/template.md`](?doc=engines/template.md) § 5), of its output's file catalogue row (its
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3), of a catalogue item's declaration (`launch`,
+`limit_applied_by`; [`engines/template.md`](?doc=engines/template.md) § 6, *A `wrapper` item's two keys*), of its output's file catalogue row (its
 columns `reads` — `stops`, `scf_rows` — and `stderr_apart`), of the timing log's row's `cut_from`, and of its job —
 never the engine's name: an engine that runs one process has no ranks to place (steps 9 and 10 resolve its
 threads alone); one whose deck is a script — PySCF's — has no program to probe and runs `"$_mb_py" <deck>`, its
@@ -101,7 +107,7 @@ deck sizing its own BLAS and threads ([`engines/pyscf.md`](?doc=engines/pyscf.md
 itself — PySCF's memory cap and time limit — says so in its catalogue item's `limit_applied_by` (§ 3.2, § 3.6); one whose deck states no keywords echoes none (step 16); a job with no finish skips step 14, and a run
 that is no point steps 15 and 20. A dry run passes steps 3 to 5 without writing anything and stops at step 12. A job that runs several members — a
 group, a run of points, a benchmark's shelf — sends or starts a walk script, which starts each member's run
-script in turn, with that member's counts ([`job-system.md`](?doc=execution/job-system.md) § 6.0); each run
+script in turn, with that member's counts ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); each run
 script then runs these steps in its own folder.
 
 A real start, from the session log of a SIESTA run started here (shortened; every banner label is padded to the
@@ -113,10 +119,10 @@ launched-by: jobset-launch
 [09:58:41-0700] [INFO ] argv:       H2_01_coarse.run.sh -np 1 -omp 1
 [09:58:41-0700] [STAGE] running baked preamble
 [09:58:41-0700] [STAGE] conda activate molbuilder-siesta
-[09:58:41-0700] [INFO ] job python: /home/qqing/miniconda3/envs/molbuilder-siesta/bin/python3
+[09:58:41-0700] [INFO ] job python: /home/<user>/miniconda3/envs/molbuilder-siesta/bin/python3
 molbuilder: detected phys_cores=20, n_sockets=2, cores_per_socket=10
 ===== molbuilder run script: SIESTA =====
-  SIESTA binary  : /home/qqing/miniconda3/envs/molbuilder-siesta/bin/siesta
+  SIESTA binary  : /home/<user>/miniconda3/envs/molbuilder-siesta/bin/siesta
   SIESTA version : 5.4.2
   Build paral.   : MPI
   Launch mode    : pure MPI (1 ranks; OMP setting irrelevant to this binary)
@@ -143,7 +149,7 @@ road (shortened) — one process, a script deck on its environment's python:
   Threading   : OMP_NUM_THREADS=2 (from -omp flag)
   Mode        : a clean start (no restart file here)
   Held atoms  : none held -- every atom free
-  Command     : /home/qqing/miniconda3/envs/molbuilder-pySCF/bin/python3 H2_01_coarse.py > H2_01_coarse.pyscf.log 2>&1
+  Command     : /home/<user>/miniconda3/envs/molbuilder-pySCF/bin/python3 H2_01_coarse.py > H2_01_coarse.pyscf.log 2>&1
   Time limit  : 1800s from the job's start; PySCF stops 600s before it
 ```
 
@@ -158,8 +164,8 @@ it to a colleague, and have it run the same.
 
 Its own files — its session log, the output, the monitor's pair, the SCF timing log, the conclusion marker —
 are named once each on the stage's stem by `runfiles`, with no counter: a run folder holds one start
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1; the names are
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3). The one check every job makes after it enters
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1; the names are
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3). The one check every job makes after it enters
 its environment — that the environment's own python is there — is § 2.2a.
 
 ### 2.0a Where it runs, and what that decides
@@ -170,7 +176,7 @@ the scheduler starts it on a compute node, another machine than the one you sent
 launch` starts it with `bash`. Nobody is watching either way.
 
 **Both starts pass the launching shell's variables on**: here, the whole environment; to a queue, SLURM's
-`--export ALL,…` on the send line ([`scheduler.md`](?doc=execution/scheduler.md) § 6a). A job's size comes from
+`--export ALL,…` on the send line ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). A job's size comes from
 what prep wrote and from the counts `jobset launch` hands it, `-np` and `-omp`, which win. Without a flag — a
 dry run a person starts — the run script honours `MB_NP` and a bare `OMP_NUM_THREADS` ahead of the scheduler's
 grant (§ 3.1, § 3.2). The banner and `--dry-run` name where each count came from, and so does the refusal of a
@@ -188,7 +194,7 @@ What follows, each checked in the rendered script:
 | one cleanup, whatever ended the script | one EXIT trap (below) |
 | the engine's exit code must be inspectable | the engine is **run as a child, not `exec`'d**; `set +e` around it, `${PIPESTATUS[0]}` captured |
 | a run must be watchable while it runs | the engine's stdout reaches its output as it prints, never swallowed; the script's own stdout and stderr are teed into the session log |
-| the engine's environment has no molbuilder in it | the monitor travels as one file, `mb_monitor.pyz`, run on the job's python (§ 2.2a; [`run-reports.md`](?doc=execution/run-reports.md) § 2.3) |
+| the engine's environment has no molbuilder in it | the monitor travels as one file, `mb_monitor.pyz`, run on the job's python (§ 2.2a; [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.3) |
 
 **The signals and the exit trap:**
 
@@ -241,7 +247,7 @@ engine. What it asks on the node about its own environment — whether the activ
 python (§ 2.2a), its program and, for a launch under MPI, its `mpirun` (§ 2.3) — is a check of what it was
 given, not a choice; and its program's build is asked what it was compiled with only to choose `mpirun` or the
 program alone (§ 2.3;
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1).
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.1).
 
 ### 2.2 What prep bakes in, and what it says
 
@@ -253,7 +259,7 @@ program alone (§ 2.3;
   node's modules are not the compute node's.
 - **What is missing is said, never installed.** A job that uses a GPU on a target whose record lists no GPU build
   of SIESTA is said at prep, with the command that installs it, and prepared as asked
-  ([`gpu.md`](?doc=execution/gpu.md) G6); the run script then stops at its activation. On the node, the run
+  ([`execution/gpu.md`](?doc=execution/gpu.md) G6); the run script then stops at its activation. On the node, the run
   script checks what only the node can check: its environment's python (§ 2.2a), that its program is its
   environment's own (otherwise it concludes `<program> not in its env (<env folder>)`), and, for a launch under
   MPI, that its environment holds its own `mpirun` (otherwise `mpirun not in its env (<path>)`) — § 2.3.
@@ -273,14 +279,14 @@ program alone (§ 2.3;
 
 - **Activation changes the shell's own environment.** `conda activate` and `module load` change `PATH` and
   more *in the calling process*. A Python child cannot do that for its parent, so this has to be shell.
-- **The launcher must be the shell's direct child.** `mpirun` and `srun` inherit the activated environment and
+- **The MPI launcher must be the shell's direct child.** `mpirun` and `srun` inherit the activated environment and
   sit in the process tree where signals and the scheduler's accounting expect them.
 - **The shell must outlive the engine.** The engine runs as a child (§ 2.0a), so the run script can read its
   exit code, say how the run ended and what a launch again will do (§ 3.5), run a point's report steps around
   its engine where the run is a run of points — which run the kind's own steps, such as a SIESTA vibration's
-  record step that derives the modes ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and
+  record step that derives the modes ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, ops 9 and
   10) — and write the conclusion marker as its last act
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3).
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3).
 
 Everything else — which directory to run in, creating it, arranging files, recording the launch — is
 **decision and arrangement**, and none of it needs the activated environment. It is Python's.
@@ -292,8 +298,8 @@ only the node can answer it: for a job with a finish, whether the finish loads o
 reader rather than grepping (§ 3.5), and it decides nothing from the answer.
 
 **Nothing arrives at a run folder needing to be resolved.** What a stage continues from is a **real file,
-copied in at launch** from the run it takes ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5;
-the warm files are [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) — present and local before the
+copied in at launch** from the run it takes ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5;
+the restart files are [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) — present and local before the
 run script starts. There is nothing for bash to dereference, localise or wait for.
 
 **This is forced, not a style.** Two facts make the compute node the wrong place for logic:
@@ -305,7 +311,7 @@ run script starts. There is nothing for bash to dereference, localise or wait fo
   molbuilder's package is in, which the node must see. It enters molbuilder's own environment the way a run
   script enters its engine's — the record's preamble and activation (`runwrap.env_bootstrap`), then that
   environment's own python, checked before the first group
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*). Every other walk runs run
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*). Every other walk runs run
   scripts with `bash`, and a scheduler header runs no Python.
 - **The job's python is its environment's own, for every engine.** Right after the activation the run script
   sets `$_mb_py` to `$CONDA_PREFIX/bin/python3` — never the first `python3` on `PATH`, which a site's
@@ -322,18 +328,18 @@ run script starts. There is nothing for bash to dereference, localise or wait fo
   16) and a point's report steps;
   `mb_vibration.pyz`, beside a SIESTA vibration's points; and `mb_pyscf.pyz`, which a PySCF deck imports. What
   each carries, and the rule for joining one (*its bundle's packages AND travels*), is
-  [`configuration.md`](?doc=configuration.md) § 2.3. None is a pattern to copy for anything that could run on the
+  [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What ships beside a job*. None is a pattern to copy for anything that could run on the
   host instead.
 
 **No generated run script contains a `cd`**, for any engine: the caller decides the directory, and the layout
 layer — `jobset/materialize.py::prepare_attempt` — makes and fills it
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6, invariant 6a). Sent to a queue, the job starts
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6, invariant 6a). Sent to a queue, the job starts
 in the folder it was sent from; run here, `jobset launch` starts it in the run's folder.
 
 ### 2.3 Env routing
 
 The run script enters the environment its **engine's record** names, chosen at prep from the engine prep hands
-it — never from the deck's name ([`architecture.md`](?doc=execution/architecture.md) § 3.3; `runwrap`,
+it — never from the deck's name ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3; `runwrap`,
 `diagnostics.Capabilities.env_for_category`):
 
 - **The record's `environment`** — SIESTA's `siesta` category, `molbuilder-siesta`; PySCF's `pyscf`,
@@ -356,7 +362,7 @@ it — never from the deck's name ([`architecture.md`](?doc=execution/architectu
 - **A job that uses a GPU → the record's `gpu_environment`**, where it names one: SIESTA's `siesta-gpu`,
   `molbuilder-siesta-gpu`. The route follows the job's GPU request — its run card's `use_gpu`, read through the
   one door `jobset.model.gpu_request` — never the deck: the deck renders `Diag.ELPA.GPU` from the same value and
-  is not read again for it ([`gpu.md`](?doc=execution/gpu.md) G7). A record that names none stays in its
+  is not read again for it ([`execution/gpu.md`](?doc=execution/gpu.md) G7). A record that names none stays in its
   `environment`: PySCF's GPU is a device its deck checks at its start (G8). **CPU-ELPA does not re-route**: the
   packaged SIESTA carries ELPA through ELSI and runs both stages on CPU
   ([`engines/siesta.md`](?doc=engines/siesta.md) § 7.2). The two environments differ by **provenance** — one
@@ -386,11 +392,11 @@ The rank count `N` is resolved by precedence, **highest wins**:
 ```
 
 - **The baked value is the one the run stated** — the run card's `mpi_np`, or prep's `--np`. A run that states
-  none is **refused at prep**, naming both places ([`architecture.md`](?doc=execution/architecture.md) § 5.2,
+  none is **refused at prep**, naming both places ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2,
   which owns the rule). The run script has no default of its own, and neither has the header *(user,
   2026-10-02: "explicit job config is the only way allowed")*.
 - **`MB_NTASKS`** is the ranks the scheduler granted, said in molbuilder's name by the job's header
-  (SLURM's `SLURM_NTASKS`, [`scheduler.md`](?doc=execution/scheduler.md) § 6a). The header asks for the stated
+  (SLURM's `SLURM_NTASKS`, [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). The header asks for the stated
   count, so the two agree by construction.
 - **Nothing lowers it.** No atom count, species count or core count caps a stated rank count *(the user,
   2026-09-03: "Whether mpi is too big for a system is none of your business.")*. What the run script owes
@@ -398,7 +404,7 @@ The rank count `N` is resolved by precedence, **highest wins**:
 - **A machine's facts come from its record, never from a probe on the fly** — this machine's included. Its
   cores, GPUs and queues are read from the target's record ([`configuration.md`](?doc=configuration.md) § 5),
   so every number in a run script traces to a file you can look at. The record checks a stated count (does
-  it fit, [`scheduler.md`](?doc=execution/scheduler.md) R6); it never supplies one.
+  it fit, [`execution/scheduler.md`](?doc=execution/scheduler.md) R6); it never supplies one.
 
 An engine that runs one process — PySCF, its record's `one_process` — states no rank count: prep refuses one
 (`placement.launch_refusal`), and its run script accepts `-np`, says that anything but 1 is ignored, and runs
@@ -425,7 +431,7 @@ Both numbers are shown so the claim can be checked rather than taken as a verdic
 lowered**.
 
 The orbital count is an **estimate and says so**: the deck's own, its BENCH-MARKS block's `n_orbitals_est`
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) — `10 × n_atoms`, the rough double-zeta-polarised
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.3) — `10 × n_atoms`, the rough double-zeta-polarised
 figure the `BlockSize` bound uses — read at prep by the block's reader (`deck_record.read_bench_marks_block`).
 One estimate in one place, or the deck and the notice would disagree. The true count needs every species' basis
 and is known only once SIESTA starts. A deck whose block states none gets **no notice at all** rather than one
@@ -474,7 +480,7 @@ built on an invented number.
 **A memory cap per rank**, where the run states `max_memory_mb` (prep's `--max-memory-mb`): before the program
 it starts — SIESTA's, TBtrans — the run script sets `ulimit -v` to it, a soft guard against a runaway memory
 allocation, ignored where the shell cannot set it; an engine whose deck applies it itself — the item's
-`limit_applied_by` says `deck` ([`engines/template.md`](?doc=engines/template.md) § 5): PySCF's, as
+`limit_applied_by` says `deck` ([`engines/template.md`](?doc=engines/template.md) § 6, *A `wrapper` item's two keys*): PySCF's, as
 `mol.max_memory` — gets none. It is not the memory the job asks the scheduler for (§ 5.3.1).
 
 ### 3.3 GPU mode: load balance, MPS and placement
@@ -483,13 +489,16 @@ When the job uses a GPU — its run card's `use_gpu` (a SIESTA deck renders it a
 engine runs ranks, the run script does more at launch (all in `molbuilder/runwrap.py`); an engine that runs one process
 has no ranks to place, and its deck uses the device itself.
 *This section is the mechanics; what offloads, why ranks share a device, what the sources recommend and how to
-design a benchmark around it is [`engines/tuning.md`](?doc=engines/tuning.md) § 2.12.*
+design a benchmark around it is [`engines/tuning.md`](?doc=engines/tuning.md) § 2.12; when a GPU pays off for
+SIESTA, how its GPU and CPU eigensolvers agree, and how to catch a silent fall-back to the CPU, is
+[`engines/siesta.md`](?doc=engines/siesta.md) § 7.1.*
 
 - **Load balance.** It counts the GPUs the job was given (the job's list, below),
   sets `ranks_per_gpu = mpi_np / ngpu` (at least 1) and prints a `GPU load-balance` line. **The rank and
   thread counts are the stated ones**, resolved as on CPU (§ 3.1, § 3.2).
 - **NVIDIA MPS** — the Multi-Process Service, which lets several MPI ranks share one GPU at once. **One
-  decision**: on only when (a) `nvidia-cuda-mps-control` is on `PATH`, (b) you did not opt out (`--no-mps`, or
+  decision**: on only when (a) `nvidia-cuda-mps-control` is on `PATH` (it ships with the NVIDIA driver, not
+  with conda), (b) you did not opt out (`--no-mps`, or
   `MOLBUILDER_USE_MPS` set to anything but `1`), and (c) the job sees at least one GPU and more ranks than GPUs — the moment sharing
   actually happens. The banner and the dry run say the decision — on where the daemon started (in a dry run,
   would start), off otherwise, a start that timed out among them — and the log says why it is off. The
@@ -529,17 +538,17 @@ design a benchmark around it is [`engines/tuning.md`](?doc=engines/tuning.md) §
   forwards `"$@"` to the run script, so the line launch sends the job with reaches it.
 - **The run script takes no run number and starts once.** What it starts from is what launch put in its
   folder: warm, the restart files launch copied in; cold (`jobset launch --cold`), none
-  ([`job-system.md`](?doc=execution/job-system.md) § 5.4). Started in a folder that already holds a start —
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4). Started in a folder that already holds a start —
   its session log — it refuses (exit 2): *this run already holds a start (<stem>.runwrap.log): a run is one
   start; to continue it, launch the stage again …* — the launch named, which opens the next run
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1). A benchmark trial's refusal
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1). A benchmark trial's refusal
   says instead that a trial measures its point once.
 - **Run by a person**, a run script answers `-h` and `--dry-run`, which start nothing; a start is its
   launch's (§ 5.5).
 
 ### 3.5 A run that did not finish what it set out to do — how it ends, and how it is continued
 
-A run is one start ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1): the engine runs once in
+A run is one start ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1): the engine runs once in
 its folder, and the run concludes once. How a SIESTA run that did not get there ends:
 
 | the run | SIESTA shows it by | it ends |
@@ -551,13 +560,13 @@ its folder, and the run concludes once. How a SIESTA run that did not get there 
 
 **In every case you continue it by launching the stage again** — `jobset launch`, which opens the next
 `run-<n>/` warm from this run's restart files, or cold with `--cold`
-([`job-system.md`](?doc=execution/job-system.md) § 5.4, `Job.relaunch_continues`). Nothing on the compute node
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4, `Job.relaunch_continues`). Nothing on the compute node
 starts the engine a second time.
 
 **After a failure the run script says three things**, on its stderr and in the session log:
 
 1. **How it ended**, asked of the framework's reader, never grepped, whatever the engine: `_mb_ending` runs
-   `"$_mb_py" -I mb_monitor.pyz ending` over the output — read by the reader its role names — and the session log,
+   `"$_mb_py" -I "$_mb_programs/mb_monitor.pyz" ending` over the output — read by the reader its role names — and the session log,
    which holds the engine's stderr where it is kept apart from the output (SIESTA's: its `die` flushes stdout
    on node 0 alone, so another rank may say why it died only there). The cause is the first fatal line; the
    markers are the engine family's table (SIESTA's `parse/engines/siesta_grammar.py`), and the run script
@@ -567,7 +576,7 @@ starts the engine a second time.
    count — words the family's table keeps beside its marker (`siesta_grammar.ADVICE`).
 3. **What a launch again will do**, from the facts the launch itself decides by, which prep bakes in — whether
    the stage continues (`Job.relaunch_continues`: its kind resumes, `warm-files.toml`'s `resumes`, and it takes
-   something from a run; [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) and the deck's own
+   something from a run; [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) and the deck's own
    restart answer:
 
    | the run | the line says |
@@ -576,7 +585,7 @@ starts the engine a second time.
    | its deck reads no prior state (`restart: clean`) | a launch again starts over from its own coordinates |
    | its kind does not resume (a PySCF vibration) | a launch again starts this run over from its deck, nothing of it copied in — this kind of run does not resume |
    | its stage takes nothing from a run | the same, *this stage carries nothing from one run to the next* |
-   | a point of a run of points | *this point failed: a launch again takes the run's points done over and* continues this one from what it left, or from its start where it left nothing to go on from, or runs it again from its start — its relaunch ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, § 3) |
+   | a point of a run of points | *this point failed: a launch again takes the run's points done over and* continues this one from what it left, or from its start where it left nothing to go on from, or runs it again from its start — its relaunch ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, § 3) |
    | a benchmark trial | a trial measures its point once, and its benchmark's launch does not start it again (`submit._plan_trial`) |
 
    A stop at the time limit — asked as such, `_mb_ending out-of-time`, never by the engine's own words for it, and
@@ -590,7 +599,7 @@ keeps the words for the failure's line *(user, 2026-09-28: "ask the bundle once"
 | the bundle | the answer | what the log says |
 |---|---|---|
 | not beside the job | cannot read (exit 2) | *the ending cannot be read here …: no failure hint* |
-| beside it, but it does not load on the job's python | cannot read; its load error — one `ERROR` line and the traceback — printed once | the same; the monitor's own start said why first ([`run-reports.md`](?doc=execution/run-reports.md) § 2.6) |
+| beside it, but it does not load on the job's python | cannot read; its load error — one `ERROR` line and the traceback — printed once | the same; the monitor's own start said why first ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.6) |
 | loads, but the output does not read | cannot read; why, on stderr | the same |
 | an output not there | read as one that states no ending, its stderr read for why | — |
 
@@ -626,17 +635,19 @@ in seconds, `MB_WALL_S`, and the run script counts it from the start `MB_JOB_STA
 
 - **To a queue**, the time limit on the line is read off the header prep wrote, by its kind's spelling
   (`Kind.directive_value`), or is the launch's `--time` — the value `run.json`'s `placed_on.time` records
-  (`submit._sbatch_request`; the line is [`scheduler.md`](?doc=execution/scheduler.md) § 6a). The monitor counts
-  down from the same start ([`run-reports.md`](?doc=execution/run-reports.md) § 2.1b).
+  (`submit._sbatch_request`; the line is [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). The monitor counts
+  down from the same start ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1b).
 - **A walk's one time limit** is its header's: a group's and a run of points' members' time limits summed (`group.envelope`);
   a run whose points share the stage's one time limit (a vibration's calls) that time limit; a shelf's the benchmark's own.
   A later member counts what the members before it left.
 - **A sequence of groups' one time limit** is every group's time limit summed (`group.sequence_request`,
-  [`job-system.md`](?doc=execution/job-system.md) § 6.0); each group's launch inside the job tells its runs
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); each group's launch inside the job tells its runs
   nothing of their own (`submit._own_walls`), so a later group counts what the groups before it left.
 - **Here**, a run is told the time limit its own job states (`Resources.time`, stated at prep; `submit._go`), and a walk
   puts each member's on its line (`submit._walk_script`). For a run whose points share one time limit, the walk script
   exports `MB_JOB_STARTED` once, so its calls count from one start.
+- **Where that time limit is stated** — the run card's `time`, `allocation`, `bench_allocation` for a benchmark,
+  the prep flag `--time` — is the value ladder of [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2.
 
 From the two, the run script counts what is left when it starts the engine, and hands the engine that and the
 calculation's **time-limit slack** — the catalogue's `wall_slack` item on the run card, in seconds, default 600 —
@@ -657,7 +668,7 @@ through the engine's own channel. The engine stops once less than the slack is l
   vibration stops when its spectrum would be written past the deadline.
 
 A run with no time limit stated — a run here whose job states none — hands the engine nothing and runs until it is
-done. The monitor's `[WALL]` warning ([`run-reports.md`](?doc=execution/run-reports.md) § 2.1b) stays for a job
+done. The monitor's `[WALL]` warning ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1b) stays for a job
 sent to a queue: it is the cue for a job whose engine could not stop itself in time, a step longer than the
 slack.
 
@@ -666,7 +677,7 @@ slack.
 | where | the line | when |
 |---|---|---|
 | the run script's banner, in the session log | `Time limit : 14400s from the job's start; SIESTA stops 600s before it` — the label padded, as every banner label is, to the longest the banner prints | every run |
-| the session log | `job: started at 1797515921, time limit 14400s` — the job's start and the time limit it was told, which the run record reads (the Results tab's *started 2h ago*, *2h left of its 4h time limit*, [`results.md`](?doc=web/results.md) § 3a) | every run, as the engine starts; *no time limit* for a run told none |
+| the session log | `job: started at 1797515921, time limit 14400s` — the job's start and the time limit it was told, which the run record reads (the Results tab's *started 2h ago*, *2h left of its 4h time limit*, [`web/results.md`](?doc=web/results.md) § 3a) | every run, as the engine starts; *no time limit* for a run told none |
 | the session log | `time limit: 14382s left of 14400s; SIESTA stops 600s before it` | a time limit told, to an engine that stops before it, as the engine starts |
 | SIESTA's output | `OUT_OF_TIME: Time is up.` | SIESTA stopped itself at its time limit |
 | the session log | `stopped at its time limit: …` and what a launch again will do (§ 3.5) | that stop |
@@ -683,7 +694,7 @@ line for that run: a single run whose kind
 resumes continues warm from the files it saved; a point of a run of points — a vibration's call, a transport
 point — is run again as its run's relaunch says (a vibration's relaxation continues warm from its own last run,
 its force constants from the atoms the runs before finished; its optical calls and a transport point start over —
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6,
+[`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6,
 [`engines/transport.md`](?doc=engines/transport.md) § 2a.11); a kind whose runs do not resume starts over from its
 first step.
 
@@ -691,13 +702,15 @@ first step.
 density in place after every iteration (`m_iodm.F90`: open, write, close, no rename): a kill inside that write
 leaves a file of the right shape with mixed numbers, which SIESTA then reads back and reports success. Measured
 on Sol: the third launch of a 312-atom relaxation started from such a file at +4,251,896 eV with a density
-residual of 694, and spent 37 SCF iterations climbing back to the energy the run already had.
+residual of 694, and spent 37 SCF iterations climbing back to the energy the run already had (the person's Sol
+runs of 2026-10-18/19, which release 2.18.0 answered; [`process/changelog.md`](?doc=process/changelog.md),
+2.18.0).
 
-**A warm file written as the job ended is said at the launch that takes it** (`materialize.written_as_ended`).
+**A restart file written as the job ended is said at the launch that takes it** (`materialize.written_as_ended`).
 Every launch that continues a stage from a run's files — the stage's own last run, the stage before it at a
 first launch, a run named with `--from` — compares each file with the second that run ended. The run's end is
 its monitor log's closing record, the `[MONITOR] job ended` line
-([`run-reports.md`](?doc=execution/run-reports.md) § 2.5), which the monitor writes on the signal that stops it —
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5), which the monitor writes on the signal that stops it —
 the scheduler's at the time limit or a cancel, or the run script's own at its exit — within a fifth of a second. A
 file whose write time is in that second or after it is named. A run that finished is not compared: its engine
 ended on its own, so a file from its last second is whole. The inputs a transport stage gathers are not compared
@@ -724,7 +737,7 @@ decide.
 
 | the question | the reader | owned by |
 |---|---|---|
-| how is it going, right now? | the monitor, beside the job | [`run-reports.md`](?doc=execution/run-reports.md) § 2 |
+| how is it going, right now? | the monitor, beside the job | [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2 |
 | how is it doing — how did it end? | `parse.dirs.job.run_status` | § 4.2 |
 | which engine ran? | for a folder of a calculation, its description (the run door, `runs.engine_at`); `parse.contract.engine_of` for a folder read on its own | § 4.2, *Which engine ran* |
 | what ran, with what, and how did it go? | the run record, `runs.folder_answer(dir)["record"]` | [`model/parse.md`](?doc=model/parse.md) § 5d |
@@ -737,28 +750,28 @@ decide.
 | **session log** — the run script's stdout and stderr | `<stem>.runwrap.log` | both | once the launch-door gate lets a start through (§ 5.5) | a person; the run record; `_mb_ending` (§ 3.5) |
 | **banner** — what the run is about to do (below) | the session log | both | before the engine starts | a person; the run record |
 | **the engine's stdout** | `<stem>.out` · `<stem>.pyscf.log` | SIESTA · PySCF | as it prints | `run_status` (§ 4.2); the viewers |
-| **monitor** — utilisation every 10 s, progress, notifications | `<stem>.monitor.log` · `<stem>.util.csv` | both | start to end | a person; the run record; `run_status` (its closing record) — [`run-reports.md`](?doc=execution/run-reports.md) § 2.5 |
+| **monitor** — utilisation every 10 s, progress, notifications | `<stem>.monitor.log` · `<stem>.util.csv` | both | start to end | a person; the run record; `run_status` (its closing record) — [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5 |
 | **SCF timing** — every SCF row of both phases (`scf:`, `ts-scf:`), stamped | `<stem>.scf-timing.log` | where the file catalogue cuts the file from the run's output (its row's `cut_from`): SIESTA's (a PySCF deck stamps its own, in its progress log) | as rows print | the timing instrument ([`model/parse.md`](?doc=model/parse.md) § 5c) |
 | **failure hint** — how the run ended, where its output and log are, and the reader's advice for its cause (SIESTA's `propor`: the causes, § 3.1a) | the session log | both | on a nonzero exit | a person |
-| **conclusion marker** — the exit code and the time | `<stem>.concluded` | both | the run script's last act, or its exit trap's; never on a signal | `run_status`, the launch gate, the run record ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3) |
+| **conclusion marker** — the exit code and the time | `<stem>.concluded` | both | the run script's last act, or its exit trap's; never on a signal | `run_status`, the launch gate, the run record ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3) |
 
 The banner names the host, the folder, the environment, the program and its version, the launch mode, threading,
 what the run starts from (the restart files launch copied in, and whether its deck reads them), the atoms its deck
-holds (as prep read them from the deck's own record, [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.4), the command and the time limit; for a job whose ranks are placed on GPUs, its GPU resources. The session log holds the engine's stderr
+holds (as prep read them from the deck's own record, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4), the command and the time limit; for a job whose ranks are placed on GPUs, its GPU resources. The session log holds the engine's stderr
 where it is kept apart from the output (SIESTA's), the start lines, the banner, the engine's wall time on its `benchmark:`
 line and the monitor's start (*starting*, then *started* or the error that stopped it). The conclusion marker is
 written on the main line after a point's `point ended`, when the run is a point; it reads `rc=<code> at <date>`,
 and adds why where a step of ours, not the engine, ended the run: `no env python (<path>)` (§ 2.2a);
 `<program> not in its env (<env folder>)`, `mpirun not in its env (<path>)` (§ 2.3); `a count that is not a positive integer (<flag>)`, a count from the environment
 (§ 3.4); `finish cannot load (<bundle>)` (§ 2.2a); `finish failed (<bundle> <verb>)`, a point's own step before or after its engine
-([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3); `stopped before its end`, a failure of the
+([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3); `stopped before its end`, a failure of the
 script's own before its engine, other than a signal (§ 2.0a).
 
 **The monitor** is `mb_monitor.pyz`, one file beside every deck, reading the run with the framework's own
 readers; what it reads, when it speaks, what its percentages are fractions of and its switches are
-[`run-reports.md`](?doc=execution/run-reports.md) § 2's. **It is told *when* the run ended and never reads that
+[`execution/run-reports.md`](?doc=execution/run-reports.md) § 2's. **It is told *when* the run ended and never reads that
 from the output** — the watched PID goes, or the run script's exit trap stops it — and *how* it ended is
-`run_status`'s answer ([`run-reports.md`](?doc=execution/run-reports.md) § 2.2, *Why no convergence phrase is
+`run_status`'s answer ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.2, *Why no convergence phrase is
 read*).
 
 ### 4.2 Reading a run directory back — `run_status` and `engine_of`
@@ -768,7 +781,7 @@ order that evidence is asked in, what *finished* means, and each surface's words
 status`, a launch again, every hand-over, the Results tab, the monitor's closing line — through one door,
 `parse.dirs.job.run_status`. A file's own ending is [`model/parse.md`](?doc=model/parse.md) § 2b's; a point of a
 run of points and a run of points as a whole are judged by
-[`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.
+[`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.
 
 #### The states
 
@@ -779,11 +792,16 @@ run of points and a run of points as a whole are judged by
 | `running` | its start began (its session log), and nothing says it is over |
 | `finished` | it ended on its own with exit code 0, and its output states no stop (*What finished means*, below) |
 | `failed` | it ended on its own with another code, its output states a stop, or its job says it ended without concluding |
-| `not run` | a point of a run of points that its ended walk never started — never *failed*: it did not run ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5) |
-| `left out` | a point of a run of points its kind's pick never chose, the run ended on a pick that found nothing — a vibration's call of a mode off: it did not run, by the kind's choice, and the run can be finished with it ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*) |
-| `unreadable` | its launch record does not read, or its files carry a try's number as an older molbuilder named them (`runs.older_run`): its state cannot be told, the file is named, and nothing follows it |
+| `not run` | a point of a run of points that its ended walk never started — never *failed*: it did not run ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5) |
+| `left out` | a point of a run of points its kind's pick never chose, the run ended on a pick that found nothing — a vibration's call of a mode off: it did not run, by the kind's choice, and the run can be finished with it ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*) |
+| `unreadable` | its launch record does not read, or its files carry a try's number as an older molbuilder named them (`runs.older_run`); for a run of points read at its root, its calculation's records do not read (`continuation.read_points`, [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 6): its state cannot be told, the file is named, and nothing follows it |
 
-The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a person:
+The set is closed (`job.RUN_STATES`). Of them, `queued` and `running` are **live** — more can still arrive
+(`job.LIVE_STATES`); `finished`, `failed`, `not run` and `left out` are the states a run has ended in
+(`job.FINAL_STATES`); `unreadable` is neither. How each act moves a run between them is
+[`execution/job-system.md`](?doc=execution/job-system.md), *The states, and what moves them* (*A run*).
+
+Each state's **detail** is one line for a person:
 
 - **`pending`** — *prepared, not launched (no launch record)*; on a ladder row, a run a launch opened and whose
   send was refused reads *opened by a launch whose send was refused -- not launched; its next launch fills it anew*
@@ -791,7 +809,7 @@ The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a 
 - **`queued`** — *queued as job N*, or *launched (direct), not started yet*. On the Results tab's ladder row,
   where this machine sent the job, its **standing** too — the scheduler asked on the cluster the job went to
   (its address on this machine's jobs list, `joblist.address_of`, `asked_here`; the kind's `standing` query,
-  [`scheduler.md`](?doc=execution/scheduler.md) § 6a; `runs.standing_of`): *PENDING (Priority) · expected to
+  [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a; `runs.standing_of`): *PENDING (Priority) · expected to
   start 2026-10-19T14:02:00 · priority 1234*. From any other machine the row says *ask on &lt;machine&gt;*.
 - **`running`** — *running*; *started, no output yet*; *no result file yet*; *the engine's output ended; the
   job has not concluded*; *the engine ended; the job's finish is deriving the result*. Where the output states
@@ -820,11 +838,11 @@ The set is closed (`job.RUN_STATES`). Each state's **detail** is one line for a 
   - *stopped before its end: nothing was written for longer than its time limit (&lt;time limit&gt;; last write
     &lt;when&gt;), so the job is over; how it ended was not recorded*
 - **`not run`** — *its run ended without starting it*; why the walk passed it by is its run's rows'
-  (*it builds on &lt;words&gt;, which failed*, or *the walk ended before it reached this point* —
-  [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), or the job's own (*the pick failed: …*).
+  (*it builds on &lt;words&gt;, which failed*, or *the run ended before it reached this point* —
+  [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), or the job's own (*the pick failed: …*).
 - **`left out`** — *left out -- its mode is off*: the kind's reason, as its run's index records it.
 
-**Convergence never decides the state** (P-S2): an unconverged SCF is a fact beside it, in `endings`. A run
+**Convergence never decides the state** ([`model/parse.md`](?doc=model/parse.md) P-S2): an unconverged SCF is a fact beside it, in `endings`. A run
 SIESTA *stopped* because its SCF had to converge is `failed` by the stop; a capped benchmark trial that ran to
 its end is `finished`.
 
@@ -832,19 +850,19 @@ its end is `finished`.
 
 **Finished is a run that ended on its own with exit code 0, and whose output states no stop.** Whether it ended
 on its own is one door's answer, `runrecord.ending`
-([`architecture.md`](?doc=execution/architecture.md) § 3.2): molbuilder's conclusion marker, the run's one
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3). Nothing else answers — SIESTA's own
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2): molbuilder's conclusion marker, the run's one
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3). Nothing else answers — SIESTA's own
 `0_NORMAL_EXIT` says the engine ended, not the job. **Failed** is a run that ended on its own with any other
 code, or whose output states a stop.
 
 This is the answer `status`, every hand-over and every launch use. A stage builds by default on the newest
 *finished* run of what it takes, and a run that concluded with an error is never taken by default; naming one
-with `--from` takes it as said ([`job-system.md`](?doc=execution/job-system.md) § 5.4).
+with `--from` takes it as said ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4).
 
 **An output that states its end is not a run that ended.** The job may still be on its way out — a finish
 deriving its result, the run script's last lines — so it reads `running` until it concludes, and `failed` once
 its job says it ended without concluding (below). For a point with a step after its engine
-([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10;
+([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, op. 10;
 [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5): its `point ended` runs its kind's after-step — and,
 no call left, the run's finish — and only then does the point conclude. A marker naming a failed step reads
 `failed`; with no marker yet, the session log saying the step began (`finish started:`,
@@ -897,13 +915,13 @@ died. The detail quotes the line.
   record (*Asked once, written once*, below), wherever the folder is copied. Then, for a job sent to a queue,
   **the scheduler's own line** in the job's error file — the file the launch record names
   (`scheduler.stderr`), else the run's own folder under the catalogue's name, `slurm.<id>.err` — read by its
-  kind's reader ([`scheduler.md`](?doc=execution/scheduler.md) R16): *failed — stopped by the scheduler:
+  kind's reader ([`execution/scheduler.md`](?doc=execution/scheduler.md) R16): *failed — stopped by the scheduler:
   CANCELLED AT 2026-10-18T01:19:15 DUE TO TIME LIMIT (slurm.65999920.err)*. It is asked before the monitor's
   closing record because it does not depend on a signal reaching anything: on Sol's job 65999920 neither the
   run script's trap nor the monitor recorded the SIGTERM at its time limit, and only the scheduler's line said the
   job was over.
 - **Then the monitor's closing record**, `[MONITOR] job ended` in the run's `<stem>.monitor.log`
-  ([`run-reports.md`](?doc=execution/run-reports.md) § 2.5): the process went, and nothing recorded an exit.
+  ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5): the process went, and nothing recorded an exit.
 - **Then the time limit** (*Past its time limit*, below).
 - **Otherwise it is running.** *Silence is not death*: a healthy SIESTA SCF step can print nothing for over
   twelve minutes, and a job the scheduler kills leaves no trace in its output, so a file with no ending is
@@ -915,7 +933,7 @@ died. The detail quotes the line.
 record lies and the scheduler's file is named from (`rundir.run_state_of`, given the run's folder — the one door
 every reader of a point's state asks). So a sweep the scheduler stopped reads `failed` at the point it stopped
 while running, `not run` at every point its walk never began
-([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), and `left out` at one its kind's pick never
+([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.5), and `left out` at one its kind's pick never
 chose (§ 1.2 there, *The kind's pick*).
 
 #### Which file speaks
@@ -923,9 +941,9 @@ chose (§ 1.2 there, *The kind's pick*).
 An engine's captured stdout (`.out`, `.pyscf.log`) speaks, because it exists only once the process started; a
 progress log (`.molwatch.log`) speaks only once its footer concludes, because prep seeds it before the engine
 starts. Each is read by its role's scan for ending markers, `_run_ending.ending_of`
-([`model/parse.md`](?doc=model/parse.md) § 5.4), and the one that speaks is the run's `active_source`
+([`model/parse.md`](?doc=model/parse.md) § 2b), and the one that speaks is the run's `active_source`
 ([`model/parse.md`](?doc=model/parse.md) § 5.1). A run holds one set of its files
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so no time picks one — a copied or restored
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so no time picks one — a copied or restored
 folder reorders times — and no time says *whether* the run is alive, but for the one bound a sent job's own
 time limit gives (*Past its time limit*).
 
@@ -935,13 +953,13 @@ time limit gives (*Past its time limit*).
 does not have to be repeated; if not, just check time stamp".)*
 
 - **A sent job.** Where this machine sent the job — its address on this machine's jobs list
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0a; `joblist.address_of`, `asked_here`, the one rule
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a; `joblist.address_of`, `asked_here`, the one rule
   `molbuilder jobs` asks by) — every reader of a sent run that still reads live — `status`, a launch again, the
   Results tab, a transport calculation citing the run — asks the scheduler on the cluster it went to whether it still lists the job (the kind's
-  `listed` query, [`scheduler.md`](?doc=execution/scheduler.md) § 6a). A job it no longer lists, or lists
+  `listed` query, [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). A job it no longer lists, or lists
   ended, is **written into the run's launch record** by that first look (`ended`: the machine asked, when, and
   the scheduler's words — `runrecord.record_ended`,
-  [`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3), and the run reads `failed` from then on,
+  [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3), and the run reads `failed` from then on,
   wherever the folder is copied. A job whose cluster was not read when it went is not asked, since another
   cluster sharing this home could answer for an id not its own; a run sent from another machine is not asked
   and reads as its folder says. A job the scheduler still lists is left as it reads, and nothing is written.
@@ -950,7 +968,7 @@ does not have to be repeated; if not, just check time stamp".)*
   recorded once (`ended`, asked on this machine), and the run reads `failed` from then on: a kill no shell can
   catch, a machine restarted. A run whose start never began reads *never started* — a stage its group's walk
   never reached. A run waited on is read by its own launch, whose address goes only once the launch has said how
-  it ended ([`job-system.md`](?doc=execution/job-system.md) § 6.0a).
+  it ended ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a).
 - **Once.** The question is asked only while the record holds no answer, so the folder is concluded once
   (`runs.concluded`, the door every reader of a run's state asks). `molbuilder jobs status` removes an ended
   job's address only after its members' look, which writes it, and one answer serves both
@@ -982,7 +1000,7 @@ how it ended was not recorded*.
   or slow is yours to read; molbuilder states the fact.
 
 Launching it again is yours to decide: `jobset launch` does it as asked, warm or `--cold`, however the last run
-ended ([`job-system.md`](?doc=execution/job-system.md) § 5.4).
+ended ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4).
 
 #### Before the first output
 
@@ -1027,10 +1045,10 @@ stateDiagram-v2
 | the Run panel ([`web/results.md`](?doc=web/results.md) § 3a) | `run_status`'s | the same |
 | a ladder row — `jobset status`, the Results ladder ([`web/results.md`](?doc=web/results.md) § 2.4) | `run_status`'s, and the stage's own words (below) | `jobset/runstatus.py` |
 | the trajectory badge ([`web/trajectory.md`](?doc=web/trajectory.md) § 4) | Finished · Stopped · Queued · Not launched · Not run · Left out · Record unreadable · Running | the state of the run the open file belongs to (`run_status`'s): `finished` → Finished, `failed` → Stopped, `queued` → Queued, `pending` → Not launched, `not run` → Not run, `left out` → Left out, `unreadable` → Record unreadable, else Running; a file that belongs to no run, by its own `run_state`: `ended` → Finished; `stopped`, `out_of_memory` → Stopped; `unknown` → no badge; else Running |
-| the monitor's closing line ([`run-reports.md`](?doc=execution/run-reports.md) § 2.3) | `finished` · `failed` | `run_status`, asked after it writes its closing record |
+| the monitor's closing line ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.3) | `finished` · `failed` (while the watched PID lives, the monitor's record says `running`, [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.3) | `run_status`, asked after it writes its closing record |
 
-A ladder row adds the stage's own words ([`job-system.md`](?doc=execution/job-system.md), *Changed since
-prepared*): `unreadable` (its launch record does not read); for a stage
+A ladder row adds the stage's own words ([`execution/job-system.md`](?doc=execution/job-system.md), the states
+table in *The states, and what moves them*, and *Changed since prepared*): `unreadable` (its launch record does not read); for a stage
 prepared, not launched, the ready door's *ready to launch* — *(prepared by molbuilder X.Y.Z)* when another
 molbuilder prepared it — or *waits for*, and *changed since prepared* with each value that differs; for one not
 prepared, `described` or *waits before it can be prepared*.
@@ -1042,7 +1060,7 @@ belongs to no run is badged by its own ending.
 #### Worked examples
 
 The run `01_coarse/run-0/` of `bdt`, as prep left it
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3), then as the run goes:
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3), then as the run goes:
 
 | it also holds | `state` — `detail` |
 |---|---|
@@ -1088,26 +1106,26 @@ run_status(run_dir, basename, *, launch=<not asked>, launched_in=None) -> RunSta
 | caller | `launch` | `basename` |
 |---|---|---|
 | `jobset/runstatus.py` — `jobset status`, the bench summary, the Results ladder | the run's, through `runs.concluded` (`state_of`: the run door, and its job asked once where this machine holds it) — a run's, each point's for a run of points, or a trial's | the stage's stem |
-| the run door, `runs.folder_answer` — `/api/results/dir`, the run record; `runstatus.run_answer` — the viewers | the run's, through the same door | the stem of the run the folder speaks for ([`architecture.md`](?doc=execution/architecture.md) § 3.2) |
+| the run door, `runs.folder_answer` — `/api/results/dir`, the run record; `runstatus.run_answer` — the viewers | the run's, through the same door | the stem of the run the folder speaks for ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2) |
 | a transport calculation's citation, `transport.compose` — the Transport tab, describe, prep | the cited run's, through the same door | the cited run's stem ([`engines/transport.md`](?doc=engines/transport.md) § 3.1) |
 | the monitor's closing line | not asked | its run's stem |
 
 `run_status` has no answer *there is no run here*: asked without `launch`, a folder with nothing written reads
-`running — no result file yet`. So the directory door asks what a folder is first, and asks a container
-nothing ([`project-layout.md`](?doc=execution/project-layout.md) § 1.4a).
+`running — no result file yet`. So the folder answer (`runs.folder_answer`) asks what a folder is first, and asks a container
+nothing ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a).
 
 #### Which engine ran — `engine_of`
 
 `parse.contract.engine_of(run_dir)` answers `"siesta"`, `"pyscf"` or `"unknown"`, and this section owns the
 rule.
 
-**The engine is DECLARED when the script is generated**, because that is the only moment it is known for
-certain, and a run folder gets copied away from everything that knew. Two kinds of evidence exist, and they are
+**The engine is DECLARED when the script is generated** — never guessed from a file name, nor read off the
+parser that opened a file — because that is the only moment it is known for certain, and a run folder gets copied away from everything that knew. Two kinds of evidence exist, and they are
 not a precedence list:
 
 | tier | evidence | where it is written |
 |---|---|---|
-| **declaration** | the PROVENANCE `engine` key of any deck or run script | [`job-contracts.md`](?doc=execution/job-contracts.md) § 3.2 |
+| **declaration** | the PROVENANCE `engine` key of any deck or run script | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.2 |
 | **declaration** | the `.molwatch.log` `# engine:` header | [`engines/pyscf.md`](?doc=engines/pyscf.md) § 4 |
 | *fallback* | which files are present | only when nothing declared |
 
@@ -1118,10 +1136,10 @@ not a precedence list:
   first-hit list lets one stale `.run.sh` outrank two agreeing declarations.
 - **The sniff is asked only when nothing declared**, for a folder molbuilder did not write, and never
   overrules a declaration: files outlive the run that wrote them, so a stale `.fdf` beside a freshly prepared
-  PySCF deck is litter, not a second opinion. **It reads what ran — the outputs and the warm files — never a
+  PySCF deck is litter, not a second opinion. **It reads what ran — the outputs and the restart files — never a
   deck**: a deck alone says nothing of a run, so a folder holding only a hand-made deck answers `"unknown"`.
 - For a folder of a calculation, a run's or not, the run door answers the engine from its description
-  (`runs.engine_at`, which the directory door, [`model/parse.md`](?doc=model/parse.md) § 5.0, the trajectory
+  (`runs.engine_at`, which the folder answer, [`model/parse.md`](?doc=model/parse.md) § 5.0, the trajectory
   route and a run's view, its relaxation record's engine, ask); `engine_of` answers for a folder read on its own.
 
 ---
@@ -1159,7 +1177,7 @@ copy changed) is
 
 The header — what it carries, when prep withholds it (a machine with no queue, `workstation`, or `prep
 --no-sbatch`, when only the run script is written and it runs here) and the line `jobset launch` sends it with — is
-[`scheduler.md`](?doc=execution/scheduler.md) § 6a. Its body says what the scheduler granted in molbuilder's names
+[`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a. Its body says what the scheduler granted in molbuilder's names
 (`MB_JOB_ID`, `MB_NTASKS`, …) and `MB_JOB_STARTED`, then runs `bash <stem>.run.sh "$@"`; the run script reads
 only those names, so it is one file with or without a scheduler.
 
@@ -1167,9 +1185,9 @@ only those names, so it is one file with or without a scheduler.
 
 A job's memory and time limit are its own statements, and prep refuses one stated nowhere on a target with a queue —
 no model, no default, never the scheduler's own default. A memory of `0` asks for all of the node's; a whole-node
-job's header asks for the node and all its memory, never a memory beside it ([`scheduler.md`](?doc=execution/scheduler.md) § 6a). Where each is stated, in order, is
-[`architecture.md`](?doc=execution/architecture.md) § 5.2; what a run of a stage measured is shown beside the
-ask and fills nothing ([`job-request.md`](?doc=execution/job-request.md) § 3.1a).
+job's header asks for the node and all its memory, never a memory beside it ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). Where each is stated, in order, is
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2; what a run of a stage measured is shown beside the
+ask and fills nothing ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1a).
 
 ### 5.4 `launch` and `envs`
 
@@ -1182,13 +1200,13 @@ category (§ 2.3), are [`configuration.md`](?doc=configuration.md) § 4's.
 **Only `jobset launch` starts a run.** A run's records — the launch record, the folder `run-<n>/` it opens, the
 address it keeps — are its launch's, and every reader of a run (status, the monitor, Results, the next stage's
 warm start) reads them; a start made without them would be one no reader could place. How the launch decides,
-shows, asks and sends is [`job-system.md`](?doc=execution/job-system.md) § 6.0; this section is how the run
+shows, asks and sends is [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0; this section is how the run
 script holds it to that.
 
 **The launch stamps its claim**, `MB_LAUNCHED_BY=jobset-launch`: into the child's environment for a run here
 (inheritance survives backgrounding), and **explicitly on the line** for a job sent to a queue — SLURM's
 `--export ALL,MB_LAUNCHED_BY=jobset-launch,MB_WALL_S=<seconds>`
-([`scheduler.md`](?doc=execution/scheduler.md) § 6a), which beats any site's export policy.
+([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a), which beats any site's export policy.
 
 **Every run script gates on that claim** before doing any work — once it has read its arguments and found its
 folder holds no start:
@@ -1227,6 +1245,6 @@ flowchart TD
 
 How to save a calculation's folder and come back to it — the verbs, the run-history panel, reading one old
 file, and the one rule (use the verbs, not bare git) — is
-[`checkpointing.md`](?doc=execution/checkpointing.md) § 5 and § 7.1; when molbuilder saves on its own — before a
+[`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5 and § 7.1; when molbuilder saves on its own — before a
 prep (a benchmark's included), before a group's first launch and before Task setup's Save, never at a run's end —
 is its § 9.

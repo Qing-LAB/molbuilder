@@ -1,6 +1,6 @@
 /* The box a Plotly chart is drawn in -- the `plot-box` class, in the module's
  * markup beside its own (lib/plot-box.js draws into nothing else;
- * web/results.md § 2.5).  THE BOX LEADS AND THE DRAWING FOLLOWS -- the rules
+ * web/results.md § 1.3).  THE BOX LEADS AND THE DRAWING FOLLOWS -- the rules
  * SpectrumChart's own frame keeps (spectrumchart.md § 11), each from a break
  * measured on this page:
  *

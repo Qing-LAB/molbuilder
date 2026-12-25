@@ -117,7 +117,7 @@ def test_the_request_goes_through_the_tabs_door_with_its_fields(
     for key, value in fields.items():
         assert sent["body"][key] == value, key
     assert sent["body"]["calculation"] == calculation
-    # THE FOLDER THE DOOR WRITES INTO (§ 3.8.2a).
+    # THE FOLDER THE DOOR WRITES INTO (`engines/transport-tab.md` § 4).
     assert sent["body"]["dest"] == dest
     # THE DOOR'S REFUSAL, in its words, is the sender's last.
     assert got["answer"]["ok"] is False, got["answer"]

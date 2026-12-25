@@ -4,7 +4,7 @@ real runs wrote.
 `web/spectra.md` § 2: with no strength in the file the chart draws the mode
 positions, and one sentence under them says why there are no heights, naming
 one of its cases, read from the file's own record, the same on both engines
-(`engines/vibration.md` § 5.11, part 8) --
+(`engines/vibration-siesta-run.md` § 8) --
 
 * the run asked for none: its infrared not asked -- the load door's one
   reading (`infrared_asked`) -- and `phase_raman` *not requested*;
@@ -81,7 +81,7 @@ def siesta_range_kept_no_mode(tmp_path_factory):
     """Compute Raman on, over a range above H2's one mode: its calls are
     planned, its one mode off -- *Raman for* keeps none, no weight given --
     so every call is left out and the phase ends with none computed
-    (`engines/vibration.md` § 5.11, part 8; § 5.12, part 0)."""
+    (`engines/vibration-siesta-run.md` § 8; `engines/vibration-raman.md` § 3)."""
     return _h2_with_compute_ir_off(tmp_path_factory, "kept-none",
                                    compute_raman=True, raman_modes="range",
                                    raman_freq_min_cm1=9000.0,

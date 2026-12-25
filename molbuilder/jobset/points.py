@@ -161,14 +161,15 @@ class PointsOf:
     #: ``(calc, stage, run_dir, index) -> Optional[str]``: what the
     #: run needs BEYOND its points done to be finished -- ``None`` when
     #: nothing, else why not: a vibration's finish step, which writes the
-    #: result once no call is left (`engines/vibration.md` § 5.11, part 7).
+    #: result once no call is left (`engines/vibration-siesta-run.md` § 7).
     also_needs: Callable = lambda calc, stage, run, index: None
     #: ``(calc, stage, point) -> bool``: whether ``stage``, continuing from
     #: another (`ladder.stage_before`), takes ``point`` over from that
     #: stage's run -- never computing it itself -- where that run has it
     #: done: a displacement sweep's later stage, the relaxation; a *Refine
     #: Raman* stage, the force constants too (`engines/vibration.md` § 5.9,
-    #: § 5.12) -- as its prep recorded it (`model.Job.carried`).
+    #: `engines/vibration-raman.md` § 3) -- as its prep recorded it
+    #: (`model.Job.carried`).
     carried: Callable = lambda calc, stage, point: False
     #: ``(calc, stage) -> bool``: whether ``stage`` runs as a run of points,
     #: asked before any prep as after: a kind whose rungs' points are known
@@ -265,7 +266,7 @@ def point_of(calc, folder):
     from ..kind_table import kind
     from ..runrecord import LaunchRecordError
     # A ``shared/`` FOLDER IS READ WITH THE POINT IT LIES IN
-    # (`calcdirs.read_with`, `engines/transport.md` § 2a.16).
+    # (`calcdirs.read_with`, `engines/transport-reuse.md`).
     at = calcdirs.where(calcdirs.read_with(folder))
     if at.root is None or at.run_folder is None or at.trial is not None:
         return None

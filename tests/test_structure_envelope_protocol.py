@@ -129,9 +129,10 @@ def test_an_identity_column_is_honoured_only_at_full_length():
 
 
 def test_a_subset_envelope_is_accepted_and_its_map_back_is_the_callers():
-    """"An envelope may describe a subset, with `geometry.source_index` giving
-    each atom's number in the structure it came from. The receiver answers about
-    the subset; the caller maps the coordinates back."
+    """`web/web-api.md` § 1, the *part of a structure* row: not a different
+    shape -- the whole structure is sent and answered, the atoms to move are
+    the op's own argument, and `source_index` is a key the reader tolerates and
+    reads nothing from (`Structure.from_wire`, `_WIRE_ONLY_KEYS`).
 
     So the receiver must not choke on it — and must not try to use it.
     """

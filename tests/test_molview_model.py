@@ -118,7 +118,7 @@ def pairs(isolated_projects_root_module):
         "H2, 2 frames": framed(H2, 2), "H2, 5 frames": framed(H2, 5),
         "peptide": peptide})
     # AN ENGINE'S RECORD IN ITS OWN ORDER has one door, the codec's
-    # ``engine_record`` (`model/overview.md` § 2.2b): a pair is in the user
+    # ``engine_record`` (`model/atom-index.md` § 5): a pair is in the user
     # order.
     from molbuilder.workingcopy_structure import StructureCodec
     record = root / "P" / "structure" / "co2-engine-order.xyz"
@@ -2243,7 +2243,7 @@ def test_identity_columns_and_channels_ride_the_two_doors_whole(app_at, pairs):
     so channels die at adoption and the first edit round-trip replaces every
     real residue name with the server's re-synthesized placeholder.  A
     metadata key the module does not shape -- the order record of a
-    structure in an engine's order (`model/overview.md` § 2.2a) -- goes back
+    structure in an engine's order (`model/atom-index.md` § 4) -- goes back
     as it came; a key the doors listed by hand would be dropped on every
     save.
 
@@ -2749,7 +2749,7 @@ def test_reopening_a_cleared_page_still_shows_the_triad(app_at, pairs):
 
 
 # ---------------------------------------------------------------------------
-# § 8.4a — two flags, because they invalidate different things
+# `model/structure.md` § 2.2a — two flags, because they invalidate different things
 # ---------------------------------------------------------------------------
 
 def _with_a_recorded_contract(extra=""):
@@ -2787,7 +2787,7 @@ def test_a_label_write_flags_labels_and_not_the_structure(app_at, pairs,
                                                          done):
     """A rename moves the regions, not the convergence.
 
-    `molview.md` § 8.4a. The settings a later calculation inherits are the
+    `model/structure.md` § 2.2a. The settings a later calculation inherits are the
     mesh cutoff and the transverse k-mesh, and **no setting is a function of
     a name** -- so a label write must not raise the flag that says they were
     converged for a cell that is gone. With one flag for both, warning here

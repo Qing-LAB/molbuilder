@@ -534,13 +534,15 @@ def populate_project_skeleton(proj: Path, *, project_name: str) -> None:
 # ---------------------------------------------------------------- #
 
 #: WHERE MOLBUILDER'S EXAMPLE NOTEBOOKS GO, from the tree's root -- a folder
-#: of molbuilder's own (`project-layout.md` § 2.6; the user, 2026-11-27:
-#: "an "example" subdir under notebooks"), written by :func:`write_examples`.
+#: of molbuilder's own (`execution/job-contracts.md` § 2.5; the user,
+#: 2026-11-27: "an "example" subdir under notebooks"), written by
+#: :func:`write_examples`.
 EXAMPLES_FOLDER: Tuple[str, ...] = ("notebooks", "examples")
 
 #: HOW EACH THING :func:`write_examples` DID IS SAID -- by `molbuilder
-#: examples` and by the installation's seeding alike (`project-layout.md`
-#: § 2.6: "each said as written, replaced or kept").
+#: examples` and by the installation's seeding alike
+#: (`execution/job-contracts.md` § 2.5: "each said as written, replaced or
+#: kept").
 _EXAMPLE_SAID = {
     "created": "written",
     "rewritten": "replaced -- the shipped version in place of the one there",
@@ -573,9 +575,10 @@ class ExampleWritten(NamedTuple):
 def write_examples(*, base: Optional[Path] = None) -> List[ExampleWritten]:
     """MOLBUILDER'S EXAMPLE NOTEBOOKS WRITTEN INTO THE TREE -- the one door
     `molbuilder examples` and every installation (`envs init-config`) ask
-    (`project-layout.md` § 2.6; the user, 2026-11-27: "all installation will
-    cleanly put the correct version there", and of one a person edited,
-    "Replace it"): each notebook molbuilder ships, ``data/examples/*.ipynb``
+    (`execution/job-contracts.md` § 2.5; the user, 2026-11-27: "all
+    installation will cleanly put the correct version there", and of one a
+    person edited, "Replace it"): each notebook molbuilder ships,
+    ``data/examples/*.ipynb``
     in its package (`molbuilder.data_dir`), written into :func:`examples_dir`
     as shipped, the folder made where it is not -- the current version in
     place of the one there, one already holding the shipped bytes kept
@@ -662,7 +665,7 @@ def _tree_own_folders() -> Tuple[str, ...]:
     (`job-contracts.md` § 2.5): its pseudopotential library
     (`pseudos.CONVENTIONAL_LIBRARY`, § 2.5a) and its notebooks folder,
     molbuilder's own, holding its example notebooks (:data:`EXAMPLES_FOLDER`,
-    `project-layout.md` § 2.6)."""
+    `execution/job-contracts.md` § 2.5)."""
     from .pseudos import CONVENTIONAL_LIBRARY
     return (CONVENTIONAL_LIBRARY, EXAMPLES_FOLDER[0])
 

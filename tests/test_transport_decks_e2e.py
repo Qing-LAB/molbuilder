@@ -277,7 +277,7 @@ def test_the_transmission_window_carries_the_configured_point_count(
     # absolute or E_F-relative is an open question (`transport/record.py`),
     # so this says what the deck
     # carries, nothing about what it means -- AS MOLBUILDER READS IT BACK,
-    # each bound in its own unit, for a sharing point's grid (§ 2a.16).
+    # each bound in its own unit, for a sharing point's grid (`engines/transport-reuse.md` § 8).
     from molbuilder.transport.energies import deck_window
     assert deck_window(deck) == (-3.0, 1.5, 301)
 

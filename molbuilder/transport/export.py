@@ -1,6 +1,6 @@
 """THE EXPORT OF A TRANSPORT CALCULATION -- every result it holds, as it
 stands when asked, as its data file or as that file's tables
-(`engines/transport.md` § 2a.12, *Export*).
+(`engines/transport-results.md` § 7, *Export*).
 
 MODULE  transport.export (L2; floor 6, observe)
 ROLE    :func:`export` -- a transport calculation's export, which the one

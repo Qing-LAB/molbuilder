@@ -18,14 +18,14 @@ the forces computed with every atom present.
 
 The file does not say WHICH atoms were displaced -- only how many.  The
 caller knows: it is the range the deck wrote, the free atoms of the sorted
-copy (`model/overview.md` § 2.2).
+copy (`model/atom-index.md` § 3).
 
 SIESTA writes the header at the run's first step and appends each
 movement's block as it ends, closing the file each time (`ofc.f90`), so a
 run stopped part way leaves whole blocks: this reader reads it to its whole
 atoms -- 51 blocks over 40 atoms, 6 for each of 8 atoms and 3 of a 9th,
 read as the 8 atoms -- and says how many blocks were written, so the
-movements past them can be counted (`engines/vibration.md` § 5.11, part 6).
+movements past them can be counted (`engines/vibration-siesta-run.md` § 6).
 """
 from __future__ import annotations
 

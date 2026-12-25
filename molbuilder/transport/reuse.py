@@ -1,6 +1,6 @@
-"""A TRANSPORT CALCULATION THAT REUSES A FINISHED ONE (`engines/transport.md`
-§ 2a.16) -- the transport kind's description parts ``extension``
-(:class:`Extension`) and ``reuse``: this module whole, the doors
+"""A TRANSPORT CALCULATION THAT REUSES A FINISHED ONE
+(`engines/transport-reuse.md`) -- the transport kind's description parts
+``extension`` (:class:`Extension`) and ``reuse``: this module whole, the doors
 `kind_table.REUSE_DOORS` lists, which prep, describe and launch ask.
 
 DESCRIBED (*Describing it*): the finished calculation opened through the
@@ -79,14 +79,13 @@ def reused(raw, *, tree_root):
     (``tree_root`` ``None``); a folder outside the tree; one that is not a
     described calculation, in the door's words; one whose description does
     not read, in its reader's; another kind of calculation, in its
-    description's words (`engines/transport.md` § 2a.16); one whose template
-    its door or reader refuses, or that has none, in their words, since the
-    new calculation is described from that template; one whose composition
-    record does not read -- another schema's, a later one's -- in its
-    reader's (`compose.read_provenance`, `engines/transport.md` § 1.1).
-    THE ONE DOOR every reuse opens a finished calculation through:
-    `molbuilder describe --reuses`, the Transport tab's pick and its
-    describe."""
+    description's words (`engines/transport-reuse.md`); one whose template its
+    door or reader refuses, or that has none, in their words, since the new
+    calculation is described from that template; one whose composition record
+    does not read -- another schema's, a later one's -- in its reader's
+    (`compose.read_provenance`, `engines/transport.md` § 1.1).  THE ONE DOOR
+    every reuse opens a finished calculation through: `molbuilder describe
+    --reuses`, the Transport tab's pick and its describe."""
     from .. import calculation
     from .compose import read_provenance
     from ..projects import OutsideRoot, address, at
@@ -123,14 +122,14 @@ def reused(raw, *, tree_root):
 
 def frame_set_refusal(junction, frame_set, *, name: str,
                       citation: str) -> Optional[str]:
-    """WHETHER ``frame_set``'S FRAME 0 IS ``junction`` (`engines/transport.md`
-    § 2a.16, *A frame set of the same junction*) -- ``None`` when it is,
-    else the refusal, in words: ``junction`` the finished calculation's
-    composed junction, ``name`` its folder's name; ``frame_set`` the one
-    ``citation`` composes.  Each in the user order, its frame 0, its labels
-    the transport partition alone (`sort.PARTITION_LABELS`): the same atoms
-    at the same places, the same cell and axes, the same partition, by the
-    one rule two junctions are compared by (`compose.junction_difference`).
+    """WHETHER ``frame_set``'S FRAME 0 IS ``junction``
+    (`engines/transport-reuse.md` § 5, *A frame set of the same junction*) --
+    ``None`` when it is, else the refusal, in words: ``junction`` the finished
+    calculation's composed junction, ``name`` its folder's name; ``frame_set``
+    the one ``citation`` composes.  Each in the user order, its frame 0, its
+    labels the transport partition alone (`sort.PARTITION_LABELS`): the same
+    atoms at the same places, the same cell and axes, the same partition, by
+    the one rule two junctions are compared by (`compose.junction_difference`).
     The held set and every other label are not compared: no transport deck
     states them."""
     from .compose import junction_difference
@@ -154,14 +153,14 @@ def frame_set_refusal(junction, frame_set, *, name: str,
 
 def frame_set_of(finished, citation: str, *, tree_root, composed=None):
     """THE FRAME SET A REUSE CITES IN THE FINISHED JUNCTION'S PLACE
-    (`engines/transport.md` § 2a.16, *A frame set of the same junction*):
+    (`engines/transport-reuse.md` § 5, *A frame set of the same junction*):
     ``citation`` composed with the finished calculation's rename -- or
-    ``composed``, already composed so -- and checked against the junction
-    the finished calculation ran, as its record holds it
-    (:func:`frame_set_refusal`).  Refused, :class:`ReuseError`: a record
-    that does not read, in its reader's words; a citation that does not
-    compose, in the composer's; a frame 0 that is another junction, by
-    name.  THE ONE CHECK the writer and the Transport tab's pick ask."""
+    ``composed``, already composed so -- and checked against the junction the
+    finished calculation ran, as its record holds it
+    (:func:`frame_set_refusal`).  Refused, :class:`ReuseError`: a record that
+    does not read, in its reader's words; a citation that does not compose, in
+    the composer's; a frame 0 that is another junction, by name.  THE ONE CHECK
+    the writer and the Transport tab's pick ask."""
     from ..jobset.rung import citation_of
     from .compose import compose_junction, load_compose_record
     from .rung import compose_refusals
@@ -194,11 +193,10 @@ def frame_set_of(finished, citation: str, *, tree_root, composed=None):
 def citing(task, junction: str):
     """``task`` -- a description reusing a finished calculation, made from
     its own -- citing ``junction`` in its junction's place
-    (`engines/transport.md` § 2a.16, *A frame set of the same junction*):
-    its run id is its label and its citation, derived again
-    (`run-identity.md` § 2); ``task`` itself for the junction it cites.
-    Whether ``junction`` is a frame set of it is the writer's question
-    (:func:`write_reusing`)."""
+    (`engines/transport-reuse.md` § 5, *A frame set of the same junction*): its
+    run id is its label and its citation, derived again (`run-identity.md`
+    § 2); ``task`` itself for the junction it cites.  Whether ``junction`` is a
+    frame set of it is the writer's question (:func:`write_reusing`)."""
     import dataclasses
 
     from ..jobset.rung import citation_of
@@ -216,10 +214,10 @@ def citing(task, junction: str):
 
 def finished_junction(finished, citation: str, *, tree_root, why: list):
     """THE JUNCTION A CALCULATION THAT EXTENDS ``finished`` WILL HAVE, citing
-    ``citation`` (`engines/transport.md` § 2a.16): the junction ``finished``
-    ran, as its record holds it -- or, ``citation`` naming another junction,
-    the frame set of it cited in its place, composed and checked by the one
-    check (:func:`frame_set_of`).  ``None``, with ``why``, when the finished
+    ``citation`` (`engines/transport-reuse.md`): the junction ``finished`` ran,
+    as its record holds it -- or, ``citation`` naming another junction, the
+    frame set of it cited in its place, composed and checked by the one check
+    (:func:`frame_set_of`).  ``None``, with ``why``, when the finished
     calculation's record does not read: prep then composes the junction from
     its citation, and nothing it computed is reused.
 
@@ -250,12 +248,11 @@ def write_reusing(desc, dest, finished, *, tree_root
     is checked first, never written here: prep takes it at its first
     contact, with the finished calculation's pseudopotentials
     (:func:`finished_junction`, :func:`carry_pseudos`;
-    `engines/transport.md` § 2a.16, *Describing it*).  Answers what was
-    written, and what the person is told, each at its weight
-    (`issues.Issue`): why no junction can be taken, when the finished
-    calculation's record does not read -- prep then composes it from its
-    citation, as for any calculation -- a warning; the frame set cited in
-    its place, information.
+    `engines/transport-reuse.md` § 3, *Describing it*).  Answers what was
+    written, and what the person is told, each at its weight (`issues.Issue`):
+    why no junction can be taken, when the finished calculation's record does
+    not read -- prep then composes it from its citation, as for any calculation
+    -- a warning; the frame set cited in its place, information.
 
     Refused before anything is written: a cited pair edited since the
     finished calculation was composed from it, by name; a frame set whose
@@ -290,13 +287,13 @@ def write_reusing(desc, dest, finished, *, tree_root
 def carry_pseudos(struct, base: Path, reuses: str, *, plan,
                   say: bool = True) -> None:
     """AN EXTENSION'S PSEUDOPOTENTIALS ARE THE FILES ITS FINISHED RUNS READ
-    (`engines/transport.md` § 2a.16): each species ``struct`` holds that the
-    folder does not -- as the plan leaves it (`pseudos.PLANNED`) -- taken
-    from the finished calculation ``reuses`` names, ``pseudos/``, into
-    ``plan``, before any other source is asked; what it does not hold is
-    the citation's or the library's, as for any calculation, and the folder
-    still wins.  ``say`` false plans them silently (:func:`decide`'s view,
-    which copies nothing)."""
+    (`engines/transport-reuse.md`): each species ``struct`` holds that the
+    folder does not -- as the plan leaves it (`pseudos.PLANNED`) -- taken from
+    the finished calculation ``reuses`` names, ``pseudos/``, into ``plan``,
+    before any other source is asked; what it does not hold is the citation's
+    or the library's, as for any calculation, and the folder still wins.
+    ``say`` false plans them silently (:func:`decide`'s view, which copies
+    nothing)."""
     from ..chemistry import species_order
     from ..projects import OutsideRoot, at, find_projects_root
     from ..pseudos import copy_pseudopotentials, psml_sources
@@ -319,10 +316,10 @@ def carry_pseudos(struct, base: Path, reuses: str, *, plan,
 
 
 def _fixed_rungs() -> List[str]:
-    """THE RUNGS AN EXTENSION KEEPS (`engines/transport.md` § 2a.16,
-    *Extending it*): those that run once for every voltage -- the complement
-    of `stages.per_point_rungs`, the seed and the leads -- whose values, with
-    the shared ones, the finished calculation fixes.  The rule found in the
+    """THE RUNGS AN EXTENSION KEEPS (`engines/transport-reuse.md` § 4,
+    *Extending it*): those that run once for every voltage -- the complement of
+    `stages.per_point_rungs`, the seed and the leads -- whose values, with the
+    shared ones, the finished calculation fixes.  The rule found in the
     ladder."""
     from .stages import TRANSPORT_STAGES, per_point_rungs
     return [s for s in TRANSPORT_STAGES if s not in per_point_rungs()]
@@ -349,13 +346,13 @@ class Refused:
 
 @dataclass(frozen=True)
 class Extension:
-    """AN EXTENSION OF A FINISHED TRANSPORT CALCULATION (`engines/transport.md`
-    § 2a.16, *Extending it*): what it keeps -- the shared values, the rungs
-    that run once (:func:`_fixed_rungs`) with the finished calculation's own
-    values, its voltages -- what it offers, and what each change offered
-    re-runs.  THE ONE DOOR every surface draws the limits from and the
-    Transport tab's Describe checks them by; the command line limits
-    nothing and says what it reuses.
+    """AN EXTENSION OF A FINISHED TRANSPORT CALCULATION
+    (`engines/transport-reuse.md` § 4, *Extending it*): what it keeps -- the
+    shared values, the rungs that run once (:func:`_fixed_rungs`) with the
+    finished calculation's own values, its voltages -- what it offers, and what
+    each change offered re-runs.  THE ONE DOOR every surface draws the limits
+    from and the Transport tab's Describe checks them by; the command line
+    limits nothing and says what it reuses.
     """
 
     #: What :meth:`of` raises for a finished calculation that does not read
@@ -368,7 +365,7 @@ class Extension:
     #: (`ready.changed_after_run`, `web/task-setup.md` § 8).
     WAY_ON = ("extend it on the Transport tab -- a new calculation that "
               "copies in every run that still answers and runs only what "
-              "is new (`engines/transport.md` § 2a.16)")
+              "is new (`engines/transport-reuse.md` § 4)")
     #: What a change of a rung it offers means once that rung's runs are
     #: copied in or launched: they have run, so the change is said as for
     #: any stage that has run, never run again in this folder
@@ -419,12 +416,12 @@ class Extension:
     @property
     def says(self) -> Dict[str, str]:
         """WHAT EACH CONTROL SAYS, whole sentences every surface draws as
-        they are (`engines/transport.md` § 2a.16, *Extending it*, its
-        table): the bias list -- the voltages the finished calculation
-        computed -- the treatment, by the one it ran (:attr:`computed`),
-        the window, the shared values, and each rung:
-        one it keeps, :attr:`said`; one it offers, what a change there
-        re-runs; and ``fixed``, the short form a kept row is marked with."""
+        they are (`engines/transport-reuse.md` § 4, *Extending it*, its table):
+        the bias list -- the voltages the finished calculation computed -- the
+        treatment, by the one it ran (:attr:`computed`), the window, the shared
+        values, and each rung: one it keeps, :attr:`said`; one it offers, what
+        a change there re-runs; and ``fixed``, the short form a kept row is
+        marked with."""
         from ..units import volts_words
         from .stages import DEVICE_RUNG
         ran, computed = self.computed
@@ -506,11 +503,12 @@ class Extension:
         finished calculation's description it is made from: its rename or
         its label changed; a kept rung's values changed; a shared value
         chosen (``shared``, the panel's).  The voltages are the person's to
-        add or remove (§ 2a.16, *A narrower question*).  The junction -- the
-        finished one, or a frame set of it -- is the writer's to check
-        (:func:`frame_set_of`, § 2a.16).  Once described, the extension is
-        a calculation like any: a stage copied in that its description then
-        gives otherwise is said, as any stage that has run
+        add or remove (`engines/transport-reuse.md` § 6, *A narrower
+        question*).  The junction -- the finished one, or a frame set of it --
+        is the writer's to check (:func:`frame_set_of`,
+        `engines/transport-reuse.md`).  Once described, the extension is a
+        calculation like any: a stage copied in that its description then gives
+        otherwise is said, as any stage that has run
         (`ready.changed_after_run`)."""
         ref = self.finished
         for what, now, was in (
@@ -567,11 +565,11 @@ class Copy:
     #: the folder it lies in
     size: int
     left: Tuple[str, ...] = ()
-    #: A RE-LAID COPY (`engines/transport.md` § 2a.16, *A group copied
-    #: in*): each result this calculation describes, ``(its folder in the
-    #: finished run, where this calculation keeps it -- a point's place,
-    #: "" for the run's own folder -- and what its `.copied-from` names)``;
-    #: none for a run copied whole
+    #: A RE-LAID COPY (`engines/transport-reuse.md` § 6, *A group copied in*):
+    #: each result this calculation describes, ``(its folder in the finished
+    #: run, where this calculation keeps it -- a point's place, "" for the
+    #: run's own folder -- and what its `.copied-from` names)``; none for a run
+    #: copied whole
     points: Tuple[Tuple[Path, str, str], ...] = ()
     #: ...AND WHAT EACH WAS GIVEN AND CONTINUED FROM: ``(its folder here,
     #: ((filename, the run it came from), ...), the run it continued from or
@@ -651,8 +649,9 @@ class Takes:
                  if self.walked else "walks none")
         if self.taken and not self.walked:
             # EVERY RESULT HELD THERE, the run then still going: prepared
-            # again once it ends, the stage is copied in (§ 2a.16, *A
-            # narrower question*) -- its launch refuses, in its words.
+            # again once it ends, the stage is copied in
+            # (`engines/transport-reuse.md` § 6, *A narrower question*) -- its
+            # launch refuses, in its words.
             walks += (" -- nothing is left to run: prepare it again once "
                       f"{self.run} has ended, and it is copied in")
         return f"{self.stage}: {took}; {walks}"
@@ -690,7 +689,7 @@ class Reuse:
     """THE MANIFEST -- what this calculation copies, and what it runs: one
     answer, composed once by prep's question (:func:`decide`), shown
     wherever a prep is asked about and kept in `STAGE-PLAN.md` and the
-    ledger (`engines/transport.md` § 2a.16, *The manifest*)."""
+    ledger (`engines/transport-reuse.md` § 7, *The manifest*)."""
     #: the finished calculation, as the description's ``reuses`` names it
     reuses: str
     groups: Tuple[Decision, ...]
@@ -770,7 +769,7 @@ class Reuse:
 def tree_of(base) -> Path:
     """THE PROJECTS TREE the calculation in ``base`` lies in -- where the
     finished calculation it reuses, and what that holds, is found
-    tree-relative (`engines/transport.md` § 2a.16) -- refused by name
+    tree-relative (`engines/transport-reuse.md`) -- refused by name
     (:class:`ReuseError`) for a folder in none."""
     from ..projects import find_projects_root
     root = find_projects_root(Path(base))
@@ -841,18 +840,17 @@ def _newest(calc, stage: str) -> Optional[Path]:
 
 def decide(calc, numbers: Sequence[int]) -> Optional[Reuse]:
     """THE QUESTION, of each group ``numbers`` names, in the ladder's order
-    (`engines/transport.md` § 2a.16, *At prep*) -- ``None`` for a
-    calculation that reuses nothing, or a prep that asks it of no group (a
-    launched group prepared again for its job request is not asked).  A
-    group's upstream is answered first:
-    copied in by this decision, or by an earlier prep (its newest run a
-    copy, :func:`_member`) -- and a rung of points an earlier prep prepared
-    and no launch has sent, by the points its first launch will take over.
-    For a rung of points prepared here, the points its first launch will
-    take over -- its inputs as they will be: copied in, or taken over by
-    the rung upstream (:func:`_takes_over`); and what each transmission
-    point it computes shares -- a rung that runs once, its one point, the
-    run itself.  Nothing is written.  A record of a run that does not read
+    (`engines/transport-reuse.md` § 6, *At prep*) -- ``None`` for a calculation
+    that reuses nothing, or a prep that asks it of no group (a launched group
+    prepared again for its job request is not asked).  A group's upstream is
+    answered first: copied in by this decision, or by an earlier prep (its
+    newest run a copy, :func:`_member`) -- and a rung of points an earlier prep
+    prepared and no launch has sent, by the points its first launch will take
+    over.  For a rung of points prepared here, the points its first launch will
+    take over -- its inputs as they will be: copied in, or taken over by the
+    rung upstream (:func:`_takes_over`); and what each transmission point it
+    computes shares -- a rung that runs once, its one point, the run itself.
+    Nothing is written.  A record of a run that does not read
     -- a `.copied-from`, a `.gathered-from`, a launch record -- refuses, in
     its reader's words (:class:`PrepError`), as the gather's does
     (`job-system.md` R-L21)."""
@@ -869,7 +867,7 @@ def decide(calc, numbers: Sequence[int]) -> Optional[Reuse]:
 @contextmanager
 def _as_its_first_prep_leaves_it(calc):
     """THE FOLDER AS ITS FIRST PREP WILL LEAVE IT, while the question is
-    asked (`engines/transport.md` § 2a.16, *Describing it*): the decks it
+    asked (`engines/transport-reuse.md` § 3, *Describing it*): the decks it
     renders now are the decks that prep renders, which read the
     pseudopotentials the finished runs read -- taken in by
     :func:`carry_pseudos` into a plan of the question's own, never written,
@@ -977,7 +975,7 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
             if st != window_rung():
                 continue
             # A POINT TAKEN OVER renders the finished point's own contours
-            # (`engines/transport.md` § 2a.16, *is that point*); one walked
+            # (`engines/transport-reuse.md` § 8, *is that point*); one walked
             # shares what it can.
             contours += _rendered(calc, (st,), once, only=taken)
             for pt in walked:
@@ -996,10 +994,10 @@ def _decided(calc, numbers: Sequence[int]) -> Reuse:
 def launched_contours(calc, stage: str) -> Optional[dict]:
     """What each point of a LAUNCHED ``stage`` computes where it is not its
     window whole, by its key (:func:`point_key`), as the decks its prep
-    wrote record it -- never decided again (`engines/transport.md`
-    § 2a.16); ``None`` for a calculation that reuses nothing or a stage
-    that shares nothing.  A rung that runs once is its one point, the
-    stage's own folder."""
+    wrote record it -- never decided again (`engines/transport-reuse.md`);
+    ``None`` for a calculation that reuses nothing or a stage that shares
+    nothing.  A rung that runs once is its one point, the stage's own
+    folder."""
     if stage != window_rung() or not calc.task.reuses:
         return None
     from .energies import Contours
@@ -1037,13 +1035,12 @@ def _rendered(calc, members, once, *, only=None) -> List[tuple]:
 
 
 def finished_window(finished) -> Tuple[float, float, int]:
-    """THE FINISHED GRID a window is fitted to (`engines/transport.md`
-    § 2a.16): the grid the finished calculation's newest transmission run
-    computed at its first point done, as its deck states it -- its window's
-    ends and count, the numbers tbtrans computed its energies from, or, a
-    point that shared energies, the grid its record describes
-    (`transport.energies.deck_window`).  :class:`ValueError` when it holds
-    none done."""
+    """THE FINISHED GRID a window is fitted to (`engines/transport-reuse.md`):
+    the grid the finished calculation's newest transmission run computed at its
+    first point done, as its deck states it -- its window's ends and count, the
+    numbers tbtrans computed its energies from, or, a point that shared
+    energies, the grid its record describes (`transport.energies.deck_window`).
+    :class:`ValueError` when it holds none done."""
     from ..runs import run_of
     from .energies import deck_window
     said = ""
@@ -1063,10 +1060,10 @@ def finished_window(finished) -> Tuple[float, float, int]:
 
 def _shared_files(src: Path, label: str) -> List[Path]:
     """WHAT A SHARING POINT'S ``shared/`` HOLDS of the finished point in
-    ``src`` (`engines/transport.md` § 2a.16) -- what the readers read of it
+    ``src`` (`engines/transport-reuse.md`) -- what the readers read of it
     (`model/parse.md` § 5e): its data files, each with its kept reading when
-    there is one, and TBtrans's k-averaged text files; ``[]`` for a folder
-    not there."""
+    there is one, and TBtrans's k-averaged text files; ``[]`` for a folder not
+    there."""
     from ..parse.engines.tbtrans import averaged_files
     from ..parse.engines.tbtrans_nc import data_files, digest_of
     from .transiesta import LEAD_NAMES, LEAD_PAIR
@@ -1101,13 +1098,12 @@ def _shared_size(calc, contours) -> int:
 def that_point(calc, pt, cfg):
     """A TRANSMISSION POINT WHOSE GRID IS THE FINISHED POINT'S OWN -- every
     energy that point holds, its own and those it shared, and no other --
-    IS THAT POINT (`engines/transport.md` § 2a.16): its deck renders the
-    finished point's contours, the ones that point's deck records, so it is
-    the same calculation.  ``None`` for a point whose finished point is not
-    done (`_finished_point`), computed its window whole, or another grid;
-    ``cfg`` is the point's
-    config, its window's; a rung that runs once, its one point (``None``),
-    the run itself."""
+    IS THAT POINT (`engines/transport-reuse.md`): its deck renders the finished
+    point's contours, the ones that point's deck records, so it is the same
+    calculation.  ``None`` for a point whose finished point is not done
+    (`_finished_point`), computed its window whole, or another grid; ``cfg`` is
+    the point's config, its window's; a rung that runs once, its one point
+    (``None``), the run itself."""
     from .energies import grid, same_grid, sharing_of
     if not calc.task.reuses:
         return None
@@ -1140,7 +1136,7 @@ _ENERGY_BLOCK = re.compile(
 def _with_energies(text: str, energies_of: str) -> str:
     """``text`` with its TBtrans energy blocks taken out and those of
     ``energies_of`` put in -- a deck rendered with the finished point's
-    contours in place of its own (§ 2a.16)."""
+    contours in place of its own (`engines/transport-reuse.md`)."""
     return (_ENERGY_BLOCK.sub("", text) + "\n"
             + "\n".join(m.group(0) for m in
                         _ENERGY_BLOCK.finditer(energies_of)))
@@ -1148,13 +1144,13 @@ def _with_energies(text: str, energies_of: str) -> str:
 
 def _share(calc, finished, pt, once, mine) -> Tuple[object, str]:
     """``(its contours, its words)`` -- WHETHER A TRANSMISSION POINT
-    WALKED HERE SHARES ENERGIES with the finished point (§ 2a.16): the
-    finished calculation's newest transmission run holds it done; it is
-    given what that point was given (``mine``, each file's origin); its deck
-    rendered now, with the finished point's contours in place of its own,
-    is the same engine input; and the two grids hold energies in common,
-    the new one adding at least one.  The contours ``None`` when it shares
-    none, its words saying why."""
+    WALKED HERE SHARES ENERGIES with the finished point
+    (`engines/transport-reuse.md`): the finished calculation's newest
+    transmission run holds it done; it is given what that point was given
+    (``mine``, each file's origin); its deck rendered now, with the finished
+    point's contours in place of its own, is the same engine input; and the two
+    grids hold energies in common, the new one adding at least one.  The
+    contours ``None`` when it shares none, its words saying why."""
     from ..deck_record import same_calculation
     from ..runs import run_of
     from .energies import (deck_window, grid, held,
@@ -1342,9 +1338,9 @@ def _member(calc, finished, stage: str, once, copied: set
         if stage == window_rung():
             # A TRANSMISSION THAT RAN ONCE IS ITS ONE POINT, whole only with
             # what it holds -- the energies it shared among them -- as the
-            # done door asks of a point (§ 2a.16, *is that point*); the deck
-            # it is compared with below renders that point's energies only
-            # when it is (:func:`that_point`).
+            # done door asks of a point (`engines/transport-reuse.md` § 8, *is
+            # that point*); the deck it is compared with below renders that
+            # point's energies only when it is (:func:`that_point`).
             ok, said = point_done(finished, stage, newest, newest, None, names)
             if not ok:
                 return no(f"{stage}: {shown} is short of done -- {said}")
@@ -1390,15 +1386,15 @@ def _member(calc, finished, stage: str, once, copied: set
 
 def _unfinished(finished, stage: str) -> Optional[str]:
     """THE RESULTS OF THE FINISHED CALCULATION'S NEWEST RUN OF ``stage``
-    THAT ARE NOT DONE, warned of (`engines/transport.md` § 2a.16, *The
-    manifest*; the user, 2026-10-25: "warning of unfinished points because
-    this could indicate problems in physics or parameter choices"): each of
-    its results -- a point of a rung of points, or a rung run once its one
-    result -- the done door does not call done, in its words (*not
-    finished*, *finished, not converged*, a file missing); ``None`` when
-    each is done, when the run never launched, or while it is still going.
-    It decides nothing: a stage run once is copied when its run finished
-    (the user, 2026-10-25)."""
+    THAT ARE NOT DONE, warned of (`engines/transport-reuse.md` § 7, *The
+    manifest*; the user, 2026-10-25: "warning of unfinished points because this
+    could indicate problems in physics or parameter choices"): each of its
+    results -- a point of a rung of points, or a rung run once its one result
+    -- the done door does not call done, in its words (*not finished*,
+    *finished, not converged*, a file missing); ``None`` when each is done,
+    when the run never launched, or while it is still going.  It decides
+    nothing: a stage run once is copied when its run finished (the user,
+    2026-10-25)."""
     from ..runrecord import launch_record
     from ..jobset.continuation import point_done, stage_run_state
     newest = _newest(finished, stage)
@@ -1435,13 +1431,12 @@ def _laid_here(calc, finished, stage: str, *,
                frames: int) -> Dict[str, str]:
     """WHERE THIS CALCULATION KEEPS EACH RESULT of the finished one's newest
     run of ``stage`` it describes -- and that run itself -- when it keeps
-    them in other folders (`engines/transport.md` § 2a.16, *A group copied
-    in*): ``{the folder in the finished calculation: its folder here}``,
-    both from their calculation's folder, ``run-0`` here; empty when the
-    folders are the same, every run then copied whole under its own name.
-    ``frames`` this calculation's junction holds (`gather.ReadOnce.frames`:
-    its record's, or before its first prep has written one here, the
-    junction it will take)."""
+    them in other folders (`engines/transport-reuse.md` § 6, *A group copied
+    in*): ``{the folder in the finished calculation: its folder here}``, both
+    from their calculation's folder, ``run-0`` here; empty when the folders are
+    the same, every run then copied whole under its own name.  ``frames`` this
+    calculation's junction holds (`gather.ReadOnce.frames`: its record's, or
+    before its first prep has written one here, the junction it will take)."""
     from ..paths import FIRST_ATTEMPT, attempt_dir
     from .stages import described_points
     newest = _newest(finished, stage)
@@ -1600,12 +1595,11 @@ def _files(run: Path, *, carried: bool = True) -> List[Path]:
 
 
 def copy_in(calc, decision: Decision, plan) -> None:
-    """A group copied in, into ``plan`` (`engines/transport.md` § 2a.16):
-    for each member, a run of it prepared here and never launched removed
-    first; then every run of it copied under its own name -- its files as
-    they are, the engine's scratch left behind -- its ``.copied-from``, and
-    its launch record last, so a copy cut short reads as a run never
-    launched."""
+    """A group copied in, into ``plan`` (`engines/transport-reuse.md`): for
+    each member, a run of it prepared here and never launched removed first;
+    then every run of it copied under its own name -- its files as they are,
+    the engine's scratch left behind -- its ``.copied-from``, and its launch
+    record last, so a copy cut short reads as a run never launched."""
     from ..paths import attempt_dir, attempts_in
     from ..runrecord import (COPY_ANEW, COPY_LAST, RUN_RECORDS,
                              launch_record_path, write_copied_from)
@@ -1642,16 +1636,16 @@ def copy_in(calc, decision: Decision, plan) -> None:
 
 
 def _copy_relaid(calc, c: Copy, plan) -> None:
-    """A RE-LAID COPY into ``plan`` (`engines/transport.md` § 2a.16, *A
-    group copied in*): the run stamped as this calculation keeps it -- a
-    run of points a container, a result run once here a run -- its scratch
-    folders made, empty, and a run of points' own files, its index and its
-    record of what its gather gave its points; each result's files where this calculation keeps it, its
-    folder stamped, its own `.copied-from`; what each was given and
-    continued from, each run named where this calculation keeps it
-    (``c.given``); then the run's `.copied-from`, and the launch record of
-    the run the results come from, last, so a copy cut short reads as a run
-    never launched -- its ``continued_from`` moved as the others, or null
+    """A RE-LAID COPY into ``plan`` (`engines/transport-reuse.md` § 6, *A group
+    copied in*): the run stamped as this calculation keeps it -- a run of
+    points a container, a result run once here a run -- its scratch folders
+    made, empty, and a run of points' own files, its index and its record of
+    what its gather gave its points; each result's files where this calculation
+    keeps it, its folder stamped, its own `.copied-from`; what each was given
+    and continued from, each run named where this calculation keeps it
+    (``c.given``); then the run's `.copied-from`, and the launch record of the
+    run the results come from, last, so a copy cut short reads as a run never
+    launched -- its ``continued_from`` moved as the others, or null
     (``c.continued_from``)."""
     from .. import calcdirs
     from ..runrecord import (RunRef, launch_record, write_continued_from,
@@ -1690,12 +1684,12 @@ def _copy_relaid(calc, c: Copy, plan) -> None:
 
 def takes_over(calc, stage: str, points, took) -> Optional[Takes]:
     """THE POINTS A RUNG OF POINTS' FIRST LAUNCH TAKES OVER from the finished
-    calculation this one reuses (`engines/transport.md` § 2a.16) --
-    ``points`` its points, ``took`` its gather as the ledger records it
-    (each file, the run it came from, the point it was gathered at), each
-    point matched by what that gather gives it (:func:`_takes_over`); none,
-    said why, when that calculation is not there to read; ``None`` for a
-    calculation that reuses nothing."""
+    calculation this one reuses (`engines/transport-reuse.md`) -- ``points``
+    its points, ``took`` its gather as the ledger records it (each file, the
+    run it came from, the point it was gathered at), each point matched by what
+    that gather gives it (:func:`_takes_over`); none, said why, when that
+    calculation is not there to read; ``None`` for a calculation that reuses
+    nothing."""
     from .gather import ReadOnce
     if not calc.task.reuses:
         return None
@@ -1721,15 +1715,14 @@ def _takes_over(calc, finished, stage: str, points, *, once,
                 inputs: Callable[[object], Dict[str, Optional[str]]]
                 ) -> Takes:
     """THE POINTS A RUNG OF POINTS PREPARED HERE TAKES OVER at its first
-    launch (`engines/transport.md` § 2a.16, *At prep*): each of ``points``
-    the finished calculation's newest run of ``stage`` holds done -- a
-    frame and a voltage, matched as such; a rung it ran once, its 0 V point
-    on frame 0 -- that ran the same calculation as this rung's deck at that
-    point (`gather.ran_otherwise`), and whose every input is the one that
-    point was given: ``inputs(pt)``, each file's origin as this rung's
-    point is given it (:func:`origin`; ``None`` for one computed here),
-    against the origin of what the finished point gathered.  The rest are
-    walked."""
+    launch (`engines/transport-reuse.md` § 6, *At prep*): each of ``points``
+    the finished calculation's newest run of ``stage`` holds done -- a frame
+    and a voltage, matched as such; a rung it ran once, its 0 V point on frame
+    0 -- that ran the same calculation as this rung's deck at that point
+    (`gather.ran_otherwise`), and whose every input is the one that point was
+    given: ``inputs(pt)``, each file's origin as this rung's point is given it
+    (:func:`origin`; ``None`` for one computed here), against the origin of
+    what the finished point gathered.  The rest are walked."""
     from .gather import ran_otherwise
     fbase = Path(finished.base)
     taken: List[Take] = []
@@ -1786,12 +1779,12 @@ def _given_the_same(finished, run: Path, src: Path,
 def take_into(calc, takes: Sequence[Take], points, plan, *,
               given: Sequence[str]) -> None:
     """The points taken over, into their folders of this run, ``points``
-    ``[(folder, Point)]`` (`engines/transport.md` § 2a.16), by the one
-    copier (`materialize.take_over`): each finished point's files -- the
-    engine's and the run's own account -- but the files the gather gave
-    this point (``given``) and their record (`.gathered-from`), which are
-    this run's; then its shared energies.  Where it came from is the run's
-    index's (``taken_from``, the launch's), the one record."""
+    ``[(folder, Point)]`` (`engines/transport-reuse.md`), by the one copier
+    (`materialize.take_over`): each finished point's files -- the engine's and
+    the run's own account -- but the files the gather gave this point
+    (``given``) and their record (`.gathered-from`), which are this run's; then
+    its shared energies.  Where it came from is the run's index's
+    (``taken_from``, the launch's), the one record."""
     from ..jobset.materialize import take_over
     from ..runfiles import GATHERED_FROM_FILE
     folder_of = {point_key(pt): pdir for pdir, pt in points}
@@ -1799,7 +1792,7 @@ def take_into(calc, takes: Sequence[Take], points, plan, *,
         pdir = folder_of[point_key(t.point)]
         take_over(calc.base, pdir, t.source, plan,
                   leave=(*given, GATHERED_FROM_FILE))
-        # ITS SHARED ENERGIES, with it (§ 2a.16).
+        # ITS SHARED ENERGIES, with it (`engines/transport-reuse.md`).
         carry_shared(t.source, pdir, plan, root=calc.base)
 
 
@@ -1809,8 +1802,8 @@ def carry_shared(src: Path, dest: Path, plan, *, root) -> bool:
     finished calculation, or into a run that walks the point again -- each
     folder of it stamped anew with its role where it now lies in the
     calculation at ``root``, its ``.copied-from`` last, so a copy cut short
-    reads as none (`engines/transport.md` § 2a.16); nothing where ``src``
-    holds no ``shared/`` whole.  Whether it carried one
+    reads as none (`engines/transport-reuse.md`); nothing where ``src`` holds
+    no ``shared/`` whole.  Whether it carried one
     (`execution/runs-of-points.md` § 2.4, *shared*)."""
     from .. import calcdirs
     from ..runfiles import CALCDIR_FILE
@@ -1834,13 +1827,12 @@ def shared_into(calc, pdir: Path, pt, deck: Path, held: Optional[Path],
                 plan) -> None:
     """WHAT A TRANSMISSION POINT SHARES, given it at a launch that walks it
     -- a rung that runs once, its one point (``None``), the run itself
-    (`engines/transport.md` § 2a.16): nothing where ``deck``, the one its
-    prep wrote, computes its window whole; else ``held`` -- the ``shared/``
-    of the rung's newest run here at the point, when it holds them whole --
-    or the finished point the deck names: its files (:func:`_shared_files`)
-    and its own ``shared/``, the folder stamped with its role, its
-    ``.copied-from`` last.  Refused, :class:`ValueError`, when neither is
-    there."""
+    (`engines/transport-reuse.md`): nothing where ``deck``, the one its prep
+    wrote, computes its window whole; else ``held`` -- the ``shared/`` of the
+    rung's newest run here at the point, when it holds them whole -- or the
+    finished point the deck names: its files (:func:`_shared_files`) and its
+    own ``shared/``, the folder stamped with its role, its ``.copied-from``
+    last.  Refused, :class:`ValueError`, when neither is there."""
     from .. import calcdirs
     from ..runrecord import write_copied_from
     from .energies import SHARED_DIR, Contours

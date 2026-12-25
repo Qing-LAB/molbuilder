@@ -14,8 +14,8 @@ requests and envelopes are `test_projects_api_envelope_js.py`'s:
     change landed, and a refresh that fails does not fail the change (§ 5);
   * every call answers `{ok, ...}` and never throws (§ 5) -- `refresh`,
     `readCurrentFile`, a refused `writeFile`, `upload`;
-  * `setShared` and `navigateTo` refuse while the page's busy fence is
-    held (`ui-contract.md` § 10, *Programmatic races*);
+  * `setShared` refuses while the page's busy fence is held
+    (`ui-contract.md` § 10, *Programmatic races*);
   * each page keeps its own pick, and a hand-off writes the target page's
     (§ 2).
 """
@@ -477,56 +477,6 @@ class TestNothingAnnouncedOnFailure:
         assert out["said"] == []
 
 
-# ----- navigateTo ------------------------------------------------ #
-
-
-class TestNavigateTo:
-    """`navigateTo(path)` lists a folder and moves there (`web/projects.md`
-    § 5): the sidebar's own lister, wired by ``setNavigateToImpl`` at the
-    sidebar's init.  Before that, it answers a clean "unavailable"
-    envelope rather than throwing, and it refuses while the page's busy
-    fence is held."""
-
-    def test_unavailable_before_setNavigateToImpl_wires_it(self):
-        """Without setNavigateToImpl being called, navigateTo returns
-        the documented "unavailable" envelope -- NOT throws.  Pins
-        the fail-safe contract for tabs that race against sidebar
-        init."""
-        out = _run('''
-            // sidebar's init NOT run; setNavigateToImpl never called.
-            const r = await state.projects.navigateTo("/d");
-            console.log(JSON.stringify(r));
-        ''')
-        assert out["ok"] is False
-        assert "unavailable" in out["error"]
-        assert "sidebar not initialised" in out["error"]
-
-    def test_busy_navigateTo_rejects_without_calling_impl(self):
-        """`ui-contract.md` § 10, *Programmatic races*: the cover blocks
-        clicks, not code, so `navigateTo` refuses while the fence is held
-        -- without calling the lister.  The lister (`openDir`) is not
-        guarded because it doubles as the refresh handler a held
-        operation's own Save calls; the refusal lives on the public
-        call."""
-        out = _run('''
-            let implCalled = false;
-            state.setNavigateToImpl(async () => {
-                implCalled = true;
-                return { ok: true, path: "/", entries: [] };
-            });
-            pageBusy.claim("Saving FDF...", []);
-            const r = await state.projects.navigateTo("/somewhere");
-            console.log(JSON.stringify({
-                envelope:    r,
-                implCalled:  implCalled,
-            }));
-        ''')
-        assert out["envelope"]["ok"] is False
-        assert "page is busy" in out["envelope"]["error"]
-        assert "Saving FDF" in out["envelope"]["error"]
-        assert out["implCalled"] is False
-
-
 # ----- readCurrentFile ------------------------------------------- #
 
 
@@ -625,8 +575,7 @@ class TestRefreshEnvelope:
 
         Tabs subscribe and then act, while the sidebar's init is asynchronous. A throw
         here lands in another tab's setup, where nothing catches it and it stops that
-        tab loading -- for a condition that resolves itself a moment later. The same
-        fail-safe shape `navigateTo` has before `setNavigateToImpl` runs.
+        tab loading -- for a condition that resolves itself a moment later.
         """
         out = _run('''
             state.setShared("/p", "");

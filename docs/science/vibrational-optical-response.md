@@ -3,14 +3,18 @@
 **Role:** science reference — the method behind a SIESTA vibration's infrared
 and Raman: the charges, the infrared, the Raman step and the optical calls,
 the strength at a laser, the verdict, the displacement
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11)
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) and
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)); and the claims
+the chapters make about the Raman numbers, on both engines, still to be
+investigated — each with what it rests on (§ 8a)
 **Domain:** science
 **Companions:** [`engines/vibration.md`](?doc=engines/vibration.md) — the
 contract: § 5.3 (the force-constant input), § 5.10 (the charge each mode
-moves, a mode's frames), § 5.11 (one run of points, Raman its optical phase;
-its part 9, *The settings*, the Raman step), § 6.6 (the activity rule, its
-steps and its flowchart); [`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
-§ 5 and § 2a (the displacement); [`normal-modes.md`](?doc=science/normal-modes.md)
+moves, a mode's frames), § 6.6 (the activity rule, its steps and its
+flowchart); [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+(one run of points, Raman its optical phase; § 9, *The settings*);
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1 (the Raman step); [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 5 and § 2a (the displacement); [`science/normal-modes.md`](?doc=science/normal-modes.md)
 § 4a.6, § 4b.7 (the infrared of the free atoms, and Raman on SIESTA at
 a metal surface); [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
 (reading the views from a script).
@@ -32,21 +36,26 @@ a metal surface); [`engines/vibration-postprocessing.md`](?doc=engines/vibration
 >   polarizability at the laser, $R_\nu(\hat e) = \lvert\partial\alpha_{\hat e\hat e}/\partial Q_\nu\rvert^2$.
 >   How far $\delta Q$ pushes is one of two rules, chosen before the run
 >   (§ 3.2).
-> - **Active or not** — both channels, both engines, one rule: a mode is
->   active above a share of the strongest real mode's strength, in a
->   channel that holds a band; a ten-thousandth unless you ask another; the
->   widest gap among the strengths stated beside it, never deciding; no
->   real mode's strength, no verdict. The rule's steps are
->   [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6's; why it is
->   built so is § 3.2b here.
+> - **Active or not** — one rule for both channels and both engines: a mode
+>   is active when its strength is above a share of the strongest real
+>   mode's — a ten-thousandth unless you ask — in a channel that holds a
+>   band. The widest gap among the strengths is stated beside it and decides
+>   nothing. No real mode's strength, no verdict. Steps:
+>   [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6; reasons:
+>   § 3.2b.
 > - **What you choose**: the free atoms (when you describe the vibration),
 >   the light's direction, the charge partition, the modes to compute Raman
->   for, the Raman step, the laser and its broadening, the share (§ 0.1).
+>   for, the Raman step, the laser and its broadening (the width each
+>   optical line is smoothed to), the share (§ 0.1).
 > - **On the carried CO₂** (carbon held, 500 Ry): along z only mode 3, the
 >   antisymmetric stretch (one C–O shortens as the other lengthens), absorbs
 >   (216 km/mol); at 633 nm only mode 4, the symmetric stretch (both
 >   lengthen together), scatters (45.3 Å⁴/amu) — a centre of inversion's
 >   mutual exclusion, read from the numbers.
+> - **Still to be investigated** (§ 8a): seventeen claims the chapters make
+>   about the Raman numbers, on both engines, each with what it rests on —
+>   the code, an argument, a paper, an estimate, an assumption, not shown,
+>   or refuted by a run — and what is open for each.
 
 ---
 
@@ -61,7 +70,7 @@ flowchart LR
     subgraph H1["held electrode"]
         A1["Au ● ● ●"]
     end
-    subgraph F["the free set F: every atom that moves"]
+    subgraph FREE["the free set A: every atom that moves"]
         A2["Au ○"] --- S1["S"] --- M["the molecule, C6H4"] --- S2["S"] --- A3["Au ○"]
     end
     subgraph H2["held electrode"]
@@ -97,18 +106,18 @@ the whole cell's (§ 3.1, § 3.4).
 | the free atoms — every atom not held, the person's choice when describing the vibration | the modes and the infrared dipole | the structure's held atoms (`frozen_atoms` and `frozen_for_spectrum`) |
 | the light's direction $\hat e$ | infrared and Raman | z, the gap's axis (below) |
 | the charge partition | infrared | Hirshfeld (§ 1a) |
-| the modes to compute Raman for — *Raman for*, with the stage's weights | Raman | every mode; or those in a frequency range — every mode's calculations planned, those on run, a weight turning a mode on or off before the run or while it goes ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1, § 5.12 part 0) |
-| how far each Raman frame is pushed along its mode — *Raman step*, fixed before the run | Raman | the force-constant run's own step; or a fraction of each mode's zero-point amplitude (§ 3.2) |
+| the modes to compute Raman for — *Raman for*, with the stage's weights | Raman | every mode; or those in a frequency range — every mode's calculations planned, those on run, a weight turning a mode on or off before the run or while it goes ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
+| how far each Raman frame is pushed along its mode — *Raman step*, fixed before the run | Raman | half of each mode's zero-point amplitude; or the force-constant run's own step (§ 3.2) |
 | the laser's wavelength, and the broadening | Raman, after the run — the polarizability is taken at the laser's frequency (§ 3.1) | no wavelength: the person enters one; the run's own broadening, never narrower |
 | the share a mode's verdict is taken at | infrared and Raman, after the run | a ten-thousandth of the strongest real mode's strength (§ 3.2b); the stored classes always at that default |
-| the mode's state the frames sample ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2) | the spread of the frames along a mode ([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2a, § 5) | asked every time; the dialog opens thermal at the run's thermochemistry temperature ([`web/spectra.md`](?doc=web/spectra.md) § 4.3) |
+| the mode's state the frames sample ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2) | the spread of the frames along a mode ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2a, § 5) | asked every time; the dialog opens thermal at the run's thermochemistry temperature ([`web/spectra.md`](?doc=web/spectra.md) § 4.3) |
 
 **The light's direction.** The infrared takes any direction after the run,
 at no cost: x, y, z or any vector on the spectrum viewer, or a script's
 own. A free molecule — nothing held — takes none: its infrared is the
 orientation average (§ 2.3). Raman takes one direction per run: z by
 default, another chosen before the run (the item *Light along*,
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9 (*The settings*)).
+[`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 9 (*The settings*)).
 
 ### 0.2 The workflow
 
@@ -116,7 +125,7 @@ default, another chosen before the run (the item *Light along*,
 |---|---|---|
 | **1. The vibration** | SIESTA's force-constant run on the relaxed junction: each free atom nudged ±0.0212 Å along x, y and z, $1 + 6\,n_{\mathrm{free}}$ self-consistent solutions; with *Compute IR* on (the default), every atom's Hirshfeld and Voronoi charge after each | the result file, `<label>.spectra.json` |
 | **2. Infrared, every mode** | nothing more: from step 1's charges, each mode's dipole change, and from it its strength $A_\nu(\hat e)$, rank and mark (§ 2; an example, § 2.4) | the spectrum viewer; `infrared_view` |
-| **3. Raman, the chosen modes** | the run's optical phase: at $0$ and $\pm\delta Q$ along each chosen mode, one SIESTA single point with its optical calculation → the polarizability at the laser entered after the run → its change → the Raman strength $R_\nu(\hat e)$, rank and verdict (§ 3) | the spectrum viewer; `raman_view` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10 (*Raman, presented*)) |
+| **3. Raman, the chosen modes** | the run's optical phase: at $0$ and $\pm\delta Q$ along each chosen mode, one SIESTA single point with its optical calculation → the polarizability at the laser entered after the run → its change → the Raman strength $R_\nu(\hat e)$, rank and verdict (§ 3) | the spectrum viewer; `raman_view` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 (*Raman, presented*)) |
 | **4. The displacement** | nothing: the frames' spread in the state asked, and the outermost move, from the result (§ 4) | the *Write frame set…* dialog, the command line's `frameset from-mode`, `outermost_move` ([`web/spectra.md`](?doc=web/spectra.md) § 4.3; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2, § 6) |
 
 Step 3's polarizability is the whole cell's (§ 3.4), its static value shown
@@ -128,7 +137,7 @@ flowchart TD
     J["the relaxed junction: its structure, labels and held atoms"] --> FC["1. SIESTA force-constant run: each free atom nudged ±δ, the Hirshfeld and Voronoi charges at every step"]
     FC --> MODES["the modes: frequencies ω_ν and patterns L^(ν)"]
     FC --> QS["every atom's charge at every step"]
-    QS --> IR["2. infrared, every mode: ∂μ_F/∂Q_ν → A_ν(ê)"]
+    QS --> IR["2. infrared, every mode: ∂μ_A/∂Q_ν → A_ν(ê)"]
     MODES --> IR
     MODES --> STEP["the Raman step, chosen before the run: δQ_ν = δ / max|L| (the force-constant displacement) or f · Q_zp (a fraction of the zero-point amplitude)"]
     STEP --> FR["3. Raman, each chosen mode: frames 0 and ±δQ_ν, the run's optical phase"]
@@ -152,11 +161,13 @@ flowchart TD
   $\pm\delta Q$ for each mode — each one junction SCF with SIESTA's optical
   calculation. For five modes, about 16–40 min of SCF on 64 ranks against
   the vibration's 3.3 h, plus the optical calculation itself, about two
-  hours a call on that junction.
+  hours a call on that junction's Raman run (its cutoff and ranks not
+  recorded, § 0.3; § 5.1); at the default 20 eV, the 2026-12-05 run's
+  point takes about 3.4 h on 16 ranks (§ 3.1b).
 
-**Which atoms.** The modes are defined on the **free set** $F$, every atom the
-vibration moves, and **the infrared is $F$'s**: its dipole made of the free
-atoms' charges. $F$ is the system the person described — they chose what to
+**Which atoms.** The modes are defined on the **free set** $A$, every atom the
+vibration moves, and **the infrared is $A$'s**: its dipole made of the free
+atoms' charges. $A$ is the system the person described — they chose what to
 free when they described the vibration. What is free is the whole of what
 they chose to calculate; what is held is left out of it. No other set is
 offered: a set other than the one the vibration was
@@ -167,9 +178,9 @@ change the numbers is measured in § 2.5, as information.
 
 | number | file | written by |
 |---|---|---|
-| the modes $\omega_\nu$, $\mathbf L^{(\nu)}$, the masses | `<label>.spectra.json` | the vibration run, from its force-constant call (`engines/vibration.md` § 5.5) |
+| the modes $\omega_\nu$, $\mathbf L^{(\nu)}$, the masses | `<label>.spectra.json` | the vibration run, from its force-constant call ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) |
 | every atom's charge at every force-constant step | `<label>.spectra.json` (`partial_charges`), read from the run's output's *Hirshfeld* and *Voronoi Atomic Populations* blocks; the same in its data file `<label>.spectra.nc` | SIESTA (asked by the input with *Compute IR* on), kept by the vibration run |
-| $\varepsilon_{2,\hat e\hat e}(\omega)$ at a frame | `<label>.optical.nc` (`eps2`), read from each call's `<label>.EPSIMG` | SIESTA's optical calculation, at each frame of the vibration run's optical phase, kept by the run as each call ends ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 8 (*The result*)) |
+| $\varepsilon_{2,\hat e\hat e}(\omega)$ at a frame | `<label>.optical.nc` (`eps2`), read from each call's `<label>.EPSIMG` | SIESTA's optical calculation, at each frame of the vibration run's optical phase, kept by the run as each call ends ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8 (*The result*)) |
 | the zero-point amplitude $Q_{\mathrm{zp}}$ | `<label>.spectra.json` (`zero_point_amplitude_amu12_ang`) | the vibration run |
 | the infrared and Raman strengths, their marks and the cut | nowhere: each is a **view**, computed from the files above when asked and never stored ([`engines/vibration.md`](?doc=engines/vibration.md) § 12); an export writes the Raman view as `<label>.raman.nc` ([`model/datafiles.md`](?doc=model/datafiles.md) § 9) | `infrared_view`, `raman_view` |
 
@@ -193,19 +204,32 @@ Its atoms are O (0), O (1) and the held C (2). Its modes are the two bends
 stretch** — what each moves, and why the two stretches lie close:
 [`engines/vibration.md`](?doc=engines/vibration.md) § 1.5.
 
+**The runs measured.** Every measured number below names its run by the
+name in this table; each is a person's run unless it is carried.
+
+| run | what it is | atoms, ranks | its settings | where used |
+|---|---|---|---|---|
+| **the carried CO₂** | the SIESTA vibration molbuilder ships, its carbon held | 3: 2 free | a 500 Ry mesh; what else it was computed with, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1 | the examples, every section |
+| **CO₂ at 10 Ry** | a CO₂ run with its optical spectrum to 10 Ry, not carried — the small cells' table's CO₂ rows | 3 | `Optical.Energy.Maximum` 10 Ry | § 3.1b |
+| the other CO₂ runs | the test suite's CO₂, the carried CO₂ made again and pushed by the other Raman step, a 500 Ry CO₂ relaxed more tightly | 3 | each named in [`engines/vibration.md`](?doc=engines/vibration.md) § 0 | § 3.2b, § 7 |
+| **the junction's vibration** | a gold–BDT–gold junction's force-constant run | 312: 20 free (BDT's 12 and 8 Au at its two contacts), 292 held; 64 ranks | a 1×1×1 k-point grid, a 300 Ry mesh; light along z, Hirshfeld charges; 121 steps in 3.3 h | § 2.5, § 5.1 |
+| **the junction's Raman run** | the same junction's optical calls | — | about two hours an optical call; its cutoff and rank count *(source needed)* | § 0.2, § 3.2, § 5.1 |
+| **the 2026-12-05 run** | the junction's vibration with Raman | 312: 18 free (BDT's 12 and 6 Au), 5,824 orbitals; 16 ranks | optical cutoff 3 Ry (40.8 eV), broadening 0.027 eV, a 1×1×1 optical k-point grid, 300 K; the equilibrium's optical call 8.1 h | § 3.1b, § 3.1c, § 3.2a, § 5.1 |
+| **the 2026-12-07 run** | the same junction, the same modes and push | 312: 18 free | optical cutoff 5 eV, broadening 0.002 eV, a 1×1×1 optical k-point grid | § 3.2a |
+
 ---
 
 ## 1. The quantities
 
 | symbol | what it is | unit |
 |---|---|---|
-| $F$ | the free set: every atom the vibration moves | — |
+| $A$ | the free set: every atom the vibration moves; the held atoms are $F$, as in [`science/normal-modes.md`](?doc=science/normal-modes.md) § 3 (a mode's infrared strength $A_\nu(\hat e)$, § 2.3, is another symbol) | — |
 | $m_k$ | atom $k$'s mass, as the vibration result states it | amu |
 | $\omega_\nu$ | mode $\nu$'s frequency, as the result states it | cm$^{-1}$ |
-| $\mathbf L^{(\nu)}$ | mode $\nu$'s displacement pattern over $F$, normalised with the masses, $\sum_{k\in F} m_k\,\lvert\mathbf L_k^{(\nu)}\rvert^2 = 1$ (`engines/vibration.md` § 6.3); zero on every held atom | amu⁻½ |
+| $\mathbf L^{(\nu)}$ | mode $\nu$'s displacement pattern over $A$, normalised with the masses, $\sum_{k\in A} m_k\,\lvert\mathbf L_k^{(\nu)}\rvert^2 = 1$ ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3); zero on every held atom | amu⁻½ |
 | $Q_\nu$ | how far the structure is moved along mode $\nu$: atom $k$ moves by $Q_\nu\,\mathbf L_k^{(\nu)}$ | amu½·Å |
 | $q_a$ | atom $a$'s partial charge: its valence charge less the electrons a partition gives it — positive where electrons left it; by Hirshfeld [Hirshfeld1977] or Voronoi [FonsecaGuerra2004], both computed (§ 1a) | $e$ |
-| $\bar{\mathbf r}_F^{\,0}$ | the free atoms' centre of mass at equilibrium, $\sum_{a\in F} m_a\mathbf r_a^0 \big/ \sum_{a\in F} m_a$, the masses the result states — a fixed point | Å |
+| $\bar{\mathbf r}_A^{\,0}$ | the free atoms' centre of mass at equilibrium, $\sum_{a\in A} m_a\mathbf r_a^0 \big/ \sum_{a\in A} m_a$, the masses the result states — a fixed point | Å |
 | $\hat e$ | the direction of the light's field, the person's choice | — |
 | $\varepsilon_{\hat e\hat e}(\omega)$ | the cell's dielectric function for a field along $\hat e$, $\varepsilon_1 + i\varepsilon_2$ | — |
 | $V_{\mathrm{cell}}$ | the cell's volume | Å³ |
@@ -339,43 +363,43 @@ flowchart LR
 metal, and the Born effective charges SIESTA can compute come from the
 Berry-phase polarization, which is defined for an insulator [KingSmith1993]
 (SIESTA 5.4.2 manual, `BornCharge` and `PolarizationGrids`: the system "must be
-an insulator"; `normal-modes.md` § 4b.7); the charges of the atoms are
+an insulator"; [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.7); the charges of the atoms are
 defined in any cell. From the free atoms' charges, at any geometry $R$:
 
 $$
-q_F(R) = \sum_{a\in F} q_a(R),
+q_A(R) = \sum_{a\in A} q_a(R),
 \qquad
-\boldsymbol\mu_F(R) = \sum_{a\in F} q_a(R)\,\bigl(\mathbf r_a(R) - \bar{\mathbf r}_F^{\,0}\bigr).
+\boldsymbol\mu_A(R) = \sum_{a\in A} q_a(R)\,\bigl(\mathbf r_a(R) - \bar{\mathbf r}_A^{\,0}\bigr).
 $$
 
 As the free atoms move, charge moves between them and the held atoms, so
-$q_F$ changes along a mode. Two numbers are given for each mode by the one
+$q_A$ changes along a mode. Two numbers are given for each mode by the one
 derivation — the dipole change as the full vector; the
 spectrum viewer shows the strength it gives along $\hat e$ (§ 2.3) and the
 charge moved:
 
-- **the dipole change** $\partial\boldsymbol\mu_F/\partial Q_\nu$, taken about
-  the free atoms' own centre of mass at equilibrium, $\bar{\mathbf r}_F^{\,0}$, a fixed point — no point outside
+- **the dipole change** $\partial\boldsymbol\mu_A/\partial Q_\nu$, taken about
+  the free atoms' own centre of mass at equilibrium, $\bar{\mathbf r}_A^{\,0}$, a fixed point — no point outside
   them enters it. Where the mode moves charge, the number depends on
   that centre: moving it by $\Delta\mathbf r$ changes
-  $\partial\boldsymbol\mu_F/\partial Q_\nu$ by
-  $-(\partial q_F/\partial Q_\nu)\,\Delta\mathbf r$, which is why the
+  $\partial\boldsymbol\mu_A/\partial Q_\nu$ by
+  $-(\partial q_A/\partial Q_\nu)\,\Delta\mathbf r$, which is why the
   charge moved is reported beside it;
-- **the charge the mode moves** $\partial q_F/\partial Q_\nu$ into or out
+- **the charge the mode moves** $\partial q_A/\partial Q_\nu$ into or out
   of the free atoms — beside the dipole change, not folded in.
 
 **Computed by** — `molbuilder.postprocess.infrared_view(path)`, `path` the
 vibration run's folder or either of its result files: per mode
-`dmu_dq_e_per_amu12`, the vector $\partial\boldsymbol\mu_F/\partial Q_\nu$ in
+`dmu_dq_e_per_amu12`, the vector $\partial\boldsymbol\mu_A/\partial Q_\nu$ in
 $e$/amu½ (a charge of $e$ moved 1 Å per amu½·Å), and
-`charge_moved_e_per_amu12_ang`, $\partial q_F/\partial Q_\nu$; the atoms it
+`charge_moved_e_per_amu12_ang`, $\partial q_A/\partial Q_\nu$; the atoms it
 is of, `atoms`, and whether they are held in place, `orientation` (§ 2.3).
 On the carried CO₂:
 
 ```python
 >>> iv = infrared_view(run)                       # light along z, Hirshfeld charges: the defaults
->>> iv.atoms_label, iv.atoms, iv.orientation
-('the free atoms', (0, 1), 'held')
+>>> iv.source, iv.atoms_label, iv.atoms, iv.orientation, iv.direction_name
+('charges', 'the free atoms', (0, 1), 'held', 'z')
 >>> for m in iv.modes:
 ...     print(m.index_1based, round(m.frequency_cm1, 1), [round(x, 4) + 0.0 for x in m.dmu_dq_e_per_amu12], f"{m.charge_moved_e_per_amu12_ang:.1e}")
 ...
@@ -398,14 +422,14 @@ y and z in turn (`FC.Displacement`, 0.04 bohr = 0.0212 Å by default,
 [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1) and
 solves the electrons self-consistently at each step. With
 `Charge.Hirshfeld geometry` and `Charge.Voronoi geometry` in its input —
-written there when *Compute IR* is on (`engines/vibration.md` § 3.1, § 5.3)
+written there when *Compute IR* is on ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1, § 5.3)
 — SIESTA prints
 every atom's partial charge, by both partitions, "at the end of every geometry
 step" (SIESTA 5.4.2 manual, `Charge.Hirshfeld`; `grdsam.F`), to $10^{-6}\,e$
 (`partial_charges.F90`), each column summing to zero for a neutral cell.
 
 The steps come in a fixed order — displaced atom, then direction, then side,
-$-$ before $+$ (`engines/vibration.md` § 5.4):
+$-$ before $+$ ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.4):
 
 | steps | geometry |
 |---|---|
@@ -419,11 +443,11 @@ geometry's own positions — so both the charges changing and the charged
 atoms moving are counted:
 
 $$
-\frac{\partial\boldsymbol\mu_F}{\partial R_{k\beta}}
-\approx \frac{\boldsymbol\mu_F(R^{+}_{k\beta}) - \boldsymbol\mu_F(R^{-}_{k\beta})}{2\delta},
+\frac{\partial\boldsymbol\mu_A}{\partial R_{k\beta}}
+\approx \frac{\boldsymbol\mu_A(R^{+}_{k\beta}) - \boldsymbol\mu_A(R^{-}_{k\beta})}{2\delta},
 \qquad
-\frac{\partial q_F}{\partial R_{k\beta}}
-\approx \frac{q_F(R^{+}_{k\beta}) - q_F(R^{-}_{k\beta})}{2\delta},
+\frac{\partial q_A}{\partial R_{k\beta}}
+\approx \frac{q_A(R^{+}_{k\beta}) - q_A(R^{-}_{k\beta})}{2\delta},
 $$
 
 where $R^{\pm}_{k\beta}$ is the geometry with free atom $k$ moved by
@@ -431,11 +455,11 @@ $\pm\delta$ along $\beta \in \{x, y, z\}$. Every free atom counts, by its own
 charge and by its motion. Projected onto each mode,
 
 $$
-\frac{\partial\boldsymbol\mu_F}{\partial Q_\nu}
-= \sum_{k\in F}\sum_{\beta} \frac{\partial\boldsymbol\mu_F}{\partial R_{k\beta}}\;L^{(\nu)}_{k\beta},
+\frac{\partial\boldsymbol\mu_A}{\partial Q_\nu}
+= \sum_{k\in A}\sum_{\beta} \frac{\partial\boldsymbol\mu_A}{\partial R_{k\beta}}\;L^{(\nu)}_{k\beta},
 \qquad
-\frac{\partial q_F}{\partial Q_\nu}
-= \sum_{k\in F}\sum_{\beta} \frac{\partial q_F}{\partial R_{k\beta}}\;L^{(\nu)}_{k\beta}
+\frac{\partial q_A}{\partial Q_\nu}
+= \sum_{k\in A}\sum_{\beta} \frac{\partial q_A}{\partial R_{k\beta}}\;L^{(\nu)}_{k\beta}
 $$
 
 — molbuilder's one projection of a derivative onto a mode
@@ -446,10 +470,10 @@ partition.
 
 ```mermaid
 flowchart LR
-    S["the steps' charges: q_a at each ±δ"] --> MU["the free atoms' dipole μ_F and charge q_F at each step"]
-    MU --> D["∂μ_F/∂R and ∂q_F/∂R for each free atom and direction"]
+    S["the steps' charges: q_a at each ±δ"] --> MU["the free atoms' dipole μ_A and charge q_A at each step"]
+    MU --> D["∂μ_A/∂R and ∂q_A/∂R for each free atom and direction"]
     L["each mode's pattern L^(ν), from the result"] --> P
-    D --> P["projected on the mode: ∂μ_F/∂Q_ν, ∂q_F/∂Q_ν"]
+    D --> P["projected on the mode: ∂μ_A/∂Q_ν, ∂q_A/∂Q_ν"]
     P --> A["A_ν(ê), its rank and its mark"]
 ```
 
@@ -479,9 +503,9 @@ $\hat e$, mode $\nu$'s integrated absorption is
 
 $$
 A_\nu(\hat e) = \frac{N_A}{4\varepsilon_0 c^2}\,
-\Bigl(\hat e\cdot\frac{\partial\boldsymbol\mu_F}{\partial Q_\nu}\Bigr)^{2}
+\Bigl(\hat e\cdot\frac{\partial\boldsymbol\mu_A}{\partial Q_\nu}\Bigr)^{2}
 = 126.768\ \tfrac{\mathrm{km}}{\mathrm{mol}}
-\times \Bigl(\hat e\cdot\frac{\partial\boldsymbol\mu_F}{\partial Q_\nu}\Bigr)^{2} ,
+\times \Bigl(\hat e\cdot\frac{\partial\boldsymbol\mu_A}{\partial Q_\nu}\Bigr)^{2} ,
 $$
 
 with the derivative in D/(Å·amu½) (a charge of $e$ moved 1 Å is
@@ -499,7 +523,13 @@ atoms say the molecule is rigid, in a junction or on a surface; none, that it
 is a molecule in the gas. Where the vibration held atoms, the molecule meets
 the light in one orientation: its strength
 is $A_\nu(\hat e)$ above, along the light's direction, and a peak that
-answers one polarization more than another is a real result. Where nothing
+answers one polarization more than another is a real result. Averaging over
+orientations assumes the molecule takes every orientation with equal chance;
+one anchored to a surface does not: at a metal surface only the field's
+component normal to the surface survives, so an adsorbed molecule's infrared
+shows the dipole changes along the normal and loses those in the plane
+[Greenler1966]. The held atoms are the model's statement that the molecule
+is anchored, which is why they decide the rule. Where nothing
 was held, the molecule is free and tumbles: its strength is the conventional
 orientation average, $42.256\ \mathrm{km/mol}\times\lvert\partial\boldsymbol\mu/\partial Q_\nu\rvert^2$,
 with no direction — the mean of the three axes' $A_\nu$, the number a free
@@ -507,11 +537,11 @@ molecule's infrared reports. `infrared_view` takes that average itself where
 nothing was held: no direction to name, and no three axes to average by hand.
 
 **The direction is applied after the run.** The light's field enters only
-through the projection $\hat e\cdot\partial\boldsymbol\mu_F/\partial Q_\nu$:
+through the projection $\hat e\cdot\partial\boldsymbol\mu_A/\partial Q_\nu$:
 the coupling is first order in the field, so the run needs no field, and the
-force-constant charges give the whole vector $\partial\boldsymbol\mu_F/\partial Q_\nu$
+force-constant charges give the whole vector $\partial\boldsymbol\mu_A/\partial Q_\nu$
 — one run answers every direction, each a dot product (the viewer's *Light
-along*, `web/spectra.md` § 3.2).
+along*, [`web/spectra.md`](?doc=web/spectra.md) § 3.2).
 
 **Ranked, and marked.** Each mode's $A_\nu(\hat e)$ is also given relative
 to the strongest real mode's — an imaginary mode is never the reference —
@@ -555,6 +585,8 @@ held by its carbon, so in one orientation:
 >>> [(m.index_1based, f"{m.intensity_km_mol:.4g}", m.ir_active) for m in ivv.modes]
 [(1, '4.579e-15', False), (2, '3.011e-15', False), (3, '433.9', True), (4, '0.01195', False)]
 >>> ivvx = infrared_view(run, direction="x", partition="voronoi")
+>>> [(m.index_1based, round(m.intensity_km_mol, 6), m.ir_active) for m in ivvx.modes]
+[(1, 0.602095, True), (2, 5.321088, True), (3, 0.0, False), (4, 0.0, False)]
 >>> [round(sum(m.intensity_km_mol for m in view.modes[:2]), 2) for view in (ivx, ivvx)]   # the bends along x: Hirshfeld, Voronoi
 [4.54, 5.92]
 >>> [(m.index_1based, m.ir_active) for m in infrared_view(run, activity_share=1e-6).modes]
@@ -567,7 +599,9 @@ $8.4\times10^{-4}$ km/mol, $3.9\times10^{-6}$ of the band, is the two
 oxygens' slight difference on the mesh (§ 7). Along x the bends absorb
 and the stretches do not; how the two bends split x and y between them is
 where the run's degenerate pair happened to point, and their sum is the same
-along any direction across the axis. The two partitions agree on which modes absorb
+along any direction across the axis, which the view states
+(`degenerate_set_totals`, [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 4.5). The two partitions agree on which modes absorb
 and give the band a factor of two apart, 216 against 434 km/mol, and the
 bends 1.3 times, 4.54 against 5.92 km/mol along x: a partition is a
 choice, not a measurement (§ 1a). At a share of a millionth, the person's
@@ -578,7 +612,7 @@ The widest gap, 11.2 decades, says how far below the band the leftovers lie.
 
 The charges are those the force-constant run of § 7 printed: the toy junction,
 a straight chain of 22 hydrogen atoms, ten held on
-each side and the middle two (user indices 10, 11) free, the set $F$;
+each side and the middle two (user indices 10, 11) free, the set $A$;
 $\hat e = \hat z$, along the chain. Its result keeps no charges; they were
 read from its SIESTA output by the same reader the vibration run uses, and
 the numbers derived as § 2.1–2.3 state.
@@ -588,7 +622,7 @@ four that move them off the chain's axis (along x or y) are imaginary (−666.35
 −481.53 cm⁻¹, each twice) — a straight hydrogen chain is not a minimum
 sideways; their dipole change along z is zero. The two along the chain:
 
-| mode | frequency | the two free atoms | $\partial\mu_{F,z}/\partial Q$ ($e$/amu½), Hirshfeld / Voronoi | $A_\nu(\hat z)$ (km/mol), Hirshfeld / Voronoi | $\partial q_F/\partial Q$ ($e$/(amu½·Å)), Hirshfeld / Voronoi |
+| mode | frequency | the two free atoms | $\partial\mu_{A,z}/\partial Q$ ($e$/amu½), Hirshfeld / Voronoi | $A_\nu(\hat z)$ (km/mol), Hirshfeld / Voronoi | $\partial q_A/\partial Q$ ($e$/(amu½·Å)), Hirshfeld / Voronoi |
 |---|---|---|---|---|---|
 | 5 | 2023.77 cm⁻¹ | move together, both along −z | −0.0067 / −0.1270 | **0.1 / 47.2** | 0 / 0 |
 | 6 | 2548.37 cm⁻¹ | move apart, mirror images | 0 / 0 | **0 / 0** | −0.0128 / −0.0206 |
@@ -603,7 +637,7 @@ sides of a mirror plane through the free pair's centre ($z$ = 11 Å).
   mirror, so it *can* change — and does: the mode moves charge between the
   free pair and the held atoms. Its dipole change reads zero about the pair's
   centre, which lies on the mirror plane; about a centre $\Delta z$ away it
-  would read $-(\partial q_F/\partial Q)\,\Delta z$ (§ 2.1).
+  would read $-(\partial q_A/\partial Q)\,\Delta z$ (§ 2.1).
 - **Mode 5** turns into its own reverse under the mirror (both atoms shift the
   same way). Now the dipole along z can change — **infrared-active** — and
   the total charge cannot change at first order.
@@ -619,8 +653,7 @@ answer — § 1a's point, in numbers.
 The set is the free atoms because they are the system the vibration was
 described for (§ 0, *Which atoms*). The numbers below say how much the
 strengths move when the same arithmetic sums the dipole over another set —
-a gold–BDT–gold junction's vibration that a person ran (312 atoms: 20 free,
-the 12 of BDT and 8 Au at its two contacts, and 292 held; light along z;
+the junction's vibration (§ 0.3: 312 atoms, 20 free; light along z;
 Hirshfeld), every number
 from the run's stored charges by the arithmetic of § 2.1–2.3 summed over
 each set, the free atoms' row `infrared_view`'s own:
@@ -659,16 +692,34 @@ calculation:
   dipole-flux term; atomic charges alone carry the first two
   [HaidukeBruns2005].
 - With atoms held, the modes are a partial Hessian's, an approximation
-  assessed against the full Hessian [VesterOlsen2024].
+  assessed against the full Hessian [Vester2024].
 
 ---
 
 ## 3. Raman — the polarizability change along a mode (workflow step 3)
 
+**What is measured.** Light scattered by a molecule comes back mostly at the
+colour it came in, and a little of it shifted — by exactly the frequency of
+one of the molecule's vibrations. That shifted light is the Raman spectrum:
+one line per vibration.
+
 **The idea.** Light's field shifts the electrons; the polarizability says how
 easily. A mode is Raman-active when moving along it makes the electrons
-easier or harder to shift — when the polarizability changes along the mode.
-How strongly is the square of that change.
+easier or harder to shift — when the polarizability changes along the mode;
+a mode that leaves it unchanged is *Raman-silent*, whatever else it does.
+How strongly is the square of that change, $\partial\alpha/\partial Q$: the
+polarizability at the atoms pushed slightly each way along the mode, the
+difference of the two divided by the distance between them (a *finite
+difference*, § 3.2).
+
+**An example — carbon dioxide** (O=C=O). In its *symmetric* stretch both
+oxygens move out together: the molecule swells and shrinks, its electron
+cloud with it, so $\alpha$ changes — Raman-active — while its dipole stays
+zero, invisible in the infrared. In its *antisymmetric* stretch one oxygen
+moves in as the other moves out: $\alpha$ barely changes, but the dipole
+does — infrared-active, Raman-silent. This is the textbook *mutual
+exclusion* of a molecule with a centre of symmetry, and the SIESTA route
+reproduces it, up to what the calculation's mesh leaves (§ 3.2b, § 7).
 
 ### 3.1 The static polarizability at one geometry, from SIESTA's own states
 
@@ -704,7 +755,7 @@ Optical.PolarizationType  polarized
 
 with `Optical.Mesh` (its k-points), `Optical.NumberOfBands` (all bands by
 default) and `Optical.Energy.Maximum` (SIESTA's default 10 Ry; molbuilder
-writes 20 eV, § 3.1a). In SIESTA's words:
+writes 20 eV, § 3.1c). In SIESTA's words:
 
 - `OpticalCalculation true`, with `Optical.PolarizationType polarized` and
   `Optical.Vector` $\hat e$: the imaginary part of the dielectric function for
@@ -751,7 +802,7 @@ defined, and beside a metal it is not (below), which the reader judges with
 the cell in view. (molbuilder's PySCF Raman
 takes its static polarizability from coupled-perturbed theory, and its
 result keeps the equilibrium's whole tensor, `equilibrium.polarizability_ang3`
-in Å³ (`engines/vibration.md` § 4.6); this one comes from independent
+in Å³ ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6); this one comes from independent
 states, § 3.3, so the two differ by construction.)
 
 **The laser costs no calculation.** Each frame's optical calculation writes
@@ -761,14 +812,15 @@ laser is one integral over that saved spectrum, done after the run — so the
 wavelength is entered afterwards, like the infrared's light direction, and
 changed or compared on the same runs. It asks only a broadening above zero
 (`Optical.Broaden`), which near a resonance is a setting to check, not a
-constant. (The measured Raman intensity carries, besides the polarizability,
-a laser-dependent factor and a temperature factor; molbuilder reports the
-strength, on both engines, and applies neither.)
+constant. (The measured signal's laser and temperature factors are not
+applied; molbuilder reports the strength, on both engines, § 3.2a.)
 
 **The cutoff** — `Optical.Energy.Maximum`, the largest gap a pair of states
 may have to be computed: where the integral comes from, what the cutoff
 leaves out, how it compares with the laser and the basis, and what it costs,
-§ 3.1a.
+§ 3.1a; measured on the junction and the small cells, § 3.1b; the default
+and the tiers, § 3.1c; what a run's own cutoff still leaves out, read from
+the run, § 3.1d.
 
 The cell's polarizability along $\hat e$ at the frequency $\omega$, as a
 polarizability volume:
@@ -792,14 +844,14 @@ term — and its momentum element divided by the gap (`Src/transition_rate.F`,
 `Src/optical.F`). A metal's response within one band, the free-electron
 (Drude) part, is not in it: SIESTA reports its plasma frequency apart, in
 the `.EPSIMG` header, counted over the states within the broadening of the
-Fermi level and printed to four decimals in Ha² — so a coarse k-mesh counts
+Fermi level and printed to four decimals in Ha² — so a coarse k-point grid counts
 none, and reads 0. `Optical.Broaden` 0, SIESTA's default, makes its
 frequency step zero (`dw = smooth/10`, `Src/optical.F`).
 
 - **The static polarizability of a cell holding a periodic metal does not
   exist**: the free-electron part diverges as $\omega\to0$ [Prandini2019].
   What SIESTA's spectrum gives at $\omega = 0$ is the remainder, set by the
-  near-Fermi pairs the k-mesh and the broadening happen to keep; no published
+  near-Fermi pairs the k-point grid and the broadening happen to keep; no published
   method uses it.
 - **The derivative at the laser's frequency, with a finite broadening, is
   the published object** — for molecules with a lifetime broadening
@@ -826,9 +878,9 @@ frequency step zero (`dw = smooth/10`, `Src/optical.F`).
   field enhancement of the metal's gap, which no small cell holds
   [Zhao2006, Ward2007], and the absolute values of the cell's derivative
   depend on the binding site [Zayak2011].
-- **k-points**: a Raman derivative converges far more slowly with the k-mesh
+- **k-points**: a Raman derivative converges far more slowly with the k-point grid
   than $\varepsilon$ itself [Gillet2013], and a metal's optics needs dense
-  meshes [Prandini2019]; no published test of a molecule-on-metal
+  k-point grids [Prandini2019]; no published test of a molecule-on-metal
   derivative's convergence was found.
 - **A free atom that is part of the metal** — measured on a hydrogen
   chain whose two free atoms are links of the chain (§ 7): at the
@@ -837,7 +889,7 @@ frequency step zero (`dw = smooth/10`, `Src/optical.F`).
   finite value at $+\delta Q$ and $-\delta Q$ alike — not a smooth function
   of the displacement, its central difference a remainder — as a half-filled
   chain's dimerization does [Heeger1988]. Widening the broadening from 0.027
-  to 0.1 eV moved the static $\alpha$ by 48 % on a 1×1×8 optical mesh and the
+  to 0.1 eV moved the static $\alpha$ by 48 % on a 1×1×8 optical k-point grid and the
   value at 633 nm by 3 %. In a junction the free gold beside the anchors is
   where this can enter, the static value first.
 
@@ -862,7 +914,7 @@ The laser lies far below CO₂'s first transition, so its polarizability along
 the molecule's axis moves only 5 % from the static value, and the imaginary
 part — the absorption at the laser itself — is zero.
 
-### 3.1a Where the integral comes from, and what the cutoff leaves out
+### 3.1a What the cutoff leaves out — where the integral comes from
 
 **One pair, one line.** In the independent-state picture (§ 3.3) light of
 photon energy $\hbar\omega$ lifts an electron from a filled state $i$ to an
@@ -943,7 +995,7 @@ run's spectrum gives cut at that energy**: the same pairs below it, with the
 same couplings. What any lower cutoff would give is read from a finished
 run's `.EPSIMG` files, with no new calculation: `postprocess.raman_view`'s
 `cut_ev` cuts the run's spectra there (`spectra.raman.raman_view`;
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12). The one
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2). The one
 difference is the tails, below the
 cutoff, of the pairs just above it: SIESTA spreads each pair over ±20
 broadenings (`Src/optical.F`), at most about 0.2 % of such a pair.
@@ -968,10 +1020,11 @@ else.
   below).
 - **The gap.** A molecule's pairs start at its gap — its Kohn–Sham
   HOMO–LUMO gap, the energy between its highest filled state and its
-  lowest empty one; below it there is nothing to absorb — so for a
+  lowest empty one; below it there is nothing to absorb, and the pairs
+  just above it are the ones α is mostly made of — so for a
   molecule the cutoff is set against the gap, read free from the run's own
   states (`<label>.EIG`; what it is and where molbuilder reads it,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 6). The carried CO₂
+  [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 6). The carried CO₂
   first absorbs light along $z$ at 8.4 eV: against the same run computed to 3 Ry, its
   symmetric stretch's Raman change at 633 nm is 18 % off cut at 10.2 eV and
   0.35 % off at 20.4 eV. A junction has no gap — the gold's states run through the
@@ -990,7 +1043,9 @@ time is the number of pairs it computes, times a fixed cost per pair. And
 the pairs crowd at large gaps: a deep filled state and a high empty one can
 be picked in far more ways than two states near the Fermi level.
 
-**On a gold–BDT–gold junction** — a person's run of 2026-12-05: 312 atoms,
+### 3.1b Measured on the junction and the small cells
+
+**On a gold–BDT–gold junction** — the 2026-12-05 run (§ 0.3): 312 atoms,
 5,824 orbitals, at Γ (2,870 filled and 2,954 empty states, 300 K). Its
 equilibrium point's optical call at 3 Ry took **8.1 h on 16 ranks**, its SCF
 under a minute of it. Its pairs counted from its `.EIG` by SIESTA's own rule
@@ -1010,7 +1065,10 @@ through molbuilder's own integral, the spectrum cut at each energy:
 
 The times under 3 Ry are estimated: the run's time spent on pairs times
 their share, plus about a minute the call spends outside them (its setup and
-its SCF).
+its SCF). Its α is read at the run's own broadening, 0.027 eV, and the
+laser columns give α's real part *(source needed: neither is recorded with the numbers,
+`scripts/science_figures.py` `_JUNCTION_CUTS`)*; read at 0.1 eV, the static
+value is 150,045 Å³ (§ 3.2a) — the broadening moves the static value most.
 
 ![A 312-atom gold–BDT–gold junction: the pairs computed up to each cutoff, and the polarizability each cutoff leaves out](img/vibrational-optical-response/junction-cutoff.svg)
 
@@ -1040,6 +1098,27 @@ and 9 times from 10 to 20 eV, alike at every laser. Nothing falls
 exponentially, so a cutoff at twice the laser's energy leaves a large part
 out (above).
 
+On the small cells, read through molbuilder's own reader and its
+Kramers–Kronig integral (`spectra.raman.eps1_minus_one`), the spectrum cut at
+each energy against the full 10 Ry:
+
+| | where the spectrum ends | cut at 2 Ry | 3 Ry (41 eV) | 5 Ry (68 eV) |
+|---|---|---|---|---|
+| CO₂, $\alpha$ at 633 nm | 126 eV | −6.4 % | −1.1 % | −0.12 % |
+| CO₂, $\partial\alpha/\partial Q$, 1250 cm⁻¹, at 633 nm | — | +0.05 % | −0.34 % | −0.06 % |
+| a toy junction (H, periodic), $\partial\alpha/\partial Q$, 2548 cm⁻¹ | 34 eV | +0.17 % | 0.00 % | 0.00 % |
+| H₂, $\alpha$ at 633 nm | 65 eV | −0.05 % | −0.05 % | 0.00 % |
+
+The static values move the same way. The small cells' Raman derivatives
+measured within 0.34 % of 10 Ry at 3 Ry, and in CO₂ half the pairs SIESTA
+computes at 10 Ry lie between 41 and 136 eV (from its eigenvalues,
+`<label>.EIG`). CO₂'s row is its 1250 cm⁻¹ mode, of CO₂ at 10 Ry (§ 0.3):
+in every CO₂ this chapter names, 1250 cm⁻¹ is the antisymmetric stretch,
+Raman-inactive, its derivative a leftover (§ 3.2b) — so for CO₂'s active
+stretch the measure is the carried CO₂ computed to 3 Ry (§ 3.1a, *The gap*).
+
+### 3.1c The default and the tiers
+
 **A ladder of cutoffs — the SIESTA vibration's tiers, coarse, medium, tight — on the junction:**
 
 | tier | cutoff | a point, 16 ranks | the run's 25 modes (51 points) | α off at 633 nm | at 785 nm |
@@ -1049,22 +1128,36 @@ out (above).
 | tight | 20 eV | about 3.4 h | about 7 days | 0.5 % | 0.2 % |
 | the run's | 40.8 eV (3 Ry) | 8.1 h, measured | about 17 days | — | — |
 
-The times are estimated as above, the run's measured point times the share
-of its pairs, and the days 51 such points. The tight tier's 20 eV is where a
-fuller basis stops describing; the
-junction's DZP stops near 10 eV, and 20 eV is within 0.5 % of the run's
-3 Ry. Each tier's error here is α's; how far it moves the Raman strengths —
-and whether the coarse tier ranks the modes as the tight one does — is read from
-the run itself (below). Which tier a stage on a molecule takes, set against
-its gap, is [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1's.
+The times are estimated as in § 3.1b, the run's measured point times the
+share of its pairs, and the days 51 such points. Each tier's error here is
+α's; how far it moves the Raman strengths — and whether the coarse tier
+ranks the modes as the tight one does — is read from the run itself
+(§ 3.1d). Which tier a stage on a molecule takes, set against its gap, and
+the settings each tier writes are
+[`engines/vibration.md`](?doc=engines/vibration.md) § 3.1's.
+
+**molbuilder writes 20 eV, the tight tier** *(the person, 2026-12-06: the
+default "20 eV, the tight step")*: the Raman change CO₂'s active stretch is
+taken from moves 0.35 % between 20.4 and 40.8 eV, and the junction's α at
+633 nm 0.5 % between 20 and 40.8 eV, far inside what the method's own
+approximations (independent states, no local field, a DZP basis) leave — a
+DZP basis describes optical properties below about 10 eV and a fuller one to
+about 20 eV, and the pairs above add the basis's artefacts — while the
+junction's point takes about 3.4 h where 40.8 eV took 8.1 h. **α itself
+moves more than the Raman change** (§ 3.1d). A person lowers the cutoff for
+a large cell after checking a few modes' strengths at two cutoffs — the
+medium and coarse tiers — and raises it for a basis with many more empty
+states, or to check a result against it.
+
+### 3.1d Reading the estimate — what a run's own cutoff still leaves out
 
 **The Raman strength is a difference — and its error is read from the run
 itself.** A mode's strength is the square of α's change between
-$+\delta Q$ and $-\delta Q$, per step (§ 3.2). The cutoff leaves out the far pairs' part at both
-pushes; what reaches the strength is only how much that part *changes*
-between them, which the tables above cannot show — and it is often much
-smaller than the part itself: cut at about 20 eV, CO₂'s α at 633 nm is
-5.6 % off, its symmetric stretch's Raman change at 633 nm 0.35 %.
+$+\delta Q$ and $-\delta Q$, per step (§ 3.2). The cutoff leaves out the far
+pairs' part at both pushes; what reaches the strength is only how much that
+part *changes* between them, which the tables of § 3.1b cannot show — and it
+is often much smaller than the part itself: cut at about 20 eV, CO₂'s α at
+633 nm is 5.6 % off, its symmetric stretch's Raman change at 633 nm 0.35 %.
 
 Since a lower cutoff gives the run's spectrum cut there, each mode's
 strength can be recomputed from the run's own spectra cut at half its
@@ -1073,13 +1166,13 @@ keeps every frame's spectrum. How much it moves estimates what the cutoff
 still leaves out:
 
 - **for α it is a bound** where the part left out shrinks at least twofold
-  per doubling of the cutoff, as on the junction (above): the move from half
-  the cutoff to the cutoff is then at least what lies above;
+  per doubling of the cutoff, as on the junction (§ 3.1b): the move from
+  half the cutoff to the cutoff is then at least what lies above;
 - **for a strength it is an estimate of the size, not a bound**: a strength
-  need not settle smoothly — on the carried calculation computed to 3 Ry,
-  CO₂'s symmetric stretch's Raman change at
-  633 nm is 18 % off at 10.2 eV and 0.35 % off at 20.4 eV, its error
-  changing sign between (its strength, the square, about twice as far off);
+  need not settle smoothly — CO₂'s symmetric stretch's Raman change at
+  633 nm, 18 % off at 10.2 eV and 0.35 % at 20.4 eV on the carried CO₂
+  computed to 3 Ry (§ 3.1a, *The gap*), changes the sign of its error
+  between (its strength, the square, about twice as far off);
 - **a line moves between the two pushes, and a cutoff that falls between its
   two places counts it at one push alone**: among the lines of the same
   3 Ry run, one sits at 26.32 eV at $+\delta Q$ and 26.24 eV at
@@ -1098,9 +1191,11 @@ read at three cuts, 0.45, 0.50 and 0.55 of the cutoff, the largest move
 taken — one cut landing on a line that moves between the two pushes misleads
 (above) — and **only where all three cuts lie above the molecule's gap and
 above twice the laser's photon energy**: below either, the pairs a cut drops
-weigh most (*the gap* and *the laser*, above), and the move says nothing of
-what the cutoff leaves out; there the table of
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 5 says why.
+weigh most (*the gap* and *the laser*, § 3.1a), and the move says nothing of
+what the cutoff leaves out — a cut at or below the gap removes the very
+pairs α is made of, so the strength moves because the cut broke it, not
+because the cutoff left something out; there the table of
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 5 says why.
 
 molbuilder's view computes it from the run's data file
 (`spectra.raman.cut_estimate`): the same Raman view with every frame's
@@ -1108,40 +1203,11 @@ spectrum cut at each of the three energies (`postprocess.raman_view`'s
 `cut_ev`), shown in the Results tab's table across a calculation's stages and
 by `postprocess.raman_stages`.
 
-On the small cells, read through molbuilder's own reader and its
-Kramers–Kronig integral (`spectra.raman.eps1_minus_one`), the spectrum cut at
-each energy against the full 10 Ry:
-
-| | where the spectrum ends | cut at 2 Ry | 3 Ry (41 eV) | 5 Ry (68 eV) |
-|---|---|---|---|---|
-| CO₂, $\alpha$ at 633 nm | 126 eV | −6.4 % | −1.1 % | −0.12 % |
-| CO₂, $\partial\alpha/\partial Q$, 1250 cm⁻¹, at 633 nm | — | +0.05 % | −0.34 % | −0.06 % |
-| a toy junction (H, periodic), $\partial\alpha/\partial Q$, 2548 cm⁻¹ | 34 eV | +0.17 % | 0.00 % | 0.00 % |
-| H₂, $\alpha$ at 633 nm | 65 eV | −0.05 % | −0.05 % | 0.00 % |
-
-The static values move the same way. **molbuilder writes 20 eV, the tight
-tier** *(the person, 2026-12-06: the default "20 eV, the tight step")*: the
-Raman change CO₂'s active stretch is taken from moves 0.35 % between 20.4 and
-40.8 eV, and the junction's α at 633 nm 0.5 % between 20 and 40.8 eV, far
-inside what the method's own approximations (independent states, no local
-field, a DZP basis) leave — a DZP basis describes optical properties below
-about 10 eV and a fuller one to about 20 eV, and the pairs above add the
-basis's artefacts — while the junction's point takes about 3.4 h where 40.8 eV
-took 8.1 h. **α itself moves more than the Raman change**: cut at about
-20 eV, CO₂'s α at 633 nm is 5.6 % off, its Raman change 0.35 % (above). The small cells' Raman derivatives measured within
-0.4 % of 10 Ry at 3 Ry (the table), and in CO₂ half the pairs SIESTA computes
-at 10 Ry lie between 41 and 136 eV (from its eigenvalues, `<label>.EIG`).
-(CO₂'s row is its 1250 cm⁻¹ mode, a run at 10 Ry not carried: in every CO₂
-this chapter names, 1250 cm⁻¹ is the antisymmetric stretch, Raman-inactive,
-its derivative a leftover (§ 3.2b) — so for CO₂'s active stretch the measure
-is the one above, on the same run computed to 3 Ry.) A person lowers it for a large cell after
-checking a few modes' strengths at two cutoffs — the medium and coarse tiers —
-and raises it for a basis with many more empty states, or to check a result
-against it. **The f-sum in the `.EPSIMG` header reads
-lower under a cutoff, by design**: it weighs each pair by its energy, so the
-pairs the cutoff drops are the ones it counts most — CO₂'s, 0.92 at 10 Ry, is
-76 % of that within 3 Ry — and it is not a check of $\alpha$; the check of
-the range is how far the Raman derivative moves when the cutoff is raised.
+**The f-sum in the `.EPSIMG` header reads lower under a cutoff, by
+design**: it weighs each pair by its energy, so the pairs the cutoff drops
+are the ones it counts most — CO₂'s, 0.92 at 10 Ry, is 76 % of that within
+3 Ry — and it is not a check of $\alpha$; the check of the range is how far
+the Raman derivative moves when the cutoff is raised.
 
 ### 3.2 Its change along a mode, and the Raman strength
 
@@ -1156,7 +1222,7 @@ the range is how far the Raman derivative moves when the cutoff is raised.
   $Q_{\mathrm{zp},\nu}$ (§ 4), the default at $f = ½$, every mode pushed
   the same share of its own zero-point motion. The two rules' formulas and defaults, what an
   imaginary mode takes, and why there are two are the contract's
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9,
+  ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1,
   *The Raman step*); how far each pushes, and the two errors a step trades,
   are § 3.2b below. The step is not a frame set's spread, which is the
   motion to average over (§ 4), and its averaging weights do not enter.
@@ -1170,17 +1236,31 @@ the range is how far the Raman derivative moves when the cutoff is raised.
   phase plans every mode's two displaced geometries and runs those of the
   modes on — those *Raman for* picks, every mode or those in a frequency
   range, unless the stage's weights turn a mode on or off, before the run or
-  while it goes ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1,
-  § 5.12 part 0) — and the undisplaced geometry once: $1 + 2N$ runs for the
+  while it goes ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1;
+  [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) — and the undisplaced geometry once: $1 + 2N$ runs for the
   $N$ modes on (§ 5.1).
+- **No mode is skipped for its symmetry** *(the person, 2026-12-24,
+  accepting the recommendation)*: molbuilder finds no point group, and such
+  a skip would save nothing on a junction, which has little or no symmetry
+  — there *Raman for*'s frequency range is the cost control; on a molecule
+  a first stage at a coarse tier shows its near-zero modes cheaply
+  ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3), and a
+  forbidden mode's leftover is read by the verdict (§ 3.2b).
 - **The light's direction: z by default, another chosen before the run.** One
   optical run gives one direction's entry of the polarizability's change; any
   direction after the run would need the whole table — six optical runs a
   geometry — which molbuilder does not compute. The infrared, by contrast,
-  takes any direction after the run at no cost (§ 2.3).
+  takes any direction after the run at no cost (§ 2.3). **One direction
+  fixed before the run, by decision** *(the person, 2026-12-24, accepting
+  the recommendation)*: the whole table would cost about 12 h a geometry on
+  the gold–BDT–gold junction, six calls of about two hours each on the
+  junction's Raman run (its cutoff and ranks not recorded, § 0.3; § 5.1;
+  at the default 20 eV, the 2026-12-05 run's point takes about 3.4 h on 16
+  ranks, § 3.1b), and
+  a junction's light direction is the experiment's, known before the run.
 - **The settings the runs read are declared** — the optical keywords and
   *Compute IR*'s charges alike shown on Task setup and in each deck's
-  provenance, as every input is ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9 (*The settings*)).
+  provenance, as every input is ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 9 (*The settings*)).
 
 Each geometry is one SIESTA single point with the optical calculation in
 its input — a call of the vibration run's optical phase (§ 5).
@@ -1209,12 +1289,14 @@ $R_\nu(\hat e)$ is the Raman strength for light polarized along $\hat e$,
 incoming and scattered. The textbook Raman activity, Placzek's
 $45a'^2 + 7\gamma'^2$ [Porezag1996] — $a'$ the change of the
 polarizability's mean along the mode, $\gamma'$ of its anisotropy, both
-defined in [`normal-modes.md`](?doc=science/normal-modes.md) § 4a.1 — is a
+defined in [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4a.1 — is a
 tumbling molecule's, averaged over orientations and summed over both
 scattered polarizations. The same $\hat e\hat e$ component, averaged over
 orientations, is $\langle\alpha'^{\,2}_{\hat e\hat e}\rangle =
 (45a'^2 + 4\gamma'^2)/45$ (checked by sampling random rotations of a random
-tensor): related, not the same number.
+tensor): related, not the same number — and the engines differ besides in
+theory (independent states against coupled-perturbed) and in colour (the
+laser against static).
 
 **Reported**: for each chosen mode, $R_\nu(\hat e)$ from the whole cell's
 change (§ 3.4), $R_\nu(\hat e)/\max_{\nu'}R_{\nu'}(\hat e)$, whether it is
@@ -1233,9 +1315,7 @@ took)` — its words by `raman_step_words`, the two rules' names
 what the force-constant step would have pushed beside it:
 
 ```python
->>> from molbuilder.postprocess import vibration, raman_step_q, raman_step_words, RAMAN_STEPS
->>> RAMAN_STEPS
-('force_constant_step', 'zero_point_fraction')
+>>> from molbuilder.postprocess import vibration, raman_step_q
 >>> rv.step, rv.step_words
 ({'rule': 'zero_point_fraction', 'zero_point_fraction': 0.5}, "half of each mode's zero-point amplitude")
 >>> v = vibration(run)
@@ -1250,16 +1330,16 @@ what the force-constant step would have pushed beside it:
 2 0.1139 0.02014 | rules: 0.1197 0.1139
 3 0.0582 0.01031 | rules: 0.1195 0.0582
 4 0.0568 0.01006 | rules: 0.1195 0.0568
->>> raman_step_words("zero_point_fraction", zero_point_fraction=0.5, imaginary_modes=[1])   # as if mode 1 were imaginary
-"half of each mode's zero-point amplitude (mode 1, imaginary, with no zero-point amplitude: the force-constant displacement)"
 ```
 
 Under half the zero-point amplitude, the run's step, the bends are pushed
 about as far as the force-constant step would push them and the two stiff
 stretches half as far; the force-constant step would move every mode's
-most-moving atom the same 0.02117 Å. The last line asks
-for the step's words as if mode 1 were imaginary — on the carried CO₂ it is
-not — to show what they say of one.
+most-moving atom the same 0.02117 Å. The two rules' names, and the words an
+imaginary mode gets, are the contract's session
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1, *From a
+script*); the pushes of both carried runs under both rules, with what each
+costs, are § 3.2b's (*How far each rule pushes*).
 
 **On the toy junction of § 2.4**, the step would be
 $\delta Q$ = 0.0301 amu½·Å for both real modes under the
@@ -1271,10 +1351,10 @@ follow (§ 3.1, § 7).
 
 ### 3.2a From a laser wavelength to a Raman strength — the steps
 
-**A new wavelength costs no calculation**: every step reads the absorption
+**A new wavelength costs no calculation** (§ 3.1): every step reads the absorption
 spectra the run already stored (`<label>.optical.nc`, one file holding each geometry's spectrum), so
 a laser changed on the page is a new number in a second
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10 (*Raman, presented*)).
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 (*Raman, presented*)).
 
 1. **The wavelength as a photon energy**:
 
@@ -1288,9 +1368,13 @@ a laser changed on the page is a new number in a second
    | 633 nm | 1.959 eV |
    | 785 nm | 1.579 eV |
 
-2. **Each geometry's spectrum smoothed to the width asked** — the run spread
-   every transition as a Gaussian of its own width $\sigma_{\mathrm{run}}$
-   (`Optical.Broaden`); a wider $\sigma$ is one more Gaussian of
+2. **Each geometry's spectrum smoothed to the broadening asked** — the run
+   spread every transition as a Gaussian of its own width
+   $\sigma_{\mathrm{run}}$, `Optical.Broaden` (SIESTA 5.4.2 `Src/optical.F`:
+   each transition is spread as
+   $e^{-((\Delta\varepsilon-\omega)/s)^2}/(\sqrt\pi\,s)$, $s$ =
+   `Optical.Broaden`; its full width at half maximum about $1.665\,s$);
+   a wider $\sigma$ is one more Gaussian of
    $\sqrt{\sigma^2-\sigma_{\mathrm{run}}^2}$ — exact for a transition a few
    widths above zero, not below: SIESTA keeps only the part of each line
    above zero (`Src/optical.F`), so a line within a few widths of zero — a
@@ -1375,11 +1459,11 @@ junction below has its lowest at 0.014 eV, its strongest at 0.027 eV.
 They decide the static number and barely touch the laser's. The infrared
 is neither: it reads the free atoms' charges alone (§ 3.4).
 
-**Measured on a junction.** A gold–BDT–gold junction (312 atoms, 18 free:
+**Measured on a junction.** The gold–BDT–gold junction (312 atoms, 18 free:
 the molecule's 12 and 6 gold) was run twice with the same modes, the same
-push and a 1×1×1 optical k-mesh. The first was § 5.1's later run, at a
-cutoff of 40.8 eV and its own width of 0.027 eV. The second, 2026-12-07,
-was at 5 eV and 0.002 eV. Mode 26 at 243 cm⁻¹, pushed $\delta Q$ = 0.1317
+push and a 1×1×1 optical k-point grid (§ 0.3): the 2026-12-05 run, at a
+cutoff of 40.8 eV and its own broadening of 0.027 eV, and the 2026-12-07
+run, at 5 eV and 0.002 eV. Mode 26 at 243 cm⁻¹, pushed $\delta Q$ = 0.1317
 amu½·Å, light along z, both runs read at a width of 0.1 eV (first
 run / second run):
 
@@ -1409,7 +1493,7 @@ laser's frequency for the light going in and coming out — the usual
 approximation while the vibration's energy is small beside the laser's
 distance from the nearest electronic transition, its width included
 [Gillet2013] — and
-the measured intensity's factors, the scattered light's
+the measured signal's factors, the scattered light's
 $(\tilde\nu_L-\tilde\nu_\nu)^4$ and the temperature's
 $1/\bigl(1-e^{-hc\tilde\nu_\nu/k_BT}\bigr)$ over $\tilde\nu_\nu$, are not
 applied: the strength is reported, on both engines.
@@ -1474,7 +1558,7 @@ the two rules give the carried runs' modes. Drawn by
 
 **How far each rule pushes** — the most-moving atom's push, in Å, on real
 modes; $Q_{\mathrm{zp}}\max_k\lvert\mathbf L_k\rvert$ is that atom's move at one
-zero-point amplitude ([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+zero-point amplitude ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2b), $\delta$ = 0.04 Bohr = 0.02117 Å, SIESTA's and molbuilder's default
 (`fc_displacement`), and the last column a symmetry-forbidden mode's
 leftover under the zero-point rule at $f = ½$ over the force-constant
@@ -1534,7 +1618,8 @@ mode.
 
 **Computed by** — `raman_step_q` under each rule and
 `molbuilder.vibration.largest_move` ($\max_k\lvert\mathbf L_k\rvert$), on the
-two carried runs, the methanol copied beside the CO₂ first:
+two carried runs, the methanol copied beside the CO₂ first (the carried
+CO₂'s pushes as its own Raman view states them, § 3.2):
 
 ```python
 >>> _ = shutil.copytree(data_dir() / "examples" / "vibration-frames-run" / "methanol", tree / "P/spectrum/methanol")
@@ -1571,9 +1656,9 @@ built so:
   molecule's bands and its leftovers scale together, and a share moves with
   them; and the two channels' units, Å⁴/amu and km/mol, never meet, so one
   fixed number could not serve both.
-- **A floor for the band itself**: a channel holding no band — a
+- **A band floor for the band itself**: a channel holding no band — a
   homonuclear diatomic's infrared, say — holds only leftovers, and without
-  a floor the largest of them would become "the strongest", and a share of
+  a band floor the largest of them would become "the strongest", and a share of
   it would mark other leftovers active.
 - **No real strength, no verdict**: an imaginary mode's strength is no band
   to take a share of; with no real mode's strength computed there is
@@ -1687,7 +1772,7 @@ both engines' classes take. On the carried CO₂:
 - **The integral needs the spectrum that weighs at the laser**: every pair
   of states up to the cutoff, `Optical.Energy.Maximum`, over enough bands
   (`Optical.NumberOfBands`) — a pair weighs about one over its energy
-  squared, so 20 eV, the default, keeps all a DZP basis describes (§ 3.1a).
+  squared, so 20 eV, the default, keeps all a DZP basis describes (§ 3.1c).
 
 ### 3.4 What is reported — the whole cell's response, the held gold's kept
 
@@ -1743,7 +1828,7 @@ out of them is reported beside the strength (§ 2.1).
 
 **What it does not settle** (§ 3.1): whether the far gold's part cancels in
 the whole cell's difference at the settings a person can afford — the
-person's check, refining the optical k-mesh and seeing the mode ratios hold.
+person's check, refining the optical k-point grid and seeing the mode ratios hold.
 Published work holds the far metal fixed as this does [Zayak2011,
 Frederiksen2007]; it finds the substrate's own response changing with the
 mode part of the signal, not noise [Zayak2011, Oren2012], and splits no
@@ -1775,28 +1860,20 @@ voronoi [0.0, 0.0, 0.003, 0.037]
 ## 4. The displacement (workflow step 4)
 
 The frames along a mode sample its motion at a **temperature the person
-states**: the junction's, or for a mode pumped out
-of equilibrium its effective temperature — the one whose thermal state holds
-the same mean number of quanta, measured from the line's anti-Stokes to
-Stokes ratio (`vibrational-averaging.md` § 2a.1). From it, and from the
-vibration result alone, come the mode's mean number of quanta $n$ and its
-spread
-
-$$
-n = \frac{1}{e^{\hbar\omega/k_BT}-1}, \qquad
-\sigma = Q_{\mathrm{zp}}\sqrt{2n+1} = Q_{\mathrm{zp}}\sqrt{\coth\!\left(\frac{\hbar\omega}{2k_BT}\right)},
-$$
-
-and the **outermost move** — how far the outermost frames move the atom that
-moves most, $\lvert q_{\mathrm{out}}\rvert\max_k\lvert\mathbf L_k\rvert$, with
-$q_{\mathrm{out}}$ the outermost frame's coordinate: $\sqrt3\,\sigma$ for
-three thermal frames (the formula's home:
-[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4; the
-positions of five and seven:
-[`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.1).
+states** — the junction's, or a pumped mode's effective one, known from its
+anti-Stokes to Stokes ratio
+([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2a.1).
+Its spread $\sigma = Q_{\mathrm{zp}}\sqrt{2n+1}$, $n$ its mean number of
+quanta, and why a temperature names it are
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5;
+the **outermost move**, $\lvert q_{\mathrm{out}}\rvert\max_k\lvert\mathbf L_k\rvert$
+— $\sqrt3\,\sigma$ for three thermal frames; the positions of five and seven,
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.1
+— has its one formula in
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.
 $Q_{\mathrm{zp}}$ is the mode's zero-point amplitude, which every result
 states. A mode holding $n$ quanta exactly is not a bell curve; its frames are
-another rule (`vibrational-averaging.md` § 2b.4).
+another rule ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.4).
 Raman's $\pm\delta Q$ (§ 3.2) is a different thing: a step for a derivative,
 not a motion to average over — under its zero-point rule measured in the same
 $Q_{\mathrm{zp}}$, a fraction of it, never weighted.
@@ -1816,7 +1893,7 @@ temperature (0.251 and 0.316 eV against 0.026 eV) —
 so their thermal spread is their zero-point spread at 4 K and at 300 K alike
 ($\sigma_T/Q_{\mathrm{zp}}$ = 1.000 at both). A soft mode, tens of cm⁻¹ — a
 contact or a whole-molecule rocking — widens several-fold by room
-temperature (`vibrational-averaging.md` § 2).
+temperature ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2).
 
 **Computed by** — `molbuilder.postprocess.outermost_move(path, mode=,
 chain_or_distribution=, nodes=None)`: $d_{\mathrm{out}}$ for one mode in the
@@ -1881,12 +1958,13 @@ with every setting, the optical keywords among them (`OpticalCalculation`,
 `Optical.Broaden`, `Optical.NumberOfBands`, `Optical.Energy.Maximum`, each
 checked against SIESTA's manual before it is written); the run writes only
 each call's coordinates, which SIESTA reads from a file beside the deck. How
-the phases are joined and where every record lies: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11.
+the phases are joined and where every record lies: [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md).
 
 ### 5.1 What it costs — measured on a gold–BDT–gold junction
 
-**The reference** is the junction's vibration of § 2.5, a person's run:
-312 atoms, 20 free, 64 MPI ranks, at the vibration's settings — a 1×1×1 k-point grid and a 300 Ry mesh.
+**The reference** is the junction's vibration (§ 0.3, used in § 2.5):
+312 atoms, 20 free, 64 MPI ranks, at the vibration's settings — a 1×1×1
+k-point grid and a 300 Ry mesh.
 Read from the run's own SCF timer log (its `.scf-timing.log`), each step's
 time its iterations times the run's average iteration:
 
@@ -1907,7 +1985,7 @@ time its iterations times the run's average iteration:
 
 **The calculation for five modes**: $1 + 2\times5 = 11$ runs, each started
 from the force-constant run's reference density
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3 (*How the phases are joined*)): frame 0,
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3 (*How the phases are joined*)): frame 0,
 at that same geometry, converges almost at once (one SCF iteration on H₂,
 § 7); each $\pm\delta Q$ run, a small displacement from it,
 about 1.6 min, as a force-constant step is — $10\times1.6 \approx 16$ min —
@@ -1916,14 +1994,15 @@ or about $11\times3.5 \approx 40$ min if every run started from scratch. So
 vibration's 3.3 h**,
 at the vibration's settings; a denser k-point grid for the SCF multiplies it.
 
-**The optical calculation itself**, measured on the same junction's Raman
-run: about two hours a call, nearly all in SIESTA's loop over pairs of
-states — it diagonalizes the 5,824-orbital Hamiltonian at every k-point of
-its own mesh (`Optical.Mesh`) and couples each occupied state with each
-empty one up to the cutoff (§ 3.1a); a metal wants more k-points there than
-the vibration's single one. A later run of the junction (2026-12-05), on 16
-ranks: its equilibrium's call took 8.1 h at 3 Ry, and the time is the number
-of pairs computed — 10 eV would compute 15 % of them (§ 3.1a).
+**The optical calculation itself**, measured on the junction's Raman run
+(§ 0.3; its cutoff and rank count *(source needed)*): about two hours a
+call, nearly all in SIESTA's loop over pairs of states — it diagonalizes
+the 5,824-orbital Hamiltonian at every k-point of its own optical k-point
+grid (`Optical.Mesh`) and couples each occupied state with each empty one
+up to the cutoff (§ 3.1a); a metal wants more k-points there than the
+vibration's single one. The 2026-12-05 run (§ 0.3) measured how the time
+follows the cutoff: it is the number of pairs computed, and 10 eV would
+compute 15 % of them — the times at each cutoff are § 3.1b's.
 
 
 ---
@@ -1935,12 +2014,12 @@ nothing beyond reading what the runs wrote.
 
 | choice | what is taken | check |
 |---|---|---|
-| $\delta$ (`FC.Displacement`) | the run's own, 0.0212 Å by default | where the person runs a displacement sweep (`engines/vibration.md` § 5.9), each stage's result keeps its own charges: its infrared, opened stage by stage, is compared by the person — the sweep's summary compares the frequencies and the force constants only |
+| $\delta$ (`FC.Displacement`) | the run's own, 0.0212 Å by default | where the person runs a displacement sweep ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), each stage's result keeps its own charges: its infrared, opened stage by stage, is compared by the person — the sweep's summary compares the frequencies and the force constants only |
 | the charges' grain | Hirshfeld or Voronoi charges are integrated on SIESTA's real-space mesh, so an atom moved by $\delta$ against the mesh changes its charge a little even with no physics behind it | the same sweep, where it is run |
 | `MeshCutoff` | the vibration's own: its force constants and its charges are both taken on the mesh | a coarse mesh tells two equivalent atoms apart, so their modes mix and a symmetry-forbidden mode borrows strength: in CO₂'s infrared, 0.5 % of the band on the test suite's CO₂ (150 Ry), and far less on two 500 Ry runs (§ 7) |
 | $\delta Q$ for Raman | the person's rule (§ 3.2): the force-constant displacement, or a fraction of each mode's zero-point amplitude, the default at a half; stated with the strengths, each mode's push beside it | the verdict's stated gap (§ 3.2b): a forbidden mode's leftover grows as $1/\delta Q^2$, so a step that brought it near the bands shows as a narrow gap or none two decades wide; an allowed mode's strength is the same at two steps but for the curve's $\delta Q^2$ term — the person's check, the run made again under the other rule |
 | which modes are infrared- and Raman-active | the one rule both channels and both engines take ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6), at the share the person asks — a ten-thousandth of the strongest real mode's strength by default, the stored classes always at it — on the infrared strengths along $\hat e$ and the Raman strengths at the laser of the modes the run computed; no real mode's strength, no verdict | the cut, and the widest gap beside it, stated with every view (§ 2.3, § 3.2b); the same strengths judged at another share, asked after the run |
-| `Optical.Mesh`, `Optical.Broaden`, `Optical.NumberOfBands`, `Optical.Energy.Maximum` | the person's, stated with every value; a broadening above zero | the mesh: the mode ratios hold when it is refined [Gillet2013]; the broadening: 0.1–0.2 eV in published work, at least the spacing between transitions [Gillet2013]; the bands: the f-sum near 1 for a molecule; the cutoff: the derivatives measured on small cells move 0.34 % or less from 3 to 10 Ry (CO₂'s row likely its inactive stretch; its active one's Raman change at 633 nm 0.35 % from 20.4 eV to 3 Ry), and its check is read from a finished run's spectra (§ 3.1a) |
+| `Optical.Mesh`, `Optical.Broaden`, `Optical.NumberOfBands`, `Optical.Energy.Maximum` | the person's, stated with every value; a broadening above zero | the mesh: the mode ratios hold when it is refined [Gillet2013]; the broadening: 0.1–0.2 eV in published work, at least the spacing between transitions [Gillet2013]; the bands: the f-sum near 1 for a molecule; the cutoff: the derivatives measured on small cells move 0.34 % or less from 3 to 10 Ry (CO₂'s row is its inactive stretch, § 3.1b; its active one's Raman change at 633 nm 0.35 % from 20.4 eV to 3 Ry), and its check is read from a finished run's spectra (§ 3.1d) |
 | the laser's wavelength | the person's, entered after the run | none needed: a parameter of the integral, not of the runs |
 | the charge sum | — | at every step the charge column over all atoms sums to zero (measured, § 7) |
 | symmetry | — | a mode the structure's symmetry forbids reads zero, the dipole taken about a centre on the symmetry element (as § 2.4's mode 6 does) |
@@ -1970,9 +2049,9 @@ relaxed molecule and on the unrelaxed one alike, under both partitions:
 - each stretch's dipole change along z opposes the oxygens' net motion —
   their charge is negative under both partitions;
 - no bend moves charge into or out of the free oxygens (below
-  $10^{-4}\,e$/amu½), while the symmetric stretch moves it between
+  $10^{-4}\,e$/(amu½·Å)), while the symmetric stretch moves it between
   them and the held carbon: −0.0218 (Hirshfeld) and +0.0334 (Voronoi)
-  $e$/amu½ at 1312 cm⁻¹ on the relaxed molecule — the two
+  $e$/(amu½·Å) at 1312 cm⁻¹ on the relaxed molecule — the two
   partitions disagreeing even in sign.
 
 **The symmetric stretch, forbidden in the
@@ -2025,7 +2104,7 @@ four decimals, and the width moves $\alpha$ by 0.6 % between 0.0136 and
 atoms links of the chain, SIESTA SZ, 150 Ry, the SCF at Γ, run by
 molbuilder and read through `molbuilder.postprocess.raman_view`):
 
-| | optical mesh Γ | 1×1×8 |
+| | optical k-point grid Γ | 1×1×8 |
 |---|---|---|
 | frame 0: largest $\varepsilon_2$ · f-sum · $\alpha$ static | $4.5\times10^{-9}$ · 0.0 · $2\times10^{-9}$ Å³ | $9.5\times10^{-10}$ · 0.0 · $4\times10^{-9}$ Å³ |
 | the 2548 cm⁻¹ stretch: $\alpha(+\delta Q)$ / $\alpha(-\delta Q)$, static | 0.366 / 0.363 Å³ | 75,600 / 75,900 Å³ |
@@ -2036,7 +2115,7 @@ molbuilder and read through `molbuilder.postprocess.raman_view`):
 One orbital per atom makes one band: the straight chain has no interband
 pair, and its plasma frequency counted no state within the broadening of the
 Fermi level (0.0). A displacement either way opens a gap at the Fermi level
-(§ 3.1) — the denser mesh samples it, from 0.003 eV — so $\alpha$ jumps from
+(§ 3.1) — the denser k-point grid samples it, from 0.003 eV — so $\alpha$ jumps from
 nothing to the same value at both sides, and the four bends are imaginary
 (−666, −481 cm⁻¹): the straight chain is unstable sideways. What it shows is
 the route's limit, not a junction's number: a free atom that is part of the
@@ -2059,38 +2138,119 @@ same number.
    charges at their positions; each atom's own dipole is not in it, and two
    partitions give two answers.
 2. **Independent states** (Raman): SIESTA's optical calculation, without
-   local-field effects (§ 3.3).
+   local-field effects (§ 3.3; claim 1, § 8a).
 3. **The metal** (Raman): no free-electron (Drude) term is added, so the
    static value beside a metal is not defined and the laser's is the one to
    read; the contact gold's response is kept in the whole cell's number; the far gold cancels between the frames
    only where it is computed alike at both; a free atom that is part of the
-   metal can make $\alpha$ jump with the displacement (§ 3.1).
+   metal can make $\alpha$ jump with the displacement (§ 3.1; claims 4
+   and 5, § 8a).
 4. **The polarizability at the laser's frequency** (Raman), from
    independent states — pre-resonance included, the laser's own; the static
-   value beside it, the textbook activity, away from every resonance.
-5. **Harmonic modes**, and derivatives taken in their linear range.
+   value beside it, the textbook activity, away from every resonance
+   (claims 12 and 14, § 8a).
+5. **Harmonic modes**, and derivatives taken in their linear range (claim 16,
+   § 8a).
 6. **Light in vacuum**: the field at the molecule is the incident light's,
    along ê; a metal's enhancement or screening of it is not in the number
-   (§ 0).
+   (§ 0; claim 15, § 8a).
+
+---
+
+## 8a. The Raman claims still to be investigated
+
+*(The person, 2026-12-18: "put this discussion into a Raman-specific
+document so we can keep track of it. we need context and make sure that the
+notes says that these need further investigation. some of these statements
+are reasonable but some may not be right or overstated.")*
+
+The chapters make claims about how far the Raman numbers can be trusted —
+this one, [`engines/vibration.md`](?doc=engines/vibration.md) (PySCF's
+Raman, § 4.6), [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) and [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) (SIESTA's) and
+[`science/normal-modes.md`](?doc=science/normal-modes.md). Each is listed here as
+the chapter makes it, numbered claim 1 to claim 17 (cited so from another
+document too: *claim 17 of § 8a*), with what it rests on: **the code** —
+what molbuilder or the engine does by construction; **argued** — reasoned
+in a chapter, not measured; **paper** — a cited publication, not measured
+here; **estimated** — scaled from a measurement; **assumption** — a premise
+of the method; **not shown** — asserted, and no run shows it yet;
+**refuted** — a run showed it wrong. **Each needs further investigation:
+for a row resting on the code, the fact is the code's and what it costs is
+open (claim 1 → claims 2 and 3; claims 12–14 by their size); the others may
+turn out wrong or overstated; claim 17 was refuted by a run for CO₂ with the
+light across its axis.** This section sets no rule — the chapter
+that makes a claim does, and where the two disagree, the disagreement is a
+finding. Each row's evidence was read again against the code, the tests and
+this chapter's measurements on 2026-12-24.
+
+The runs that would settle several of them — claims 2, 3, 6, 8 and 11: the two
+engines on one molecule, against other codes, how the pushes converge, the
+junction's check of the cutoffs — test what is built; they are the plan's
+([`plans/plan.md`](?doc=plans/plan.md), *Only the person's Sol runs can
+show* and *New science, and the runs that would validate it*).
+
+**Two engines, two numbers.** Several claims are about one engine, and the
+two compute different things:
+
+| | PySCF — a molecule on its own ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6) | SIESTA — a junction, a crystal or a molecule in a box (§ 3 here) |
+|---|---|---|
+| $\alpha$ at one geometry | analytic, from the molecule's response to a steady field (coupled-perturbed) — **static**, no laser colour | from SIESTA's optical calculation: the absorption at every photon energy up to the cutoff, turned into $\alpha$ at the laser by Kramers–Kronig (§ 3.1), and at zero colour beside it |
+| its change along a mode | each free atom pushed ±0.005 Å along x, y and z, the Cartesian changes projected on the modes | two optical calls for each mode on, the atoms pushed $\pm\delta Q$ along the mode itself; how far is the *Raman step* (§ 3.2) |
+| what it stores | each mode's Raman **activity**, Å⁴/amu — averaged over every way the molecule could be turned, Placzek's $45a'^2+7\gamma'^2$ — and the full change of $\alpha$ | every call's absorption, in `<label>.optical.nc`; the strength is a view, computed when asked (§ 0.3) |
+| what a person reads | the activity, in the result | each mode's Raman **strength** for light along **one direction**, fixed before the run, at the laser and broadening typed after it — a new laser is a new number in a second, no new calculation (§ 3.2a) |
+| which modes | all of them | every mode's calls planned; those of the modes on run — the ones *Raman for* picks, unless the stage's weights turn a mode on or off, before the run or while it goes ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
+
+So the two numbers are **not the same quantity**: one an average over every
+orientation, the other one direction's share, and from two levels of theory
+(claim 10).
+
+| claim | the claim | where it is made | basis | what it rests on, and why it may be wrong or overstated |
+|---|---|---|---|---|
+| 1 | SIESTA's $\alpha$ comes from independent electrons: each answers the light alone, with no correction for the field the other electrons' response sets up (*no local field*) | § 3.3 | the code | a fact of SIESTA's optical calculation (its manual's "simplest approach", `Src/optical.F`); what it costs is claims 2 and 3 |
+| 2 | for aromatic molecules this gives $\alpha$ about **twice** the coupled answer, an error **much the same for every mode** | § 3.3 | paper [Apra2020] | shown for aromatic molecules alone, not for a molecule between gold; "the same for every mode" is not measured here |
+| 3 | so **ratios between modes are more trustworthy than absolute values** | § 3.3 | argued, from claim 2 | holds only if claim 2's error is the same for every mode — untested, and less likely where modes touch the gold differently |
+| 4 | beside a metal the zero-colour value means nothing (no term for the metal's free electrons is added), so **the value at the laser is the one to read** | § 3.1, § 3.2a, § 8 | argued | the laser's value beside a metal is not shown meaningful either: on the hydrogen chain $\alpha$ at 633 nm went from 0.535 Å³ to −214 Å³ with the optical k-point grid alone (§ 7); on the gold–BDT–gold junction $\alpha$ at 633 nm is **negative**, about −6,700 Å³ (§ 3.1b). What is shown is that it is the steadier of the two: on the junction's mode 26 two runs at different cutoffs and widths agree at 633 nm within 6.5 % (0.6 % read at one width), where the static strength moves 3.7-fold (§ 3.2a) |
+| 5 | the number is the whole cell's: the contact gold's response is in it; the far gold's cancels between the two pushes, where it is computed alike | § 3.4 | argued | how much of a mode's strength is the molecule's and how much the gold's is not known on any junction |
+| 6 | each mode's value is a **small difference of two large numbers**: the k-points, the broadening and the number of bands decide whether it stands above the noise | § 3.3 | argued | on the junction's mode 26 the broadening moved the strength at 633 nm 2.3-fold — 3,942 Å⁴/amu read at 0.027 eV, 1,717 at 0.1 eV — and the cutoff under 1 % (§ 3.2a); no optical k-point grid or band count has been varied on a junction's mode, and no mode's strength is shown to stand above what these settings move |
+| 7 | **the cutoff changes only the Raman numbers**, never the frequencies, the modes or the infrared | § 3.1a; [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1 (its tiers); [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3 | the code | the *Optical spectrum cutoff* reaches the optical calls' decks alone (its catalogue row's `stages = ["optical"]`), so the force-constant call — the frequencies, the modes and the infrared — never reads it, and a *Refine Raman* stage takes that call over whole. Whether it reaches the optical calls' own SCF would move only their $\alpha$: claim 8's question, not this one |
+| 8 | a **coarse cutoff ranks the modes** as a finer one would — what Raman in steps rests on | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3 | not shown | measured on $\alpha$ at rest (cut at 5 eV, 15.6 % off at 633 nm and 7.3 % at 785 nm, § 3.1c) and on single modes' change — the junction's mode 26, its spectra cut at 5 eV, 1,703 against 1,717 Å⁴/amu (§ 3.2a); CO₂'s symmetric stretch 18 % off cut at 10.2 eV and 0.35 % at 20.4 eV (§ 3.1a) — but no run compares the order of several modes between a coarse cutoff and a fine one. Each mode's move at three lower cuts is read from its own spectra (§ 3.1d, *Where the estimate says something*) |
+| 9 | a SIESTA optical call takes about 5 min at 3 eV, 18 min at 5 eV, 1.2 h at 10 eV and 3.4 h at 20 eV on the junction, 16 ranks (the 2026-12-05 run, § 0.3) | § 3.1b; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3 | **estimated** | only the call at 40.8 eV was timed, 8.1 h; the rest are scaled from the share of its pairs each cutoff keeps |
+| 10 | SIESTA's one-direction strength and PySCF's orientation-averaged activity are "related, not the same number" | § 3.2, § 7 | argued | the orientation average of one direction's component is written out — $(45a'^2+4\gamma'^2)/45$ against Placzek's $45a'^2+7\gamma'^2$ (§ 3.2) — but the engines differ besides in their theory (independent states against coupled-perturbed) and in colour (the laser against static); whether the two can be compared like for like is open, and no molecule has been run on both (§ 7, *Not compared*) |
+| 11 | the default push, half a mode's zero-point amplitude, is small enough for the change to be linear and large enough to stand above the noise | § 3.2b; [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.6 | argued | measured on one molecule: CO₂'s symmetric stretch (500 Ry) reads 45.385 and 45.323 Å⁴/amu at pushes of 0.0212 and 0.0101 Å — 0.14 % apart, the curve's term — and its mixed stretch the same share of it at both (§ 3.2b; `tests/test_siesta_raman_step_e2e.py` holds both on every run). Not measured on a soft mode, which the zero-point rule pushes furthest, nor on a junction's mode; the leftover a forbidden mode carries — where each SCF stopped — is not estimated beside a metal |
+| 12 | PySCF's Raman is **static**: no laser colour, no pre-resonance | [`engines/vibration.md`](?doc=engines/vibration.md) § 4.6 | the code | the deck asks PySCF's static coupled-perturbed polarizability (`mf.Polarizability().polarizability()`); whether a colour-dependent $\alpha$ would be worth its cost is not studied |
+| 13 | with a solvent model (PCM), PySCF's Raman leaves the solvent's response out; a warning names it | [`engines/vibration.md`](?doc=engines/vibration.md) § 4.6 | the code | the settings' warning and the Methods text both name it (`molbuilder.pyscf.scf_setup.solvent_left_out`); its size is not measured |
+| 14 | these are **strengths, not measured intensities**: no laser $(\tilde\nu_L-\tilde\nu)^4$ factor, no temperature factor | § 3.1, § 3.2a; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 | the code | neither factor is applied, on either engine; a measured spectrum differs by them |
+| 15 | light in vacuum: the field at the molecule is the incoming light's; no enhancement or screening by the metal | § 8, item 6 | assumption | on a gold junction a measured Raman spectrum is shaped by the gold's enhancement (as in surface-enhanced Raman, SERS), which this number leaves out — it is not what an experiment on a junction measures |
+| 16 | the vibrations are harmonic, and the changes are taken where they are linear | § 8, item 5 | assumption | soft modes — twists, the molecule rocking against the gold — are where this is weakest |
+| 17 | a molecule's stage takes a tier above its gap — CO₂'s, 8.4 eV, the medium tier or the tight | [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1 (its tiers) | **refuted for CO₂ with the light across its axis** — the Sol run of 2026-12-18 (`molbuilder-proof/spectrum/CO2`, SIESTA 5.4.2, SZ, medium tier, *Light along* (0, 0, 1), the molecule along x) | above the gap is not enough: the window must hold a transition the light's direction drives. CO₂'s 8.4–10 eV pairs are π→π\* (πg→πu\*, Σu⁺: polarized along the axis); light across the axis needs a σ level (πg→σu\*, Πu), above 10 eV. Every call's ε₂ peaked near 3×10⁻¹⁰ and its f-sum was 0, so $\alpha$ and every $d\alpha/dQ$ were about zero — the pushes themselves ran, each call at its own geometry and energy. The chapter says so now: a CO₂ stage takes the tight tier, or light along its axis. Whether the tight tier serves is shown by the same run's *Refine Raman* stage at 20 eV ([`plans/plan.md`](?doc=plans/plan.md), *Only the person's Sol runs can show*) |
 
 ---
 
 ## 9. Words used here
 
+Words shared across the documents are in the README's *Words this repository
+uses in a specific way* and the science glossary,
+[`science/overview.md`](?doc=science/overview.md) § 8; this list keeps the
+chapter's own.
+
 | word | what it means here |
 |---|---|
-| **mode** | one pattern in which the free atoms move together, with one frequency (`engines/vibration.md` § 6.3) |
+| **mode** | one pattern in which the free atoms move together, with one frequency ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3) |
 | **antisymmetric, symmetric stretch** | the carried CO₂'s modes 3 and 4: in the antisymmetric stretch one C–O bond shortens as the other lengthens; in the symmetric stretch both bonds lengthen together ([`engines/vibration.md`](?doc=engines/vibration.md) § 1.5) |
 | **force-constant run** | SIESTA nudging each free atom both ways along x, y and z and recording the forces — the vibration's own SIESTA run |
 | **partial charge** | the charge a partition gives one atom: its valence charge less the electrons assigned to it (§ 1a) |
 | **dipole change** | how the molecule's charge distribution shifts as it moves along a mode — what infrared sees (§ 2) |
 | **polarizability** | how easily light's field shifts the electrons — what Raman sees through its change (§ 3) |
+| **activity** (PySCF) | the Raman number averaged over every orientation of the molecule, Placzek's $45a'^2+7\gamma'^2$, Å⁴/amu (§ 3.2) |
+| **strength** (SIESTA) | the Raman number for light along one fixed direction, at one laser, $R_\nu(\hat e)$, Å⁴/amu (§ 3.2) |
+| **intensity** | what a spectrometer counts: the strength times the laser and temperature factors molbuilder does not apply (§ 3.2a; claim 14, § 8a) |
 | **dielectric function** $\varepsilon$ | the material's response to light; its imaginary part $\varepsilon_2$ is the absorption, its real part $\varepsilon_1$ at zero frequency gives the static polarizability |
 | **the optical calculation** | SIESTA's `OpticalCalculation`: $\varepsilon_2$ from the couplings between its occupied and empty states (§ 3.1) |
 | **static** | at zero frequency — away from the molecule's electronic resonances |
 | **oscillator strength** | how strongly light couples one filled state to one empty one, times their gap — what that pair adds to the absorption (§ 3.1a) |
 | **the optical spectrum cutoff** | `Optical.Energy.Maximum`: the largest gap a pair of states may have to be computed — not *the cut* below (§ 3.1a) |
-| **frame set** | a few geometries of the molecule, each its own frame with its weight — one mode's own frames, or snapshots of every mode — written by the motion toolkit (`engines/vibration-frames.md`) |
+| **broadening** (*Optical resolution*) | the width each absorption line is spread over, in eV (`Optical.Broaden`); asked after the run, never narrower than the run's own (§ 3.2a, step 2) |
+| **frame set** | a few geometries of the molecule, each its own frame with its weight — one mode's own frames, or snapshots of every mode — written by the motion toolkit ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)) |
 | **single point** | one SIESTA solution at one fixed geometry, nothing moved |
 | **zero-point amplitude** | how far a mode's coordinate spreads in its lowest state, $Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}$; times $\max_k\lvert\mathbf L_k\rvert$, how far the atom that moves most moves (§ 4) |
 | **the Raman step** | how far each Raman frame is pushed along its mode, $\delta Q$: the force-constant run's own step for every mode, or a fraction of each mode's zero-point amplitude (§ 3.2) |
@@ -2100,136 +2260,59 @@ same number.
 | **real mode** | a mode whose frequency is real — not imaginary, its wavenumber not negative; only a real mode's strength is ever the reference a share is taken of |
 | **the share** | the fraction of the strongest real mode's strength the cut is drawn at — the person's, asked when the results are read; a ten-thousandth by default, and the stored classes always at it |
 | **the cut** | the line a channel's verdicts are given by: the share times the strongest real mode's strength, in the channel's unit, stated with every view |
-| **band** | a channel holds one when its strongest real mode's strength lies above the channel's floor; with none, every mode with a strength is inactive |
+| **band** | a channel holds one when its strongest real mode's strength lies above the channel's band floor (`present_floor`, [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6); with none, every mode with a strength is inactive |
 | **the widest gap** | the largest step between neighbouring strengths on a log scale, its width in decades and the two strengths it lies between — stated beside the cut, never deciding |
 | **leftover** | what a computed strength holds that is not the physics: an SCF stopped at its tolerance, rounding, the mesh — a symmetry-forbidden mode's whole strength (§ 3.2b) |
 | **view** | a number computed from the result when asked and never stored in it — the infrared and Raman strengths, their marks and the cut ([`engines/vibration.md`](?doc=engines/vibration.md) § 12) |
-| **the optical phase** | the SIESTA vibration run's phase after its force constants: one single point with the optical calculation per frame — the equilibrium and $\pm\delta Q$ along every mode, those of the modes off left out — each a SIESTA call in its own folder of the run ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11) |
+| **the optical phase** | the SIESTA vibration run's phase after its force constants: one single point with the optical calculation per frame — the equilibrium and $\pm\delta Q$ along every mode, those of the modes off left out — each a SIESTA call in its own folder of the run ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) |
+| ***Refine Raman* stage**, **merged** | a later stage that takes the first stage's force constants over and recomputes chosen modes' Raman at its own cutoff; the calculation's table read across the stages — *merged* — takes each mode's strength from the stage with the finest cutoff that computed it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
+| **claim** (1–17) | a statement the chapters make about the Raman numbers, listed in § 8a with what it rests on — each still to be investigated, and not a rule |
 
 ---
 
 ## References
 
-Each checked against Crossref, 2026-10-24, and in `references.bib`.
+Each paper checked against Crossref (the first seven on 2026-10-24, the
+others on 2026-10-27); the full entries are in `docs/science/references.bib`, and each
+key here says what it supports.
 
-- [Soler2002] J. M. Soler, E. Artacho, J. D. Gale, A. García, J. Junquera,
-  P. Ordejón, D. Sánchez-Portal, *J. Phys.: Condens. Matter* **14**,
-  2745–2779 (2002), doi:10.1088/0953-8984/14/11/302 — the SIESTA method.
-- [Garcia2020] A. García, N. Papior, A. Akhtar, E. Artacho, V. Blum,
-  E. Bosoni, P. Brandimarte, M. Brandbyge, J. I. Cerdá, *et al.*, *J. Chem.
-  Phys.* **152**, 204108 (2020), doi:10.1063/5.0005077 — SIESTA's recent
-  developments and applications.
-- [Hirshfeld1977] F. L. Hirshfeld, *Theor. Chim. Acta* **44**, 129–138
-  (1977), doi:10.1007/BF00549096 — bonded-atom (Hirshfeld) partial charges.
-- [FonsecaGuerra2004] C. Fonseca Guerra, J.-W. Handgraaf, E. J. Baerends,
-  F. M. Bickelhaupt, *J. Comput. Chem.* **25**, 189–210 (2004),
-  doi:10.1002/jcc.10351 — Voronoi deformation density charges, assessed
-  against Mulliken, Bader, Hirshfeld and Weinhold.
-- [KingSmith1993] R. D. King-Smith, D. Vanderbilt, *Phys. Rev. B* **47**,
-  1651–1654 (1993), doi:10.1103/PhysRevB.47.1651 — the Berry-phase
-  polarization of an insulator.
-- [Porezag1996] D. Porezag, M. R. Pederson, *Phys. Rev. B* **54**, 7830–7836
-  (1996), doi:10.1103/PhysRevB.54.7830 — infrared intensities and Raman
-  activities in density-functional theory.
-- [Gillet2013] Y. Gillet, M. Giantomassi, X. Gonze, *Phys. Rev. B* **88**,
-  094305 (2013), doi:10.1103/PhysRevB.88.094305 — the Raman tensor at a
-  laser: the complex susceptibility's change, its squared modulus; the
-  broadening at least the spacing between transitions; a Raman derivative's
-  slow k-point convergence.
-
-Added 2026-10-27, each checked against Crossref and in `references.bib`:
-
-- [Zayak2011] A. T. Zayak, Y. S. Hu, H. Choo, J. Bokor, S. Cabrini,
-  P. J. Schuck, J. B. Neaton, *Phys. Rev. Lett.* **106**, 083003 (2011),
-  doi:10.1103/PhysRevLett.106.083003 — chemical Raman enhancement on a
-  periodic Au(111) slab; the far gold infinitely heavy.
-- [Prandini2019] G. Prandini, G.-M. Rignanese, N. Marzari, *npj Comput.
-  Mater.* **5**, 129 (2019), doi:10.1038/s41524-019-0266-0 — a metal's
-  dielectric function, its intraband term and k-meshes.
-- [Jensen2005a] L. Jensen, J. Autschbach, G. C. Schatz, *J. Chem. Phys.*
-  **122**, 224115 (2005), doi:10.1063/1.1929740 — the polarizability with a
-  finite lifetime.
-- [Jensen2005b] L. Jensen, L. L. Zhao, J. Autschbach, G. C. Schatz, *J. Chem.
-  Phys.* **123**, 174110 (2005), doi:10.1063/1.2046670 — Raman from
-  derivatives of the frequency-dependent polarizability.
-- [Saikin2009] S. K. Saikin, R. Olivares-Amaya, D. Rappoport, M. Stopa,
-  A. Aspuru-Guzik, *Phys. Chem. Chem. Phys.* **11**, 9401 (2009),
-  doi:10.1039/b906885f — benzenethiol on silver clusters; the damping's role.
-- [Zhao2006] L. L. Zhao, L. Jensen, G. C. Schatz, *J. Am. Chem. Soc.* **128**,
-  2911–2919 (2006), doi:10.1021/ja0556326 — pyridine–Ag₂₀; chemical,
-  charge-transfer and field enhancement.
-- [Aikens2006] C. M. Aikens, G. C. Schatz, *J. Phys. Chem. A* **110**,
-  13317–13324 (2006), doi:10.1021/jp065206m — pyridine with Au₂₀.
-- [Galperin2008] M. Galperin, S. Tretiak, *J. Chem. Phys.* **128**, 124705
-  (2008), doi:10.1063/1.2876011 — a junction's optical response projected
-  on the molecule.
-- [Oren2012] M. Oren, M. Galperin, A. Nitzan, *Phys. Rev. B* **85**, 115435
-  (2012), doi:10.1103/PhysRevB.85.115435 — Raman of a junction by charge
-  transfer.
-- [Ward2007] D. R. Ward, N. K. Grady, C. S. Levin, N. J. Halas, Y. Wu,
-  P. Nordlander, D. Natelson, *Nano Lett.* **7**, 1396–1400 (2007),
-  doi:10.1021/nl070625w — measured Raman in electromigrated gaps.
-- [Taghizadeh2020] A. Taghizadeh, U. Leffers, T. G. Pedersen, K. S. Thygesen,
-  *Nat. Commun.* **11**, 3011 (2020), doi:10.1038/s41467-020-16529-6 — Raman
-  from the frequency-dependent dielectric function's finite differences.
-- [Apra2020] E. Aprà, A. Bhattarai, E. Baxter, S. Wang, G. E. Johnson,
-  N. Govind, P. Z. El-Khoury, *Appl. Spectrosc.* **74**, 1350–1357 (2020),
-  doi:10.1177/0003702820923392 — uncoupled against coupled polarizabilities.
-- [Halls1999] M. D. Halls, H. B. Schlegel, *J. Chem. Phys.* **111**,
-  8819–8824 (1999), doi:10.1063/1.480228 — Raman intensities by method.
-- [Heeger1988] A. J. Heeger, S. Kivelson, J. R. Schrieffer, W.-P. Su, *Rev.
-  Mod. Phys.* **60**, 781–850 (1988), doi:10.1103/RevModPhys.60.781 — a
-  half-filled chain's dimerization.
-- [Frederiksen2007] T. Frederiksen, M. Paulsson, M. Brandbyge, A.-P. Jauho,
-  *Phys. Rev. B* **75**, 205413 (2007), doi:10.1103/PhysRevB.75.205413 — a
-  junction's vibrations in a dynamic region, the rest fixed.
-- [SiestaOptical2021] the SIESTA developers, *Calculation of optical
-  properties*, SIESTA school 2021 tutorial,
-  docs.siesta-project.org/projects/siesta/en/school-2021/tutorials/optical-properties.
-- [Greenler1966] R. G. Greenler, *J. Chem. Phys.* **44**, 310–315 (1966),
-  doi:10.1063/1.1726462 — the infrared of adsorbed molecules on metal
-  surfaces by reflection.
-- [Hoffmann1983] F. M. Hoffmann, *Surf. Sci. Rep.* **3**, 107 (1983),
-  doi:10.1016/0167-5729(83)90001-8 — infrared reflection–absorption
-  spectroscopy of adsorbed molecules.
-- [Zaitsev2018] N. L. Zaitsev, P. Jakob, R. Tonner, *J. Phys.: Condens.
-  Matter* **30**, 354001 (2018), doi:10.1088/1361-648X/aad576 — the
-  vibrations of PTCDA on Ag(111).
-- [Zhou2021] X. Zhou, H. Vejayan, R. D. Beck, H. Guo, B. Jiang, *J. Phys.
-  Chem. Lett.* **12**, 11164–11169 (2021), doi:10.1021/acs.jpclett.1c03342
-  — the infrared activities of species adsorbed on metal surfaces.
-- [Bengtsson1999] L. Bengtsson, *Phys. Rev. B* **59**, 12301–12304 (1999),
-  doi:10.1103/PhysRevB.59.12301 — the dipole correction for surface
-  supercells.
-- [Resta1994] R. Resta, *Rev. Mod. Phys.* **66**, 899–915 (1994),
-  doi:10.1103/RevModPhys.66.899 — the macroscopic polarization of
-  crystalline dielectrics by the geometric phase.
-- [RestaVanderbilt2007] R. Resta, D. Vanderbilt, in *Physics of
-  Ferroelectrics: A Modern Perspective*, Topics in Applied Physics **105**,
-  31–68 (2007), doi:10.1007/978-3-540-34591-6_2 — the modern theory of
-  polarization.
-- [Shockley1938] W. Shockley, *J. Appl. Phys.* **9**, 635–636 (1938),
-  doi:10.1063/1.1710367 — currents induced in conductors by a moving
-  charge.
-- [Ramo1939] S. Ramo, *Proc. IRE* **27**, 584–585 (1939),
-  doi:10.1109/JRPROC.1939.228757 — currents induced by electron motion.
-- [Ward2008] D. R. Ward, N. J. Halas, J. W. Ciszek, J. M. Tour, Y. Wu,
-  P. Nordlander, D. Natelson, *Nano Lett.* **8**, 919–924 (2008),
-  doi:10.1021/nl073346h — conduction and Raman measured together in
-  molecular junctions.
-- [TroisiRatner2006] A. Troisi, M. A. Ratner, *Nano Lett.* **6**,
-  1784–1788 (2006), doi:10.1021/nl0609394 — propensity rules for inelastic
-  electron tunnelling spectra.
-- [Paulsson2008] M. Paulsson, T. Frederiksen, H. Ueba, N. Lorente,
-  M. Brandbyge, *Phys. Rev. Lett.* **100**, 226604 (2008),
-  doi:10.1103/PhysRevLett.100.226604 — inelastic propensity rules for
-  nanoscale junctions, unified.
-- [HaidukeBruns2005] R. L. A. Haiduke, R. E. Bruns, *J. Phys. Chem. A*
-  **109**, 2680–2688 (2005), doi:10.1021/jp045357u — a dipole derivative
-  decomposed into charge, charge-flux and dipole-flux terms.
-- [VesterOlsen2024] J. Vester, J. M. H. Olsen, *J. Chem. Theory Comput.*
-  **20**, 9533–9546 (2024), doi:10.1021/acs.jctc.4c00882 — the partial
-  Hessian approximation assessed in vibrational analysis.
+- [Soler2002] — the SIESTA method.
+- [Garcia2020] — SIESTA's recent developments and applications.
+- [Hirshfeld1977] — bonded-atom (Hirshfeld) partial charges.
+- [FonsecaGuerra2004] — Voronoi deformation density charges, assessed against Mulliken, Bader, Hirshfeld and Weinhold.
+- [KingSmith1993] — the Berry-phase polarization of an insulator.
+- [Porezag1996] — infrared intensities and Raman activities in density-functional theory.
+- [Gillet2013] — the Raman tensor at a laser: the complex susceptibility's change, its squared modulus; the broadening at least the spacing between transitions; a Raman derivative's slow k-point convergence.
+- [Zayak2011] — chemical Raman enhancement on a periodic Au(111) slab; the far gold infinitely heavy.
+- [Prandini2019] — a metal's dielectric function, its intraband term and k-point grids.
+- [Jensen2005a] — the polarizability with a finite lifetime.
+- [Jensen2005b] — Raman from derivatives of the frequency-dependent polarizability.
+- [Saikin2009] — benzenethiol on silver clusters; the damping's role.
+- [Zhao2006] — pyridine–Ag₂₀; chemical, charge-transfer and field enhancement.
+- [Aikens2006] — pyridine with Au₂₀.
+- [Galperin2008] — a junction's optical response projected on the molecule.
+- [Oren2012] — Raman of a junction by charge transfer.
+- [Ward2007] — measured Raman in electromigrated gaps.
+- [Taghizadeh2020] — Raman from the frequency-dependent dielectric function's finite differences.
+- [Apra2020] — uncoupled against coupled polarizabilities.
+- [Halls1999] — Raman intensities by method.
+- [Heeger1988] — a half-filled chain's dimerization.
+- [Frederiksen2007] — a junction's vibrations in a dynamic region, the rest fixed.
+- [SiestaOptical2021] — the SIESTA developers' school tutorial (2021) on optical properties: what a DZP basis and a fuller one describe.
+- [Greenler1966] — the infrared of adsorbed molecules on metal surfaces by reflection.
+- [Hoffmann1983] — infrared reflection–absorption spectroscopy of adsorbed molecules.
+- [Zaitsev2018] — the vibrations of PTCDA on Ag(111).
+- [Zhou2021] — the infrared activities of species adsorbed on metal surfaces.
+- [Bengtsson1999] — the dipole correction for surface supercells.
+- [Resta1994] — the macroscopic polarization of crystalline dielectrics by the geometric phase.
+- [RestaVanderbilt2007] — the modern theory of polarization.
+- [Shockley1938] — currents induced in conductors by a moving charge.
+- [Ramo1939] — currents induced by electron motion.
+- [Ward2008] — conduction and Raman measured together in molecular junctions.
+- [TroisiRatner2006] — propensity rules for inelastic electron tunnelling spectra.
+- [Paulsson2008] — inelastic propensity rules for nanoscale junctions, unified.
+- [HaidukeBruns2005] — a dipole derivative decomposed into charge, charge-flux and dipole-flux terms.
+- [Vester2024] — the partial Hessian approximation assessed in vibrational analysis.
 - SIESTA 5.4.2 manual, `OpticalCalculation`, `Optical.*`, `Charge.Hirshfeld`,
   `BornCharge` and `PolarizationGrids`; its source `Src/optical.F`,
   `Src/partial_charges.F90`, `Src/grdsam.F`, `Src/siesta_analysis.F90`,

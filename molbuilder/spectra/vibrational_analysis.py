@@ -202,7 +202,7 @@ def vibrational_analysis(hessian, masses_amu: Sequence[float],
         timestamp=(timestamp or stamp()),
         structure=dict(structure),
         # LISTED BY USER INDEX, each atom's engine index the deck's order
-        # (`model/overview.md` § 2.2b, F2: a result for the user).
+        # (`model/atom-index.md` § 5.2, F2: a result for the user).
         atom_index_map=AtomIndexMap.of_engine_record(
             permutation, n).as_listed_by_user().to_dict(),
         n_atoms_total=n,
@@ -265,13 +265,12 @@ def nonstationary_remedy(relaxation_stage: Optional[str],
         # relaxation needs more steps, from the state saved before the
         # launch (a launched stage is not prepared again, `job-system.md`,
         # *How the checkpoint supports you*), or every call of the run
-        # again from the structure (`--cold`; `engines/vibration.md`
-        # § 5.11, part 5).  THE LAUNCH AS A TEXT READ LATER SAYS IT
-        # (`identity.launch_as_typed`): this remedy is written into a
-        # result and read wherever it was copied, so it names no folder
-        # (W52).  The words are `identity`'s, imported the module's two
-        # ways: this runs beside the job too, in the finish's
-        # `_stationarity`.
+        # again from the structure (`--cold`; `engines/vibration-siesta-run.md`
+        # § 5).  THE LAUNCH AS A TEXT READ LATER SAYS IT
+        # (`identity.launch_as_typed`): this remedy is written into a result
+        # and read wherever it was copied, so it names no folder (W52).  The
+        # words are `identity`'s, imported the module's two ways: this runs
+        # beside the job too, in the finish's `_stationarity`.
         s = str(relaxation_stage)
         if stage and stage != s:
             # TAKEN OVER from `s` (a displacement sweep's later stage,

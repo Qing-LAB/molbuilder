@@ -1,6 +1,6 @@
 """Single-point conversion of an atom index to each engine's own numbering
 (engine_atom_index.py) + the display↔engine consistency binding
-(model/overview.md § 2: *convert* changes where counting starts)."""
+(model/atom-index.md § 1: *convert* changes where counting starts)."""
 from molbuilder import engine_atom_index as eai
 
 

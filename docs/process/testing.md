@@ -1,9 +1,9 @@
 # Testing — the strategy, the layers, and the browser tests
 
-**Role:** reference
+**Role:** process
 **Domain:** process
-**Companions:** [`conventions.md`](?doc=process/conventions.md) — the guard tests
-that enforce the conventions; [`package-layout.md`](?doc=process/package-layout.md)
+**Companions:** [`process/conventions.md`](?doc=process/conventions.md) — the guard tests
+that enforce the conventions; [`process/package-layout.md`](?doc=process/package-layout.md)
 — where `tests/` sits; [`ops/installation.md`](?doc=ops/installation.md) — the
 conda envs the backend tests run against.
 
@@ -21,7 +21,7 @@ touched (§ 6.1), and a tier whole only when the change reaches that far.
 | tier | answers | where | needs | command |
 |---|---|---|---|---|
 | **1 · basic** | is molbuilder installed whole, and does it do what its contracts say? | anywhere — the development box, a fresh install | the `molbuilder` env; no engine, no browser, no scheduler | `"${CONDA_PREFIX:?}/bin/python" tools/testrun.py run none2e` |
-| **2 · field** | does molbuilder work with **this** target — its scheduler, its queues, its environments? | the target machine, or here with its record | the target's record, made there by `jobset probe --write`; for a field run, its engine environments | `MOLBUILDER_FIELD_RECORD=<record> "${CONDA_PREFIX:?}/bin/python" tools/testrun.py run field`, then a field run (below) |
+| **2 · field** | does molbuilder work with **this** target — its scheduler, its queues, its environments? | the target machine, or here with its machine record | the target's machine record, made there by `jobset probe --write`; for a field run, its engine environments | `MOLBUILDER_FIELD_RECORD=<record> "${CONDA_PREFIX:?}/bin/python" tools/testrun.py run field`, then a field run (below) |
 | **3 · e2e** | does the science come out right, and does the whole workflow — the pages, the road, the engines — hold together? | a machine with the engine environments and a browser | `molbuilder-siesta`, `molbuilder-pySCF`, Playwright's Chromium | `"${CONDA_PREFIX:?}/bin/python" tools/testrun.py run e2e` — on the person's word: it runs real engines |
 
 ### Tier 1 — the basic suite: installation and correctness
@@ -40,18 +40,28 @@ every command the scheduler table names, for every kind (`scheduler/kinds.toml`:
 submit, query, cancel, the cluster's), and `srun` and `salloc`, refuses, so no
 test submits, queries or cancels a real job on a login node.  **No engine output, saved or
 typed**: a test that needs what an engine writes — a `.out`, an `.MD.nc`, a
-`.FC`, a spectrum a run derived, what a stage builds on from a run — is a
-tier-3 test that makes the run *(user, 2026-10-06: "when a test need siesta's
-output why is it not part of a e2e test?"; 2026-10-08: "when something reads
-the output of \"siesta\" output that's an end to end by definition")*.
+`.FC`, a spectrum a run derived, what a stage builds on from a run, what a
+launch continues from, how a run ended, what a citation composes, what the
+monitor or a viewer makes of a run — is a tier-3 test that makes the run
+*(user, 2026-10-06: "when a test need siesta's output why is it not part of a
+e2e test?"; 2026-10-08: "when something reads the output of \"siesta\" output
+that's an end to end by definition")*.
 `tests/fixtures/` holds an engine's INPUTS only — the real pseudopotentials a
 live run needs and the screening reads (`tests/fixtures/psml/README.md`).
 **Two named exceptions** *(the user, 2026-11-28: "Widen the exceptions")*,
-§ 6's: the model molecules whose modes are known on paper, built as the
+§ 6a's: the model molecules whose modes are known on paper, built as the
 result's reader builds a vibration (`tests/support/model_vibration.py`), and
 the carried runs molbuilder ships with its example notebook — the PySCF
 methanol and the SIESTA CO₂, made down the road by `tools/make_example_runs.py`
 — read through the doors a person uses (`tests/test_the_bond_check.py`).
+
+**Lean on API and framework tests** *(user, 2026-10-04: "you have to rely on
+more api and framework test rather than fucking e2e test. e2e test is only
+necessary when i say so")*. A test that needs a run is *"either disassembled
+into api tests of individual parser/action functions that works on the script
+dir, or merged into real e2e functions"* (2026-10-08): the first is tier 1, the
+second tier 3. A browser or a real engine in a test is for when the user asks
+for one.
 
 **What it never holds** *(user, 2026-10-04, 2026-10-06: "the whole default test set
 should never be based on fabricated text")*:
@@ -75,11 +85,11 @@ cites holds (§ 3b) — a test is not an authority.
 On each machine molbuilder will run jobs on — a cluster, or a workstation — two
 steps:
 
-1. **Its record, probed there, and read.** On the target: set its `env_init`
+1. **Its machine record, probed there, and read.** On the target: set its `env_init`
    (`molbuilder envs init-config`), then `molbuilder jobset probe --write` — for a
-   cluster prepared for from elsewhere, `--name <name>`, and its record copied to
+   cluster prepared for from elsewhere, `--name <name>`, and its machine record copied to
    `~/.config/molbuilder/environments/<name>.json` on the machine you prep from
-   ([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
+   ([`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
    Then the field test reads it, here or there:
 
    ```bash
@@ -87,22 +97,22 @@ steps:
        "${CONDA_PREFIX:?}/bin/python" tools/testrun.py run field
    ```
 
-   It holds the record to its contract
+   It holds the machine record to its contract
    ([`configuration.md`](?doc=configuration.md) M-2,
-   [`scheduler.md`](?doc=execution/scheduler.md) R13/R14): each machine fact a
+   [`execution/scheduler.md`](?doc=execution/scheduler.md) R13/R14): each machine fact a
    number or unknown, each queue named whole, each time limit one the scheduler takes,
    the answers of one question arriving together. It asserts nothing about what
    a site's scheduler prints — the probe read that, on the machine. On a
    cluster, run ON it, it also asks the scheduler about a held H2's line
    (`launch task --mode ask`): asked once with its kind's ask, the answer read
-   as a start time, nothing submitted or recorded — the record's submit command
+   as a start time, nothing submitted or recorded — the machine record's submit command
    declared as a gate that passes a question to the probed one and refuses
    anything else (`test_ask_the_target.py`); and it asks the scheduler about a
    job it holds, whoever's, and reads its state with the scheduler's reason
    for it, as `molbuilder jobs status` says it, and about an id it has
    forgotten (`test_the_queue_says_why.py`). `tests/field/` is collected only
-   when a record is named; tier 1 never sees it, and its scheduler's submit
-   command — where the record says it is, off PATH — writes each call down and
+   when a machine record is named; tier 1 never sees it, and its scheduler's submit
+   command — where the machine record says it is, off PATH — writes each call down and
    refuses it: what a scheduler answers is read here, never typed into a basic
    test. So too what the machine's other tools say: `nvidia-smi` reaching the
    load widget, the `[MACHINE]` line and the GPU recipes' CUDA version; the env
@@ -116,20 +126,25 @@ steps:
    its scheduler takes, and the run's records read back -- the job id, the
    queue, time limit and memory it was sent with, `queued as job <id>` while it
    waits: what the basic tier no longer stages with a scheduler's typed answer. A failure here is the
-   target's record or its environments, said by the refusal: fix it there and
+   target's machine record or its environments, said by the refusal: fix it there and
    probe again.
 
 ### Tier 3 — e2e: the science and the workflow
 
 The `*_e2e.py` batch: real engines — SIESTA, TranSIESTA, TBtrans, PySCF — on
-small systems (H2, H2O, a hydrogen-chain junction), their results checked
-against measured or published values (§ 3b, *the one exception: scientific
-validation*) or the contract's rules, and the browser walks through the pages
-(Playwright, § 5). **One pass makes each run once** *(user, 2026-10-08: "it
-should be integrated/merged with existing e2e tests so one run of e2e would
-produce all information")*: a run several modules read is a session fixture
-(`tests/support/real_runs.py`), a run one module reads is that module's, and
-every check is an assertion on a run the pass already makes. It is slow and
+the smallest system that shows the mechanism (H2; H2O at most; a
+hydrogen-chain junction for transport — the user, 2026-10-04: *"run are
+supposed to verify mechanism ... a Au-BDT-Au is too much"*), their results
+checked against measured or published values (§ 3b, *the one exception:
+scientific validation*) or the contract's rules, and the browser walks through
+the pages (Playwright, § 5). **One pass makes each run once** *(user,
+2026-10-08: "it should be integrated/merged with existing e2e tests so one run
+of e2e would produce all information")*: a run several modules read is a
+session fixture (`tests/support/real_runs.py`; the road's runs read in
+`tests/test_the_road_on_real_runs_e2e.py`, the junction's in
+`tests/test_transport_on_a_real_junction_e2e.py`), a run one module reads is
+that module's, and every check is an assertion on a run the pass already
+makes. It is slow and
 spends the machine's cores: run it on the person's word, after tiers 1 and 2
 pass.
 
@@ -158,21 +173,23 @@ job's python with molbuilder absent
 
 ## 1. The pyramid — pick the lowest layer that covers the contract
 
-Tests are marked by **layer**, and the marker is orthogonal to the directory (a
-`tests/spectra/` file can hold unit *and* integration tests). The markers, from
+Tests are marked by **layer** — a test's layer, not the import layers L1–L3
+of [`architecture.md`](?doc=architecture.md) § 3 — and the marker is orthogonal
+to the directory (a `tests/spectra/` file can hold unit *and* integration
+tests). The markers, from
 `pyproject.toml`:
 
-| Marker | Layer | What it tests |
-|---|---|---|
-| `unit` | L1 | a pure helper — no I/O, no globals (microsecond cost) |
-| `module` | L2 | one submodule's public surface, end to end |
-| `interface` | L3 | the contract between two modules (a registry, a severity map, a shape) |
-| `integration` | L4 | several subsystems agreeing on one shared fact |
-| `smoke` | — | subprocess-runs an engine on what molbuilder wrote (slow; needs its engine's env, § 3) |
-| `e2e` | — | browser-driven Playwright (slow; needs chromium) |
-| `slow` | — | > 1 s (`make test` skips them) |
-| `engine` | — | starts a real SIESTA / TranSIESTA / PySCF process, itself or through a fixture; such tests run one at a time; set at collection through a fixture declared to make a real run, written by hand only where a test's own body starts the engine (§ 6.1a) |
-| `needs` | — | what a test's own body needs of the machine beyond the host env (an env, the env manager, a GPU), stated with `support.tooling.needs`; skipped where one is unmet (§ 3) |
+| Marker | What it tests |
+|---|---|
+| `unit` | a pure helper — no I/O, no globals (microsecond cost) |
+| `module` | one submodule's public surface, end to end |
+| `interface` | the contract between two modules (a registry, a severity map, a shape) |
+| `integration` | several subsystems agreeing on one shared fact |
+| `smoke` | subprocess-runs an engine on what molbuilder wrote (slow; needs its engine's env, § 3) |
+| `e2e` | a `*_e2e.py` file's tests, marked at collection: a real browser or a real engine (slow) |
+| `slow` | > 1 s (`make test` skips them) |
+| `engine` | starts a real SIESTA / TranSIESTA / PySCF process, itself or through a fixture; such tests run one at a time; set at collection through a fixture declared to make a real run, written by hand only where a test's own body starts the engine (§ 6.1a) |
+| `needs` | what a test's own body needs of the machine beyond the host env (an env, the env manager, a GPU), stated with `support.tooling.needs`; skipped where one is unmet (§ 3) |
 
 The rule of thumb: **cover a contract at the lowest layer that can see it.** A
 severity-map bug is an `interface` test, not an e2e click-through. e2e is for the
@@ -191,24 +208,11 @@ doors live in `tests/support/` (§ 8), the case tables and small inputs in
 `tests/data/`, an engine's real inputs in `tests/fixtures/` (§ 0). Naming is
 `test_*.py`.
 
-The one *structural* rule is **layering**, and **review keeps it, not a test**
-*(user, 2026-09-27: "a static code review problem")* — imports only point down:
-
-- **L1** (core types — `structure.py`, `chemistry.py`, …) imports nothing higher;
-- **L2** (domain verbs — builders, engines, parse, …) may import L1, not L3;
-- **L3** (the two *surfaces*, `cli.py` and `web/`) may import anything.
-
-No test reads the package's imports: a scan of the package's own source earns
-no place (*What does NOT earn a place*, below), and the two failures that matter at run time show up
-without it — an upward import at a module's top fails every import of that
-module, and a file that ships beside a job and reaches into molbuilder fails
-there, which `tests/test_monitor_watches_a_live_run_e2e.py` runs. **The proof is a
-workflow that finishes end to end** *(user, 2026-09-27)*: the road tests that
-launch real runs in each engine's own env and assert the monitor's closing
-report (`test_siesta_vibration_e2e.py`, `test_vibration_e2e.py`). The question
-review asks is `process/code-audit.md` § 1c (e). This is what lets `cli` and
-`web` share one API without circular imports — see the thin-shell note in
-[`conventions.md § 3`](?doc=process/conventions.md).
+The one *structural* rule is **layering** — imports only point down — and
+**review keeps it, not a test**: the rule, what shows its breach at run time
+and the end-to-end workflow that proves it are
+[`architecture.md`](?doc=architecture.md) § 3's; the question review asks is
+[`process/code-audit.md`](?doc=process/code-audit.md) § 1c (e).
 
 ### 2a. A test never touches the real projects tree
 
@@ -268,7 +272,7 @@ written (§ 2b).
 **A fixture of your own that re-isolates `HOME` or `XDG_CONFIG_HOME` moves the
 machine scope out from under `conftest`'s.** If the test then preps, call
 `conftest.write_machine_record()` at the end of that fixture — prep refuses
-without a probed record (`running-a-job.md` § 3.1).
+without a probed record ([`configuration.md`](?doc=configuration.md) M-2).
 
 ### 2b. A test never reaches the person's machine
 
@@ -277,7 +281,7 @@ collected — never per test, and never by the helper that writes.** *(A
 helper run outside the run's isolation can write a test machine record into
 the person's real `~/.config/molbuilder/environment.json`, and every real run
 there then fails until it is probed again —
-[`archive/audits/2026-11-02-test-audit`](?doc=archive/audits/2026-11-02-test-audit/README.md).)*
+[`archive/audits/2026-11-02-test-audit/README.md`](?doc=archive/audits/2026-11-02-test-audit/README.md).)*
 
 `conftest.py` sets it up while it is imported:
 
@@ -313,12 +317,12 @@ A path a test hands the product — an env prefix, a calculation folder — live
 under `tmp_path` or the sandbox home, never at the machine's root, because the
 product may create folders under it. `tests/test_the_suite_stays_in_its_sandbox.py`
 pins each part. A test that needs a machine's real answers is a **field** test
-(`tests/field/`, tier 2), run on purpose against a record the person names.
+(`tests/field/`, tier 2), run on purpose against a machine record the person names.
 
 ## 3. Design tests *around* the envs, never the reverse
 
 molbuilder dispatches into per-backend conda envs
-([`installation.md`](?doc=ops/installation.md)), and the test rule follows from
+([`ops/installation.md`](?doc=ops/installation.md)), and the test rule follows from
 that: **a test must not require an env to be reshaped to pass.** The whole suite
 runs in the host `molbuilder` env; a test that needs what that env does not
 hold skips cleanly where it is absent, rather than failing, by the rules
@@ -359,6 +363,114 @@ records as optional, which a test may skip for, naming it (`pyscf.prop.
 infrared`, which the PySCF recipe falls back without). You design the test to
 fit the environment model — you never edit an env to make a test pass (that rule is
 load-bearing elsewhere too).
+
+## 3a. A test asserts on the END PRODUCT, never on the source that made it
+
+*(User ruling, 2026-09-03: "tests should be focusing on end product and
+behavior. Tests pinning source files are stupid, retarded, and absurd.")*
+
+> **Never assert that a string appears in a file the project ships.**
+
+```python
+js = client.get("/static/lib/spectra/core.js").data.decode()
+assert 'transition("IDLE")' in js          # ← this is not a test
+```
+
+That passes when the call is **deleted and its name left in a comment**, and
+fails when the code is correct and someone renames a local. It measures
+spelling, and spelling is not behaviour.
+
+**What to assert instead — the end product, which is whichever of these the
+code actually makes:**
+
+| the thing under test | the product to assert on | how |
+|---|---|---|
+| a route | the response — status, body, headers | the Flask test client |
+| a deck, a run script, a `.sbatch` header | the file `prep` writes | a row down the road (§ 6): `describe → prep`, then the file read |
+| a JS module | what it *does* — call it and check the result or the DOM it changed | `tests/support/node_esm.py` (§ 4) |
+| a whole page's flow | what a person sees after acting | a Playwright `*_e2e.py` (§ 5) |
+
+A generated file is checked where `prep` wrote it, because that is the only
+place its settings, its names and the check `prep` runs on it all meet; a row
+names the structure it needs (`structure`), H2 unless it does. A test calls
+the renderer (`spec_for` → `script_emit.render_deck`) directly only for a
+refusal the road cannot reach — the deck check handed a deck `prep` never
+writes — and its docstring says so.
+
+**Tests focus on outcome. Period** *(the user, 2026-10-15)*. A property of
+what ships is asked of what ships — the page as served
+(`test_page_ids_unique.py`), a response's headers (`test_security_headers.py`)
+— never of the template, sheet, module or document it was made from. A test
+that reads such a file for what is in it keeps its place only where its rule's
+break is silent and no run can show it: a test silently never run
+(`test_no_test_is_shadowed.py`), an assertion that passes against
+a 404 (`test_negative_body_assert_lint.py`), runtime text written into the page
+as markup (`test_xss_audit.py`), the catalogue's facts disagreeing with the config
+classes that carry them through their loaders (`test_catalogue_agreement.py`),
+a catalogue item with no panel to sit in
+(`test_every_catalogue_item_declares_a_panel`), and the notebook shepherd's
+stop grace overrunning the supervisor's
+(`test_the_shepherds_grace_stays_under_the_supervisors`). Your `projects/`
+tree touched by the suite is watched while every test runs (the guard in
+`conftest.py`, § 2a); a vendored file shipped without its licence is asked
+of the built wheel (`test_wheel_ships_the_front_end.py`); a composed name
+found by hand is review's ([`process/code-audit.md`](?doc=process/code-audit.md) § 1c (f)). No other test reads a
+file for what is in it.
+
+**What replaces a retired pin is REVIEW, not silence.** The claims those
+tests make are real; what is wrong is asking a grep to check them. The classes
+of silent failure they were reaching for — a surface that answers a question a
+producer owns, a reference that resolves to nothing, an order nothing enforces,
+state carried between subjects, an import that points up a layer, a name spelled
+by hand that the framework composes — are
+[`process/code-audit.md`](?doc=process/code-audit.md) § 1c.1 (a)–(f), with what
+each looks like and why a run cannot show it.
+
+**When you meet an old one, investigate before deleting.** Work out what it
+was trying to establish, then either **redesign** it to observe that through
+behaviour, or **retire** it because the intent has no observable consequence.
+Deleting without reading loses coverage that was real; keeping without reading
+keeps a check that cannot fail.
+
+### 3a.1 A test that admits it cannot see the behaviour has already failed
+
+*(User ruling, 2026-09-03: "If a test already acknowledged that only an e2e
+test is the only way to verify certain behaviours, then that test should be
+retired. And then an e2e test that actually pins those behaviours should be
+designed.")*
+
+Some pins say so in their own docstring:
+
+> *"These are static / string-pin checks; the runtime behaviour is exercised
+> by Playwright E2E."*
+> *"Source-text pins (this page has no node harness — the live browser walk
+> covers behavior)."*
+> *"…only a browser would show it."*
+
+**Read that as a verdict, not a caveat.** The author already worked out what
+would actually verify the thing and then wrote something else. There is
+nothing left to investigate: **retire the pin, and write the test it named.**
+Which of the two you owe depends on whether the named replacement is real, and
+that is a claim to check, never to believe:
+
+| the docstring names… | and it… | then |
+|---|---|---|
+| another test | **exists and drives the behaviour** | delete the pin — it is a duplicate |
+| another test | **does not exist** | the pin was the only coverage there ever was — write the e2e, *then* delete |
+| "a browser", no test named | — | write the e2e, then delete |
+
+**Why an admission is worse than an ordinary pin.** A pin that says nothing is
+merely weak. A pin that names its own replacement is *load-bearing
+misinformation*: the next reader sees coverage, stops looking, and the gap
+closes over. `spectra/test_blueprint.py`'s listener pin stayed green through a
+**total teardown leak** — it named the array, the array survived, the contract
+died — and its docstring said the behaviour was covered.
+
+**Distinguish the honest neighbour.** A docstring that says *"testing this on
+a never-launched stage would prove nothing, so the fixture launches one"* is
+the opposite thing: mutation reasoning, explaining why the test can fail for
+the right reason. That is the best kind of docstring in this repo. The phrase
+to react to is *"the real check is elsewhere"*, never *"proves nothing"*.
 
 ## 3b. A test earns its place by the failure it would have caught *(user, 2026-09-08)*
 
@@ -449,7 +561,7 @@ answered every route with success, where the route refuses).
    enforces a real one (§ 4).
 
 Where the suite still breaks this, [`plans/plan.md`](?doc=plans/plan.md)
-carries what is left (the tests stretch).
+carries what is left (*Inside — code and tests no one sees change*).
 
 ### Every test states its GOAL and its CONTRACT, in its first lines *(user, 2026-09-08)*
 
@@ -463,7 +575,7 @@ carries what is left (the tests stretch).
    is deleted and the code drifts. Not what the test *does* (the body says
    that); what it *prevents*.
 2. **The contract it serves** — the document and section that owns the rule, or
-   the dated defect it commemorates. `job-contracts.md § 2.2a`. `2026-08-27, the
+   the dated defect it commemorates. [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a. `2026-08-27, the
    card showed one arbitrary node's cores`.
 
 ```python
@@ -508,13 +620,13 @@ feature, not the cost: a science test that looks over-strict is doing its job,
 and *"another test would fail first"* is not a reason to drop one — physical
 correctness is the property with no cheap second opinion.
 
-In scope: numbers with physical meaning (frequencies, IR/Raman intensities,
+In scope: numbers with physical meaning (frequencies, infrared and Raman strengths,
 thermochemistry, energies, forces, transmission, conductance, charge, dipole);
 comparisons against literature values, windows or orderings; the `validation`
 package and its gates; unit conversions and constants; and the structural facts
 that decide **which atoms are computed** — net charge and protonation, species
 order, basis and pseudopotential coverage, cell and periodicity, atom-index
-convention, frozen atoms and region labels. Anything citing `docs/science/`.
+convention, held atoms and region labels. Anything citing `docs/science/`.
 
 **DESIGN is open; correctness is not.** A science test may fairly be criticised
 for asserting an implementation detail instead of the physical quantity, for an
@@ -557,7 +669,7 @@ or the outcome of a module/function?")*.
 
 Yes — a return value is exactly what to assert. The mistake is asserting the
 return of the **wrong function**. A thin caller of a door returns the door's
-answer, so a test of that caller observes the DOOR's outcome through a wrapper:
+answer, so a test of that caller observes the DOOR's outcome through a thin caller:
 
 ```
 test_the_watch_resolver_finds_a_molwatch_log_first   -> parse.dirs.rundir.openable_in
@@ -583,11 +695,11 @@ a lot, because that is where the real defects were:
   **queued** because `.pyscf.log` was not in the set it asked for;
 - `runrecord.ending` **degrading rather than raising** on a deck
   name it was handed — a reporter's contract, not the grammar's;
-- a frozen-atom reader reconstructing a name instead of asking by role —
-  every staged run silently lost its frozen atoms.
+- a held-atom reader reconstructing a name instead of asking by role —
+  every staged run silently lost its held atoms.
 
 None of those three is visible from the door. All three are real, measured, and
-each is worth more than the twelve wrapper tests put together.
+each is worth more than the twelve pass-through tests put together.
 
 ### The rule that follows, and it is the sharp one
 
@@ -624,131 +736,9 @@ Ask in order, and stop at the first *yes*:
    arms, three lookbehinds — enumerated locations all deleted from disk, so the
    neighbouring "every cited path must exist" test flagged every one.)*
 2. **Can it fail?** Break the code it names and watch. A test that stays green is
-   not a test (`feedback: mutation-test the test`).
+   not a test.
 3. **Does it restate a signature?** Then delete it and let review carry it.
 4. **Does it name a defect that happened?** Keep it, and keep the numbers in it.
-
-### What the 2026-09-08 audit left open
-
-The audit that produced this section gated ~3,000 of 4,448 test functions. Its
-**applied** cuts live in their commit messages; everything it found and did not
-act on lives in two records, and neither has been actioned:
-
-- [`test-audit-findings.md`](?doc=archive/2026-09-08-test-audit-findings.md) — two real code
-  defects found by auditing tests, four tests owed a redesign rather than a
-  deletion, one coverage gap a deletion exposed, and 18 unapplied subsumption
-  verdicts with their reasoning.
-- [`archive/2026-09-08-test-design-findings.md`](?doc=archive/2026-09-08-test-design-findings.md) — the
-  protected class: cases where a science test would pass for a physically wrong
-  reason. **No science test was cut**; ~120 drafted cuts were withdrawn when the
-  exception below landed.
-
-## 3a. A test asserts on the END PRODUCT, never on the source that made it
-
-*(User ruling, 2026-09-03: "tests should be focusing on end product and
-behavior. Tests pinning source files are stupid, retarded, and absurd.")*
-
-> **Never assert that a string appears in a file the project ships.**
-
-```python
-js = client.get("/static/lib/spectra/core.js").data.decode()
-assert 'transition("IDLE")' in js          # ← this is not a test
-```
-
-That passes when the call is **deleted and its name left in a comment**, and
-fails when the code is correct and someone renames a local. It measures
-spelling, and spelling is not behaviour.
-
-**What to assert instead — the end product, which is whichever of these the
-code actually makes:**
-
-| the thing under test | the product to assert on | how |
-|---|---|---|
-| a route | the response — status, body, headers | the Flask test client |
-| a deck, a run script, a `.sbatch` header | the file `prep` writes | a row down the road (§ 6): `describe → prep`, then the file read |
-| a JS module | what it *does* — call it and check the result or the DOM it changed | `tests/support/node_esm.py` (§ 4) |
-| a whole page's flow | what a person sees after acting | a Playwright `*_e2e.py` (§ 5) |
-
-A generated file is checked where `prep` wrote it, because that is the only
-place its settings, its names and the check `prep` runs on it all meet; a row
-names the structure it needs (`structure`), H2 unless it does. A test calls
-the renderer (`spec_for` → `script_emit.render_deck`) directly only for a
-refusal the road cannot reach — the deck check handed a deck `prep` never
-writes — and its docstring says so.
-
-**Tests focus on outcome. Period** *(the user, 2026-10-15)*. A property of
-what ships is asked of what ships — the page as served
-(`test_page_ids_unique.py`), a response's headers (`test_security_headers.py`)
-— never of the template, sheet, module or document it was made from. A test
-that reads such a file for what is in it keeps its place only where its rule's
-break is silent and no run can show it: a test silently never run
-(`test_no_test_is_shadowed.py`), an assertion that passes against
-a 404 (`test_negative_body_assert_lint.py`), runtime text written into the page
-as markup (`test_xss_audit.py`), the catalogue's facts disagreeing with the config
-classes that carry them through their loaders (`test_catalogue_agreement.py`),
-a catalogue item with no panel to sit in
-(`test_every_catalogue_item_declares_a_panel`), and the notebook shepherd's
-stop grace overrunning the supervisor's
-(`test_the_shepherds_grace_stays_under_the_supervisors`). Your `projects/`
-tree touched by the suite is watched while every test runs (the guard in
-`conftest.py`, § 2a); a vendored file shipped without its licence is asked
-of the built wheel (`test_wheel_ships_the_front_end.py`); a composed name
-found by hand is review's (`code-audit.md` § 1c (f)). No other test reads a
-file for what is in it.
-
-**What replaces a retired pin is REVIEW, not silence.** The claims those
-tests make are real; what is wrong is asking a grep to check them. The four
-classes of silent failure they were reaching for — a surface that answers a
-question a producer owns, a reference that resolves to nothing, an order
-nothing enforces, state carried between subjects — are written up as review
-guidance in [`process/code-audit.md`](?doc=process/code-audit.md) § 1c, with
-what each one looks like and why it cannot be seen at runtime.
-
-**When you meet an old one, investigate before deleting.** Work out what it
-was trying to establish, then either **redesign** it to observe that through
-behaviour, or **retire** it because the intent has no observable consequence.
-Deleting without reading loses coverage that was real; keeping without reading
-keeps a check that cannot fail.
-
-### 3a.1 A test that admits it cannot see the behaviour has already failed
-
-*(User ruling, 2026-09-03: "If a test already acknowledged that only an e2e
-test is the only way to verify certain behaviours, then that test should be
-retired. And then an e2e test that actually pins those behaviours should be
-designed.")*
-
-Some pins say so in their own docstring:
-
-> *"These are static / string-pin checks; the runtime behaviour is exercised
-> by Playwright E2E."*
-> *"Source-text pins (this page has no node harness — the live browser walk
-> covers behavior)."*
-> *"…only a browser would show it."*
-
-**Read that as a verdict, not a caveat.** The author already worked out what
-would actually verify the thing and then wrote something else. There is
-nothing left to investigate: **retire the pin, and write the test it named.**
-Which of the two you owe depends on whether the named replacement is real, and
-that is a claim to check, never to believe:
-
-| the docstring names… | and it… | then |
-|---|---|---|
-| another test | **exists and drives the behaviour** | delete the pin — it is a duplicate |
-| another test | **does not exist** | the pin was the only coverage there ever was — write the e2e, *then* delete |
-| "a browser", no test named | — | write the e2e, then delete |
-
-**Why an admission is worse than an ordinary pin.** A pin that says nothing is
-merely weak. A pin that names its own replacement is *load-bearing
-misinformation*: the next reader sees coverage, stops looking, and the gap
-closes over. `spectra/test_blueprint.py`'s listener pin stayed green through a
-**total teardown leak** — it named the array, the array survived, the contract
-died — and its docstring said the behaviour was covered.
-
-**Distinguish the honest neighbour.** A docstring that says *"testing this on
-a never-launched stage would prove nothing, so the fixture launches one"* is
-the opposite thing: mutation reasoning, explaining why the test can fail for
-the right reason. That is the best kind of docstring in this repo. The phrase
-to react to is *"the real check is elsewhere"*, never *"proves nothing"*.
 
 ## 4. Testing the front-end JS without a browser
 
@@ -765,7 +755,7 @@ to react to is *"the real check is elsewhere"*, never *"proves nothing"*.
 > a headless chromium **into the host env**, with the browser confined to
 > `$CONDA_PREFIX/share/ms-playwright` (an `activate.d` hook keeps the path set
 > for the pytest process), npm's cache inside the env too, and no step
-> requiring root (`ops/env-framework.md` § 3.2a). Every Node test runs on that
+> requiring root ([`ops/env-framework.md`](?doc=ops/env-framework.md) § 3.2a). Every Node test runs on that
 > env's own Node (`support.node_esm.node()`), whatever else is first on `PATH`.
 >
 > `bash scripts/install-env.sh doctor` shows what you have: the `opt-in:` row
@@ -811,7 +801,7 @@ dynamic `import()` and then runs a JS snippet against them.
 **The browser's own storage**: `run_node(..., storage=True)` runs
 Node with its Web Storage (`--experimental-webstorage`, a `localStorage` file of
 the run's own, gone with it) — the `sessionStorage` and `localStorage` a page
-keeps values in (`lib/page-prefs.js`, `runtime.md` § 3), the real
+keeps values in (`lib/page-prefs.js`, [`web/runtime.md`](?doc=web/runtime.md) § 3), the real
 implementation, read back through its own API (`length`, `key(i)`,
 `getItem`); `tab_storage(seed)` plays one browser tab on it — what the tab
 already holds when a test plays it reloaded, written in, and `tabStorage()`,
@@ -826,7 +816,7 @@ writes a page's storage asks for it with `storage=True` even where Node has it
 unasked (Node 26 turns Web Storage on by default; Node 24, the other one found
 on this machine, does not), so it runs alike on either.
 
-**A page test's input is what the server answers** *(F9, 2.67.9)*. The page's
+**A page test's input is what the server answers** *(2.67.9)*. The page's
 requests go to the real routes of a live app (`served(base)`, the app started by
 `support.live_server.serve`), on a folder the real commands made or on a real
 run's folder (§ 6); a reply typed in the test is not an input. The answer is
@@ -847,8 +837,8 @@ rule) needs no server and is tested as it is.
 > as the app serves it, `served_page`); **13** still hand a module a `document`
 > of their own, MolView's DOM stand-in among them; **3** drive a browser under
 > a fast-tier name (`form_schema_help_refs`; `form_schema_diff` and
-> `form_schema_setvalues` on a page the app serves). Moving them is the tests
-> stretch's ([`plans/plan.md`](?doc=plans/plan.md)). Reach for `run_node` in
+> `form_schema_setvalues` on a page the app serves). Moving them is in
+> [`plans/plan.md`](?doc=plans/plan.md), *Inside — code and tests no one sees change*. Reach for `run_node` in
 > anything new.
 
 **A classic script loads as CommonJS** under `run_node`: a file with no
@@ -954,10 +944,24 @@ These are the durable patterns — follow them and the e2e tests stay stable:
 
   **The boundary — and it is the whole pattern.** A lint quantifies over a class
   and names no line; the moment it names one file and one spelling it is a *source
-  pin*, which § 3a forbids. `assert "function _themeColors" in core_js` is not a
-  thin lint, it is a different thing wearing the name. Both examples above pass the
-  test: delete the code they guard and they fail; rename a local and they don't
-  care. Ask that of anything you add here.
+  pin*, which § 3a forbids. The difference is what the assertion *quantifies
+  over*:
+
+  | | an artifact **lint** ✅ | a source **pin** ❌ |
+  |---|---|---|
+  | scope | **every** file in a class | **one** named file |
+  | asserts | a property the shipped artifact must not violate | that one line is spelled a certain way |
+  | a rename | is irrelevant to it | breaks it |
+  | deleting the code | **fails** it | passes it, if the name survives in a comment |
+  | examples | `test_page_ids_unique.py`; every page the app serves parsed for inline JavaScript (`test_security_headers.py`) | `assert "function _themeColors" in core_js` |
+
+  A lint is a *generalised* audit — the same reading done by hand, done over
+  the whole class, forever. A pin is a transcript of one line someone happened
+  to be looking at, and it rots the moment the line moves:
+  `assert "function _themeColors" in core_js` is not a thin lint, it is a
+  different thing wearing the name. The lints above pass the test: delete the
+  code they guard and they fail; rename a local and they don't care. Ask that
+  of anything you add here.
 
   **A vocabulary survey cannot tell a retired design from an undocumented
   one — and the two want opposite actions.** Before retiring a test for
@@ -974,171 +978,132 @@ These are the durable patterns — follow them and the e2e tests stay stable:
   two layers: **allowed or refused**, with the words; **what is produced** —
   the header, the `sbatch` line, the deck, the run script — and, before
   them, **what the probe records** when a row runs the probe itself: what it
-  said and what the record holds (`tests/data/machine_record.toml`, whose
+  said and what the machine record holds (`tests/data/machine_record.toml`, whose
   rows end there). What a run does once launched is not a row's: it runs an
-  engine (the next two patterns). An `sbatch` that refuses, writing down
+  engine (§ 6a; § 0, tier 3). An `sbatch` that refuses, writing down
   every call, stands where a scheduler would (`tests/support/road.py`): the
   basic tests send nothing to one. A rule changes; its rows change — never a function
   per case, and never a test of an internal step a row already reaches. The
   first is the GPU contract's (`tests/data/gpu_contract.toml`,
-  `tests/test_gpu_contract.py`; `execution/gpu.md` § 4).
-- **A run is made on the road, or not at all** *(user, 2026-10-03: "why would
-  any fucker copy an .out to some fucking other directory and call it the
-  result"; "retire all")*. A test that asserts what a run ended as, produced,
-  hands on or shows makes that run with the engine, through `describe → prep →
-  launch`. Everything else is a run that never happened, and a test built on
-  one is not written: an output copied into a stage's folder, renamed, cut
-  or edited; an output invented as text — handed straight to a parser as
-  much as laid in a folder; a conclusion marker, launch record, monitor
-  record, restart or product file written by hand, or one of ours edited by
-  hand into a shape our writer never writes; a structure carrying the record
-  of a calculation nothing ran. **Nor a run saved from another day**: the
-  run is made in the test's own session, so what it is read against is what
-  molbuilder writes today — a saved run's records drift with every change to
-  their writers, and its engine output belongs to the engine's version
-  *(user, 2026-10-06: "when a test need siesta's output why is it not part of
-  a e2e test? ... what's different about the one that remains")*. A
-  run's files may be replayed — the monitor shown the run's own output as it
-  grew, under its own names — when the run was made in the same pass. **A
-  test that fakes output is kept only with its reason stated to the user
-  first** *(user, 2026-10-04: "any
-  fucking faking tests should be retired"; "if you find any such tests, need
-  to carefuly justify why we need them")*. **A test builds an older release's
-  file only to pin how it is read by key**
-  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b;
-  the user, 2026-12-11: "all old calculation has nothing wrong and yet i
-  can't open neither can i parse"), in one of two forms, never a shape no
-  release wrote (§ 6.1b there, *Declare, never handcraft*): **a file that
-  release's own writer wrote**, run from its code (`git archive <commit>`)
-  and never edited after, kept in `tests/data/older/` with a row of its
-  README saying which release wrote it and what it is; **else today's file
-  edited to exactly what that release held** — its version, the keys it
-  held, its writer stated or not, as the audit of 2026-12-11 records each
-  (`archive/audits/2026-12-11-version-audit/`). Its rows are in
-  `tests/test_reading_by_key.py`.
-  One exception, the user's choice at 2.81.1's
-  commit: `tests/test_row_units.py` hands today's doors a row an earlier
-  molbuilder wrote — a count stating no unit, the one row no door makes now
-  — to show the save, the download, the hand-over and the codec's write
-  carry what they read rather than judge it
-  ([`model/structure.md`](?doc=model/structure.md) § 2.2d); no code exists
-  for older rows. **A typed vibration**, the user's choice at 2.82.0
-  (2026-11-24; widened 2026-11-28, *"Widen the exceptions"*): the motion
-  toolkit's fast rows stand on model molecules built by hand as the result's
-  reader builds a `Vibration`, its bonds by the vibration's bond rule
-  (`tests/support/model_vibration.py` — `model_vibration`, three modes
-  known on paper, which
-  the science's closed forms need, its geometry carrying digits beyond a
-  pair's six decimals as a relaxation's does; `model_hydroxyl`, a hydroxyl
-  hydrogen free on a held oxygen, its three modes the hydrogen's own moves
-  along and across the bond, which the bond check's closed forms need;
-  `model_hydroxyl_across`, the same bond across a periodic cell's boundary;
-  `model_springs`, a molecule of springs at rest through the road's own
-  assembly of a result's modes (`results.result_modes`), carrying the force
-  constants a result stores, which the
-  modes at other masses need: a spring's frequency at any masses is known
-  on paper, and the Teller–Redlich product rule is exact only for a block a
-  slide or a turn leaves unchanged, as a spring's at rest is);
-  a real computed vibration's
-  road — its run's folder read, a set written and read back — is the
-  end-to-end's (`tests/test_vibration_mechanics_e2e.py`).
-  **The carried runs**, the example notebook's
-  ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1):
-  `tests/test_vibration_frames_notebook_e2e.py` runs the notebook as
-  molbuilder ships it, on the runs molbuilder carries in its package — the
-  PySCF methanol and the SIESTA CO₂, made down the road by
-  `tools/make_example_runs.py`, not in the test's session — because the
-  notebook a person opens reads those folders, and the test is the
-  notebook's. A release whose reader stops reading a carried result fails it
-  until the tool makes the runs again. **Fast tests may read them too**
-  *(the user, 2026-11-28: "Widen the exceptions")*, copied into a projects
-  tree of the test's own by one helper,
-  `tests/support/real_runs.carried(tree, name)`, and read through the doors
-  a person uses: a script's (`postprocess.vibration` and its views —
-  `infrared_view`, `raman_view`, `outermost_move` — `postprocess.export`,
-  `read_steps` and `read_steps_data`, `atom_index_map`, the frame set's
-  writer and reader, `frameset_from_mode`), the data readers
-  (`sidecars.spectra.parse_spectra_json` and `read_vibration_result`, a data
-  file's one opener), the commands (`jobset export`, `frameset from-mode`)
-  and the routes — the load (`POST /api/spectra/load`), the
-  Results tab's export (`GET /api/export`), the chart export
-  (`POST /api/export/chart`) and the frame-set write
-  (`POST /api/spectra/frameset`). No engine runs. Each, by what it shows:
-  - the bond check reads the model against a real molecule, which no model
-    molecule can stand in for — its torsion the 2.88.0 lesson's — and the
-    command and the load route print it (`tests/test_the_bond_check.py`,
-    the carried methanol);
-  - the load route's verdicts and classes at a share in both channels of a
-    real run, a script's infrared view marked at a share, each mode's class
-    from the marks shown, the line under the mode box as served, a light's
-    direction and a partition named one way, a dipole result's infrared by
-    its partition rule, a script's direction by the number rule; an ask
-    refused as its own kind, naming its box by its label; the frame-set
-    write route refusing a mode
-    or a count that is no whole number, and the dialog's refused state
-    naming its box at both routes (`tests/spectra/test_blueprint.py`, the
-    carried methanol and CO₂);
-  - what the load route answers a refused ask, handed to the page's own
-    module (`tests/test_spectra_transition_js.py`, the carried methanol);
-  - a chart's export taking finite numbers and gaps alone, at the chart
-    export route (`tests/test_chart_table.py`, the carried methanol);
-  - a script's export is the command's, file for file; any folder or file
-    inside a run names its calculation, and a path inside a run exports
-    that run; a run read with no result refused, never another exported,
-    and a refusal after a folder was read as a run naming that run; a
-    sweep's run exported by naming it; what an export holds without said by
-    each door, the Results tab's in the page's words; a carried run saying
-    why it has no steps to read; an export refused by name at either door
-    (`tests/test_a_scripts_export.py`);
-  - a path in no calculation refused in one door's words, and
-    `atom_index_map` on a carried run saying what it cannot map
-    (`tests/spectra/test_script_doors.py`);
-  - a data file of another schema named as what it is at each reader
-    (`tests/test_a_file_that_does_not_read.py`, the carried CO₂);
-  - a view's Methods sentence naming the light as the page does
-    (`tests/spectra/test_methods.py`, the carried CO₂); a Raman view asked
-    of a PySCF result saying where its Raman is
-    (`tests/spectra/test_raman.py`, the carried methanol);
-  - the science's table of what a temperature means for a mode stands on
-    the mode its example names, the carried methanol's C–O stretch, read
-    through `postprocess.vibration`
-    (`tests/spectra/test_what_a_temperature_means.py`);
-  - a set written from a PySCF run says why no transport calculation can
-    cite it (the carried methanol); every folder of a calculation is read
-    as the run it names and said, the outermost move refusing a folder that
-    is not a run's own, a stage whose newest run holds no result refused
-    naming it, a refusal after a folder was read naming that run first, the
-    run door refusing a path it cannot read by name, and the frame-set
-    reader handed the run's folder or its result refusing each as no frame
-    set (the carried CO₂) (`tests/test_vibration_frames.py`);
-  - the carried CO₂ is the run the suite's Raman-step test makes again, by
-    its own records, and each carried run's template holds the settings a
-    calculation described today does, each the person left at today's value
-    (`tests/test_the_shipped_examples.py`).
-- **API tests check what molbuilder prepares; end-to-end tests make the run**
-  *(user, 2026-10-04: "you have to rely on more api and framework test rather
-  than fucking e2e test. e2e test is only necessary when i say so";
-  2026-10-08: "our api is not siesta engine. it's prep script for engines
-  including siesta", "when something reads the output of \"siesta\" output
-  that's an end to end by definition", and on a test that needs a run:
-  "either disassembled into api tests of individual parser/action functions
-  that works on the script dir, or merged into real e2e functions")*. An API
-  test drives `describe → prep → launch --dry-run`, or calls the one function
-  that writes or reads the script folder, and no engine runs in it (tier 1's
-  tripwire). A test that reads what an engine wrote — what a stage builds on,
-  what a launch continues from, how a run ended, what a citation composes,
-  what the monitor or a viewer makes of a run — is an end-to-end test: the
-  real engine, on the smallest system that shows the mechanism (H2; H2O at
-  most; a hydrogen-chain junction for transport — user, 2026-10-04: *"run
-  are supposed to verify mechanism ... a Au-BDT-Au is too much"*), each run
-  made once a pass (tier 3: `tests/support/real_runs.py`,
-  `tests/test_the_road_on_real_runs_e2e.py`,
-  `tests/test_transport_on_a_real_junction_e2e.py`), every task in it
-  through the framework (tier 3's rule and its named exceptions). A browser
-  or a real engine in a test is for when the user asks for one.
+  `tests/test_gpu_contract.py`; [`execution/gpu.md`](?doc=execution/gpu.md) § 4).
+- **A run is made on the road, or not at all** — a test that asserts what a run
+  ended as, produced, hands on or shows makes that run with the engine; the
+  rule, what is never written, an older release's file, the named exceptions
+  and the carried runs are § 6a.
+- **API tests check what molbuilder prepares; end-to-end tests make the run** —
+  which tier asserts what, and why, is § 0 (tier 1, *Lean on API and framework
+  tests*; tier 3).
 - **State-composition tests** — the molview class of bug: a value is correct in
   isolation but wrong once composed with a sibling piece of state. These get an
   explicit test that exercises the *combination*, not each part alone.
+
+### 6a. A run is made on the road, or not at all
+
+*(user, 2026-10-03: "why would any fucker copy an .out to some fucking other
+directory and call it the result"; "retire all")*
+
+**The rule.** A test that asserts what a run ended as, produced, hands on or
+shows makes that run with the engine, through `describe → prep → launch`, in
+the test's own session, so what it is read against is what molbuilder writes
+today *(user, 2026-10-06: "when a test need siesta's output why is it not part
+of a e2e test? ... what's different about the one that remains")*. A run's
+files may be replayed — the monitor shown the run's own output as it grew,
+under its own names — when the run was made in the same pass.
+
+**Never written** — each of these is a run that never happened, and a test
+built on one is not written:
+
+- an output copied into a stage's folder, renamed, cut or edited;
+- an output invented as text — handed straight to a parser as much as laid in
+  a folder;
+- a conclusion marker, launch record, monitor record, restart or product file
+  written by hand, or one of ours edited by hand into a shape our writer never
+  writes;
+- a structure carrying the record of a calculation nothing ran;
+- a run saved from another day: a saved run's records drift with every change
+  to their writers, and its engine output belongs to the engine's version.
+
+**A test that fakes output is kept only with its reason stated to the user
+first** *(user, 2026-10-04: "any fucking faking tests should be retired"; "if
+you find any such tests, need to carefuly justify why we need them")*.
+
+**An older release's file is built only to pin how it is read by key**
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b; the
+user, 2026-12-11: "all old calculation has nothing wrong and yet i can't open
+neither can i parse"), in one of two forms, never a shape no release wrote
+(§ 6.1b there, *Declare, never handcraft*):
+
+1. **a file that release's own writer wrote**, run from its code
+   (`git archive <commit>`) and never edited after, kept in `tests/data/older/`
+   with a row of its README saying which release wrote it and what it is;
+2. **else today's file edited to exactly what that release held** — its
+   version, the keys it held, its writer stated or not, as the audit of
+   2026-12-11 records each (`archive/audits/2026-12-11-version-audit/`).
+
+Its rows are in `tests/test_reading_by_key.py`.
+One exception, the user's choice at 2.81.1's commit: `tests/test_row_units.py`
+hands today's doors a row an earlier molbuilder wrote — a count stating no
+unit, the one row no door makes now — to show the save, the download, the
+hand-over and the codec's write carry what they read rather than judge it
+([`model/structure.md`](?doc=model/structure.md) § 2.2d); no code exists for
+older rows.
+
+**The named exceptions** — what a test may stand on that its own session did
+not make, each the user's choice:
+
+| exception | the user's choice | what it is | why |
+|---|---|---|---|
+| **a typed vibration** | at 2.82.0 (2026-11-24; widened 2026-11-28, *"Widen the exceptions"*) | the motion toolkit's fast rows stand on model molecules built by hand as the result's reader builds a `Vibration`, its bonds by the vibration's bond rule (`tests/support/model_vibration.py`, the models below) | the science's closed forms need modes known on paper; a real computed vibration's road — its run's folder read, a set written and read back — is the end-to-end's (`tests/test_vibration_mechanics_e2e.py`) |
+| **the carried runs** | fast tests may read them, 2026-11-28 (*"Widen the exceptions"*) | the example notebook's runs, carried in molbuilder's package — the PySCF methanol and the SIESTA CO₂, made down the road by `tools/make_example_runs.py`, not in the test's session (*The carried runs*, below) | the notebook a person opens reads those folders |
+
+The model molecules of `tests/support/model_vibration.py`:
+
+| model | what it is | what needs it |
+|---|---|---|
+| `model_vibration` | three modes known on paper, its geometry carrying digits beyond a pair's six decimals as a relaxation's does | the science's closed forms |
+| `model_hydroxyl` | a hydroxyl hydrogen free on a held oxygen, its three modes the hydrogen's own moves along and across the bond | the bond check's closed forms |
+| `model_hydroxyl_across` | the same bond across a periodic cell's boundary | the bond check's closed forms across a periodic boundary, the bond found through the nearest image (`chemistry.bonds_of`) |
+| `model_springs` | a molecule of springs at rest, through the road's own assembly of a result's modes (`results.result_modes`), carrying the force constants a result stores | the modes at other masses: a spring's frequency at any masses is known on paper, and the Teller–Redlich product rule is exact only for a block a slide or a turn leaves unchanged, as a spring's at rest is |
+
+#### The carried runs
+
+The example notebook's runs
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1).
+`tests/test_vibration_frames_notebook_e2e.py` runs the notebook as molbuilder
+ships it, on the runs molbuilder carries in its package — the PySCF methanol and
+the SIESTA CO₂, made down the road by `tools/make_example_runs.py`, not in the
+test's session — because the notebook a person opens reads those folders, and
+the test is the notebook's. A release whose reader stops reading a carried
+result fails it until the tool makes the runs again.
+
+**Fast tests may read them too** *(the user, 2026-11-28: "Widen the
+exceptions")*, copied into a projects tree of the test's own by one helper,
+`tests/support/real_runs.carried(tree, name)`, and read through the doors a
+person uses: a script's (`postprocess.vibration` and its views —
+`infrared_view`, `raman_view`, `outermost_move` — `postprocess.export`,
+`read_steps` and `read_steps_data`, `atom_index_map`, the frame set's writer and
+reader, `frameset_from_mode`), the data readers
+(`sidecars.spectra.parse_spectra_json` and `read_vibration_result`, a data
+file's one opener), the commands (`jobset export`, `frameset from-mode`) and the
+routes — the load (`POST /api/spectra/load`), the Results tab's export
+(`GET /api/export`), the chart export (`POST /api/export/chart`) and the
+frame-set write (`POST /api/spectra/frameset`). No engine runs. Each test, by
+what it shows:
+
+| test | the carried run | what it shows |
+|---|---|---|
+| `tests/test_the_bond_check.py` | methanol | the bond check reads the model against a real molecule, which no model molecule can stand in for — its torsion the 2.88.0 lesson's — and the command and the load route print it |
+| `tests/spectra/test_blueprint.py` | methanol and CO₂ | the load route's verdicts and classes at a share in both channels of a real run, a script's infrared view marked at a share, each mode's class from the marks shown, the line under the mode box as served, a light's direction and a partition named one way, a dipole result's infrared by its partition rule, a script's direction by the number rule; an ask refused as its own kind, naming its box by its label; the frame-set write route refusing a mode or a count that is no whole number, and the dialog's refused state naming its box at both routes |
+| `tests/test_spectra_transition_js.py` | methanol | what the load route answers a refused ask, handed to the page's own module |
+| `tests/test_chart_table.py` | methanol | a chart's export taking finite numbers and gaps alone, at the chart export route |
+| `tests/test_a_scripts_export.py` | — | a script's export is the command's, file for file; any folder or file inside a run names its calculation, and a path inside a run exports that run; a run read with no result refused, never another exported, and a refusal after a folder was read as a run naming that run; a sweep's run exported by naming it; what an export holds without said by each door, the Results tab's in the page's words; a carried run saying why it has no steps to read; an export refused by name at either door |
+| `tests/spectra/test_script_doors.py` | — | a path in no calculation refused in one door's words, and `atom_index_map` on a carried run saying what it cannot map |
+| `tests/test_a_file_that_does_not_read.py` | CO₂ | a data file of another schema named as what it is at each reader |
+| `tests/spectra/test_methods.py` | CO₂ | a view's Methods sentence naming the light as the page does |
+| `tests/spectra/test_raman.py` | methanol | a Raman view asked of a PySCF result saying where its Raman is |
+| `tests/spectra/test_what_a_temperature_means.py` | methanol | the science's table of what a temperature means for a mode stands on the mode its example names, the carried methanol's C–O stretch, read through `postprocess.vibration` |
+| `tests/test_vibration_frames.py` | methanol; CO₂ | a set written from a PySCF run says why no transport calculation can cite it (the methanol); every folder of a calculation is read as the run it names and said, the outermost move refusing a folder that is not a run's own, a stage whose newest run holds no result refused naming it, a refusal after a folder was read naming that run first, the run door refusing a path it cannot read by name, and the frame-set reader handed the run's folder or its result refusing each as no frame set (the CO₂) |
+| `tests/test_the_shipped_examples.py` | CO₂; both | the carried CO₂ is the run the suite's Raman-step test makes again, by its own records, and each carried run's template holds the settings a calculation described today does, each the person left at today's value |
 
 ## 6.1 How to actually run the suite — `tools/testrun.py`
 
@@ -1162,6 +1127,11 @@ MOLBUILDER_FIELD_RECORD=<record> "${CONDA_PREFIX:?}/bin/python" tools/testrun.py
 `.test-progress/<batch>.jsonl`, flushed per test, so `status` is accurate *while
 the run is in flight* and readable from any other shell or session — the path is
 stable and git-ignored, never a job-specific temp file.
+
+**One run per batch.** A second run of a batch already running is refused while
+`.test-progress/<batch>.lock` is held (a `flock` the kernel releases when the
+first run exits); `--force` runs it beside the first, their progress
+interleaved in one file. Different batches run side by side.
 
 The working loop this enables: run the tests the change touched, read
 `status --fails`, fix, then `run lf` to verify just those failures instead of
@@ -1285,8 +1255,9 @@ rest finished inside that window on the other seven.
 ## 7. What gates a commit
 
 There is **no CI**. What gates a commit is **the tests the change touched**;
-the package's pyflakes check is the milestone review's
-([`conventions.md`](?doc=process/conventions.md) § 1), and the pre-commit hook
+the package's pyflakes check is the release's close
+([`plans/plan.md`](?doc=plans/plan.md), *How a release closes*;
+[`process/conventions.md`](?doc=process/conventions.md) § 1), and the pre-commit hook
 (`.pre-commit-config.yaml`, installed by `make precommit`) runs file hygiene,
 pyflakes and a `node -c` syntax check only where a person installs it.
 
@@ -1309,7 +1280,7 @@ deliberately not installed there.
 ## 8. Test map (the meta-tests)
 
 - `test_monitor_watches_a_live_run_e2e.py` — the monitor's shipped files read a
-  run made on the road, with molbuilder absent (§ 2; the layer rule itself is review's).
+  run made on the road, with molbuilder absent ([`architecture.md`](?doc=architecture.md) § 3; the layer rule itself is review's).
 - `test_pyscf_bundle_runs_alone.py` — every module the PySCF script imports loads
   from `mb_pyscf.pyz` with molbuilder absent, and writes a pair the package's
   codec reads back.
@@ -1323,101 +1294,8 @@ deliberately not installed there.
   developer's real `projects/` tree (§ 2a), by any spelling.
 - `test_no_test_is_shadowed.py` — no test is silently replaced by a namesake
   defined later in its module or class, so never run (§ 3a).
-- `tests/support/` — the shared doors, each in one place: `road.py` (the
-  road a test drives — the verbs as typed, `jobset`; the tree a test
-  describes in, `road_tree`; the one maker of a calculation, `described`,
-  and the run card it states unless told another, `RUN_CARD`; the
-  contract tables' one runner, `run_road_case`; structures saved under
-  names, the paths a tab opens them by, `saved_by_name`; the app a test
-  serves, `served`; the one prep step, a calculation's groups or stages
-  prepared for this machine or a named one, one at a time or at once,
-  `prep_groups` — a test whose subject is the prep command itself types
-  it),
-  `real_engine.py` (the road with a real engine: the machine read once,
-  an engine env's `bin`, the conda hook, `live_siesta` and `live_pyscf`;
-  the checked-in pseudopotentials, `PSML_DIR`),
-  `node_esm.py` (the Node harness, § 4: `run_node`, `served`, `lifted`; a
-  page as the app serves it, `served_page`; where the pages' files are,
-  `STATIC` and its `LIB`), `spectra_page.py` (the spectrum viewer's page
-  script, read whole: the state it declares, a function of it, a constant of
-  it, the block of its result readers; the panel as the app serves it,
-  `PARTIAL`, and the state it starts with, `state_started`; the box showing
-  its mode, `mode_shown`), `form_schema_page.py` (a form-schema panel on the
-  page the app serves), `spectrumchart_standin.js` (the
-  plotting library the spectrum chart draws with, stood in for what node
-  cannot run),
-  `real_runs.py` (the real runs a pass makes once, each made by one maker
-  and asked for through its session fixture in `conftest.py`; the
-  declaration every fixture that makes a run carries, with what its run
-  needs of the machine, `makes_a_real_run`; a run's tree with the engine
-  on the road, `road_at`; the one maker of the road's H2 optimization,
-  `h2_optimization`; a step of a real run prepared and kept under its name,
-  `prepped`; the one maker of a displacement sweep, `swept`; a
-  SIESTA vibration of a hydrogen wire repeating along z,
-  `periodic_vibration`),
-  `tooling.py` (what a test needs beyond the host env -- the opt-in
-  tooling, an env, the env manager, a GPU -- and the one reason it skips
-  with when that is missing, § 3, § 4: `unmet`, `needs`; the one maker of
-  a scratch env, `scratch_env`), `job_python.py`
-  (a job's python, the one way a test runs what travels beside a job: the
-  standard library, the packages a bundle's row allows and its members --
-  molbuilder's absence enforced by an import hook, never assumed, since the
-  host env finds the checkout from any folder -- `lines`, `run`, which given
-  a bundle builds it beside the job and allows its row; and, for a
-  test that runs a job's whole work on an env carrying more than the
-  bundle's row, `lines_without_molbuilder` and `run_without_molbuilder`,
-  molbuilder alone refused), `pyscf_mol.py` (the one PySCF molecule a test
-  hands the progress log's writer, PySCF not being in the suite's env),
-  `model_vibration.py` (the model vibrations the mechanics' and the
-  frame sets' fast tests compute with, `model_vibration`, `model_hydroxyl`,
-  `model_hydroxyl_across`, a molecule of springs carrying its force
-  constants, `model_springs`, its one water, `springs_water`, and the
-  deuterium atom's mass, `M_D`, § 6's named exception), `suite.py` (a small suite
-  run by the suite's own rules, for a test of the harness itself,
-  `linked`), `machines.py` (a machine record's scheduler of each kind,
-  `SLURM` and `WORKSTATION`, the GPU tool the load monitor asks,
-  `a_gpu_tool`, and a machine with none, `no_gpu_tool`; a PATH without a
-  program's folders, `path_without`; the machine's capability snapshot as
-  `diagnostics.detect` builds one, `snapshot`, its envs in `ENVS`; the
-  record itself is written by
-  `conftest.write_machine_record`), `junction.py` (the junctions the
-  real relaxations start from, and an Au(111) junction built through the
-  slab API, `au111_junction`),
-  `envelope.py` (a request body carrying a structure), `form_fields.py` (a
-  value a person sets on a form, and where its effect is), `replay.py` (a
-  real run's output, shown as it grew), `pages.py` (the pages the app
-  serves, signed out and in; a person signed in as the login stores
-  them, `signed_in`; what the load door serves of a result,
-  `spectra_served`; the one save-where question answered,
-  `where_and_name_answered`), `live_server.py` (the app on a live server, on the
-  test's tree, `serve`; a port for `serve start` whose notebook port is
-  free too, `free_serve_port`), `sidebar.py` (a folder or a file reached
-  as a person reaches it, the Results tab bound, a field committed),
-  `task_setup_page.py` (the Task setup page's editor and its file; the
-  page as the app serves it, run under node on a folder, `under_node`),
-  `results_export.py` (the structure on screen saved out of the Results
-  tab), `chemistry_card.py` (the chemistry card, read as a person reads
-  it), `findings.py` (a page's findings, drawn row for row),
-  `leftovers.py` (what opening again leaves on the page); and for
-  MolView's tests under node, ONE page door, `molview_page.py`: the
-  viewer's model and mount through the page's host (`molview_host.mjs`),
-  the app's own routes answering (`support.node_esm.served`), the structures a
-  test opens (`road.saved_by_name`) opened by path as a tab opens a file
-  (`opened`, `loaded`), the real workspace in one browser tab when a test
-  asks for it, and the view lane's write awaited by the lane's own delay
-  (`settled`) — `run` puts a test's script on that page, after the test
-  file's own page script (its helpers, a viewer mounted, the view lane
-  attached by hand), with values worked out in Python as constants
-  (`given`); it stands on a page's workspace in one browser tab,
-  `workspace_page.py` (what the page keeps, the header's scripts a test
-  names, then the workspace, on Node's own storage); and the stand-ins MolView's
-  tests add to the page, 3Dmol (`molview_3dmol_standin.js`, WebGL, what
-  node cannot run) and a DOM of MolView's own (`molview_dom_standin.js`) —
-  open to move onto `run_node`'s page DOM (§ 4; [`plans/plan.md`](?doc=plans/plan.md)).  A MolView test
-  that asks the server asks the app's own routes, and one that needs an
-  edit still on its way while it asks another holds it with `__hold`
-  (§ 4), never a `fetch` of its own.
-- `test_one_door_reads_a_structure.py` — the author's frozen atoms, regions
+- `tests/support/` — the shared doors, each in one place: the table below.
+- `test_one_door_reads_a_structure.py` — the author's held atoms, regions
   and cell, saved as the `.xyz` + `.molstruct.json` pair, reach the deck
   through `molbuilder describe → prep`, because the pair is one file: a
   reader that drops the sidecar anywhere on the road shows up as a deck that
@@ -1425,3 +1303,40 @@ deliberately not installed there.
 - `conftest.py` — the `web_client` and `app` fixtures (`support.road.served`'s
   app) + the shared fixtures (`isolated_projects_root` and its module-scoped
   sibling, `app_at` and `app_per_test`, `write_machine_record`).
+
+**`tests/support/` — the shared doors, each in one place:**
+
+| module | its doors | what a test uses it for |
+|---|---|---|
+| `road.py` | `jobset`, `road_tree`, `described`, `RUN_CARD`, `run_road_case`, `saved_by_name`, `served`, `prep_groups` | the road a test drives — the verbs as typed (`jobset`); the tree a test describes in; the one maker of a calculation, and the run card it states unless told another; the contract tables' one runner; structures saved under names, the paths a tab opens them by; the app a test serves; the one prep step, a calculation's groups or stages prepared for this machine or a named one, one at a time or at once — a test whose subject is the prep command itself types it |
+| `real_engine.py` | `live_siesta`, `live_pyscf`, `PSML_DIR` | the road with a real engine: the machine read once, an engine env's `bin`, the conda hook; the checked-in pseudopotentials |
+| `real_runs.py` | `makes_a_real_run`, `road_at`, `h2_optimization`, `prepped`, `swept`, `periodic_vibration`, `carried` | the real runs a pass makes once, each made by one maker and asked for through its session fixture in `conftest.py`; the declaration every fixture that makes a run carries, with what its run needs of the machine; a run's tree with the engine on the road; the one maker of the road's H2 optimization; a step of a real run prepared and kept under its name; the one maker of a displacement sweep; a SIESTA vibration of a hydrogen wire repeating along z; a carried run copied into a test's tree (§ 6a) |
+| `replay.py` | — | a real run's output, shown as it grew |
+| `job_python.py` | `lines`, `run`, `lines_without_molbuilder`, `run_without_molbuilder` | a job's python, the one way a test runs what travels beside a job: the standard library, the packages a bundle's row allows and its members — molbuilder's absence enforced by an import hook, never assumed, since the host env finds the checkout from any folder; `run`, given a bundle, builds it beside the job and allows its row; for a test that runs a job's whole work on an env carrying more than the bundle's row, the `…_without_molbuilder` pair, molbuilder alone refused |
+| `pyscf_mol.py` | — | the one PySCF molecule a test hands the progress log's writer, PySCF not being in the suite's env |
+| `model_vibration.py` | `model_vibration`, `model_hydroxyl`, `model_hydroxyl_across`, `model_springs`, `springs_water`, `M_D` | the model vibrations the mechanics' and the frame sets' fast tests compute with; a molecule of springs carrying its force constants, and its one water; the deuterium atom's mass — § 6a's named exception |
+| `junction.py` | `au111_junction` | the junctions the real relaxations start from, and an Au(111) junction built through the slab API |
+| `machines.py` | `SLURM`, `WORKSTATION`, `a_gpu_tool`, `no_gpu_tool`, `path_without`, `snapshot`, `ENVS` | a machine record's scheduler of each kind; the GPU tool the load monitor asks, and a machine with none; a PATH without a program's folders; the machine's capability snapshot as `diagnostics.detect` builds one, and its envs. The machine record itself is written by `conftest.write_machine_record` |
+| `tooling.py` | `unmet`, `needs`, `scratch_env` | what a test needs beyond the host env — the opt-in tooling, an env, the env manager, a GPU — and the one reason it skips with when that is missing (§ 3, § 4); the one maker of a scratch env |
+| `suite.py` | `linked` | a small suite run by the suite's own rules, for a test of the harness itself |
+| `live_server.py` | `serve`, `free_serve_port` | the app on a live server, on the test's tree; a port for `serve start` whose notebook port is free too |
+| `pages.py` | `signed_in`, `spectra_served`, `where_and_name_answered` | the pages the app serves, signed out and in; a person signed in as the login stores them; what the load door serves of a result; the one save-where question answered |
+| `envelope.py` | — | a request body carrying a structure |
+| `form_fields.py` | — | a value a person sets on a form, and where its effect is |
+| `sidebar.py` | — | a folder or a file reached as a person reaches it, the Results tab bound, a field committed |
+| `node_esm.py` | `run_node`, `served`, `lifted`, `served_page`, `STATIC`, `LIB` | the Node harness (§ 4); a page as the app serves it; where the pages' files are |
+| `spectra_page.py` | `PARTIAL`, `state_started`, `mode_shown` | the spectrum viewer's page script, read whole — the state it declares, a function of it, a constant of it, the block of its result readers; the panel as the app serves it, and the state it starts with; the box showing its mode |
+| `spectrumchart_standin.js` | — | the plotting library the spectrum chart draws with, stood in for what node cannot run |
+| `form_schema_page.py` | — | a form-schema panel on the page the app serves |
+| `task_setup_page.py` | `under_node` | the Task setup page's editor and its file; the page as the app serves it, run under node on a folder |
+| `results_export.py` | — | the structure on screen saved out of the Results tab |
+| `chemistry_card.py` | — | the chemistry card, read as a person reads it |
+| `findings.py` | — | a page's findings, drawn row for row |
+| `leftovers.py` | — | what opening again leaves on the page |
+| `molview_page.py` | `opened`, `loaded`, `settled`, `run`, `given` | MolView's tests under node, ONE page door: the viewer's model and mount through the page's host (`molview_host.mjs`), the app's own routes answering (`support.node_esm.served`), the structures a test opens (`road.saved_by_name`) opened by path as a tab opens a file, the real workspace in one browser tab when a test asks for it, and the view lane's write awaited by the lane's own delay (`settled`); `run` puts a test's script on that page, after the test file's own page script (its helpers, a viewer mounted, the view lane attached by hand), with values worked out in Python as constants (`given`); it stands on a page's workspace in one browser tab (`workspace_page.py`) |
+| `workspace_page.py` | — | a page's workspace in one browser tab: what the page keeps, the header's scripts a test names, then the workspace, on Node's own storage |
+| `molview_3dmol_standin.js`, `molview_dom_standin.js` | — | the stand-ins MolView's tests add to the page: 3Dmol (WebGL, what node cannot run) and a DOM of MolView's own — open to move onto `run_node`'s page DOM (§ 4; [`plans/plan.md`](?doc=plans/plan.md)) |
+
+A MolView test that asks the server asks the app's own routes, and one that
+needs an edit still on its way while it asks another holds it with `__hold`
+(§ 4), never a `fetch` of its own.

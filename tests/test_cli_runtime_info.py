@@ -46,7 +46,7 @@ def test_the_runtime_info_is_named_beside_the_file_on_its_stem(tmp_path):
 
 
 def test_the_map_runtime_info_writes_is_read_back_from_its_file(tmp_path):
-    """`model/overview.md` § 2.2b, F1: the file `runtime-info` writes states
+    """`model/atom-index.md` § 5.2, F1: the file `runtime-info` writes states
     its atoms' map inside itself, and a person's script reads it back from
     that file (`postprocess.atom_index_map`) -- where it was written, as a
     copy outside any run, and under a name of the person's (`--out`).  THE SILENT FAILURE: the map the file holds not

@@ -7,13 +7,13 @@ ceilings), the fit, placement (R6), the header and the line that sends it
 (§ 6a), the scheduler kinds (`scheduler/kinds.toml`), and what molbuilder reads
 back from a scheduler (R16).
 **Read with:** [`configuration.md`](?doc=configuration.md) § 5 — the machine
-record's file, M-1 … M-6 · [`architecture.md`](?doc=execution/architecture.md)
+record's file, M-1 … M-6 · [`execution/architecture.md`](?doc=execution/architecture.md)
 § 5.2 — where each launch value is stated, or refused at prep ·
-[`job-system.md`](?doc=execution/job-system.md) § 6.0 — the launch protocol ·
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 3 — the run script at
-run time · [`gpu.md`](?doc=execution/gpu.md) — the GPU decision ·
-[`submission.md`](?doc=execution/submission.md) S4 — nothing goes out unseen ·
-[`asu-sol.md`](?doc=execution/asu-sol.md) — the cluster it was drawn against
+[`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 — the launch protocol ·
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3 — the run script at
+run time · [`execution/gpu.md`](?doc=execution/gpu.md) — the GPU decision ·
+[`execution/submission.md`](?doc=execution/submission.md) S4 — nothing goes out unseen ·
+[`execution/asu-sol.md`](?doc=execution/asu-sol.md) — the cluster it was drawn against
 
 ## The short version
 
@@ -35,7 +35,7 @@ decision graph (§ 5). *Developer reference:* the vocabulary (§ 4), the modules
 
 | rule | keyword | one line |
 |---|---|---|
-| **R0** | queue ≠ machine | a partition is a QUEUE holding many machine kinds; `node_types` lists them, any single figure over them is an opinion |
+| **R0** | queue ≠ machine | a queue holds many machine kinds; `node_types` lists them, any single figure over them is an opinion |
 | **R1** | one placement | ONE decision, made at prep, rendered once — the header; the line a launch sends carries no resource but a time limit the launch restates |
 | **R2** | the fit is total | every limit of one job the record declares is read into the fit — a declared field nobody reads is the error |
 | **R2a** | GPUs: counted, no card | a GPU request fits the nodes that carry at least the number asked, whatever their card; the ask is `gpu:N` |
@@ -47,10 +47,10 @@ decision graph (§ 5). *Developer reference:* the vocabulary (§ 4), the modules
 | **R8** | fact vs statement | what a queue ALLOWS is the record's; which queue a job USES is the job's own statement |
 | **R9** | placed once | launch sends prep's header as it stands; a calculation meant for a changed record goes back to the state before its first prep |
 | **R10** | name what holds it | the fit names the machines that hold the request, not only those that do not |
-| **R11** | compare KINDS | comparability is the node's kind (cores, device model, memory ≈ 10 GB) — never its hostname, never the allocation |
+| **R11** | compare KINDS | comparability is the node's kind (cores, device model, memory to the nearest 10 GB) — never its hostname, never the allocation |
 | **R12** | sent ≠ landed | `run.json` records where a job was SENT; the monitor's first `[MACHINE]` line what it LANDED on |
 | **R13** | two ceilings | hardware (each machine) and policy (`MaxTRESPerJob`, `MaxCPUsPerNode`) are both read into the fit |
-| **R14** | some limits count JOBS | a QoS's cap on submitted jobs per user is read, and a benchmark that exceeds it is told at prep |
+| **R14** | some limits count JOBS | the cap a QoS (SLURM's *quality of service* — the policy an association grants: time limit and caps) sets on submitted jobs per user is read, and a benchmark that exceeds it is told at prep |
 | **R15** | a scheduler is a kind | every command, directive, output-file placeholder and job variable is its kind's, in `scheduler/kinds.toml` (§ 6a) |
 | **R16** | the scheduler's word on an ending | how the scheduler ended a job is read in its own words — from the job's error file, else its jobs list, written once into the launch record |
 
@@ -73,11 +73,11 @@ accordingly no column of the record: the probe cannot read it.
 - the machine record's file, its scopes and the fact/preference split —
   [`configuration.md`](?doc=configuration.md) § 5 (M-1 … M-6);
 - which machine a calculation is prepared for —
-  [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md);
+  [`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md);
 - where each launch value is stated, and what is refused when it is stated
-  nowhere — [`architecture.md`](?doc=execution/architecture.md) § 5.2;
+  nowhere — [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2;
 - what the run script does with the values it is given —
-  [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.
+  [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.
 
 ## 1. Why one subsystem
 
@@ -101,10 +101,10 @@ what it did not ask:
 | `max_time` | the pair's time limit | the fit (R4); the header's time limit is the job's own (R5) |
 | `node_types` | every distinct machine: its node count, cores, memory and GPUs | the fit, machine by machine (R0, R3); the queue table |
 | `max_cores`, `max_mem_gb` | the widest machine's cores, the largest machine's memory | the fit, for a record that lists no machines (R3) |
-| `gpu` | gres type → per-node count (`{"a100": 4}`) | the fit, through `Domain.devices` (R2a) |
+| `gpu` | gres (SLURM's *generic resource*, here a GPU) type → per-node count (`{"a100": 4}`) | the fit, through `Domain.devices` (R2a) |
 | `max_cpus_per_job`, `max_cpus_per_node` | the QoS's `MaxTRESPerJob` `cpu` term; the partition's `MaxCPUsPerNode` | the fit (R13) |
 | `max_submit_jobs` | the QoS's `MaxSubmitJobsPerUser` | a benchmark's prep (R14) |
-| `default_mem_per_core_gb` | what the scheduler grants per core when a job states no memory | no fit — it is no limit, and a job always states its memory ([`architecture.md`](?doc=execution/architecture.md) § 5.2); served in the machines list |
+| `default_mem_per_core_gb` | what the scheduler grants per core when a job states no memory | no fit — it is no limit, and a job always states its memory ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2); served in the machines list |
 | `extra` | columns a probe saw and this reader does not interpret | said, never compared (R2) |
 
 **The two memory facts are different facts.** `max_mem_gb` is what a node
@@ -119,7 +119,7 @@ never-asked one as permission.
 
 ## 3. The rules
 
-**R0 — A partition is a QUEUE, not a machine type.** ASU Sol's `htc`, as its
+**R0 — A queue is a mixture of machines, not a machine type.** ASU Sol's `htc`, as its
 record states it (probed 2026-10-19), is 69 nodes of 48 cores with GPUs, 4 of
 64 and 2 of 96 with GPUs, and 137 of 128 cores, 134 of them with no GPU at all;
 `public` and `general` hold the same kind of mixture, and what separates the
@@ -136,7 +136,7 @@ offers 128-core nodes, but never both at once.
 
 **What a person is shown: the ranges, the machines by size, and the fit.** A
 queue holding several machines has a **range** of cores and memory; a queue of
-one machine shows one number. The range's low end is not a floor on the ask: a
+one machine shows one number. The range's low end is not a minimum for the ask: a
 `-c 4` job gets four cores on a 48-core node. The machines are grouped by
 **size** — what a person picking a machine chooses between — with the cards at
 each size beside them. This is prep's queue table (`placement.queue_table`),
@@ -231,7 +231,7 @@ on disk, so a person is never sent to `scontrol` for its numbers.
 
 **R5 — A header must be submittable on its own.** If it names a queue it states
 the time limit stated for the run — a time limit stated nowhere is refused at prep, never
-filled in ([`architecture.md`](?doc=execution/architecture.md) § 5.2). Whether
+filled in ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2). Whether
 the queue takes that time limit is the fit's to say and the scheduler's to decide.
 
 **R6 — Shown, never a veto** *(the user, 2026-10-17: "the information on each
@@ -244,15 +244,15 @@ the job and prints the fit beside its placement — each limit it is over, with
 its numbers. **The scheduler decides, and its answer is shown**: at submit its
 refusal in its own words; with `--mode ask` before anything is sent; and a job
 it takes but holds shows its reason in `molbuilder jobs status`
-([`job-system.md`](?doc=execution/job-system.md) § 6.0a). The record's figures
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a). The record's figures
 are measurements of a mixture of machines; the scheduler is the authority on
 what it takes.
 
 **What prep still refuses is a statement missing, or contradicting the
 record**: a queue stated nowhere, or one the record does not list; a time limit or
-memory stated nowhere ([`architecture.md`](?doc=execution/architecture.md)
+memory stated nowhere ([`execution/architecture.md`](?doc=execution/architecture.md)
 § 5.2); a GPU run with no count, or a count with no GPU
-([`gpu.md`](?doc=execution/gpu.md) G5); a run on a kind with a queue whose
+([`execution/gpu.md`](?doc=execution/gpu.md) G5); a run on a kind with a queue whose
 record lists no domains, since it names no queue a run could name. A machine
 whose kind has no queue has nothing to send to: prep writes no header, and the
 job runs directly (§ 6a). How placement is made and recorded is § 5.
@@ -263,7 +263,7 @@ on the queue it names with all of them; a benchmark's grid asks each cell's
 shape of the one queue the benchmark names; the Task setup card shows the
 queue's time limit and its machines' memory beside the fields being typed, and its
 Preview is prep's, the fit of the whole request
-([`task-setup.md`](?doc=web/task-setup.md) § 6.2). An unasked constraint is
+([`web/task-setup.md`](?doc=web/task-setup.md) § 6.2). An unasked constraint is
 `None`, and `None` is never counted. So one fit serves every caller.
 
 **R8 — Measurements from the record, the queue from the job.** What a queue
@@ -271,7 +271,7 @@ Preview is prep's, the fit of the whole request
 ([`configuration.md`](?doc=configuration.md) § 5, M-1). Which queue a job *uses*
 is the job's own statement — `allocation.domain`, the run card's `domain`,
 the benchmark's `bench_allocation.domain`, `prep --domain`
-([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a, § 3.4a) — and never a default from any file. Which queue to spend a day of wall time
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.2a, § 3.4a) — and never a default from any file. Which queue to spend a day of wall time
 in is a judgement about priority, contention and what else is running — none of
 it on the record, all of it the person's.
 
@@ -286,9 +286,9 @@ it on the record, all of it the person's.
   memory are shown beside the fields, its Preview gives the fit, and an empty
   field stays empty until it is stated — a value the page proposed would become
   "stated" at the next Save, a number nobody chose.
-- **A benchmark measures on one queue** — the one its prep names (`prep
-  --domain`, else `bench_allocation.domain`, else `allocation.domain`); measuring another queue is another
-  benchmark *(the user, 2026-10-17)*.
+- **A benchmark measures on one queue** — the one its prep names (where that
+  comes from: [`execution/architecture.md`](?doc=execution/architecture.md)
+  § 5.2); measuring another queue is another benchmark *(the user, 2026-10-17)*.
 
 **R9 — Placed once, at prep** *(the user, 2026-10-17: "whether it's direct
 launch or submission, all the decision is already done at the prep … It is none
@@ -296,21 +296,21 @@ of molbuilder's business at the launch time to decide what is allowed to
 launch")*. What prep placed on the target's record is what launch sends: launch
 sends the header prep wrote, walks no graph, fits nothing and plans nothing
 again; every launch checks that a benchmark trial starts cold
-(`job-system.md` R-L29). The calculation's copy of the target's record is the
+([`execution/job-system.md`](?doc=execution/job-system.md) R-L29). The calculation's copy of the target's record is the
 one its first prep took, and no probe replaces it
 ([`configuration.md`](?doc=configuration.md) M-3): a calculation meant for a
 machine whose record has changed goes back to the state saved before its first
 prep.
 
 - **The one value a launch may restate** is a submitted job's time limit
-  (`launch --time`, [`architecture.md`](?doc=execution/architecture.md) § 5.2), passed on the line in a job's own spelling
+  (`launch --time`, [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2), passed on the line in a job's own spelling
   (`D-HH:MM:SS`, § 6a) and checked by nothing of ours: the scheduler answers it.
 - **What the launch records of the request is read off the header it sends** —
   its time limit and memory, each by its directive's own spelling in the kind's
   language (`kinds.Kind.directive_value`), the time limit the launch's `--time` where
   it restates one — never worked out again from the plan. `run.json`'s
   `placed_on` and the `MB_WALL_S` the job is told are that header's
-  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6).
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6).
 
 **R10 — The fit names what holds the request.** Not only *"fits no node"* but
 which machines would hold what: *"64 cores · 1 GPU fits no node of public -- no
@@ -339,7 +339,7 @@ a measurement may be compared with is decided by the **kind of node** it ran on
 - **Not the allocation.** The node's size is `os.cpu_count()`; what this job was
   given is the affinity mask, which `monitor._alloc_cores` answers on purpose —
   a run reports how well it used what it was given
-  ([`run-reports.md`](?doc=execution/run-reports.md) § 2.1a). Reading the
+  ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1a). Reading the
   allocation as the machine would make a rank-scaling sweep — 48 against 64
   against 128 — report a different machine per trial.
 - **The same kind tolerates the jitter identical boxes have.** A kind is
@@ -348,9 +348,9 @@ a measurement may be compared with is decided by the **kind of node** it ran on
   (≈ 500, ≈ 1000, ≈ 1500 GB) are hundreds of GB apart.
 
 No code refuses on comparability: a benchmark's verdict reaches no run by itself
-([`architecture.md`](?doc=execution/architecture.md) § 5.2), and the benchmark
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2), and the benchmark
 summary states each trial's machine
-([`generator.md`](?doc=execution/generator.md) § 4.4b).
+([`execution/generator.md`](?doc=execution/generator.md) § 4.4b).
 
 **R12 — Where it was SENT and what it LANDED ON are two facts, recorded by two
 writers**, because they are known at different moments:
@@ -377,7 +377,7 @@ policy cap is over it on every machine, and the fit says so. The probe asks for
 both (`sacctmgr show qos` with `MaxTRES`; `scontrol show partition`) and writes
 them tri-state (§ 2). **A field the probe did not request is not an absence the
 record may report as silence.** Sol's record states no policy cap on any queue,
-`lightwork` included ([`asu-sol.md`](?doc=execution/asu-sol.md) § 3).
+`lightwork` included ([`execution/asu-sol.md`](?doc=execution/asu-sol.md) § 3).
 
 **R14 — Some limits count the SET of jobs; they are read too, and a benchmark
 that exceeds one is told at prep.** A QoS's `MaxSubmitJobsPerUser` caps how many
@@ -389,7 +389,7 @@ benchmark is 6 shelf job(s): with nothing of yours already queued there, 2 go an
 4 come back QOSMaxSubmitJobPerUserLimit -- fewer if you already hold some* — and
 refuses nothing: a refused shelf's trials stay pending, and launching the
 benchmark again sends exactly them
-([`generator.md`](?doc=execution/generator.md) § 4.3a).
+([`execution/generator.md`](?doc=execution/generator.md) § 4.3a).
 
 **R15 — A scheduler is a kind.** Every command, directive, output-file
 placeholder and job variable a scheduler has is its kind's, one block of
@@ -413,24 +413,31 @@ the file the header names (§ 6a):
   `CANCELLED AT 2026-10-18T01:19:15 DUE TO TIME LIMIT`. Nothing past the frame is
   assumed; a file holding no such line says nothing.
 - **The file lies where the run's launch record says**
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, the launch
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, the launch
   record's `scheduler`), so the answer is the same on the cluster and on a
   machine the run was copied to. The run door asks it beside the conclusion
   marker and the monitor's closing record
-  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
 - **Where the file holds no line**, the scheduler's answer to the kind's
   `listed` query — asked by the run door on the cluster the job was sent to,
-  from the machine that sent it ([`job-system.md`](?doc=execution/job-system.md)
+  from the machine that sent it ([`execution/job-system.md`](?doc=execution/job-system.md)
   § 6.0a) — is written once into the run's launch record (`ended`) and read
   there after, on every machine.
 
 ## 4. The vocabulary
 
+The scheduler's own words. Every other word the documents use in a set sense
+is in the word index, [`README.md`](?doc=README.md), *Words this repository
+uses in a specific way*; science terms,
+[`science/overview.md`](?doc=science/overview.md) § 8.
+
 - **Machine** — one host or cluster, as measured: its scheduler (the kind, and
   where its commands are there, § 6a), topology, site, and its domains.
   Persisted as `environment.json` ([`configuration.md`](?doc=configuration.md)
   § 5).
-- **Domain** — one reachable `(partition, qos)` pair and what it allows (§ 2).
+- **Domain** — one reachable `(partition, qos)` pair and what it allows (§ 2) —
+  what the pages and the rules call a **queue**: a queue is that pair, and one
+  partition can be several queues (`htc`, `htc-debug`, below).
   *A fact, never a preference — it says "you may submit here, for this long",
   never "submit here".*
   - The probe records **every pair** the account's associations allow
@@ -505,11 +512,10 @@ queues. `place` answers `None` for a machine with no queues and no queue named.
 ### 5.1 What is placed, and what is recorded
 
 **The walk is prep's, once, for every job it writes a header for**
-([`job-system.md`](?doc=execution/job-system.md) § 5.0):
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0):
 
-- **Where the queue comes from** — `prep --domain`, else the run card's
-  `domain`, else `allocation.domain`; a benchmark's: `prep --domain`, else
-  `bench_allocation.domain`, else `allocation.domain`.
+- **Where the queue comes from** — the value ladder,
+  [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2.
 - **The whole request of each job is placed** — one request per job, asked of
   the queue by every caller (`placement.request_of`: a SIESTA run's ranks, a
   PySCF run's one process, the cores each runs on, its GPUs, memory and time limit):
@@ -517,16 +523,16 @@ queues. `place` answers `None` for a machine with no queues and no queue named.
   | job | its request |
   |---|---|
   | a stage | its own (`placement.placed`) |
-  | a group | its members' shared request — time limits summed, the largest memory ([`job-request.md`](?doc=execution/job-request.md) § 3.3) |
+  | a group | its members' shared request — time limits summed, the largest memory ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3) |
   | a run of points | one job walking every point — their time limits summed, or the stage's one time limit where its points share it |
   | a benchmark's shelf | its trials' shared request, the benchmark's time limit the shelf's (`shelves.shelf_request`), each trial on the benchmark's one queue (`prep_inputs.bench_inputs`) |
-  | a sequence of groups | its one request ([`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*) |
+  | a sequence of groups | its one request ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*) |
 
 - **What is recorded** — on the job in `job-set.json`, its `placement`: the
   queue it was placed on, bound on the record (name, partition, qos), and where
   each value came from — the flag, the run card, the benchmark's own or the
   allocation
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
 - **The fit is printed and recorded nowhere** — it decides nothing. Both doors
   (the terminal and Task setup's Prep) print the placement, then the fit of the
   job each header sends, with every value of that header.
@@ -534,8 +540,9 @@ queues. `place` answers `None` for a machine with no queues and no queue named.
   (`prep.walk_header_of` for a job of several members): a stage's beside its
   deck; a group's, a run of points' walk and a benchmark's shelves in their
   `launch/` folder.
-- **Launch decides none of it** (R9): it sends the header prep wrote; a stage
-  changed since its prep is said so by `status`.
+- **Launch decides none of it** (R9): it sends the header prep wrote — only a
+  queued job's time limit may be restated (`--time`, R9); a stage changed since
+  its prep is said so by `status`.
 
 ## 6. The modules
 
@@ -573,7 +580,7 @@ kind's header language and spells no scheduler of its own.
 | R11, R12 | the monitor's `[MACHINE]` line; `run.json` `placed_on` (`submit`) |
 | R14 | `prep_inputs` (a benchmark's prep) |
 | R15, § 6a | `kinds.toml`, `kinds.py` |
-| R16 | `queue._READERS`, the run door ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) |
+| R16 | `queue._READERS`, the run door ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2) |
 
 **Tests.** The fit, case by case: `tests/data/the_fit.toml` driven by
 `tests/test_the_fit.py`. What survives the reader and what is said:
@@ -611,8 +618,8 @@ flowchart LR
   molbuilder's names — so the same run script works with or without a
   scheduler, and the header and the run logic change independently. What the
   run script does at run time is
-  [`running-a-job.md`](?doc=execution/running-a-job.md) § 3; its blocks are
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6.
+  [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3; its blocks are
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.6.
 - **For a job of several members** — a group, a run of points, a benchmark's
   shelf, a sequence — the header lies in the `launch/` folder of the folder it
   is sent from (the calculation's for a group, the stage's for a run of points)
@@ -652,9 +659,9 @@ output files, and the job's own stated values: ranks (`-n`), cores per rank
 (`-c`), time limit (`-t`), memory (`--mem`), the queue's partition and QoS (`-p`, `-q`)
 bound on the target's record, and for a GPU job its count (`--gres=gpu:N`) with
 the binding unless the calculation turned it off
-([`gpu.md`](?doc=execution/gpu.md) G9). Where each value is stated, and the
+([`execution/gpu.md`](?doc=execution/gpu.md) G9). Where each value is stated, and the
 refusal of one stated nowhere, is
-[`architecture.md`](?doc=execution/architecture.md) § 5.2. There is no
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2. There is no
 scheduler configuration to fall back on: a `scheduler` block in `molbuilder.json`
 is refused by name ([`configuration.md`](?doc=configuration.md) § 4). A value is
 written in a job's own spelling — a time limit `D-HH:MM:SS`, memory `120G` — which is
@@ -690,30 +697,30 @@ sbatch -J <label>/<job> [-t <wall>] --export ALL,MB_LAUNCHED_BY=jobset-launch,MB
 
 - **`-J <label>/<job>`** — the calculation's label and the job's name
   (`bdt_au/coarse`, `bdt_au/bench-group-cpu-G0N4C1`; `submit._scheduler_job_name`,
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3), so a `squeue`
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3), so a `squeue`
   listing tells you which calculation each row belongs to. It is the name the
   queue shows: an option on the line takes precedence over the header's own
   `-J`, which is the header file's stem.
 - **`-t <wall>`** — only when the launch restates a submitted job's time limit
   (`launch --time`, R9).
 - **`MB_LAUNCHED_BY=jobset-launch`** — the launch claim the run script's gate
-  checks ([`running-a-job.md`](?doc=execution/running-a-job.md) § 5.5).
+  checks ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.5).
 - **`MB_WALL_S`** — the time limit the job is sent with, in seconds: the header's, or
   the launch's `--time`, the value `run.json`'s `placed_on.time` records, one
   time limit for every member of a walk. Which run is told which time limit, and what the run
   script hands the engine, is
-  [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6.
+  [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6.
 - **every other value** — queue, ranks, cores, GPUs, memory, binding — is the
   header prep wrote, sent as it stands. Each run is handed its own ranks and
   threads by launch, never the submitting shell's
-  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.2).
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.2).
 
 **Every script is written before the first job goes**, so a scheduler's refusal
 costs one submission, never the scripts of those behind it. One job goes at a
 time, each shown before it is sent
-([`submission.md`](?doc=execution/submission.md) S4); a benchmark's shelves are
+([`execution/submission.md`](?doc=execution/submission.md) S4); a benchmark's shelves are
 sent one after another, a refused one leaving the rest to go
-([`generator.md`](?doc=execution/generator.md) § 4.3a).
+([`execution/generator.md`](?doc=execution/generator.md) § 4.3a).
 
 ### What a kind states
 
@@ -740,26 +747,26 @@ Notes on the table:
   `--gres-flags=enforce-binding` · memory `--mem={memory}` · the whole node
   `--exclusive --mem=0` · its output `-o {where}{file}` and `-e {where}{file}`.
 
-- **Asking after a sent job.** The `listed` query — its state and the
-  scheduler's reason, asked in every state, since SLURM, asked of one job with
-  no state, lists it only while it has not ended
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0a: one it lists ended
-  is said so until it forgets it) — is asked by `molbuilder jobs status` and by the run door
-  for a sent run that still reads live (`runs.concluded`), which writes a job no
-  longer listed, or listed ended, into the run's launch record. One answer serves both, asked at
-  most once per ten seconds per job (`joblist.asked_lately`), and only on the
-  cluster the job was sent to, as its address records (`joblist.asked_here`; a
-  job whose cluster was not read when it went is not asked). Its **standing** is
-  asked by the same rule; anywhere else the status row says *ask on
-  &lt;machine&gt;*.
+- **Asking after a sent job.** The `listed` query asks for the job's state and
+  the scheduler's reason, in every state, because SLURM, asked of one job with
+  no state, lists it only while it has not ended (one it lists ended is said so
+  until it forgets it: [`execution/job-system.md`](?doc=execution/job-system.md)
+  § 6.0a). It is asked by `molbuilder jobs status` and by the run door for a
+  sent run that still reads live (`runs.concluded`), which writes a job no
+  longer listed, or listed ended, into the run's launch record. One answer
+  serves both, asked at most once per ten seconds per job
+  (`joblist.asked_lately`) and only on the cluster the job was sent to, as its
+  address records (`joblist.asked_here`) — a job whose cluster was not read when
+  it went is not asked; its **standing** is asked by the same rule, and
+  anywhere else the status row says *ask on &lt;machine&gt;*.
 - **The whole node** (`--exclusive --mem=0`) is part of the language for a GPU
   job whose resources say so; nothing molbuilder writes asks for it
-  ([`gpu.md`](?doc=execution/gpu.md) § 1.2).
+  ([`execution/gpu.md`](?doc=execution/gpu.md) § 1.2).
 - **What the job is told** — the header says each variable once in molbuilder's
   name, for everything it starts: the run script, a walk, the monitor, the
   engine; they read only molbuilder's names. Beside them, every kind's job is
   told when it started (`MB_JOB_STARTED`), which each run's monitor counts the
-  time limit down from ([`run-reports.md`](?doc=execution/run-reports.md) § 2.1b).
+  time limit down from ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.1b).
 
 **`workstation` is a kind too**: no queue, nothing sent, no header, nothing the
 scheduler tells a run — a run here has no `MB_JOB_ID`, and is told only its time limit,
@@ -778,14 +785,17 @@ no command; the probe refuses either otherwise, saying the way out. **The
 language is never copied into a record**: it is the kind's, one for every machine
 of that kind, so two records cannot disagree about SLURM.
 
-**Every step asks its kind through the record**: prep writing the header and
-reading it back; launch writing the line with the submit command as the
-calculation's copy of the record names it — a full path as the probe found it, a
-command as declared, or, in a copy an older molbuilder wrote — its
-scheduler a word, read as that kind's block
-([`configuration.md`](?doc=configuration.md) § 5) — the kind's own name, run
-from PATH — never one molbuilder looks up itself; ask mode; the jobs list,
-asking the scheduler the job's calculation's copy names.
+**Every step asks its kind through the record**:
+
+- prep, writing the header and reading it back;
+- launch, writing the send line with the submit command the calculation's copy
+  of the record names — a full path as the probe found it, or a command as
+  declared. In a copy an older molbuilder wrote, its scheduler is a bare word,
+  read as that kind's block ([`configuration.md`](?doc=configuration.md) § 5),
+  and the command is the kind's own name, run from PATH. molbuilder never looks
+  a command up itself;
+- ask mode;
+- the jobs list, asking the scheduler the job's calculation's copy names.
 
 **What stays code is discovery and the reading of a scheduler's answers, a reader
 per kind**, keyed by its name — each parses a tool's output, which no format

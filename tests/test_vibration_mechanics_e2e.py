@@ -1,5 +1,5 @@
 """A real H2 vibration's mechanics and its record (`engines/vibration.md`
-§ 6.6, § 6.7, § 6.11, parts 6 and 7; `science/vibrational-averaging.md` § 2b.5,
+§ 6.6, § 6.7; `engines/vibration-record.md` § 6 and § 7; `science/vibrational-averaging.md` § 2b.5,
 its end-to-end row; `engines/vibration-frames.md` § 1, § 4, § 5): a free H2
 run on PySCF down the road, its result read by `postprocess.vibration` from
 the run's folder and each of its two files and by the result's reader, and a
@@ -52,7 +52,7 @@ def test_h2s_bond_moves_by_the_textbooks_zero_point_amplitude(
     projection of those moves gives ``Q_zp`` back; at 0 K the state's spread
     is ``Q_zp`` and each atom's r.m.s. move half the bond's; an open
     thermal start bound to the mode is at the temperature the record states
-    (§ 6.11, part 9, item 6; `engines/vibration-frames.md` § 2),
+    (`engines/vibration-record.md` § 9, item 6; `engines/vibration-frames.md` § 2),
     its spread ``Q_zp sqrt(coth(h c nu / 2 k_B T))`` -- the same from the
     JSON and from its data file; the vibration says the path it was read
     from, as given, and the structure the result states.  THE SILENT FAILURE: a mass, a unit or a
@@ -94,7 +94,7 @@ def test_h2s_bond_moves_by_the_textbooks_zero_point_amplitude(
         q_zp * math.sqrt(1.0 / math.tanh(x / 2.0)), rel=1e-6)
     assert mode.motion_shares(by="element") == pytest.approx({"H": 1.0})
 
-    # THE RECORD STATES EACH MODE'S MECHANICS (v15, § 6.11, part 3), in the
+    # THE RECORD STATES EACH MODE'S MECHANICS (v15, `engines/vibration-record.md` § 3), in the
     # file itself -- the JSON's keys and the data file's variables alike: each
     # atom half the motion, the largest zero-point move each atom's half of
     # the bond's r.m.s., Gaussian's reduced mass the atom's own mass, the
@@ -169,7 +169,7 @@ def test_a_v15_file_whose_stored_values_its_inputs_contradict_is_refused(
 @pytest.mark.parametrize("which", ["json", "data file"])
 def test_h2s_isotopologues_from_its_own_force_constants(real_h2_vibration,
                                                        which):
-    """`engines/vibration.md` § 6.11, part 6, science `normal-modes.md` § 3.2a:
+    """`engines/vibration-record.md` § 6, science `normal-modes.md` § 3.2a:
     SCIENCE, end to end.  A real H2's stored force constants, at the masses
     given: HD and D2 each one stretch at ``sqrt(mu / mu')`` of H2's own
     frequency, ``mu`` from the file's masses and NIST's deuterium; its
@@ -457,7 +457,7 @@ def doors_sets(real_h2_vibration, tmp_path_factory):
 @pytest.mark.parametrize("kind", list(_DOORS_STATES))
 def test_the_command_line_writes_a_modes_set_in_any_state(doors_sets, kind):
     """`engines/vibration-frames.md` § 6 (the user's decision,
-    `engines/vibration.md` § 6.11, part 9, item 2): `frameset from-mode` writes
+    `engines/vibration-record.md` § 9, item 2): `frameset from-mode` writes
     the run's mode in the state its flags name -- thermal, mean quanta, n
     quanta (a mean said "1 quantum" as printed) -- its set stating that
     state's rows (§ 5.1) and the command printing the state and each frame

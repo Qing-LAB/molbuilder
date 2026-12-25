@@ -1,5 +1,5 @@
-"""A data file laid out as tables (`ncdata.as_tables`; `engines/transport.md`
-§ 2a.12, *Export*): one long table per set of axes, each axis a column of its
+"""A data file laid out as tables (`ncdata.as_tables`; `engines/transport-results.md`
+§ 7, *Export*): one long table per set of axes, each axis a column of its
 coordinate's values, each variable a column named with its units, a value
 the file does not state an empty cell, and a README in the variables' own
 words.

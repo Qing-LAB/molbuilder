@@ -26,7 +26,7 @@ import { isInside } from "../path-utils.js";
 import { apiRoots } from "./api.js";
 import {
   projects, setProjectsRoot, projectsRootUnavailable, SS_DIR,
-  setNavigateToImpl, readSelectionSlot,
+  readSelectionSlot,
 } from "./state.js";
 import {
   initList, openDir, restoreSelection,
@@ -369,15 +369,6 @@ async function init() {
     }
     return;
   }
-  // Wire navigateTo's public impl from
-  // list.js's openDir so projects.navigateTo(absPath, opts) returns
-  // the documented {ok, path, entries} envelope (or {ok:false,
-  // error} on failure).
-  // ORDER: setNavigateToImpl BEFORE setProjectsRoot because the
-  // latter answers whoever waits on `whenProjectsRoot`, and one that
-  // calls projects.navigateTo with the root in hand would otherwise hit
-  // the "unavailable: sidebar not initialised" fallback.
-  setNavigateToImpl(openDir);
   setProjectsRoot(roots[0].path);
 
   // Wire each module's DOM handlers.  Order matters only in so

@@ -140,7 +140,7 @@ class ResolvedCell:
     #: NON-periodic axes with atoms outside the box, each with those atoms
     #: (0-based, in the user order -- ``Structure.map_to_user_index``) -- what
     #: ``contains_atoms`` is False about, named so a person can say which
-    #: (plan § 5q D12; `model/overview.md` § 2.2a).
+    #: (plan § 5q D12; `model/atom-index.md` § 4).
     outside_atoms: Tuple[Tuple[int, Tuple[int, ...]], ...] = ()
 
     @property
@@ -761,7 +761,7 @@ def computes_a_molecule(engine: str, struct: Structure) -> bool:
     *finite* (`electronic_state`), a result's modes computed with no box
     (`spectra.results.computed_on`), and what a Raman view's lower cuts are
     read against a gap for (`spectra.raman.cut_estimate`;
-    `engines/vibration.md` § 5.12)."""
+    `engines/vibration-raman.md` § 3)."""
     return all(k == "isolated" for k in engine_axis_kinds(engine, struct))
 
 
@@ -1020,7 +1020,7 @@ def measure_fcc(positions, cell) -> FccMeasurement:
     supercell is overwhelmingly an in-cell atom.  Handing this job to that
     function returns the distance across the box boundary and calls it a bond.
 
-    Raises ``ValueError`` on fewer than two atoms or a cell with no volume --
+    Raises ``ValueError`` on no atoms or a cell with no volume --
     both are cases where there is no distance to report rather than a distance
     that happens to be wrong.
     """

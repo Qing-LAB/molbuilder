@@ -430,10 +430,10 @@ def emit_electrode_declarations(struct: Structure, cfg, *,
         # `begin` / `end` are the binary's own tokens (it accepts
         # elec-pos | start | begin | end), which is more permissive than the
         # manual documents.
-        # THE ELECTRODE'S POSITION IN SIESTA'S NUMBERING (`model/overview.md`
-        # § 2.1, *convert*): its first atom from the start, or -- the right
-        # electrode -- its last atom from the end; the indices are the
-        # deck's own, the engine order.
+        # THE ELECTRODE'S POSITION IN SIESTA'S NUMBERING (`model/atom-index.md`
+        # § 2, *convert*): its first atom from the start, or -- the right
+        # electrode -- its last atom from the end; the indices are the deck's
+        # own, the engine order.
         if i == 0:
             lines.append(f"  elec-pos begin     "
                          f"{siesta_numbering(min(idxs))}")

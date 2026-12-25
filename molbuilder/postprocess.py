@@ -1,5 +1,5 @@
 """THE POST-PROCESSING LAYER -- one import for a person's script or notebook
-(`model/parse.md` § 3, *One layer*; `model/overview.md` § 2.2b). Every call,
+(`model/parse.md` § 3, *One layer*; `model/atom-index.md` § 5). Every call,
 kind by kind -- what a calculation leaves, the call that reads it, where it is
 shown at length: `engines/reading-results.md` (the Docs tab's *Reading your
 results*).
@@ -137,15 +137,15 @@ def parse(path, **kwargs):
 
 
 def read_steps(path):
-    """THE STEPS A RUN FINISHED, IN YOUR ATOMS' ORDER (`model/overview.md`
-    § 2.2b; `runs.StepsTable`), whatever order its engine ran them in: ``path``
-    a run's folder -- an optimization's, a transport seed's or device point's,
-    a SIESTA vibration's ``relax`` or ``fc`` call -- or a file of it holding its
+    """THE STEPS A RUN FINISHED, IN YOUR ATOMS' ORDER (`model/atom-index.md`
+    § 5; `runs.StepsTable`), whatever order its engine ran them in: ``path`` a
+    run's folder -- an optimization's, a transport seed's or device point's, a
+    SIESTA vibration's ``relax`` or ``fc`` call -- or a file of it holding its
     steps.  A force-constant call continued over runs is read whole, as the
     Results tab shows it (`jobset.runstatus.point_steps`): the steps its force
-    constants are read from in the runs before, then the run's own, numbered
-    as the call's, ``said`` saying which runs they came from -- *steps 0–48
-    from 01_freq/run-0/fc; the rest this run's*.
+    constants are read from in the runs before, then the run's own, numbered as
+    the call's, ``said`` saying which runs they came from -- *steps 0–48 from
+    01_freq/run-0/fc; the rest this run's*.
 
     ::
 
@@ -202,10 +202,10 @@ def read_structure(path):
     it.  ``(structure, atoms, said)``: ``atoms`` the atom index map OF THE
     STRUCTURE RETURNED -- :func:`atom_index_map` of the path, an engine's
     record's relisted by user index as the structure now is
-    (`AtomIndexMap.as_listed_by_user`; `model/overview.md` § 2.2b); and
-    what the read says -- the order put back, a pair that states no atom
-    order read as listed by user index (F4) -- a line each; a pair whose
-    order nothing states is refused by name (I9)."""
+    (`AtomIndexMap.as_listed_by_user`; `model/atom-index.md` § 5); and what the
+    read says -- the order put back, a pair that states no atom order read as
+    listed by user index (F4) -- a line each; a pair whose order nothing states
+    is refused by name (I9)."""
     from .atom_permutation import LISTED_BY_ENGINE
     from .workingcopy_structure import StructureCodec
     said: list = []
@@ -223,8 +223,8 @@ def read_transport_data(path) -> Dict[str, Any]:
     group's variables with their words -- ``structure``, ``stages/<stage>``,
     ``points/<point>`` and its ``device``, ``summary``) and
     ``atom_index_map`` -- its atoms listed by
-    user index, each atom's engine index beside (`engines/transport.md`
-    § 2a.12)."""
+    user index, each atom's engine index beside
+    (`engines/transport-results.md`)."""
     from .transport.datafile import read_data_file
     return {**read_data_file(path), MAP_KEY: atom_index_map(path)}
 
@@ -247,7 +247,7 @@ def read_optical_data(path) -> Dict[str, Any]:
     ``homo_lumo_gap_ev``, ``None`` where not recorded), the optical deck's
     settings and text,
     the reference structure -- and ``atom_index_map``, its atoms listed by
-    user index (`engines/vibration.md` § 5.11, part 8)."""
+    user index (`engines/vibration-siesta-run.md` § 8)."""
     from .spectra.optical_data import read_optical_data as _read
     return {**_read(path), MAP_KEY: atom_index_map(path)}
 
@@ -282,7 +282,7 @@ def read_raman_data(path) -> Dict[str, Any]:
     mode's row, the cut each verdict was given by with the widest gap
     beside it (``cut``), and whether the strengths hold a band and the
     rule's word for it (``band``, ``None`` while no strength was computed)
-    (`engines/vibration.md` § 5.11, part 10)."""
+    (`engines/vibration-raman.md` § 2)."""
     from .spectra.raman import read_raman_data as _read
     return _read(path)
 
@@ -305,7 +305,7 @@ def raman_view(path, *, laser_nm: float, broaden_ev: "float | None" = None,
     (`spectra.activity.read_share`), its default when unsaid; ``cut_ev``
     the energy the run's spectra are cut at -- what a lower cutoff would have
     given, read from the run itself -- the whole spectra when unsaid, never
-    above the run's own cutoff (`engines/vibration.md` § 5.12); from the
+    above the run's own cutoff (`engines/vibration-raman.md` § 3); from the
     optical calls' data file beside the result, both files named with their
     sha256 in ``derived_from``."""
     from dataclasses import replace
@@ -324,16 +324,16 @@ def raman_stages(calculation, *, laser_nm: float,
                  activity_share: "float | None" = None):
     """A SIESTA VIBRATION'S RAMAN ACROSS ITS STAGES, as the Spectra page
     shows it beside a result (`spectra.raman_stages.raman_stages`;
-    `engines/vibration.md` § 5.12, item 5): each stage's run, the run its
-    force constants were taken from, its cutoff, a molecule's HOMO-LUMO gap
-    and its three cuts; each computed mode's strength at ``laser_nm`` from the
-    merged stage with the finest cutoff that computed it, the others
-    beside; a stage whose force constants are not the first stage's shown
-    run's listed apart, saying why.  ``calculation`` is the calculation's
-    folder, or any folder or file inside it -- the calculation it lies in,
-    refused as :func:`export` refuses a path (`calculation.at`);
-    ``broaden_ev`` and ``activity_share`` as :func:`raman_view` takes them.
-    ``.to_wire()`` gives it as data."""
+    `engines/vibration-raman.md` § 4, item 5): each stage's run, the run its
+    force constants were taken from, its cutoff, a molecule's HOMO-LUMO gap and
+    its three cuts; each computed mode's strength at ``laser_nm`` from the
+    merged stage with the finest cutoff that computed it, the others beside; a
+    stage whose force constants are not the first stage's shown run's listed
+    apart, saying why.  ``calculation`` is the calculation's folder, or any
+    folder or file inside it -- the calculation it lies in, refused as
+    :func:`export` refuses a path (`calculation.at`); ``broaden_ev`` and
+    ``activity_share`` as :func:`raman_view` takes them.  ``.to_wire()`` gives
+    it as data."""
     from .calculation import at
     from .spectra.raman_stages import raman_stages as _stages
     return _stages(at(calculation), laser_nm=laser_nm,
@@ -347,13 +347,13 @@ def write_raman_stages(calculation, *, laser_nm: float,
     the calculation, composed from its runs as they are at this moment,
     written to ``<label>.raman-stages.json`` at its root by the one writer
     the command line and the Results tab write it through
-    (`spectra.raman_stages.write_raman_stages`; `engines/vibration.md`
-    § 5.12, part 0.1, item 7) -- answering the file's path.  Writing it
-    again is the refresh: a script that needs the file current writes it,
-    then reads it, ``parse(path).payload``; one that needs the numbers
-    alone asks :func:`raman_stages`, which writes nothing.  ``calculation``
-    and the keywords as :func:`raman_stages` takes them; a calculation with
-    no *Refine Raman* stage refused (``ValueError``, in its rule's words)."""
+    (`spectra.raman_stages.write_raman_stages`; `engines/vibration-raman.md`
+    § 3.1, item 7) -- answering the file's path.  Writing it again is the
+    refresh: a script that needs the file current writes it, then reads it,
+    ``parse(path).payload``; one that needs the numbers alone asks
+    :func:`raman_stages`, which writes nothing.  ``calculation`` and the
+    keywords as :func:`raman_stages` takes them; a calculation with no *Refine
+    Raman* stage refused (``ValueError``, in its rule's words)."""
     from .calculation import at
     from .spectra.raman_stages import (raman_stages as _stages,
                                        why_no_refinement,
@@ -369,21 +369,19 @@ def write_raman_stages(calculation, *, laser_nm: float,
 
 def raman_queue(stage):
     """WHAT A SIESTA VIBRATION STAGE WILL RUN NEXT -- the one answer
-    (`engines/vibration.md` § 5.12, part 0, item 5): each optical call of
-    the stage's newest launched run, in its listing order, its state as the
-    run's rows say it and what is to come of it -- composed from the
-    stage's `raman-order` as it is now; for a *Refine Raman* stage not
-    launched yet, or launched taking the force constants over and whose
-    job has not planned them yet, its calls as they will be planned -- by
-    the one door to a stage's points (`continuation.stage_rows`).  Each
-    ``{call, mode, side, words, state, turn, weight, weight_from,
-    coming}``: ``turn`` its place in what is to come, 0 the next, ``None``
-    for a call the pick would not run; ``weight`` its mode's,
-    ``weight_from`` *its line* or *Raman for*;
-    ``coming`` the same in words.  ``stage`` is the stage's folder, or any
-    folder or file inside it, as :func:`read_raman_order` takes it; a
-    stage the description no longer holds refused by name
-    (``ValueError``)."""
+    (`engines/vibration-raman.md` § 3.1, item 5): each optical call of the
+    stage's newest launched run, in its listing order, its state as the run's
+    rows say it and what is to come of it -- composed from the stage's
+    `raman-order` as it is now; for a *Refine Raman* stage not launched yet, or
+    launched taking the force constants over and whose job has not planned them
+    yet, its calls as they will be planned -- by the one door to a stage's
+    points (`continuation.stage_rows`).  Each ``{call, mode, side, words,
+    state, turn, weight, weight_from, coming}``: ``turn`` its place in what is
+    to come, 0 the next, ``None`` for a call the pick would not run; ``weight``
+    its mode's, ``weight_from`` *its line* or *Raman for*; ``coming`` the same
+    in words.  ``stage`` is the stage's folder, or any folder or file inside
+    it, as :func:`read_raman_order` takes it; a stage the description no longer
+    holds refused by name (``ValueError``)."""
     from .calculation import at
     from .jobset.continuation import stage_rows
     from .runpoints import COMING, state_word
@@ -406,17 +404,15 @@ def raman_queue(stage):
 def next_optical_call(run):
     """THE OPTICAL CALL A SIESTA VIBRATION'S RUN'S PICK NAMED LAST, as it
     recorded it in the run's index (the pick's step,
-    `spectra.siesta_vibration.pick_call`; `engines/vibration.md` § 5.12,
-    part 0) -- while the run goes, the call running; what runs after it is
-    :func:`raman_queue`'s: ``{call, mode, weight}`` -- the call's folder
-    name below ``optical/``, its mode (``None`` the equilibrium) and its
-    mode's weight then -- or ``None`` when none is left, or the path lies
-    in no run of points.
-    ``run`` is the run's folder, or any folder or file inside it: the run
-    it lies in (`calcdirs.where`'s ``run_folder``), its index at its root
-    (`runs.points_index_of`).  A path that is not there, or in no
-    calculation, is refused as :func:`export` refuses it
-    (`calculation.at`)."""
+    `spectra.siesta_vibration.pick_call`; `engines/vibration-raman.md` § 3) --
+    while the run goes, the call running; what runs after it is
+    :func:`raman_queue`'s: ``{call, mode, weight}`` -- the call's folder name
+    below ``optical/``, its mode (``None`` the equilibrium) and its mode's
+    weight then -- or ``None`` when none is left, or the path lies in no run of
+    points.  ``run`` is the run's folder, or any folder or file inside it: the
+    run it lies in (`calcdirs.where`'s ``run_folder``), its index at its root
+    (`runs.points_index_of`).  A path that is not there, or in no calculation,
+    is refused as :func:`export` refuses it (`calculation.at`)."""
     from pathlib import Path
     from .calcdirs import where
     from .calculation import at
@@ -434,16 +430,15 @@ def next_optical_call(run):
 def read_raman_order(stage):
     """THE WEIGHTS A SIESTA VIBRATION STAGE'S ``raman-order`` GIVES ITS
     MODES, as its run reads them before each optical call
-    (`siesta.vibration_phases.stage_weights`; `engines/vibration.md` § 5.12,
-    part 0, item 2): ``(weights, skipped)`` -- ``{mode: weight}``, each mode
+    (`siesta.vibration_phases.stage_weights`; `engines/vibration-raman.md`
+    § 3.1, item 2): ``(weights, skipped)`` -- ``{mode: weight}``, each mode
     from 1, 0 off, 1 on, above 1 ahead -- and the lines read wrong, each as
-    written; ``({}, [])`` with no file, every mode as *Raman for* picks
-    it.  ``stage`` is the stage's folder, or any
-    folder or file inside it -- a run's, a call's: the stage it lies in
-    (`calcdirs.where`'s ``stage``).  A path that is not there, or in no
-    calculation, is refused as :func:`export` refuses it
-    (`calculation.at`); one in its calculation but in no stage -- the
-    calculation's own folder -- is refused by name (``ValueError``)."""
+    written; ``({}, [])`` with no file, every mode as *Raman for* picks it.
+    ``stage`` is the stage's folder, or any folder or file inside it -- a
+    run's, a call's: the stage it lies in (`calcdirs.where`'s ``stage``).  A
+    path that is not there, or in no calculation, is refused as :func:`export`
+    refuses it (`calculation.at`); one in its calculation but in no stage --
+    the calculation's own folder -- is refused by name (``ValueError``)."""
     from .calculation import at
     from .siesta.vibration_phases import stage_weights
     at(stage)
@@ -470,28 +465,26 @@ def export(calculation, to, *, fmt: str = "netcdf", **asks):
     jobset export` and the Results tab's Export make (`model/datafiles.md`
     § 5a): ``calculation`` its folder or any file or folder inside it (the
     calculation it lies in, `calculation.at`) -- a vibration's export is
-    of the run the path names (`engines/vibration.md` § 5.11, part 10), a
-    transport's or an optimization's of the whole calculation --
-    ``to`` a folder outside it, ``fmt`` ``netcdf`` -- the
-    data files -- or ``csv`` -- their tables; ``asks`` what its kind's
-    export asks beyond the form, each by its row's name in the kind table
-    (`kind_table.export_asks`, `model/datafiles.md` § 5a) -- e.g. a SIESTA
-    vibration's Raman view at ``laser_nm``, a transport's
-    ``dos_per_orbital`` -- each unsaid (``None``) left to the export's own
-    default.  Nothing is written into the calculation.  Answered, and
-    refused by name (``ValueError``) -- a folder inside the calculation,
-    what is there already under the export's name, a name no export asks,
-    an ask its kind does not take -- by the one road to an export on disk
-    (`calculation_export.export_into`), each ask named as this call writes
-    it (``laser_nm``): a ``WrittenExport`` -- ``path`` the one data file or
-    the folder its files lie in, ``files`` each file written, ``size``
-    their bytes, ``said`` what it holds without, and how to get it, a
-    sentence each.  A path that is not there is refused
-    (``FileNotFoundError``); one that lies in no calculation -- a result
-    file copied out of its run -- has no export, and is read alone, by its
-    own reader (:func:`read_spectra_data`, :func:`vibration`,
-    :func:`parse`): refused in the calculation door's words, as the
-    command and the page say it (``NotACalculation``, a ``ValueError``;
+    of the run the path names (`engines/vibration-raman.md` § 2), a transport's
+    or an optimization's of the whole calculation -- ``to`` a folder outside
+    it, ``fmt`` ``netcdf`` -- the data files -- or ``csv`` -- their tables;
+    ``asks`` what its kind's export asks beyond the form, each by its row's
+    name in the kind table (`kind_table.export_asks`, `model/datafiles.md`
+    § 5a) -- e.g. a SIESTA vibration's Raman view at ``laser_nm``, a
+    transport's ``dos_per_orbital`` -- each unsaid (``None``) left to the
+    export's own default.  Nothing is written into the calculation.  Answered,
+    and refused by name (``ValueError``) -- a folder inside the calculation,
+    what is there already under the export's name, a name no export asks, an
+    ask its kind does not take -- by the one road to an export on disk
+    (`calculation_export.export_into`), each ask named as this call writes it
+    (``laser_nm``): a ``WrittenExport`` -- ``path`` the one data file or the
+    folder its files lie in, ``files`` each file written, ``size`` their bytes,
+    ``said`` what it holds without, and how to get it, a sentence each.  A path
+    that is not there is refused (``FileNotFoundError``); one that lies in no
+    calculation -- a result file copied out of its run -- has no export, and is
+    read alone, by its own reader (:func:`read_spectra_data`,
+    :func:`vibration`, :func:`parse`): refused in the calculation door's words,
+    as the command and the page say it (``NotACalculation``, a ``ValueError``;
     `calculation.at`).
 
     ::
@@ -550,17 +543,17 @@ def pdos(data_file, point, *, atoms=None, labels=None, regions=None,
          orbitals=None) -> Dict[str, Any]:
     """THE PDOS OF A MIXED SELECTION at one point of a transport
     calculation, from its data file ``<label>.transport.nc`` and the
-    point's digests beside it (`engines/transport.md` § 2a.12, *A PDOS of
+    point's digests beside it (`engines/transport-results.md` § 6, *A PDOS of
     the atoms you choose, from the files*; the user, 2026-11-16: "go with
     option 3, and allow mixed selections").  ``point`` is the point's group
     name (``"v0.2"``, a frame set's ``"f003/v0.2"``); the selection is the
-    union of ``atoms`` (user indices), every atom carrying one of ``labels``
-    as the junction writes it (matched as written), and every atom of
-    ``regions`` (``L-electrode``, ``bridge``, ``R-electrode``) -- an atom
-    named twice counted once -- narrowed to ``orbitals`` (``all``, unsaid,
-    or a type of the file's ``orbital_type``).  Each digest is read as the reading the
-    file was composed from (`tbtrans_nc.kept_at`: the data file's version it
-    states, no ``.TBT.nc`` needed) and summed by the report's one sum
+    union of ``atoms`` (user indices), every atom carrying one of ``labels`` as
+    the junction writes it (matched as written), and every atom of ``regions``
+    (``L-electrode``, ``bridge``, ``R-electrode``) -- an atom named twice
+    counted once -- narrowed to ``orbitals`` (``all``, unsaid, or a type of the
+    file's ``orbital_type``).  Each digest is read as the reading the file was
+    composed from (`tbtrans_nc.kept_at`: the data file's version it states, no
+    ``.TBT.nc`` needed) and summed by the report's one sum
     (`tbtnc.summed_pdos`), a point that shares energies joined as the report
     joins it -- so the curve is the report's.  Answered by the transport
     package (`tbtnc.pdos_from_files`).
@@ -667,43 +660,40 @@ def outermost_move(path, *, mode: int, chain_or_distribution, nodes=None):
 
 def vibration(path):
     """A VIBRATION RESULT'S MODES, as a person computes with them
-    (`engines/vibration.md` § 6.11, part 6) -- a folder of the vibration
+    (`engines/vibration-record.md` § 6) -- a folder of the vibration
     calculation, read through the run door as the run it names
-    (`vibration_frames.vibration_of_run`: a folder in a run that run, a
-    stage's folder its newest run, the calculation's its first stage's
-    newest; its run, its result's sha256 and frame 0's relaxation record
-    with it, and ``v.said`` which run was read where the folder was not
-    its own, said first too in what that run then refuses), or
-    ``<label>.spectra.json`` or its data file ``<label>.spectra.nc``, read
-    through the result's own reader (`sidecars.spectra.
-    read_vibration_result`), ``v.result_sha256`` the JSON's either way:
-    ``v.modes[6]`` is mode 7,
-    each its frequency and the values the record stores of it -- the
-    zero-point amplitude and displacement, the largest zero-point move,
-    each free atom's share of the motion (summed by element, label or
-    region with ``motion_shares(by=...)``), Gaussian's reduced mass and
-    force constant, the spread and mean quanta at the modes' temperatures
-    (``thermal``) -- and an atom's move for a coordinate and the coordinate
-    back, the mode bound to a chain or a distribution (``m.bind(...)``,
-    its distribution in amu½·Å, draws, frames and weights), the mode at
-    another frequency (`vibration.Mode`), every atom in the user's order;
-    a PySCF mode the probe ran on, its probe (``m.probe``,
-    `vibration.Probe`, `engines/vibration.md` § 6.11, part 4): the levels at
-    the nodes of its thermal state, their average and shift, the slope, the
-    coupling, the Huang-Rhys factor, the even part's share, the noise ratio
-    and the harmonicity, each orbital's mark, and
-    ``m.probe.at(temperature_k=...)`` re-weighted for another temperature;
-    and the vibration itself -- ``v.mode(n)``, ``v.displaced({...})``,
-    ``v.with_frequency_scale(f)``, the modes at other masses
-    ``v.with_masses({atom index: mass in amu})`` (an isotope: every mode
-    diagonalised again from the force constants the result stores; which
-    atoms are not at the result's masses, ``v.masses_given_amu``, and the
-    masses in words, ``v.mass_source``), ``v.motion(...)``, the molecule's
-    motion and its snapshots (`engines/vibration-frames.md` § 1-§ 3);
-    ``v.read_path`` the path read, as given.  A temperature not given: the contract's one table,
-    `engines/vibration-frames.md` § 2.  Which form a path is, and a path
-    that is neither refused naming both, is the motion toolkit's one door
-    (`vibration_frames.vibration_of`)."""
+    (`vibration_frames.vibration_of_run`: a folder in a run that run, a stage's
+    folder its newest run, the calculation's its first stage's newest; its run,
+    its result's sha256 and frame 0's relaxation record with it, and ``v.said``
+    which run was read where the folder was not its own, said first too in what
+    that run then refuses), or ``<label>.spectra.json`` or its data file
+    ``<label>.spectra.nc``, read through the result's own reader
+    (`sidecars.spectra.read_vibration_result`), ``v.result_sha256`` the JSON's
+    either way: ``v.modes[6]`` is mode 7, each its frequency and the values the
+    record stores of it -- the zero-point amplitude and displacement, the
+    largest zero-point move, each free atom's share of the motion (summed by
+    element, label or region with ``motion_shares(by=...)``), Gaussian's
+    reduced mass and force constant, the spread and mean quanta at the modes'
+    temperatures (``thermal``) -- and an atom's move for a coordinate and the
+    coordinate back, the mode bound to a chain or a distribution
+    (``m.bind(...)``, its distribution in amu½·Å, draws, frames and weights),
+    the mode at another frequency (`vibration.Mode`), every atom in the user's
+    order; a PySCF mode the probe ran on, its probe (``m.probe``,
+    `vibration.Probe`, `engines/vibration-record.md` § 4): the levels at the
+    nodes of its thermal state, their average and shift, the slope, the
+    coupling, the Huang-Rhys factor, the even part's share, the noise ratio and
+    the harmonicity, each orbital's mark, and ``m.probe.at(temperature_k=...)``
+    re-weighted for another temperature; and the vibration itself --
+    ``v.mode(n)``, ``v.displaced({...})``, ``v.with_frequency_scale(f)``, the
+    modes at other masses ``v.with_masses({atom index: mass in amu})`` (an
+    isotope: every mode diagonalised again from the force constants the result
+    stores; which atoms are not at the result's masses, ``v.masses_given_amu``,
+    and the masses in words, ``v.mass_source``), ``v.motion(...)``, the
+    molecule's motion and its snapshots (`engines/vibration-frames.md`
+    § 1-§ 3); ``v.read_path`` the path read, as given.  A temperature not
+    given: the contract's one table, `engines/vibration-frames.md` § 2.  Which
+    form a path is, and a path that is neither refused naming both, is the
+    motion toolkit's one door (`vibration_frames.vibration_of`)."""
     from .vibration_frames import vibration_of
     return vibration_of(path)
 

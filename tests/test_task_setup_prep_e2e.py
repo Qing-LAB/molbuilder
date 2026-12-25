@@ -612,7 +612,7 @@ def test_the_gpu_binding_box_writes_the_switch(page, app_at,
 
 def test_the_queue_the_request_names_stays_through_a_machine_and_an_ask(
         page, app_at, isolated_projects_root_module):
-    """`task-setup.md` § 6.1: the queue the job request names is the job
+    """`task-setup.md` § 6.1a: the queue the job request names is the job
     request's -- a machine chosen changes what the queue card offers, never
     what the request says, and a queue that machine does not list is shown
     as stated, with that said.

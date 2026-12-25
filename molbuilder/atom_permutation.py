@@ -3,13 +3,13 @@
 MODULE  atom_permutation (L1, the job as described; stdlib + numpy, and
         `persist`, which travels with it)
 ROLE    the order record -- the class every reader crosses with, its one dict
-        reader, the sort keys' names (`model/overview.md` § 2.2a) -- the free
+        reader, the sort keys' names (`model/atom-index.md` § 4) -- the free
         atoms of a held set, the held-first order's tail (:func:`free_atoms`,
-        `engines/vibration.md` § 4.5) -- and the
-        atom index map a file is listed by (:class:`AtomIndexMap`: its two
-        columns, its relistings and its one bounds check, `checked_indices`;
-        § 2.2b), which the data files (`ncdata`), their readers
-        (`atom_index`, `postprocess`) and the transport record ask
+        `engines/vibration.md` § 4.5) -- and the atom index map a file is
+        listed by (:class:`AtomIndexMap`: its two columns, its relistings and
+        its one bounds check, `checked_indices`; `model/atom-index.md` § 5.3),
+        which the data files (`ncdata`), their readers (`atom_index`,
+        `postprocess`) and the transport record ask
 USED-BY structure.py (the type of ``Structure.atom_order``), transport/sort.py
         (the keys, the record it sorts by, and the held-first order's tail,
         :func:`free_atoms`), a record's order (its ATOM-METADATA block's
@@ -24,13 +24,13 @@ USED-BY structure.py (the type of ``Structure.atom_order``), transport/sort.py
         the SIESTA deck's force-constant range (siesta/vibration_deck.py)
         and the PySCF script's frozen mask; the
         atom index map and its bounds check, wherever a file's atoms are
-        listed or an index crosses orders (`model/overview.md` § 2.2b): the
-        data files' writer and readers (ncdata, atom_index, postprocess and
-        each kind's datafile), the structure and its sidecar and working
-        copy, the deck writers, prep, the run door, the transport record;
-        the bounds check alone by a label's and a channel's atoms, the edit
-        operations that read the atoms they name and their routes, a
-        selection by click, and the command line's indices (§ 2.2a)
+        listed or an index crosses orders (`model/atom-index.md` § 5): the data
+        files' writer and readers (ncdata, atom_index, postprocess and each
+        kind's datafile), the structure and its sidecar and working copy, the
+        deck writers, prep, the run door, the transport record; the bounds
+        check alone by a label's and a channel's atoms, the edit operations
+        that read the atoms they name and their routes, a selection by click,
+        and the command line's indices (`model/atom-index.md` § 4.4)
 TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
         (`runwrap.members`), and in ``mb_pyscf.pyz``
         (`runwrap.members`): the type ``structure.py`` holds, the atom
@@ -43,10 +43,10 @@ TRAVELS in ``mb_vibration.pyz`` beside each call of a SIESTA vibration
 A deck written from a sorted copy -- held atoms first for a SIESTA
 force-constant run (`engines/vibration.md` § 5.2), the electrode blocks for
 TranSIESTA (`transport/sort.py`) -- speaks the sorted order in every file the
-engine writes.  This record is the one way back (`model/overview.md` § 2.2:
+engine writes.  This record is the one way back (`model/atom-index.md` § 3:
 recorded once and inverted once, through one pair): a reader asks
-:meth:`Permutation.map_rows_to_user_order` and :meth:`Permutation.map_to_user_index`,
-and never inverts by hand.
+:meth:`Permutation.map_rows_to_user_order` and
+:meth:`Permutation.map_to_user_index`, and never inverts by hand.
 
 ITS OWN MODULE, because the record travels: the SIESTA vibration's finish
 runs beside a job, where the sort's imports do not exist, and reads the
@@ -75,8 +75,8 @@ SORT_HELD_FIRST = "held-first"
 SORT_KEY_NAMES = (SORT_TRANSPORT, SORT_HELD_FIRST)
 
 #: WHAT EACH ORDER IS CALLED where a person reads it -- the viewer's mark and
-#: every door that says it restored a structure (`model/overview.md`
-#: § 2.2a; `web/results.md` § 4): one table, beside the names.
+#: every door that says it restored a structure (`model/atom-index.md` § 4;
+#: `web/results.md` § 4): one table, beside the names.
 _SORT_KEY_WORDS = {SORT_TRANSPORT: "TranSIESTA's order",
                   SORT_HELD_FIRST: "held atoms first"}
 
@@ -129,7 +129,8 @@ def _two_lists(o2s, s2o, source: str) -> Tuple[Tuple[int, ...], Tuple[int, ...]]
 
 @dataclass(frozen=True)
 class Permutation:
-    """A recorded permutation, read back -- the return leg of § 2.2.
+    """A recorded permutation, read back -- the return leg of
+    `model/atom-index.md` § 3.
 
     ``sorted_to_original[j]`` is the user index of the atom at engine index
     ``j`` (its place in the sorted copy); ``original_to_sorted[i]`` the
@@ -150,7 +151,7 @@ class Permutation:
     def recorded(self) -> "Optional[Permutation]":
         """What a structure in this order carries as its ``atom_order``:
         this record, or ``None`` for the identity, which is never recorded
-        (`model/overview.md` § 2.2a, I2)."""
+        (`model/atom-index.md` § 4.2, I2)."""
         return None if self._is_identity else self
 
     @property
@@ -168,7 +169,7 @@ class Permutation:
     @property
     def _is_identity(self) -> bool:
         """Nothing moved -- an order that is never recorded
-        (`model/overview.md` § 2.2a, I2)."""
+        (`model/atom-index.md` § 4.2, I2)."""
         return list(self.sorted_to_original) == list(range(self.n_atoms))
 
     def map_to_user_index(self, sorted_indices) -> List[int]:
@@ -201,7 +202,7 @@ class Permutation:
         ``source``: a value that is not an object, a key that is not one of
         :data:`SORT_KEY_NAMES`, two lists that do not each name every atom
         once and undo each other (over ``n_atoms`` atoms when given), and the
-        identity, which is never recorded (`model/overview.md` § 2.2a, I2)."""
+        identity, which is never recorded (`model/atom-index.md` § 4.2, I2)."""
         if isinstance(d, cls):
             perm = d
         else:
@@ -249,7 +250,7 @@ class Permutation:
 
 # ----------------------------------------------------------------------- #
 #  The atom index map -- what a file says of its atoms' indices            #
-#  (`model/overview.md` § 2.2b)                                            #
+#  (`model/atom-index.md` § 5)                                            #
 # ----------------------------------------------------------------------- #
 
 #: WHICH INDEX A FILE'S ATOMS ARE LISTED BY -- the values of its
@@ -259,7 +260,8 @@ LISTED_BY_ENGINE = "engine_index"
 LISTED_NOT_STATED = "not_stated"
 _LISTED_BY = (LISTED_BY_USER, LISTED_BY_ENGINE, LISTED_NOT_STATED)
 
-#: Every atom index a file molbuilder writes counts from this (§ 2, F5).
+#: Every atom index a file molbuilder writes counts from this
+#: (`model/atom-index.md` § 5.2, F5).
 ATOM_INDEX_BASE = 0
 
 #: THE FIELDS, by name -- one table every writer states them through and the
@@ -282,7 +284,7 @@ def map_rows_to_user_order(record: "Optional[Permutation]", rows,
     order -- through ``record``'s own method (:meth:`Permutation.
     map_rows_to_user_order`), or, for a run that recorded none (it ran the
     user order, I2), by those same indices: never an identity record built
-    by hand (`model/overview.md` § 2.2a, *Forbidden*).  Returns ``(rows,
+    by hand (`model/atom-index.md` § 4.4, *Forbidden*).  Returns ``(rows,
     user_indices_ascending)``."""
     if record is not None:
         return record.map_rows_to_user_order(rows, engine_indices)
@@ -321,11 +323,12 @@ class AtomIndexError(ValueError):
 def checked_indices(indices, n_atoms: int, what: str = "atom index"
                     ) -> List[int]:
     """THE ONE BOUNDS CHECK of every door that refuses an atom index outside
-    the structure (`model/overview.md` § 2.2a, *Forbidden*): ``indices`` as whole numbers, each one of the ``n_atoms``
-    atoms, counted from 0 -- refused by name otherwise, never wrapped (``-1``
-    is no atom) and never passed through.  Every index outside is named in
-    the one refusal, so a person mends them all at once.  A
-    :class:`AtomIndexError`, so a door answers it as the refusal it is."""
+    the structure (`model/atom-index.md` § 4.4, *Forbidden*): ``indices`` as
+    whole numbers, each one of the ``n_atoms`` atoms, counted from 0 -- refused
+    by name otherwise, never wrapped (``-1`` is no atom) and never passed
+    through.  Every index outside is named in the one refusal, so a person
+    mends them all at once.  A :class:`AtomIndexError`, so a door answers it as
+    the refusal it is."""
     out = []
     for i in indices:
         if isinstance(i, bool) or not isinstance(i, (int, np.integer)):
@@ -364,14 +367,14 @@ def _column(values, n: int, what: str, source: str) -> Tuple[int, ...]:
 @dataclass(frozen=True)
 class AtomIndexMap:
     """WHICH INDEX A FILE'S ATOMS ARE LISTED BY, and both indices of each
-    (`model/overview.md` § 2.2b): ``listed_by`` (:data:`_LISTED_BY`),
+    (`model/atom-index.md` § 5.3): ``listed_by`` (:data:`_LISTED_BY`),
     ``n_atoms``, and per atom of the file ``user`` -- its user index -- and
     ``engine`` -- its engine index -- each ``None`` where it is not known;
     ``said`` is the reader's sentence: why a column is not known, or the
-    warning a file that states no order is read with (F4); ``stated_by``
-    the file a reader found it in.  **Made only
-    from where the atoms came from** -- :meth:`of_user_structure`,
-    :meth:`of_engine_record`, :meth:`of_own_structure`, :meth:`from_dict`
+    warning a file that states no order is read with (F4); ``stated_by`` the
+    file a reader found it in.  **Made only from where the atoms came from** --
+    :meth:`of_user_structure`, :meth:`of_engine_record`,
+    :meth:`of_own_structure`, :meth:`from_dict`
     -- never put together from parts.  The column the file is listed by is
     the identity, checked."""
     listed_by: str
@@ -577,7 +580,7 @@ class AtomIndexMap:
     def table(self) -> List[dict]:
         """Every atom of the file: its user index and its engine index, each
         counted from 0 -- the correspondence whole.  The number a view shows
-        is the browser's (`model/overview.md` § 2.1), never made here."""
+        is the browser's (`model/atom-index.md` § 2), never made here."""
         return [{"user_index": None if self.user is None else int(self.user[k]),
                  "engine_index": (None if self.engine is None
                                   else int(self.engine[k]))}

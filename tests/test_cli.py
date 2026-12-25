@@ -664,7 +664,7 @@ def test_modify_stdin_stdout_pipe(tmp_path, monkeypatch, capsys):
 #: The rows of the agreement: the file, the atom index typed, what is said,
 #: and the atoms left.  An engine's record -- the road's CO2, written in the
 #: engine's held-first order with its order record -- is opened in your
-#: order, said naming the file and the order in its words (§ 2.2a, I8), so
+#: order, said naming the file and the order in its words (`model/atom-index.md` § 4.2, I8), so
 #: index 0 is your first oxygen, not the carbon.
 _AGREEMENT_ROWS = [
     dict(name="a file in the user order", remapped=False, delete="1",
@@ -681,12 +681,12 @@ _AGREEMENT_ROWS = [
 @pytest.mark.parametrize("row", _AGREEMENT_ROWS,
                          ids=[r["name"] for r in _AGREEMENT_ROWS])
 def test_modify_asks_to_agree_that_atom_indices_count_from_0(row, tmp_path):
-    """`model/overview.md` § 2: the atom indices typed at the CLI are the
+    """`model/atom-index.md` § 1: the atom indices typed at the CLI are the
     code's own, counted from 0, while the UI's atom list numbers the same
     atoms from 1 -- so `modify` says so, names the atoms it was given, and
     acts only once that is agreed: with no one to ask (no terminal) it is
     refused, naming `--yes`, and writes nothing; agreed, the atom at that
-    index is the one that goes.  `modify` is an editor (§ 2.2a, I8): a file
+    index is the one that goes.  `modify` is an editor (`model/atom-index.md` § 4.2, I8): a file
     in an engine's order is opened in the user order, said, and the indices count in
     yours."""
     from click.testing import CliRunner
@@ -710,7 +710,7 @@ def test_modify_asks_to_agree_that_atom_indices_count_from_0(row, tmp_path):
 
 
 def test_modify_names_every_index_outside_the_structure(tmp_path):
-    """`model/overview.md` § 2.2a: indices typed at the command line that
+    """`model/atom-index.md` § 4.4: indices typed at the command line that
     are not the structure's atoms are refused by the one bounds check, every
     one named at once, so a person mends them in one go; nothing is written.
     THE SILENT FAILURE: the second bad index heard of only after the first
@@ -727,7 +727,7 @@ def test_modify_names_every_index_outside_the_structure(tmp_path):
 
 
 def test_an_electrode_centred_on_no_atom_is_refused_naming_each(tmp_path):
-    """`model/overview.md` § 2.2a: an `--electrode` centred on indices that
+    """`model/atom-index.md` § 4.4: an `--electrode` centred on indices that
     are not the structure's atoms is refused by the one bounds check, every
     one named, and nothing is written."""
     from click.testing import CliRunner
@@ -923,7 +923,7 @@ def test_electrode_registry_is_per_slab_and_reaches_the_builder(tmp_path):
 @pytest.mark.parametrize("engine", [None, "siesta"])
 def test_validate_judges_the_box_with_or_without_an_engine(
         capsys, tmp_path, engine):
-    """`science/validation.md` § 4.1: a box that is no box -- one with no
+    """`science/overview.md` § 4: a box that is no box -- one with no
     volume -- is an error whatever will be run on it (*representability is
     blocking*), so `molbuilder validate` says `cell.no_volume` and exits 2
     under --exit-on-error with no engine named as with one; a mirrored box

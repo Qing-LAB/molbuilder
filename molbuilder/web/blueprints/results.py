@@ -157,16 +157,16 @@ def api_export():
     """A CALCULATION'S RESULTS AS THEY STAND, for the person to keep
     (`model/datafiles.md` § 5a) -- ``?path=`` its folder or a file or folder
     below it (the folder the kind's export reads: a vibration's, the run
-    the path names, `engines/vibration.md` § 5.11, part 10), ``format=`` ``netcdf`` or ``csv``, and what its kind's export
-    asks, by name (`kind_table.export_asks`) -- one attachment, composed on
-    request by the one composition the command and a script take
-    (`calculation_export.asked_export`), nothing written into the
-    calculation; what it holds without said in ``X-Molbuilder-Said``.  400
-    names what is refused.  Each ask is named in what it says and refuses
-    as the page names it (:func:`as_the_page_names_it`); a key that is no
-    ask, as the request holds it, beside the asks' names and the one it is
-    close to (`kind_table.export_asks_of`) -- what was sent and what to
-    send."""
+    the path names, `engines/vibration-raman.md` § 2), ``format=`` ``netcdf``
+    or ``csv``, and what its kind's export asks, by name
+    (`kind_table.export_asks`) -- one attachment, composed on request by the
+    one composition the command and a script take
+    (`calculation_export.asked_export`), nothing written into the calculation;
+    what it holds without said in ``X-Molbuilder-Said``.  400 names what is
+    refused.  Each ask is named in what it says and refuses as the page names
+    it (:func:`as_the_page_names_it`); a key that is no ask, as the request
+    holds it, beside the asks' names and the one it is close to
+    (`kind_table.export_asks_of`) -- what was sent and what to send."""
     from molbuilder.calculation import NotACalculation, at
     from molbuilder.calculation_export import asked_export
     from molbuilder.kind_table import EXPORT_ROUTE_KEYS, export_asks

@@ -1,5 +1,5 @@
 """A SIESTA VIBRATION'S RUN OF POINTS, DECLARED -- its points are its
-SIESTA calls (`engines/vibration.md` § 5.11), and this is the declaration
+SIESTA calls (`engines/vibration-siesta-run.md`), and this is the declaration
 the kind table's record names for the pair (``declaration``,
 `execution/runs-of-points.md` § 2.2).
 
@@ -79,9 +79,10 @@ def _must_hold(calc, stage: str, point: Call, folder, deck=None):
 
 
 def _start_of(calc, stage: str, point: Call, points) -> Start:
-    """A CALL'S START AND NEEDS, its phase's row (`PHASES`; § 5.11, part 3):
-    the seed -- the file of the phase it starts from -- from that phase's
-    call where the run holds one, and the calls of the phases it needs."""
+    """A CALL'S START AND NEEDS, its phase's row (`PHASES`;
+    `engines/vibration-siesta-run.md` § 3): the seed -- the file of the phase
+    it starts from -- from that phase's call where the run holds one, and the
+    calls of the phases it needs."""
     rule = phase(point.phase)
     first = {}
     for q in points:
@@ -95,10 +96,10 @@ def _start_of(calc, stage: str, point: Call, points) -> Start:
 
 def _containers(calc, stage: str) -> Tuple[Container, ...]:
     """The folders a run holds for its planned calls, opened with the run
-    (§ 5.11, part 2): each planned phase the stage's job runs -- its folder,
-    the call whose step plans its calls, the coordinates its planning
-    writes into each, which a launch again copies into one it runs
-    again; the pick walks its calls (§ 5.12, part 0)."""
+    (`engines/vibration-siesta-run.md` § 2): each planned phase the stage's job
+    runs -- its folder, the call whose step plans its calls, the coordinates
+    its planning writes into each, which a launch again copies into one it runs
+    again; the pick walks its calls (`engines/vibration-raman.md` § 3)."""
     return tuple(Container(point=Call(p), planner=Call(rule.planned_by,
                                                        rule.planned_by),
                            inputs=(COORDINATES_FILE,))
@@ -110,15 +111,16 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
     """The run's facts, for its index: the phases it walks (its job's row,
     `Job.phases`) -- what the count's words read -- and, where a launch
     again took the force constants over, the selection they applied, which
-    the optical calls taken with them are its (§ 5.11, part 7).  AND A STAGE
-    THAT TAKES THE FORCE CONSTANTS OVER (`Job.carried`; § 5.12) its own
-    force-constant deck's `vibration` block, read off its prepared deck by
-    the block's one reader (`deck_record.extract_vibration_record`): what
-    its record step plans its optical calls by and its finish writes the
-    result by -- its own *Raman for*, *Raman step*, stage and temperature --
-    never the block of the deck the call was computed with, which the
-    folder taken over keeps as it ran.  ``deck`` is a prepared point's deck,
-    its name the stage's."""
+    the optical calls taken with them are its
+    (`engines/vibration-siesta-run.md` § 7).  AND A STAGE THAT TAKES THE FORCE
+    CONSTANTS OVER (`Job.carried`; `engines/vibration-raman.md` § 3) its own
+    force-constant deck's `vibration` block, read off its prepared deck by the
+    block's one reader (`deck_record.extract_vibration_record`): what its
+    record step plans its optical calls by and its finish writes the result by
+    -- its own *Raman for*, *Raman step*, stage and temperature -- never the
+    block of the deck the call was computed with, which the folder taken over
+    keeps as it ran.  ``deck`` is a prepared point's deck, its name the
+    stage's."""
     facts = {"phases": list(_job_phases(calc, stage))}
     if carried and carried.get("selection") is not None:
         facts["selection"] = carried["selection"]
@@ -135,16 +137,15 @@ def _run_facts(calc, stage: str, *, carried, deck) -> dict:
 
 def _to_come(calc, stage: str) -> list:
     """WHAT A *REFINE RAMAN* STAGE NOT LAUNCHED YET, OR LAUNCHED TAKING
-    THE FORCE CONSTANTS OVER AND NOT PLANNED YET, WILL RUN (§ 5.12, part
-    0, the queue row): its optical
-    calls as its run will plan them --
-    the equilibrium and both calls of every mode of the newest result of
-    the stage it takes the force constants over from -- each with its turn
-    and its mode's weight, by the stage's `raman-order` as it is now and
-    its own *Raman for*, read off its prepared force-constant deck
+    THE FORCE CONSTANTS OVER AND NOT PLANNED YET, WILL RUN
+    (`engines/vibration-raman.md` § 3, the queue row): its optical calls as its
+    run will plan them -- the equilibrium and both calls of every mode of the
+    newest result of the stage it takes the force constants over from -- each
+    with its turn and its mode's weight, by the stage's `raman-order` as it is
+    now and its own *Raman for*, read off its prepared force-constant deck
     (:func:`_run_facts`).  ``[]`` for a stage that takes no force constants
-    over -- its modes are its own, to come -- and where its source holds
-    no result yet."""
+    over -- its modes are its own, to come -- and where its source holds no
+    result yet."""
     from ..jobset.continuation import source_stage
     from ..jobset.materialize import newest_on_label
     from ..runpoints import with_queue
@@ -174,7 +175,8 @@ def _carried(calc, stage: str, point) -> bool:
     from: its phase among those its prep recorded it takes over
     (`model.Job.carried`, `vibration_phases.carried_phases`) -- the
     relaxation for every later stage, the force constants for a *Refine
-    Raman* stage (§ 5.9, § 5.12).  A stage not prepared takes nothing."""
+    Raman* stage (§ 5.9, `engines/vibration-raman.md` § 3).  A stage not
+    prepared takes nothing."""
     job = calc.job(stage)
     return job is not None and point.phase in (job.carried or ())
 
@@ -182,7 +184,8 @@ def _carried(calc, stage: str, point) -> bool:
 def _also_needs(calc, stage: str, run, index: dict):
     """What the run needs beyond its calls done: its finish step ended (the
     index's entry; one that exited non-zero is the run's state's own rule,
-    `runpoints.run_state`) and its result on disk (§ 5.11, part 7)."""
+    `runpoints.run_state`) and its result on disk
+    (`engines/vibration-siesta-run.md` § 7)."""
     if (index.get("finish") or {}).get("ended") is None:
         return "the finish did not end"
     from ..runs import on_label_at
@@ -194,16 +197,16 @@ def _also_needs(calc, stage: str, run, index: dict):
 def _continues_at(calc, stage: str, point: Call, last
                   ) -> Optional[ContinuesAt]:
     """WHERE A FORCE-CONSTANT CALL GOES ON, continued from its last run --
-    ``last``, its folder there (`engines/vibration.md` § 5.11, part 6): the
+    ``last``, its folder there (`engines/vibration-siesta-run.md` § 6): the
     first free atom its runs did not finish whole, counted over the call's
-    parts (`siesta_vibration.call_parts`), written as the deck's
-    ``FC.First`` line (`siesta.vibration_deck.fc_first_line`) with its
-    comment, *continues 01_freq/run-0/fc: 8 of 12 free atoms done*, and said
-    *8 of 12 free atoms done, goes on at SIESTA's atom 37 -- the stopped
-    atom's 3 movements run again*.  Its runs holding no free atom whole, or
-    every one, it cannot go on: it starts over, said with its reason.  The
-    relaxation carries on from its files alone (``None``); an optical call,
-    run again from its start, is never asked."""
+    parts (`siesta_vibration.call_parts`), written as the deck's ``FC.First``
+    line (`siesta.vibration_deck.fc_first_line`) with its comment, *continues
+    01_freq/run-0/fc: 8 of 12 free atoms done*, and said *8 of 12 free atoms
+    done, goes on at SIESTA's atom 37 -- the stopped atom's 3 movements run
+    again*.  Its runs holding no free atom whole, or every one, it cannot go
+    on: it starts over, said with its reason.  The relaxation carries on from
+    its files alone (``None``); an optical call, run again from its start, is
+    never asked."""
     if point.phase != FC:
         return None
     from ..runrecord import RunRef
@@ -233,13 +236,13 @@ def _continues_at(calc, stage: str, point: Call, last
 
 def _parts_of(folder) -> Tuple[PartRead, ...]:
     """THE RUNS A FORCE-CONSTANT CALL'S STEPS ARE READ ACROSS
-    (`engines/vibration.md` § 5.11, part 6; `web/trajectory.md` § 4): of a
-    call continued over runs, from each run before the one opened the steps
-    its force constants are read from, as its part gives them
+    (`engines/vibration-siesta-run.md` § 6; `web/trajectory.md` § 4): of a call
+    continued over runs, from each run before the one opened the steps its
+    force constants are read from, as its part gives them
     (`siesta_vibration.CallPart.gives_steps`) -- then every step of the run
-    opened after the call's reference; of one taken over, every run's.  A
-    call one run computed, taken over or not, and every other call, its
-    folder alone."""
+    opened after the call's reference; of one taken over, every run's.  A call
+    one run computed, taken over or not, and every other call, its folder
+    alone."""
     from ..calcdirs import where
     from ..runs import run_of
     from .siesta_vibration import call_parts
@@ -282,12 +285,13 @@ POINTS = PointsOf(rung_points=_declared_rung_points,
                   run_facts=_run_facts,
                   also_needs=_also_needs,
                   carried=_carried,
-                  # WHAT IS TO COME, by the stage's weights (§ 5.12, part
-                  # 0) -- the pick's own rule on the job, asked here.
+                  # WHAT IS TO COME, by the stage's weights
+                  # (`engines/vibration-raman.md` § 3) -- the pick's own rule
+                  # on the job, asked here.
                   queue=queue_of,
                   # WHAT A REFINE RAMAN STAGE NOT PLANNED YET WILL RUN.
                   to_come=_to_come,
                   # WHERE THE FORCE CONSTANTS GO ON, and the runs they are
-                  # read across (§ 5.11, part 6).
+                  # read across (`engines/vibration-siesta-run.md` § 6).
                   continues_at=_continues_at,
                   parts_of=_parts_of)

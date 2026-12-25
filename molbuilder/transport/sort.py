@@ -96,7 +96,7 @@ ELECTRODE_LABELS = (REGION_LEFT_ELECTRODE, REGION_RIGHT_ELECTRODE)
 #: THE DEVICE'S REGIONS, in order along the transport axis -- the left
 #: lead, the bridge, the right lead: the ones a junction must hold, and the
 #: ones its DOS by region and each atom's region are said in
-#: (`engines/transport.md` § 2a.12).
+#: (`engines/transport-results.md`).
 DEVICE_REGIONS = (REGION_LEFT_ELECTRODE, REGION_BRIDGE,
                   REGION_RIGHT_ELECTRODE)
 
@@ -189,8 +189,8 @@ def junction_notes(junction: Structure, *,
     said in its one sentence (:func:`inverted_note`), checked and warned,
     never refused (the user, 2026-08-29); nothing while ``extending`` a
     finished calculation, whose rename is that calculation's own and not
-    offered (`engines/transport.md` § 2a.16).  Read off the junction
-    itself, so a record read back says what a fresh composition does."""
+    offered (`engines/transport-reuse.md`).  Read off the junction itself, so a
+    record read back says what a fresh composition does."""
     if extending or electrode_orientation(junction) != ORDER_INVERTED:
         return ()
     return (inverted_note(junction),)
@@ -204,8 +204,8 @@ class SortError(ValueError):
 @dataclass(frozen=True)
 class SortResult:
     """A sorted copy.  It carries its own order record
-    (``structure.atom_order``, `model/overview.md` § 2.2a) -- none when the
-    sort moved nothing."""
+    (``structure.atom_order``, `model/atom-index.md` § 4) -- none when the sort
+    moved nothing."""
     structure: Structure
 
 
@@ -356,10 +356,10 @@ SORT_KEYS = {
 
 
 def sort_by(struct: Structure, key: str) -> SortResult:
-    """THE ONE WAY INTO AN ENGINE'S ORDER (`model/overview.md` § 2.2a): the
+    """THE ONE WAY INTO AN ENGINE'S ORDER (`model/atom-index.md` § 4.3): the
     named key's order, the shared machinery, the copy carrying its order
-    record.  A structure already remapped is refused -- an engine order is
-    made only from the user order, so two are never composed (I4)."""
+    record.  A structure already remapped is refused -- an engine order is made
+    only from the user order, so two are never composed (I4)."""
     try:
         fn = SORT_KEYS[key]
     except KeyError:
@@ -372,7 +372,7 @@ def sort_by(struct: Structure, key: str) -> SortResult:
 
 def _held_first_order(struct: Structure) -> List[int]:
     """The second key's order: held atoms first, free atoms last, each in the
-    user order among themselves -- `model/overview.md` § 2.2 -- for
+    user order among themselves -- `model/atom-index.md` § 3 -- for
     :func:`sort_by`.
 
     SIESTA's force-constant run nudges atoms *A through B* (`FC.First` /
@@ -382,9 +382,9 @@ def _held_first_order(struct: Structure) -> List[int]:
     every held atom before every free one, and the free range is the
     tail: ``FC.First = n_held + 1``, ``FC.Last = n``.  Nothing held means
     the identity order, which the structure carries no record of
-    (`model/overview.md` § 2.2a, I2).  The tail is the free atoms by the
-    order record's module's one rule, which the harmonic path and both
-    routes' results take them by too (`atom_permutation.free_atoms`,
+    (`model/atom-index.md` § 4.2, I2).  The tail is the free atoms by the order
+    record's module's one rule, which the harmonic path and both routes'
+    results take them by too (`atom_permutation.free_atoms`,
     `engines/vibration.md` § 4.5).
     """
     held = struct.held_atoms(for_spectrum=True)

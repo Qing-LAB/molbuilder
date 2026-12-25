@@ -1,6 +1,6 @@
 """THE FRAMES, POST-PROCESSED -- what a multi-frame transport calculation's
 points are combined and read as, after the calculation has run
-(`engines/transport.md` § 2a.12; `model/structure.md` § 2.2f).
+(`engines/transport-results.md`; `model/structure.md` § 2.2f).
 
 MODULE  frame_average (L2; the frames' rows and what a frame set is
         (`frameset`), the one rule of a number and a voltage's words
@@ -47,8 +47,8 @@ from .units import finite_number, volts_words
 
 #: WHY A CALCULATION'S FRAMES HAVE NO AVERAGE where their weights break the
 #: rule -- one composed before 2.86.0, which a citation now refuses
-#: (`engines/transport.md` § 2a.12): the way on, the frames averaged at
-#: weights a person gives.  How they break it is the rows' own warning.
+#: (`engines/transport-results.md`): the way on, the frames averaged at weights
+#: a person gives.  How they break it is the rows' own warning.
 NO_WEIGHTS_WHY = ("the frames' weights break the rule -- every frame's "
                   "required, their sum 1: no average; average the frames at "
                   "weights of your own, postprocess.averaged_at(data_file, "
@@ -87,23 +87,22 @@ def average_block(n_frames: Optional[int], frame_set,
                   points: List[Dict], missing: List[Dict],
                   same_volts: Callable[[float, float], bool], *,
                   unread: Optional[str] = None) -> Dict:
-    """The record's ``average`` block (`engines/transport.md` § 2a.12):
-    each frame's weight as its rows state it (``frame_set``,
-    `frameset.FrameRows`, ``None`` for a structure that states no rows),
-    their sum and its tolerance, what is said of them, what the average
-    assumes where one is taken, and, at each voltage the points ran at, the
-    average over every frame at its stated weight (``⟨T(E)⟩ = Σ_f W_f
-    T_f(E)``), its change from frame 0's (``ΔT(E) = ⟨T(E)⟩ − T₀(E)``), and
-    at E_F the averaged conductance beside frame 0's, with the change in per
-    cent of it.  ``n_frames`` is the composed junction's count (``None``
-    before its first prep); ``points`` are the record's done points,
-    ``missing`` its pending, not run and failed ones -- each a dict with
-    ``frame`` and ``bias_v``; ``same_volts`` the stages' one voltage rule;
-    ``unread``, why the composed junction that holds the frames does not
-    read, where it does not.  ``why`` says, in one sentence, why there is
-    no average: nothing composed yet, one structure, a junction that does
-    not read, or frames whose weights break the rule -- how, the
-    ``warnings`` (`frameset.weights_said`)."""
+    """The record's ``average`` block (`engines/transport-results.md`): each
+    frame's weight as its rows state it (``frame_set``, `frameset.FrameRows`,
+    ``None`` for a structure that states no rows), their sum and its tolerance,
+    what is said of them, what the average assumes where one is taken, and, at
+    each voltage the points ran at, the average over every frame at its stated
+    weight (``⟨T(E)⟩ = Σ_f W_f T_f(E)``), its change from frame 0's (``ΔT(E) =
+    ⟨T(E)⟩ − T₀(E)``), and at E_F the averaged conductance beside frame 0's,
+    with the change in per cent of it.  ``n_frames`` is the composed junction's
+    count (``None`` before its first prep); ``points`` are the record's done
+    points, ``missing`` its pending, not run and failed ones -- each a dict
+    with ``frame`` and ``bias_v``; ``same_volts`` the stages' one voltage rule;
+    ``unread``, why the composed junction that holds the frames does not read,
+    where it does not.  ``why`` says, in one sentence, why there is no average:
+    nothing composed yet, one structure, a junction that does not read, or
+    frames whose weights break the rule -- how, the ``warnings``
+    (`frameset.weights_said`)."""
     from .frameset import weights_said
     from .sampling import WEIGHT_SUM_TOLERANCE
     weights = (list(frame_set.weights) if frame_set is not None
@@ -178,7 +177,7 @@ def at_voltage(v: float, n: int, weights: List[float],
     for f in range(1, n):
         # ONE GRID, energy for energy (`energies.same_grid`): a point that
         # shares energies holds the finished point's
-        # (`engines/transport.md` § 2a.16).
+        # (`engines/transport-reuse.md`).
         if not same_grid(here[f]["energy_ev"], grid):
             raise AverageError(
                 f"at {volts_words(v)} the transmission of {frame_words(f, n)} is on "
@@ -282,18 +281,17 @@ def summary_lines(avg: Dict, frame_set: Optional[Dict] = None) -> List[str]:
 
 def answer(structure, said: Sequence[str] = ()) -> Dict[str, object]:
     """What a citation's frames are, as every page that shows them reads it
-    (`engines/transport.md` § 3.8.1: the describe door, Task setup's echo,
-    the Results tab): ``{n_frames, definition, said}`` -- the structure's
-    frame count, its rows **as the set stores them**, ``None`` for a
-    structure that states none, and ``said``, transport's words of the
-    citation (a calculation's pair no longer as its record pinned it,
+    (`engines/transport-tab.md` § 2: the describe door, Task setup's echo, the
+    Results tab): ``{n_frames, definition, said}`` -- the structure's frame
+    count, its rows **as the set stores them**, ``None`` for a structure that
+    states none, and ``said``, transport's words of the citation (a
+    calculation's pair no longer as its record pinned it,
     `compose.pair_changed_said`).  The definition is ``{structure: [{name,
-    value, unit}], columns: [{name, unit}], frames: [[a value per column,
-    None where a frame states none] per frame], weights, weight_sum,
-    warnings}`` -- the columns in the order the frames first state them,
-    each its unit as the first frame stating one writes it.  No row is
-    interpreted: what a row means is the set's own (its ``note``, carried
-    in the record, not drawn)."""
+    value, unit}], columns: [{name, unit}], frames: [[a value per column, None
+    where a frame states none] per frame], weights, weight_sum, warnings}`` --
+    the columns in the order the frames first state them, each its unit as the
+    first frame stating one writes it.  No row is interpreted: what a row means
+    is the set's own (its ``note``, carried in the record, not drawn)."""
     from .frameset import read
     said = [str(s) for s in said]
     if structure is None:
@@ -324,11 +322,11 @@ def average_said(n_frames: Optional[int], frame_set,
                  points: List[Dict], missing: List[Dict],
                  same_volts: Callable[[float, float], bool], *,
                  unread: Optional[str] = None) -> Dict:
-    """:func:`average_block` as a page draws it (`engines/transport.md`
-    § 3.8.1): the block, or -- the frames' transmissions on different
-    energy grids (:class:`AverageError`) -- the block of no average, its
-    ``why`` the refusal's words, so the Results tab's report still opens
-    with every point and draws the refusal where the average would be."""
+    """:func:`average_block` as a page draws it (`engines/transport-tab.md`
+    § 2): the block, or -- the frames' transmissions on different energy grids
+    (:class:`AverageError`) -- the block of no average, its ``why`` the
+    refusal's words, so the Results tab's report still opens with every point
+    and draws the refusal where the average would be."""
     try:
         return average_block(n_frames, frame_set, points, missing,
                              same_volts, unread=unread)
@@ -343,11 +341,11 @@ def average_said(n_frames: Optional[int], frame_set,
 
 def citation_block(structure, provenance: Optional[Dict]
                    ) -> Optional[Dict[str, Any]]:
-    """The record's ``frame_set`` block (`engines/transport.md` § 2a.12): the
+    """The record's ``frame_set`` block (`engines/transport-results.md`): the
     frame set the calculation cites -- the pair and its files' sha256 as the
-    citation pinned them (``provenance``, the slot's) and the structure's
-    rows as written, each with its meaning (``note``).  ``None`` where the
-    citation is no frame set -- one structure, or nothing composed yet."""
+    citation pinned them (``provenance``, the slot's) and the structure's rows
+    as written, each with its meaning (``note``).  ``None`` where the citation
+    is no frame set -- one structure, or nothing composed yet."""
     from .frameset import read
     if structure is None or structure.n_frames < FEWEST_FRAMES:
         return None
@@ -374,8 +372,8 @@ def data_file_variables() -> Tuple[Any, ...]:
     frame's ``weight``, a label beside ``frame``; the weights' sum and
     tolerance; and the frames' average at each voltage.  Every other row
     of the frame set is its maker's, carried in ``/structure``'s
-    ``structure_json`` as the structure carries it (`engines/transport.md`
-    § 2a.12)."""
+    ``structure_json`` as the structure carries it
+    (`engines/transport-results.md`)."""
     from .ncdata import Var
     return (
         Var(WEIGHT_ROW, ("frame",), "given", "1", "the frame's weight",
@@ -428,9 +426,9 @@ AT_VOLTAGE = tuple(v.name for v in data_file_variables()
 
 #: THE FRAME PART'S VARIABLES OF THE SUMMARY -- the frames' average at each
 #: voltage and the weights' sum and tolerance -- across the points, where a
-#: grouped data file lays it (`engines/transport.md` § 2a.12, *The
-#: calculation as groups*); each frame's ``weight`` is the junction's, a
-#: label beside ``frame`` wherever that axis runs.
+#: grouped data file lays it (`engines/transport-results.md` § 6, *The
+#: calculation as groups*); each frame's ``weight`` is the junction's, a label
+#: beside ``frame`` wherever that axis runs.
 SUMMARY_PART = AT_VOLTAGE + tuple(v.name for v in data_file_variables()
                                   if not v.dims)
 
@@ -476,20 +474,19 @@ def fill_data_file(values: Dict[str, Any], attrs: Dict[str, Any],
 def averaged_at(data_file, weights: Sequence[float]) -> Dict[str, Any]:
     """A TRANSPORT CALCULATION'S FRAMES AVERAGED AT WEIGHTS A CALLER GIVES,
     from its data file ``data_file`` (`transport.datafile.read_data_file`;
-    `engines/transport.md` § 2a.12): ``weights`` one per frame, frame 0
-    first; each voltage by the record's own rule (:func:`at_voltage`) -- a
-    voltage whose points are not all done left out, its reason said, as
-    the record's average is.  Answers ``{bias_v, energy_ev, transmission
-    (voltage x energy), conductance_g0, conductance_change_percent (each
-    per voltage, NaN where none), said, assumptions}`` -- transport's own
-    assumptions beside the numbers, as the record's average states them
-    (:data:`ASSUMPTIONS`); nothing is computed again and
-    nothing is written -- a person's own analysis of the frames' results
-    (the user, 2026-11-26), handed on as `postprocess.averaged_at`.
-    Refused by name (:class:`AverageError`): weights not one finite number
-    per frame -- each read by the one reading of a number
-    (`units.finite_number`, a truth value or a text none) -- or not summing
-    to 1 within `sampling.WEIGHT_SUM_TOLERANCE` (`model/structure.md`
+    `engines/transport-results.md`): ``weights`` one per frame, frame 0 first;
+    each voltage by the record's own rule (:func:`at_voltage`) -- a voltage
+    whose points are not all done left out, its reason said, as the record's
+    average is.  Answers ``{bias_v, energy_ev, transmission (voltage x energy),
+    conductance_g0, conductance_change_percent (each per voltage, NaN where
+    none), said, assumptions}`` -- transport's own assumptions beside the
+    numbers, as the record's average states them (:data:`ASSUMPTIONS`); nothing
+    is computed again and nothing is written -- a person's own analysis of the
+    frames' results (the user, 2026-11-26), handed on as
+    `postprocess.averaged_at`.  Refused by name (:class:`AverageError`):
+    weights not one finite number per frame -- each read by the one reading of
+    a number (`units.finite_number`, a truth value or a text none) -- or not
+    summing to 1 within `sampling.WEIGHT_SUM_TOLERANCE` (`model/structure.md`
     § 2.2f's rule); a data file of another schema
     (`transport.datafile.DataFileError`)."""
     import numpy as np
@@ -507,7 +504,7 @@ def averaged_at(data_file, weights: Sequence[float]) -> Dict[str, Any]:
     given = None if given is None else given.ravel()
     groups = read_data_file(data_file)["groups"]
     # THE FRAMES ARE THE JUNCTION'S, the points' figures the summary's
-    # (`engines/transport.md` § 2a.12, *The calculation as groups*).
+    # (`engines/transport-results.md` § 6, *The calculation as groups*).
     data = {**groups[STRUCTURE_GROUP]["variables"],
             **groups[SUMMARY_GROUP]["variables"]}
 

@@ -48,9 +48,9 @@ function _modelOf(viewer) {
  * that open a file through it have read-only viewers, no work to lose
  * (`ui-contract.md` § 11, *One confirm*).  `restore: true` asks for
  * a file in an engine's order put back in the user order, said in the answer's
- * `structure.restored` notice (`model/overview.md` § 2.2a) -- a viewer that names
- * atoms in the user order, the transport report, asks it.  Returns `{ok:true, payload}`
- * | `{ok:false, error}`.
+ * `structure.restored` notice (`model/atom-index.md` § 4) -- a viewer that
+ * names atoms in the user order, the transport report, asks it.  Returns
+ * `{ok:true, payload}` | `{ok:false, error}`.
  */
 export async function openMolecule(viewer, path, opts) {
   opts = opts || {};

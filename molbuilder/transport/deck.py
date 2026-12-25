@@ -443,8 +443,8 @@ def _emit_tbt_window(struct, cfg) -> str:
         "%block TBT.Contour.window",
         "  part line",
         # ITS ENDS AT FULL PRECISION: tbtrans computes its energies from
-        # them, and an end rounded is another energy (`engines/transport.md`
-        # § 2a.16).
+        # them, and an end rounded is another energy
+        # (`engines/transport-reuse.md`).
         f"   from {_sl.exact_real(lo.value)} "
         f"{unit_word('transmission_emin_ev')}"
         f" to {_sl.exact_real(hi.value)} {unit_word('transmission_emax_ev')}",
@@ -458,10 +458,9 @@ def _emit_tbt_window(struct, cfg) -> str:
 def _tbt_energies(contours):
     """The transmission's energies: its window whole, or -- for a point
     that shares energies with a finished calculation's point
-    (`energies.Contours`, `engines/transport.md` § 2a.16) -- the energies
-    it computes, as line contours, every one named in ``TBT.Contours``, and
-    the record of its sharing, molbuilder's, which the engine does not
-    read."""
+    (`energies.Contours`, `engines/transport-reuse.md` § 8) -- the energies it
+    computes, as line contours, every one named in ``TBT.Contours``, and the
+    record of its sharing, molbuilder's, which the engine does not read."""
     if contours is None:
         return _emit_tbt_window
 
@@ -478,8 +477,9 @@ def _tbt_energies(contours):
             "# (its shared/):",
             f"#   {contours.source}",
             "# Line contours, each a run of these energies at one spacing --",
-            "# tbtrans says they are not connected (`engines/transport.md`",
-            "# § 2a.16).",
+            "# tbtrans says they are not connected "
+            "(`engines/transport-reuse.md`",
+            "# § 8).",
             begin_marker(BLOCK_SHARED),
             *(f"# {ln}" for ln in json.dumps(contours.to_record(),
                                             indent=2).splitlines()),
@@ -785,11 +785,11 @@ def transport_spec(struct: Structure, cfg, *, state, citation: str,
     whole junction and handed to every rung
     (`science/chemistry-correctness.md` § 2a).  ``contours`` is a transmission
     point's sharing with a finished calculation's point
-    (`energies.Contours`; `engines/transport.md` § 2a.16), ``None`` for a
-    point that computes its window whole.  ``citation`` is the cited
-    junction's kind (`compose.CitedRun.kind` / `CitedPair.kind`, its
-    record's provenance), which the seed's note says the pseudopotentials
-    came by, as prep takes them.
+    (`energies.Contours`; `engines/transport-reuse.md` § 8), ``None`` for a
+    point that computes its window whole.  ``citation`` is the cited junction's
+    kind (`compose.CitedRun.kind` / `CitedPair.kind`, its record's provenance),
+    which the seed's note says the pseudopotentials came by, as prep takes
+    them.
 
     *cfg* is a :class:`~molbuilder.config.siesta.SiestaConfig` — carrying the
     calculation's own template ⊕ this rung's overrides, as

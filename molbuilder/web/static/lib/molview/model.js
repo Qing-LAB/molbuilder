@@ -457,14 +457,11 @@ export function createModel(opts) {
      *
      * Applying a label REPLACES that label's previous set of atoms.
      */
-    /* WHAT AN EDIT DOES TO THE SEQUENCE (§ 11.2, user 2026-09-07).
-     *
-     * WHICH OF THE TWO HAPPENS IS DECLARED, NOT DECIDED HERE.  An operation
-     * says whether it deserves a point (`checkpoint` in `OPERATIONS`), and the
-     * gates that are not operations -- a label write, a cell commit -- say so
-     * at their own call.  This function is only the place the two answers are
-     * spent, so the rule about when the sequence advances lives in one place
-     * and reads the same for every caller.
+    /* WHAT AN EDIT DOES TO THE SEQUENCE (§ 11.2, user 2026-09-07): every
+     * edit lays down a point of its own -- an operation, a label write, a
+     * cell commit, a record changed -- asked here, so the rule about when the
+     * sequence advances lives in one place and reads the same for every
+     * caller.
      *
      * `save(1)` rather than `save(0)`: a new point one step on, dropping any
      * abandoned future, which is exactly what an edit does to the sequence.
@@ -473,8 +470,7 @@ export function createModel(opts) {
      * the machine rather than lost -- so calling it from inside the gate is
      * safe in the two ways that matter.
      */
-    function recordEdit(checkpoint) {
-        if (checkpoint === false) return history.edited();
+    function recordEdit() {
         return history.save(1);
     }
 
@@ -514,7 +510,7 @@ export function createModel(opts) {
         // (§ 6.6), and a region written onto the wrong atoms is exactly the
         // kind of mistake Retract exists for -- so this gate checkpoints like
         // any geometry edit, even though it moves nothing.
-        recordEdit(true);
+        recordEdit();
         return true;
     }, false);
 
@@ -742,7 +738,7 @@ export function createModel(opts) {
          * Handed the same way the selection is, so the table stays the only
          * place that knows which op wants which. */
         readPicks:     () => measurement.get(),
-        apply: (s, c, countChanged, said, checkpoint) => {
+        apply: (s, c, countChanged, said) => {
             if (loadedSinceSent()) return false;
             settle(() => put(s, c), {
                 resetFrame: true,
@@ -768,7 +764,7 @@ export function createModel(opts) {
             // never reaches this line, so it never records (§ 9.4), and a
             // failed edit never reaches it either, so nothing is recorded
             // (§ 11.1).
-            recordEdit(checkpoint);
+            recordEdit();
             // The recorded contract's outdated mark arrives with the
             // answer, set by the server, which decides it for every op
             // (`model/structure.md` § 2.2a).
@@ -817,7 +813,7 @@ export function createModel(opts) {
             // THE CELL IS WORTH COMING BACK FROM.  It is one fact committed
             // through one door (§ 6.2), and a box set wrong is as recoverable
             // as any atom that moved.
-            recordEdit(true);
+            recordEdit();
             return true;
         },
     });

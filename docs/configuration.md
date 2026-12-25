@@ -1,18 +1,19 @@
 # Configuration — what is set, where it lives, and who writes it
 
 **Role:** contract
-**Domain:** configuration (tree-wide); the execution chapters read § 4 and § 5
+**Domain:** *(root — the spine)*; the execution chapters read § 4 and § 5
 **Owns:** which files are configuration and who writes each; where each is
 looked for and which one answers; `molbuilder.json` and every key it may hold
 (§ 4); the machine record `environment.json`, and capability against
 allocation, M-1…M-6 (§ 5); how molbuilder writes its own files (§ 2.3); the
 per-user directories (§ 3.1).
-**Read with:** [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1
+**Read with:** [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1
 (every file's format and schema) ·
-[`project-layout.md`](?doc=execution/project-layout.md) § 5 (every file in a
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 5 (every file in a
 calculation folder, who writes it) ·
-[`architecture.md`](?doc=execution/architecture.md) § 5.2 (a job's own values) ·
-[`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2 (a job's own values),
+§ 3.3 (what ships beside a job) ·
+[`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
 (prep here, run there) · [`ops/installation.md`](?doc=ops/installation.md) § 2.1
 (the first install)
 
@@ -50,15 +51,15 @@ reasons: § 1, § 2.1a–§ 2.1e, M-1…M-6. For a developer: § 2.3, § 3.1, §
 | the machine-facts rules (§ 5) — fact against preference | the record's fields, which are `scheduler/record.py`'s |
 | what is refused where | the refusal's wording, which is the validator's |
 
-> **R-C1 — this page states *who writes what, where*. It never restates a
-> file's contents.** A key is named only when the rule is about its home.
+> **This page states *who writes what, where*. It never restates a file's
+> contents.** A key is named only when the rule is about its home.
 > `molbuilder.json` is the one exception: *what belongs in this file* is a
 > question about homes, so § 4 lists every key it may hold and what each is for,
 > and leaves what a key may be set *to* to the contract it names.
 
-> **R-C2 — where this page and a file's owning contract disagree about the
-> file's insides, the owning contract wins. Where they disagree about *who
-> writes it*, this page wins.**
+> **Where this page and a file's owning contract disagree about the file's
+> insides, the owning contract wins. Where they disagree about *who writes
+> it*, this page wins** ([`README.md`](?doc=README.md), rule R2).
 
 ---
 
@@ -106,7 +107,7 @@ Two rules follow, and the code holds both:
 every engine's** (`warmfiles.is_scratch`) — what no save stores, what a restore
 removes and `jobset scratch` empties — because a calculation's copy is a file
 somebody can edit between a save and a restore
-([`checkpointing.md`](?doc=execution/checkpointing.md) S1, S1c).
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) S1, S1c).
 
 **`environment.json` has no working-directory step, on purpose.** A
 calculation folder is often the working directory, so such a step would make
@@ -119,10 +120,8 @@ compare a record against itself.
 > realize which one was the effective one … I prefer consistency rather than
 > all based on implicit rules"* (user, 2026-08-31).
 
-1. **The file belongs in the config directory** — the one named by
-   `$MOLBUILDER_CONFIG_DIR`, else `$XDG_CONFIG_HOME/molbuilder/`, else
-   `~/.config/molbuilder/` (§ 2.1c). `runtime_config.machine_config_path()`
-   has one branch and no search.
+1. **The file belongs in the config directory**, found by § 2.1c's order.
+   `runtime_config.machine_config_path()` has one branch and no search.
 2. **A `./molbuilder.json` is reported, not obeyed.** Ignored in silence, it
    would be a file you edited that does nothing; so
    `runtime_config.machine_config_shadow()` says it is not read and names the
@@ -164,6 +163,14 @@ bit beyond `0600` is set.
 2. `$XDG_CONFIG_HOME/molbuilder`, when that is set;
 3. `~/.config/molbuilder`.
 
+```mermaid
+flowchart LR
+  ENV["$MOLBUILDER_CONFIG_DIR"] -->|"set"| USE["&lt;that dir&gt;/molbuilder.json"]
+  ENV -->|"unset"| XDG["$XDG_CONFIG_HOME/molbuilder/, else ~/.config/molbuilder/"]
+```
+
+Every other chapter writes this directory `<config dir>` and points here.
+
 - **No `molbuilder` is appended to the override.** `XDG_CONFIG_HOME` names a
   root shared by every application, so ours adds its name beneath it;
   `MOLBUILDER_CONFIG_DIR` names *our* directory. It is spelled like
@@ -176,11 +183,6 @@ bit beyond `0600` is set.
 
 `tests/test_config_dir_has_one_home.py` sets the variables and asks every door
 where its file went.
-
-**The host environment is always `molbuilder`** — *"let's enforce one name"*
-(user, 2026-10-02): the env molbuilder runs from, which
-`scripts/install-env.sh` creates. `envs.host` is refused by name (§ 4), and
-`MOLBUILDER_HOST_ENV` is not read.
 
 **Who creates the directory: `molbuilder envs init-config`**, which `bootstrap`
 runs at the end of a first install (§ 3.2;
@@ -269,7 +271,7 @@ readable one:
   flagged printable (§ 4).
 
 Every `jobset` verb opens with two lines — where `molbuilder.json` and the
-projects tree come from ([`worked-example.md`](?doc=execution/worked-example.md)
+projects tree come from ([`execution/worked-example.md`](?doc=execution/worked-example.md)
 § 6). A prep's `STAGE-PLAN.md` holds the whole table; as printed for a test
 calculation on this machine:
 
@@ -327,73 +329,19 @@ strategy:
 | a scratch file in a temporary place the call made and removes | nothing to preserve |
 | a copy (`planned._Copy`, a restore, the browser's Copy, the notebook's config, a staged pseudopotential) | the source stays, and a file too big to hold in memory is not one `write_bytes` can take |
 | a run's own logs (an install's log; a PySCF run's progress log, whose first write replaces prep's seed) | as the appended log above; a run killed in its first instant leaves nothing to keep, and a re-run is a new `run-<n>/` |
-| the monitor's two files on a compute node — `<stem>.util.csv`, `<stem>.monitor.log` | appended to as the run goes, with `pathlib`, because the monitor ships beside the job (below; [`run-reports.md`](?doc=execution/run-reports.md) § 2.5) |
+| the monitor's two files on a compute node — `<stem>.util.csv`, `<stem>.monitor.log` | appended to as the run goes, with `pathlib`, because the monitor ships beside the job ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What ships beside a job*; [`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.5) |
 | a file a PySCF deck writes as it runs — geomeTRIC's constraints file | the deck writes it once, just before geomeTRIC reads it in the same process: a write cut short ends the run that would have read it |
 
-**What ships beside a job: *its bundle's packages AND travels*.** Some of
-molbuilder's modules run on the compute node, by the job's own python, in an
-engine environment where molbuilder is not installed. They travel as a bundle
-— one file per bundle, each bundle one row of `runwrap.BUNDLES`: its name, its
-starting modules (and for the monitor's the parts its records name), its
-entry, the verbs a kind's steps and the run script may name, and the packages its environment carries
-for it at load. Its members are gathered by one closure (`bundle_members`)
-from the starting modules, through each member's own `TRAVELS_WITH`, and the
-rule for joining a bundle is that a module depends only on what that bundle's
-environment carries, and travels. *Stdlib-only* means **depends only on the
-standard library**, never *imports nothing of ours*: `persist.py` and
-`config_dir.py` are pure standard library, so they travel (`config_dir.py`'s
-own header says so, and `scheduler/record.py` imports `persist` on the strength
-of it). Each member imports the next two ways — its own package first, then
-beside the job — so the same file runs in both places; never `molbuilder`
-itself, which beside a job is whatever molbuilder the environment may hold.
-
-**One name rule beside a job.** A member travels under its last name, or a
-name of its own it states (`TRAVELS_AS`); a module a record names as a part,
-or a finish's starting module, is imported there by its last name, so one of those that
-states another is refused when the bundle is gathered, naming the record. A
-name the standard library has is refused too: the bundle is first on the
-job's import path and would hide the library's module from every member.
-
-**Each bundle starts isolated.** The run script starts each bundle on the
-job's python with `-I`, and so does a point's report step for its kind's own
-steps (`monitor.BUNDLE_PYTHON_FLAGS`): no `PYTHONPATH`, no user site-packages,
-no script directory on the path — so a member imports the bundle, first on its
-path, and the job environment's packages, never a molbuilder or a module a
-person's environment puts in front. A PySCF script imports its bundle by
-putting it first on its own path.
-
-| bundle | what it carries | its rule |
-|---|---|---|
-| `mb_monitor.pyz` (`runwrap.members`) | the monitor and the framework readers it reads the run through — `config_dir`, `persist`, `runfiles`, the engines' grammars, `runrecord`, `constants` and the rest ([`run-reports.md`](?doc=execution/run-reports.md) § 2.3) | **the standard library only** — it is the instrument that reports a broken environment, so it cannot need one |
-| `mb_vibration.pyz` (`runwrap.members`), beside every call of a SIESTA vibration | its plan and record steps and the analysis that turns force constants into a spectrum — reading the deck's order record through `deck_record` and the structure module (`structure.order_record_in`), writing its files through `persist` and `ncdata` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5, § 5.11) | the standard library, numpy and netCDF4, which the SIESTA job environments carry for it (`envs/recipes.py`) |
-| `mb_pyscf.pyz` (`runwrap.members`), imported by a PySCF script | every molbuilder function the script runs, and what those modules import beside the job — the thread and GPU set-up, the progress-log writer, the structure codec, the relaxation, a vibration's rules and writer ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3) | the standard library, numpy and netCDF4 at load; ASE in the functions the script calls; PySCF itself, with gpu4pyscf and cupy on the GPU — all carried by the PySCF environment |
-
-Each row's rule at load is its `packages` in `runwrap.BUNDLES`, and it is checked as
-stated: every member of each built bundle loads on an isolated python that may
-import the standard library, those packages and the members, and nothing else.
-
-Nothing of the vibration bundle's reaches the monitor's: a module joins a
-bundle only as one of its starting modules, as a part a record names (the monitor's,
-[`execution/architecture.md`](?doc=execution/architecture.md) § 3.3), or by a
-member stating it imports it there. A member two bundles carry obeys the
-stricter rule — `runfiles` travels in all three, so it loads on the standard
-library alone. The one member a PySCF script imports before numpy,
-`runtime_info`, loads only the standard library — psutil, cupy and gpu4pyscf
-are imported inside the functions that need them — because the thread caps must
-be set before numpy loads.
-
-**What a missing module costs** — which only an incomplete bundle can cause:
-
-| missing | what happens |
-|---|---|
-| any reader the monitor imports at start | the monitor cannot start: the session log holds its `monitor: starting` line and the error, and no `started` ([`run-reports.md`](?doc=execution/run-reports.md) § 2.6); the ending cannot be read either — no failure hint ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.6) |
-| the whole monitor bundle | the run script logs *monitor: not started*, and the ending cannot be read — no failure hint |
-| a member of `mb_pyscf.pyz`, or the whole file | the PySCF script stops on its first lines, before PySCF computes anything: the import error, or the sentence saying the file is missing beside the script, is in the run's output, and the run reads failed |
+**What ships beside a job** — the bundles of molbuilder's own modules a job
+runs where molbuilder is not installed, the rule for joining one, the one name
+rule, the isolated start and what a missing module costs — is
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, *What
+ships beside a job*.
 
 **A path is asked for, never assembled**: the directory from `config_dir`
 (§ 2.1c), the filename from the one module that spells it — `runfiles` for a
 calculation's records and the machine record
-([`architecture.md`](?doc=execution/architecture.md) A11), and the module
+([`execution/architecture.md`](?doc=execution/architecture.md) A11), and the module
 whose format it is for `molbuilder.json` (`runtime_config`) and the card
 layout (`report_cards`). § 3.1 is the tree
 with each resolver beside its entry. **There is no `retrieve_secret("name")`
@@ -427,17 +375,17 @@ molbuilder is single-user software.
 ## 3. The map — every configuration file
 
 Sorted by writer (§ 1). Schema strings and owning modules are
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's.
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's.
 
 | file | writer | scope | what it answers |
 |---|---|---|---|
 | `molbuilder.json` | a person | machine | what you want from this installation, and `env_init` (§ 4) |
 | `report-cards.json` | a person | machine | the chat card's layout here; replaces the shipped `molbuilder/data/report-cards.json` whole |
-| `secrets/notify` | a person, or the This machine tab | machine | the run-report channels a job's monitor posts to ([`run-reports.md`](?doc=execution/run-reports.md) § 3) |
+| `secrets/notify` | a person, or the This machine tab | machine | the run-report channels a job's monitor posts to ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 3) |
 | `environment.json` | a probe | machine *and* calculation (M-3) | what the target machine is — cores, GPUs, scheduler, the queues you can reach, how a shell enters an environment there (§ 5) |
 | `<label>.template.toml` | `describe`, the hand-over | calculation | every parameter of this calculation, with the value in force |
 | `task.json` | `describe`, Task setup's Save | calculation | what changes — the stages, what varies, the structure reference |
-| `job-request.json` | `describe`, Task setup's Save | calculation | how and where it runs ([`job-request.md`](?doc=execution/job-request.md)) |
+| `job-request.json` | `describe`, Task setup's Save | calculation | how and where it runs ([`execution/job-request.md`](?doc=execution/job-request.md)) |
 | `task.1st.json` | the hand-over (**Send to Task setup**) | calculation | a description in flight; removed when Task setup saves the real one |
 | `catalogue.template.toml` | shipped | the package | every parameter both engines know, with its metadata |
 | `<engine>/warm-files.toml` | shipped | the engine's package | which files a warm start carries, and which are the engine's scratch; a calculation may carry a tuned copy (§ 2.1) |
@@ -502,10 +450,10 @@ reason, then its way on: *this machine's copy replaces the shipped layout
 whole and is optional: put it right, or move it aside and the shipped layout
 lays the cards out* (`report_cards.COPY_WAY`) — the monitor at its start, a
 channel's Test button and the This machine tab's reports alike, a page's as a
-400 ([`run-reports.md`](?doc=execution/run-reports.md) § 4.1c,
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). One of any
+400 ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.1c,
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1). One of any
 version is read by key, its version said — a later molbuilder's among them
-(`job-contracts.md` § 6.1b).
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 **The modes above are `molbuilder/placement.py`'s table**: one `Place` per
 entry it polices — the owner's resolver, the expected mode, why;
@@ -521,7 +469,7 @@ says so (`mode=None`, not policed).
 A job's address file is named `<host>-<pid>.json` for a run here and
 `<cluster>-<job id>.json` for a queue job — its job id alone where the cluster
 could not be read (`joblist._file_of`;
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
 
 **Three roots, because each kind of file deserves its own.** Configuration is
 edited and backed up; state grows and is deleted; a runtime directory is erased
@@ -568,39 +516,73 @@ outside `secrets/`. Text a person reads derives from the same table:
 ### 3.2 What a first install seeds
 
 `molbuilder envs init-config` writes it, and `envs bootstrap` runs that at the
-end. It seeds the config directory at `0700`; `molbuilder.json` at `0600`, as a
-template — every section that can be empty present and empty, each with a
-`_`-prefixed comment saying who fills it; `secrets/` and `environments/` at
-`0700`; and this machine's `environment.json` from the probe — then, last,
-the projects tree's own folders, which no page makes
-([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5): its
-pseudopotential library, `pseudopotential/`, made with a README saying what
-goes there — its README rewritten when its text is out of date, the `.psml`
-files in it the person's (`projects.make_library`) — and molbuilder's example
-notebooks, by their own rule
-([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6),
-the version molbuilder ships put in place of the one there; a tree that
-cannot be written said as `not written` in each one's line and the seeding
-finished.
+end — its questions asked before the installs, its answers written after
+them, before the closing `doctor`. It writes, in order:
+
+1. **the config directory** (§ 2.1c), at `0700` — the mode `molbuilder
+   auth-setup` creates it with too (`config_dir.ensure_private_dir`); the
+   files inside are `0600` (§ 2.1b);
+2. **`molbuilder.json`**, at `0600`, as a template — every section that can be
+   empty present and empty, each with a `_`-prefixed comment key naming the
+   command and the document that fill it; the activation and preamble you
+   answered (`env_init`); `paths.projects` only when you declared one;
+3. **`secrets/`** at `0700`, with its README at `0600` — the mode rule, the two
+   kinds of credential in there, the function each is reached through, and
+   mock notify channels;
+4. **`environments/`** at `0700`, with its README — that a record is probed on
+   the target and copied here, the mistake this directory invites. It holds
+   the record of a machine you prep for but are not on: `jobset probe --write
+   --name sol` writes one on Sol, and you copy it here (§ 5, M-3);
+5. **this machine's `environment.json`**, from the probe, through the same
+   doors `jobset probe --write` uses — carrying a copy of the activation and
+   preamble. `--no-probe` writes none; `jobset probe --write` makes it later,
+   copying the activation from `molbuilder.json`;
+6. last, **the projects tree's own folders**, which no page makes
+   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5):
+   - its pseudopotential library, `pseudopotential/`, with a README saying
+     what goes there — one set of `.psml` files, one per element; a SIESTA
+     calculation whose Pseudopotential directory is `pseudopotential` takes
+     its files from there. The README is rewritten when its text is out of
+     date; the `.psml` files in it are the person's (`projects.make_library`);
+   - molbuilder's example notebooks, by their own rule
+     ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5),
+     the version molbuilder ships put in place of the one there.
+
+   `init-config` run again makes whichever of the two is missing. A tree that
+   cannot be written is said as `not written` in each one's line, and the
+   seeding finishes.
 
 **Two values are asked, never detected**, because install time is the one
-moment the answer is known: the **activation** (no default), written as
-`env_init` beside the preamble found from the conda installation, and
-`paths.projects` (its default is inside the checkout). `--yes` takes both
-defaults and prints them.
+moment the answer is known:
+
+- the **activation** (no default), written as `env_init` beside the preamble
+  found from the conda installation. It reaches your runs once this machine's
+  record copies it — `jobset probe --write`, which the closing step names
+  (§ 4, *`env_init` is the one fact of a machine kept here*);
+- **`paths.projects`** — its default is inside the checkout, often not what you
+  want on a cluster (a home with a quota, or scratch); `--projects PATH`
+  declares it without asking.
+
+`--yes` takes both defaults and prints the line it wrote, so a wrong default
+is seen: for the activation, `conda activate` when conda's
+`etc/profile.d/conda.sh` hook is on disk, `source activate` otherwise.
 
 **In the config directory, it never overwrites a file a person wrote.** Every
 step there reports `created`, `kept` or `rewritten`: a file that is there is
-reported and left, with three exceptions — molbuilder's own two READMEs, rewritten when their text is out of
-date; a question your `molbuilder.json` does not answer — its activation, its
-projects tree — which gains the answer given; and a value you type on the
-command line, `--activation` or `--projects`, which replaces its one key in your
-file — your own word. Each is said as what the key was and what it is now. An
-activation written into a file that states no preamble brings the preamble found
-(conda's hook, for `conda activate`), or the note that none was; a preamble your
-file states stays. A projects tree is checked before it is written, as on a fresh
-file. Nothing a file already declares is asked again, and a file that does not
-read is said first, nothing asked or written to it.
+reported and left, with three exceptions, each said as what the key was and
+what it is now:
+
+1. molbuilder's own two READMEs, rewritten when their text is out of date;
+2. a question your `molbuilder.json` does not answer — its activation, its
+   projects tree — which gains the answer given;
+3. a value you type on the command line, `--activation` or `--projects`, which
+   replaces its one key in your file — your own word.
+
+An activation written into a file that states no preamble brings the preamble
+found (conda's hook, for `conda activate`), or the note that none was; a
+preamble your file states stays. A projects tree is checked before it is
+written, as on a fresh file. Nothing a file already declares is asked again,
+and a file that does not read is said first, nothing asked or written to it.
 
 **Seeding runs at the end of `bootstrap`, and its preconditions are checked at
 the start**: a failure at the end must not throw away the built environments,
@@ -629,7 +611,7 @@ kinds of value are refused in it:
 - **A value of a job** — its queue, time limit, memory, ranks, cores per rank and GPU
   count. A job states each one itself, in its job request or on the command
   line, or prep refuses it and names where to state it
-  ([`architecture.md`](?doc=execution/architecture.md) § 5.2). A machine-wide
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2). A machine-wide
   default would be a value nobody stated for the job it lands on.
 
 **`env_init` is the one fact of a machine kept here.** molbuilder runs on this
@@ -655,20 +637,26 @@ ignored — inside a section as at the top level (`runtime_config._refuse_unknow
 | `launch.mode` | how `jobset launch` sends a job when no `--mode` is given: `direct` runs it here with bash, `submit` hands it to the scheduler | `runtime_config.get_launch_mode` ← `jobset launch` | yes | below |
 | `envs.<category>` | which conda environment a category runs in, when not the default name: `siesta`, `siesta-gpu`, `pyscf`, `mdtools`, `jupyter`, by default `molbuilder-siesta`, `molbuilder-siesta-gpu`, `molbuilder-pySCF`, `molbuilder-MDtools`, `molbuilder-jupyternb` (`diagnostics.DEFAULT_ENV_NAMES`) | `diagnostics.Capabilities.env_for_category` ← the run script at prep, the `envs` verbs | no | [`ops/installation.md`](?doc=ops/installation.md) |
 | `envs.manager` | the absolute path of the conda-compatible command, when the one on PATH is not the one to use | `runtime_config.get_env_manager` ← the `envs` verbs | no | [`ops/installation.md`](?doc=ops/installation.md) |
-| `env_init.activation` · `env_init.preamble` | how a shell on this machine enters a conda environment — `source activate` or `conda activate`, no default — and the shell run before it (`module load mamba`, sourcing conda's hook) | `runtime_config.get_env_init` ← `jobset probe` | no | M-1; [`running-a-job.md`](?doc=execution/running-a-job.md) § 5.2 |
-| `paths.projects` | where the project tree is: a folder named `projects`, which this setting (and `$MOLBUILDER_PROJECTS`, which beats it) moves and never renames | `projects.projects_root` ← every surface | yes | [`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5 |
+| `env_init.activation` · `env_init.preamble` | how a shell on this machine enters a conda environment — `source activate` or `conda activate`, no default — and the shell run before it (`module load mamba`, sourcing conda's hook) | `runtime_config.get_env_init` ← `jobset probe` | no | M-1; [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.2 |
+| `paths.projects` | where the project tree is: a folder named `projects`, which this setting (and `$MOLBUILDER_PROJECTS`, which beats it) moves and never renames | `projects.projects_root` ← every surface | yes | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5 |
 | `tls.cert` · `tls.key` | the server's HTTPS certificate and key, by path | `serve` | no | [`ops/deployment.md`](?doc=ops/deployment.md) § 5 |
-| `auth.providers` · `auth.trust_proxy` | who may sign in and how; whether a proxy's forwarded headers are honoured. `providers` is written by `molbuilder auth-setup` | `web/auth.py` | no | [`ops/deployment.md`](?doc=ops/deployment.md) · [`ops/access-control.md`](?doc=ops/access-control.md) |
+| `auth.providers` · `auth.trust_proxy` | who may sign in and how; whether a proxy's forwarded headers are honoured. `providers` is written by `molbuilder auth-setup` | `web/auth.py` | no | [`ops/deployment.md`](?doc=ops/deployment.md) · [`ops/access-control.md`](?doc=ops/access-control.md) (§ 4.2 for `trust_proxy`) |
 | `admin.emails` | who may use the operator-only web actions | `runtime_config.get_admin_emails` ← `web/admin.py` | no | [`ops/access-control.md`](?doc=ops/access-control.md) § 5–6 |
-| `rate_limit.*` — `enabled`, `window_404_s`, `threshold_404`, `window_total_s`, `threshold_total`, `cooldown_s`, `trust_proxy`, `max_tracked_ips`, `allowlist` | the web server's request limiter | `web/rate_limit.py` | no | [`ops/deployment.md`](?doc=ops/deployment.md) |
-| `checkpoint.size_limit_bytes` · `checkpoint.engines.<engine>` | which store each saved file goes to — over the limit the archive, under it git; `engines.<engine>` names the families always large. Neither decides *whether* a file is saved | `runtime_config.get_checkpoint` ← `checkpoint.classification_for`, `molbuilder checkpoint config` | no | [`checkpointing.md`](?doc=execution/checkpointing.md) § 4 |
+| `rate_limit.*` — `enabled`, `window_404_s`, `threshold_404`, `window_total_s`, `threshold_total`, `cooldown_s`, `trust_proxy`, `max_tracked_ips`, `allowlist` | the web server's request limiter | `web/rate_limit.py` | no | [`ops/deployment.md`](?doc=ops/deployment.md) § 4; `trust_proxy`: [`ops/access-control.md`](?doc=ops/access-control.md) § 4.2 |
+| `checkpoint.size_limit_bytes` · `checkpoint.engines.<engine>` | which store each saved file goes to — over the limit the archive, under it git; `engines.<engine>` names the families always large. Neither decides *whether* a file is saved | `runtime_config.get_checkpoint` ← `checkpoint.classification_for`, `molbuilder checkpoint config` | no | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 4 |
+
+**The host environment is always `molbuilder`** — *"let's enforce one name"*
+(user, 2026-10-02): the env molbuilder runs from, which
+`scripts/install-env.sh` creates. `envs.<category>` names a category's env
+(the row above), and the host has no category; `envs.host` is refused by name
+(below), and `MOLBUILDER_HOST_ENV` is not read.
 
 **What a run reads of it.** Three parts reach a calculation, each at its own
 moment:
 
 | part | read when | by |
 |---|---|---|
-| `envs.<category>` | at prep, as each run script is written: the environment the script enters — the category its engine's record names (`environment`, or `gpu_environment` for a job whose GPU request uses one; [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, [`gpu.md`](?doc=execution/gpu.md)) | `runwrap` |
+| `envs.<category>` | at prep, as each run script is written: the environment the script enters — the category its engine's record names (`environment`, or `gpu_environment` for a job whose GPU request uses one; [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3, [`execution/gpu.md`](?doc=execution/gpu.md)) | `runwrap` |
 | `env_init` | never from this file at prep: the probe copies it into the record, and prep reads the target's record (M-1) | `jobset probe` |
 | `launch.mode` | at launch, when no `--mode` is given | `jobset launch` |
 
@@ -694,8 +682,8 @@ install is answered, not merely rejected:
 | `scheduler` — every key in it: `kind`, `directives`, `defaults`, `placement_priority`, `routing`, `gpu` | a target's queues are its record's: `jobset probe --write` on that machine, the record copied here (§ 5); a job's queue, time limit, memory and shape are the job's own |
 | `script_generation` | renamed `env_init`, the same two keys |
 | `execution` | renamed `launch`; `execution` is the run card in `job-request.json` |
-| `notify_keys_file` · `notify_route` | the key file carries its own route ([`run-reports.md`](?doc=execution/run-reports.md) § 4.3) |
-| `envs.host` | delete it: the host env is always `molbuilder` (§ 2.1c) |
+| `notify_keys_file` · `notify_route` | the key file carries its own route ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.3) |
+| `envs.host` | delete it: the host env is always `molbuilder` (above) |
 | `secret_key_file`, at the top level or in `auth` | the session key has one home, `secrets/secret_key` (§ 2.1e) |
 | `auth.providers[].client_secret` · `.client_secret_file` | write the secret to its kind's home, `secrets/<kind>_client_secret` (§ 3.1; `molbuilder auth-setup` writes Google's) |
 | `auth.providers[].service_validate_url` | delete it: python-cas derives the endpoint from `login_url` |
@@ -711,6 +699,13 @@ a secret, or a path to one, is never printed: the flag is a security boundary.
 
 ## 5. `environment.json` — the machine record
 
+*The machine record's rules are numbered **M-1…M-6** below, with a hyphen.
+They are not [`ops/installation.md`](?doc=ops/installation.md)'s **M1–M6**
+(the package manager's rules), nor
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.3.1b's
+**M1–M6** and **M2a** (capability, kept because code cites them); a citation
+outside this chapter names the chapter and the rule's meaning.*
+
 ### Capability and allocation — two things called "resources"
 
 One word covers two things that change at different times, live in different
@@ -725,10 +720,10 @@ and it lives in the machine's record, `environment.json`.
 **Allocation** is what one run asks the scheduler for — its queue, time limit and
 memory — chosen from inside a capability: the job request's `allocation`, a
 run card's `time` and `domain`, `prep`'s flags over them
-([`job-request.md`](?doc=execution/job-request.md) § 3.1). **Ranks, cores per
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1). **Ranks, cores per
 rank and GPUs are not part of it**: they are the launch's shape, stated on the
 run card (`execution`, § 3.2 there), and the two are separate kinds of value in
-[`architecture.md`](?doc=execution/architecture.md) § 5.2 because a queue that
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2 because a queue that
 grants a time limit grants no rank count. **The catalogue's `allocation =
 true` flag is another set**: it marks the items the run states and a template never holds — `mpi_np`,
 `omp_threads` (PySCF's `threads`), `gpu_count`, `max_memory_mb` — the launch
@@ -770,20 +765,59 @@ flowchart TB
   reader (M-3, M-4).
 - **The record checks an ask and supplies none.** `prep` checks that a run's
   queue is one the record lists and says the run's fit on it — never a veto
-  ([`scheduler.md`](?doc=execution/scheduler.md) R6). A value the job states
+  ([`execution/scheduler.md`](?doc=execution/scheduler.md) R6). A value the job states
   nowhere is refused, never read off the machine
-  ([`architecture.md`](?doc=execution/architecture.md) § 5.2).
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2).
 - **The ask is an input to prep, not a decision at launch.** The deck carries
   values tied to the rank count, and the run script is written for the deck, so
   the shape is known before either is rendered; the header is written from the
   ask by the same prep. **Launch decides nothing**: it sends what prep wrote —
-  one job for a task, one per resource shelf for a benchmark
-  ([`submission.md`](?doc=execution/submission.md) § 1;
-  [`job-system.md`](?doc=execution/job-system.md) § 6.0;
-  [`architecture.md`](?doc=execution/architecture.md) A3). Asking for less of a
+  one job for a task, one per shelf for a benchmark
+  ([`execution/submission.md`](?doc=execution/submission.md) § 1;
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0;
+  [`execution/architecture.md`](?doc=execution/architecture.md) A3). Asking for less of a
   machine is often the better choice — a smaller ask starts sooner — so nothing
   fills an allocation in from what the machine has
-  ([`generator.md`](?doc=execution/generator.md) § 4.1).
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.1).
+
+### Where a machine fact comes from — four steps
+
+```mermaid
+flowchart LR
+  P["<b>probe</b><br/>detects and saves<br/>the capability"] --> E["<b>environment.json</b><br/>holds it"]
+  E --> R["<b>prep</b><br/>reconciles it with<br/>what THIS run asks for"]
+  A["<b>the run or benchmark</b><br/>states what it asks for"] --> R
+  R --> G["<b>the engine</b><br/>sees the reconciled answer"]
+```
+
+1. **`jobset probe` detects and saves the capability** — cores, GPUs,
+   scheduler, the queues you can reach. How it detects is its own business,
+   and no caller needs to know.
+2. **`environment.json` holds it**, and two doors read it:
+   `scheduler.record.machine_for(bundle_dir, target=)` — the record a prep
+   targets, the calculation's own copy first (M-3) — and
+   `scheduler.record.calculation_environment(bundle_dir)` — the copy a
+   calculation carries from its first prep, which launch, the run door,
+   `molbuilder jobs` and `summarize` read. **Nothing else asks the machine
+   anything.**
+3. **A run or a benchmark states what it wants** — ranks, threads, GPUs,
+   memory, on its run card or as prep's flags: one number for a run, a set of
+   them for a sweep ([`execution/architecture.md`](?doc=execution/architecture.md)
+   § 5.2).
+4. **`prep` reconciles the two and hands the engine the answer.** How the ask
+   fits on what exists is said, never enforced
+   ([`execution/scheduler.md`](?doc=execution/scheduler.md) R6). A sweep is
+   bounded by what was asked: a cell past the allocation is left out by name
+   when the grid is enumerated (`prep_inputs.bench_inputs`), and `resolve`
+   refuses a point past it (`resolve._check_fits`) — **never clamped**, since
+   clamping would silently measure something other than what was asked.
+
+**That is the entire API.** A consumer that wants a machine fact asks one of
+those two doors. It never runs `sinfo`, never reads the file, never carries a
+default for "how many cores are there" (M-4). **What the catalogue contributes
+is step 3's question and never its answer** — the `allocation` flag on an
+item ([`engines/template.md`](?doc=engines/template.md) § 6.4); a
+calculation's template holds neither.
 
 ### M-1 — the split is fact against preference
 
@@ -845,10 +879,10 @@ workstation branch.
 `environment.json` carries its `scheduler`: the kind (`slurm`, `workstation`)
 and, for a kind with a queue, where its commands are on that machine
 (`submit`, `query`, `cancel`, `cluster`) — each found on PATH by the name the
-kind gives it, or declared (`--set scheduler.submit=PATH`, a site's own wrapper
-among them). The kind's language — its commands' forms, its header, what it
+kind gives it, or declared (`--set scheduler.submit=PATH`, a site's own submit
+script among them). The kind's language — its commands' forms, its header, what it
 tells a running job — is `scheduler/kinds.toml`'s, never a record's
-([`scheduler.md`](?doc=execution/scheduler.md) § 6a). **A kind with a queue
+([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). **A kind with a queue
 names its submit command, and a kind with none names no command**: the probe
 refuses either otherwise, saying the way out.
 
@@ -862,7 +896,8 @@ unknown, and nothing is checked against an unknown inventory.
 **`manager_run`** is `{"manager": <the binary the probe found>, "run_works":
 true | false}`: whether that manager's `run` entered an environment when tried
 (`envs.builds.measure_manager_run`,
-[`ops/installation.md`](?doc=ops/installation.md) M4). *"Facts has only one
+[`ops/installation.md`](?doc=ops/installation.md) M4: a manager's bug is
+measured, then worked around inside the one door). *"Facts has only one
 version"* (user, 2026-10-18): the door that meets the broken case writes it into
 this machine's record there and then (`envs.builds.remember_manager_run`) — the
 one change to a machine's own record outside the probe and `envs init-config`'s
@@ -909,14 +944,14 @@ included, is refused. These are refused too, each naming its way out
   its reader's words — never *this machine has no record yet* — an older
   one's with the probe that writes it again, a later one's alone, its way on
   the molbuilder that wrote it
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1);
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1);
 - a calculation copy that does not read, or names no machine — at every verb
   that reads it, `jobset status` included, which says the copy's words rather
   than a stage *ready to launch* with a launch line for each mode.
 
 **Preparing a calculation for another machine — or for a re-probed record of its
 own — is a new prep**, from a saved state before its first: `molbuilder
-checkpoint restore` ([`checkpointing.md`](?doc=execution/checkpointing.md)
+checkpoint restore` ([`execution/checkpointing.md`](?doc=execution/checkpointing.md)
 § 7), then `prep` — *"we have persistency to roll back and start for a new prep
 if we need to"* (user). Every refusal whose way out is another record says so.
 
@@ -982,7 +1017,7 @@ line is still said). These are rows of `tests/data/machine_record.toml`.
 Its `scheduler` is the block M-2 names, and the reachable
 `(name, partition, qos, max_time)` **domains** are the record's. A record of
 any version is read by key
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): before @3 its
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): before @3 its
 scheduler was a word, read as that kind's block, each command by the name the
 kind gives it; before @2 it states no domains — said, and refused to a verb
 that places a job by them, with the probe that writes it again: this
@@ -1012,10 +1047,10 @@ a probe starts reporting what is not there.
 
 The four files that describe a calculation — its template, `task.json`,
 `job-request.json` and the structure pair — and why each is a file of its own
-are [`project-layout.md`](?doc=execution/project-layout.md) § 2.1. Every file a
+are [`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.1. Every file a
 calculation folder holds, with who writes it, is the generated manifest
 (§ 5 there); each file's format and schema is
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1. Of them, this
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1. Of them, this
 chapter owns one: **`environment.json`, the calculation's copy of its machine's
 record** (M-3) — the one file in the folder that describes where it runs rather
 than what was asked, and the reason the rest of the folder can name no machine.
@@ -1027,7 +1062,7 @@ than what was asked, and the reason the rest of the folder can name no machine.
 **Produced files are not configuration**: `job-set.json`, the decks,
 `bench-result.json`, `run.json`, `jobset-decisions.log`, a checkpoint's
 manifest. Each is in
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1.
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1.
 
 The line: **if deleting it loses a decision somebody made, it is
 configuration; if deleting it only costs the time to recompute, it is a
@@ -1036,19 +1071,10 @@ wrote it: deleting it loses which machine an answer described.
 
 ---
 
-## 8. Known drift
+## 8. Whether a proxy is in front — two keys
 
-**One fact, two keys — open.** *Is a proxy in front of this server?* is
-answered twice:
-
-- `auth.trust_proxy` installs werkzeug's `ProxyFix` for one hop, so sign-in
-  builds the public URL, and every address the server reads — the limiter's
-  included — becomes the one the proxy added;
-- `rate_limit.trust_proxy` makes the limiter alone take the **first**
-  `X-Forwarded-For` entry, the one a visitor can write when the proxy appends
-  to the header.
-
-With the first on, the second adds only that forgeable reading; and the first
-cannot be set without sign-in (`auth` requires providers), so a server with no
-sign-in behind a proxy has only the forgeable one. One key, read once by the
-server, is the fix.
+The two keys are § 4's rows, `auth.trust_proxy` and `rate_limit.trust_proxy`.
+What each makes the server believe about a visitor's address, how they
+combine, and what a visitor can forge is
+[`ops/access-control.md`](?doc=ops/access-control.md) § 4.2; how to run the
+server behind a proxy, [`ops/deployment.md`](?doc=ops/deployment.md) § 2.

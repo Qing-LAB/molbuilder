@@ -165,8 +165,8 @@ def read_xv(path: Union[str, Path]) -> Structure:
     is not your atom ``i`` wherever the run sorted them: a transport
     calculation's seed, device and transmission runs, and a SIESTA vibration's
     runs, whose held atoms it moves.  The file says nothing of it, and this
-    reads the file alone (`model/overview.md` § 2.2b).  To ask about your
-    atoms, take the map of the run that wrote it::
+    reads the file alone (`model/atom-index.md` § 5).  To ask about your atoms,
+    take the map of the run that wrote it::
 
         from molbuilder.postprocess import atom_index_map, read_xv
         struct = read_xv(xv)

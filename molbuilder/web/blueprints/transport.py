@@ -18,10 +18,9 @@ hand-over — nothing is awaiting, so the tab selects and decides):
                                           viewer and `fix`
     GET  /api/transport/record            a calculation's transport
                                           record, COMPOSED ON READ
-                                          (`engines/transport.md`
-                                          § 2a.12): every rung's state
-                                          and every point's, as they are
-                                          now
+                                          (`engines/transport-results.md`):
+                                          every rung's state and every point's,
+                                          as they are now
     GET  /api/transport/pdos              the PDOS of selected atoms at
                                           one point -- a frame and a
                                           voltage -- by orbital type
@@ -91,10 +90,10 @@ def _fence(raw: str):
 
 
 def _engine_refused(engine: str, what: str):
-    """THE ENGINE A TRANSPORT DOOR IS ASKED ON (`engines/transport.md`
-    § 3.8.8): named by the page, never defaulted -- the refusal of none
-    named, or of one that runs no transport in the kind table's sentence --
-    or ``None``, the engine stands.  ``what`` says what the engine is."""
+    """THE ENGINE A TRANSPORT DOOR IS ASKED ON (`engines/transport-tab.md`
+    § 9): named by the page, never defaulted -- the refusal of none named, or
+    of one that runs no transport in the kind table's sentence -- or ``None``,
+    the engine stands.  ``what`` says what the engine is."""
     from molbuilder.kind_table import kind
     if not engine:
         return err(
@@ -140,11 +139,11 @@ def api_transport_describe_attempt() -> Any:
     ``"swap_electrodes"``), never prose to match.
 
     ``&reuses=<folder>`` asks whether the path is a frame set of that
-    transport calculation's junction (`engines/transport.md` § 2a.16, *A
-    frame set of the same junction*): described with that calculation's
-    rename and checked by the one rule (`transport.reuse.frame_set_of`), its
-    summary opening with what it is; one whose frame 0 is another junction
-    answers ``citation: null`` with the refusal as the summary.
+    transport calculation's junction (`engines/transport-reuse.md` § 5, *A
+    frame set of the same junction*): described with that calculation's rename
+    and checked by the one rule (`transport.reuse.frame_set_of`), its summary
+    opening with what it is; one whose frame 0 is another junction answers
+    ``citation: null`` with the refusal as the summary.
     """
     from molbuilder.transport.compose import (CitedPair, ComposeError,
                                               classify_citation,
@@ -168,8 +167,8 @@ def api_transport_describe_attempt() -> Any:
     if refusal is not None:
         return refusal
     # A FRAME SET OF A FINISHED CALCULATION'S JUNCTION, asked beside it
-    # (`engines/transport.md` § 2a.16): described with that calculation's
-    # rename, its own (§ 4), and checked below by the one rule.
+    # (`engines/transport-reuse.md`): described with that calculation's rename,
+    # its own (§ 4), and checked below by the one rule.
     finished = None
     reuses_raw = str(request.args.get("reuses") or "")
     if reuses_raw:
@@ -180,11 +179,11 @@ def api_transport_describe_attempt() -> Any:
             return jsonify({"ok": True, "citation": None,
                             "summary": str(exc), "findings": []}), 200
         swap = finished.task.swap_electrodes
-    # A TRANSPORT CALCULATION'S FOLDER, to reuse it (`engines/transport.md`
-    # § 2a.16): its junction, its description and its template fill the
-    # cards, and Describe writes what `molbuilder describe --reuses` writes.
-    # A description that does not read is said by that door; another
-    # kind's folder is no citation, as any path that is not one.
+    # A TRANSPORT CALCULATION'S FOLDER, to reuse it
+    # (`engines/transport-reuse.md`): its junction, its description and its
+    # template fill the cards, and Describe writes what `molbuilder describe
+    # --reuses` writes.  A description that does not read is said by that door;
+    # another kind's folder is no citation, as any path that is not one.
     from molbuilder import task as _task
     from molbuilder.calcdirs import described
     from molbuilder.kind_table import kind as _kind
@@ -283,7 +282,7 @@ def api_transport_describe_attempt() -> Any:
     # tells them apart instead of reading six confirmations as warnings.
     findings: list = []
     # WHAT THE CITED PAIR'S READ SAID, first: a pair that states no atom
-    # order, taken as the user order (`model/overview.md` § 2.2b, F4).
+    # order, taken as the user order (`model/atom-index.md` § 5.2, F4).
     if isinstance(cited, CitedPair):
         findings.extend(cited.said)
     # THE ENGINE THE JUNCTION IS COMPOSED FOR, asked where it is needed: its
@@ -302,8 +301,8 @@ def api_transport_describe_attempt() -> Any:
         # -- it biases the other end -- so the tab gets what the junction
         # says, as prep does (`compose.junction_said`: its inversion, nothing
         # while extending, where the rename is the finished calculation's
-        # own, § 2a.16; what composing it said), plus `fix` as a WORD it can
-        # act on without matching prose.
+        # own, `engines/transport-reuse.md`; what composing it said), plus
+        # `fix` as a WORD it can act on without matching prose.
         from molbuilder.transport.compose import junction_said
         for note in junction_said(composed, extending=finished is not None):
             findings.append(Issue("warn", note))
@@ -346,9 +345,9 @@ def api_transport_describe_attempt() -> Any:
             # empty card.
             pass
 
-    # WHAT ITS FRAMES ARE (§ 3.8.1): a cited pair's count and its rows as
-    # the set stores them, the frames' post-process's answer -- a cited run
-    # is one structure -- none of them interpreted.
+    # WHAT ITS FRAMES ARE (`engines/transport-tab.md` § 2): a cited pair's
+    # count and its rows as the set stores them, the frames' post-process's
+    # answer -- a cited run is one structure -- none of them interpreted.
     frame_set = answer(cited.structure if isinstance(cited, CitedPair)
                        else None)
     if finished is not None:
@@ -382,15 +381,15 @@ def api_transport_describe_attempt() -> Any:
 
 def _describe_reused(folder: str, root) -> Any:
     """The describe door's answer for a transport calculation's folder,
-    picked to reuse it (`engines/transport.md` § 2a.16, *On the page*): its
-    meta line -- what it computed: its junction's citation, its treatment,
-    its voltages and its window as its runs computed them, where each group
-    stands -- the junction its record holds, for the viewer, in the user
-    order; the citation the cards are drawn for; ``reuses``, the folder; and
-    the bias list and treatment its description holds, an extension's
-    start (§ 2a.16, *Describing it*).  A
-    folder that is not a transport calculation's answers ``citation: null``
-    with the refusal as its summary, as any path that is not citable."""
+    picked to reuse it (`engines/transport-reuse.md` § 11, *On the page*): its
+    meta line -- what it computed: its junction's citation, its treatment, its
+    voltages and its window as its runs computed them, where each group stands
+    -- the junction its record holds, for the viewer, in the user order; the
+    citation the cards are drawn for; ``reuses``, the folder; and the bias list
+    and treatment its description holds, an extension's start
+    (`engines/transport-reuse.md` § 3, *Describing it*).  A folder that is not
+    a transport calculation's answers ``citation: null`` with the refusal as
+    its summary, as any path that is not citable."""
     from molbuilder.frame_average import answer
     from molbuilder.jobset.rung import citation_of
     from molbuilder.persist import FileRefused
@@ -416,7 +415,7 @@ def _describe_reused(folder: str, root) -> Any:
         recorded, unread = None, str(exc)
     # THE JUNCTION IN THE USER ORDER, once -- the structure the viewer draws
     # and the frames and their rows beside it, one list
-    # (`model/overview.md` § 2.2a).
+    # (`model/atom-index.md` § 4).
     junction = (recorded.structure.restored() if recorded is not None
                 else None)
     # WHAT ITS RUNS COMPUTED (`job-system.md`, *Changed after it ran*): the
@@ -448,9 +447,9 @@ def _describe_reused(folder: str, root) -> Any:
         ", ".join(volts_words(v) for v in computed), window,
         stands] + ([f"its junction's record does not read: {unread}"]
                    if unread else []))
-    # ITS FRAMES, as any citation's are shown (§ 3.8.1, § 2a.9): the
-    # junction's rows as it ran them, stored, and the cited pair's files
-    # against the sha256 the calculation pinned.
+    # ITS FRAMES, as any citation's are shown (`engines/transport-tab.md` § 2,
+    # § 2a.9): the junction's rows as it ran them, stored, and the cited pair's
+    # files against the sha256 the calculation pinned.
     provenance = read_provenance(calc.base) or {}
     frame_set = answer(junction if junction is not None
                        and junction.n_frames > 1 else None,
@@ -472,7 +471,7 @@ def _describe_reused(folder: str, root) -> Any:
         # what the page's EXTENDING line says it describes.
         "window": window,
         # WHAT AN EXTENSION OF IT MAY CHANGE, AND WHAT IS FIXED
-        # (`engines/transport.md` § 2a.16, *Extending it*): the rungs it
+        # (`engines/transport-reuse.md` § 4, *Extending it*): the rungs it
         # keeps, what each control says and the rung whose window a fit is
         # written into -- drawn as they are.
         "extend": extension.to_wire(),
@@ -482,7 +481,7 @@ def _describe_reused(folder: str, root) -> Any:
 @bp.route("/api/transport/fit", methods=["GET"])
 def api_transport_fit() -> Any:
     """THE TRANSMISSION WINDOW FITTED TO A FINISHED GRID
-    (`engines/transport.md` § 2a.16): ``?reuses=<folder>&lo=&hi=[&finer=]``
+    (`engines/transport-reuse.md`): ``?reuses=<folder>&lo=&hi=[&finer=]``
     -- the range asked, fitted to the grid the finished calculation's
     transmission computed (`transport.window.fitted`): its ends, its count
     and the words said of it, which the page's *use these* writes into the
@@ -520,16 +519,16 @@ def api_transport_record() -> Any:
     calculation (`/api/bench/summary`).
 
     Beside the record, the cited frame set as the Results tab's frame-set
-    card draws it (`web/results.md` § 2.5; `engines/transport.md` § 3.8.1):
-    ``frame_set`` -- the composed junction's frames and rows as the set
-    stores them, the describe door's answer (`frame_average.answer`), its
-    ``said`` the cited pair's files checked against the sha256 the record
-    pinned (:func:`cited_pair_said`); ``null`` for one structure, before the
-    first prep composes the junction and while it does not read.  And
-    ``export_doc``, the kind's document of how to read its export
-    (`kind_table`), which the report links.  And ``junction_path``, the
-    composed junction's whole path, which the report draws (`web/results.md`
-    § 0.3: the page composes no path); ``null`` where the record names none.
+    card draws it (`web/results.md` § 2.5; `engines/transport-tab.md` § 2):
+    ``frame_set`` -- the composed junction's frames and rows as the set stores
+    them, the describe door's answer (`frame_average.answer`), its ``said`` the
+    cited pair's files checked against the sha256 the record pinned
+    (:func:`cited_pair_said`); ``null`` for one structure, before the first
+    prep composes the junction and while it does not read.  And ``export_doc``,
+    the kind's document of how to read its export (`kind_table`), which the
+    report links.  And ``junction_path``, the composed junction's whole path,
+    which the report draws (`web/results.md` § 0.3: the page composes no path);
+    ``null`` where the record names none.
 
     Errors: 400 for a path outside the projects tree, or one that is not a
     transport calculation's; 404 for nothing there.
@@ -608,12 +607,11 @@ def _readings_answer(calc) -> Dict[str, Any]:
 @bp.route("/api/transport/digest", methods=["GET"])
 def api_transport_digest() -> Any:
     """WHAT IS KEPT OF EACH TRANSMISSION POINT'S DATA FILE READING
-    (`model/parse.md` § 5e; `engines/transport.md` § 2a.12) -- ``?path=``
-    the calculation's ``task.json`` or folder: per point, each data file's
-    reading, its own and those in its ``shared/`` -- kept, missing, out of
-    date or being read, with its size and the claim of a reading under way,
-    how far it is.  Nothing is read: the page asks it while a reading
-    runs."""
+    (`model/parse.md` § 5e; `engines/transport-results.md`) -- ``?path=`` the
+    calculation's ``task.json`` or folder: per point, each data file's reading,
+    its own and those in its ``shared/`` -- kept, missing, out of date or being
+    read, with its size and the claim of a reading under way, how far it is.
+    Nothing is read: the page asks it while a reading runs."""
     calc, refusal = _transport_calc(str(request.args.get("path") or ""))
     if refusal is not None:
         return refusal
@@ -704,26 +702,26 @@ def api_transport_describe() -> Any:
     (`transport.describe`, which `molbuilder describe` takes too), into a
     folder that holds none -- a description is written by the server's door
     that validated it (`web/handover-procedure.md` § 4).  Once written it
-    is Task setup's to edit, as every kind's is (`engines/transport.md`
-    § 3.8.2a).  This door reads the body, fences the folder in the file
-    layer's words, and answers what the describe answers -- its refusals
-    with their findings, its notes as ``notices``.
+    is Task setup's to edit, as every kind's is (`engines/transport-tab.md`
+    § 4).  This door reads the body, fences the folder in the file layer's
+    words, and answers what the describe answers -- its refusals with their
+    findings, its notes as ``notices``.
 
     With ``reuses`` -- a transport calculation's folder, picked to reuse it
-    (`engines/transport.md` § 2a.16) -- it writes what `molbuilder describe
+    (`engines/transport-reuse.md`) -- it writes what `molbuilder describe
     --reuses` writes: that calculation's description and its label, its
-    junction's citation -- its own, or a frame set of it, ``junction``
-    naming which -- as the cards change its voltages, its rungs' values and
-    its shared ones, an extension's limits refused here (the tab's to
-    hold); its template; its job request.  The junction itself and the
-    pseudopotentials are its first prep's (§ 2a.16, *Describing it*).
+    junction's citation -- its own, or a frame set of it, ``junction`` naming
+    which -- as the cards change its voltages, its rungs' values and its shared
+    ones, an extension's limits refused here (the tab's to hold); its template;
+    its job request.  The junction itself and the pseudopotentials are its
+    first prep's (`engines/transport-reuse.md` § 3, *Describing it*).
     """
     from molbuilder.projects import projects_root
 
     body = request.get_json(silent=True) or {}
-    # THE ENGINE IS THE PANEL THE PERSON DESCRIBED ON (`engines/transport.md`
-    # § 3.8.8), named by the page and never defaulted; one that runs no
-    # transport is refused, saying why.
+    # THE ENGINE IS THE PANEL THE PERSON DESCRIBED ON
+    # (`engines/transport-tab.md` § 9), named by the page and never defaulted;
+    # one that runs no transport is refused, saying why.
     engine = str(body.get("engine") or "")
     refusal = _engine_refused(engine, "the calculation is described on")
     if refusal is not None:
@@ -741,9 +739,9 @@ def api_transport_describe() -> Any:
     swap = body.get("swap_electrodes")
     if swap is not None and not isinstance(swap, bool):
         return err("swap_electrodes is true or false", 400)
-    # PER-RUNG BAGS, the shape `task.stages` carries (`engines/transport.md`
-    # § 3.8.2a): a rung's tab writes that rung's bag, so the rung is the
-    # person's answer and nothing here routes.
+    # PER-RUNG BAGS, the shape `task.stages` carries
+    # (`engines/transport-tab.md` § 4): a rung's tab writes that rung's bag, so
+    # the rung is the person's answer and nothing here routes.
     bags = body.get("stages") or {}
     if (not isinstance(bags, dict)
             or not all(isinstance(v, dict) for v in bags.values())):
@@ -755,7 +753,7 @@ def api_transport_describe() -> Any:
     if not isinstance(shared_chosen, dict):
         return err("shared must be an object", 400)
     typed = str(body.get("name") or "")
-    # THE PLAN ALONE (`engines/transport.md` § 2a.16, *On the page*): the
+    # THE PLAN ALONE (`engines/transport-reuse.md` § 11, *On the page*): the
     # same checks, then what the description would copy and run, written
     # nowhere the person sees -- no folder needed.
     plan_only = body.get("plan", False)
@@ -848,8 +846,8 @@ def api_transport_describe() -> Any:
 @bp.route("/api/transport/schema", methods=["GET"])
 def api_transport_schema() -> Any:
     """The transport tab's TWO surfaces, both from the catalogue narrowed to
-    the kind (`engines/transport.md` § 3.8.2; the markers decide which
-    value lands where, `catalogue_to_form_schema(surface=)`).
+    the kind (`engines/transport-tab.md` § 3; the markers decide which value
+    lands where, `catalogue_to_form_schema(surface=)`).
 
     ``?surface=rung`` (the default) is the per-rung form -- what a stage's
     overrides may hold (`template.why_not_in`: never a run setting, a
@@ -866,11 +864,12 @@ def api_transport_schema() -> Any:
     each field carries its value and where it came from (`form-schema.md`
     § 1.1) -- the shared panel holding the citation's answers (a
     deck's, a record's, or none; a `citation` row it does not answer is
-    not chosen, § 3.8.3), and a rung's tab showing what the rung runs
-    unless it sets its own.  A rung's tab also takes ``&shared=<json>``,
-    what the shared panel holds, since a rung's value can follow a shared
-    one (the transmission grid starts at the SCF's).  The answer names the
-    citation's source so the page can say where the numbers came from.
+    not chosen, `engines/transport-tab.md` § 5), and a rung's tab showing what
+    the rung runs unless it sets its own.  A rung's tab also takes
+    ``&shared=<json>``, what the shared panel holds, since a rung's value can
+    follow a shared one (the transmission grid starts at the SCF's).  The
+    answer names the citation's source so the page can say where the numbers
+    came from.
     """
     from molbuilder.projects import projects_root
     from molbuilder.transport.citation_defaults import (asked_of_the_person,
@@ -886,17 +885,18 @@ def api_transport_schema() -> Any:
             f"surface must be 'rung' or 'shared', "
             f"not {surface!r}",
             400)
-    # ONE ANSWER PER ENGINE (`engines/transport.md` § 3.8.8): the engine is
-    # the panel the form is drawn on, named by the page, never defaulted --
-    # and one that runs no transport is refused, saying why.
+    # ONE ANSWER PER ENGINE (`engines/transport-tab.md` § 9): the engine is the
+    # panel the form is drawn on, named by the page, never defaulted -- and one
+    # that runs no transport is refused, saying why.
     engine = str(request.args.get("engine") or "")
     refusal = _engine_refused(engine, "whose form this is")
     if refusal is not None:
         return refusal
-    # ONE RUNG'S TAB (§ 3.8.2a): `&rung=<name>` narrows the rung surface to
-    # the items that rung owns plus the ones any rung may set.  Without it
-    # the answer is every rung item at once, and it carries the rung list
-    # -- name, ladder index, one-line note -- the tab strip is built from.
+    # ONE RUNG'S TAB (`engines/transport-tab.md` § 4): `&rung=<name>` narrows
+    # the rung surface to the items that rung owns plus the ones any rung may
+    # set.  Without it the answer is every rung item at once, and it carries
+    # the rung list -- name, ladder index, one-line note -- the tab strip is
+    # built from.
     rung = str(request.args.get("rung") or "") or None
     if rung is not None and (surface != "rung"
                              or rung not in TRANSPORT_STAGES):
@@ -911,8 +911,8 @@ def api_transport_schema() -> Any:
     template = None
     held = None
     # WHAT THE CITATION ASKS OF THE PERSON joins the shared panel -- a pair's
-    # pseudopotential directory (§ 3.8.1) -- by the rule the describe door's
-    # check asks too.
+    # pseudopotential directory (`engines/transport-tab.md` § 2) -- by the rule
+    # the describe door's check asks too.
     asks: tuple = ()
     try:
         shared = json.loads(request.args.get("shared") or "{}")
@@ -925,10 +925,10 @@ def api_transport_schema() -> Any:
             "stage's tab",
             400)
     if reuses:
-        # A CALCULATION THAT REUSES A FINISHED ONE (`engines/transport.md`
-        # § 2a.16): both surfaces drawn from that calculation's template,
-        # its shared values fixed, and a rung's tab holding its own
-        # overrides.
+        # A CALCULATION THAT REUSES A FINISHED ONE
+        # (`engines/transport-reuse.md`): both surfaces drawn from that
+        # calculation's template, its shared values fixed, and a rung's tab
+        # holding its own overrides.
         from molbuilder.transport.reuse import ReuseError, reused
         try:
             # ITS TEMPLATE HELD AND READ by `reused` (`Calculation.held`).
@@ -985,10 +985,10 @@ def api_transport_schema() -> Any:
                                       surface=surface, rung=rung,
                                       template=template, asks=asks)
     if reuses and extension.fixes(surface=surface, rung=rung):
-        # AN EXTENSION'S KEPT VALUES (`engines/transport.md` § 2a.16,
-        # *Extending it*): the shared panel and the rungs that run once,
-        # every field drawn at the value the finished calculation ran with,
-        # never a control and never collected -- the one door's lock
+        # AN EXTENSION'S KEPT VALUES (`engines/transport-reuse.md` § 4,
+        # *Extending it*): the shared panel and the rungs that run once, every
+        # field drawn at the value the finished calculation ran with, never a
+        # control and never collected -- the one door's lock
         # (`transport.reuse.Extension.locked`).
         for sec in schema["sections"]:
             for f in sec["fields"]:
@@ -1006,8 +1006,8 @@ def api_transport_schema() -> Any:
             # own overrides, which the tab starts from.
             response["held"] = held
         # NO SECOND FILTER HERE: which fields a rung's tab offers is the
-        # schema builder's, by the catalogue's markers (`transport.md`
-        # § 3.8.2; the run settings dropped by `surface="rung"`, 2026-10-18).
+        # schema builder's, by the catalogue's markers (`transport-tab.md` § 3;
+        # the run settings dropped by `surface="rung"`, 2026-10-18).
     response["schema"] = schema
     return jsonify(response)
 
@@ -1020,9 +1020,9 @@ def _panel_template(answers, shared: Dict[str, Any], *, label: str,
     the text by `citation_defaults.transport_template_text`), which the
     schema route draws both surfaces from, so the tab cannot show one
     calculation and describe another (plan § 5w K7).  A blank is written
-    valueless: a `citation` row (§ 3.8.3), and a blank electronic state is
-    "work it out" on the whole junction at prep, which the chemistry card
-    beside the panel shows.
+    valueless: a `citation` row (`engines/transport-tab.md` § 5), and a blank
+    electronic state is "work it out" on the whole junction at prep, which the
+    chemistry card beside the panel shows.
 
     Raises ``ValueError`` -- the value, or a citation the template's door
     refuses.

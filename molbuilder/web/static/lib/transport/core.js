@@ -1,5 +1,5 @@
 /* Transport-calculation tab core — the COMPOSITE's describe surface
- * (engines/transport.md § 3.8).
+ * (engines/transport-tab.md).
  *
  * ONE driver: the junction citation.  Picking the relaxed junction -- a
  * run's folder, or a structure pair's .xyz (the shared tree-picker; what
@@ -10,9 +10,9 @@
  * selected folder by its server door (no hand-over -- user ruling
  * 2026-08-29: nothing is awaiting, so the tab selects and decides; the
  * shared sender in lib/task-handover.js names the folder, and the door
- * refuses a described one -- transport.md § 3.8.2a).  There is no sidebar commit channel here: a
- * second way to fill the viewer would be a second source for the
- * composite's one fact (molview.md § 9.3a, one level up).
+ * refuses a described one -- transport-tab.md § 4).  There is no sidebar
+ * commit channel here: a second way to fill the viewer would be a second
+ * source for the composite's one fact (molview.md § 9.3a, one level up).
  *
  * What the forms hold (schema-driven from /api/transport/schema) -- the
  * shared panel and each rung's tab -- and the cited junction persist
@@ -59,17 +59,16 @@ const WORKSPACE_TAG = "transport";
      * doesn't fail silently.
      */
     /**
-     * ONE fetch for BOTH surfaces (engines/transport.md 3.8.2): the
-     * catalogue narrowed to the kind, split by the markers on the
-     * server.  `surface` is "rung" -- the per-rung form, whose values
-     * are override bags -- or "shared" -- the panel that edits the
-     * template.  BOTH are drawn from the template this describe will write
-     * (plan § 5w K7), so both carry the junction and are rendered again
-     * whenever it changes; a rung's tab also carries what the shared panel
-     * holds, since a rung's value can follow a shared one (the
-     * transmission grid starts at the SCF's).
-     * Resolves to the answer body; renders an error paragraph and
-     * resolves to null on failure so the page never fails silently.
+     * ONE fetch for BOTH surfaces (engines/transport-tab.md § 3): the
+     * catalogue narrowed to the kind, split by the markers on the server.
+     * `surface` is "rung" -- the per-rung form, whose values are override bags
+     * -- or "shared" -- the panel that edits the template.  BOTH are drawn
+     * from the template this describe will write (plan § 5w K7), so both carry
+     * the junction and are rendered again whenever it changes; a rung's tab
+     * also carries what the shared panel holds, since a rung's value can
+     * follow a shared one (the transmission grid starts at the SCF's).
+     * Resolves to the answer body; renders an error paragraph and resolves to
+     * null on failure so the page never fails silently.
      */
     /* ``isCurrent``, given, is asked before anything is drawn: an answer
      * that lands after a newer ask went out draws nothing (``null``). */
@@ -105,9 +104,9 @@ const WORKSPACE_TAG = "transport";
     }
 
     /* THE ENGINE THE CALCULATION IS DESCRIBED ON is the engine strip's
-     * active tab (engines/transport.md 3.8.8) -- drawn by the page from
-     * the engines molbuilder knows; an engine that runs no transport is a
-     * disabled tab, so it is never this. */
+     * active tab (engines/transport-tab.md § 9) -- drawn by the page from the
+     * engines molbuilder knows; an engine that runs no transport is a disabled
+     * tab, so it is never this. */
     function _engine() {
         var b = root.document.querySelector(
             "#transport-engine-tabs .tab-btn[aria-selected=\"true\"]");
@@ -123,7 +122,7 @@ const WORKSPACE_TAG = "transport";
     /* A card starts FOLDED when none of its fields is this rung's OWN
      * (its `stages` names the rung); the SCF, output and runtime cards
      * are one click away, the rung's own physics is what the eye lands
-     * on (transport.md 3.8.2a). */
+     * on (transport-tab.md § 4). */
     function _foldedUnlessOwned(card, fields) {
         return !fields.some(function (f) {
             return f.stages && f.stages.length;
@@ -159,7 +158,7 @@ const WORKSPACE_TAG = "transport";
         });
     }
 
-    /* THE PER-RUNG FORM IS A TAB PER RUNG (transport.md 3.8.2a): the
+    /* THE PER-RUNG FORM IS A TAB PER RUNG (transport-tab.md § 4): the
      * server answers the rung list -- name, ladder index, one-line note
      * -- and one schema per rung; a tab holds that rung's own items and
      * the ones any rung may set, each written into THAT rung's bag.  Its
@@ -232,8 +231,8 @@ const WORKSPACE_TAG = "transport";
                 // AN EXTENSION OFFERS ITS PER-VOLTAGE STAGES ALONE: the
                 // fixed ones' tabs are drawn but not shown, every field
                 // locked and never collected -- the describe door writes
-                // the finished calculation's own values for them (§ 2a.16,
-                // *On the page*).
+                // the finished calculation's own values for them
+                // (engines/transport-reuse.md § 11, *On the page*).
                 if (_extend) {
                     var offered = rungs.filter(function (r) {
                         return _extend.fixed.indexOf(r.name) === -1;
@@ -340,7 +339,7 @@ const WORKSPACE_TAG = "transport";
      * gets nothing -- its newer draw restores for itself. */
     /* ``held``, given, is what the surface starts from when the note
      * holds nothing of it -- a rung's own values in the calculation this
-     * one reuses (engines/transport.md § 2a.16). */
+     * one reuses (engines/transport-reuse.md). */
     function _restoreFormValues(container, schema, formSchema, surface,
                                 isCurrent, held) {
         return _readFormNote().then(function () {
@@ -364,7 +363,7 @@ const WORKSPACE_TAG = "transport";
                 var names = typed ? Object.keys(saved).filter(function (k) {
                     return !_blank(saved[k]) && !_sameValue(saved[k], own[k]);
                 }) : [];
-                // A BLANK IS NO VALUE TYPED (engines/transport.md § 2a.16,
+                // A BLANK IS NO VALUE TYPED (engines/transport-reuse.md § 11,
                 // *On the page*): the stage's own values, the values typed
                 // over them -- never a blank put over its own.
                 if (typed) {
@@ -690,10 +689,10 @@ const WORKSPACE_TAG = "transport";
     var _chemistry = null;
 
     /* =================================================================
-     *  The COMPOSITE (transport.md § 3.8): cite the junction,
+     *  The COMPOSITE (transport-tab.md): cite the junction,
      *  state the bias, Describe -- the describe door writes the finished
      *  description into the selected folder (no hand-over; user ruling
-     *  2026-08-29; transport.md § 3.8.2a).  The tab's facts are declared
+     *  2026-08-29; transport-tab.md § 4).  The tab's facts are declared
      *  once, above.
      * ================================================================= */
 
@@ -715,7 +714,7 @@ const WORKSPACE_TAG = "transport";
      * answer for an earlier one that lands late is dropped, never adopted
      * over the person's latest choice. */
     var _citeSeq = 0;
-    /* AN EXTENSION HAS ITS OWN LAYOUT (engines/transport.md § 2a.16,
+    /* AN EXTENSION HAS ITS OWN LAYOUT (engines/transport-reuse.md § 11,
      * *On the page*), five parts in order, each card headed as its part
      * (`data-extending`) and the prose a new calculation reads not shown
      * (`data-new-only`): 1. what you are doing (`_paintMode`) and the way
@@ -763,8 +762,8 @@ const WORKSPACE_TAG = "transport";
         if (!_extend) return;
         var name = _extend.name;
         // THE JUNCTION IT DESCRIBES WITH: the finished one as it ran, its
-        // frames counted -- or a frame set of it (engines/transport.md
-        // § 2a.16, *A frame set of the same junction*).
+        // frames counted -- or a frame set of it (engines/transport-reuse.md
+        // § 5, *A frame set of the same junction*).
         var own = _reusedAnswer ? _reusedAnswer.citation : _junction;
         var set = _citesFrameSet();
         var ran = ((_reusedAnswer || {}).frame_set || {}).n_frames || 1;
@@ -903,8 +902,8 @@ const WORKSPACE_TAG = "transport";
     /* VALUES TYPED FOR THE FINISHED CALCULATION BEFORE, brought back by the
      * forms' note onto a stage it offers, which differ from its own: said
      * where they land, with *Use <name>'s own values* -- a value restored
-     * unseen re-runs what it changes (engines/transport.md § 2a.16,
-     * *On the page*). */
+     * unseen re-runs what it changes (engines/transport-reuse.md § 11, *On the
+     * page*). */
     var _restored = {};
     function _paintRestored() {
         var host = _$("transport-extend-restored");
@@ -950,7 +949,7 @@ const WORKSPACE_TAG = "transport";
         host.appendChild(back);
     }
 
-    /* WHAT YOU ARE DOING, in one line (engines/transport.md § 2a.16,
+    /* WHAT YOU ARE DOING, in one line (engines/transport-reuse.md § 11,
      * *On the page*): EXTENDING a finished calculation, or a NEW
      * CALCULATION from the junction cited. */
     function _paintMode() {
@@ -1263,7 +1262,7 @@ const WORKSPACE_TAG = "transport";
             meta.hidden = false;
             meta.replaceChildren(window.molbuilder.dom.codeWords(described.summary || ""));
         }
-        /* WHAT ITS FRAMES ARE (transport.md § 3.8.1), by the one card: its
+        /* WHAT ITS FRAMES ARE (transport-tab.md § 2), by the one card: its
          * rows as the set stores them. */
         var fsHost = _$("transport-junction-frameset");
         import("../frameset/card.js").then(function (mod) {
@@ -1402,7 +1401,8 @@ const WORKSPACE_TAG = "transport";
                           + "citation.  Cited " : null);
                     // LEAVING AN EXTENSION for an unrelated citation: its
                     // voltages were the finished calculation's -- started
-                    // over, as a reload does (§ 2a.16, *On the page*).
+                    // over, as a reload does (engines/transport-reuse.md § 11,
+                    // *On the page*).
                     if (extending && b && b.citation && !_reuses) {
                         _resetBias();
                     }
@@ -1706,7 +1706,7 @@ const WORKSPACE_TAG = "transport";
     }
     var _sharedSchema = null;      // the shared panel's, by _fetchAndRenderShared
 
-    /* THE SHARED PANEL (engines/transport.md 3.8.2): the items the
+    /* THE SHARED PANEL (engines/transport-tab.md § 3): the items the
      * catalogue marks `shared` for transport, which bind every rung and
      * edit the TEMPLATE.  Its values are the citation's answers -- a
      * deck's, a record's, or none -- so it is rendered again whenever

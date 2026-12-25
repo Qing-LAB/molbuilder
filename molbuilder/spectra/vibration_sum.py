@@ -3,9 +3,10 @@ table names for a SIESTA vibration (``sum``, `execution/architecture.md`
 § 3.3; a PySCF vibration's pair names none, its one run giving every
 displacement): its force-constant stages compared, a displacement sweep
 (`engines/vibration.md` § 5.9), where it has two or more; and its Raman
-across the stages at a laser, the table as a file (§ 5.12, part 0.1, item
-7), where it has a *Refine Raman* stage.  A calculation with neither says
-why, in both rules' words (`spectra.displacement_sweep.why_no_sweep`,
+across the stages at a laser, the table as a file (`engines/vibration-raman.md`
+§ 3.1, item 7), where it has a *Refine Raman* stage.  A calculation with
+neither says why, in both rules' words
+(`spectra.displacement_sweep.why_no_sweep`,
 `spectra.raman_stages.why_no_refinement`).
 
 MODULE  spectra.vibration_sum (floor 6, the kind's summary

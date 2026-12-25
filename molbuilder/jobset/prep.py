@@ -332,12 +332,11 @@ def this_prep_lines(stage: str, takes) -> List[str]:
 
 def _order_said(task, base: Path) -> list:
     """WHAT THE PAIR THIS CALCULATION IS OF STATES OF ITS ORDER, when it
-    states none (`model/overview.md` § 2.2b, F4): prep takes it as the user
-    order of this calculation, the warning said -- its structure's pair, or
-    a transport calculation's cited pair (`rung.cited_pair_path`), the
-    codec's read notice from its one read (`StructureCodec.load`).  A pair
-    that does not read says nothing here: the read that builds refuses
-    it."""
+    states none (`model/atom-index.md` § 5.2, F4): prep takes it as the user
+    order of this calculation, the warning said -- its structure's pair, or a
+    transport calculation's cited pair (`rung.cited_pair_path`), the codec's
+    read notice from its one read (`StructureCodec.load`).  A pair that does
+    not read says nothing here: the read that builds refuses it."""
     from ..workingcopy_structure import ORDER_NOT_STATED, StructureCodec
     path = structure_path(task, base) or cited_pair_path(task, base)
     if path is None:
@@ -576,10 +575,10 @@ def prep_calculation(calc, stage: Optional[str], *,
     ``copied`` -- a member of a group copied in from the finished
     calculation a transport calculation reuses (its kind's reuse part): its files
     planned as any stage's, no run opened -- its runs are the copies, which
-    the entry plans after it (`engines/transport.md` § 2a.16).  ``reuse``
-    is what the kind's own reuse decided for this prep (its description's
-    ``reuse`` part, `kind_table.description_part`), handed to its own rung
-    builder whole -- the conductor reads nothing in it.
+    the entry plans after it (`engines/transport-reuse.md`).  ``reuse`` is what
+    the kind's own reuse decided for this prep (its description's ``reuse``
+    part, `kind_table.description_part`), handed to its own rung builder whole
+    -- the conductor reads nothing in it.
 
     ``findings``, when given, receives what each deck's checks said
     (`script_emit.prepare_deck`) -- the terminal also reads them on stderr as
@@ -1315,9 +1314,9 @@ def _open_attempts(calc, stage: str, *, plan, copied: bool = False,
     it (:func:`_move_progress_channel_into`).  A stage that opens no run --
     one launched, prepared again for its job request, whose next launch
     opens the next one (`execution/job-request.md` § 5), or one ``copied``
-    in, whose runs are the copies (`engines/transport.md` § 2a.16) -- has
-    none for it to go to: it is taken out (:func:`_drop_progress_channel`),
-    and ``[]`` returned."""
+    in, whose runs are the copies (`engines/transport-reuse.md`) -- has none
+    for it to go to: it is taken out (:func:`_drop_progress_channel`), and
+    ``[]`` returned."""
     from .materialize import ever_launched, open_sweep_run, prepare_attempt
 
     job = calc.job(stage)
@@ -1562,10 +1561,10 @@ def _seed_trajectory_log(struct, cfg, base: Path, *, engine: str,
     ``names`` are the deck's
     stage's (`runfiles.RunNames`): the seed is the FIRST run's log, named as
     that run names it.
-    Its header states its atoms' indices (`model/overview.md` § 2.2b): the
-    deck's structure listed by engine index, both columns from its order
-    record -- the engine column alone for a structure of its own (an
-    electrode cell, `kind_table.own_structure`).
+    Its header states its atoms' indices (`model/atom-index.md` § 5): the
+    deck's structure listed by engine index, both columns from its order record
+    -- the engine column alone for a structure of its own (an electrode cell,
+    `kind_table.own_structure`).
     """
     if not cfg.write_molwatch_log:
         return
@@ -1800,7 +1799,7 @@ class PrepAnswer:
     #: A prep that opened no run of its own: a launched stage prepared again
     #: for its job request, its next launch opening its next run
     #: (`execution/job-request.md` § 5), or a stage copied in from a
-    #: finished calculation (`engines/transport.md` § 2a.16).
+    #: finished calculation (`engines/transport-reuse.md`).
     launched: bool = False
     #: The attempt opened or reused (`materialize.Attempt`), with the
     #: stage's own files.
@@ -1853,7 +1852,7 @@ class PrepAnswer:
     sequence: Optional[dict] = None
     #: A CALCULATION THAT REUSES A FINISHED ONE: the manifest -- each group
     #: of the prep copied in, its runs, or prepared here and why
-    #: (the reuse part's ``Reuse``; `engines/transport.md` § 2a.16) -- the same
+    #: (the reuse part's ``Reuse``; `engines/transport-reuse.md`) -- the same
     #: on every answer of the prep.  ``None`` otherwise.
     copied: Optional[object] = None
     #: A PREVIEW: the plan, stopped before the save, named by its identity
@@ -1944,7 +1943,7 @@ class PrepAnswer:
                     for att, pt in self.points]
         elif copies:
             # ITS RUNS ARE THE FINISHED CALCULATION'S, launched runs of this
-            # one (`engines/transport.md` § 2a.16).
+            # one (`engines/transport-reuse.md`).
             out.append(f"{prepared} {stage}: copied in -- "
                        + ", ".join(rel_to(base, c.run) for c in copies)
                        + f" from {self.copied.name}; its next launch opens "
@@ -3030,7 +3029,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
             if on_found is not None:
                 on_found(description.findings)
             # 4a · A CALCULATION THAT REUSES A FINISHED ONE
-            #      (`engines/transport.md` § 2a.16): each group none of
+            #      (`engines/transport-reuse.md`): each group none of
             #      whose members is launched here, COPIED IN or prepared
             #      here -- decided before anything is planned, in the
             #      ladder's order -- the manifest.  A group copied in is in
@@ -3061,7 +3060,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
                     # WHAT THE KIND'S OWN REUSE DECIDED, handed to its rung
                     # builder whole (`transport.rung._contours` reads what
                     # each of its points computes, a launched rung's as its
-                    # decks record it; `engines/transport.md` § 2a.16).
+                    # decks record it; `engines/transport-reuse.md`).
                     reuse=reuse)
                     for at in members[n]]
         except step_errors() as exc:
@@ -3314,7 +3313,7 @@ def _prep_groups(calc, numbers: List[int], *, target, allocation,
         return sorted(again + kept_as_is,
                       key=lambda a: order.get(a.stage, len(order)))
     # 2c · EVERY RUN OF EACH GROUP COPIED IN, into the same plan
-    #      (`engines/transport.md` § 2a.16): a run of a member prepared here
+    #      (`engines/transport-reuse.md`): a run of a member prepared here
     #      and never launched removed first, each run's launch record last.
     if reuse is not None:
         # ...by the kind's own reuse, the part that decided it.

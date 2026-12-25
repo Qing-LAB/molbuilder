@@ -1,7 +1,7 @@
 """What a transmission point says of its DOS -- its total, its regions', the
 leads', the eigenchannels and a selection's PDOS -- for the transport report,
 its data file and a PDOS from the files alike (`web/results.md` § 2.5;
-`engines/transport.md` § 2a.12): **one sum** (:func:`summed_pdos`) of a
+`engines/transport-results.md`): **one sum** (:func:`summed_pdos`) of a
 region's atoms and of a selection's.
 
 **Read through the SIESTA family's parser** (`model/parse.md` § 5e): the
@@ -67,7 +67,7 @@ def energies_of(folder, label: str) -> List[float]:
     """The energies a point's run computed, ascending, at full precision
     -- its first data file's, through the parser
     (`tbtrans_nc.energies`; a polarized run's two are one grid), never the
-    five decimals its text files print (`engines/transport.md` § 2a.16).
+    five decimals its text files print (`engines/transport-reuse.md`).
     :class:`TbtError` when the folder holds none."""
     from ..parse.engines.tbtrans_nc import data_files, energies
     files = data_files(folder, label)
@@ -78,8 +78,7 @@ def energies_of(folder, label: str) -> List[float]:
 
 def point_data_files(folder, label: str) -> List[Path]:
     """Every data file a point's DOS by region asks: the point's own and
-    those in its ``shared/``, recursively (`engines/transport.md`
-    § 2a.16)."""
+    those in its ``shared/``, recursively (`engines/transport-reuse.md`)."""
     from ..parse.engines.tbtrans_nc import data_files
     from .energies import SHARED_DIR
     folder = Path(folder)
@@ -93,7 +92,7 @@ def readings(folder, label: str) -> List[object]:
     """What is kept of each of the point's data files' readings
     (:func:`point_data_files`, `tbtrans_nc.kept_state`); a run of ours holds
     each, so a kept one stating no user index is out of date
-    (`model/overview.md` § 2.2b)."""
+    (`model/atom-index.md` § 5)."""
     from ..parse.engines.tbtrans_nc import kept_state
     return [kept_state(p, need_user=True)
             for p in point_data_files(folder, label)]
@@ -105,9 +104,9 @@ def _sum(a: List[float], b: List[float]) -> List[float]:
 
 def point_atoms(folder):
     """THE ATOM INDEX MAP of a transmission point's files -- its run's deck's
-    (`runs.atom_index_map_of`, `model/overview.md` § 2.2b), and its
-    ``shared/`` files' too: the finished point it shares with ran the same
-    structure (`engines/transport.md` § 2a.16)."""
+    (`runs.atom_index_map_of`, `model/atom-index.md` § 5), and its ``shared/``
+    files' too: the finished point it shares with ran the same structure
+    (`engines/transport-reuse.md`)."""
     from ..runs import atom_index_map_of, run_of
     run = run_of(folder)
     if run is None:
@@ -117,9 +116,9 @@ def point_atoms(folder):
 
 
 def _checked(reading, expected, name: str) -> None:
-    """THE DIGEST AGAINST ITS CALCULATION'S RECORD (`model/overview.md`
-    § 2.2b, F7): the map a reading states must be ``expected`` -- the
-    composed junction's, every junction rung's deck being written from it
+    """THE DIGEST AGAINST ITS CALCULATION'S RECORD (`model/atom-index.md`
+    § 5.2, F7): the map a reading states must be ``expected`` -- the composed
+    junction's, every junction rung's deck being written from it
     -- or the regions and a selection would name other atoms; refused by
     name."""
     got = reading.atom_index_map
@@ -205,7 +204,7 @@ def point_dos(folder, label: str, regions: Dict[str, Sequence[int]],
             if expected is not None:
                 _checked(reading, expected, data[c].name)
             # THE ATOMS ITS DOS COVERS -- TBtrans's device region, the only
-            # atoms it computes a DOS for (`engines/transport.md` § 2a.12,
+            # atoms it computes a DOS for (`engines/transport-results.md` § 6,
             # *How each DOS is made*), by engine index.
             d["device_atoms"] = device_atoms(reading)
             # THE READING IT IS, named: its digest and the data file's
@@ -333,14 +332,13 @@ def summed_pdos(readings: Sequence[Tuple[str, Any]],
                 basis_said: str = "") -> Dict:
     """THE ONE SUM of a selection's PDOS, and so of a region's
     (:func:`_by_label`; `web/results.md` § 2.5;
-    `engines/transport.md` § 2a.12, *A PDOS of the atoms you choose, from
+    `engines/transport-results.md` § 6, *A PDOS of the atoms you choose, from
     the files*): over ``readings`` -- each a channel's kept reading, named --
     the DOS columns of ``atoms`` (0-based, the device run's order) that the
-    reading covers, narrowed to the orbitals of type ``orbitals`` by
-    ``basis`` (each atom's ``(l, m)``, :func:`per_atom`; ``None`` for
-    ``"all"``), the channels summed.  ``{energy_ev, pdos, atoms,
-    outside_device, orbitals}``; :class:`TbtError` names what cannot
-    answer."""
+    reading covers, narrowed to the orbitals of type ``orbitals`` by ``basis``
+    (each atom's ``(l, m)``, :func:`per_atom`; ``None`` for ``"all"``), the
+    channels summed.  ``{energy_ev, pdos, atoms, outside_device, orbitals}``;
+    :class:`TbtError` names what cannot answer."""
     import numpy as np
     asked = sorted({int(a) for a in atoms})
     if not asked:
@@ -483,7 +481,7 @@ def read_points(calc, *, fresh: bool = False, take_over: bool = False,
     out: List[Dict] = []
     for entry in point_readings(calc):
         # THE POINT'S ATOM INDEX MAP, its run's deck's -- each digest states
-        # it (`model/overview.md` § 2.2b), its `shared/` ones too.
+        # it (`model/atom-index.md` § 5), its `shared/` ones too.
         atoms = None
         for k in entry["readings"]:
             rel = str(k.path.relative_to(base))
@@ -534,15 +532,14 @@ def read_points(calc, *, fresh: bool = False, take_over: bool = False,
 def pdos_from_files(data_file, point, *, atoms=(), labels=(), regions=(),
                     orbitals="all") -> Dict[str, Any]:
     """THE PDOS OF A MIXED SELECTION FROM THE FILES -- ``postprocess.pdos``'s
-    question, answered here (its words there; `engines/transport.md`
-    § 2a.12, *A PDOS of the atoms you choose, from the files*): the point
-    ``point`` of the data file ``data_file``, the union of ``atoms`` (user
-    indices), every atom carrying one of ``labels`` and every atom of
-    ``regions``, narrowed to ``orbitals``; each digest the file names read as
-    the reading the file was composed from (`tbtrans_nc.kept_at`) and summed
-    by the report's one sum (:func:`summed_pdos`), a point that shares
-    energies joined as the report joins it.  :class:`TbtError` names what
-    cannot answer."""
+    question, answered here (its words there; `engines/transport-results.md`
+    § 6, *A PDOS of the atoms you choose, from the files*): the point ``point``
+    of the data file ``data_file``, the union of ``atoms`` (user indices),
+    every atom carrying one of ``labels`` and every atom of ``regions``,
+    narrowed to ``orbitals``; each digest the file names read as the reading
+    the file was composed from (`tbtrans_nc.kept_at`) and summed by the
+    report's one sum (:func:`summed_pdos`), a point that shares energies joined
+    as the report joins it.  :class:`TbtError` names what cannot answer."""
     from ..atom_index import atom_index_map
     from ..atom_permutation import AtomIndexError, checked_indices
     from ..parse.engines.tbtrans_nc import kept_at

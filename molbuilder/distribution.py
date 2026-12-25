@@ -15,7 +15,7 @@ ROLE    statistics of one coordinate, in the unit it is given -- a mode's
         * the general route: a list over the levels (:class:`LevelList`),
           science § 2e.3 -- every distribution here symmetric about 0;
         * :func:`of_state`, a state's distribution by the route its reduced
-          chain takes (`engines/vibration-frames.md` § 9.1's diagram);
+          chain takes (`engines/vibration-postprocessing.md` § 10's diagram);
         * a distribution in another unit (:class:`Scaled`, ``d.scaled(s)``),
           each family's words and record and a family made again from its
           record (:func:`from_record`); the one weights result,
@@ -281,8 +281,8 @@ def _checked_points(points, noun: str = "point") -> np.ndarray:
     the weights' (:func:`points_weights`), a mode's frames' and the probe's
     (`vibration.weights_of_frames`), the bond check's and the outermost
     move's: one number or a list of them, each a finite real number
-    (`oscillator._finite_reals`; `engines/vibration-frames.md` § 9.1,
-    *Four facts*), as a flat array -- refused by name otherwise, ``noun``
+    (`oscillator._finite_reals`; `model/datafiles.md`
+    § 2c), as a flat array -- refused by name otherwise, ``noun``
     what a point is called."""
     q = _finite_reals(points)
     if q is None:
@@ -722,14 +722,14 @@ def from_record(record: Any) -> Distribution:
 
 def of_state(state) -> Distribution:
     """A STATE'S DISTRIBUTION, in ``x = Q / Q_zp`` -- by the route its
-    reduced chain takes (`engines/vibration-frames.md` § 9.1's diagram), the
-    family read once (`oscillator_state._family`): the ground state or a
+    reduced chain takes (`engines/vibration-postprocessing.md` § 10's diagram),
+    the family read once (`oscillator_state._family`): the ground state or a
     thermal one, the bell curve; a thermal state with one quantum added, the
-    bell curve times a quadratic; a level, its level; the classical bell
-    curve (a point at 0 K); any other quantum state its list
-    (:class:`LevelList`).  ``state`` is a chain placed on an oscillator --
-    ``chain.on(Oscillator(nu))``; a chain alone is refused by name, its
-    numbers not yet known."""
+    bell curve times a quadratic; a level, its level; the classical bell curve
+    (a point at 0 K); any other quantum state its list (:class:`LevelList`).
+    ``state`` is a chain placed on an oscillator --
+    ``chain.on(Oscillator(nu))``; a chain alone is refused by name, its numbers
+    not yet known."""
     if not (hasattr(state, "chain") and hasattr(state, "oscillator")):
         raise ValueError(
             f"of_state takes a state -- a chain placed on an oscillator, "

@@ -542,8 +542,8 @@ def _evolve(chain: Chain, order: int, precision: float,
 
 def _family(chain: Chain) -> str:
     """THE CLOSED FAMILY a placed, reduced chain is of, found once for the
-    routes (`distribution.of_state`, `engines/vibration-frames.md` § 9.1's
-    diagram) and the means (:func:`_closed_mean`): ``"bell"`` a start
+    routes (`distribution.of_state`, `engines/vibration-postprocessing.md`
+    § 10's diagram) and the means (:func:`_closed_mean`): ``"bell"`` a start
     alone, a level aside; ``"quantum added"`` and ``"quantum removed"`` a
     thermal start and one event; ``"level"`` a level alone -- or ``""``, any
     other chain: its list."""

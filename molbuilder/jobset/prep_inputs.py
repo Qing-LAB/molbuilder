@@ -38,7 +38,7 @@ def _declared_execution_pins(request, bench_override=None):
     (`resolve.declared_run_shape`, `resolve.card_settings`).
 
     Returns ``(pins, axes, value_axes)``: the one-point non-machine values
-    as a pins dict, the machine-answered entries untouched (the grid's
+    as a pins dict, the launch-shape entries untouched (the grid's
     axes), and the MULTI-point non-machine entries as value axes --
     ``{name: [points...]}`` -- which `bench_inputs` crosses with the
     machine grid so every trial's deck carries its coordinates
@@ -93,7 +93,7 @@ def _declared_execution_pins(request, bench_override=None):
         it = items[name]                     # every name: the checker's
         pts = [_T.spell(it, v) for v in pts]
         if it.allocation:
-            axes[name] = pts                 # machine-answered: the grid's
+            axes[name] = pts                 # launch shape: the grid's
             continue                         # business, never a value
         if len(pts) > 1:
             value_axes[name] = pts           # a VALUE AXIS (§ 4.3a): the
@@ -497,7 +497,7 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
 
     # THE DECLARED OVERRIDE LANE, split before anything is decided (user
     # rule, 2026-08-20): one-point non-machine entries are pins -- values
-    # in force for every trial -- and the machine-answered entries are the
+    # in force for every trial -- and the launch-shape entries are the
     # grid's axes.
     declared_pins, declared_axes, value_axes = _declared_execution_pins(
         request, bench_override)
@@ -525,7 +525,7 @@ def bench_inputs(calc, target, *, bench_override=None, report=None,
     mixed = gpu_flags is not None
 
     # The axes come from the split above -- the value entries already left
-    # as pins or value axes, so what remains is machine-answered by
+    # as pins or value axes, so what remains is launch shape by
     # construction, and one of the grid's own (`template.GRID_AXES`: the
     # checker the split asks refuses a row naming any other).
     declared = {k: list(v) for k, v in declared_axes.items()}

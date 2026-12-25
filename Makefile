@@ -18,12 +18,10 @@ PYTEST    ?= $(PY) -m pytest
 help:
 	@grep -E '^\.PHONY|^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | head -20
 
-# Every test except `slow` and the atom-list (browser-only) file, e2e
-# included.  What a commit must pass is the tests it touched, through
-# tools/testrun.py (docs/process/testing.md § 7).
+# Every test except `slow`, e2e included.  What a commit must pass is the
+# tests it touched, through tools/testrun.py (docs/process/testing.md § 7).
 test:
 	$(PYTEST) -q --no-header \
-		--ignore=tests/test_atom_list_render_paths.py \
 		-m "not slow"
 
 # Full sweep INCLUDING slow-marked tests.  Use before pushing a

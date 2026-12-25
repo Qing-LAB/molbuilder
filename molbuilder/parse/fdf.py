@@ -255,7 +255,7 @@ class FdfParams:
     #: THE LARGEST GAP AN OPTICAL CALL SUMMED A PAIR OF STATES TO, in Ry --
     #: ``Optical.Energy.Maximum`` (`Src/optical.F`), the run's own cutoff:
     #: what a Raman view's spectra may be cut below (`spectra.raman`,
-    #: `engines/vibration.md` § 5.12).  ``None`` where the deck states none.
+    #: `engines/vibration-raman.md` § 3).  ``None`` where the deck states none.
     optical_energy_max_ry: Optional[float] = None
 
 

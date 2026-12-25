@@ -48,7 +48,7 @@ LatticeConstant 1.0 Ang
 
 # --- Atomic coordinates ---
 # The rows are read from the file beside this deck: the structure's as prep wrote them, or
-# this call's own, written by the run's python (engines/vibration.md 5.11).
+# this call's own, written by the run's python (engines/vibration-siesta-run.md § 4).
 AtomicCoordinatesFormat Ang
 %block AtomicCoordinatesAndAtomicSpecies < coordinates.fdf
 

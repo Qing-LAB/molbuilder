@@ -2,8 +2,8 @@
 
 **Role:** contract
 **Domain:** execution
-**Owns:** the jobset words (calculation, task, stage, group, run, run of points, warm and cold, saved state); the task acted on group by group; the states of a stage and a group, and the acts that move them; *Changed since prepared*; the next step; the prep protocol (§ 5.0); the verbs' grammar and printed commands (§ 5.3); what a stage takes, `--from` / `--cold` / `--gather`, and launching again (§ 5.4); the launch protocol (§ 6.0); a sequence of groups; `molbuilder jobs` (§ 6.0a); every refusal and its way on; the benchmark verbs (§ 7)
-**Read with:** [`running-a-job.md`](?doc=execution/running-a-job.md) (a run at run time, and its states, § 4.2) · [`runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of points) · [`job-request.md`](?doc=execution/job-request.md) (the request's keys, groups § 3.3) · [`project-layout.md`](?doc=execution/project-layout.md) (the folder on disk) · [`checkpointing.md`](?doc=execution/checkpointing.md) (saved states, § 9) · [`scheduler.md`](?doc=execution/scheduler.md) (placement and the header) · [`job-contracts.md`](?doc=execution/job-contracts.md) (file formats) · [`architecture.md`](?doc=execution/architecture.md) (the floors and doors) · [`submission.md`](?doc=execution/submission.md) (nothing sent unseen, one job at a time) · [`generator.md`](?doc=execution/generator.md) (the benchmark) · [`worked-example.md`](?doc=execution/worked-example.md) (one calculation, end to end)
+**Owns:** the jobset words (calculation, task, stage, group, run, run of points, warm and cold, saved state, run script, the ledger); the task acted on group by group; the states of a stage and a group, and the acts that move them; *Changed since prepared*; the next step; the prep protocol (§ 5.0); the verbs' grammar and printed commands (§ 5.3); what a stage takes, `--from` / `--cold` / `--gather`, and launching again (§ 5.4); the launch protocol (§ 6.0); a sequence of groups; `molbuilder jobs` (§ 6.0a); every refusal and its way on; the benchmark verbs (§ 7)
+**Read with:** [`execution/running-a-job.md`](?doc=execution/running-a-job.md) (a run at run time, and its states, § 4.2) · [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of points) · [`execution/job-request.md`](?doc=execution/job-request.md) (the request's keys, groups § 3.3) · [`execution/project-layout.md`](?doc=execution/project-layout.md) (the folder on disk) · [`execution/checkpointing.md`](?doc=execution/checkpointing.md) (saved states, § 9) · [`execution/scheduler.md`](?doc=execution/scheduler.md) (placement and the header) · [`execution/job-contracts.md`](?doc=execution/job-contracts.md) (file formats) · [`execution/architecture.md`](?doc=execution/architecture.md) (the floors and doors) · [`execution/submission.md`](?doc=execution/submission.md) (nothing sent unseen, one job at a time) · [`execution/generator.md`](?doc=execution/generator.md) (the benchmark) · [`execution/worked-example.md`](?doc=execution/worked-example.md) (one calculation, end to end)
 
 ---
 
@@ -51,16 +51,23 @@ numbered sections say how each part works.
 
 ### The words
 
+The project's word index is [`README.md`](?doc=README.md), *Words this
+repository uses in a specific way*; science terms are in
+[`science/overview.md`](?doc=science/overview.md) § 8. The words below are
+this chapter's own.
+
 | word | what it is |
 |---|---|
-| **calculation** | one folder, described once by `task.json` and its template, and asked to run by its job request, `job-request.json` ([`job-request.md`](?doc=execution/job-request.md)) |
+| **calculation** | one folder, described once by `task.json` and its template, and asked to run by its job request, `job-request.json` ([`execution/job-request.md`](?doc=execution/job-request.md)) |
 | **task** | the calculation, as the verbs name it: `jobset prep task`, `launch task`, `summarize task` |
 | **stage** | one step of the calculation's ladder — `coarse`, `relax`, `device` — named in the description |
 | **group** | the stages one number names in the job request: stages that take nothing from each other, prepared together and launched together as one job (*The task*) |
-| **run** | one launch of a stage. Every launch is a new run, numbered on from the last, each its own folder: `01_coarse/run-0`, `run-1`, … A run is one start of its run script; to continue it is to launch again ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1). The code names a run's folder its *attempt*, and `status` heads that column so |
-| **run of points** · **point** | a run whose work is several engine runs, each a **point** in a folder of its own below the run: a transport stage's frames × voltages, a SIESTA vibration's calls. One launch, one job walking its points, one state ([`runs-of-points.md`](?doc=execution/runs-of-points.md)) |
-| **warm** / **cold** | what a run starts from. **Warm**: the restart files (density, geometry, optimiser history — [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) a run left. **Cold**: none of them; the engine starts from the deck alone |
-| **saved state** | a checkpoint of the whole calculation folder — an id, a note, the time ([`checkpointing.md`](?doc=execution/checkpointing.md)): `molbuilder checkpoint save / list / restore / tag` |
+| **run** | one launch of a stage. Every launch is a new run, numbered on from the last, each its own folder: `01_coarse/run-0`, `run-1`, … A run is one start of its run script; to continue it is to launch again ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1). The code names a run's folder its *attempt*, and `status` heads that column so |
+| **run of points** · **point** | a run whose work is several engine runs, each a **point** in a folder of its own below the run: a transport stage's frames × voltages, a SIESTA vibration's calls. One launch, one job walking its points, one state ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)) |
+| **warm** / **cold** | what a run starts from. **Warm**: the restart files (density, geometry, optimiser history — [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) a run left. **Cold**: none of them; the engine starts from the deck alone |
+| **saved state** | a checkpoint of the whole calculation folder — an id, a note, the time ([`execution/checkpointing.md`](?doc=execution/checkpointing.md)): `molbuilder checkpoint save / list / restore / tag`. Not *prep's checkpoint N*, a numbered row of the prep protocol (§ 5.0) |
+| **run script** | the shell script prep writes for a stage and the compute node runs, `<label>_<NN>_<stage>.run.sh`: it enters the engine's environment and runs the engine, from start to end ([`execution/running-a-job.md`](?doc=execution/running-a-job.md)). The code calls it *wrapper* (`runwrap`, prep's `STEP 4 · WRAPPERS`) |
+| **the ledger** | the calculation's `jobset-decisions.log`: every check that refused, every question and its answer, what each prep and launch found and each run took (§ 5.0, § 6.0) |
 
 ### The task — prepared group by group, launched group by group
 
@@ -70,12 +77,12 @@ numbered sections say how each part works.
 
 **The verbs act on the task — the calculation `task.json` describes — group
 by group.** Each stage states a group number in the job request
-([`job-request.md`](?doc=execution/job-request.md) § 3.3): the stages with one
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3): the stages with one
 number are **one job**, prepared together and launched together.
 
 **A group is stages that take nothing from each other**, run one after
 another in one job; what its members share — one queue, the same counts — is
-[`job-request.md`](?doc=execution/job-request.md) § 3.3's. **Stages that build
+[`execution/job-request.md`](?doc=execution/job-request.md) § 3.3's. **Stages that build
 on each other are separate groups.** To have them go unattended in one job,
 name them at one launch: a **sequence of groups**, where each later group is
 launched in its turn, taking what it builds on then (§ 6.0, *A sequence of
@@ -103,13 +110,16 @@ rules are § 5.4.
 
 #### The states, and what moves them
 
+*R-P…* (prep) and *R-L…* (launch) in the tables below are the refusal ids of
+*Every refusal, and its way on*, below.
+
 **Three things have a state, and nothing stores it.** A **stage**, its
 **group** and each **run** of a stage are read from the files every time —
 `task.json`, `job-set.json`, the run folders and their records — by one door
 each: the ready door (`ready.task_state`, `ready.readiness`,
 `ready.GroupAnswer`) for a stage and a group, the run doors
 (`materialize.ever_launched`, `parse.dirs.run_status`) for a run
-([`architecture.md`](?doc=execution/architecture.md) § 3.2). `status`, `prep`,
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2). `status`, `prep`,
 `launch`, the Results tab and Task setup all ask the same doors, so they cannot
 disagree.
 
@@ -128,7 +138,7 @@ names its act and, after the `·`, who makes it:
 A state is read from the files the acts write: some by a file being there — a
 stage's row, a run's launch record — some by what one says — the row's
 members, the marker's exit code. Every such file is a row of the manifest
-([`project-layout.md`](?doc=execution/project-layout.md) § 5), which names its
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 5), which names its
 writer and the one door that reads the file:
 
 | what | it is | when the files say | the door that reads the state |
@@ -143,8 +153,8 @@ writer and the one door that reads the file:
 | | **its members changed** — the job request's group, as prep forms it | a launched member's row names other members than the job request's group holds | `ready.launched_without` |
 | | **goes in job N** | a sequence still going holds it and has not launched it yet (§ 6.0, *A sequence of groups*) | `ready.held_by_sequence` (`joblist.is_going`) |
 | a run | **pending** — opened, not launched | its `run-<n>` folder is there, stamped by its `calcdir.json` (`role: run`; a run of points' run, `container` — its points are the runs), with no `run.json` | `paths.attempts_in`, `runrecord.launch_record` |
-| | **queued** · **running** · **finished** · **failed** · **unreadable** | the run door's reading of its launch record, session log, output and conclusion marker, in the order of evidence ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2); *converged* is its own column, never the state | `rundir.run_state_of` (`parse.dirs.run_status`) |
-| a point, a run of points | *done*, *not run*, and the run's own state | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 | `continuation.points_state` |
+| | **queued** · **running** · **finished** · **failed** · **unreadable** | the run door's reading of its launch record, session log, output and conclusion marker, in the order of evidence ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2); *converged* is its own column, never the state | `rundir.run_state_of` (`parse.dirs.run_status`) |
+| a point, a run of points | *done*, *not run*, *left out*, and the run's own state | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 | `continuation.points_state` |
 
 **What a run started from is a record, not a state**: the run it continues
 from, its `run.json`'s `continued_from`; a transport stage's inputs, each from
@@ -205,12 +215,12 @@ stateDiagram-v2
 | **prepared, grouped otherwise now** — the job request regroups it, or numbers its group otherwise, after its prep | its own state, and the job request's grouping or number beside it — *it launches as prepared*, by prep's number | launched in the job prep formed; or prepared again, every group the old job's members are in now named in one prep (R-P6) |
 | **launched** — a run of it has a `run.json` | the newest run's state, *converged* in its own column; *changed since prepared* when its records changed | launched again; prepared again for its job request; a change to what it computes (below) |
 | **its launch record does not read** | *unreadable* — the record's own words | what the words say; nothing launches or prepares it until it reads (R-L21) |
-| **removed** — no longer in `task.json`; its folder, runs and number kept | not listed — but beside a member its job holds still described, *its job holds a stage removed*; `jobset scratch` still lists the scratch folders its runs keep | the state saved before it was removed, restored: it is back as it was ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
+| **removed** — no longer in `task.json`; its folder, runs and number kept | not listed — but beside a member its job holds still described, *its job holds a stage removed*; `jobset scratch` still lists the scratch folders its runs keep | the state saved before it was removed, restored: it is back as it was ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2) |
 
 **What may come next for a launched stage:** launched again — alone, or its
 group whole: warm, `--cold`, `--from`, `--gather` (§ 5.4); prepared again for
 its job request, what it computes kept
-([`job-request.md`](?doc=execution/job-request.md) § 5); a change to what it
+([`execution/job-request.md`](?doc=execution/job-request.md) § 5); a change to what it
 computes is written and said, and computed by another stage, an extension, or
 its group started from the beginning (*Changed since prepared*, *Changed after
 it ran*).
@@ -239,7 +249,7 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
   read from the row, never recorded a second time. It is asked of a stage
   never launched: once launched, its first launch has taken what it
   continues from, and a stage put above it is not an insertion
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2). A stage it was
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2). A stage it was
   prepared to continue from that the description no longer holds is no
   such difference: nothing continues from a stage removed, so the stage
   waits for its prep (*The states*).
@@ -261,22 +271,25 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
   since that a flag gave its job instead is said with the flag: *run card
   mpi_np: 4 → 6 (prepared with --np 8)*.
 - **What cannot be compared now is said, never a change and never a
-  wait** (`prepared_with.Comparison.uncompared`): a record that does not
-  read — not JSON, another file's schema, or an entry missing a value — in
-  its reader's words, naming the file and the way back (the state saved
-  before the last prep, or the file removed and every group prepared again),
-  and a prep refuses over it in the same words; one of another version read
-  by key, its version said ([`job-contracts.md`](?doc=execution/job-contracts.md)
-  § 6.1b); one holding no entry for a prepared stage, naming the file; a
-  description that does not give the stage's values now — one that does not
-  resolve — in its reader's words; and in a calculation `launch task` and
-  `status` open as prepared (§ 3), a template or job request missing or not
-  reading (`Calculation.unread`). Each is said beside the stage as *not
-  compared with what it was prepared with: …*; the stage stands as its own
-  records say.
+  wait** (`prepared_with.Comparison.uncompared`). There are five cases:
+  1. a record that does not read — not JSON, another file's schema, or an
+     entry missing a value: said in its reader's words, naming the file and
+     the way back (the state saved before the last prep, or the file removed
+     and every group prepared again); a prep refuses over it in the same
+     words;
+  2. a record of another version: read by key, its version said
+     ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b);
+  3. a record holding no entry for a prepared stage: the file named;
+  4. a description that does not give the stage's values now — one that
+     does not resolve: said in its reader's words;
+  5. in a calculation `launch task` and `status` open as prepared (§ 3), a
+     template or job request missing or not reading (`Calculation.unread`).
+
+  Each is said beside the stage as *not compared with what it was prepared
+  with: …*; the stage stands as its own records say.
 - **A launch decides nothing by comparing**: it sends what prep wrote
   (§ 6.0; the one line it writes itself, a continued force-constant call's
-  first atom, [`architecture.md`](?doc=execution/architecture.md) § 2.2), a
+  first atom, [`execution/architecture.md`](?doc=execution/architecture.md) § 2.2), a
   group named or not — `launch task`, `--group N` and `--stage`
   alike *(the user, 2026-12-07: "why would launch task behave differently
   whether it is supplied with --group or not? this does not make sense")*.
@@ -309,7 +322,7 @@ The way on:
 - **launched, its job request changed alone** — the run card, the allocation,
   the notification: *prepare its group again; its runs are kept*, as a run
   out of memory goes on with a bigger request
-  ([`job-request.md`](?doc=execution/job-request.md) § 5);
+  ([`execution/job-request.md`](?doc=execution/job-request.md) § 5);
 - **launched, changed in what it computes** — its runs computed the
   description as it was, and stay so: **a stage's runs are of one
   calculation**, so prep does not prepare a launched stage again as another
@@ -318,12 +331,15 @@ The way on:
   (*Changed after it ran*, below). To compute it as described now: another
   stage with these values, where the kind's stages are not fixed; more
   voltages of a transport calculation, an extension
-  ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16); or **start
+  ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 4); or **start
   the group from the beginning**: save the folder as it stands, so its runs
   are kept in a saved state; go back to the state saved before the group's
-  first launch — its description and job request go back with it, so a
-  change made since is made again there; prepare the group again, by the
-  number prep gave its job. The three lines are printed whole, the state
+  first launch, which holds every run the group builds on — its description
+  and job request go back with it, so a change made since is made again
+  there; the restore names the runs made since that save — the group's own,
+  what built on them, any other stage's launched since — before it goes
+  back, and the save the lines start with keeps them; prepare the group
+  again, by the number prep gave its job. The three lines are printed whole, the state
   named by its id (`commands.redo_launched`) — here for a transport
   calculation whose device, its group 2, has run:
 
@@ -338,13 +354,14 @@ molbuilder jobset prep task --group 2 --bundle P/transport/S
 *(the user, 2026-12-08: "what can/cannot be allowed should be logically
 defined, and don't assume users to be reckless or stupid"; "just be explicit
 to user that what could broken")* **A calculation's three records each mean
-one thing, and each has one writer.** The description — `task.json`, the
-template, `job-request.json` — is what you want computed next: you write it,
-on Task setup or by hand, whatever has run. Prep's records — `job-set.json`'s
-rows, `prepared-with.json`, the decks — are what each stage is prepared to
-compute: only prep writes them, and launch sends them (§ 3) — but for the
-one line launch writes into a run's copy of a deck
-([`architecture.md`](?doc=execution/architecture.md) § 2.2). The runs are
+one thing, and each has one writer.** The description and its job request —
+the template, `task.json`, `job-request.json` — are what you want computed
+next: you write them, on Task setup or by hand, whatever has run. Prep's
+records — `job-set.json`'s rows, `prepared-with.json`, the decks — are what
+each stage is prepared to compute: only prep writes them, and launch sends
+them (§ 3) — but for the one line launch writes into a run's copy of a deck, a
+continued force-constant call's first atom
+([`execution/architecture.md`](?doc=execution/architecture.md) § 2.2). The runs are
 what was computed: nothing rewrites them. **Whatever names what was
 computed reads prep's records or the runs, never the description** — the
 results, the data files, a stage's continuation or gather, what an extension
@@ -354,7 +371,8 @@ description — prep.
 
 So nothing about what has run refuses an edit. Of each stage that has run —
 launched, or copied in from a finished calculation — a description that
-differs is said, from the comparison above (`ready.changed_after_run`):
+differs is said, from the comparison above (`ready.changed_after_run`,
+`prepared_with.changes`):
 before and after Task setup's Save
 ([`web/task-setup.md`](?doc=web/task-setup.md) § 8), and by `status` beside
 the stage while it stands. **The one thing not done is structural**: prep
@@ -455,13 +473,13 @@ without it.
 
 *A run* — one launch of a stage, each a folder, `run-0`, `run-1`, …; what
 happens to it once launched is the run door's
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2):
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2):
 
 ```mermaid
 stateDiagram-v2
     direction LR
     state "pending — opened, not launched" as op
-    state "launched — queued, running, finished or failed (running-a-job.md § 4.2)" as la
+    state "launched — queued, running, finished or failed (execution/running-a-job.md § 4.2)" as la
     state "unreadable" as un
     [*] --> op : prep opens run-0 · prep_task — a launch again opens run-N · send_launch
     [*] --> la : prep copies a finished calculation's run in, a transport calculation reusing it · prep_task
@@ -474,7 +492,7 @@ stateDiagram-v2
 
 **A pending run** — prep's `run-0`, or a `run-N` a launch opened whose send
 was refused — is **emptied whole** by whatever fills it next, then filled as
-that act says ([`project-layout.md`](?doc=execution/project-layout.md)
+that act says ([`execution/project-layout.md`](?doc=execution/project-layout.md)
 § 1.6.3). It is not yet a run in the sense of *The words* — a refused send
 writes no `run.json` — but it is the stage's newest, so a stage that builds on
 it waits for it (an older run never stands in). `status` names it with the
@@ -487,7 +505,7 @@ folder's state first; the next one saves again when anything changed.
 stage — is one run with one state, read by one rule that `status`, the
 gather, `jobset scratch` and the transport record all ask
 (`continuation.points_state`): its states, *not run*, and the count of its
-points are [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.
+points are [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4.
 
 #### The next step — every group, where it stands, and the line that moves it
 
@@ -512,12 +530,12 @@ A group's row is the first of these that applies, read top to bottom:
 | a member not prepared, the group not preparable | **waits before it can be prepared**, and what for | — |
 | held by a sequence still going that has not launched it yet | **goes in job N** — after group K | `molbuilder jobs status` |
 | never launched, what each member takes there | **ready to launch** — and which molbuilder prepared it, when another did | `launch task --group N`, one line per mode the machine takes |
-| never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | —; a member prepared to continue from a stage removed, its group's prep, which takes what it continues from now; one an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
+| never launched, a member waiting | **waits for** the run it takes — its stage, its group, where it stands | —; a member prepared to continue from a stage removed, its group's prep, which takes what it continues from now; one an older molbuilder prepared, its group's prep ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
 | launched, a run queued or running | **queued** or **running** *in job N*, *let it finish* — N the job launched from this machine that holds the run (`joblist.holding`, § 6.0a); none on its list (sent from another machine, its id never printed, or its address not written), the words alone | `molbuilder jobs status` and `molbuilder jobs stop N`, each a line — a run waited on at its terminal, `jobs status` alone: it is stopped there (§ 6.0a); no job on the list, `status` |
 | launched, a launch record that does not read | **unreadable**, naming the stage, in its reader's words | — |
-| launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold`; or its way on first (below) — a job an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
+| launched, a run failed — ended with an error, or stopped before its end | **failed**, naming the stage | `launch task --stage S`, warm or `--cold`; or its way on first (below) — a job an older molbuilder prepared, its group's prep ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
 | launched, a pending run — a refused send's `run-N`, or a first run prepared again in a launched group | the stage, *opened by a launch whose send was refused* — or prep's words | the launch that fills it (`commands.launch_pending`) — a job an older molbuilder prepared, its group's prep (§ 6.1b there) |
-| every member's newest run finished, one with something its kind's pick would run ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*, rule 10) | **finished** — *launch it again*, the run's count beside it, which names what is to come — a job an older molbuilder prepared, its one sentence in their place (`calculation.Calculation.older_prep`); the next step | `launch task --stage S` — a job an older molbuilder prepared, its group's prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
+| every member's newest run finished, one with something its kind's pick would run ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *The kind's pick*, rule 10) | **finished** — *launch it again*, the run's count beside it, which names what is to come — a job an older molbuilder prepared, its one sentence in their place (`calculation.Calculation.older_prep`); the next step | `launch task --stage S` — a job an older molbuilder prepared, its group's prep ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, *Refused at acting*) |
 | every member's newest run finished | **finished** | — |
 | any other state | that state, naming the stage | — |
 
@@ -533,16 +551,8 @@ alone.
 
 **A failed group's line**: `launch task --stage S` launches the failed stage
 again — warm from its own latest run, or `--cold` starting it over (§ 5.4).
-**Warm goes on from where that run stopped** *(the person, 2026-12-22:
-"whether or not --cold is set, the calculation continue or restart from
-previous run should correctly understand next immediate calculation step";
-"if run-0 did not finish anything, then say it … what matters is run-1 knows
-what's next"; "we want a consistent system/framework")*: from what it left,
-or, where it left nothing — a launch again takes nothing from it (§ 5.4) —
-from the beginning, the run said so, for every kind of run alike, a run of
-one and a run of points; within a run that left something, a point walked
-from its start is said as a first run's walk says it (§ 5.4, *A stage
-launched again*).
+**Warm goes on from where that run stopped**, or from the beginning where it
+left nothing, said so (§ 5.4, *A stage launched again*).
 Below it comes its way on, to change it first (`ready.way_back`): a run out
 of memory or time limit goes on with its job request changed and its group prepared
 again; a change to what it computes is the three lines.
@@ -620,23 +630,23 @@ name no refusal.
 | | when | the way on | decided in |
 |---|---|---|---|
 | **R-P1** | the folder is not a described calculation, or is one of its stage or run folders; or it has no job request | `molbuilder describe`; the calculation's own folder; no job request — a description before 2.27.0 among them: Task setup's Save | `calculation.open` (`calculation.refusal`) |
-| **R-P2** | `task.json`, its template or `job-request.json` does not read, or a stage states no group; or a key prep uses is not stated, or not known in the version it was written by ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | its reader's words and the way on: the record put right, or saved again on Task setup | `task.of`, `job_request.of` |
+| **R-P2** | `task.json`, its template or `job-request.json` does not read, or a stage states no group; or a key prep uses is not stated, or not known in the version it was written by ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | its reader's words and the way on: the record put right, or saved again on Task setup | `task.of`, `job_request.of` |
 | **R-P3** | no group named and nobody to ask; or none to offer | the line that picks the groups offered (`ready.prep_offer`); none offered: `status` | `_cli._ask_which_groups`, `prep._prep_groups` |
 | **R-P4** | a group the job request does not hold | the groups it holds | `prep._prep_groups` |
-| **R-P5** | a launched member's deck, rendered now, is not the same calculation as its runs ran, or its points are not — a launched stage of points now run once among them, every point taken away ([`job-request.md`](?doc=execution/job-request.md) § 6), each difference named; or a stage put beside a launched group, or taken out of one | another stage with these values, or an extension for more voltages (*Changed since prepared*); the state saved before the group's first launch, its description going back with it; a stage put in: a group of its own; one taken out: put back | `prep._prep_groups` (`ready.launched_without`, `deck_record.same_calculation`) |
+| **R-P5** | a launched member's deck, rendered now, is not the same calculation as its runs ran, or its points are not — a launched stage of points now run once among them, every point taken away ([`execution/job-request.md`](?doc=execution/job-request.md) § 6), each difference named; or a stage put beside a launched group, or taken out of one | another stage with these values, or an extension for more voltages (*Changed since prepared*); the state saved before the group's first launch, its description going back with it; a stage put in: a group of its own; one taken out: put back | `prep._prep_groups` (`ready.launched_without`, `deck_record.same_calculation`) |
 | **R-P6** | a job whose members changed has members in groups not picked | every group to pick, in one line | `group.formed_again` |
-| **R-P8** | the description fails its own checks — a stage sharing a group with one it builds on among them | the check's words: a new group; or, for an independent stage, its `restart` set to `clean` | `prep.checked` (`validation.task.preflight`) |
+| **R-P8** | the description fails its own checks (the description's preflight) — a stage sharing a group with one it builds on among them | the check's words: a new group; or, for an independent stage, its `restart` set to `clean` | `prep.checked` (`validation.task.preflight`) |
 | **R-P9** | no machine record answers, or it states no activation | the record named, or probed again | `prep.checked` (`machine.require_activation`) |
 | **R-P10** | a launch value not stated (ranks, cores; with a header, queue, time limit, memory), or a queue the record does not list | the value to state; the record's queues, with their machines and the fit | `prep.plan_stage` (`placement`) |
 | **R-P12** | a deck's own checks refuse it; a data file it needs is missing | the check's words | `prep.plan_stage` (`prep_calculation`) |
-| **R-P13** | a job walking several members — a group, a benchmark's shelf — whose members do not ask the same of what they share | the same values for each, or groups of their own | a group, `prep.group_header` (`group.envelope`); a benchmark, `prep.prep_jobset` (`shelves.shelf_request`) |
+| **R-P13** | a job walking several members — a group, a benchmark's shelf (its trials that ask exactly the same resources, sent as one job — [`execution/generator.md`](?doc=execution/generator.md) § 4.3a, *The shelves*) — whose members do not ask the same of what they share | the same values for each, or groups of their own | a group, `prep.group_header` (`group.envelope`); a benchmark, `prep.prep_jobset` (`shelves.shelf_request`) |
 | **R-P14** | a Prep whose plan differs from the one previewed | preview again | `prep._prep_groups` |
 | **R-P15** | the folder's state cannot be saved | the save's words | `checkpoint.save_before`, said by `jobset/ledger.save_then_carry_out` |
-| **R-P16** | the structure is missing, or not the one described; or the copy of it the calculation keeps does not read — not one pair, or one a later molbuilder wrote ([`engines/stages.md`](?doc=engines/stages.md) § 6.3; a copy of an older version reads, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | the structure put back, or the calculation described anew — from the structure it was made from | `rung.structure_for` |
+| **R-P16** | the structure is missing, or not the one described; or the copy of it the calculation keeps does not read — not one pair, or one a later molbuilder wrote ([`engines/stages.md`](?doc=engines/stages.md) § 6.3; a copy of an older version reads, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) | the structure put back, or the calculation described anew — from the structure it was made from | `rung.structure_for` |
 | **R-P17** | a run's GPU request disagrees with itself: GPUs used and none counted, or counted and not used | the count stated, or no GPU | `prep.plan_stage` (`model.gpu_request`) |
-| **R-P19** | a description stating a layout other than the one, `"shape": "flat"` among them ([`project-layout.md`](?doc=execution/project-layout.md) § 1) | the calculation described again | `task.of` — at describe, at Save and at every read |
+| **R-P19** | a description stating a layout other than the one, `"shape": "flat"` among them ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1) | the calculation described again | `task.of` — at describe, at Save and at every read |
 | **R-P20** | a stage the description no longer holds has a launch record that does not read | the record's own words | `prep.prep_calculation` (`materialize.ever_launched`) |
-| **R-P21** | a transport junction record that is not usable while a stage is launched — one of another citation, or one whose composed junction does not read; with none launched, prep composes the junction again from its citation ([`engines/transport.md`](?doc=engines/transport.md) § 1.1); a calculation composed before 2.10.0 is refused at every prep ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, its row) | why, in its reader's words — for a calculation composed before 2.10.0, a new transport calculation of the same junction described and run — and the state saved before the launched group's first launch; none launched: a prep of its groups | `gather.no_usable_record` |
+| **R-P21** | a transport junction record that is not usable while a stage is launched — one of another citation, or one whose composed junction does not read; with none launched, prep composes the junction again from its citation ([`engines/transport.md`](?doc=engines/transport.md) § 1.1); a calculation composed before 2.10.0 is refused at every prep ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b, its row) | why, in its reader's words — for a calculation composed before 2.10.0, a new transport calculation of the same junction described and run — and the state saved before the launched group's first launch; none launched: a prep of its groups | `gather.no_usable_record` |
 | **R-P22** | `--one-job` that cannot make one job (below) | the groups' run cards alike on what differs, or each group sent alone | `prep.sequence_header` (`group.sequence_request`), `prep._prep_groups`, `_cli.prep_cmd` |
 | **R-P23** | a group a sequence still going holds (§ 6.0): its job is about to launch the files it was prepared with | the prep once that job has ended, or `molbuilder jobs stop` of the job first | `prep._prep_groups` (`ready.held_by_sequence`) |
 | **R-P24** | another prep of the calculation is writing, or a preview is reading it — a second click, a second tab, the terminal and the page at once: one prep of a calculation at a time ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) | the prep again once it has ended | `prep._one_prep_at_a_time` (`config_dir.prep_lock`) |
@@ -650,10 +660,10 @@ name no refusal.
 | **R-L9** | `--from`, `--cold` or `--gather` on a group of several | `--stage`, for a member launched again | `submit._the_group` |
 | **R-L10** | a group no prep formed — by the plan's numbers (§ 3), whatever the job request numbers now | the job request's group of that number: its members' launch where each was prepared, by the number prep gave it, or its prep; else the groups prepared | `submit._the_group` |
 | **R-L11** | at a first launch, or a launch again with `--gather`: what it builds on is not usable (below) | that stage launched, or let finish; or the restore; for the junction, a prep of the calculation's groups | `ready.first_launch_takes` (`continuation`, `gather`); with `--gather`, `submit._gathered_now` |
-| **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6) | `continuation.cannot_be_named` |
-| **R-L13** | `--from` on a transport stage, or `--cold` at its first launch — but a stage of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
+| **R-L12** | `--from` or `--cold` at the first launch of a vibration stage that continues from none — it builds on the calculation's structure ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | launch it; `--cold` is a launch again's ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) | `continuation.cannot_be_named` |
+| **R-L13** | `--from` on a transport stage, or `--cold` at its first launch — but a stage of points of a calculation that reuses a finished one, where `--cold` takes none of its points over ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6) | `--gather` or `--cold`, launched again | `continuation.cannot_be_named`, `ready.first_launch_takes` |
 | **R-L14** | `--gather` at a first launch, on a stage that is not a transport stage, on a stage that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
-| **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too) — or, its kind picking, finished with nothing left to pick (a vibration with no mode on left: its words say to raise a weight in the stage's `raman-order`); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`, or the kind's words; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
+| **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too) — or, its kind picking, finished with nothing left to pick (a vibration with no mode on left: its words say to raise a weight in the stage's `raman-order`); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`, or the kind's words; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
 | **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words; a run of points' index, `--cold` beside them (a cold launch reads none) | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`); a run of points' index, by `submit._points_walk` |
 | **R-L22** | at the send, the folder is not what it was when planned — the plan made again from it now differs, or is refused | launch again, to see the new plan | `submit.send_launch` (`_same_folder`) |
 | **R-L23** | at the send, nobody to ask and no `--yes` | `--yes` | `submit.send_launch` |
@@ -741,7 +751,14 @@ on a workstation:
 | 2 | `launch task` (it offers group 1 alone) | launched — one job, three runs one after another; the state saved first, `… · before launch task group 1 (seed, electrode_L, electrode_R)` | waits for seed | waits |
 | 3 | — group 1 finishes | finished | **ready to launch** — takes `lowbias.DM` from `01_seed/run-0`, each lead's `.TSHS` from its run | waits for device |
 | 4 | `launch task` (it offers group 2) | finished | launched — the state saved; the three files copied into `04_device/run-0`, with `.gathered-from` | waits for device's run, running |
-| 5 | — the device finishes; you change its `mixing_weight` on Task setup | finished | finished, *changed since prepared: mixing_weight: …* — Save writes it and says: the device has run, its runs stay as they ran, prep does not prepare it again as described now, the transmission takes its runs as they ran; to compute it, the state saved before the first launch of group 2 (device), its description going back with it | ready to launch — takes the device's newest run as it ran |
+| 5 | — the device finishes; you change its `mixing_weight` on Task setup | finished | finished, *changed since prepared: mixing_weight: …* (Save's answer below) | ready to launch — takes the device's newest run as it ran |
+
+At step 5, Save writes the change and says what it means for what has run:
+
+> the device has run, its runs stay as they ran, prep does not prepare it again
+> as described now, the transmission takes its runs as they ran; to compute it,
+> the state saved before the first launch of group 2 (device), its description
+> going back with it.
 
 *An optimization ladder*, `coarse → medium → tight`, `tight`'s override
 `restart: clean` — so `tight` builds on nothing, and its groups are 1 2 2:
@@ -762,18 +779,14 @@ cold; `run-0` stays what it was.
 
 ### What molbuilder does for you
 
-1. **Before every prep that writes, and before a group's first launch, it
-   saves the folder's state**, and tells you which; a prep with nothing to
-   write saves nothing (§ 5.0, checkpoint 2a). When it saves, and the note's
-   form (`2026-10-03 14:05:12 · before launch task group 1 (seed,
-   electrode_L, electrode_R)`), are
-   [`checkpointing.md`](?doc=execution/checkpointing.md) § 9's. So the state
-   before any prep, and before a group's first launch — every run that group
-   builds on in it — is one `checkpoint restore` away. **A group's first
-   launch saves wherever it runs**: in a sequence of groups every group, the
-   first included, is launched inside the job, so each first launch saves
-   there, on the job's node (*A sequence of groups*). A first launch with
-   `--from` or `--cold` saves too; only a launch again saves nothing.
+1. **Before every prep that writes, and before a group's first launch
+   (whatever its flags), it saves the folder's state**, and tells you which —
+   so the state before any prep, and before a group's first launch, every run
+   that group builds on in it, is one `checkpoint restore` away. A prep with
+   nothing to write saves nothing (§ 5.0, prep's checkpoint 2a), nor does a
+   launch again; in a sequence of groups each first launch saves on the job's
+   node (*A sequence of groups*). Which act saves, and the note each writes,
+   are [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9.
 2. **It keeps every run.** A new launch never writes into an earlier run's
    folder: its output, logs, restart files, launch record and conclusion stay
    what they were.
@@ -797,8 +810,8 @@ cold; `run-0` stays what it was.
 6. **It starts the engine once per run.** A run whose SCF did not converge,
    whose relaxation used its steps, or that stopped at its time limit ends there; to
    continue it is to launch the stage again, as 3 says
-   ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1;
-   [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5).
+   ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1;
+   [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5).
 
 ### What stays yours
 
@@ -825,27 +838,20 @@ run's record stays true to what ran.
   settings — **is changed the same way**: change its job request and prepare
   its group again. Each deck must stay the same calculation as its runs ran,
   and the next launch sends the new request
-  ([`job-request.md`](?doc=execution/job-request.md) § 5).
+  ([`execution/job-request.md`](?doc=execution/job-request.md) § 5).
 - **What a launched stage computes** — a setting of the description, the
   machine, the run it builds on — is not changed in its folder: its runs stay
-  as they ran. To compute it as described now, the ways *Changed since
-  prepared* names — another stage with these values; more voltages of a
-  transport calculation, an extension; or **starting its group from the
-  beginning**, the three lines it prints. The state saved before the group's
-  first launch holds every run the group builds on, and its description and
-  job request as they were: a change made since is made again there. The
-  restore names the runs made since that save — the group's own, what built
-  on them, any other stage's launched since — before it goes back, and the
-  save the lines start with keeps them.
+  as they ran; to compute it as described now is *Changed since prepared*,
+  *The way on*.
 
 A group a transport calculation copied in from a finished one was launched by
 no launch of this calculation: its way back is the state saved before the prep
-that copied it in ([`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.16).
+that copied it in ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md)
+§ 6).
 
 **Going back is not losing**: restoring a state and working from it is how you
 **branch** — the state you left stays listed, and you can restore it again
-([`checkpointing.md`](?doc=execution/checkpointing.md) § 7.1).
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 7.1).
 
 **A stage you remove from the description** leaves its files where they are,
 untouched, and its number stays taken (`tight` stays `03_tight`); nothing
@@ -856,7 +862,7 @@ described again it is what it was, launched; and the job prep formed it in
 is no longer launched whole (R-L7) — launched, its other members are launched
 again alone; never launched, its group prepared again forms the job without
 it. To have the calculation as it was, restore a state saved before you
-removed it ([`project-layout.md`](?doc=execution/project-layout.md) § 4.2).
+removed it ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2).
 
 ### Use the jobset commands
 
@@ -864,7 +870,7 @@ These promises hold for what the `jobset` commands do. A deck or run script
 run by hand, a file edited in a run's folder, a folder copied elsewhere —
 molbuilder reads what it finds and says what it sees, but it did not write it
 and cannot vouch for it. Use the checkpoint verbs rather than bare `git` in a
-calculation folder ([`checkpointing.md`](?doc=execution/checkpointing.md)
+calculation folder ([`execution/checkpointing.md`](?doc=execution/checkpointing.md)
 § 2.0).
 
 ---
@@ -886,7 +892,7 @@ lays it out, sends it and watches it, the same way on a laptop or a cluster.
 yours** (§ 2, decision 6).
 
 It sits **above** the single run script
-([`running-a-job.md`](?doc=execution/running-a-job.md)): every job it sends is
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md)): every job it sends is
 one such run script, or a walk of several. Three kinds of "many jobs" are the
 same object, a `JobSet` (§ 3):
 
@@ -899,7 +905,7 @@ same object, a `JobSet` (§ 3):
   ([`engines/transport.md`](?doc=engines/transport.md)).
 
 Where the job system sits among molbuilder's other parts, and which chapter
-answers which question, is [`overview.md`](?doc=execution/overview.md)'s.
+answers which question, is [`execution/overview.md`](?doc=execution/overview.md)'s.
 
 ---
 
@@ -913,11 +919,11 @@ description through each engine's **seam** (its own package's, `siesta/seam.py` 
 verbs (`prep` / `launch` / `status`) act on it **without knowing which engine
 it targets**. So one small set of verbs drives SIESTA ladders, PySCF ladders
 and benchmark sweeps alike, and a new engine is one engine seam, not a new
-orchestrator ([`script-preparation.md`](?doc=execution/script-preparation.md) § 4, the seam's questions).
+orchestrator ([`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 4, the seam's questions).
 
 **2. Reuse the single run script unchanged.** Each job is launched by the
 `.run.sh` / `.sbatch` pair of
-[`running-a-job.md`](?doc=execution/running-a-job.md), built by the same
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md), built by the same
 function. So everything true of a single run — environment routing, restart,
 GPU pinning, the monitor — is true of every job in a batch. The framework adds
 orchestration *around* the run script, never *inside* it.
@@ -928,14 +934,14 @@ enters an environment, how many cores a node has, which queues exist — come
 from that machine's record, read at `prep` and baked into the scripts. Prep
 reads the record of the machine you name (`prep --target`): it can prepare a
 calculation **here, for there**
-([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)),
+([`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)),
 and you need not know the cluster's layout to send to it.
 
 **4. Fail early, never guess.** A launch value stated nowhere — ranks, cores,
 and on a machine with a queue the queue, time limit and memory — is refused at prep
-([`architecture.md`](?doc=execution/architecture.md) § 5.2), never filled in;
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2), never filled in;
 so no header is written incomplete. A malformed plan — an unknown `kind`,
-duplicate job names, a warm-file condition naming a trait the job never
+duplicate job names, a restart-file condition naming a trait the job never
 declares — is refused at prep by `JobSet.validate()`. Nothing is discovered halfway
 through a cluster run.
 
@@ -967,7 +973,7 @@ A `JobSet` is the whole plan of a calculation's jobs, saved as `job-set.json`
 at its root (`molbuilder/jobset/model.py`). Prep writes it whole, merged per
 stage; its format — the schema string, the keys every job carries, the
 refusal of a job missing one — is
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's. A benchmark's
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's. A benchmark's
 sweep keeps its own `job-set.json` in its stage's `bench/` folder.
 
 **There is no edge in it.** No job waits for another, and none names
@@ -977,22 +983,22 @@ that launch reads, never an order the plan keeps.
 
 | field | what it means |
 |---|---|
-| `kind` | `ladder` or `sweep`. **Both are sets of independent jobs**: the kind says how their folders are named — `<NN>_<stage>` against `<NN>_<stage>/bench/bench-<point>` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) — and whether a person takes them in order. Never that one waits for another |
-| `shared` | files every job needs that never change between jobs — the pseudopotentials — **copied** into each job's folder as real files ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5) |
+| `kind` | `ladder` or `sweep`. **Both are sets of independent jobs**: the kind says how their folders are named — `<NN>_<stage>` against `<NN>_<stage>/bench/bench-<point>` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) — and whether a person takes them in order. Never that one waits for another |
+| `shared` | files every job needs that never change between jobs — the pseudopotentials — **copied** into each job's folder as real files ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5) |
 | `name` · `script` | a job's name keys its folder **and** its scheduler job name (`-J <label>/<job>`), so a queue listing reads as the layout does; `script` is its deck, inside that folder, named on its label (a transport lead's own) and its stage's token, `<label>_<NN>_<stage>.<ext>` — the folder's `NN` read back off the deck, never counted (`naming.job_dir_names`); a deck with no token is refused (R-L21) |
-| `resources` | the job's launch values — queue (`domain`), time limit, memory, ranks (`mpi_np`), cores per rank (`cpus_per_task`), GPUs (`gres`), and the run's own riders — each `null` when **unstated**, which nothing fills in. The names are the scheduler's vocabulary ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.2) |
-| `warm` · `traits` | what this job would take **from whatever run it is continued from** — never from a named job. Each `warm` entry is a file name; `requires_same` names a trait both runs must agree on for the file to mean anything, compared as opaque strings against `traits` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
+| `resources` | the job's launch values — queue (`domain`), time limit, memory, ranks (`mpi_np`), cores per rank (`cpus_per_task`), GPUs (`gres`), and the run's own riders — the seven fields that become no scheduler flag (`max_memory_mb`, `wall_slack`, `use_gpu`, the four `notify_*`) — each `null` when **unstated**, which nothing fills in. The names are the scheduler's vocabulary ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.2) |
+| `warm` · `traits` | what this job would take **from whatever run it is continued from** — never from a named job. Each `warm` entry is a file name; `requires_same` names a trait both runs must agree on for the file to mean anything, compared as opaque strings against `traits` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a) |
 | `point` | a benchmark trial's coordinate, as data (`{}` for a stage): `summarize` reads it, never the folder name |
-| `finish` | the bundle a run of points' report steps run around the engine when the engine alone leaves no result — a SIESTA vibration's `mb_vibration.pyz` ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.1); `null` otherwise |
-| `resumes` | whether a launch again continues from what the last run left — the kind's warm-files fact; the run script reads it to say what a launch again will do ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
-| `scratch_dir` | the folder of the run's own its engine's scratch lies in — a transport device's `tsgf` — emptied by its walk; `null` otherwise |
-| `placement` | where prep placed a job prepared for a queue: the queue, bound on the record (`domain`, `partition`, `qos`), and where each value came from (`from`: a prep flag, the run card, the benchmark's own, the job request's allocation) — what its header renders and launch sends to; `null` with no queue |
-| `group` | **the number of the group it was prepared in** (`job-request.md` § 3.3) — with `members`, the job prep formed: what `launch task --group N` sends and `status` shows, never the job request again; the job request grouping it otherwise since is a note (*Changed since prepared*). Every job one number: at each prep, a job prepared before that is still one of the job request's groups whole takes that group's number now; one the job request has grouped otherwise since keeps its own, unless a job prep forms now takes it — then the next number no job holds. `null` for a benchmark's trial |
+| `finish` | the bundle a run of points' report steps run around the engine when the engine alone leaves no result — a SIESTA vibration's `mb_vibration.pyz` ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.1); `null` otherwise |
+| `resumes` | whether a launch again continues from what the last run left — the kind's `resumes` in its engine's `warm-files.toml`; the run script reads it to say what a launch again will do ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5) |
+| `scratch_dir` | the folder in the run that holds its engine's scratch — a transport device's `tsgf` — emptied by its walk; `null` otherwise |
+| `placement` | where prep placed a job prepared for a queue: the queue, bound on the record (`domain`, `partition`, `qos`), and where each value came from, per field (`from`: `flag` — a prep flag; `run card`; `bench card` — the benchmark's own; `allocation` — the job request's) — what its header renders and launch sends to (§ 6.0); `null` with no queue |
+| `group` | **the number of the group it was prepared in** ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3) — with `members`, the job prep formed: what `launch task --group N` sends and `status` shows, never the job request again; the job request grouping it otherwise since is a note (*Changed since prepared*). Every job one number: at each prep, a job prepared before that is still one of the job request's groups whole takes that group's number now; one the job request has grouped otherwise since keeps its own, unless a job prep forms now takes it — then the next number no job holds. `null` for a benchmark's trial |
 | `members` | the stages of the group it was prepared in, in ladder order; `null` for a group of one |
-| `phases` | a SIESTA vibration stage's phases, by name, in the order its run walks them; `null` otherwise |
-| `carried` | the phases its run takes over from the stage it continues from, by name, as its prep resolved them — a SIESTA vibration's later stage the relaxation, a *Refine Raman* stage the force constants too ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12); `null` for a stage of no run in phases |
+| `phases` | a SIESTA vibration stage's phases, by name, in the order its run walks them ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3); `null` otherwise |
+| `carried` | the phases its run takes over from the stage it continues from, by name, as its prep resolved them — a SIESTA vibration's later stage the relaxation, a *Refine Raman* stage the force constants too ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2); `null` for a stage of no run in phases |
 | `point_folders` | **a transport stage's points**, by their folders (`f001/v0.2`), in the listing order — frames outer, each frame's voltages as its prep listed them: what launch opens and walks, and every reader of its runs' points reads — never the description's frames and voltages again ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11); `null` for a stage that runs once and every other kind's stage |
-| `program` | which program the job runs when not the engine's own — a transport ladder's transmission is `tbtrans`; `null` otherwise |
+| `program` | the binary that runs the deck, when not the engine's own — a stage's own program: a transport ladder's transmission is `tbtrans`; `null` for the engine's |
 | `beside_deck` | **the files that travel beside its deck**, by name, as its prep listed them (`runfiles.beside_the_deck`: the catalogue's travelling rows by the stage's names — the bundles, a charged SIESTA deck's post-run script, the run script, the header, a call's coordinates file — then its `finish`): what every launch copies into a run with the deck (`materialize.bring_files`), never worked out again |
 | `continues_from` | **the stage whose run its first launch continues from by default**, as its prep resolved the description: an independent stage's stage before it, unless it starts clean; a displacement sweep's later stage and a *Refine Raman* stage, its first (§ 5.4). What that launch, and every page that says what it will take, reads — never the description again (`continuation.source_stage`). `null` when it builds on no stage's run: the first stage, one set `restart: clean`, a linked stage that continues from none, a stage whose inputs its kind gathers, a benchmark's trial |
 
@@ -1085,7 +1091,7 @@ catalogue puts beside a deck; it runs once, with no points.*
 **Notice what it does not say: when a stage runs, or which run it takes.**
 
 What the file becomes on disk is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.1's tree; a
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1's tree; a
 sweep's tree, its trials named by their settings, is § 1.5a there.
 
 ---
@@ -1096,10 +1102,10 @@ A `JobSet` is never written by hand, and never shipped beside the description.
 **`prep` derives it from the description and its job request** — the
 template, `task.json` and `job-request.json` — for the machine the calculation
 is set to, from that machine's record. Its steps are
-[`script-preparation.md`](?doc=execution/script-preparation.md) § 3.0's: the
+[`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 3.0's: the
 description resolved against the machine into a `ParameterSet` — **always a
 list**, a run the list of one and a benchmark the list of N
-([`generator.md`](?doc=execution/generator.md) § 5) — then one deck and run
+([`execution/generator.md`](?doc=execution/generator.md) § 5) — then one deck and run
 script rendered per element, and the plan written down.
 
 ```mermaid
@@ -1121,7 +1127,7 @@ engine seam (`jobset/engines.engine_seam`, SIESTA's `siesta/seam.py`; SIESTA's s
 
 - **A stage that runs out of steps without converging simply stops**, and you
   decide what to do about it — which is what you do between stages anyway.
-- **The warm-file declaration is chosen for correctness.** Each stage declares
+- **The restart-file declaration (`warm`) is chosen for correctness.** Each stage declares
   what it would take from a run it continues from, and **a stage whose
   description says `restart: clean` declares nothing**: it continues from
   nothing. A continuing SIESTA stage declares `.XV` (coordinates), `.DM`
@@ -1132,10 +1138,10 @@ engine seam (`jobset/engines.engine_seam`, SIESTA's `siesta/seam.py`; SIESTA's s
   and **the run it continues from** — by default, or named with `--from`,
   which may be a stage two stages back or an earlier run of this same stage.
   Which files each kind carries, and when, is
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a's.
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a's.
 - **Resources are per stage** — each stage's run card states its own over the
   calculation's, and nothing is filled in
-  ([`architecture.md`](?doc=execution/architecture.md) § 5.2) — so a coarse
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) — so a coarse
   stage and a tight stage are sized apart.
 
 **The shipped ladder** is coarse, medium and tight, and `molbuilder describe
@@ -1150,7 +1156,7 @@ point of a resource grid, handed to the same steps as a longer
 `ParameterSet`, nothing carried between points. Because a sweep is just
 another `JobSet`, the same verbs run it: benchmarking is a `prep` whose
 parameters are a set rather than a point. The trials' pins are
-[`generator.md`](?doc=execution/generator.md) § 4.2's, the grid, the shelves
+[`execution/generator.md`](?doc=execution/generator.md) § 4.2's, the grid, the shelves
 and the winner § 4.3a's; the verbs are § 7.
 
 ---
@@ -1188,7 +1194,7 @@ exact line it sends — and asks before anything is sent.
 > task and for a benchmark ([`web/task-setup.md`](?doc=web/task-setup.md)
 > § 11) — through one entry, `prep.prep_task` (a task's groups) and
 > `prep.prep_bench` (one stage's benchmark). What prep does inside, step by
-> step, is [`script-preparation.md`](?doc=execution/script-preparation.md)
+> step, is [`execution/script-preparation.md`](?doc=execution/script-preparation.md)
 > § 3.0's.
 
 The entry does the whole act and returns what it found and decided **as
@@ -1215,9 +1221,9 @@ described calculation saves the folder's state first. What the calculation
 1. **You state; molbuilder checks.** Every value a run is launched with — its
    ranks and threads; a GPU run's GPU count; and where a header is written its
    queue, time limit and memory — is stated by you, in the job request or on the
-   prep's command line ([`architecture.md`](?doc=execution/architecture.md)
+   prep's command line ([`execution/architecture.md`](?doc=execution/architecture.md)
    § 5.2 lists them). A run that uses a GPU and states no count, or states a
-   count and uses none, is refused (R-P17; [`gpu.md`](?doc=execution/gpu.md)
+   count and uses none, is refused (R-P17; [`execution/gpu.md`](?doc=execution/gpu.md)
    § 1.1). The machine's record **checks** each value and supplies none.
 2. **You choose the machine, once.** A calculation is set to the machine of
    its first prep — the one `--target` names (`--target this` for the machine
@@ -1225,21 +1231,24 @@ described calculation saves the folder's state first. What the calculation
    none is for this machine; with **any** other machine's record on file, it is
    refused, listing every record and `--target this` — this machine always
    counts as a choice (`AmbiguousTarget`;
-   [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
+   [`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
    § 4, C1). That choice does not change; preparing it for another machine is a new prep
    from a saved state ([`configuration.md`](?doc=configuration.md) M-3).
    Prep never measures a machine: its record is there, or prep refuses and
    prints the probe that writes it.
-3. **Everything is decided before anything is written.** Prep first makes its
-   whole plan — every check, every value, the text of every file, every folder
-   and what goes into it — with nothing written in the calculation
-   (checkpoints 1–4b). A refusal can only come from there, and writes nothing
-   but its line in the ledger. Then the folder's state is saved (5); then the
-   plan is written, which decides nothing and refuses nothing (6).
+3. **Everything is decided before anything is written.** A half-written
+   folder is worse than none: every rule about what a folder contains stops
+   being true of it — and the run directory it half-occupies may already hold
+   the restart files of a previous calculation. So prep first makes its whole plan — every check, every
+   value, the text of every file, every folder and what goes into it — with
+   nothing written in the calculation (prep's checkpoints 1–4b). A refusal can
+   only come from there, and writes nothing but its line in the ledger. Then
+   the folder's state is saved (5); then the plan is written, which decides
+   nothing and refuses nothing (6).
 4. **A launched stage keeps what it computes; how it runs may change**
    *(the user, 2026-10-21)*. Prep renders it again for a changed job request,
    each deck the same calculation as its runs ran
-   ([`job-request.md`](?doc=execution/job-request.md) § 5); a change to what
+   ([`execution/job-request.md`](?doc=execution/job-request.md) § 5); a change to what
    it computes is a rollback *(user, 2026-10-02: "refuse it, redo via
    rollback")* — *How the checkpoint supports you*.
 5. **You advance it, a group at a time** — or several named at one launch.
@@ -1252,21 +1261,25 @@ described calculation saves the folder's state first. What the calculation
 
 #### The checkpoints, in order
 
+A checkpoint here is a row of the protocol, cited elsewhere as *prep's
+checkpoint N*; the folder's saved state is checkpoint 5's save
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md)).
+
 | # | checkpoint | passes when | otherwise |
 |:--:|---|---|---|
 | | ***the plan — nothing is written*** | | |
 | 1 | **a described calculation** | the folder holds `task.json`, its job request and its one template, each read | R-P1, R-P2, R-P19 |
 | 2 | **the groups picked** | each group picked is one the job request holds; for `prep bench <stage>`, the stage named, one the benchmark can measure | R-P3, R-P4; a benchmark's own refusals |
 | 2a | **prepared before: as written, or the same calculation** (below) | a group never prepared; or prepared, never launched; or launched, each member's deck the same calculation as its runs ran — and held by no sequence still going | R-P5, R-P6, R-P22, R-P23 |
-| 3 | **the description's own checks** — the preflight ([`engines/stages.md`](?doc=engines/stages.md) § 6.6), once per prep (`prep.checked`) | no error; warnings are shown and carried in the answer. No member of a group builds on another (`group.check_groups`) | R-P8 |
+| 3 | **the description's own checks** — the description's preflight ([`engines/stages.md`](?doc=engines/stages.md) § 6.6), once per prep (`prep.checked`) | no error; warnings are shown and carried in the answer. No member of a group builds on another (`group.check_groups`) | R-P8 |
 | 4 | **the machine, and each job's placement** (below) | the record answers and states its activation; every launch value is stated; each job is **placed** on the queue it names, its fit printed | R-P9, R-P10 |
-| 4a | **no value hand-over** | prep reads no other stage's run: what a stage takes is copied at its first launch (§ 5.4) — but, for a transport calculation that reuses a finished one, that calculation's runs, to copy a group in ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) | the reuse's own refusals |
+| 4a | **no value taken from another run** | prep reads no other stage's run: what a stage takes is copied at its first launch (§ 5.4) — but, for a transport calculation that reuses a finished one, that calculation's runs, to copy a group in ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6) | the reuse's own refusals |
 | 4b | **the steps, planned** (below) | every member planned into **one plan** by the one member planner (`prep.plan_stage`), in ladder order; each job that walks several members, its one header placed | R-P12, R-P13, R-P16, R-P17, R-P20, R-P21, R-P22 |
 | | ***the save*** | | |
-| 5 | **the save** ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9) | the folder's state saved, always, once the whole plan stands: a new state when anything changed, its note led by the time (`2026-10-03 14:05:12 · before prep task group 1 (coarse), group 2 (medium)`); nothing new when nothing changed, and the state it stands at named. A prep whose every group has nothing to write (2a) saves nothing | R-P15 |
+| 5 | **the save** ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9) | the folder's state saved, always, once the whole plan stands: a new state when anything changed, its note led by the time (`2026-10-03 14:05:12 · before prep task group 1 (coarse), group 2 (medium)`); nothing new when nothing changed, and the state it stands at named. A prep whose every group has nothing to write (2a) saves nothing | R-P15 |
 | | ***the writing — nothing is decided*** | | |
 | 6 | **the plan written** (below) | the one plan, as it was made; each member's row in `job-set.json` last of its own files — the moment the stage is prepared | — nothing refuses. An error writing (a full disk, a folder it may not write) leaves the stage not prepared, said in one sentence naming the file it stopped at and the way back — the state saved at 5, with the command that restores it — never a traceback, and never a refusal; the ledger records each change made before it and the one that failed (`planned.Plan.carry_out_or_say`) |
-| 7 | **the record** | the ledger, after the save — so the state saved holds no line of this prep: the question that picked the groups and its answer, the preflight's notes, the save, the groups prepared and which config files answered; with `--one-job`, *sequenced*; for a reused calculation, *copied in* for each run copied | — |
+| 7 | **the ledger** (`jobset-decisions.log`) | written after the save — so the state saved holds no line of this prep: the question that picked the groups and its answer, the description's preflight notes, the save, the groups prepared and which config files answered; with `--one-job`, *sequenced*; for a reused calculation, *copied in* for each run copied | — |
 
 **2a — a group prepared before.**
 
@@ -1274,7 +1287,7 @@ described calculation saves the folder's state first. What the calculation
   longer one group is formed again in one prep, every group its members are
   in now named — naming only some is refused, naming the others (R-P6;
   `group.formed_again`). The rule is
-  [`job-request.md`](?doc=execution/job-request.md) § 3.3's.
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3's.
 - **Prepared, never launched**: it is still the description's, so it is
   prepared again **whole** — its rows replaced, its files rendered again, its
   first runs emptied whole and opened anew — **unless it is already as this
@@ -1294,7 +1307,7 @@ described calculation saves the folder's state first. What the calculation
   rendered again, its rows replaced, its runs untouched — and only when each
   member's deck, rendered now, is the same calculation as the deck its runs
   ran, its points the ones they ran
-  ([`job-request.md`](?doc=execution/job-request.md) § 5, § 6). Otherwise it
+  ([`execution/job-request.md`](?doc=execution/job-request.md) § 5, § 6). Otherwise it
   is refused, naming each difference and every way to compute it as
   described (R-P5, *Changed since prepared*). A stage put into a launched
   group, or taken out of one, is refused the same way.
@@ -1323,27 +1336,27 @@ described calculation saves the folder's state first. What the calculation
   the fit**: the scheduler decides, and its answer is shown. A queue named
   nowhere, or one the record does not list, is refused (R-P10). Where the
   queue comes from, what is placed and what is recorded are
-  [`scheduler.md`](?doc=execution/scheduler.md) § 5.1 and R6's; the placement
+  [`execution/scheduler.md`](?doc=execution/scheduler.md) § 5.1 and R6's; the placement
   is recorded on the job (`placement`, § 3), the fit nowhere.
 - **A benchmark** states its queue, time limit and memory before its grid is
   enumerated; it measures on that one queue
-  ([`generator.md`](?doc=execution/generator.md) § 4.3a).
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a).
 
 **4b — the steps, planned.** The structure loads and matches what was
 described; the data files are there; every deck passes its two gates —
 **validate** the resolved values, and **check** the text exactly as it will be
 written; every run script renders; the plan's new row merges; each run and
 what it receives are known
-([`script-preparation.md`](?doc=execution/script-preparation.md) § 3). Each
+([`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 3). Each
 member sees what the members before it plan (their rows in `job-set.json`).
 Each job that walks several members gets one request, placed on its queue,
 and its header in the plan (`prep.walk_header_of`):
 
 - a group of several — its members sharing one request
   (`prep.group_header`; what they share,
-  [`job-request.md`](?doc=execution/job-request.md) § 3.3);
+  [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3);
 - a run of points — one job walking every point
-  ([`runs-of-points.md`](?doc=execution/runs-of-points.md));
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md));
 - a benchmark's shelves — each its trials' shared request
   (`shelves.shelves_of`);
 - with `--one-job`, the sequence's one header — the groups' own requests
@@ -1354,7 +1367,7 @@ round-tripped through its codec in a scratch folder outside the calculation.
 
 **6 — the plan written.** Nothing is planned again. Every file of the plan;
 each stage's first run opened
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.2) with the
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.2) with the
 stage's own files — nothing from another stage's run, which its first launch
 copies in; a group a reused calculation supplies opens no run, its members'
 runs copied whole, each launch record last; at the calculation's first prep,
@@ -1375,7 +1388,11 @@ an earlier prep wrote that this prep does not — a header for a queue since
 dropped, a correction script for a charge since made 0, the bundle of a
 finish the job no longer has or of another engine (every bundle,
 `runwrap.BUNDLES`) — is taken away, never left to be sent, run or read as this
-prep's.
+prep's. A stage the description no longer contains keeps its files, untouched
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.2). It is the
+discipline a structure pair's move keeps — both files or neither
+([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md), *Atomicity*) —
+applied to a whole calculation: build, check, then write.
 
 Each refusal node names its row in the refusal table (*Every refusal, and its way on*, above):
 
@@ -1444,13 +1461,13 @@ stands above the stages: the state saved, which configuration files answered, a
 reused calculation's manifest, and a note every stage prepared says alike. Each
 stage's own lines follow, a group's one job after its last member. The terminal
 ends with the launch to type; the page's card lists each group's next step
-instead ([`task-setup.md`](?doc=web/task-setup.md) § 11).
+instead ([`web/task-setup.md`](?doc=web/task-setup.md) § 11).
 
 | in the answer | what it is |
 |---|---|
 | `findings` | the description's preflight notes ([`engines/stages.md`](?doc=engines/stages.md) § 6.6); an error refuses instead |
 | `notes` | what the inputs said: a bench's grid — enumerated, left out, kept; a run's GPUs over its ranks; what a rendering says and does not refuse; what the kind says of the stage it prepares (`Rung.said`: a SIESTA vibration's count and sizes, a transport junction's inverted pair) |
-| `saved` | the folder's state saved before the writing (checkpoint 5), or the one it already stood at, and its note; none for a prep with nothing to write |
+| `saved` | the folder's state saved before the writing (prep's checkpoint 5), or the one it already stood at, and its note; none for a prep with nothing to write |
 | `unchanged` | a stage of a group prepared, never launched, and already as this prep plans it: the sentence both doors say |
 | `differs` | a stage prepared again: each file, its row and its group's header that differ from what this prep writes now; empty for a first prep |
 | `dirs` | the folders this prep's jobs run in |
@@ -1459,14 +1476,14 @@ instead ([`task-setup.md`](?doc=web/task-setup.md) § 11).
 | `deck_findings` | what each deck's checks said — also written to the deck's `<deck>.validation.txt` |
 | `attempt` | the first run it opened and what it brought in — the stage's own files |
 | `takes` | what the stage's first launch will take, and from which stage (§ 5.4) |
-| `copied` | a transport calculation reusing a finished one: its manifest — each group copied in or prepared here, and why ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
+| `copied` | a transport calculation reusing a finished one: its manifest — each group copied in or prepared here, and why ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 7) |
 | `points` | a run of points' point folders: a transport stage's frames × voltages, a SIESTA vibration's calls |
-| `need` | the stage's memory need at the ranks it is prepared with, or that nothing has measured it ([`job-request.md`](?doc=execution/job-request.md) § 3.1a) — a hint that refuses nothing |
+| `need` | the stage's memory need at the ranks it is prepared with, or that nothing has measured it ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1a) — a hint that refuses nothing |
 | `placement` | the queue it was placed on, and where each value came from |
 | `fit` | the fit of what it sends on that queue's machines; none for a benchmark or a member of a group of several, whose shelves and group say theirs |
 | `shelves` | a benchmark's: each shelf's name, its header's lines, its fit |
 | `resources` · `deck` | what the stage will launch with, and its deck |
-| `pipeline_log` | the step-by-step record of the plan and the writing ([`script-preparation.md`](?doc=execution/script-preparation.md) § 4.5) |
+| `pipeline_log` | the step-by-step record of the plan and the writing ([`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 4.5) |
 | `group` | a member of a group of several: the group's one job — its members in order, its header in `launch/`, its fit |
 | `sequence` | the last answer of a prep with `--one-job`: the sequence's one job — its groups, its header, its fit, and each group asking less than it |
 | `preview` · `plan_id` · `writes` | a preview's: the plan, named, and every file it would write |
@@ -1488,23 +1505,24 @@ for what is the person's to fix is refused the same way on both doors; a
 calculation, an engine the bench lane does not speak — one function says so
 for every door (`prep_inputs.bench_refusal`). A bench that does not state its
 grid is refused too, naming what to state
-([`generator.md`](?doc=execution/generator.md) § 4.3a).
+([`execution/generator.md`](?doc=execution/generator.md) § 4.3a).
 
 #### After prep
 
 `launch` acts on a prepared group (§ 6.0). It shows the exact command of
 everything it will send and asks before sending it
-([`submission.md`](?doc=execution/submission.md) S4). Then you look —
+([`execution/submission.md`](?doc=execution/submission.md) S4). Then you look —
 `status`, the Results tab — and decide what to launch next.
 
 ### 5.1 Describe
 
-**`molbuilder describe` writes the description** — the template, `task.json`,
-`job-request.json` and the data files — into the calculation folder. Nothing
+**`molbuilder describe` writes the description** (the template and
+`task.json`), its job request (`job-request.json`) and the data files into the
+calculation folder. Nothing
 in it names a machine, so it means the same wherever you copy it. It is no job
 verb: describing says what a calculation is, and `molbuilder jobset`
 prepares, launches and observes it
-([`job-request.md`](?doc=execution/job-request.md) § 9).
+([`execution/job-request.md`](?doc=execution/job-request.md) § 9).
 
 ```bash
 molbuilder describe --structure BDT-Au/structure/bdt.xyz \
@@ -1514,20 +1532,20 @@ molbuilder describe --structure BDT-Au/structure/bdt.xyz \
 ```
 
 - **Every path is an address from the projects root**, so the line works from
-  anywhere ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5b) —
+  anywhere ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5b) —
   the pseudopotential library too; `describe` takes no positionals.
 - **The engine and the kind are stated, every time** (`--engine`,
   `--calculation`): nothing is guessed from a folder's name.
 - **The folder is a calculation's place**: one above it — the projects root,
   a project, a bare topic — is refused naming it, a calculation living under a
-  topic ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5;
+  topic ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5;
   `describe.refuse_place`, which every door that describes asks).
 - **The folder is a calculation's own**: one that already holds a
   description, one inside another calculation's folder and one holding a
   calculation below it are refused before anything is written, naming the
   other calculation by its address — describe it in a folder of its own
   beside it; a calculation that builds on another's result cites it
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a;
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a;
   `describe.refuse_described`, which every door that describes asks).
 - **The description is checked here**: the whole preflight, on the template
   and the job request it writes, refused with the field named before anything
@@ -1542,30 +1560,30 @@ molbuilder describe --structure BDT-Au/structure/bdt.xyz \
   ([`engines/transport.md`](?doc=engines/transport.md) § 3.1).
 - **A kind described from a citation or from a calculation it extends** is
   described by its own describe — its record's `describe` part
-  ([`architecture.md`](?doc=execution/architecture.md) § 3.3), the one the
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3), the one the
   kind's tab takes too; the command line collects the flags, refuses the ones
   the kind says do not apply, and prints what it answers.
 - **The job request it writes holds each stage's group and nothing else.** The
   queue, time limit, memory and each run's card are stated on Task setup's cards or
   in the file; a launch value stated nowhere is refused at prep
-  ([`architecture.md`](?doc=execution/architecture.md) § 5.2).
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2).
 
 ### 5.2 What prep lays out on disk
 
 The tree prep lays out is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.1's: a folder per
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1's: a folder per
 stage holding its deck, its run script and header (built by the same
 builder as a single run's), its pseudopotentials and the bundles that travel
 beside the deck (`mb_monitor.pyz` always; a finish's; beside a PySCF deck,
 `mb_pyscf.pyz` — one list, `runwrap.bundles_for`), each a real copy; and the
 stage's `run-0`, opened with the stage's own files. **A job folder holds its
 own inputs and no link into a sibling's** — why a copy and never a link is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5.
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5.
 
 ### 5.3 The grammar and the printed commands
 
 > **This section is the authority for what you type.** What happens on disk is
-> [`project-layout.md`](?doc=execution/project-layout.md) § 1.6's; the one prep
+> [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6's; the one prep
 > entry both doors call, and what it answers, are § 5.0's.
 
 #### The grammar
@@ -1620,16 +1638,35 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset prep task` | the groups shown; the ones picked prepared — every one that needs a prep offered | `--group N`, `--one-job`, `--target`, `--domain`, `--np`, `--cpus-per-task`, `--gpus`, `--time`, `--mem`, `--max-memory-mb`, `--env`, `--no-sbatch` | a saved state; each member's deck, scripts and `run-0`; `job-set.json`; `prepared-with.json`; `STAGE-PLAN.md`; the ledger | § 5.0 |
 | `jobset prep bench <stage>` | the machine's record read, the grid enumerated, the trials rendered into the stage's `bench/` | `--target`, `--domain`, `--time`, `--mem` | a saved state; the sweep's trials, their shelves' headers, its `job-set.json` and `STAGE-PLAN.md` in `bench/` | § 7 |
 | `jobset launch task` | one group; several as one job launching each in turn; or one stage again | `--group N`, `--stage NAME`, `--mode direct\|submit\|ask`, `--from`, `--cold`, `--gather`, `--foreground`, `--time`, `--yes`, `--dry-run` | at a group's first launch, a saved state; each run filled; `run.json`; the job's address; the ledger | § 6.0, § 5.4 |
-| `jobset launch bench <stage> [<trial>]` | under `submit`, the trials not yet launched as one job per resource shelf; under `direct`, each here in turn, in one walk; a named trial alone | `--mode`, `--only cpu\|gpu`, `--trial-timeout`, `--time`, `--yes`, `--dry-run` | each trial's `run.json`; the walk's script and log | § 6.0, § 7 |
-| `jobset summarize task` | a transport calculation's bias points into `<label>.transport.json` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12); a SIESTA vibration's force-constant stages into `<label>.fc-sweep.json` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), and with `--laser-nm` its Raman across its *Refine Raman* stages into `<label>.raman-stages.json` (§ 5.12, part 0.1, item 7); an option refused where the calculation has nothing it applies to; any other calculation refused — its outputs *are* its results | `--tolerance-cm1`, `--laser-nm` — the summary's own options (`summarize.SumOption`) | that record, or those two | *The next step* |
+| `jobset launch bench <stage> [<trial>]` | under `submit`, the trials not yet launched as one job per shelf; under `direct`, each here in turn, in one walk; a named trial alone | `--mode`, `--only cpu\|gpu`, `--trial-timeout`, `--time`, `--yes`, `--dry-run` | each trial's `run.json`; the walk's script and log | § 6.0, § 7 |
+| `jobset summarize task` | a transport calculation's bias points into `<label>.transport.json` ([`engines/transport-results.md`](?doc=engines/transport-results.md)); a SIESTA vibration's force-constant stages into `<label>.fc-sweep.json` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), and with `--laser-nm` its Raman across its *Refine Raman* stages into `<label>.raman-stages.json` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7); an option refused where the calculation has nothing it applies to; any other calculation refused — its outputs *are* its results | `--tolerance-cm1`, `--laser-nm` — the summary's own options (`summarize.SumOption`) | that record, or those two | *The next step* |
 | `jobset summarize bench <stage>` | the trials' measurements, the winner, and the report — printed | — | `bench/bench-result.json` | § 7.1 |
 | `jobset status [<stage>]` | every stage, where it stands, and each group's next step; with a stage, that stage in full | — | only a run's ending, once, in its launch record, when it finds the run ended (§ 6.0a) | below |
 | `jobset scratch` | an engine's scratch the runs hold, listed; with `--empty`, the files no run still going keeps, removed after one question | `--empty`, `--yes` | the ledger, when it removes | below |
-| `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport.md`](?doc=engines/transport.md) § 2a.12; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10 |
+| `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport-results.md`](?doc=engines/transport-results.md) § 7; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 |
 | `jobset probe` | this machine's record, measured — `--name` for a cluster you prepare for; `--set` and `--scheduler` declare what the probe cannot see | `--write`, `--name`, `--set`, `--scheduler`, `--yes` | `environment.json`, or `environments/<name>.json` | § 7; [`configuration.md`](?doc=configuration.md) § 5 |
-| `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
+| `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
 | `molbuilder jobs status` · `log <id>` · `notify <id> off\|on` · `stop <id>` · `forget <id>` · `clean <before>` | the jobs launched from this machine, each member's state and a queue job's files; its files' last lines; its messages off or on; stop one; remove one's address, or every one's launched before a date, on your word | `--lines`, `--out`, `--err`, `--yes` | the ledger, for a notify, a stop, a forget, a clean; `notify-off` set or taken away in each of the job's runs; the job's address removed | § 6.0a |
-| `molbuilder checkpoint save · list · restore · tag · init · config` | the folder's saved states; `config` says which files go where | `-p`, `-m` | the folder's history | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5 |
+| `molbuilder checkpoint save · list · restore · tag · init · config` | the folder's saved states; `config` says which files go where | `-p`, `-m` | the folder's history | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5 |
+
+**The summary's options.** `summarize task` reads the options its
+calculation's summary declares (`summarize.SumOption`: its name, its help,
+the rule that says why a calculation has nothing it applies to — a function of
+the calculation answering that sentence, `None` where the option applies —
+and, where a file needs the option, the words the next step asks for it in,
+`asks`). The summary itself is `summarize.TaskSum`, extended for each kind,
+never a second one beside it; the declaration is the kind table's `sum`
+part, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3.
+Each flag is the option's name with dashes, by the one rule the
+export's options follow (`commands.option_flag`: `laser_nm` → `--laser-nm`).
+The verb refuses an option by its rule, in its words; an option the summary of
+the calculation's kind on its engine does not read is refused, naming the
+kinds whose summary reads it — a benchmark's summary among the refusers. The
+next step's line (`runstatus._steps`) stays a line you can run — `summarize
+task` and the calculation — and after its `#` asks in words for each option
+the calculation needs. One composer writes it, `commands.summarize_line`,
+which a summary's own asking line takes too, keeping the options the person
+typed as typed. A transport calculation's summary reads no option.
 
 #### What molbuilder prints, you can type
 
@@ -1665,7 +1702,7 @@ what the verbs and their refusals print.
   (`--bundle`, quoted as a shell needs it), every time, as `checkpoint`'s
   folder (`-p`) is: a line is pasted where its reader is, and an omitted
   `--bundle` means the working folder
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5b).
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5b).
 - **A launch's mode is stated** — unless the calculation is launched on this
   machine and this machine's `launch.mode` names one — as one line per mode
   its machine takes, each saying what it does with the machine named as its
@@ -1725,11 +1762,11 @@ each group, and what is next:
 JOB-SET STATUS -- h2_pyscf (pyscf)
 
   seq  stage   group  attempt  state    converged  warm files  detail
-  ---  ------  -----  -------  -------  ---------  ----------  ---------------------------------------------------------------------------------
-  1    coarse  1      run-0    pending  -          -           ready to launch (prepared by molbuilder 2.60.0) -- continues from no run -- the calculation's structure
+  ---  ------  -----  -------  -------  ---------  ----------  -----------------------------------------------------------------------
+  1    coarse  1      run-0    pending  -          -           ready to launch -- continues from no run -- the calculation's structure
 
 each group, and what is next:
-  group 1  coarse  ready to launch (prepared by molbuilder 2.60.0) -- next:
+  group 1  coarse  ready to launch -- next:
            molbuilder jobset launch task --group 1 --bundle my-project/optimization/h2_pyscf
 ```
 
@@ -1757,7 +1794,7 @@ Directory: 01_coarse/run-1
 ```
 
 - **None of it is inferred**: a run is a folder and a launch is a record
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3).
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3).
   `continued from` is said every time: *no run -- the calculation's
   structure*, or, for a run that gathered its inputs, *no run -- what it
   gathered* (`runrecord.no_run_said`); a run of points' point rows say which
@@ -1765,10 +1802,9 @@ Directory: 01_coarse/run-1
 - **A prepared stage that waits** says what for, under *It waits:* after its
   directory, with the commands that move it, as a stage not prepared does
   (`runstatus.render_stage_status`).
-- **A stage removed from the description** after its prep is not listed but
-  in its job's row, beside a member still described (*its job holds a stage
-  removed*); its folder is kept, untouched, and `jobset scratch` still lists
-  the scratch folders its runs keep.
+- **A stage removed from the description** is not listed but in its job's
+  row, beside a member still described, as *The states* says (*removed*); what
+  happens to its folder is *How the checkpoint supports you*.
 - **The Results tab's ladder is the same answer**
   ([`web/results.md`](?doc=web/results.md) § 2.4) — its wire form,
   `JobSetStatus.to_dict`, carries the groups `prep task` would offer
@@ -1778,10 +1814,10 @@ Directory: 01_coarse/run-1
 - **Any other folder** inside a calculation — a stage's, a run's — is refused,
   naming the calculation's own folder (R-P1). A plan with no description
   beside it is no calculation of molbuilder's, and is refused
-  ([`architecture.md`](?doc=execution/architecture.md) A16).
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 7, A16).
 - **`status` never resumes anything** (decision 5). To watch one run live,
   open it in the Results tab
-  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 4).
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4).
 
 #### `jobset scratch` — an engine's scratch, listed and emptied
 
@@ -1791,11 +1827,11 @@ trouble to clean up")*
 **An engine's scratch** is what the engines' shipped file vocabularies name so
 (`molbuilder/<engine>/warm-files.toml`, never a calculation's own copy; the
 one answer, `warmfiles.is_scratch`,
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a): TranSIESTA's
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a): TranSIESTA's
 leads' Green's functions, `*.TSGFL` and `*.TSGFR`, and an optical call's
 breakdown of its spectrum by transition, `*.contrib.EPSIMG`; PySCF names none.
 It is recomputed by every run, never carried, never taken over, never saved
-([`checkpointing.md`](?doc=execution/checkpointing.md) S1). A run of points'
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) S1). A run of points'
 walk empties its run's scratch folder (`Job.scratch_dir`) as each round
 begins and as it ends; a run that stopped first leaves it, and scratch a kind
 keeps beside a run's own files stays until `jobset scratch --empty`.
@@ -1824,9 +1860,9 @@ keeps beside a run's own files stays until `jobset scratch --empty`.
 #### One job at a time, and the mode
 
 **`launch` hands a scheduler one job per invocation** — a stage, a group, or a
-sequence of groups walked inside one job; a benchmark one job per resource
-shelf. Never a queue flood: the rule, and why, is
-[`submission.md`](?doc=execution/submission.md) S4's. `--mode direct` runs each
+sequence of groups walked inside one job; a benchmark one job per shelf.
+Never a queue flood: the rule, and why, is
+[`execution/submission.md`](?doc=execution/submission.md) § 1, *One job at a time*. `--mode direct` runs each
 job here, one after another — which is not submission at all.
 
 **`--mode` is the channel, not the layout**: `direct` (a local `bash`),
@@ -1843,14 +1879,14 @@ task`, a group at a time, or several named at one launch as one job — and
 nothing starts a stage but you. What differs is **what a stage starts from**.
 Which ladder a kind has is read off its record in the kind table: a kind whose
 stages are named by role is linked, one without roles independent
-([`architecture.md`](?doc=execution/architecture.md) § 3.3).
+([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3).
 
 **What a stage takes is files, taken at its first launch** — the files the run
 reads when it starts: an optimization ladder's restart files (SIESTA's `.XV`,
 `.DM`, the optimiser's history; PySCF's `_optimized.xyz` and `.chk`), a
 transport stage's inputs (the seed's `.DM`, the leads' `.TSHS`, the device's
 `.TS.HSX`); a stage of points that continues from another stage takes calls over
-whole instead — a displacement sweep's later stage the first stage's `relax` call, a *Refine Raman* stage its `fc` call too, which plans the stage's own optical calls again ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2). **No stage's deck
+whole instead — a displacement sweep's later stage the first stage's `relax` call, a *Refine Raman* stage its `fc` call too, which plans the stage's own optical calls again ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2). **No stage's deck
 depends on another stage's run**, so every stage is prepared any time and what
 it takes is copied when the run it comes from exists.
 
@@ -1873,11 +1909,11 @@ it takes is copied when the run it comes from exists.
   none of its own files, keeping what it gathered.
 - **a SIESTA vibration's first stage** — nothing: its run relaxes first and
   hands the geometry to its own force-constant call
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3).
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3).
   `--from` and `--cold` at its first launch are refused (R-L12); launched
   again, warm takes over every call done in its last run and `--cold` runs them
-  all again ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
-  part 6).
+  all again ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+  § 6).
 - **a displacement sweep's later stage** — the first stage's relaxation, its
   `relax` call taken over from the first stage's newest run, which must have
   finished — as an independent stage takes the stage before it's: `--from` a
@@ -1886,14 +1922,14 @@ it takes is copied when the run it comes from exists.
 - **a *Refine Raman* stage** — the first stage's force constants, and its
   relaxation where it ran one, from the same run, by the same rule: its own
   optical calls planned on them at its own optical settings, `--cold` taking
-  nothing and computing its own ([`engines/vibration.md`](?doc=engines/vibration.md)
-  § 5.12).
+  nothing and computing its own ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+  § 4, item 2).
 
 **What crosses between stages when a deck is a reordered copy.** A call that
 takes another's geometry — a SIESTA vibration's force-constant call taking its
 `relax` call's — is written by the run's plan step through SIESTA's one
 reading pass, in the one deck order both calls share
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3). A restart
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3). A restart
 file crosses as it is: every deck of one calculation is written from its one
 structure, pinned by its description's fingerprint
 ([`engines/stages.md`](?doc=engines/stages.md) § 6.3), so writer and reader
@@ -1907,7 +1943,7 @@ because a run launched again to tighten is the one you mean *(the user,
 2026-10-25: "newest, must be finished")*. *Finished* is the run door's answer,
 as `status` gives it: the run ended on its own with exit code 0, and nothing in
 its output says the engine stopped
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2).
 
 - **The launch reads that run before sending anything.** One still running,
   stopped without its conclusion marker, or failed is refused in the run
@@ -1927,14 +1963,14 @@ its output says the engine stopped
   would compute the same. One result is reused only when it finished in that
   calculation's newest run *(the user, 2026-10-25: "One rule: reuse
   completes")*; the rules are
-  [`engines/transport.md`](?doc=engines/transport.md) § 2a.16's.
+  [`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 1's.
 
 **The person can still force one**, two ways, both stated rather than refused
 *(user: "yes, … but user can force a structure still")*:
 
 - **a run named with `--from`** (Task setup's *Continue from*) is taken as
   said: the launch states what it sees there — *failed*; what the run says it
-  converged, in the status column's words (*geometry NO*, `model/parse.md`
+  converged, in the status column's words (*geometry NO*, [`model/parse.md`](?doc=model/parse.md)
   § 2b) — and refuses only what cannot be done (R-L37);
 - **a structure stated relaxed** (`already_relaxed`,
   [`engines/vibration.md`](?doc=engines/vibration.md) § 2.2): the frequency
@@ -1952,18 +1988,16 @@ what each stage's first launch will take — the line both prep doors print.
 
 #### One hand-over
 
+*Hand-over* here is a run's hand-over, `materialize.HandOver` — not a tab's
+hand-over to Task setup ([`web/handover-procedure.md`](?doc=web/handover-procedure.md)).
+
 **What a run takes from other runs is one hand-over**, whoever decided it
 (`materialize.HandOver`): the run that takes; each file, with the run it comes
-from; and its record — **one record per fact**: the run it continues from, its
-launch record's `continued_from` (`run.json`); a point's start, or the point a
-point is continued from, the point's `.continued-from`; what a run gathered,
-`.gathered-from` (each input with its run). One function carries every
-hand-over out, `materialize.hand_over`: it copies the files and writes the
-record. **A point taken over is no hand-over of files into a record of its
-own**: `materialize.take_over` copies it whole — for a warm, a carried and a
-reused take-over alike — and the run's index says where it came from
-(`taken_from`, [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3),
-the one record.
+from; and its record, one per fact — `run.json`'s `continued_from`, a point's
+`.continued-from`, `.gathered-from`
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3). One
+function carries every hand-over out, `materialize.hand_over`: it copies the
+files and writes the record.
 
 ```mermaid
 flowchart LR
@@ -1985,15 +2019,16 @@ flowchart LR
   after the yes — except a point's start (a device point's `.TSDE`, a
   vibration's `fc` call's `.DM`), which the walk copies just before the point
   runs, since the point before it may finish in the same walk
-  ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3).
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3).
 - **When the record is written**: with the files. A planned point's start —
   one no launch can know — is recorded by its planner's step in the job as it
   opens the point, through the same writer (`runrecord.write_continued_from`).
   A point taken over — from this calculation's run, or from a finished one a
-  transport calculation reuses — is no hand-over: the one copier
-  (`materialize.take_over`) copies it whole, and the run's index records where
-  from (`taken_from`); the runs a prep copies in are none either, each recorded in
-  `.copied-from` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16).
+  transport calculation reuses, for a warm, a carried and a reused take-over
+  alike — is no hand-over: the one copier (`materialize.take_over`) copies it
+  whole, and the run's index records where from (`taken_from`, the one record,
+  [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.3); the runs a prep copies in are none either, each recorded in
+  `.copied-from` ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6).
 - **How a run is named in a record** — one spelling, written and read one way
   (`runrecord.RunRef`): its folder from the calculation's, `01_coarse/run-0`,
   a point's `04_device/run-0/v0.2`.
@@ -2012,8 +2047,8 @@ they are.
 
 - **Warm, the default**: it continues from **that stage's own latest launched
   run** — the next run opened with the restart files it left. Whether warm
-  continues is `Job.relaunch_continues`: its kind resumes (the warm-file
-  vocabulary's `resumes`, [`job-contracts.md`](?doc=execution/job-contracts.md)
+  continues is `Job.relaunch_continues`: its kind resumes (`resumes` in its
+  engine's `warm-files.toml`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
   § 4.2a — a PySCF vibration's does not) and the stage takes something from a
   run (`restart: clean` takes nothing). A stage that does not continue starts
   over from its deck. A warm launch again is one `Continuation`, carried out as
@@ -2028,8 +2063,8 @@ they are.
 - **A run of points** takes over, warm, every point done in its latest run —
   a bias sweep's points, a SIESTA vibration's calls — and walks the rest, each
   point short of done again from its start or, where its kind says so, continued
-  from its own last run's warm files; cold, it walks every point
-  ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3). Its ledger
+  from the restart files its own last run left; cold, it walks every point
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3). Its ledger
   says so on the launch's `launched` line, the one shape for every take-over —
   which points it takes over, from which run (its own, a carried, a reused
   calculation's), and which it walks (`walks`); its `continues` line names the
@@ -2037,7 +2072,12 @@ they are.
 - **`--from` and `--gather`** are decided at that launch and recorded as a
   first launch's are.
 - **Warm goes on from where the last run stopped, and needs something left
-  to run.** **A run left nothing to go on from when a launch again takes
+  to run** *(the person, 2026-12-22: "whether or not --cold is set, the
+  calculation continue or restart from previous run should correctly
+  understand next immediate calculation step"; "if run-0 did not finish
+  anything, then say it … what matters is run-1 knows what's next"; "we want
+  a consistent system/framework")* — for every kind of run alike, a run of
+  one and a run of points. **A run left nothing to go on from when a launch again takes
   nothing from it**: a run of one, none of the files the stage takes; a run
   of points, no point done there to take over and no point not done that
   goes on from what it left (`continuation.warm_left`) — the one fact that
@@ -2052,9 +2092,10 @@ they are.
   cannot go on from what it left, a force-constant call whose runs hold no
   free atom whole, or every one, said with its kind's reason, *the force
   constants, not done, start over -- 01_freq/run-0 finished none of them*
-  ([`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.2,
-  `continues_at`). A point walked from its start is recorded as a first
-  run's is (runs-of-points § 3). A run of points with
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.2,
+  `continues_at`). A point walked from its start is recorded, and said, as a
+  first run's walk does it
+  ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3). A run of points with
   every point done and nothing more needed (R-L18) is refused warm, naming
   `--cold`. Nothing else about how a run ended is refused, or asked about.
 
@@ -2079,7 +2120,7 @@ algorithm — the shipped ladder's coarse is CG and its medium Broyden. A file i
 takes that was written as that run's job ended — a kill may have caught it
 mid-write — carries `-- WARNING: written as the job ended (…)` after its name,
 in both lines and in the ledger (`written_as_ended`); the launch goes as asked
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6).
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6).
 
 **Both doors offer the same choice**: the terminal's flags, and Task setup's
 **Continue from** in the group's tab, which puts it on the launch line and
@@ -2087,7 +2128,7 @@ shows the default — or why launch would refuse it — before anything is sent
 ([`web/task-setup.md`](?doc=web/task-setup.md) § 11).
 
 The two-stage walk — both groups prepared, the first launched, looked at,
-the second launched — is [`worked-example.md`](?doc=execution/worked-example.md)
+the second launched — is [`execution/worked-example.md`](?doc=execution/worked-example.md)
 § 6–§ 8.
 
 #### How a continuation is said — four words, one composer each, one place on each surface
@@ -2100,12 +2141,12 @@ the second launched — is [`worked-example.md`](?doc=execution/worked-example.m
 | word | what it says | defined in |
 |---|---|---|
 | **continues from** — *continued from* once the run is open | a stage's run and the one run it builds on: the stage before it's, the first stage's (a later stage of a displacement sweep or a *Refine Raman* stage), a run named by `--from`, or its own latest run (a launch again); and a point continued from its own last run's point (relaunch *continue*) | *One hand-over* above: `run.json`'s `continued_from`; a point continued, its `.continued-from` |
-| **takes over** · **taken over** | a call or a point copied whole from another run — of this calculation, or of a finished one a transport calculation reuses — and not run again | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2; the run's index, `taken_from` (§ 2.3 there), a reused point's too ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
-| **started from** | inside a run, the point a point took its files from — its start; said of a point alone | `runs-of-points.md` § 1.2, *start*: the point's own `.continued-from` |
+| **takes over** · **taken over** | a call or a point copied whole from another run — of this calculation, or of a finished one a transport calculation reuses — and not run again | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2; the run's index, `taken_from` (§ 2.3 there), a reused point's too ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6) |
+| **started from** | inside a run, the point a point took its files from — its start; said of a point alone | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 1.2, *start*: the point's own `.continued-from` |
 | **`--cold`** | a launch that takes nothing it would continue from — no run's files, no run's calls; a transport stage launched again keeps what it gathered | *A stage launched again* and *An explicit choice* above |
 
 No surface prints *copied* of a call or a point: *copied* is said of files (`H2.XV`, `H2.DM`) and of a whole run prep
-copies in from a finished calculation it reuses (*copied in from*, `engines/transport.md` § 2a.16). A transport
+copies in from a finished calculation it reuses (*copied in from*, [`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6). A transport
 calculation *cites* a frame set ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 0): a citation,
 nothing taken over. No other word says any of these.
 
@@ -2115,7 +2156,10 @@ nothing taken over. No other word says any of these.
 |---|---|---|
 | what a stage will continue from while it reads no run — prep's preview and its answer, `status` of a stage not prepared, `STAGE-PLAN.md` | ``at launch: continues from `coarse`'s newest run, which must have finished: would copy H2.XV, H2.DM`` — or `: would take over the relaxation`; a stage that takes nothing, `at launch: continues from no run -- the calculation's structure` (`runrecord.no_run_said`); a transport stage, ``at launch: takes T.DM from `seed`'s newest run, which must have finished`` | `jobset/ready.at_launch`; a prepared stage that takes nothing, `ready._takes_lines` |
 | a launched run, on its row (`status <stage>`, the Results ladder) | `continued from 01_coarse/run-0` — its launch record's run | the ladder's run rows `jobset/runstatus._continued_said`, `status <stage>`'s row `runstatus.render_stage_status`; the word `runrecord.CONTINUED_FROM` |
-| what a prepared stage would continue from (`status`, Task setup's *Continue from*), and what a launched run continued from | `continues from 01_coarse/run-0 (the first stage; concluded …; geometry NO)` — the run named, how it ended and what it converged, a run that finished without converging said so (*An explicit choice* above); the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*); a run of points launched again, what its walk takes, `would take over every call done in 02_freq/run-0 (its own latest run; …)` (`runrecord.took_over_said`, the kind's unit), each call not done there that its walk continues from the warm files it left (the files and the kind's answer, the two parts of `continuation.warm_left`) after it, `; the relaxation, not done, would continue from it` (`continuation.resumed_in`, `commands.resumed_from_it`) — how far it got after it where its kind says, `; the force constants, not done, would continue from it: 8 of 12 free atoms done, goes on at SIESTA's atom 37 -- the stopped atom's 3 movements run again` (the declaration's `continues_at`, its one set of words, which the walk's line says too; [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.2) | `jobset/continuation.Continuation.line` (*would* before the launch) |
+| what a prepared stage would continue from (`status`, Task setup's *Continue from*), and what a launched run continued from | `continues from 01_coarse/run-0 (the first stage; concluded …; geometry NO)` — the run named, how it ended and what it converged, a run that finished without converging said so (*An explicit choice* above); the relation the ladder's (*the stage before it*, *the first stage*, the stage by name, *named*, *its own latest run*) | `jobset/continuation.Continuation.line` (*would* before the launch) |
+| ↳ a run of points launched again: what its walk takes over | `would take over every call done in 02_freq/run-0 (its own latest run; …)`, in the kind's unit (`runrecord.took_over_said`) | `Continuation.line` |
+| ↳ each call not done there that its walk continues from the restart files it left | after it, `; the relaxation, not done, would continue from it` — the files and the kind's answer, the two parts of `continuation.warm_left` (`continuation.resumed_in`, `commands.resumed_from_it`) | `Continuation.line` |
+| ↳ how far that call got, where its kind says | after it, `; the force constants, not done, would continue from it: 8 of 12 free atoms done, goes on at SIESTA's atom 37 -- the stopped atom's 3 movements run again` — the declaration's `continues_at`, its one set of words, which the walk's line says too ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 2.2) | `Continuation.line` |
 | the files it takes | `: would copy H2.XV, H2.DM` before the launch, `: copied …` once sent | `Continuation.line` |
 | the calls or points it takes over | `: would take over the relaxation, the force constants` before the launch, `: took over …` once sent, each with its run — the size line prep prints beside the time limit names the phase, ``would take over relax from `freq` `` | `runrecord.took_over_said` — read by `ready.at_launch`, `Continuation.line`, the walk and a reuse (`transport/reuse.Takes`) |
 | a run that continues from no run | `continues from no run -- the calculation's structure` (a first stage, a stage set `restart: clean`, `--cold`, a launch again whose kind does not resume, a launch again whose last run left nothing to go on from); `no run -- what it gathered` (a transport stage) | `runrecord.no_run_said` — on the records' floor, so the Run panel's reader asks it too; read by `status <stage>` and the Run panel |
@@ -2123,7 +2167,12 @@ nothing taken over. No other word says any of these.
 | a point's start, or a point continued from its own last run | `started from 01_freq/run-1/fc` — a point of the same run; `continued from 01_freq/run-0/relax` — its own last run's point (relaunch *continue*); both from its `.continued-from` | `runrecord.point_source` |
 | a point with no start of its own | `from what it gathered` (a transport stage's point), `from what prep wrote` | `runrecord.own_start_said` — read by `status <stage>`'s point rows and the transport record's chain (`continuation.point_rows`' `came_from`) |
 | a run copied in | `copied in from P/transport/O/01_seed/run-0` — the finished calculation's run, tree-relative; said of the run, and of its stage, never of its points | `runrecord.copied_in_said` — read by `status`, the Results ladder, the transport record and Task setup |
-| what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*); each call not done there that its walk continues from the warm files it left after it, `…latest run, the relaxation, not done, continuing from it, or --cold …` (`continuation.resumed_in`); a kind that does not resume, `it starts over`; a run — of one, or of points — whose latest run has ended and left nothing to go on from, said so, `launch it again -- 01_coarse/run-0 left nothing to go on from, so it starts from the beginning`, the sentence `commands.left_nothing_said`'s, which launch's own line says too; a call that ran and cannot go on from what it left, after the run's sentence, its kind's reason, `; the force constants, not done, start over -- 01_freq/run-0 finished none of them` (`continues_at`) — on launch's own line, after the start its walk names; a call that never began, nothing — a run still going is said in its kind's words | `jobset/commands.relaunch_words`, in the kind's unit (`kind_table.run_of_points`), its facts asked once by `continuation.relaunch_said`, which prep, `status` and Task setup's *Continues from* (`continuation.continues_said`) ask |
+| what a launched stage's next launch will take | `launch it again -- it takes over every call done in its own latest run, or --cold runs them all again` — in the kind's unit (*call*, *point*) | `jobset/commands.relaunch_words`, in the kind's unit (`kind_table.run_of_points`), its facts asked once by `continuation.relaunch_said`, which prep, `status` and Task setup's *Continues from* (`continuation.continues_said`) ask |
+| ↳ each call not done there that its walk continues from the restart files it left | after it, `…latest run, the relaxation, not done, continuing from it, or --cold …` (`continuation.resumed_in`) | `commands.relaunch_words` |
+| ↳ a kind that does not resume | `it starts over` | `commands.relaunch_words` |
+| ↳ a run — of one, or of points — whose latest run has ended and left nothing to go on from | `launch it again -- 01_coarse/run-0 left nothing to go on from, so it starts from the beginning` — launch's own line says the same sentence | `commands.left_nothing_said` |
+| ↳ a call that ran and cannot go on from what it left | after the run's sentence, its kind's reason, `; the force constants, not done, start over -- 01_freq/run-0 finished none of them` (`continues_at`) — on launch's own line, after the start its walk names | `commands.relaunch_words` |
+| ↳ a call that never began; a run still going | nothing; a run still going is said in its kind's words | `commands.relaunch_words` |
 | a gathered input | `T.DM from 01_seed/run-0` — one spelling | `runrecord.gathered_said` — read by `status`, `status <stage>`, `launch`, the Run panel and the transport record |
 | the count | a call or point taken over counted so: `relax taken over · fc taken over · optical 7 of 11 done (4 taken over)`; `7 of 12 points done, 3 taken over (3 frames × 4 voltages)` | each kind's count (`siesta/vibration_phases.count_words`, `transport/run_words.count_words`), one tally (`runpoints.tally`), the word `runrecord.TAKEN_OVER` |
 | a structure stated relaxed | *Structure is already relaxed*, the catalogue's label — quoted as the catalogue writes it wherever it is said, as a form's other labels are (*Compute IR*, *Raman for*); the relaxation phase's state stays *not requested* ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9) | the catalogue |
@@ -2142,8 +2191,8 @@ nothing taken over. No other word says any of these.
   *Continued from* or *Started from* row
   ([`web/results.md`](?doc=web/results.md) § 2.4, § 3a); the spectra viewer's *Relaxation* row names the run a
   relaxation ran in, or was taken over from, in its record's own words (the result's `relaxation.record`,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2; [`web/spectra.md`](?doc=web/spectra.md), the run
-  summary's relaxation).
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.2; [`web/spectra.md`](?doc=web/spectra.md) § 9b.3,
+  the row *the run summary: the relaxation*).
 - **MolView's Metadata page** — a structure's relaxation and calculation records in words, each naming the run it
   came from: the words and the run written into the record by its writer (the records' `source`,
   [`model/parse.md`](?doc=model/parse.md) § 5b), so the Metadata tree, which draws every key as it lies
@@ -2169,10 +2218,10 @@ anything is sent, and the send decides nothing** — `submit.plan_launch`, then
 | # | step | what happens |
 |:--:|---|---|
 | 1 | **the plan** — nothing is written | the machine, the work, its submissions and each member, planned (below); the exact lines and scripts to send. Every refusal is a row of the refusal table |
-| 2 | **show** | the exact command of every submission and every value of the header it sends, a time limit `--time` restates marked as this launch's (`Submission.request`); what each member takes, and from which run — [`submission.md`](?doc=execution/submission.md) S4 |
-| 3 | **ask** | one question for the whole plan, a run here asked as a submission is *(user, 2026-10-05)*. `--yes` answers it in advance; with nobody to ask nothing goes and the launch is refused (R-L23). `--dry-run` stops here and writes nothing, the ledger included. `--mode ask` puts the plan's lines to the scheduler instead and writes down what it asked — what it asks and how its answer reads are [`submission.md`](?doc=execution/submission.md) S4's |
-| 4 | **send** — nothing is decided | the folder checked against the plan (below); **a group's first launch saves the folder's state** ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9); the plan's writes carried out — a write that fails stops the launch with nothing sent, said as prep says it (§ 5.0, checkpoint 6), the state saved here named where there is one; each submission sent through one function |
-| 5 | **the record** | the ledger: every refusal; the questions and their answers; the save before a group's first launch (`saved`); what each member took (`continues`, `gathers`, `starts-cold`; a run of points', `walks`, every point it takes over and from which run); each submission sent and its job id, a run here with its pid, and the job's address (`job`, § 6.0a) |
+| 2 | **show** | the exact command of every submission and every value of the header it sends, a time limit `--time` restates marked as this launch's (`Submission.request`); what each member takes, and from which run — [`execution/submission.md`](?doc=execution/submission.md) S4 |
+| 3 | **ask** | one question for the whole plan, a run here asked as a submission is *(user, 2026-10-05)*. `--yes` answers it in advance; with nobody to ask nothing goes and the launch is refused (R-L23). `--dry-run` stops here and writes nothing, the ledger included. `--mode ask` puts the plan's lines to the scheduler instead and writes down what it asked — what it asks and how its answer reads are [`execution/submission.md`](?doc=execution/submission.md) S4's, *Asking without sending* |
+| 4 | **send** — nothing is decided | the folder checked against the plan (below); **a group's first launch saves the folder's state** ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9); the plan's writes carried out — a write that fails stops the launch with nothing sent, said as prep says it (§ 5.0, prep's checkpoint 6), the state saved here named where there is one; each submission sent through one function |
+| 5 | **the ledger** (`jobset-decisions.log`) | every refusal; the questions and their answers; the save before a group's first launch (`saved`); what each member took (`continues`, `gathers`, `starts-cold`; a run of points', `walks`, every point it takes over and from which run); each submission sent and its job id, a run here with its pid, and the job's address (`job`, § 6.0a) |
 
 **1 — the plan.**
 
@@ -2185,7 +2234,7 @@ anything is sent, and the send decides nothing** — `submit.plan_launch`, then
 - **Its submissions**, from the submission builders (§ 9.1) — each one
   scheduler job, or one process here, walking one or more members: a run is
   one member; a group, its stages in ladder order; a run of points, its points;
-  a benchmark's resource shelf, its trials not yet launched. Each sends the one
+  a benchmark's shelf, its trials not yet launched. Each sends the one
   header its prep wrote for it.
 - **Each member**, from the one member planner (`submit._plan_member`; a
   benchmark's trial, `submit._plan_trial`): the run it runs in — prep's first
@@ -2209,14 +2258,14 @@ or a file changed since is refused, saying which, and to launch again to see
 the new plan (R-L22). Then a group's first launch saves; the launch's questions
 and answers are written after the save, so the state holds no line of this
 launch. Then each run is opened or filled through the one opener, a pending run
-emptied whole first ([`project-layout.md`](?doc=execution/project-layout.md)
+emptied whole first ([`execution/project-layout.md`](?doc=execution/project-layout.md)
 § 1.6.2–§ 1.6.3), with its points' `.continued-from` and its `.gathered-from` (§ 5.4); a
 submission with several members gets its walk script; every script is on disk
 before anything goes. Each submission goes out — `sbatch`, or the process here
 — through one function (`submit._go`), each member's `run.json` written by the
 one writer.
 
-**5 — who writes the record.** The entry writes it (`submit.plan_launch`,
+**5 — who writes the ledger.** The entry writes it (`submit.plan_launch`,
 `send_launch`, `ask_launch`); the verb writes the refusals it says before it
 calls the entry — a flag that means nothing for the mode, a stage not
 prepared. **The questions the verb asked before the plan** — which group,
@@ -2341,7 +2390,7 @@ failure?")* **A run here, waited on, ends the launch with how it ended.** When
 the process ends, the launch reads each member's state — its stage's row of
 `jobset status` (`identity.stage_key`) — through the one status door
 (`parse.dirs.run_status`; *finished* and *failed* as
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 defines them) and
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 defines them) and
 prints it in that door's words on its submission's line, *FAILED* first when a
 member did not finish. A state that cannot be read after the run ended is
 said so, *UNREAD* with why: the send went, so it is never a refusal. **The
@@ -2351,7 +2400,7 @@ happened. Left in the background, the launch exits 0 having said *started*.
 
 **A run here is told its time limit**, as a sent job is told its header's: the time limit
 its job states, `MB_WALL_S` in seconds — how the run uses it is
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6's. One stating
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6's. One stating
 none runs until it is done. Inside a sequence's queue job, a group's runs are
 told the job's time limit instead (*A sequence of groups*).
 
@@ -2367,17 +2416,17 @@ a lost terminal, `molbuilder jobs stop`, a cancel — it starts no further trial
 what it did not reach is measured again from the state saved before the
 benchmark's prep.
 
-**Sent to a queue, a benchmark goes one job per resource shelf**, sent one at
+**Sent to a queue, a benchmark goes one job per shelf**, sent one at
 a time, its trials one after another inside it; run here, the trials not yet
 launched go in one walk. The shelves — what makes one, their order, a refusal
 that stops none of the others, `--only`, and how a trial killed at its bound
-reads — are [`generator.md`](?doc=execution/generator.md) § 4.3a's, *The
+reads — are [`execution/generator.md`](?doc=execution/generator.md) § 4.3a's, *The
 shelves*.
 
 **A transport bias sweep is not a benchmark** *(user, 2026-10-05: "bias scan
 is its own mechanism — this is parameter sweep, not some … computation
 resource experiment")*: it is one calculation swept over a parameter — one run
-of points ([`runs-of-points.md`](?doc=execution/runs-of-points.md)). What it
+of points ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)). What it
 shares with a benchmark's walk and a group's is the walk script alone, each
 with its own settings.
 
@@ -2403,7 +2452,7 @@ first included, is launched inside the job** by its own `jobset launch
 state there, on the job's node**, as a group sent alone saves at its first
 launch; the launch that sends the sequence saves nothing, and a group the
 sequence launches again saves nothing
-([`checkpointing.md`](?doc=execution/checkpointing.md) § 9). A group whose launch is refused, or whose run does
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9). A group whose launch is refused, or whose run does
 not finish, ends the job there: the groups after it build on it. Naming several
 groups is the decision to go on without looking between them, and the launch's
 one question names every group.
@@ -2458,7 +2507,7 @@ the ledger (`record_unwritten`); the job went all the same.
 **The walk is the one walk script** (`submit._walk_script`), each step a
 group's launch (a `WalkCommand`). **It runs molbuilder in molbuilder's own
 environment, entered as every job enters its environment**
-(`runwrap.env_bootstrap`; [`running-a-job.md`](?doc=execution/running-a-job.md)
+(`runwrap.env_bootstrap`; [`execution/running-a-job.md`](?doc=execution/running-a-job.md)
 § 2.2a): before its first step it runs the preamble of the machine record the
 calculation was prepared with — every path a line of it sources on its own checked first, a line
 that fails stopping the walk — and that record's activation of `molbuilder`.
@@ -2503,7 +2552,7 @@ its line and in the ledger (`not_on_address`). It reads how its runs ended as
 any launch waited on does — a run of points by its points alone.
 
 **The sequence's launch record**, `launch/<seq>.launch.json` (its format,
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): the groups, each
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1): the groups, each
 with its number and stages in order; the mode; the line that sends the job; the
 queue, time limit and memory it is sent with and the scheduler's kind and error-file
 folder (both `null` run here); and, written by the one sender the moment the
@@ -2534,10 +2583,10 @@ have just finished.
 #### The placement
 
 **The placement is decided once, at prep, and recorded on the job** (§ 5.0,
-checkpoint 4; § 3, `placement`); **launch sends the header prep wrote**, places
+prep's checkpoint 4; § 3, `placement`); **launch sends the header prep wrote**, places
 nothing again, and may restate one value only — a submitted job's time limit,
 `--time`. How a job is placed, its fit, what the launch records of the request
-and the send line are [`scheduler.md`](?doc=execution/scheduler.md) R9, § 5.1
+and the send line are [`execution/scheduler.md`](?doc=execution/scheduler.md) R9, § 5.1
 and § 6a's.
 
 ### 6.0a The jobs launched from this machine — `molbuilder jobs`
@@ -2551,12 +2600,14 @@ duplicated work" — no `jobset stop`: the calculation's verbs name the jobs
 verbs, below)*
 
 **Every launch leaves an address, the way a server leaves its pidfile**
-(`molbuilder serve status`, [`ops/deployment.md`](?doc=ops/deployment.md)).
+(`molbuilder serve status`, [`ops/deployment.md`](?doc=ops/deployment.md) § 1.0a
+(the pidfile) and § 1.0b (`status`)).
 The one sender (`submit._go`) writes it the moment a submission goes — a run
 here once its process exists, a queue job once the scheduler gives its id (a
 job whose id `sbatch` did not print gets none) — one file per submission in
 molbuilder's state folder, `<state dir>/jobs/`
-([`configuration.md`](?doc=configuration.md), the tree), kept past a logout.
+([`configuration.md`](?doc=configuration.md) § 3.1, *The tree* (`jobs/`), and § 2.1d),
+kept past a logout.
 A run here's is named `<host>-<pid>.json`, a queue job's `<cluster>-<id>.json`
 — a home folder two clusters share holds both clusters' jobs of one number
 *(the user, 2026-10-22)* — or by its number alone where its cluster was not
@@ -2570,7 +2621,7 @@ could not be written is said on the launch's line instead, and a run left in
 the background is then named by its pid, `kill -- -<pid>`.
 
 **It holds an address, never a state.** Its format is
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1's
 (`molbuilder/job@1`); what each field means:
 
 | field | what it is |
@@ -2596,10 +2647,10 @@ sequence still going holds a group asks it (`ready.held_by_sequence`); so do
   said with that state and the scheduler's reason when it gives one — *the
   scheduler lists it: PENDING (QOSMaxWallDurationPerJobLimit)*, its own words,
   so a job it took and will never start says why
-  ([`scheduler.md`](?doc=execution/scheduler.md) R6). One it lists ended is
+  ([`execution/scheduler.md`](?doc=execution/scheduler.md) R6). One it lists ended is
   said so — *the scheduler lists it ended: FAILED (NonZeroExitCode)* — until
   the scheduler forgets it; then the run's own state says how it ended
-  ([`scheduler.md`](?doc=execution/scheduler.md) R16).
+  ([`execution/scheduler.md`](?doc=execution/scheduler.md) R16).
 - **Asked where**: its kind's query, run where the calculation's copy of its
   machine's record says the command is, on its own cluster — another
   cluster's job is said *sent to cluster C: ask there*. Asked at most once per
@@ -2615,7 +2666,7 @@ sequence still going holds a group asks it (`ready.held_by_sequence`); so do
 - **A job that has ended** — a queue job the scheduler no longer lists, a run
   here whose process is gone with no marker written — is written into its
   run's launch record by this very look, so the run reads `failed` from then
-  on and the two agree ([`running-a-job.md`](?doc=execution/running-a-job.md)
+  on and the two agree ([`execution/running-a-job.md`](?doc=execution/running-a-job.md)
   § 4.2, *Asked once, written once*).
 
 **`molbuilder jobs status`** lists every file: its id, how it went, when, the
@@ -2662,7 +2713,7 @@ pid or the job id) and asks *stop it? [y/N]*; `--yes` answers in advance, and
 with nobody to ask nothing is stopped. The question and its answer are written
 in the calculation's ledger, a *no* too. A file named for the id that does not
 read is refused in its words, its path named — never *no job &lt;id&gt; is on
-file* ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
+file* ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
 
 - **A run here** is checked to be the process launched (host, pid, start), and
   checked again once the answer is given; SIGTERM goes to its process group,
@@ -2681,7 +2732,7 @@ hard to explore and find the correct slurm err/log files for each job")* — a
 queue job's own output and error files, the scheduler's (`slurm.<id>.out`,
 `slurm.<id>.err`), found where its runs' launch records say the scheduler
 writes the job's error file (`scheduler.stderr`, the folder the run door reads
-for how the job ended, [`scheduler.md`](?doc=execution/scheduler.md) R16) —
+for how the job ended, [`execution/scheduler.md`](?doc=execution/scheduler.md) R16) —
 a sequence of groups' where its own launch record says, so a job that ends
 before its first group starts is named too: each file's path, then its last
 30 lines — `--lines N` more or fewer, `--out` or `--err` the one. A file not
@@ -2692,9 +2743,9 @@ does not read names none, its member's line saying why.
 
 **`molbuilder jobs notify <id> off|on`** *(the person, 2026-12-18: "Is that
 for a selected job? That's what I need, not a global switch")* — one job's
-messages to its channels, switched while it runs: the run-reports switch
-([`run-reports.md`](?doc=execution/run-reports.md) § 3.0a) set, or taken
-away, in each of its runs' folders, each said; its events are still recorded
+messages to its channels, switched while it runs: each run's `notify-off`
+file ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 3.0a) set, or
+taken away, in each of its runs' folders, each said; its events are still recorded
 with its runs. A sequence of groups' job holds only the runs its groups have
 started, so a group started later takes it when it is said again; a run no
 longer on disk is said so, and passed over. The ledger records it (`off` or
@@ -2718,7 +2769,7 @@ individual id too")*:
 
 Either reads each job's members first, as `status` does — an ended job's
 look writes its runs' ending, so a run never reads *running* for ever
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2). `--yes`
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2). `--yes`
 answers in advance, and with nobody to ask nothing is removed, the question
 written in each job's ledger; **a job molbuilder sees still going is never
 removed** — `forget`
@@ -2730,7 +2781,7 @@ and the ledger records the removal (`forgotten`).
 The address is floor 1's (`molbuilder/joblist.py`); whether the scheduler
 lists a job, and its cancel, are `molbuilder/scheduler/queue.py`'s; the verbs
 are a surface, `molbuilder/jobs_cli.py`
-([`architecture.md`](?doc=execution/architecture.md) § 2.1).
+([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1).
 
 ### 6.1 On a cluster — when a header is written
 
@@ -2740,8 +2791,8 @@ queue (`workstation`), or `prep --no-sbatch` — and a job with no header sent t
 a queue is refused, each case with its own way back (R-L31,
 `submit._no_sbatch`). The header, the two layers it hands off through, the send
 line (`sbatch -J <label>/<job> …`) and when there is no header are
-[`scheduler.md`](?doc=execution/scheduler.md) § 6a's; what the run script does
-with what it is sent is [`running-a-job.md`](?doc=execution/running-a-job.md)
+[`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a's; what the run script does
+with what it is sent is [`execution/running-a-job.md`](?doc=execution/running-a-job.md)
 § 3.
 
 ---
@@ -2757,7 +2808,7 @@ benchmark measures it, and it is the job system pointed at a resource grid:
 flowchart LR
     D["molbuilder describe<br/>the calculation"]
     P["jobset prep bench &lt;stage&gt;<br/>the machine's record read →<br/>the grid as trial decks in<br/>&lt;NN&gt;_&lt;stage&gt;/bench/"]
-    R["jobset launch bench &lt;stage&gt;<br/>one job per resource shelf<br/>(a named trial alone)"]
+    R["jobset launch bench &lt;stage&gt;<br/>one job per shelf<br/>(a named trial alone)"]
     S["jobset summarize bench &lt;stage&gt;<br/>trials → bench/bench-result.json,<br/>and the report: the execution block to copy"]
     PR["jobset prep task --group &lt;N&gt;<br/>reads execution — what you wrote"]
     D --> P --> R --> S --> PR
@@ -2770,14 +2821,14 @@ flowchart LR
   It holds facts only: what was probed, and the activation and preamble that
   machine's `molbuilder.json` declares, copied in. A probe never chooses a
   queue for you ([`configuration.md`](?doc=configuration.md) § 5, M-1;
-  [`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
+  [`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
 - **The trials** are the stage's science made measurable: each deck rendered
   from the description with the benchmark's pins laid over it, on a
   `(G, N, c)` grid — GPUs, ranks in all, cores per rank — stated in the job
   request. The pins are
-  [`generator.md`](?doc=execution/generator.md) § 4.2's; the grid and its
+  [`execution/generator.md`](?doc=execution/generator.md) § 4.2's; the grid and its
   folder names § 4.3a's.
-- **A trial executes only through `jobset launch bench`** — a rider of its
+- **A trial executes only through `jobset launch bench`** — run inside its
   shelf's job on a queue, alone when named, or run here in the benchmark's one
   walk (§ 6.0, *A benchmark's walk*) — its launch recorded in its own
   `run.json`. A trial is launched once; measuring it again is the state saved
@@ -2785,7 +2836,7 @@ flowchart LR
 - **`jobset status` on the sweep** lists its trials and its own next step: the
   sweep's launch while a trial is not launched — a shelf its queue refused
   among them, whose trials stay pending for the launch to send
-  ([`generator.md`](?doc=execution/generator.md) § 4.3a); *let them finish*
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a); *let them finish*
   while one is queued or running; `summarize bench` once every trial's run has
   ended — and only then: a trial whose launch record does not read is said by
   name first, with its way on (R-L21). **`summarize bench` ends with the same
@@ -2797,7 +2848,7 @@ flowchart LR
 - **The winner** is the fastest, by steady-state seconds per SCF iteration,
   of the trials whose state is `finished` and that ran what they were asked
   to run (`bench.result.choose_winner`; the rule is
-  [`generator.md`](?doc=execution/generator.md) § 4.3a's). It recommends
+  [`execution/generator.md`](?doc=execution/generator.md) § 4.3a's). It recommends
   no memory and no time limit: those are the person's to state. **The recorded choice
   is a report, applied by nobody**: its `execution` block is yours to copy into
   `job-request.json`, and the next `prep task` reads what you wrote and nothing
@@ -2807,7 +2858,7 @@ flowchart LR
 **A trial that ran something else cannot win**: what each trial really ran is
 read back from its own output and compared with what it asked for, and a
 mismatched trial stays in the record, barred only from winning — the rule and
-its reasons are [`generator.md`](?doc=execution/generator.md) § 4.3a's, *The
+its reasons are [`execution/generator.md`](?doc=execution/generator.md) § 4.3a's, *The
 summary*; the Results panel shows both
 ([`web/bench-summary.md`](?doc=web/bench-summary.md)).
 
@@ -2863,23 +2914,23 @@ use)*.
 
 | fact | its owner |
 |---|---|
-| a run's states (queued, running, finished, failed), the order of evidence, what *finished* means | [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 |
-| the run script at run time — counts, time limit, after a failure | [`running-a-job.md`](?doc=execution/running-a-job.md) § 3 |
-| a point's and a run of points' states, *not run*, the walk | [`runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, § 4 |
-| when molbuilder saves the folder's state, and the note | [`checkpointing.md`](?doc=execution/checkpointing.md) § 9 |
-| using the checkpoint, and branching | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5, § 7.1 |
-| the request's keys; what a group's members share; a launched stage's request change | [`job-request.md`](?doc=execution/job-request.md) § 3.3, § 5 |
-| a record of another version: read by key, its version a note | [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b |
-| placement, fit, the header lines and the send line | [`scheduler.md`](?doc=execution/scheduler.md) R6, § 6a |
-| nothing goes out unseen; one job at a time | [`submission.md`](?doc=execution/submission.md) S4 |
-| file formats and schema strings; file and folder names; warm files | [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, § 6.3, § 4.2a |
-| the folder tree on disk; one start per run; copy, never link; a run's record files | [`project-layout.md`](?doc=execution/project-layout.md) § 1.1, § 1.6.1, § 1.6.5, § 1.6.3 |
-| prep's steps, inside | [`script-preparation.md`](?doc=execution/script-preparation.md) § 3.0 |
-| "stated or refused at prep" — the value ladder; the code doors | [`architecture.md`](?doc=execution/architecture.md) § 5.2, § 3.2 |
+| a run's states (queued, running, finished, failed), the order of evidence, what *finished* means | [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 |
+| the run script at run time — counts, time limit, after a failure | [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3 |
+| a point's and a run of points' states, *not run*, the walk | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3, § 4 |
+| when molbuilder saves the folder's state, and the note | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9 |
+| using the checkpoint, and branching | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5, § 7.1 |
+| the request's keys; what a group's members share; a launched stage's request change | [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3, § 5 |
+| a record of another version: read by key, its version a note | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b |
+| placement, fit, the header lines and the send line | [`execution/scheduler.md`](?doc=execution/scheduler.md) R6, § 6a |
+| nothing goes out unseen; one job at a time | [`execution/submission.md`](?doc=execution/submission.md) S4; § 1, *One job at a time* |
+| file formats and schema strings; file and folder names; restart files (`warm-files.toml`) | [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1, § 6.3, § 4.2a |
+| the folder tree on disk; one start per run; copy, never link; a run's record files | [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1, § 1.6.1, § 1.6.5, § 1.6.3 |
+| prep's steps, inside | [`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 3.0 |
+| "stated or refused at prep" — the value ladder; the code doors | [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2, § 3.2 |
 | the machine record against the ask; `launch.mode` | [`configuration.md`](?doc=configuration.md) § 5, § 4 |
-| the benchmark's grid, shelves, pins and winner | [`generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4b |
+| the benchmark's grid, shelves, pins and winner | [`execution/generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4b |
 | a stage's scientific values | [`engines/tuning.md`](?doc=engines/tuning.md) |
-| the one worked walk-through | [`worked-example.md`](?doc=execution/worked-example.md) |
+| the one worked walk-through | [`execution/worked-example.md`](?doc=execution/worked-example.md) |
 | what is built and what is owed | [`plans/plan.md`](?doc=plans/plan.md) |
 
 ---
@@ -2902,7 +2953,7 @@ Both verbs are built the same way, and each layer has one role:
   written**.
 
 Underneath, the **doors** answer facts and never write — one door per fact, the
-index [`architecture.md`](?doc=execution/architecture.md) § 3.2. Every layer
+index [`execution/architecture.md`](?doc=execution/architecture.md) § 3.2. Every layer
 above the doors decides; nothing is written until the plan is whole, so a
 refusal writes nothing but its line in the ledger.
 
@@ -2941,7 +2992,7 @@ flowchart TB
         GO["send_launch → submit._go — the one sender · run.json"]
         LG["ledger"]
     end
-    subgraph D["the doors — answer, never write (architecture.md § 3.2)"]
+    subgraph D["the doors — answer, never write (execution/architecture.md § 3.2)"]
         RD["ready · continuation · gather"]
         RU["the run doors<br/>materialize.ever_launched · parse.dirs.run_status"]
         GR["group · naming · ladder"]
@@ -2983,7 +3034,7 @@ sequenceDiagram
     participant P as prep.plan_stage
     participant F as prep_calculation (filler)
     participant X as checkpoint · Plan · ledger
-    S->>S: calculation.open — the calculation, once (checkpoint 1)
+    S->>S: calculation.open — the calculation, once (prep's checkpoint 1)
     S->>R: task_state(calc) — the groups, each stage's state
     R-->>S: TaskState (prep_offer)
     S->>E: prep_task(calc, "task", groups=…, asked=…)
@@ -2997,7 +3048,7 @@ sequenceDiagram
         P-->>E: PrepAnswer (what its first launch takes)
     end
     E->>E: each launched member: the same calculation, or refused (R-P5)
-    E->>E: each group of several — envelope, placed, its header
+    E->>E: each group of several — the members' shared request, placed, its header
     E->>E: nothing to write? — the groups as written left out
     E->>X: save_before (once) — then carry_out — then the record
     E-->>S: the answers, the saved state, the next line
@@ -3037,7 +3088,7 @@ sequenceDiagram
 ### 9.2 Where each responsibility lives
 
 Every `jobset` module, its floor and its entry points are
-[`architecture.md`](?doc=execution/architecture.md) § 2.1's table; the door for
+[`execution/architecture.md`](?doc=execution/architecture.md) § 2.1's table; the door for
 each fact is § 3.2 there. The ones this chapter leans on: `jobset/prep.py`
 (the prep entries and the member planner), `jobset/submit.py` (the launch
 entry, the submission builders, the one sender), `jobset/ready.py` (the task's
@@ -3048,5 +3099,5 @@ part (what a run takes; a transport stage's, `transport/gather.py`),
 (every printed line), `jobset/group.py` (a group, its
 shared request, a sequence's), `joblist.py` (§ 6.0a) and `jobset/ledger.py`
 (`jobset-decisions.log`). **To add an engine**, you write one engine seam
-([`script-preparation.md`](?doc=execution/script-preparation.md) § 4) and nothing else: the
+([`execution/script-preparation.md`](?doc=execution/script-preparation.md) § 4) and nothing else: the
 verbs, the opener, the sender and the status layer pick it up (decision 1).

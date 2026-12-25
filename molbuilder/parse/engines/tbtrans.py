@@ -11,7 +11,7 @@ per spin channel (:func:`averaged_files`, :func:`read_averaged`; § 5e).
 Its data file is :mod:`tbtrans_nc`'s.
 
 Not a registered viewer file: the transmission rung's result is the transport
-record (`engines/transport.md` § 2a.12).
+record (`engines/transport-results.md`).
 
 **Stdlib only, and it travels beside every job** (`runwrap.members`),
 for the monitor's summary line: imported from the package here, from its copy

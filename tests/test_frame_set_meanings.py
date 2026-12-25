@@ -1,7 +1,7 @@
 """A frame set's rows are carried as written wherever a transport
 calculation cites them, and the one row it reads is each frame's weight.
 
-`model/structure.md` § 2.2f; `engines/transport.md` § 2a.12, § 3.8.1: the
+`model/structure.md` § 2.2f; `engines/transport-results.md` § 5, `engines/transport-tab.md` § 2: the
 calculation reads each frame's ``weight`` and carries every other row whole
 -- name, value, unit and meaning -- never checking it, and a page is
 answered each by its stored name, value and unit, none interpreted (the
@@ -50,7 +50,7 @@ def _frames(weights=(0.5, 0.5), note=_OWN):
 
 
 def test_the_page_is_answered_the_rows_as_the_set_stores_them():
-    """§ 3.8.1: the describe door's frames are the rows as the set stores
+    """`engines/transport-tab.md` § 2: the describe door's frames are the rows as the set stores
     them -- each name, value and unit -- a person's own row in its own unit
     carried, none interpreted: no words of transport's own and no meaning
     drawn, the maker's notes staying in its file.  The silent failures: a
@@ -83,7 +83,7 @@ def test_the_page_is_answered_the_rows_as_the_set_stores_them():
 ], ids=["weights summing to 1", "weights off 1", "a frame stating none"])
 def test_the_record_reads_the_weights_alone_and_says_its_own_assumptions(
         weights, average, broken):
-    """§ 2a.12, `model/structure.md` § 2.2f: the average is taken at each
+    """`engines/transport-results.md` § 5, `model/structure.md` § 2.2f: the average is taken at each
     frame's stated weight where the weights meet their rule -- every
     frame's a number, their sum 1 within 10^-6 -- and none where they break
     it, the warning saying how once and the reason the way on, never a
@@ -135,7 +135,7 @@ def test_a_rows_meaning_is_read_as_written():
 
 
 def test_summarize_prints_each_row_as_written():
-    """§ 3.8.1: `summarize` prints the set's rows by name, value and unit as
+    """`engines/transport-tab.md` § 2: `summarize` prints the set's rows by name, value and unit as
     written -- a whole number whole, a number at its full precision.  The
     silent failure: a seed printed to six figures (20261100), a different
     set than the one written."""
@@ -154,7 +154,7 @@ def test_summarize_prints_each_row_as_written():
 
 
 def test_frames_with_no_average_say_why():
-    """§ 2a.12: frames that state no rows -- a calculation composed before
+    """`engines/transport-results.md` § 5: frames that state no rows -- a calculation composed before
     2.86.0, whose frames a citation now refuses -- have no average, said:
     no frame states a weight, and the way on -- told apart from a composed
     junction that does not read, whose frames are counted but not read.
@@ -174,7 +174,7 @@ def test_frames_with_no_average_say_why():
 
 @pytest.mark.parametrize("page", ["the citation", "the Results report"])
 def test_a_page_opens_whatever_rows_a_set_writes(page):
-    """§ 3.8.1, `model/structure.md` § 2.2f: a calculation refuses no row --
+    """`engines/transport-tab.md` § 2, `model/structure.md` § 2.2f: a calculation refuses no row --
     a set with a person's own row in its own unit has its citation's frames
     answered as written, that row among them, and its Results report's
     average taken at its weights.  The silent failure: the
@@ -193,7 +193,7 @@ def test_a_page_opens_whatever_rows_a_set_writes(page):
 
 @pytest.mark.parametrize("frames", [1, 2], ids=["one structure", "a set"])
 def test_the_record_cites_a_frame_set_and_only_a_frame_set(frames):
-    """§ 2a.12: the record's ``frame_set`` is the pair cited -- its path and
+    """`engines/transport-results.md` § 5: the record's ``frame_set`` is the pair cited -- its path and
     its files' sha256 as the citation pinned them -- and the set's rows as
     written; null where the citation is one structure.  Nothing of its
     maker's ``info`` or channels: those are the pair's.  The silent failure:
@@ -245,7 +245,7 @@ def test_the_data_file_writes_each_frames_weight_and_no_other_row():
 ])
 def test_a_calculations_cited_pair_changed_since_is_said(tmp_path, edited,
                                                          changed, unchanged):
-    """§ 3.8.1, § 3.1: a calculation's cited pair either of whose files no
+    """`engines/transport-tab.md` § 2, `engines/transport.md` § 3.1: a calculation's cited pair either of whose files no
     longer holds the bytes its record pinned is said, naming the file, with
     its way on -- transport's own word of its citation, the frames shown
     being the ones the calculation ran; a pair as pinned says nothing.  The
@@ -342,7 +342,7 @@ def test_one_structure_has_no_frames_to_weigh():
 
 
 def test_frames_on_another_grid_keep_their_weights_beside_the_refusal():
-    """§ 2a.12, § 3.8.1: frames whose transmissions lie on different energy
+    """`engines/transport-results.md` § 5, `engines/transport-tab.md` § 2: frames whose transmissions lie on different energy
     grids have no average -- the refusal its reason -- and their weights as
     they are: never read as frames stating none; the data file's frame part
     filled from that block whole.  THE SILENT FAILURES: a set whose weights

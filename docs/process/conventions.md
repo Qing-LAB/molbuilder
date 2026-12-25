@@ -1,39 +1,34 @@
 # Conventions — how you write and invoke the code
 
-**Role:** reference
+**Role:** process
 **Domain:** process
-**Companions:** [`package-layout.md`](?doc=process/package-layout.md) — where the
-code lives; [`testing.md`](?doc=process/testing.md) — the guard tests named here;
+**Companions:** [`process/package-layout.md`](?doc=process/package-layout.md) — where the
+code lives; [`process/testing.md`](?doc=process/testing.md) — the guard tests named here;
 [`execution/overview.md`](?doc=execution/overview.md), [`ops/installation.md`](?doc=ops/installation.md),
 [`web/tabs.md`](?doc=web/tabs.md) — where each CLI command's *behaviour* is documented.
 
 Two things live here: the **conventions the codebase holds** (lead with those —
-each held by a test, the milestone review or review, as its item says), and the **CLI surface** (the shape
+each held by a test, the release's close ([`plans/plan.md`](?doc=plans/plan.md), *How a release closes*) or review, as its item says), and the **CLI surface** (the shape
 of the `molbuilder` command and the design principle behind it). Advisory,
 nice-to-have style rules are called out as such so you know which lines are load-
 bearing.
 
 ## 1. The conventions that are actually enforced
 
-These are held by a check — a test, the milestone review, or review where the
+These are held by a check — a test, the release's close, or review where the
 item says so:
 
-- **Layering — imports only point *down*.** The code is layered, and the two
-  **surfaces** (`cli.py` and `web/`) are the top layer: nothing lower may import
-  them, and no module may import from a layer above it. **Review keeps it, not a
-  test** (`process/code-audit.md` § 1c (e); user, 2026-09-27) — a scan of every
-  file's imports earns no place (`testing.md` § 3b, *What does NOT earn a
-  place*), and what an
-  upward import breaks shows up by itself: a cycle that fails every import of the
-  module, or a shipped monitor file that fails beside the job
-  (`tests/test_monitor_watches_a_live_run_e2e.py`).
+- **Layering — imports only point *down*.** **Review keeps it, not a test**:
+  the rule, what shows its breach at run time and the end-to-end workflow that
+  proves it are [`architecture.md`](?doc=architecture.md) § 3's; the question
+  review asks is [`process/code-audit.md`](?doc=process/code-audit.md) § 1c (e).
 - **The parse layer stays pure.** The block readers take a string and do **no
   I/O**, the file parsers do **no subprocess / network / threads**, and the
-  parse core carries **no engine-specific names** (`model/parse.md` § 7), held
+  parse core carries **no engine-specific names** ([`model/parse.md`](?doc=model/parse.md) § 7), held
   by review. These keep the parse module reusable and testable without a
   filesystem.
-- **The package is `pyflakes`-clean, checked at every milestone's review**
-  (`plans/plan.md`, *How a release closes*, step 2): `"${CONDA_PREFIX:?}/bin/python" -m pyflakes $(git ls-files 'molbuilder/*.py'
+- **The package is `pyflakes`-clean, checked at every release's close**
+  ([`plans/plan.md`](?doc=plans/plan.md), *How a release closes*, step 2): `"${CONDA_PREFIX:?}/bin/python" -m pyflakes $(git ls-files 'molbuilder/*.py'
   ':!:molbuilder/data/*')` answers nothing. It doesn't lint style, only "would
   this actually run" (undefined names, unused imports). pyflakes reads no
   `# noqa`, so an import kept for what importing does says so in code
@@ -49,8 +44,8 @@ item says so:
   handcraft things but stay with the same unified api, data file driven
   approach")*. Each change to a file's keys is one declaration, made in the
   change that makes it — its family's `persist.Family` (a key renamed,
-  retired, added; a `KeyChange` row for a meaning changed; the floor for a
-  layout changed), or the data file a table several families share lives in
+  retired, added; a `KeyChange` row for a meaning changed; the version floor
+  for a layout changed), or the data file a table several families share lives in
   (`data/item_history.toml`, the template items renamed or retired) — and
   every reader reads through the one door, `persist.by_key`. Each key gets
   one of three answers, declared: **read** (the same meaning, or a translation
@@ -79,9 +74,9 @@ item says so:
 - **The tests a change touched gate its commit** — run through
   `tools/testrun.py`, chosen by what the change touched, e2e included; the whole
   suite only when that set cannot bound what could break
-  ([`testing.md` § 7](?doc=process/testing.md)). **No doc rule rides that
+  ([`process/testing.md`](?doc=process/testing.md) § 7). **No doc rule rides that
   gate**: a test that asserts where things live rather than what they do
-  earns no place (`testing.md` § 3b). The rules below are review standards,
+  earns no place ([`process/testing.md`](?doc=process/testing.md) § 3b). The rules below are review standards,
   and the diff is what catches drift in them.
 - **HTTP negative-body assertions must be status-guarded** — an AST meta-lint over
   the whole test suite (`tests/test_negative_body_assert_lint.py`) so a test can't
@@ -103,12 +98,12 @@ it, and adoption is partial (only a fraction of the front-end modules actually
 carry the header today). It's a good habit and the review standard, but it is not
 a build gate — don't mistake it for one. A guard that reads the source text
 would be a scan of the package's own source, which earns no place
-(`testing.md` § 3b). The **docs** provenance header (`**Role:**`/`**Domain:**`)
+([`process/testing.md`](?doc=process/testing.md) § 3b). The **docs** provenance header (`**Role:**`/`**Domain:**`)
 is a different thing and advisory too: both stand on review — a test of a
 document's shape goes red when the layout moves, not when the document is
 wrong.
 
-### Versioning — when the number moves *(the user, 2026-10-11; disciplined 2026-10-13)*
+## 2a. Versioning — when the number moves *(the user, 2026-10-11; disciplined 2026-10-13)*
 
 molbuilder's version has **one home**, `__version__` in `molbuilder/__init__.py`;
 `pyproject.toml` reads it (`[tool.setuptools.dynamic]`). Each release is a git
@@ -133,7 +128,8 @@ framework change")*:
   person can do — a new kind of calculation, a new verb, a new surface — not
   a better way of doing what they already could. The first number is the
   user's to declare, never inferred.
-* **Every version has its line in the [changelog](?doc=process/changelog.md)**
+* **Every version has its line in the changelog**
+  ([`process/changelog.md`](?doc=process/changelog.md))
   — the version, the date, what changed and in which file molbuilder writes —
   written in the commit that moves the number, a last-number move as much as a
   middle one: what a file says is still recorded, it just no longer decides the
@@ -154,7 +150,7 @@ every other check asks only whether two versions are the same.
 The changelog exists because downstream things — a user's run directory, a
 parser, the gather that compares a run's deck with the one prep writes now —
 key off what a file says. `.out` → `.pyscf.log`
-([`execution/job-contracts.md § 2.2`](?doc=execution/job-contracts.md)) is the
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.2) is the
 worked example of a change nobody recorded: a one-line rename that silently
 broke a viewer's dispatch.
 
@@ -177,7 +173,7 @@ blueprint both dispatch to `build_peptide` / `build_dna` / `build_from_smiles` /
 `runwrap.write_run_wrapper` through the same seam. The layering keeps this —
 `cli` and `web` are the two top-layer surfaces (L3 with `__main__`, which only
 calls `cli`), both sitting above one
-shared API (review, `code-audit.md` § 1c (e)).
+shared API (review, [`process/code-audit.md`](?doc=process/code-audit.md) § 1c (e)).
 
 ### The command catalogue (an index — behaviour lives in the domain docs)
 
@@ -194,7 +190,7 @@ them (`jobset`'s own verbs as `molbuilder/jobset/_cli.py` registers them):
 | `jobset` | **every calculation, every engine** — prep / launch / status / summarize / export / scratch / machines / probe | ([`execution/job-system.md`](?doc=execution/job-system.md)) |
 | `jobs` | the jobs launched from this machine: what each is doing, a queue job's own files (`log`), one's messages off or on (`notify`), stop one, and remove one's address or every one before a date on your word (`forget`, `clean`) | ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a) |
 | `frameset` | a vibration mode as one multi-frame structure pair a transport calculation cites | |
-| `examples` | molbuilder's example notebooks written into the projects tree's `notebooks/examples/`, as every installation writes them | ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6) |
+| `examples` | molbuilder's example notebooks written into the projects tree's `notebooks/examples/`, as every installation writes them | ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5) |
 | `envs` `pseudo` `checkpoint` `watch` | conda envs · pseudopotential screening · run checkpoints · trajectory parse | |
 | `xv2xyz` `runtime-info` `monitor` | SIESTA `.XV`→the structure **pair** (`--from-run` also takes what the run declared — its labels, held atoms and axes — from its own deck, and what it says about itself, its `info.calculation` and `info.relaxation`, with the record history the structure it ran on carried in) · dump a runtime-info sidecar · watch a job | |
 | `auth-setup` `notify-token` `serve` `jupyter` | the auth config · a run-report key · the web UI · its notebook | ([`ops/deployment.md`](?doc=ops/deployment.md)) |
@@ -205,11 +201,11 @@ be a second way in.
 
 > **There is no `molbuilder run`** *(decided 2026-08-11, user)*. **Everything
 > about running a job goes through `molbuilder jobset …`**: `prep` writes the
-> directory and its wrapper, and `launch` runs it — `--mode direct` on a
+> directory and its run script, and `launch` runs it — `--mode direct` on a
 > workstation, `--mode submit` on a scheduler
 > ([`execution/job-system.md`](?doc=execution/job-system.md)). Emitting a run
 > script is for what knows the target machine
-> ([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.1), which is
+> ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.1), which is
 > `prep`; there is one path.
 
 > **And there is no `molbuilder fdf`** *(decided 2026-08-11, user: "obsolete
@@ -218,7 +214,7 @@ be a second way in.
 > `molbuilder describe`**, which writes the portable package — the
 > template, `task.json`, `job-request.json`, the data files — and `prep` renders the deck from it on
 > the machine that will run it
-> ([`project-layout.md § 2.1`](?doc=execution/project-layout.md)).
+> ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.1).
 >
 > **The engine describes the deck; `prep` writes it.** `siesta/input.py::spec_for`
 > and `pyscf/input.py::spec_for` return a `script_emit.DeckSpec`, and
@@ -236,8 +232,9 @@ screening → [`science/pseudopotentials.md`](?doc=science/pseudopotentials.md))
 
 **NO CALCULATION KIND HAS A VERB.** There is no `spectra`, no `optimization`,
 no `vibration`, no `transport`. A kind is described in
-`task.json` and run through `jobset`, which is decision 7 applied to the last
-group that broke it: *"everything is a job set … a second way in is a second way
+`task.json` and run through `jobset`, which is [`design.md`](?doc=design.md)'s
+2026-08-11 decision (everything is a job set) applied to the last group that
+broke it: *"everything is a job set … a second way in is a second way
 to lose your results."*
 
 #### One orchestration lifecycle
@@ -246,14 +243,16 @@ to lose your results."*
 under `jobset`)*: `jobset prep bench <stage>` builds the trials, `jobset launch
 bench <stage>` runs them, `jobset summarize bench <stage>` reads them and
 prints the execution block to copy, and `jobset prep task --group <N>` reads
-what you wrote ([`job-system.md`](?doc=execution/job-system.md) § 7); a
+what you wrote ([`execution/job-system.md`](?doc=execution/job-system.md) § 7); a
 machine's record — its cores, GPUs, scheduler and queues — is written by
-`jobset probe`. A bias scan is one submission whose walker chains the points
-inside one job, so the job set carries no dependency vocabulary.
+`jobset probe`. A transport calculation's bias points run as one run of
+points: one job whose walk runs them round by round
+([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)), so the job
+set needs no way to say one job waits for another.
 
 **Why one framework:**
-[`project-layout.md § 2.3.1a`](?doc=execution/project-layout.md) — *benchmarking
-is `prep`, specialised.* A normal prep resolves one configuration and renders one
+[`execution/generator.md`](?doc=execution/generator.md) § 2 — *a run is a sweep of
+length one.* A normal prep resolves one configuration and renders one
 deck; a benchmark prep resolves a **grid** and renders one deck per point.
 Machine detection, activation and the directory build are the same framework
 doing the same thing, so there was never a second system to integrate — only a
@@ -261,7 +260,7 @@ general part to lift out of where the need first appeared.
 
 **`bench` is a positional, alongside `task`.** `jobset prep <task|bench> [STAGE]`.
 The STAGE is required for a benchmark, because a sweep belongs to one stage
-rather than to the calculation ([`generator.md`](?doc=execution/generator.md) § 4.3a).
+rather than to the calculation ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a).
 
 ### The CLI-wide conventions
 
@@ -282,7 +281,7 @@ rather than to the calculation ([`generator.md`](?doc=execution/generator.md) §
 - **No flag is made from a config field.** A calculation's settings are its
   template's items, from the one catalogue every surface reads
   (`molbuilder/data/catalogue.template.toml`,
-  [`template.md`](?doc=engines/template.md) § 4.3); `describe`'s options —
+  [`engines/template.md`](?doc=engines/template.md) § 4.3); `describe`'s options —
   the structure, the engine, the calculation, the stage ladder, and what a
   transport calculation cites and sweeps — are declared by hand in
   `jobset/_cli.py`.
@@ -301,5 +300,6 @@ rather than to the calculation ([`generator.md`](?doc=execution/generator.md) §
 
 A test map names only files that exist; one naming a missing file is the
 reason somebody believes a rule is guarded. The docs structure rules of § 1–2
-are held by review alone ([`testing.md`](?doc=process/testing.md) § 3b,
-*Every test states its GOAL and its CONTRACT*).
+are held by review alone (§ 2 above: a test of a document's shape goes red when
+the layout moves, not when the document is wrong;
+[`README.md`](?doc=README.md), *Reorganization protocol*, step 7).

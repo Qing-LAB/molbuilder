@@ -54,8 +54,8 @@ def write_initial_preview(
     then what that deck writes, not a placement worked out again here.
 
     ``plan`` (`jobset.planned.Plan`) receives the file instead of the disk.
-    ``atom_index_map`` -- the run's atoms' indices (`model/overview.md`
-    § 2.2b) -- stated in the header.
+    ``atom_index_map`` -- the run's atoms' indices (`model/atom-index.md` § 5)
+    -- stated in the header.
     """
     from ..cell import to_engine
     from ..persist import write_bytes

@@ -66,10 +66,9 @@ USED-BY the command line (`molbuilder frameset from-mode`:
 some other's work"): a transport calculation over the frames reads each
 frame's ``weight`` and carries every other row as written
 (`model/structure.md` § 2.2f), and its pages show each row by its stored
-name, value and unit, interpreting none (`engines/transport.md` § 3.8.1);
-what a row means is the set's own, its ``note``.  Nothing here refuses a
-row it reads; the writer refuses by name what it is asked to write against
-§ 5.
+name, value and unit, interpreting none (`engines/transport-tab.md` § 2); what
+a row means is the set's own, its ``note``.  Nothing here refuses a row it
+reads; the writer refuses by name what it is asked to write against § 5.
 """
 from __future__ import annotations
 
@@ -97,7 +96,7 @@ class Row:
     ``measured`` from the coordinates, ``derived`` from the others), and
     what it means, ``means``: the words the toolkit writes as the row's
     ``note`` -- the set's own information, which no other module
-    interprets (`engines/transport.md` § 3.8.1)."""
+    interprets (`engines/transport-tab.md` § 2)."""
     name: str
     where: str
     kind: str
@@ -516,15 +515,16 @@ def _run_words(calculation: Path, folder: Path) -> str:
 def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
     """THE RESULT OF THE RUN A FOLDER OF A VIBRATION CALCULATION NAMES (§ 1;
     the user, 2026-12-02: *read that run, and say which*) -- the export's
-    one rule (`engines/vibration.md` § 5.11, part 10, *the run the path
-    names*): a folder inside a run -- its own, a call's or a point's --
-    that run (`calcdirs.where`'s ``run_folder``); a stage's folder or one
-    inside it outside its runs, the stage's newest run; the calculation's
-    folder, or one of its own, its first stage's newest run -- a stage alone,
-    or one its *Refine Raman* stages refine (`materialize.newest_on_label`) -- each run's result through the one
-    door for a result on the label (`runs.on_label_at`: a run's own folder,
-    or a run of points' root, `engines/vibration.md` § 5.11, part 2).
-    ``said``, which run was read, where it is not the folder named.
+    one rule (`engines/vibration-raman.md` § 2, *the run the path names*): a
+    folder inside a run -- its own, a call's or a point's -- that run
+    (`calcdirs.where`'s ``run_folder``); a stage's folder or one inside it
+    outside its runs, the stage's newest run; the calculation's folder, or one
+    of its own, its first stage's newest run -- a stage alone, or one its
+    *Refine Raman* stages refine (`materialize.newest_on_label`) -- each run's
+    result through the one door for a result on the label (`runs.on_label_at`:
+    a run's own folder, or a run of points' root,
+    `engines/vibration-siesta-run.md` § 2).  ``said``, which run was read,
+    where it is not the folder named.
 
     Refused (:class:`FrameSetError`): a file, or nothing there -- the run
     door reads a folder, the way on naming the folder of the run a file
@@ -594,7 +594,8 @@ def _result_in_folder(folder, *, both_forms: bool) -> NamedResult:
             # (`engines/vibration.md` § 5.9).
             # Its stages that compute their own force constants, asked of
             # the calculation as prep resolves it -- a Refine Raman stage
-            # takes the first stage's over and is none of them (§ 5.12).
+            # takes the first stage's over and is none of them
+            # (`engines/vibration-raman.md` § 3).
             from .calculation import open as open_calculation
             from .spectra.displacement_sweep import sweep_stages, why_no_sweep
             calc = open_calculation(calculation)
@@ -951,9 +952,9 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
     or with as many weights or frame rows as frames not, a person's row --
     in ``rows``, ``frame_rows`` or ``frame0_rows`` -- that is no mapping or
     is named like one of the writer's own (:func:`_writers_own`), a
-    person's weight that is no finite number (`units.finite_number`, § 9.1,
-    *Four facts*: a truth value, a text, NaN or an infinity none), named
-    before anything is built, weights summing off 1 (`frameset`,
+    person's weight that is no finite number (`units.finite_number`,
+    `model/datafiles.md` § 2c: a truth value, a text, NaN or an infinity
+    none), named before anything is built, weights summing off 1 (`frameset`,
     `model/structure.md` § 2.2f), a set of one frame, a recipe's frames
     given what it brings.
     Said, never refused: a person's frames moving a held atom, a set with
@@ -1100,8 +1101,8 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
                 f"the frames are (frames, {len(v.masses_amu)}, 3) -- every "
                 f"frame the vibration's {len(v.masses_amu)} atoms; got shape "
                 f"{given_positions.shape}")
-        # EACH WEIGHT A NUMBER BY THE ONE RULE (`units.finite_number`, § 9.1,
-        # *Four facts*): a truth value or a text is no weight of 1 or 0.5,
+        # EACH WEIGHT A NUMBER BY THE ONE RULE (`units.finite_number`,
+        # `model/datafiles.md` § 2c): a truth value or a text is no weight of 1 or 0.5,
         # NaN or an infinity none at all -- refused in the writer's words,
         # naming the weight, before anything is built.
         try:
@@ -1114,8 +1115,8 @@ def write_frame_set(path, frames=None, weights=None, *, vibration=None,
         read_w = [finite_number(cell) for cell in cells]
         unread = [k for k, w in enumerate(read_w) if w is None]
         if unread:
-            # THE WEIGHT AS A REFUSAL QUOTES IT (§ 9.1, *Four facts*,
-            # `units.given_words`).
+            # THE WEIGHT AS A REFUSAL QUOTES IT (`model/datafiles.md`
+            # § 2c, `units.given_words`).
             cell = cells[unread[0]]
             raise FrameSetError(
                 f"weight {unread[0] + 1} of those given is "
@@ -1590,14 +1591,14 @@ class ModeFrames:
 def frameset_from_mode(run_folder, *, mode, out, chain,
                        nodes=DEFAULT_NODES) -> ModeFrames:
     """THE COMMAND LINE'S AND THE PAGE'S FRAME SET (§ 6; the user's decision,
-    `engines/vibration.md` § 6.11, part 9, item 2): the vibration run
-    ``run_folder`` names -- its folder, or another of its calculation's,
-    read as the run it names (:func:`vibration_of_run`, said) -- its mode
-    ``mode``, counted as its result counts it, bound to ``chain``, the doors'
-    choice made a chain (:func:`doors_chain`), its frames the
-    ``nodes``-point rule of that state (one of :data:`OFFERED_NODES`,
-    :data:`vibration.DEFAULT_NODES` unsaid), written as one pair at ``out``
-    (its ``.xyz``) by the one writer (:func:`write_frame_set`).
+    `engines/vibration-record.md` § 9, item 2): the vibration run
+    ``run_folder`` names -- its folder, or another of its calculation's, read
+    as the run it names (:func:`vibration_of_run`, said) -- its mode ``mode``,
+    counted as its result counts it, bound to ``chain``, the doors' choice made
+    a chain (:func:`doors_chain`), its frames the ``nodes``-point rule of that
+    state (one of :data:`OFFERED_NODES`, :data:`vibration.DEFAULT_NODES`
+    unsaid), written as one pair at ``out`` (its ``.xyz``) by the one writer
+    (:func:`write_frame_set`).
 
     Refused by name (:class:`FrameSetError`), the frame count, the chain and
     the pair's name before the run is read: another frame count, anything

@@ -6,14 +6,14 @@
 calculation's master contract**: how each engine obtains the block this
 document reasons about, the script and the deck, the result file and the
 invariants the code is checked against;
-[`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) (a mode's
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) (a mode's
 motion, the frames along it and the averages over them);
-[`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
-(SIESTA's infrared and Raman); [`overview.md`](?doc=science/overview.md) (the
-science domain's promise), [`validation.md`](?doc=science/validation.md) (the
+[`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+(SIESTA's infrared and Raman); [`science/overview.md`](?doc=science/overview.md) (the
+science domain's promise), [`science/validation.md`](?doc=science/validation.md) (the
 checks that carry these rules to the person before a run),
 [`web/spectra.md`](?doc=web/spectra.md) § 8 (what holding an atom means on the
-Spectrum tab).
+Spectrum tab, which calls held atoms *Frozen atoms*).
 
 > **In short.**
 > - **The question.** A vibrational calculation over $N_{\mathrm{free}}$ free
@@ -32,10 +32,11 @@ Spectrum tab).
 >   isotope from the same force constants (§ 3.2, § 3.2a); why a turn costs
 >   exactly nothing only where the free atoms feel no force (§ 4); a force
 >   left by other settings (§ 4.2), whose account is
->   [`relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md);
+>   [`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md);
 >   what a band's infrared and Raman
->   strength is (§ 4a); both engines' workflows, step by step, beside the
->   standard partial-Hessian workflow for a molecule on a metal (§ 4b).
+>   strength is (§ 4a); both engines' routes, step by step, beside the
+>   partial-Hessian protocol for a molecule on a metal that this work
+>   started from (§ 4b).
 > - **The numbers.** Worked on the two runs molbuilder carries — a PySCF
 >   methanol (6 free atoms, 12 modes) and a SIESTA CO₂ with its carbon held
 >   (4 modes), described in
@@ -46,7 +47,7 @@ Spectrum tab).
 >   [`engines/vibration.md`](?doc=engines/vibration.md). Reading a result in
 >   Python: [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md).
 >   Frames along a mode and averages over its motion:
->   [`vibrational-averaging.md`](?doc=science/vibrational-averaging.md).
+>   [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md).
 
 This document owns **one fact**: *how many of the numbers a vibrational
 calculation produces are vibrations, and how the rest are identified and
@@ -55,14 +56,12 @@ decides what goes into a spectrum or a thermochemistry sum reads its rule from
 here. It has one home, so no other place re-derives it (§ 6, R1: one
 derivation).
 
-> **Vocabulary.** *Hessian* — the table of second derivatives of the energy with
-> respect to moving each atom in each direction; its eigenvalues give the
-> squared vibrational frequencies. *Stationary point* — a geometry where the
-> forces on the atoms vanish, which is the only place a harmonic frequency means
-> anything. *Mass-weighted* — each entry of the Hessian divided by the square
-> roots of the two atoms' masses, which is what turns curvature into frequency.
-> Wider terms (*SCF*, *DFT*, *CPHF*) are in the
-> [`overview.md` glossary](?doc=science/overview.md).
+> **Words.** This chapter's own words — *Hessian*, *partial Hessian*,
+> *stationary point*, *mass-weighting*, *whole-body motion*, *rank*, a mode's
+> *pattern* — are defined in § 10. Science words used across chapters (SCF,
+> DFT, …): [`science/overview.md`](?doc=science/overview.md) § 8; the
+> project's own words: [`README.md`](?doc=README.md), *Words this repository
+> uses in a specific way*.
 
 ---
 
@@ -157,13 +156,13 @@ moments of inertia. The free molecule's 6 or 5 is that rank with nothing held.
 
 ## 3. The rule when some atoms are held still
 
-Freezing atoms changes the question, and the usual answer $3N - 6$ stops
+Holding atoms still changes the question, and the usual answer $3N - 6$ stops
 applying. Call the held atoms **$F$** and the free atoms **$A$**. The calculation
 now builds the Hessian block for the free atoms only and diagonalises that — a
 **partial Hessian**, introduced by Head for adsorbates on surfaces [Head1997]
 and named by Li & Jensen [LiJensen2002].
 
-**Which method this is, among several.** Freezing part of a system is a family,
+**Which method this is, among several.** Holding part of a system still is a family,
 not one technique, and the members differ in what they do with the held part
 [Tao2021]:
 
@@ -495,12 +494,12 @@ the two paths is silent:
 | | the two choices | what must be used, and why |
 |---|---|---|
 | **which masses** | whole mass *numbers* (H = 1, S = 32) or real isotope-averaged masses (H = 1.008, S = 32.06) | **isotope-averaged.** PySCF's `harmonic_analysis` and `thermo.thermo` both use them, and `thermo` takes no mass argument — so it is the only convention that agrees with itself. Note `atom_mass_list()` *defaults to the whole numbers*: the convention has to be asked for. |
-| **how modes are normalised** | $\sum_k m_k\lvert L_k\rvert^2 = 1$ with masses in electron masses, or in amu | **amu.** The infrared prefactor (its derivation: [`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 2.3) is derived for amu; feed it a mode normalised in electron masses and every intensity is wrong by the ratio of the two mass units, **1823×**. |
+| **how modes are normalised** | $\sum_k m_k\lvert L_k\rvert^2 = 1$ with masses in electron masses, or in amu | **amu.** The infrared prefactor (its derivation: [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 2.3) is derived for amu; feed it a mode normalised in electron masses and every strength is wrong by the ratio of the two mass units, **1823×**. |
 
 Measured, BDT at one geometry, free versus both sulfurs held (§ 9): the ring C–H
-stretches agree to **0.001 cm⁻¹** and their infrared intensities to **0.2 %**.
+stretches agree to **0.001 cm⁻¹** and their infrared strengths to **0.2 %**.
 Mixing the mass tables would move those frequencies **14.9 cm⁻¹** apart; mixing
-the normalisations would put the held run's intensities low by the table's
+the normalisations would put the held run's strengths low by the table's
 factor. Both
 defects are invisible in a free-atom run, because a free-atom run only ever
 takes one of the two paths.
@@ -560,7 +559,7 @@ stiffness. A mode's force constant as Gaussian prints it beside each
 frequency is something else: $k_\nu = \mu_\nu\omega_\nu^2$, with the mode's
 reduced mass $\mu_\nu = 1/\sum_A\lvert\mathbf L_{\nu,A}\rvert^2$ (amu, the
 pattern normalised as above;
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 3 (*The
+[`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 3 (*The
 per-mode record*)). It is the
 mode's, and follows the masses as its reduced mass and frequency do: on the
 H₂ of the worked example below ($k$ = 41.713 eV/Å² = 6.6832 mdyn/Å, the
@@ -635,8 +634,7 @@ $$
 
 $\tilde\nu$ in cm⁻¹, $c$ the speed of light in cm/s. The masses: the
 standard atomic weight the result states for hydrogen, 1.008 amu, and the
-deuterium atom, 2.01410177812 amu (NIST, *Atomic Weights and Isotopic
-Compositions*, read 2026-11-28). Each number below computed from these
+deuterium atom, 2.01410177812 amu [NISTAtomicWeights]. Each number below computed from these
 before it was written:
 
 | molecule | $\mu$ (amu) | $\tilde\nu$ (cm⁻¹) | $\tilde\nu/\tilde\nu_{\mathrm{H_2}} = \sqrt{\mu_{\mathrm{H_2}}/\mu}$ | $Q_{\mathrm{zp}}$ (amu½·Å) | each atom's share of the motion |
@@ -675,7 +673,7 @@ figure puts the closed form beside the carried runs.
 - **Right**: every mode of the carried methanol with its hydroxyl H made a
   D, matched to its partner by the overlap of the two patterns, against
   that H's share of the mode's motion ($m_A\lvert\mathbf L_A\rvert^2$,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 3 (*The
+  [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 3 (*The
   per-mode record*)). A mode it takes no part in stays where it was (the
   C–H stretches, within 0.4 cm⁻¹); the O–H stretch (0.941 of its motion on
   that H) falls by nearly the two-body ratio; the modes in between — the
@@ -694,7 +692,7 @@ every other atom keeping its own — and the vibration at those masses, every
 mode diagonalised again from the stored force constants through the one
 harmonic path, with every mechanical quantity of the record. What it holds
 and says of its masses, and what it refuses, is its manual's
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6
 (*Reading it, and computing with it*)); here, the science's checks.
 Continuing the example of § 3.1:
 
@@ -794,7 +792,7 @@ Procrustes problem: $M = U\Sigma V^{\mathsf T}$, $T = VU^{\mathsf T}$). An
 isotope may break the symmetry that made a set — methane's triples, one
 hydrogen made deuterium, become a pair and a single mode — and the match
 then states how much of each new mode lies within the old set
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6).
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6).
 
 ### 3.3 What other codes do, and why the testing weight sits on the rank rule
 
@@ -820,13 +818,14 @@ would be a borrowing where one was available:
   mass-weight, diagonalise, **no projection**, $3n$ modes for $n$ displaced
   atoms — the leftover turns of § 1 reported as modes. The leftover-motion
   problem is a community-wide wart, not a molbuilder peculiarity.
-- **Others have hit the wart and bolted projection on.** A pull request
-  against an ASE-based toolchain, *"Project translations/rotations out of
-  Hessians for all calculators"*, gives the reason this document measured:
-  the rigid-body modes otherwise stay in the frequency list *"contaminated by
-  residual gradients, grid noise or finite-difference error"*, and with
-  projection they *"vanish to machine precision"* — but it projects all six,
-  which is right for a free molecule and wrong when atoms are held.
+- **Others have hit the wart and bolted projection on.** A toolchain built on
+  ASE has added a projection of the whole-body motions out of the Hessian
+  for every calculator, for the reason this document measured: without it the
+  rigid-body modes stay in the frequency list, spoiled by leftover gradients,
+  grid noise or finite-difference error, and with it they vanish to machine
+  precision — but it projects all six, which is right for a free molecule and
+  wrong when atoms are held *(source needed: a pull request read during the
+  2026-09 design, its repository and number not recorded)*.
 - **The literature says it from the physics side.** Ghysels *et al.*,
   comparing partial-Hessian techniques: *"Although the PES is still invariant
   under the six global translations and rotations, the zero eigenvalues
@@ -835,7 +834,7 @@ would be a borrowing where one was available:
 | | what it does when atoms are held |
 |---|---|
 | ASE [ASE2017] | projects nothing — the leftover stays in the list |
-| the ASE-based pull request | projects all six — right for a free molecule, **wrong** when atoms are held |
+| the projection added to an ASE-based toolchain *(source needed)* | projects all six — right for a free molecule, **wrong** when atoms are held |
 | Vester & Olsen [Vester2024] | identifies and removes after the fact, by character |
 | **the rank rule of § 3.1** | computes the right number from the geometry: 6, 5, 4, 3, 1 or 0 |
 
@@ -934,28 +933,28 @@ left at rest. With a junction's deep gold held, no whole-body motion survives
 settings' rest — measured and estimated on a gold–benzenedithiol–gold
 junction, with the choices for a geometry that must not move and what reaches
 the frames, is
-[`relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md)
+[`science/relaxation-to-spectrum.md`](?doc=science/relaxation-to-spectrum.md)
 § 4–§ 8.
 
 ---
 
-## 4a. Intensities — how the strength of a band is obtained
+## 4a. A band's strength — how it is obtained
 
 A mode list is half a spectrum. The other half is **how strongly each mode
 absorbs or scatters light**, and that is a different calculation with its own
 rules. It belongs in this document because it consumes the mode vectors § 3
 produces, and gets the wrong answer if their normalisation is wrong.
 
-### 4a.1 What an intensity actually is
+### 4a.1 What a band's strength is
 
 An infrared band is strong when the vibration **moves charge** — when the
 molecule's dipole moment changes as the atoms move along that mode. So the
 quantity wanted is the dipole's rate of change along the mode, $d\mu/dQ$,
-and the intensity is a constant times its square. The formula — the
+and the strength is a constant times its square. The formula — the
 constant for a molecule tumbling freely, its form for a molecule held in
 one orientation in light along one direction, their units, and the
 derivation of both — is
-[`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+[`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 2.3's.
 
 **A derivative along a mode is a projection.** Every route measures how a
@@ -986,15 +985,18 @@ $$
 S = 45\,a'^2 + 7\,\gamma'^2 \quad \text{Å}^4/\text{amu}
 $$
 
-[Wilson1955]. It is an activity, not a cross-section: the laser's frequency
+[Wilson1955, Komornicki1979]. It is an activity, not a cross-section: the laser's frequency
 and the scattered light's $\tilde\nu^4$ are not in it. On PySCF, $\alpha$ is
-the coupled-perturbed (analytic) polarizability at each geometry, and the
+the coupled-perturbed (analytic) polarizability at each geometry — the
+linear-response equations PySCF solves, with no finite field — and the
 run also states $\alpha$ itself at its own geometry
 (`equilibrium.polarizability_ang3`), which an outside check of the
 activities differentiates. On SIESTA, Raman is a different quantity — the
 polarizability along one direction, from the optical calls at a laser
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
-§ 3).
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+§ 3.2, which says how the one direction's strength relates to Placzek's
+activity: the same component averaged over orientations is
+$(45a'^2 + 4\gamma'^2)/45$, not $S$).
 
 **Computed by** — PySCF's result stores each mode's infrared strength, its
 dipole change and its activity, with the route each came by
@@ -1037,20 +1039,21 @@ same displaced geometries, central differences at 0.005 Å, so its route reads
 `finite-difference` (§ 4a.2). The C–O stretch's stored strength is the
 formula on its stored dipole change. The molecule's mean polarizability,
 2.39 Å³, is the mean of $a'$ taken on $\alpha$ itself, and $\gamma^2$ beside
-it its anisotropy — the mean low against the measured 3.29 Å³ (CRC Handbook)
+it its anisotropy — the mean low against the measured 3.29 Å³ (CRC Handbook
+*(source needed: its edition and table)*)
 because def2-SVP has no diffuse functions; the activities
 are each $45a'^2 + 7\gamma'^2$ of $\alpha$'s change. The last line is the
 projection on a quantity whose change is known on paper: the C–O length's
 gradient (−û on the carbon, +û on the oxygen) projected on mode 3 is that
 bond's change per unit $Q$, the number the bond check reads
-([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.6),
+([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.6),
 its sign the mode's, which one rule fixes
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5).
 
 > **This is where § 3.2's normalisation becomes load-bearing.** The
 > infrared constant is derived for modes normalised with masses in **amu**;
-> a mode normalised otherwise puts every intensity out by § 3.2's factor.
-> The mode count and the intensity scale are not separate concerns; they
+> a mode normalised otherwise puts every strength out by § 3.2's factor.
+> The mode count and the strength scale are not separate concerns; they
 > are the same convention, read twice.
 
 ### 4a.2 How the derivatives are obtained, and the rule that follows
@@ -1058,7 +1061,7 @@ its sign the mode's, which one rule fixes
 Which route produces $d\mu/dR$ (the Hessian's own response, contracted with
 dipole integrals; a dipole at each nudged geometry; or the Raman sweep's
 points read for free), what each was measured to cost, the two corrections
-the analytic route needs so that asking for intensities never moves a
+the analytic route needs so that asking for strengths never moves a
 frequency, and the fact that the route is chosen at **run time** because the
 analytic module is a property of the environment the deck lands in — all of
 that is the implementation contract's,
@@ -1078,34 +1081,20 @@ origin that moves with the molecule only by $q\,d\mathbf R_{\mathrm{cm}}/dQ$.
 With no atom held every vibration leaves the centre of mass in place (the
 modes are orthogonal to the three translations), so that term is zero and an
 ion's infrared is as well defined as a neutral molecule's. With atoms held a
-mode can move the centre of mass, and an ion's intensity then carries
+mode can move the centre of mass, and an ion's strength then carries
 $q\,d\mathbf R_{\mathrm{cm}}/dQ$: the net charge's own motion, counted because the
 origin is fixed in space. It is computed, and said so.
 
-**Systems with held atoms.** The intensity formula is unchanged: it consumes
-the free-atom mode vectors and the derivatives $\partial\mu/\partial R_k$ over the free atoms,
-and each of those derivatives carries the *whole* system's electronic response
-to that atom moving — the held atoms' electrons included, since every atom is
-in every SCF. What is absent is the held nuclei's own motion, which the model
-sets to zero on purpose. So the caveat is the model's, not the formula's: for a
-molecule anchored at one or two atoms the constrained model is a small change;
-for a molecule on a metal represented by a finite cluster, the cluster screens
-differently from the metal and the field at the molecule is not the incident
-one (§ 4b.7). The number is computed; how much it means is the reader's
-judgement, and § 4b.7 says what to weigh.
-
-### 4a.5b The SIESTA route
-
-Described with the PySCF route, side by side, in § 4b.4 and step by step in
-§ 4b.6: force constants by central differences of SIESTA's forces over the
-free atoms only, turned into modes by the job itself right after the
-force-constant run, through the same harmonic path
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5). Its infrared
-comes from the run's own charges, the free atoms'; its Raman from SIESTA's
-optical calculation at displaced geometries, at a laser the person names
-(§ 4a.6).
+**Systems with held atoms.** With atoms held the formula is unchanged; what
+the held atoms' absence means is § 4b.7, point 6.
 
 ### 4a.6 SIESTA: the infrared from the run's charges, Raman from its optical calls
+
+The SIESTA route is described with the PySCF route, side by side, in § 4b.4
+and step by step in § 4b.6: force constants by central differences of
+SIESTA's forces over the free atoms only, turned into modes by the job
+itself right after the force-constant run, through the same harmonic path
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5).
 
 The SIESTA result stores **frequencies, mode shapes and the force
 constants**, and **every atom's Hirshfeld and Voronoi charge at every
@@ -1115,7 +1104,7 @@ never written into the result.
 
 - **The infrared** of the free atoms: their dipole by their charges, its
   change along each mode, for light in vacuum along a direction the person
-  picks ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+  picks ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
   § 2). The free atoms are the system the vibration was described for; a
   periodic cell's own dipole is not defined (§ 4b.7). Born effective charges
   from the Berry-phase polarisation are the route for an insulating crystal,
@@ -1125,7 +1114,7 @@ never written into the result.
   frequency range — kept in the run's `.optical.nc` beside the result, and
   the strength — the squared change of the polarizability along the light —
   derived at a laser the person names after the run
-  ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+  ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
   § 3; problem 5 of § 4b.7 below).
 
 *Compute Raman* and *Raman for* are one setting each on both engines
@@ -1147,8 +1136,9 @@ directly [Frederiksen2007, Galperin2007].
 - **PySCF's Raman activities against an outside check**: the polarizability
   PySCF states at two geometries pushed $\pm\delta Q$ along each of water's
   stretches, Placzek's $45a'^2 + 7\gamma'^2$ on their central difference,
-  agrees with the activity the run stored within 3 % (an end-to-end test,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 10) — so a factor wrong on
+  agrees with the activity the run stored within 3 % (the check:
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 4.6, *The outside
+  check of the Raman activities*; its end-to-end test, § 10 there) — so a factor wrong on
   every mode (the projection doubled, a unit factor dropped), which no ratio
   between modes can show, cannot pass.
 - **Not done**: a mode-by-mode comparison with another program's output.
@@ -1159,18 +1149,22 @@ The numbers are
 
 ---
 
-## 4b. The two engines against the standard partial-Hessian workflow, and what the tool does — a systematic account
+## 4b. The two engines against the partial-Hessian protocol this work started from, and what the tool does — a systematic account
 
 § 3 says *what* is computed: the free–free block of the true Hessian, then the
 surviving whole-body motions removed, then the mass-weighted eigenproblem.
-This section sets that beside the **standard partial-Hessian workflow** for
-a molecule on gold — PySCF for the isolated molecule or a metal cluster,
-SIESTA for the surface or the junction — and its steps, A to G on each
-engine. It shows the two engines meeting at one function, works the
-smallest example with real numbers, organises the study as a **chain of
-three outputs**, makes the treatment of **fixed atoms** explicit for each
-engine, and walks both workflows step by step, saying at every step what
-molbuilder does, where it differs, and what it does not compute. This section keeps the *why*; *how* each engine obtains the
+This section sets that beside the **partial-Hessian protocol** for a
+molecule on gold that this work started from — the protocol of the
+discussion of 2026-09, not a published source; its steps A to G on each
+engine, and the phrases quoted below, are its. It uses PySCF for the
+isolated molecule or a metal cluster and SIESTA for the surface or the
+junction, and its word for a held atom is *fixed* (or *frozen*), kept here
+only where the protocol speaks. The section shows the two engines meeting at
+one function, works the smallest example with real numbers, organises the
+study as a **chain of three outputs**, makes the treatment of **held
+atoms** explicit for each engine, and walks both engines through the
+protocol step by step, saying at every step what molbuilder does, where it
+differs, and what it does not compute. This section keeps the *why*; *how* each engine obtains the
 block — the script, the deck, the cost read from the code — is
 [`engines/vibration.md`](?doc=engines/vibration.md) §§ 4–5, and each step
 below points there rather than repeating it.
@@ -1246,7 +1240,7 @@ masses, the geometry with its held set — and get the same answer back:
 flowchart LR
   subgraph P["PySCF — analytic second derivatives, an isolated molecule"]
     direction TB
-    P1["every atom in the molecule,<br/>held ones too"] --> P2["relax the free atoms, the held ones frozen<br/>(geomeTRIC), unless stated relaxed"]
+    P1["every atom in the molecule,<br/>held ones too"] --> P2["relax the free atoms, the held ones still<br/>(geomeTRIC's freeze list), unless stated relaxed"]
     P2 --> P3["one SCF at the geometry,<br/>the force on the free atoms checked"]
     P3 --> P4["H_AA: the analytic Hessian<br/>over the free atoms"]
   end
@@ -1301,7 +1295,7 @@ removed, and the free atom by its input number
 
 ### 4b.3 Three outputs, one chain — and which engine serves which link
 
-The workflow's organising idea, which this document adopts: a vibration
+The protocol's organising idea, which this document adopts: a vibration
 study of a molecule at a metal produces three things, in order, and each one
 is the input of the next.
 
@@ -1322,14 +1316,14 @@ $$
 
 *(For a DC readout the first derivative averages away and the second is
 the one that survives —
-[`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.7.4.)*
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.7.4.)*
 
-The two engines serve different links, and the workflow's division of
+The two engines serve different links, and the protocol's division of
 labour is set out here with a third column — what molbuilder does.
 
 | question | PySCF | SIESTA / TranSIESTA | in molbuilder |
 |---|---|---|---|
-| the natural model | a molecule, or a finite metal–molecule cluster | a periodic surface or junction | the person picks the engine on the Spectrum tab; a structure that repeats along an axis switches it to SIESTA, saying why, unless the person already chose (`vibration.md` § 2.1) |
+| the natural model | a molecule, or a finite metal–molecule cluster | a periodic surface or junction | the person picks the engine on the Spectrum tab; a structure that repeats along an axis switches it to SIESTA, saying why, unless the person already chose ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.1) |
 | fixed atoms | selected nuclear coordinates left out of the active set | frozen substrate layers | one fact on the structure, its two held labels — `frozen_atoms` and `frozen_for_spectrum` — read by both engines (§ 4b.4) |
 | fixed atoms electronically present | yes | yes | yes on both: every atom is in `gto.M` and in the SIESTA cell |
 | the Hessian | analytic, for supported methods | finite displacement of the forces | `hess_elec` + `hess_nuc` over the free atoms plus the dispersion block; `MD.TypeOfRun FC` over the free range |
@@ -1351,9 +1345,9 @@ frequency and pattern and how strongly it modulates the junction's
 transmission. Matching the two by their displacement patterns is a
 calculation of its own (§ 4b.9).
 
-### 4b.4 Fixed atoms — one idea, two implementations
+### 4b.4 Held atoms — the protocol's *fixed* atoms, one idea, two implementations
 
-The workflow's central principle, which both routes here obey: **a fixed atom
+The protocol's central principle, which both routes here obey: **a fixed atom
 is not an atom removed from the electronic calculation.** It stays in the
 Hamiltonian, the density, the bonding, the screening and the energy surface;
 the only thing imposed is that its nucleus does not move.
@@ -1364,7 +1358,7 @@ the only thing imposed is that its nucleus does not move.
 | the constraint | $\Delta R_F = 0$ | nuclear degrees of freedom only |
 | the constrained minimum | $\nabla_A E = 0$ | $\nabla_F E \neq 0$ is allowed and expected (R5) |
 | the vibrational problem | $M_A^{-1/2} H_{AA} M_A^{-1/2}\, e = \omega^2 e$ | § 4b.1 |
-| the count | $3\,N_A - n_{\mathrm{rigid}}(F)$ | § 6's R2; the workflow's bound is $3\,N_A$ |
+| the count | $3\,N_A - n_{\mathrm{rigid}}(F)$ | § 6's R2; the protocol's bound is $3\,N_A$ |
 
 Three consequences, which this tool keeps:
 
@@ -1378,7 +1372,7 @@ Three consequences, which this tool keeps:
    not part of the eigenproblem. Which is also why a constrained minimum
    leaves residual forces on the held atoms, and why the stationarity check
    reads the free atoms only (R5).
-3. **The count is a rank, not a table.** The workflow's "63 active
+3. **The count is a rank, not a table.** The protocol's "63 active
    coordinates, at most 63 eigenvectors" is the bound; how many of the 63
    are vibrations depends on *where* the held atoms are (§ 3.1), and the
    tool computes that from the geometry and removes the rest before
@@ -1389,22 +1383,22 @@ How each engine implements the idea, in this tool:
 
 | step | PySCF route | SIESTA route |
 |---|---|---|
-| where the held set comes from | the two held labels in the structure's own sidecar, `frozen_atoms` and `frozen_for_spectrum`, set in the viewer — never a form field (`vibration.md` § 2.3) | the same fact, the same file |
-| the constrained relaxation | Phase 0: geomeTRIC with a `$freeze` file naming the held atoms; the largest force **over the free atoms** judged (R5); `already_relaxed` skips the optimiser and still checks | unticked: the run's `relax` phase, holding the same set, then its `fc` phase at the geometry it left (`vibration.md` § 5.2a, § 5.11); ticked: the force constants at the geometry as given, the first step's forces read back and judged |
-| the partial Hessian | `hess_elec(atmlst = A) + hess_nuc(atmlst = A) + D3[A, A]` on a plain mean field: the block computed, never sliced from a full one (`vibration.md` § 4.4) | a copy sorted held atoms first, so the free atoms are one contiguous `FC.First..FC.Last` range; six whole-system SCFs per free atom; the order undone at read-back (`vibration.md` § 5.2–5.5) |
+| where the held set comes from | the two held labels in the structure's own sidecar, `frozen_atoms` and `frozen_for_spectrum`, set in the viewer — never a form field ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3) | the same fact, the same file |
+| the constrained relaxation | Phase 0: geomeTRIC with a `$freeze` file naming the held atoms; the largest force **over the free atoms** judged (R5); `already_relaxed` skips the optimiser and still checks | unticked: the run's `relax` phase, holding the same set, then its `fc` phase at the geometry it left ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.2a; [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)); ticked: the force constants at the geometry as given, the first step's forces read back and judged |
+| the partial Hessian | `hess_elec(atmlst = A) + hess_nuc(atmlst = A) + D3[A, A]` on a plain mean field: the response equations and the final pair loop over the free atoms; the nuclear and dispersion terms computed for every pair and sliced ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4) | a copy sorted held atoms first, so the free atoms are one contiguous `FC.First..FC.Last` range; six whole-system SCFs per free atom; the order undone at read-back ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.2–5.5) |
 | the cross terms | every free–free pair, in the block | every free–free pair: a displaced coordinate's column holds the force on *every* atom, and the free rows are kept |
 | what a held atom still does | enters every SCF, every derivative integral and the dispersion sum; feels $-H_{FA}\,u_A$ and cannot answer | enters every SCF; its force rows are written to the `.FC` file and never read |
 | what this tool adds on both | the rank rule (§ 3.1) removes the whole-body motions the held geometry leaves free, before the eigenproblem (R3), and the result says how many and which (R7) | |
 
-### 4b.5 The PySCF workflow, step by step
+### 4b.5 The protocol on PySCF, step by step
 
-The workflow's steps A–G for an isolated molecule or a finite cluster, each
+The protocol's steps A–G for an isolated molecule or a finite cluster, each
 followed by what the tool does — the deck [`engines/vibration.md`](?doc=engines/vibration.md)
 § 4 generates — and where it differs.
 
 ```mermaid
 flowchart LR
-  A["A · relax the free atoms,<br/>the held ones frozen (geomeTRIC)"] --> B["B · the analytic H_AA<br/>over the free atoms"]
+  A["A · relax the free atoms,<br/>the held ones still (geomeTRIC's freeze list)"] --> B["B · the analytic H_AA<br/>over the free atoms"]
   B --> C["C · mass-weight, remove the<br/>surviving motions, diagonalise"]
   C --> D["D/E · ∂μ/∂Q and ∂α/∂Q: central differences<br/>over the free atoms, projected on every mode<br/>(the infrared analytic when it alone is asked<br/>and nothing is held)"]
   C --> F["F · displace along a mode to the<br/>3, 5 or 7 nodes of its thermal state:<br/>R₀ + Q_j L"]
@@ -1413,7 +1407,7 @@ flowchart LR
   G --> R
 ```
 
-**A — the equilibrium structure.** *Workflow:* a DFT optimisation with the
+**A — the equilibrium structure.** *Protocol:* a DFT optimisation with the
 chosen functional, basis and ECP; the free coordinates stationary,
 $\lvert F_i\rvert \approx 0$; the held atoms electronically present and left
 out of the active set. *Tool:* Phase 0, geomeTRIC under the `geom_*`
@@ -1421,7 +1415,7 @@ criteria, the held atoms in a `$freeze` file; the force the deck records
 afterwards is geomeTRIC's final one over the free atoms. Under
 `already_relaxed` the optimiser is skipped and the deck checks the gradient
 instead: it warns when the largest force component over the free atoms is
-above `geom_gmax` (`vibration.md` § 4.3). The statement is answered with a
+above `geom_gmax` ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.3). The statement is answered with a
 number rather than believed, by the same rule the SIESTA finish applies to
 `relax_force_tol`. geomeTRIC's own `gmax` is a per-atom length, and an
 atom's force can be up to $\sqrt3$ times its largest component, so the
@@ -1429,7 +1423,7 @@ deck's component test is the looser reading of the same number. That is
 chosen knowingly: the component is what SIESTA's own convergence test reads,
 so one rule serves both routes.
 
-**B — the Hessian, analytically.** *Workflow:* the orbital response
+**B — the Hessian, analytically.** *Protocol:* the orbital response
 $\partial C/\partial R_i$ from coupled-perturbed equations gives $\partial^2 E/\partial R_i\,\partial R_j$ for the
 active set with no finite step, so there is no $\delta$ to converge; PySCF's
 `atmlst` framework restricts the evaluation to the selected atoms rather than
@@ -1446,24 +1440,24 @@ convergence question on PySCF as `FC.Displacement` is on SIESTA; its
 electronic-structure probe computes at the nodes of a stated state, whose
 count is the question there (F).
 
-**C — mass-weight and diagonalise.** *Workflow:*
+**C — mass-weight and diagonalise.** *Protocol:*
 $D = M^{-1/2} H_{AA} M^{-1/2}$, $D\,e_\nu = \omega_\nu^2\,e_\nu$. *Tool:* one function for
 both engines (`spectra/normal_modes.py::vibrational_modes`): the free block,
 $H_{ij}/\sqrt{m_i m_j}$ with isotope-averaged masses in amu, the surviving
 whole-body motions projected out in the mass-weighted metric (R3), then
 `eigh`; the modes come out with $\sum m_k\lvert L_k\rvert^2 = 1$ (§ 3.2), the convention the
-intensity constant is derived for.
+strength's constant is derived for.
 
-**D — infrared.** *Workflow:* $\partial\mu/\partial Q_\nu$, and $I \propto \lvert\partial\mu/\partial Q_\nu\rvert^2$ — the
+**D — infrared.** *Protocol:* $\partial\mu/\partial Q_\nu$, and $I \propto \lvert\partial\mu/\partial Q_\nu\rvert^2$ — the
 Hessian says where the resonance is, the dipole derivative how strongly the
 field drives it. *Tool:* the strength of § 4a.1, a constant times $\lvert d\mu/dQ\rvert^2$. The
 derivative comes from PySCF's analytic infrared module only when infrared is
 the sole strength asked for and nothing is held, because that module takes
 no atom list; otherwise from central differences of the dipole over the free
-atoms' Cartesian coordinates, projected onto every mode at once (`vibration.md`
+atoms' Cartesian coordinates, projected onto every mode at once ([`engines/vibration.md`](?doc=engines/vibration.md)
 § 4.6). Which route ran is in the file (`ir_route`).
 
-**E — Raman.** *Workflow:* $\partial\alpha/\partial Q_\nu$, a separate response property from
+**E — Raman.** *Protocol:* $\partial\alpha/\partial Q_\nu$, a separate response property from
 the Hessian. *Tool:* the coupled-perturbed polarizability at $\pm 0.005\ \text{Å}$
 along each free Cartesian coordinate (`raman_fd_step_ang`, recorded),
 projected onto the modes and combined by Placzek's $45\,a'^2 + 7\,\gamma'^2$
@@ -1472,7 +1466,7 @@ stated beside them (`equilibrium.polarizability_ang3`). The step is fixed and
 not convergence-tested by molbuilder — the δ question of § 4b.6 C, on this
 engine; the activities' scale is held to an outside check (§ 4a.7).
 
-**F — structures displaced along a mode.** *Workflow:*
+**F — structures displaced along a mode.** *Protocol:*
 $R(Q_\nu) = R_0 + Q_\nu\,e_\nu$ "with the appropriate mass-weighting conversion", at
 several points such as $-Q,\ -Q/2,\ 0,\ +Q/2,\ +Q$, the held coordinates unchanged
 ($R_F(Q) = R_F(0)$). *Tool:* the nodes of the mode's thermal state at the
@@ -1482,21 +1476,21 @@ normalisation of § 3.2 ($\sum_k m_k\lvert\mathbf L_k\rvert^2 = 1$), $Q$ in
 amu½·Å. So each mode is pushed by its own spread, the physical
 amplitude of the state, and the points are the ones an average over that
 state needs. The held atoms do not move: their rows of the pattern are zero,
-which is the workflow's $R_F(Q) = R_F(0)$. The science of each piece has
-its home in [`vibrational-averaging.md`](?doc=science/vibrational-averaging.md):
+which is the protocol's $R_F(Q) = R_F(0)$. The science of each piece has
+its home in [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md):
 the zero-point amplitude $Q_{\mathrm{zp}} = \sqrt{\hbar/2\omega}$ and the
 thermal spread $\sigma(T)$ (§ 2, § 2b.1), the nodes and their weights
 (§ 5.1), and the probe's numbers — the slope, the coupling per zero-point
 amplitude $g_\nu$, the Huang–Rhys factor (§ 5.6); the probe's record and
-views are [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4
+views are [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4
 (*The probe*).
 
 *(The check on H₂ — its zero-point amplitude and the bond's r.m.s., the
 textbook zero-point amplitude — is
-[`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2b.2's.)*
 
-**G — the electronic modulation.** *Workflow:* an SCF at every displaced
+**G — the electronic modulation.** *Protocol:* an SCF at every displaced
 geometry, $E_{\mathrm{HOMO}}(Q_\nu)$, $E_{\mathrm{LUMO}}(Q_\nu)$, and the slopes
 $\partial E_{\mathrm{HOMO}}/\partial Q_\nu$, $\partial E_{\mathrm{LUMO}}/\partial Q_\nu$, plotted; the interesting mode is the one
 with both a large dipole derivative and a large frontier slope. *Tool:* the
@@ -1507,17 +1501,17 @@ the slope, $g_\nu$, the Huang–Rhys factor and the mode's harmonicity — the
 energy the nodes cost against the harmonic $\tfrac12\omega^2\langle Q^2\rangle$,
 1 for a harmonic mode. Three nodes give the slope, the curvature and the
 average at once
-([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.2,
+([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.2,
 § 5.6); five or seven show whether the response is linear over the state.
-And a caution the workflow makes for SIESTA that applies to any *cluster*
+And a caution the protocol makes for SIESTA that applies to any *cluster*
 on PySCF: once metal atoms are in the molecule, the cluster's HOMO and LUMO
 are metal states, and the window the probe records is theirs; a
 molecule-projected quantity would be the PySCF analogue of the projected
 density of states, and molbuilder does not compute one (§ 4b.9).
 
-### 4b.6 The SIESTA workflow, step by step
+### 4b.6 The protocol on SIESTA, step by step
 
-The workflow's steps for the real surface or junction —
+The protocol's steps for the real surface or junction —
 `Au(111)–molecule`, eventually `Au–molecule–Au` — followed by what the tool
 does ([`engines/vibration.md`](?doc=engines/vibration.md) § 5).
 
@@ -1534,27 +1528,28 @@ flowchart LR
   D --> G["G · displace along a mode: a frame set,<br/>T(E,Q) and the device's PDOS<br/>at each frame by transport"]
 ```
 
-**A — construct and relax.** *Workflow:* partition the atoms into frozen
+**A — construct and relax.** *Protocol:* partition the atoms into frozen
 substrate, active substrate and molecule; every atom in the same periodic DFT
 calculation; relax with $\Delta R_F = 0$, the deep layers at bulk positions; after
 it, $F_A \approx 0$ while $F_F$ need not vanish. *Tool:* the relaxation is the
-person's explicit choice (`vibration.md` § 2.2): with the box unticked the
+person's explicit choice ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.2): with the box unticked the
 run's `relax` phase comes first — an ordinary SIESTA relaxation holding the
 set, then the force constants at the geometry it left, in the cell it ran
-in, one run (`vibration.md` § 5.11) — and with it ticked the force constants
+in, one run ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) — and with it ticked the force constants
 alone measure at the geometry as given. **What the tool measures:** the finish
 reads the forces SIESTA evaluated at its first, unmoved step into the result and
 judges the largest component on the free atoms against the description's
 own `relax_force_tol` — 0.01 eV/Å at the kind's recommendation — (R5 on both
-routes; `vibration.md` § 5.5); a structure exported from a finished
+routes; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.5); a structure exported from a finished
 relaxation carries that run's record, and the gate reads it against the
-calculation about to run (`vibration.md` § 2.2, the record table). What
-it is worth, on the H₂ fixture at the experimental 0.741 Å: unrelaxed, its
+calculation about to run ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.2, the record table). What
+it is worth, on H₂ with one atom held (§ 4b.2's second row) at the
+experimental 0.741 Å: unrelaxed, its
 frequency comes out about a tenth too high; relaxed to 0.02 eV/Å or to
 0.001 eV/Å, the two differ by two wavenumbers (the measurements:
 [`engines/vibration.md`](?doc=engines/vibration.md) § 9).
 
-**B — the force constants.** *Workflow:*
+**B — the force constants.** *Protocol:*
 $H_{ij} \approx -\bigl(F_i(R_j + \delta) - F_i(R_j - \delta)\bigr) / 2\delta$; one $\pm\delta$ pair per active
 coordinate gives a whole Hessian column; only the active coordinates are
 displaced, so 300 atoms with 30 active cost 90 displaced coordinates rather
@@ -1565,7 +1560,7 @@ file in eV/Å² read by the job's finish, the two sides of each nudge averaged
 (a central difference) and the free block symmetrised
 (`parse/engines/siesta_fc.py::hessian_from_fc`).
 
-**C — converge δ.** *Workflow:* test `0.005, 0.01, 0.02 Å`; require the
+**C — converge δ.** *Protocol:* test `0.005, 0.01, 0.02 Å`; require the
 force change to stand well above the numerical force noise, $\lvert\Delta F\rvert \gg \sigma_F$;
 look for a plateau, $H(\delta) \approx H(\delta/2)$; check the symmetry $H_{ij} \approx H_{ji}$ as an
 internal diagnostic; and, the strongest test, $\omega_\nu(\delta) \approx \omega_\nu(\delta/2)$ for the
@@ -1578,12 +1573,12 @@ geometry (two stages at different geometries the summary refuses), and each
 stage's job derives its own modes. `jobset summarize task` then compares
 them into `<label>.fc-sweep.json` — each mode's frequency per stage,
 matched by shape, and the force constants themselves from the raw `.FC`
-(`vibration.md` § 5.9). The symmetry diagnostic is recorded —
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9). The symmetry diagnostic is recorded —
 `engine_metadata.fc_asymmetry_max_ev_ang2`, $\max\lvert H_{ij} - H_{ji}\rvert$ over the free
 block before the finish symmetrises it — and on a block whose off-diagonals
 vanish by symmetry it says nothing (10⁻¹² eV/Å² on H₂ along its axis); an atom
 at a low-symmetry site shows it from one free atom on. The ladder itself was measured on
-the tightly relaxed H₂ (three stages of one description, $\delta$ = 0.02, 0.04 and
+the same H₂, one atom held, tightly relaxed (three stages of one description, $\delta$ = 0.02, 0.04 and
 0.08 Bohr):
 
 | $\delta$ (Å) | $\omega$ (cm⁻¹) | $\max\,\mathrm{abs}(k^+ - k^-)$, the two one-sided constants (eV/Å²) |
@@ -1602,21 +1597,21 @@ nudges) is the usual suspect, not isolated here — which is the sharper lesson:
 a δ-only ladder cannot separate the harmonic region's edge from the grid, so
 the plateau $\omega(\delta) \approx \omega(\delta/2)$ is not reached at the default and the ladder alone
 cannot say why. A ladder that changes the mesh beside $\delta$ can: the
-sweep's summary compares whatever the stages vary (`vibration.md` § 5.9).
+sweep's summary compares whatever the stages vary ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9).
 
-**D — the active Hessian.** *Workflow:* $H_{AA}$ with all its cross terms;
+**D — the active Hessian.** *Protocol:* $H_{AA}$ with all its cross terms;
 the frozen atoms still shape it through the potential. *Tool:* § 4b.4 — the
 held rows of the table stay zero and are never read; the free block is what
 the one path slices.
 
-**E — the normal modes.** *Workflow:* mass-weight and diagonalise;
+**E — the normal modes.** *Protocol:* mass-weight and diagonalise;
 $e_\nu = (\Delta R_{\text{molecule}}, \Delta R_{\text{active-Au}})$, the frozen displacement zero by
 definition; modes such as the Au–S stretch and mixed molecule–surface modes
 that an isolated-molecule calculation cannot produce. *Tool:* the same
 function as PySCF's (§ 4b.5 C), the rank rule in front of it, and every row
 put back in the input's numbering through the order record its deck states.
 
-**F — enlarge the active region systematically.** *Workflow:* Model A
+**F — enlarge the active region systematically.** *Protocol:* Model A
 (molecule active), B (plus the first gold layer), C (plus two); compare
 $\omega_\nu$ and $e_\nu$; when $\omega_\nu^B \approx \omega_\nu^C$ the vibration is converged with
 respect to the mechanically active depth — a stronger justification than
@@ -1627,7 +1622,7 @@ viewer, sent through the same road — and each result records the free set,
 files. Matching a mode across runs by the overlap of its displacement
 pattern in the shared subspace is not computed by molbuilder (§ 4b.9).
 
-**G — the electronic response to a mode.** *Workflow:*
+**G — the electronic response to a mode.** *Protocol:*
 $R_A(Q_\nu) = R_A^0 + Q_\nu\,e_\nu$ with $R_F$ held, at $-2Q_0 \ldots +2Q_0$; then, because
 a metal-connected molecule has no clean HOMO and LUMO, the projected density
 of states $\mathrm{PDOS}(E, Q)$, the molecular resonance energies $\varepsilon_r(Q)$ and widths
@@ -1643,13 +1638,13 @@ is, raw values beside derived ones: the one mode the set samples, the
 frame's plain displacement and its mass-weighted position along the mode,
 and its weight, the set's summing to 1 (the rows:
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5.1;
-the container: `model/structure.md` § 2.2f). The displacement has one rule,
+the container: [`model/structure.md`](?doc=model/structure.md) § 2.2f). The displacement has one rule,
 $R_0 + Q\,L$ (`vibration.displaced`), which the frame sets and the PySCF
 probe share — the animation's drawn frames stay its own. The amplitude has
 one right answer rather than being a knob: the nodes of the thermal
 distribution, paired with the pattern in the normalisation of § 3.2
-([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.1,
-§ 5.7.5; [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4
+([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.1,
+§ 5.2; [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4
 (*The probe*)).
 Each of PDOS, $\Delta\rho$ and $T(E, Q)$ would be a run of its own kind on
 the frame set; transport, with the device's PDOS, is the one molbuilder has.
@@ -1658,7 +1653,7 @@ the frame set; transport, with the device's PDOS, is the one molbuilder has.
 
 ### 4b.7 Optical response at a metal — two different problems, and what is signal
 
-The workflow separates two things that are easy to run together, and the
+The protocol separates two things that are easy to run together, and the
 tool's position on SIESTA (§ 4a.6) rests on both.
 
 **1. The definition problem, from periodicity.** For a finite system the
@@ -1724,77 +1719,84 @@ it twice: in the free atoms' own charges, partitioned from the whole density
 at every step, and in the charge the mode moves into or out of them,
 reported beside the strength; the held atoms are not in the dipole — the
 free atoms are the system the vibration was described for
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 0, § 2.5). Two
 more problems: the
 local optical field at the molecule is not the incident field — the infrared
 is for light in vacuum, the field at the molecule taken as the incident one,
 an assumption the method states — and Raman brings in the metal's
 frequency-dependent dielectric response: SIESTA's optical calls compute it
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 3.1, § 3.4), and how the metal's part behaves is measured with them.
 
 **6. What this means for a held atom on PySCF.**
-With atoms held, the infrared derivative is $\sum_k (\partial\mu/\partial R_k)\cdot L_k$ over the
+With atoms held the infrared formula is unchanged: it consumes the free-atom
+mode vectors and the derivatives over the free atoms, so the infrared
+derivative is $\sum_k (\partial\mu/\partial R_k)\cdot L_k$ over the
 free atoms, and $\partial\mu/\partial R_k$ for a free atom carries the *whole* system's
 electronic response to that atom moving — the held atoms' electrons
 included, since they are in every SCF. What is absent is only the held
 nuclei's own motion, which the model sets to zero on purpose. So the band
-strength does not lose "the charge flow through the anchor"; what it loses is
-what the model is: a finite cluster screens differently from the metal, and
-the field at the molecule is not the incident one (problems 1, 3 and 5).
+strength does not lose "the charge flow through the anchor"; the caveat is
+the model's, not the formula's. For a molecule anchored at one or two atoms
+the constrained model is a small change. For a molecule on a metal — which
+screens, and carries the charge transfer — represented by a finite cluster,
+it is not small: what the strength loses is what the model is, a finite
+cluster that screens differently from the metal, and a field at the molecule
+that is not the incident one (problems 1, 3 and 5). The number is computed;
+how much it means is the reader's judgement.
 
-### 4b.8 The standard workflow, point by point — the same, differs, not computed
+### 4b.8 The protocol, point by point — the same, differs, not computed
 
 The cross-check, row by row (the implementation sections cited are
 [`engines/vibration.md`](?doc=engines/vibration.md)'s).
 
-| the standard workflow | this contract and molbuilder |
+| the protocol | this contract and molbuilder |
 |---|---|
-| keep every metal atom in the quantum calculation; take the Hessian only with respect to the coordinates allowed to move ($H_{AA}$); "deleting the frozen rows" means deleting *degrees of freedom*, not atoms | **the same**, on both engines (`vibration.md` § 4.4, § 5.5); on PySCF the response equations are never solved for the held rows, while the nuclear and dispersion terms are computed in full and sliced (`vibration.md` § 4.4) |
-| `hess.kernel(atmlst = active_atoms)` | **differs, by measurement**: `kernel(atmlst=)` adds a full-size dispersion term and the density-fitted Hessian class refuses the list, so the deck sums `hess_elec + hess_nuc + D3[A,A]` on a plain mean field (`vibration.md` § 4.4) |
+| keep every metal atom in the quantum calculation; take the Hessian only with respect to the coordinates allowed to move ($H_{AA}$); "deleting the frozen rows" means deleting *degrees of freedom*, not atoms | **the same**, on both engines ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 5.5); on PySCF the response equations are never solved for the held rows, while the nuclear and dispersion terms are computed in full and sliced ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4) |
+| `hess.kernel(atmlst = active_atoms)` | **differs, by measurement**: `kernel(atmlst=)` adds a full-size dispersion term and the density-fitted Hessian class refuses the list, so the deck sums `hess_elec + hess_nuc + D3[A,A]` on a plain mean field ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4) |
 | mass-weight $H_{AA}$ and diagonalise; the eigenvectors are the modes; at most $3\,N_A$ of them | **goes further**: the surviving whole-body motions are removed first (R3, § 3.1), so the count is $3\,N_A - n_{\mathrm{rigid}}(F)$. With a slab held the two agree; with one or two held atoms they do not — water with its oxygen held gives six numbers, three of them turns (§ 7's table) |
 | the condition is $\nabla_A E = 0$; the frozen atoms may carry force | **the same** (R5) |
 | the constrained Hessian makes the substrate infinitely rigid; converge the answer by enlarging the active region (Models A, B, C) and watching the molecular and interface modes | **the same judgement, and it is the person's**: the result records the free set and `hessian_scope`, so two runs that differ only in the held set are comparable by their own files; the matching of a mode across two runs is **not computed** (§ 4b.9) |
-| frozen is not cheap electronically — "a 200-Au cluster remains a 200-Au electronic-structure problem" | **the same, sharpened from the code** (`vibration.md` § 4.4, § 5.7): on PySCF the exchange-correlation derivative matrices do not shrink with the free atoms, and at hundreds of atoms they are the bottleneck; on SIESTA fewer force evaluations, each still whole-system |
+| frozen is not cheap electronically — "a 200-Au cluster remains a 200-Au electronic-structure problem" | **the same, sharpened from the code** ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4, § 5.7): on PySCF the exchange-correlation derivative matrices do not shrink with the free atoms, and at hundreds of atoms they are the bottleneck; on SIESTA fewer force evaluations, each still whole-system |
 | PySCF is a finite-system code; a metal surface is a periodic solid | **the same, and it is why there are two routes**: the isolated molecule goes to PySCF, the slab or junction to SIESTA, and both hand the same block to the same harmonic path |
 | a fixed atom's displacement is zero, its interaction is not: $F_F = -H_{FA}\,u_A \neq 0$ | **the same**, and it is the sentence a reader of a held-atom result should carry: the held atoms shape every number in $H_{AA}$ |
 | three outputs in a chain — modes, optical activity, electronic and transport modulation | **the same organisation** (§ 4b.3): the first two links on both engines; the third in part — the PySCF probe, and transport along a mode's frames |
 | on PySCF there is no finite step to converge | **for the Hessian, the same**; the Raman activities, and the infrared with atoms held, are finite differences with steps of their own, not tested for convergence by the tool (§ 4b.5 B, E) |
-| infrared and Raman for the constrained system depend on the property implementation; for a finite cluster, displace along $\pm Q_\nu$ and differentiate | **the same derivative, organised per coordinate** (§ 4a; `vibration.md` § 4.6): with atoms held, central differences of the dipole and of the polarizability over the free atoms' Cartesian coordinates, projected onto every mode at once |
+| infrared and Raman for the constrained system depend on the property implementation; for a finite cluster, displace along $\pm Q_\nu$ and differentiate | **the same derivative, organised per coordinate** (§ 4a; [`engines/vibration.md`](?doc=engines/vibration.md) § 4.6): with atoms held, central differences of the dipole and of the polarizability over the free atoms' Cartesian coordinates, projected onto every mode at once |
 | $R(Q_\nu) = R_0 + Q_\nu\,e_\nu$ with the mass-weighting conversion, at five points, the held coordinates unchanged | **the same, at the state's nodes**: $R_0 + Q_j L$ at the Gauss–Hermite nodes of the mode's thermal state, three, five or seven; the held atoms unchanged (§ 4b.5 F) |
 | a metal-connected molecule has no clean HOMO and LUMO; use the projected density of states and resonances | **the same**; the probe is PySCF's and records the cluster's own window — no molecule-projected quantity is computed, and none of this exists on SIESTA (§ 4b.6 G, § 4b.9) |
 | on SIESTA, relax with $\Delta R_F = 0$ first; $F_A \approx 0$, $F_F$ need not vanish | **the same, as the `relax` phase of one run** when the box is unticked (§ 4b.6 A), and the tool **verifies** it: the reference-step forces are read back and judged, and the assertion `already_relaxed` is asked on this engine too (§ 4b.6 A) |
-| one $\pm\delta$ pair per column; only the active coordinates displaced; 90 columns rather than 900 for 30 of 300 atoms | **the same** (`FC.First..FC.Last` on the sorted copy): six whole-system SCFs per free atom, stated by the pre-run check (`vibration.md` § 5.8) |
-| converge $\delta$: $\Delta F \gg \sigma_F$, $H(\delta) \approx H(\delta/2)$, $H_{ij} \approx H_{ji}$, $\omega(\delta) \approx \omega(\delta/2)$ | **the same, but for $\Delta F \gg \sigma_F$**, which is not estimated: a ladder of stages at one geometry, compared by `summarize task` — $\omega$ per mode and $H(\delta)$ — and the asymmetry recorded per stage (§ 4b.6 C; `engines/vibration.md` § 5.9) |
+| one $\pm\delta$ pair per column; only the active coordinates displaced; 90 columns rather than 900 for 30 of 300 atoms | **the same** (`FC.First..FC.Last` on the sorted copy): six whole-system SCFs per free atom, stated by the pre-run check ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.8) |
+| converge $\delta$: $\Delta F \gg \sigma_F$, $H(\delta) \approx H(\delta/2)$, $H_{ij} \approx H_{ji}$, $\omega(\delta) \approx \omega(\delta/2)$ | **the same, but for $\Delta F \gg \sigma_F$**, which is not estimated: a ladder of stages at one geometry, compared by `summarize task` — $\omega$ per mode and $H(\delta)$ — and the asymmetry recorded per stage (§ 4b.6 C; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) |
 | mode-displaced structures on SIESTA for $\mathrm{PDOS}(E, Q)$, $\varepsilon_r(Q)$, $\Gamma(Q)$, $\Delta\rho(r, Q)$, $T(E, Q)$ | **for transport, on both engines**: a mode's frames, or snapshots of many modes, written by the motion toolkit ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)); a transport calculation over them computes $T(E, Q)$ and the device's PDOS at each frame. $\varepsilon_r(Q)$, $\Gamma(Q)$ and $\Delta\rho(r, Q)$ are not computed (§ 4b.6 G, § 4b.9) |
 | the molecular dipole is undefined for the periodic metal; the metal electrons are signal; $\Delta\rho_\nu(r)$ as the intermediate quantity | **the same reasoning** (§ 4b.7); the infrared from the free atoms' charges, not the Born-charge route; the density-difference maps not computed (§ 4b.9) |
 | match PySCF and SIESTA modes by their displacement patterns, then read how adsorption moved them | **not computed**; it is the same overlap calculation as the Model A/B/C comparison (§ 4b.9) |
 
-What the workflow does not need and this contract had to add: the count of
+What the protocol does not need and this contract had to add: the count of
 motions that survive a hold, computed rather than tabulated (§ 3.1, because
 the Spectrum tab lets anyone hold one atom of a molecule, the case the surface
 literature never meets); the reorder machinery SIESTA's contiguous range
-forces, and the record that undoes it (`vibration.md` § 5.2); and the
-result's honesty about absent numbers (`web/spectra.md` § 9b.3), so a SIESTA
-file cannot be read as a PySCF file with zero intensities.
+forces, and the record that undoes it ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.2); and the
+result's honesty about absent numbers ([`web/spectra.md`](?doc=web/spectra.md) § 9b.3), so a SIESTA
+file cannot be read as a PySCF file with zero strengths.
 
 ### 4b.9 What this comparison leaves outside molbuilder
 
-What the workflow asks for and molbuilder does not compute, each a limit a
+What the protocol asks for and molbuilder does not compute, each a limit a
 reader of a result should know:
 
 | what is not computed | what it would answer | where it comes in |
 |---|---|---|
 | **a warning on the force constants' asymmetry** — `engine_metadata.fc_asymmetry_max_ev_ang2` is recorded, never judged | whether a block's two halves disagree beyond noise; on an axial block the off-diagonals vanish by symmetry, so the number then says nothing | § 4b.6 C |
-| **matching a mode across different free sets**: the mass-weighted overlap of the patterns in the shared free subspace, between Model A/B/C runs — an enlarged active region — or a free molecule's modes onto a junction's. Across two runs of the same free atoms — another method, another engine, another step — it is built: `Vibration.aligned_to` (`engines/vibration.md` § 6.11, part 6) | the active-region convergence test | § 4b.6 F, § 4b.3 |
-| **the density-difference map** $\Delta\rho_\nu(r)$: SIESTA's density grid at $\pm Q_\nu$, differenced | whether a mode polarises the molecule, moves charge across the Au–S bond, or drives the metal's screening — the workflow's intermediate quantity, two SCFs per mode on the displaced pair | § 4b.7 |
+| **matching a mode across different free sets**: the mass-weighted overlap of the patterns in the shared free subspace, between Model A/B/C runs — an enlarged active region — or a free molecule's modes onto a junction's. Across two runs of the same free atoms — another method, another engine, another step — it is built: `Vibration.aligned_to` ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6) | the active-region convergence test | § 4b.6 F, § 4b.3 |
+| **the density-difference map** $\Delta\rho_\nu(r)$: SIESTA's density grid at $\pm Q_\nu$, differenced | whether a mode polarises the molecule, moves charge across the Au–S bond, or drives the metal's screening — the protocol's intermediate quantity, two SCFs per mode on the displaced pair | § 4b.7 |
 | **a molecule-projected frontier quantity** for a cluster on PySCF | the probe's levels are the cluster's window, metal states among them (the nodes, three, five or seven, and $g_\nu$ are computed, § 4b.5 F–G) | § 4b.5 G |
 | **the Born-charge infrared** on SIESTA, from the Berry-phase polarisation | the infrared of an insulating crystal; SIESTA computes it for an insulator only, and a junction is metallic | § 4a.6 |
 
 How the electrons' response ranks the modes for a transport calculation — the
 science that ties these together — is
-[`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.7.
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.7.
 
 ---
 
@@ -1871,7 +1873,7 @@ empty, not a separate case.
 
 **R3 — Project, then diagonalise, at the Γ point.** Both paths remove the
 surviving whole-body motions from the Hessian *before* diagonalising. The
-frozen path and the free path differ in which motions survive, never in whether
+held path and the free path differ in which motions survive, never in whether
 the removal happens. **At $q = \Gamma$ only**: $n_{\mathrm{rigid}}$ is a
 property of one geometry, and a phonon dispersion $D(q \neq 0)$ carries real
 curvature along its acoustic branches that this rule must not remove — the
@@ -1986,7 +1988,7 @@ and barely moves in a ring C–H stretch:
 This is also the check that both paths use **the same mass table** and the same
 normalisation (§ 3.2): had the held path used whole mass numbers (H = 1 instead
 of 1.008), these would sit **+14.9 cm⁻¹** higher; had it normalised in electron
-masses, the intensities beside them would be low by § 3.2's factor.
+masses, the strengths beside them would be low by § 3.2's factor.
 
 **The S–H stretches move, by exactly the amount they should.** Holding sulfur
 changes the pair's reduced mass from
@@ -2017,10 +2019,15 @@ Under R3 it is removed before diagonalisation and the run reports 35.
 
 ## 10. Glossary
 
+This chapter's own words. Science words used across chapters are
+[`science/overview.md`](?doc=science/overview.md) § 8; the project's own
+words, [`README.md`](?doc=README.md), *Words this repository uses in a
+specific way*.
+
 | term | plain meaning |
 |---|---|
 | **normal mode** | one pattern of atoms moving together, with a single frequency; a vibrational spectrum is a list of these |
-| **Hessian** | the table of second derivatives of the energy — how stiff the molecule is against every way of moving each atom |
+| **Hessian** | the table of second derivatives of the energy — how stiff the molecule is against every way of moving each atom; once mass-weighted, its eigenvalues give the squared vibrational frequencies |
 | **partial Hessian** | the same table, restricted to the atoms that are free to move, used when some atoms are held still |
 | **mass-weighting** | dividing the Hessian by the square roots of the atoms' masses; turns stiffness into frequency |
 | **stationary point** | a geometry where no atom feels a force — the only place a harmonic frequency is defined |
@@ -2044,15 +2051,25 @@ Cited by key; entries live in
 
 Each entry's check is recorded beside it in `references.bib`: eleven were
 checked on 2026-09-21, against Crossref, the publisher's record or the text read
-directly; Wilson1955 (a book), Galperin2007 and Frederiksen2007 carry the
-2026-05-11 mark. Access status and the one full
-text we may redistribute are in [`refs/README.md`](?doc=science/refs/README.md).
+directly; Wilson1955 (a book), Komornicki1979, Galperin2007 and
+Frederiksen2007 carry the 2026-05-11 mark, and NISTAtomicWeights its date of
+reading. Access status of the references held or sought on 2026-09-21, and
+the one full text we may redistribute, are in
+[`science/refs/README.md`](?doc=science/refs/README.md).
 
 * **[Wilson1955]** Wilson, Decius & Cross, *Molecular Vibrations* (McGraw-Hill,
   1955) — the standard treatment of normal-mode analysis and the $3N-6$ / $3N-5$
-  count, the source for the stationary-point condition in § 4, and the
-  reference the PySCF script cites for the orientation-averaged Raman
-  activity $45a'^2 + 7\gamma'^2$ of § 4a.1.
+  count, the source for the stationary-point condition in § 4, and, with
+  [Komornicki1979], the references the PySCF script cites for the
+  orientation-averaged Raman activity $45a'^2 + 7\gamma'^2$ of § 4a.1.
+* **[Komornicki1979]** Komornicki & McIver, *J. Chem. Phys.* **70**(5),
+  2014–2016 (1979) — an ab initio method for infrared and Raman
+  intensities from analytic derivatives; cited beside Wilson1955 for the
+  activity of § 4a.1, as the PySCF script cites both
+  (`pyscf/vibration_emitters.py`).
+* **[NISTAtomicWeights]** NIST, *Atomic Weights and Isotopic Compositions*,
+  read 2026-11-28 — the deuterium atom's mass, 2.01410177812 amu, in
+  § 3.2a's worked example.
 * **[Eckart1935]** Eckart, *Phys. Rev.* **47**(7), 552–558 (1935) — the
   separation of vibration from overall translation and rotation (the Eckart
   conditions). Cited for the separation itself, and for nothing more: the
@@ -2084,7 +2101,7 @@ text we may redistribute are in [`refs/README.md`](?doc=science/refs/README.md).
   limitation they share.
 * **[QChemPHVA]** *Q-Chem 6.3 User's Manual* § 10.7.4 — a shipping partial
   Hessian that computes only the block, and states the cost it saves — the
-  kind of claim R8 asks to be read from the code (§ 6).
+  kind of claim this chapter's rule R8 (§ 6) asks to be read from the code.
 * **[ASE2017]** Larsen *et al.*, *J. Phys.: Condens. Matter* **29**, 273002
   (2017) — the Atomic Simulation Environment, whose `Vibrations(indices=…)`
   is the community's held-atom analysis: mass-weight and diagonalise, no

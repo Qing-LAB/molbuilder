@@ -314,18 +314,17 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     with every load, and another result need not hold it.
 
     ``raman`` is what the tab asks of a SIESTA result's optical calls --
-    the laser and the width (`engines/vibration.md` § 5.11, part 10):
+    the laser and the width (`engines/vibration-raman.md` § 2):
     ``results.raman``, the view from the one derivation
-    (`spectra.raman.raman_view_of`), over the optical calls' data file
-    beside the result at ``path``; a view the result cannot give -- no
-    optical route, a width below the run's -- ``results.raman_said``, and
-    the result still loads.  Where that view is given and the result's run
-    is one the calculation's table across its stages merges,
-    ``results.raman_stages``, that table at the same ask
-    (`spectra.raman_stages.raman_stages_of`; `engines/vibration.md` § 5.12,
-    item 5) -- the marks, the lane's band and the Methods paragraph's cut
-    then the table's; a table that cannot be composed,
-    ``results.raman_stages_said``, the result still loading.
+    (`spectra.raman.raman_view_of`), over the optical calls' data file beside
+    the result at ``path``; a view the result cannot give -- no optical route,
+    a width below the run's -- ``results.raman_said``, and the result still
+    loads.  Where that view is given and the result's run is one the
+    calculation's table across its stages merges, ``results.raman_stages``,
+    that table at the same ask (`spectra.raman_stages.raman_stages_of`;
+    `engines/vibration-raman.md` § 4, item 5) -- the marks, the lane's band and
+    the Methods paragraph's cut then the table's; a table that cannot be
+    composed, ``results.raman_stages_said``, the result still loading.
 
     ``results.raman_weights``, with or without a laser: each stage's weights,
     the states and places of its newest run's modes, for the weight columns
@@ -428,12 +427,12 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
         mode.update(words_beside(mode, ("ir_intensity_km_mol",
                                         "raman_activity_a4_amu")))
     payload["activity_share"] = activity_share
-    # EACH PROBED MODE'S PROBE (`engines/vibration.md` § 6.11, part 4 and
-    # part 9, item 5; `web/spectra.md` § 3.1): the record's values and the
-    # views across its nodes -- the slope, g, S, the even part's share, the
-    # harmonicity, the noise ratio, the gap and its shift, each bond's
-    # straight-line stretch at the outer nodes -- as `postprocess.vibration`'s
-    # mode answers them; the page draws them and computes nothing.
+    # EACH PROBED MODE'S PROBE (`engines/vibration-record.md` § 4 and part 9,
+    # item 5; `web/spectra.md` § 3.1): the record's values and the views across
+    # its nodes -- the slope, g, S, the even part's share, the harmonicity, the
+    # noise ratio, the gap and its shift, each bond's straight-line stretch at
+    # the outer nodes -- as `postprocess.vibration`'s mode answers them; the
+    # page draws them and computes nothing.
     probed = {m.index_1based for m in results.modes
               if m.electronic_structure is not None}
     if probed and v is not None:
@@ -550,8 +549,8 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
     if payload["raman_optical"]:
         payload["raman_step_words"] = step_words_of(results)
     # THE RAMAN AT THE LASER ASKED, from the optical calls' data file beside
-    # the result -- one opened from its folder (`engines/vibration.md`
-    # § 5.11, part 10).
+    # the result -- one opened from its folder (`engines/vibration-raman.md`
+    # § 2).
     raman_column = None
     if raman is not None:
         from molbuilder.spectra.methods import with_raman_view
@@ -569,11 +568,11 @@ def _loaded(results, run: Optional[Dict[str, Any]] = None,
             # THE RAMAN ACROSS THE CALCULATION'S STAGES, where it holds a
             # Refine Raman stage and the run shown is one the table merges
             # -- the first stage's shown run or a refinement's taking its
-            # force constants (`engines/vibration.md` § 5.12, item 5; the
-            # person, 2026-12-15): at the laser asked, beside the one
-            # result's view, by the one door (`raman_stages.raman_stages_of`);
-            # a run listed apart keeps its own view.  The page draws it and
-            # computes nothing; a table that cannot be composed says why
+            # force constants (`engines/vibration-raman.md` § 4, item 5; the
+            # person, 2026-12-15): at the laser asked, beside the one result's
+            # view, by the one door (`raman_stages.raman_stages_of`); a run
+            # listed apart keeps its own view.  The page draws it and computes
+            # nothing; a table that cannot be composed says why
             # (`raman_stages_said`).
             try:
                 table = (raman_stages_of(calc, path,
@@ -822,19 +821,19 @@ _WEIGHTS_KEYS = ("path", "stage", "weights")
 @bp.route("/api/spectra/weights", methods=["POST"])
 def api_spectra_weights():
     """A STAGE'S WEIGHTS, WRITTEN -- *Write weights* (`web/spectra.md`
-    § 3.4; `engines/vibration.md` § 5.12, part 0.2, *the weights
-    written*): ``{path, stage, weights}`` -- the result the page shows,
-    fenced inside the tree (`web-api.md` § 2.1), a stage it shows a weight
-    column for, and the column as shown, ``{"<mode>": weight or null}`` --
-    written to that stage's ``raman-order`` whole through the one writer
-    (`siesta.vibration_phases.write_stage_weights`), the file a name the
-    files layer may write (`files._writable`).  Answers ``{ok, stage,
-    written, column}``: the file's absolute path -- whose folder the page
-    announces (`web/projects.md` § 2) -- and the stage's column read back
-    (`spectra.raman_stages.weights_of`).  Refused (400), in its words: a
-    key the door does not take, a stage the result shows no column for --
-    one that lists no mode yet among them -- a mode outside its column's
-    modes, a weight the writer refuses."""
+    § 3.4; `engines/vibration-raman.md` § 3.2, *the weights written*): ``{path,
+    stage, weights}`` -- the result the page shows, fenced inside the tree
+    (`web-api.md` § 2.1), a stage it shows a weight column for, and the column
+    as shown, ``{"<mode>": weight or null}`` -- written to that stage's
+    ``raman-order`` whole through the one writer
+    (`siesta.vibration_phases.write_stage_weights`), the file a name the files
+    layer may write (`files._writable`).  Answers ``{ok, stage, written,
+    column}``: the file's absolute path -- whose folder the page announces
+    (`web/projects.md` § 2) -- and the stage's column read back
+    (`spectra.raman_stages.weights_of`).  Refused (400), in its words: a key
+    the door does not take, a stage the result shows no column for -- one that
+    lists no mode yet among them -- a mode outside its column's modes, a weight
+    the writer refuses."""
     from pathlib import Path
     from molbuilder.calculation import NotACalculation, at
     from molbuilder.persist import unknown_keys
@@ -895,19 +894,18 @@ _TABLE_KEYS = ("path", "raman", "activity_share")
 @bp.route("/api/spectra/raman-stages", methods=["POST"])
 def api_spectra_raman_stages():
     """THE TABLE ACROSS THE STAGES, WRITTEN -- *Write the table*
-    (`web/spectra.md` § 3.3; `engines/vibration.md` § 5.12, part 0.1, item
-    7): ``{path, raman, activity_share}`` -- the result the page shows,
-    fenced inside the tree (`web-api.md` § 2.1), and the bar's applied
-    laser, width and share, read as the load reads them -- the table
-    `raman_stages_of` composes for that result from the runs as they stand
-    now, of the calculation opened once (A16), written to
-    ``<label>.raman-stages.json`` by the one writer
-    (`spectra.raman_stages.write_raman_stages`), the file a name the files
-    layer may write (`files._writable`).  Answers ``{ok, written}``, the
-    file's absolute path -- whose folder the page announces
-    (`web/projects.md` § 2).  Refused (400), in its words: a key the door
-    does not take, a laser or share its reader refuses, a result the table
-    does not merge."""
+    (`web/spectra.md` § 3.3; `engines/vibration-raman.md` § 3.1, item 7):
+    ``{path, raman, activity_share}`` -- the result the page shows, fenced
+    inside the tree (`web-api.md` § 2.1), and the bar's applied laser, width
+    and share, read as the load reads them -- the table `raman_stages_of`
+    composes for that result from the runs as they stand now, of the
+    calculation opened once (A16), written to ``<label>.raman-stages.json`` by
+    the one writer (`spectra.raman_stages.write_raman_stages`), the file a name
+    the files layer may write (`files._writable`).  Answers ``{ok, written}``,
+    the file's absolute path -- whose folder the page announces
+    (`web/projects.md` § 2).  Refused (400), in its words: a key the door does
+    not take, a laser or share its reader refuses, a result the table does not
+    merge."""
     from pathlib import Path
     from molbuilder.calculation import NotACalculation, at
     from molbuilder.persist import unknown_keys

@@ -209,22 +209,22 @@ _METADATA_FIELDS = ("regions", "cell", "engine_offset", "offset_by",
                    "axis_kind", "vacuum", "annotations", "customized",
                    "atom_order", "order_unstated")
 
-#: THE VIEW'S FIELDS, NAMED ONCE (`model/overview.md` § 2.2b, F4): a fact of
+#: THE VIEW'S FIELDS, NAMED ONCE (`model/atom-index.md` § 5.2, F4): a fact of
 #: the view a structure was loaded into -- it rides to the browser and back
-#: (`to_dict`, MolView's `otherMetadata`) so a Save, a Download or a
-#: hand-over of that view still knows it, and **a file states it only as
-#: its atom index map** (the codec's), never as a field: the sidecar and the
-#: deck leave it out (:data:`FILE_FIELDS`).
+#: (`to_dict`, MolView's `otherMetadata`) so a Save, a Download or a hand-over
+#: of that view still knows it, and **a file states it only as its atom index
+#: map** (the codec's), never as a field: the sidecar and the deck leave it out
+#: (:data:`FILE_FIELDS`).
 _VIEW_FIELDS = ("order_unstated",)
 #: What a file states of the metadata -- the sidecar's spread.
 FILE_FIELDS = tuple(f for f in _METADATA_FIELDS if f not in _VIEW_FIELDS)
 
-#: THE SPLIT A DECK MAKES, NAMED ONCE (`model/overview.md` § 2.2a;
+#: THE SPLIT A DECK MAKES, NAMED ONCE (`model/atom-index.md` § 4.3;
 #: `execution/job-contracts.md` § 3.4): the box -- which the deck states as
 #: where its atoms were placed, its ENGINE-OFFSET block (the resolved cell,
 #: which holds the vacuum) -- and every other field a file states, which its
-#: ATOM-METADATA block carries: the labels, the channels, the named values,
-#: the order record.
+#: ATOM-METADATA block carries: the labels, the channels, the named values, the
+#: order record.
 _BOX_FIELDS = ("cell", "engine_offset", "offset_by", "axis_kind", "vacuum")
 ATOM_METADATA_FIELDS = tuple(f for f in FILE_FIELDS
                              if f not in _BOX_FIELDS)
@@ -233,9 +233,9 @@ ATOM_METADATA_FIELDS = tuple(f for f in FILE_FIELDS
 def _atom_indices(indices, n: int, said: str) -> List[int]:
     """Atoms' indices, as a label or a channel states them: each a REAL int,
     in ``[0, n)``, every index outside named at once -- the one bounds check
-    (`model/overview.md` § 2.2a).  `int(raw)` would accept "3" (a string
-    index from a JSON round trip that lost its typing), truncate 3.7 to 3
-    without telling anyone, and take True as atom 1."""
+    (`model/atom-index.md` § 4.4).  `int(raw)` would accept "3" (a string index
+    from a JSON round trip that lost its typing), truncate 3.7 to 3 without
+    telling anyone, and take True as atom 1."""
     return _atom_permutation().checked_indices(
         list(indices), n, what=f"{said}: atom index")
 
@@ -305,15 +305,15 @@ def atom_count_in(metadata: Optional[Mapping[str, Any]]) -> Optional[int]:
 
 def order_stated_in(metadata: Optional[Mapping[str, Any]]) -> bool:
     """WHETHER A STRUCTURE'S METADATA AS A DICT STATES ITS ATOM ORDER AT ALL
-    -- ``null``, the user order, counted as stated (`model/overview.md`
-    § 2.2a, I9): a record written before the rule states none, which only
-    the run door asks; :func:`order_record_in` answers both ``None``."""
+    -- ``null``, the user order, counted as stated (`model/atom-index.md`
+    § 4.2, I9): a record written before the rule states none, which only the
+    run door asks; :func:`order_record_in` answers both ``None``."""
     return metadata is not None and "atom_order" in metadata
 
 
 def order_record_in(metadata: Optional[Mapping[str, Any]]):
     """THE ORDER RECORD A STRUCTURE'S METADATA STATES AS A DICT -- a deck's
-    ATOM-METADATA block, a sidecar's payload (`model/overview.md` § 2.2a, I5;
+    ATOM-METADATA block, a sidecar's payload (`model/atom-index.md` § 4.2, I5;
     `model/structure.md` § 0.1): its ``atom_order`` read by the record's one
     reader (``atom_permutation.Permutation``) over the record's own atom count
     (:func:`atom_count_in`) -- ``None`` in the user order, or for no record.
@@ -387,11 +387,11 @@ def info_entering(info: Optional[Mapping[str, Any]],
 
 def atom_metadata_has_something(payload: Optional[Mapping[str, Any]]) -> bool:
     """THE ONE PREDICATE for the ATOM-METADATA block (`job-contracts.md`
-    § 3.4; `model/overview.md` § 2.2a): it has something to say when any
-    field it carries does -- a label, a channel, a named value, an order
-    record (:data:`ATOM_METADATA_FIELDS`).  Asked of a block by its reader
-    and the run door: every deck writes one since 2.32.0, and one with
-    nothing to say reads as a deck that labels nothing."""
+    § 3.4; `model/atom-index.md` § 4): it has something to say when any field
+    it carries does -- a label, a channel, a named value, an order record
+    (:data:`ATOM_METADATA_FIELDS`).  Asked of a block by its reader and the run
+    door: every deck writes one since 2.32.0, and one with nothing to say reads
+    as a deck that labels nothing."""
     return bool(payload) and any(payload.get(f) for f in ATOM_METADATA_FIELDS)
 
 
@@ -412,20 +412,21 @@ _FRAME_SET_NOT_EDITED = (
     "the set again with with_frames")
 
 #: What every door that would edit, reorder or merge a REMAPPED structure
-#: answers (``model/overview.md`` § 2.2a): a structure in an engine's order
+#: answers (``model/atom-index.md`` § 4.4): a structure in an engine's order
 #: carries its order record, which holds only for the atom list as it stands,
-#: so it is restored to the user order first.  One sentence, so every
-#: door says the same thing.
+#: so it is restored to the user order first.  One sentence, so every door says
+#: the same thing.
 REMAPPED_NOT_EDITED = (
     "the structure is in an engine's order, which its order record states -- "
     "restore it to the user order with restored() first")
 
 
 def restored_said(what: str, order) -> str:
-    """What a door that restored a structure says of it (``model/overview.md``
-    § 2.2a): ``what`` -- the file, the added structure -- and the order it
-    was in, in its words (``atom_permutation._SORT_KEY_WORDS``).  One
-    sentence, so every door says the same thing."""
+    """What a door that restored a structure says of it
+    (``model/atom-index.md`` § 4): ``what`` -- the file, the added structure --
+    and the order it was in, in its words
+    (``atom_permutation._SORT_KEY_WORDS``).  One sentence, so every door says
+    the same thing."""
     return (f"{what} was in an engine's order ({order.words}); it is put "
             f"back in the user order")
 
@@ -435,7 +436,7 @@ def _atom_permutation():
     with this one): its one bounds check (``checked_indices``) -- an atom
     index that is not one of the structure's atoms refused by name, never
     wrapped -- its index maps and the order record's class
-    (``Permutation``; `model/overview.md` § 2.2a)."""
+    (``Permutation``; `model/atom-index.md` § 4.4)."""
     try:                                        # inside molbuilder
         from . import atom_permutation
     except ImportError:                         # beside a job, in a bundle
@@ -725,7 +726,7 @@ DEFAULT_ISOLATED_VACUUM = 3.0
 def frame_words(frame: int, n_frames: Optional[int] = None) -> str:
     """A frame as a person reads it -- its number, from 1, as the page's frame
     bar says it, of an index ``frame`` counted from 0: ``frame 2 of 3``
-    (`model/structure.md` § 2.2e; `model/overview.md` § 2).  THE ONE SPELLING
+    (`model/atom-index.md` § 1, *Frames*).  THE ONE SPELLING
     of a frame in a message; a folder's ``f001`` and a script's ``frame=`` stay
     the index."""
     of = f" of {int(n_frames)}" if n_frames is not None else ""
@@ -738,7 +739,7 @@ def atom_words(indices: Union[int, Sequence[int]],
     """Atoms as every message names them -- by their index, counted from 0
     as in code, said as one, each with its element where ``elements`` knows
     it: ``atom index 3 (Au)``; ``atom indices 3 (Au), 4 (Au) and 12 more``
-    past ``limit`` (`model/overview.md` § 2).  ``elements`` is a structure's
+    past ``limit`` (`model/atom-index.md` § 1).  ``elements`` is a structure's
     list, or ``{index: element}`` for atoms named by another order's index.
     THE ONE SPELLING of an atom on this side; only the UI's display numbers
     atoms from 1 (MolView's `toDisplay`)."""
@@ -1063,20 +1064,20 @@ class Structure:
     #: :meth:`customized_rows`; nothing else names a key of it.
     customized:    Optional[Dict[str, Any]] = None
     #: THE ORDER RECORD of a structure in an engine's order
-    #: (``model/overview.md`` § 2.2a): ``None`` in the user order, an
+    #: (``model/atom-index.md`` § 4): ``None`` in the user order, an
     #: ``atom_permutation.Permutation`` otherwise -- the key that made it and
     #: both directions, read by its one reader.  PRESENT MEANS REMAPPED, and
     #: nothing else states it.  Set by ``transport.sort.sort_by``, cleared by
     #: :meth:`restored`; it rides every derived copy that keeps the atoms in
     #: place, and an edit that adds or removes atoms refuses it.
     atom_order:    Optional[Any] = None
-    #: A FIELD OF THE VIEW (:data:`_VIEW_FIELDS`; ``model/overview.md``
-    #: § 2.2b, F4): ``True`` for a structure read from a run whose deck
-    #: states no order (I9) -- its atoms may be in the engine's order and
-    #: nothing says.  Set by the run's view (``runs.RunView.onto``), carried
-    #: to the browser and back, and stated by a file only as its map: the
-    #: codec writes ``atoms_listed_by`` ``not_stated``.  Every read of a file
-    #: leaves it ``False``.
+    #: A FIELD OF THE VIEW (:data:`_VIEW_FIELDS`; ``model/atom-index.md``
+    #: § 5.2, F4): ``True`` for a structure read from a run whose deck states
+    #: no order (I9) -- its atoms may be in the engine's order and nothing
+    #: says.  Set by the run's view (``runs.RunView.onto``), carried to the
+    #: browser and back, and stated by a file only as its map: the codec writes
+    #: ``atoms_listed_by`` ``not_stated``.  Every read of a file leaves it
+    #: ``False``.
     order_unstated: bool = False
     #: METADATA (model/structure.md § 2.2a) -- what the MolView Metadata
     #: pane shows -- that is NOT part of the structure: no emitter reads
@@ -1095,10 +1096,12 @@ class Structure:
     #:
     #: **IT IS A NAMESPACE OF CLUSTERS, ONE PER SUBSYSTEM.**  A top-level key is a cluster name and its value is
     #: that subsystem's own metadata; nothing else writes inside someone
-    #: else's cluster.  `calculation` is the one this project ships -- the
-    #: recorded contract a finished run leaves on the pair -- and any
-    #: further non-structural metadata goes beside it under its own name
-    #: rather than being flattened in with it.
+    #: else's cluster.  `calculation` and `relaxation` are the ones this
+    #: project ships (`RUN_INFO_KEYS`) -- the records a finished run leaves
+    #: on the pair: its contract and what it did to the geometry -- with
+    #: `record_history` (`RECORD_HISTORY`), the run records the structure
+    #: carried into a run; any further non-structural metadata goes beside them under its
+    #: own name rather than being flattened in with them.
     #:
     #: That shape is the browser's too, where `molview.data.info` offers
     #: `set(key, value)` / `remove(key)`; :meth:`set_info` and
@@ -1419,7 +1422,7 @@ class Structure:
             # None when no row, else every row and one set per frame (§ 2.2d).
             "customized":   _copy.deepcopy(self.customized),
             # None in the user order, else the order record
-            # (`model/overview.md` § 2.2a).
+            # (`model/atom-index.md` § 4).
             "atom_order":   (self.atom_order.to_dict()
                              if self.atom_order is not None else None),
             # The view's: read from a run whose deck states no order (I9) --
@@ -1487,10 +1490,10 @@ class Structure:
         (``__post_init__``) so there is ONE validator.
 
         Full-REPLACE semantics: an absent key resets that field to its default
-        (absent cell -> non-periodic; absent regions -> none), matching a v3
-        back-read.  Raises ``ValueError`` on any invalid field (bad cell,
-        out-of-range index, ...), sourced from the same invariants a freshly
-        constructed Structure enforces.
+        (absent cell -> non-periodic; absent regions -> none).  Raises
+        ``ValueError`` on any invalid field (bad cell, out-of-range index,
+        ...), sourced from the same invariants a freshly constructed
+        Structure enforces.
 
         **An unknown key is REFUSED.**  An unknown key is a fact the person
         believes they stored and this build cannot honour, so saying nothing
@@ -1581,8 +1584,8 @@ class Structure:
         return True
 
     # ------------------------------------------------------------------ #
-    #  Whole-structure codec -- the ONE (de)serialiser (structure-        #
-    #  authority.md § 3.1).  ``to_dict``/``from_dict`` carry coordinates  #
+    #  Whole-structure codec -- the ONE (de)serialiser (model/            #
+    #  structure.md § 2.1).  ``to_dict``/``from_dict`` carry coordinates  #
     #  + per-atom columns + the full metadata block (delegated to         #
     #  ``metadata_to_dict``/``apply_metadata_dict``) as a single          #
     #  round-trippable dict: ``Structure.from_dict(s.to_dict())`` == s.   #
@@ -1598,7 +1601,7 @@ class Structure:
         :meth:`metadata_to_dict`).  Loss-free + filesystem-free; the round-trip
         unit the persistence + sidecar + CLI layers store.  Inverse:
         :meth:`from_dict`.  Without ``view``, the view's fields are left out
-        -- a result file's embedded structure (`model/overview.md` § 2.2b,
+        -- a result file's embedded structure (`model/atom-index.md` § 5.2,
         F4: a file states the view's mark only as its map).
 
         A frame set carries ``frames`` IN PLACE OF ``positions`` -- one key or
@@ -1716,10 +1719,10 @@ class Structure:
           it, where a notice is one exchange's.  The raw values a person set
           are the dict's ``metadata``.
         * ``atom_order_said`` -- the order the atoms are in, in words
-          (``model/overview.md`` § 2.2a; ``web/results.md`` § 4): *in the
-          engine's order (held atoms first)* for a structure carrying an
-          order record, none in the user order.  The record itself rides
-          the dict's ``metadata``.
+          (``model/atom-index.md`` § 4; ``web/results.md`` § 4): *in the
+          engine's order (held atoms first)* for a structure carrying an order
+          record, none in the user order.  The record itself rides the dict's
+          ``metadata``.
         * ``box_fields`` -- the keys of the dict's ``metadata`` that make
           its box (:data:`_BOX_FIELDS`), so a browser composing the box and
           writing it back names none of them (``web/molview.md`` § 6.2)."""
@@ -2149,12 +2152,12 @@ class Structure:
         return self._of_atoms(keep)
 
     def restored(self) -> "Structure":
-        """This structure in the user order (``model/overview.md``
-        § 2.2a) -- THE ONE WAY BACK from an engine's order.  Every per-atom
-        field and every frame's atoms move back through the order record,
-        and the record is cleared; ``info`` and the ``customized`` rows are
-        untouched (nothing in them is indexed by atom).  A structure in the
-        user order comes back unchanged -- the same object."""
+        """This structure in the user order (``model/atom-index.md`` § 4.3) --
+        THE ONE WAY BACK from an engine's order.  Every per-atom field and
+        every frame's atoms move back through the order record, and the record
+        is cleared; ``info`` and the ``customized`` rows are untouched (nothing
+        in them is indexed by atom).  A structure in the user order comes back
+        unchanged -- the same object."""
         if self.atom_order is None:
             return self
         return self._reordered(self.atom_order.original_to_sorted,
@@ -2165,30 +2168,31 @@ class Structure:
         the sentence a door says of it -- :func:`restored_said`, naming
         ``what`` and the order in its words -- or ``None`` when it was in
         their order
-        already (``model/overview.md`` § 2.2a).  Every door that crosses
-        back and says so asks this: the editors, the write doors, the
-        addition of a merge."""
+        already (``model/atom-index.md`` § 4.3).  Every door that crosses back
+        and says so asks this: the editors, the write doors, the addition of a
+        merge."""
         if self.atom_order is None:
             return self, None
         return self.restored(), restored_said(what, self.atom_order)
 
     def map_to_user_index(self, indices) -> List[int]:
         """The atoms named by their index in this structure, as indices in
-        the user order (``model/overview.md`` § 2.2a): through the
-        order record (``map_to_user_index``) in an engine's order, as they stand
-        in the user order, whose order is never recorded (I2).  THE ONE WAY an atom
-        of a structure that may be remapped is named in the user order -- a
-        refusal naming atoms (:meth:`atoms_named`), a geometry held in the
+        the user order (``model/atom-index.md`` § 4.3): through the order
+        record (``map_to_user_index``) in an engine's order, as they stand in
+        the user order, whose order is never recorded (I2).  THE ONE WAY an
+        atom of a structure that may be remapped is named in the user order --
+        a refusal naming atoms (:meth:`atoms_named`), a geometry held in the
         user order compared atom for atom."""
         return _atom_permutation().map_to_user_index(
             self.atom_order, indices, self.n_atoms)
 
     def map_from_user_index(self, indices) -> List[int]:
         """The atoms named by their index in the user order, as indices
-        in this structure (``model/overview.md`` § 2.2a) -- :meth:`map_to_user_index`
-        the other way: through the order record (``map_to_engine_index``) in an engine's
-        order, as they stand in the user order.  A selection made in the user order asked
-        of data in the engine's (the transport report's PDOS)."""
+        in this structure (``model/atom-index.md`` § 4.3) --
+        :meth:`map_to_user_index` the other way: through the order record
+        (``map_to_engine_index``) in an engine's order, as they stand in the
+        user order.  A selection made in the user order asked of data in the
+        engine's (the transport report's PDOS)."""
         return _atom_permutation().map_from_user_index(
             self.atom_order, indices, self.n_atoms)
 
@@ -2811,7 +2815,7 @@ class Structure:
 
         ``info`` RIDES HERE TOO, and the reason is the opposite of what
         dropping it looks like.  An edit is meant to OUTDATE the recorded
-        contract, not erase it: `molview.md` § 8.4a splits
+        contract, not erase it: `model/structure.md` § 2.2a splits
         ``structure_modified`` from ``labels_modified`` so a later reader
         is told WHICH kind of edit happened.  Rebuilding without ``info``
         deletes the record the flag marks -- so the flag has nothing to
@@ -2922,8 +2926,8 @@ class Structure:
         * ``structure_modified`` says the geometry or the cell moved, so the
           mesh cutoff and transverse k-mesh were converged for something
           that is no longer there.  A label's rename, ``labels_modified``,
-          is the browser's to set (`web/molview.md` § 8.4a): labels are
-          edited there.
+          is the browser's to set (`model/structure.md` § 2.2a, *Who
+          decides it*): labels are edited there.
 
         Called at the places that ARE edits, not inside `replace()`:
         `transport.sort.sort_by` reorders atoms through the same
@@ -2965,7 +2969,7 @@ class Structure:
         return words
 
     def outdated_since(self, before: Optional["Structure"]) -> Optional[str]:
-        """WHAT AN EDIT OUTDATED (`web/molview.md` § 8.4a): the words naming
+        """WHAT AN EDIT OUTDATED (`model/structure.md` § 2.2a): the words naming
         the run record this structure marks outdated and ``before`` -- the
         structure the edit was given -- did not, or ``None``.  Asked by the
         one answer every edit leaves through."""
@@ -3059,7 +3063,7 @@ class Structure:
         if any(s.n_frames > 1 for s in structures):
             raise ValueError(_FRAME_SET_NOT_EDITED)
         # ...AND STRUCTURES IN THE USER ORDER: an order record has no
-        # counterpart in the other input (`model/overview.md` § 2.2a).
+        # counterpart in the other input (`model/atom-index.md` § 4).
         if any(s.atom_order is not None for s in structures):
             raise ValueError(REMAPPED_NOT_EDITED)
         elements: List[str] = []

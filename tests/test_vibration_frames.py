@@ -905,7 +905,7 @@ def test_the_writer_refuses_by_name(tmp_path, call, refused):
     snapshots made, but cannot be read back), a person's row -- in rows,
     frame_rows or frame0_rows -- that is no mapping or is named like the
     writer's own, weights not one per frame, a weight that is no finite
-    number (§ 9.1, *Four facts*: ``True`` is no weight of 1), said as a
+    number (`model/datafiles.md` § 2c: ``True`` is no weight of 1), said as a
     person reads it (numpy's NaN as ``nan``), a person's frames without
     their vibration, a recipe's frames given what it
     brings, a set read back that is written again otherwise, a set of one
@@ -1206,8 +1206,8 @@ def test_a_set_at_the_results_own_frequency_states_no_scale(tmp_path, scaled):
 
 def test_a_set_at_other_masses_states_them_and_reads_back_at_them(tmp_path):
     """§ 1, § 5, § 5.1: a mode's own set written from a vibration at other
-    masses (`v.with_masses`, an isotope -- `engines/vibration.md` § 6.11,
-    part 6) states them -- its ``mass_source`` row naming each atom changed
+    masses (`v.with_masses`, an isotope -- `engines/vibration-record.md`
+    § 6) states them -- its ``mass_source`` row naming each atom changed
     and its mass, its ``mass_amu`` channel every atom's -- and its frames
     were placed for the mode at those masses; read back with the run's
     vibration, at the result's masses, it is brought to the set's, so its
@@ -1245,7 +1245,7 @@ def test_a_set_at_other_masses_states_them_and_reads_back_at_them(tmp_path):
 
 def test_a_set_of_a_turned_or_aligned_mode_reads_back_bound_to_its_motion(
         tmp_path):
-    """§ 5 (`engines/vibration.md` § 6.11, part 6): a mode's own set written
+    """§ 5 (`engines/vibration-record.md` § 6): a mode's own set written
     from a vibration whose modes are combinations of its modes as
     diagonalised -- a degenerate pair turned (`with_set_turned`), an
     isotopologue's modes put in another's order (`aligned_to`) -- records

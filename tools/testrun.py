@@ -1,7 +1,9 @@
 """Batched test runner + LIVE progress reader.
 
-Runs the pytest suite in two speed-separated batches -- ``none2e`` (fast unit /
-JS / node tests) and ``e2e`` (slow Playwright) -- or any targeted set, spread
+Runs the pytest suite in one of four batches -- ``none2e`` (every non-e2e
+test: unit / JS / node), ``field`` (the field tests, on the record
+``MOLBUILDER_FIELD_RECORD`` names), ``e2e`` (the ``*_e2e.py`` files: a real
+browser or a real engine, slow) and ``all`` -- or any targeted set, spread
 over the machine's cores, with ``tools.progress_plugin`` streaming every result
 to ``.test-progress/<batch>.jsonl`` as it happens, so ``status`` can report
 live at any moment (no buffered-until-exit blindness).
@@ -549,7 +551,8 @@ def main(argv=None):
     sub = p.add_subparsers(dest="action", required=True)
 
     pr = sub.add_parser("run", help="launch a batch with live progress")
-    pr.add_argument("batch", help="none2e | e2e | all | lf | <target path>")
+    pr.add_argument("batch",
+                    help="none2e | field | e2e | all | lf | <target path>")
     pr.add_argument("targets", nargs="*", help="explicit pytest targets/args")
     pr.add_argument("--force", action="store_true",
                     help="run even if this batch is already running "

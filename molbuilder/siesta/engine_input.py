@@ -41,10 +41,10 @@ SCRATCH_ROWS = frozenset(fdf_key(w) for w in ("GF", "GF-file", "GF.ReUse",
 
 #: WHERE A FORCE-CONSTANT RUN STARTS -- the atom ``FC.First`` names.
 #: Launch writes it into a run's copy of the deck where it continues a
-#: force-constant call over runs (`engines/vibration.md` § 5.11, part 6),
-#: and that run computes the same force constants as the one before it, so
-#: the two decks are one calculation (`execution/job-request.md` § 6).
-#: Left out of the comparison.
+#: force-constant call over runs (`engines/vibration-siesta-run.md` § 6), and
+#: that run computes the same force constants as the one before it, so the two
+#: decks are one calculation (`execution/job-request.md` § 6).  Left out of the
+#: comparison.
 FORCE_CONSTANT_START_KEYWORDS = frozenset({fdf_key(FC_FIRST)})
 
 #: READ UNDER BIAS ALONE: TranSIESTA reads its non-equilibrium contours --
@@ -136,7 +136,7 @@ def engine_input_differences(ran: str, now: str) -> List[str]:
 #: decides how far each is pushed (``raman`` holds both); the thermochemistry's
 #: temperature, which the finish sums at; whether the structure is stated
 #: relaxed; and the force the reference geometry is relaxed to
-#: (`engines/vibration.md` § 5.11, part 3).  Each changes what the run
+#: (`engines/vibration-siesta-run.md` § 3).  Each changes what the run
 #: computes, so each is part of the same calculation *(the user, 2026-11-15:
 #: "Compare the record too")*.
 RECORD_COMPUTES = ("raman", "temperature_K", "already_relaxed",

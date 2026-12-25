@@ -37,9 +37,9 @@ def _check_siesta_pseudo_coverage(struct: Structure, cfg,
     states it (`pseudos.psml_sources`): the calculation's own folder first,
     then the library ``cfg.psml_lib`` names, for what the folder lacks.
 
-    With no folder (the Build tab, before a save) only the library can
-    answer, and an unset one is a WARN; with a folder, a species in neither
-    place is an ERROR.  Suggests ``CONVENTIONAL_LIBRARY`` as the
+    With no folder (the Structure optimization tab, before a save) only the
+    library can answer, and an unset one is a WARN; with a folder, a species
+    in neither place is an ERROR.  Suggests ``CONVENTIONAL_LIBRARY`` as the
     convention.
 
     ``relativistic`` is what the run needs of each file -- ``spin-orbit`` for
@@ -74,9 +74,10 @@ def _check_siesta_pseudo_coverage(struct: Structure, cfg,
         #   * folder known, and it lacks a species      -> ERROR.  Neither
         #     source exists; SIESTA cannot start, and saying so at Generate
         #     beats finding out after MPI init.
-        #   * no folder yet (Build tab, before a save)   -> WARN.  Whether
-        #     the folder will supply them is not knowable yet, and refusing
-        #     on a guess is the thing this whole path is being cleared of.
+        #   * no folder yet (the Structure optimization tab, before a
+        #     save) -> WARN.  Whether the folder will supply them is not
+        #     knowable yet, and refusing on a guess is the thing this whole
+        #     path is being cleared of.
         return [Issue(
             "error" if dest_dir is not None else "warn",
             (f"No pseudopotential folder is set: SIESTA needs a .psml file "
@@ -278,8 +279,8 @@ def _check_siesta_mesh_cutoff(cfg, struct=None, *, dest_dir=None) -> List[Issue]
     2026-09-03)*. A pseudo that states its own recommended cutoff has measured
     this calculation; a 150 Ry literature floor has not. So a declared number
     outranks the floor, and the floor answers only where nothing is declared —
-    the same rule the rank count follows (`running-a-job.md` § 3.1: read from
-    a record, never guessed). Two separate checks would have put a guess and a
+    the same rule the rank count follows (`running-a-job.md` § 3.1: stated by
+    the run, never guessed). Two separate checks would have put a guess and a
     measurement on one field and let the user pick.
 
     The threshold is the `normal` hint; `high` is named in the message,

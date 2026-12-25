@@ -187,8 +187,8 @@ function _renderBreadcrumb(currentPath) {
  * Render-sidebar subscriber: ONE function that derives the
  * selection-dependent DOM state from the current ``{dir, file}``
  * payload.  Wired as a ``projects.onChange`` subscriber so every
- * ``setShared`` / ``navigateTo`` call automatically syncs the
- * sidebar -- no inline DOM-mutation calls from click handlers.
+ * ``setShared`` call automatically syncs the sidebar -- no inline
+ * DOM-mutation calls from click handlers.
  *
  * Scope:
  *   * Mark the matching entry as ``.is-selected`` (or clear when
@@ -679,16 +679,10 @@ function _renderList(entries, currentPath) {
  * the listing, redraws breadcrumb + entry list, and updates state.
  * Tolerant of API failures (shows an inline error in the list area).
  *
- * Returns the envelope shape from docs/web/projects.md
- * § C7:
- *   ``{ok: true, path, entries}`` on success
- *   ``{ok: false, error}`` on failure
- * The function still runs its DOM side effects (breadcrumb +
- * entry list + cursor update) regardless of caller's interest in
- * the return value.  Existing internal callers (sidebar click
- * handlers + refreshHandler) ignore the return; the
- * ``projects.navigateTo`` public API (in state.js) returns it
- * verbatim per the design contract.
+ * Returns ``{ok: true, path, entries}`` on success, ``{ok: false,
+ * error}`` on failure; its callers (the sidebar's click handlers, the
+ * mutation bar, the refreshHandler) act on its DOM side effects
+ * (breadcrumb + entry list + cursor update) and ignore the return.
  *
  * Public so state.js can call it via the refreshHandler
  * registration below.
@@ -890,7 +884,7 @@ export function initList() {
   // renderSidebar subscriber.  Single point of selection-state-to-DOM
   // sync.  Fires once on subscribe with the current state (per the
   // onChange contract in state.js), so the initial paint happens
-  // here without a manual call.  Every ``setShared`` / ``navigateTo``
+  // here without a manual call.  Every ``setShared``
   // thereafter -- whether from a sidebar click, the /results file-
   // picker dropdown, or any future programmatic navigator -- auto-
   // syncs the entry-marker + status line.

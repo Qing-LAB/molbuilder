@@ -2,15 +2,15 @@
 
 **Role:** contract
 **Domain:** model
-**Sub-document of:** [`structure.md`](?doc=model/structure.md) (its master — `annotations`,
+**Sub-document of:** [`model/structure.md`](?doc=model/structure.md) (its master — `annotations`,
 `regions` is the `Structure` field; the reserved labels `frozen_atoms` and
 `frozen_for_spectrum` are labels in it, their meaning one rule, `held_atoms`). **Companions:**
-`structure-molstruct.md` (the `.molstruct.json` envelope these persist in),
-`engines/siesta.md` + `engines/transport.md` (the engine input the channels
+[`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) (the `.molstruct.json` file these persist in),
+[`engines/siesta.md`](?doc=engines/siesta.md) + [`engines/transport.md`](?doc=engines/transport.md) (the engine input the channels
 are *translated* into — see § 4; the transport electrode-partition physics +
-references live in `engines/transport.md`).
+references live in [`engines/transport.md`](?doc=engines/transport.md)).
 
-Per-atom metadata (which atoms are a region, which are frozen, per-atom charge/
+Per-atom metadata (which atoms are a region, which are held, per-atom charge/
 spin/…) is carried by **one extensible annotations layer** on top of the
 `Structure` columns. This doc is the contract for that model — the channel
 kinds, how they persist, how they become engine input, the region-label
@@ -50,7 +50,7 @@ translation, § 4).
 `Structure.regions` IS the label store, and the **reserved** labels are in it
 with everything else — `frozen_atoms` is a label, not a kind of its own.
 
-**A reserved label is an ordinary label** (`web/molview.md` § 6.6: a reserved
+**A reserved label is an ordinary label** ([`web/molview.md`](?doc=web/molview.md) § 6.6: a reserved
 meaning costs a name, and nothing else). It is read and written through the label
 store's doors like every label (§ 3), its name spelled once, in its constant —
 `structure.FROZEN_LABEL` — so no caller spells it, and **what it means is one
@@ -66,8 +66,10 @@ files.
 *(the user, 2026-12-09: "if we have vibration to honor both frozen_atoms and a
 special label for any additional constrain of fixed atoms, all the information
 is reserved throughout the process")*. It marks the atoms a vibration holds
-**beyond** `frozen_atoms` — the electrode's top layers left out of a partial
-Hessian ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3a) — so one
+**beyond** `frozen_atoms` — on a junction, the gold between the electrode
+blocks except the few surface atoms at each contact, which stay free with the
+molecule: the region a partial Hessian leaves out
+([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3a) — so one
 structure, labelled once, serves the relaxation, the vibration and the
 transport. **Every other calculation holds `frozen_atoms` alone** — a relaxation
 holds its set; a transport calculation, relaxing nothing, asks its leads held
@@ -163,13 +165,13 @@ payload, a deck's ATOM-METADATA record — is read with `labels_in` and
 own. Every write inside the module leaves each label sorted and deduplicated,
 so every read is; every read hands back a copy, so no reader edits the store
 through what it read or holds a list the store later changes
-(`structure.md`, *the one-object rule*). A test of the module itself may write
+([`model/structure.md`](?doc=model/structure.md), *the one-object rule*). A test of the module itself may write
 its store directly, which is what it tests.
 
 Labels live in `.regions` and are *surfaced* as `tag` channels by `channels()`;
 extensible channels live in `.annotations`. There is no third place. Module helpers: `AtomChannel`, `_annotations_to_json` /
 `_annotations_from_json` (the JSON codec used by `metadata_to_dict` /
-`apply_metadata_dict` — see `structure.md § 2.2`), `_copy_annotations`,
+`apply_metadata_dict` — see [`model/structure.md`](?doc=model/structure.md) § 2.2), `_copy_annotations`,
 `_remap_annotations`.
 
 ---
@@ -186,7 +188,7 @@ flowchart TB
         BLK[".fdf / .py ATOM-METADATA block<br/>(script_emit)"]
     end
     subgraph TRANSLATE["§4b TRANSLATE — one-way, engine-required input"]
-        CON["frozen → SIESTA %block Geometry.Constraints"]
+        CON["held atoms → SIESTA %block Geometry.Constraints"]
         TS["region tags → transport blocks (TS.Elec, …)"]
     end
     CH --> SC
@@ -206,8 +208,9 @@ The channels persist **identically wherever a structure is saved**:
   v7 moved the reserved `frozen_atoms` label into `regions` and stopped writing
   a top-level key for it — one store means one key: an older pair's top-level
   key is read as the label, and `apply_metadata_dict` raises on a top-level
-  `frozen_atoms` handed to it, because it is not a metadata field. Envelope + version details
-  are in `structure-molstruct.md`.
+  `frozen_atoms` handed to it, because it is not a metadata field. The file's
+  header and versions are in
+  [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 1–2.
 - **The `.fdf` / `.py` ATOM-METADATA reserved comment block.** The *same* data
   embedded in the generated script's comment area — the script's
   engine-agnostic copy of the data model (a PySCF script carries the identical
@@ -220,38 +223,25 @@ about how a simulation runs.
 **Results-tab recovery bridge.** The trajectory inspector loads *coordinates*
 from a run's output logs (geometry only — the labels aren't there, they're in
 the input script's block). So `/api/watch/load` asks the run the opened file
-belongs to what ITS OWN deck declared (`runs.declared(run).atom_metadata_for(n_atoms)`
+belongs to what ITS OWN deck declared, through the run's view (`runs.view_of`,
+which reads `runs.declared(run).atom_metadata_for(n_atoms)`
 — never the first deck a search of the folder meets), guards the block against
 the trajectory's atom count (mismatch → `None`, never breaks the load), and
 applies it to the structure it answers with — frame 0's envelope, the one
 carrier of the run's labels — through the block's one reader
 (`Structure.apply_atom_metadata`).
-**Trusted fragment ≠ sidecar file:** the block omits the sidecar envelope's
+**Trusted fragment ≠ sidecar file:** the block omits the sidecar header's
 `geometry_hash`, so it is applied by that reader and never through
 `parse.sidecars.molstruct.load_record`, the validator for untrusted standalone files, which
-would reject the envelope-less block.
+would reject a block without it.
 
-**The block states the deck's order record, and the block is the serialiser's**
-*([`model/overview.md`](?doc=model/overview.md) § 2.2a)*. A deck written from a reordered copy states its `atom_order` in
-this block (I5) — the run's one order record, read by the run door through
-`runs.declared` and nowhere else. **The block carries every metadata field
-but the box** — the labels, the channels, the customized rows, the order
-record — and the deck's ENGINE-OFFSET block states where the atoms were
-placed (the resolved cell, which holds the vacuum; the offset applied; the
-axis kinds; whether the origin was stated), so no fact is stated twice in one
-deck; the split is named once (`structure._BOX_FIELDS` / `ATOM_METADATA_FIELDS`),
-and the writer takes the structure (`emit_atom_metadata(struct)`), spreading
-its serialiser's fields. **One predicate decides the block has something to
-say** (`structure.atom_metadata_has_something`), and one reader takes it —
-the block's reader and the order record's dict reader — for
-`Structure.apply_atom_metadata`, `Declared.atom_metadata_for` and the finish alike
-— `atom_metadata_for` asks that predicate, so a deck stating only customized
-rows is read. A deck is
-one frame: read onto the several frames an engine wrote from it, its named
-values are the structure's rows and the first frame's. The bridge above then
-**marks** what it builds: the Results tab shows a reordered run's structure in
-the engine's order with its order record, and a save from it is restored
-(I1).
+**The block's format and rules** — the order record it states (I5), every
+metadata field but the box, the one predicate and the one reader — are
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4; the
+order record itself, [`model/atom-index.md`](?doc=model/atom-index.md) § 4.
+The bridge above then **marks** what it builds: the Results tab shows a
+reordered run's structure in the engine's order with its order record, and a
+save from it is restored (I1).
 
 ### 4b. Engine translation (one-way: data model → engine input)
 
@@ -261,13 +251,13 @@ stored.
 
 | Metadatum | Engine block | Why the engine needs it |
 |---|---|---|
-| `frozen_atoms` | SIESTA `%block Geometry.Constraints` | tells the relaxer which atoms not to move (electrode atoms fixed so the lead coupling is right) |
-| `frozen_atoms` and `frozen_for_spectrum` together (`held_atoms(for_spectrum=True)`) | a vibration's decks: SIESTA's held-first order, `FC.First … FC.Last` over the free tail and `Geometry.Constraints` in every call; PySCF's freeze file and the Hessian's frozen mask | the vibration holds the union through its whole run — its own relaxation included ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3) |
-| region tags | transport/electrode blocks (`TS.Elec`, …) | defines the device/lead partition the NEGF solver requires — see `engines/transport.md` |
+| `frozen_atoms` | SIESTA `%block Geometry.Constraints` | tells the relaxer which atoms not to move (electrode atoms held so the lead coupling is right) |
+| `frozen_atoms` and `frozen_for_spectrum` together (`held_atoms(for_spectrum=True)`) | a vibration's decks: SIESTA's held-first order, `FC.First … FC.Last` over the free tail and `Geometry.Constraints` in every call; PySCF's freeze file and the Hessian's mask of held atoms | the vibration holds the union through its whole run — its own relaxation included ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3) |
+| region tags | transport/electrode blocks (`TS.Elec`, …) | defines the device/lead partition the NEGF solver requires — see [`engines/transport.md`](?doc=engines/transport.md) |
 
 So the same `frozen_atoms` label plays two roles: *persisted* as data (§ 4a)
 **and** *translated* into `Geometry.Constraints` (§ 4b) — one source, two
-outputs. The translation is the point of use § 6.6 of `web/molview.md` describes,
+outputs. The translation is the point of use § 6.6 of [`web/molview.md`](?doc=web/molview.md) describes,
 and it asks what the labels mean rather than reading them by name — the atoms
 held, `struct.held_atoms(for_spectrum=…)`, handed the kind's
 `holds_for_spectrum` (a vibration's true).
@@ -285,6 +275,11 @@ and a registration in a notebook reaches no `jobset prep`.
 ---
 
 ## 5. Region-label vocabulary (which tags mean electrodes)
+
+The project's other words are indexed in [`README.md`](?doc=README.md)
+(*Words this repository uses in a specific way*), science terms in
+[`science/overview.md`](?doc=science/overview.md) § 8; the labels below are
+this chapter's own.
 
 Region labels are `tag` channels; a subset of the vocabulary drives the
 transport emitter. Users assign labels in the Molbuilder tab (the data model only requires a
@@ -306,18 +301,19 @@ The canonical labels the Molbuilder tab ships and the emitter interprets:
 
 | Label | Role (data-model meaning) |
 |---|---|
-| `L-electrode` | left semi-infinite lead — the **bulk** slice SIESTA replicates as a lead |
-| `R-electrode` | right lead (mirror of L for the canonical 2-terminal case) |
+| `L-electrode` | left semi-infinite lead — the **bulk** slice SIESTA replicates as a lead: label only the bulk portion; surface caps go in `bridge` |
+| `R-electrode` | right lead (mirror of L for the canonical 2-terminal case), the same bulk-only rule |
 | `bridge` | scattering region — the molecule + any lead-side atoms that break periodicity; not an emitted block, but **assigned, never implied**: the transport sort refuses an atom that carries no partition label, or two (`transport/sort.py`) |
-| `buffer` *(optional)* | atoms excluded from the NEGF region (`TS.Atoms.Buffer`) — padding at the outer ends of the device, beyond the electrode blocks |
-| `interface` *(optional)* | a sub-label flagging contact atoms still inside `bridge` (for projected-DOS / charge-transfer); does **not** change the partition |
+| `buffer` *(optional)* | atoms excluded from the NEGF region (`TS.Atoms.Buffer`) — padding at the outer ends of the device, beyond the electrode blocks; most two-terminal junctions need none |
+| `interface` *(optional)* | a sub-label flagging contact atoms still inside `bridge` — e.g. the two S anchors in Au–BDT–Au — for projected-DOS / charge-transfer; does **not** change the partition |
 
 **The emitter behaviour** — how `transiesta.py::_find_electrode_regions`
 finds the two leads, orders them lower first by `sort.electrode_orientation`
 (their z centroids), assigns chempot `Left`/`Right` +
 `semi-inf-direction`, emits `%block TS.Elec.<stem>`, the atom-ordering
-contiguity requirement, the bias-direction convention, and the NEGF literature
-references (Brandbyge PRB 65 165401, Stokbro) — belongs with
+contiguity requirement, the bias-direction convention, and the references —
+[Brandbyge2002] (TranSIESTA's NEGF method) and [Stokbro2003] (the Au–BDT–Au
+geometry and its electrodes' grid) — belongs with
 the transport engine and lives in
 [`engines/transport.md`](?doc=engines/transport.md).
 
@@ -330,7 +326,7 @@ label being read as an electrode, and a `#` label never is one of the two
 lead names. Enforcing it would
 buy nothing and cost either a silent refusal at the assign box or a
 client-side message channel MolView does not have — its notices surface is
-what the SERVER said about the structure (§ 6.8), not a place for the browser
+what the SERVER said about the structure ([`web/molview.md`](?doc=web/molview.md) § 6.8), not a place for the browser
 to answer itself back.
 
 One thing writes them today: `/api/build/molecule` signs a generated structure
@@ -363,37 +359,17 @@ whose readers strip a prefix rather than splitting on the character.
 
 ---
 
-## 6. Frontend surface (JS) — the always-on filter
+## 6. The selection filter
 
-The filter is MolView's (`web/molview.md` § 9.5): a row kind and its value in
-the browser, the rule evaluated by the server against the structure the
-viewer sends.
-
-| Layer | Module | Owns |
-|---|---|---|
-| **L1** low-level presentation API | `lib/molview/_atom.js` | `toDisplay` / `fromDisplay` (the index base) — pure, no DOM/store/HTTP |
-| **L2** store | `lib/molview/stores.js` | the selection's filter rows; the row kinds, one table (`FILTER_ROWS`: each kind, what the menu calls it, and its rule); `buildRule` / `rowToRule` (row → server rule) |
-| **L3** UI | `lib/molview/ui.js` (the Selection page's filter rows) | renders a row per filter — a kind menu read from `FILTER_ROWS`, and its value |
-| server | `/api/selection/eval` | evaluates a rule over the structure the viewer sends |
-
-L1 returns **values/model**, never finished presentation (no `"#5"` string,
-no widget); L2/L3 compose its primitives and must not re-derive them — every
-atom number on screen goes through `toDisplay` (`ui.js`, `render-engine.js`),
-and so does the number a typed range starts from (`stores.js`); no caller
-writes the `+1` itself.
-
-**Filter contract:** a filter row is a kind and a value — `by_element` and
-`by_residue` match on equality, `by_label` on membership, `by_index` on an
-index range — and a reserved label is an ordinary one, so the UI special-cases
-nothing. Translation to server rules is each kind's own in `FILTER_ROWS`
-(`stores.js`): `by_element` → `by_element`, `by_index` → `by_index_range`
-(the numbers as typed, `first` the number the first atom reads as — the
-server's reader makes them indices, `selection.ByIndexRange`), `by_residue`
-→ `by_residue_name`, and `by_label` → `by_region`.
+The selection filter is MolView's: its rows, how they combine and what a
+person types are in [`web/molview.md`](?doc=web/molview.md) § 9.5, and its
+files in § 15 there. For the labels it means one thing: a *By label* row
+matches a reserved label like any other (`by_region`), so neither the page nor
+the server treats one specially (§ 2).
 
 ---
 
-## 7. Status
+## 7. The value channels
 
 **`mass_amu`, a vibration's maker's channel** *(2026-10-10; 2026-10-18)* —
 each atom's mass, the one the modes' coordinates are weighted by, written by
@@ -405,11 +381,11 @@ read for a meaning — no calculation reads a mass off a structure: the
 transport data file carries it in the junction's structure as cited,
 `structure_json`, its own `mass_amu` variable NaN.
 
-**Open work:** **`value`-channel filtering and
-display** — the server must resolve a `by_value` rule, and MolView must show a
-value channel. The channels already reach the browser on the load door
-(`/api/build/load`, inside the structure's own dict, `structure_answer`) and travel in MolView's model and back. MolView holds the atoms, so a value
-channel travels with them. The first producer is a mode's frame set (`mass_amu`, above); no feature writes
-per-atom charge or spin yet. The **generic `fdf`-strategy
-registry** for translating *new* channels into engine blocks is the additive
-extension point above; only the two built-ins are wired today.
+**What a value channel reaches.** The channels reach the browser on the load
+door (`/api/build/load`, inside the structure's own dict, `structure_answer`)
+and travel in MolView's model and back; MolView holds the atoms, so a value
+channel travels with them. MolView shows no value channel, and the server
+resolves no `by_value` selection rule. The one producer is a mode's frame set
+(`mass_amu`, above); no feature writes per-atom charge or spin. The **generic
+`fdf`-strategy registry** for translating *new* channels into engine blocks is
+the additive extension point of § 4b; only the two built-ins are wired.

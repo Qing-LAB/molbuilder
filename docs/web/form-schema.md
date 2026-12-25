@@ -1,18 +1,19 @@
-# Form-schema — building the engine-option forms from the config
+# Form-schema — building the engine-option forms from the parameter catalogue
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`runtime.md`](?doc=web/runtime.md) — the shared building blocks
+**Companions:** [`web/runtime.md`](?doc=web/runtime.md) — the shared building blocks
 (form-schema is one of them, big enough for its own doc);
 [`engines/siesta.md`](?doc=engines/siesta.md) +
 [`engines/pyscf.md`](?doc=engines/pyscf.md) — the engines whose catalogue
-items these forms are drawn from; `web-api.md` — the
-`/api/build/schema/*` routes (web wave).
+items these forms are drawn from; [`web/web-api.md`](?doc=web/web-api.md) — the
+`/api/build/schema/*` routes.
 
 The long option forms on the Structure optimization, Spectrum calculation and
 Transport calculation tabs — mesh cutoff,
-basis size, k-grid, the relaxation stages, and the rest — are **not written by
-hand**. They are **generated from the Python config object**. This module,
+basis size, k-point grid, the relaxation stages, and the rest — are **not
+written by hand**. They are **generated from the parameter catalogue**,
+`molbuilder/data/catalogue.template.toml` (§ 1). This module,
 `form-schema`, is what does the generating: it fetches a form's shape from the
 server, draws the form, and reads the filled-in values back.
 
@@ -20,12 +21,12 @@ server, draws the form, and reads the filled-in values back.
 > exactly one question: *what settings does this engine have, and how is each one
 > drawn?* It does **not** answer *which of those settings the user wants to vary
 > across stages* — that is the user's choice, made in the UI and recorded in
-> `task.json` (`engines/stages.md § 1.2`).
+> `task.json` ([`engines/stages.md`](?doc=engines/stages.md) § 1.2).
 >
 > **An engine config carries no stage list**, so the generator never meets a
 > stage, and no field kind renders one.
 > The per-stage grid is the shared Task Setup tab's
-> ([`task-setup.md`](?doc=web/task-setup.md) § 5), fed by two inputs
+> ([`web/task-setup.md`](?doc=web/task-setup.md) § 5), fed by two inputs
 > from two sources: the **catalogue** from here, the **selection** from
 > `task.json`. This holds for both engines, PySCF as SIESTA
 > ([`engines/stages.md`](?doc=engines/stages.md) § 1.1, § 1.1a).
@@ -43,7 +44,7 @@ of the option list to keep in sync.
 
 The config classes are **translators**: they carry a value on its way to an
 engine, and nothing else. The catalogue is the master
-([`template.md`](?doc=engines/template.md) § 2.1), so enriching the parameter
+([`engines/template.md`](?doc=engines/template.md) § 2.1), so enriching the parameter
 list is an edit of the one file both engines share.
 
 ### 1.1 What the form takes from an item, and what it derives
@@ -54,9 +55,9 @@ list is an edit of the one file both engines share.
 | `label` · `help` · `unit` | the keys of the same name |
 | `default` | the item's default **for this kind** — the one default, `template.default_of` — or, on a surface drawn from a calculation's template, the value it holds for an item nobody chose (the row below) — a HINT beside a field with no value, never a value |
 | `default_words` | where that default comes from, in the words a blank field's caption leads it with — *recommended for a vibration*, *SIESTA's own default*, *default* (`template.default_words`); empty where the item has no default |
-| `value` · `source` | **the calculation's template**, when the surface is drawn from one (`catalogue_to_form_schema(template=)`): the item's value and where it came from (`engines/template.md` § 6.6 obligation 2). A value nobody chose (`default`) is not carried — that field is blank, its `default` the value the template holds, which is what runs. With no template, no field has a value. The words a source is said in ride once, as the schema's `source_words` (`template.SOURCE_WORDS`: *from the junction you cited* · *you set this* · *not chosen* · *not recorded*), and every surface says them from there |
-| `locked` | derived from the kind: an item the STAGE fixes (`role`, `engines/template.md` § 6.4), echoed read-only — `{value, why}`, the stage's answer (`template.role_answers`; on a form for the whole calculation, the answers every stage gives alike, `fixed_on_every_rung`) and the reason (`why_role`). Drawn disabled at its value with the reason beside it, never collected (§ 6.6 obligation 3: shown, never a control). The bias carries no value — each point of the description's list is its own (the item's `per_point_from`, `template.per_point_items`) *(2026-09-30, K7)* — and says so: `{value: null, why, per_point: true}`, and the page that holds the points shows them in the locked box (`showPoints`; the Transport tab's bias list, *0, 0.1, 0.2 V — one run per point*, kept current with it) *(2026-10-13)* |
-| `scope` | on the shared panel only, an item that is `shared` **and** names `stages`: which stages its one value is for, in the template's words (`template.shared_scope_words` — *read by the device and transmission stages only*; [`engines/template.md`](?doc=engines/template.md) § 5, TD11). Drawn as a hint line beside the field. An item every stage reads carries none — the panel's heading says it *(2026-10-11)* |
+| `value` · `source` | **the calculation's template**, when the surface is drawn from one (`catalogue_to_form_schema(template=)`): the item's value and where it came from ([`engines/template.md`](?doc=engines/template.md) § 6.6 obligation 2). A value nobody chose (`default`) is not carried — that field is blank, its `default` the value the template holds, which is what runs. With no template, no field has a value. The words a source is said in ride once, as the schema's `source_words` (`template.SOURCE_WORDS`: *from the junction you cited* · *you set this* · *not chosen* · *not recorded*), and every surface says them from there |
+| `locked` | derived from the kind: an item the STAGE fixes (`role`, [`engines/template.md`](?doc=engines/template.md) § 6.4), echoed read-only — `{value, why}`, the stage's answer (`template.role_answers`; on a form for the whole calculation, the answers every stage gives alike, `fixed_on_every_rung`) and the reason (`why_role`). Drawn disabled at its value with the reason beside it, never collected (§ 6.6 obligation 3: shown, never a control). The bias carries no value — each point of the description's list is its own (the item's `per_point_from`, `template.per_point_items`) *(2026-09-30)* — and says so: `{value: null, why, per_point: true}`, and the page that holds the points shows them in the locked box (`showPoints`; the Transport tab's bias list, *0, 0.1, 0.2 V — one run per point*, kept current with it) *(2026-10-13)* |
+| `scope` | on the shared panel only, an item that is `shared` **and** names `stages`: which stages its one value is for, in the template's words (`template.shared_scope_words` — *read by the device and transmission stages only*; [`engines/template.md`](?doc=engines/template.md) § 6.4, the row *`stages` with `shared`*). Drawn as a hint line beside the field. An item every stage reads carries none — the panel's heading says it *(2026-10-11)* |
 | `choices` | the item's `choices`, **narrowed to what the kind offers** on this engine (`offered`, `template.offered` — [`engines/template.md`](?doc=engines/template.md) § 6.3a, 2026-09-30): a vibration's relaxation shows three relaxers; the part both engines of a kind share offers what either offers (`template.offered_by_any`, § 1.3) |
 | `min` / `max` | `range` |
 | `engine_key` | the item's **`engine_key`** — the full spelling. `expands` is the fallback for a `deck` item whose several keywords are the honest answer, and `anchor` the last resort. *(An anchor is the bare leading keyword, so a badge drawn from it would read `gto.M` on several PySCF controls and say nothing for a key that is a molbuilder note.)* |
@@ -70,9 +71,9 @@ list is an edit of the one file both engines share.
 | `step` | derived from `type`: `int` steps by 1, `float` by any |
 | `labels` (a triple's x/y/z) | derived from `type` — the k-point mesh's axis names (`kmesh.AXES`) |
 | `fixed` (a triple's locked components) | derived from the kind: the components it fixes, `{z: {value: 1, why: "…"}}` (`kmesh.fixed`, [`engines/siesta.md`](?doc=engines/siesta.md) § 6.1) — a transport calculation's third k component, which no stage reads. The triple draws each locked at its value with the reason beside it, and the value still travels, so the template states it *(2026-09-30)* |
-| `null_label` | on an optional item, the item's own words for its blank (`engines/template.md` § 5) — the blank option of a select and a tri-select, a blank box's hint and its caption |
-| `blank_words` | what a blank runs where it runs no default: the calculation's name (the engine's identity field, `run-identity.md` § 4), *named after the folder it is sent to* — that field states no `default`, since a Send names the calculation after its folder and a description always states its label |
-| `required` | derived from what a transport citation asks of the person (a pair's pseudopotential directory, `citation_defaults.asked_of_the_person`): the control is drawn required, and red while it is empty. Only for a value the Send or the describe refuses blank whatever else the calculation holds; the refusal is theirs, beside the field *(2026-09-30; the Build and Spectrum tabs' SIESTA pseudopotential directory is not one, [`science/pseudopotentials.md`](?doc=science/pseudopotentials.md) § 1)* |
+| `null_label` | on an optional item, the item's own words for its blank ([`engines/template.md`](?doc=engines/template.md) § 5) — the blank option of a select and a tri-select, a blank box's hint and its caption |
+| `blank_words` | what a blank runs where it runs no default: the calculation's name (the engine's identity field, [`execution/run-identity.md`](?doc=execution/run-identity.md) § 4), *named after the folder it is sent to* — that field states no `default`, since a Send names the calculation after its folder and a description always states its label |
+| `required` | derived from what a transport citation asks of the person (a pair's pseudopotential directory, `citation_defaults.asked_of_the_person`): the control is drawn required, and red while it is empty. Only for a value the Send or the describe refuses blank whatever else the calculation holds; the refusal is theirs, beside the field *(2026-09-30; the Structure optimization and Spectrum tabs' SIESTA pseudopotential directory is not one, [`science/pseudopotentials.md`](?doc=science/pseudopotentials.md) § 1)* |
 | `tier` · `pattern` · `optional` | **item keys added for this** — § 1.2 |
 
 **What every page names and offers a setting by is one record**
@@ -85,14 +86,14 @@ is that record with the form's own keys — its control under the name the
 renderer draws by, `kind`; a three-way select's `choices` the control's
 three states — and Task setup's run cards, stage columns and values shared
 by every stage are that record with theirs
-([`task-setup.md`](?doc=web/task-setup.md) § 3, § 5.2, § 6.2b), so none of
+([`web/task-setup.md`](?doc=web/task-setup.md) § 3, § 5.2, § 6.2b), so none of
 them states a fact of the setting its own way. Every key is on every
 record, empty where the item has none. A switch reads *on* / *off* in the
 record's words (`choice_labels`) — a three-way select (§ 4) as Task setup's
 cells do.
 
 **One field state, drawn the same way on every surface**
-*([`archive/2026-10-09-plan-consolidation.md`](?doc=archive/2026-10-09-plan-consolidation.md) § 5w, K7; 2026-09-30)*. A field **holds** a value only where its surface is drawn from
+*(2026-09-30)*. A field **holds** a value only where its surface is drawn from
 the template and edits it — the transport tab's shared panel: the template's
 `value`, named by its source. A surface of **overrides** over the template
 (`renderForm`'s `holds: "overrides"` — a transport stage's tab) holds the
@@ -105,10 +106,10 @@ value is, and follows each edit: the source, *you set this*, or —
   and whose it is; an optional item's own blank (its `null_label`); the
   calculation's name, the rule that names it (its `blank_words`); else the
   kind's `default` — the one default, `template.default_of` —
-  **said by where it comes from** *(2.68.1; the user,
+  **said by where it comes from** *(the user,
   2026-11-08: a default the engine applies is not molbuilder's advice)* —
   *recommended for a vibration* where the catalogue states a recommendation
-  for the kind (`recommended`, [`template.md`](?doc=engines/template.md)
+  for the kind (`recommended`, [`engines/template.md`](?doc=engines/template.md)
   § 6.3a); *SIESTA's own default* where it is the engine's own value
   (`engine_default`, § 5 there); else *default* — the field's `default_words`,
   one sentence the server composes (`template.default_words`), never typed
@@ -123,8 +124,8 @@ with what then applies and records it as nobody's choice — the kind's
 one default (`template.default_of`, laid by `template.stated_config`, [`engines/template.md`](?doc=engines/template.md) § 5.4, § 6.3a; on a stage's tab, the template's
 own value, since the stage sets nothing), or on transport's shared panel no
 value at all for a cited row the person emptied, which `prep` fills with the
-documented default ([`engines/transport.md`](?doc=engines/transport.md)
-§ 3.8.3). **A value that will not read as its type is
+documented default ([`engines/transport-tab.md`](?doc=engines/transport-tab.md)
+§ 5). **A value that will not read as its type is
 refused, naming its field** — client-side by `collectForm`, whose caption then
 says why beside the field, and by the server's door for any other caller —
 the setting door's reader (`template.read_text`,
@@ -140,7 +141,7 @@ field it names ([`engines/template.md`](?doc=engines/template.md) § 5.3).
 
 | key | why the form cannot derive it |
 |---|---|
-| `optional` | *unset* is a real state and the control must offer it, in the item's own words — its `null_label`, which every optional item states and no other item carries (`template.md` § 5) |
+| `optional` | *unset* is a real state and the control must offer it, in the item's own words — its `null_label`, which every optional item states and no other item carries ([`engines/template.md`](?doc=engines/template.md) § 5) |
 | `tier` | `basic` / `advanced`. A judgement about the parameter, not about the widget — the form dims advanced fields |
 | `pattern` | a regex the value must match. Two items have one (`system_label`, `job_name`) and nothing else can express it |
 
@@ -150,18 +151,18 @@ They are orthogonal, and the form uses each for a different job:
 
 | axis | answers | the form uses it for |
 |---|---|---|
-| **`group`** — the closed vocabulary of [`template.md`](?doc=engines/template.md) § 5 | *when do I set this?* | the **outer card**, in that vocabulary's declared order |
+| **`group`** — the closed vocabulary of [`engines/template.md`](?doc=engines/template.md) § 5 | *when do I set this?* | the **outer card**, in that vocabulary's declared order |
 | **`category`** — the six of § 6.2 | *what question about the calculation is this?* | the **legend inside** the card |
-| **`result`** — a kind's own results, [`template.md`](?doc=engines/template.md) § 6.2a | *which result of the calculation is this for?* | on a kind that lists results, **the card** for the settings that name one — drawn after *Setup* and before the group cards, with no legend inside, its basic settings first — a switch before what it switches on — tiled across the card's whole width |
+| **`result`** — a kind's own results, [`engines/template.md`](?doc=engines/template.md) § 6.2a | *which result of the calculation is this for?* | on a kind that lists results, **the card** for the settings that name one — drawn after *Setup* and before the group cards, with no legend inside, its basic settings first — a switch before what it switches on — tiled across the card's whole width |
 
 Which card a field is drawn in is asked of one rule, `template.card_of`
-([`template.md`](?doc=engines/template.md) § 6.2a): its result's card where it
+([`engines/template.md`](?doc=engines/template.md) § 6.2a): its result's card where it
 names one for the kind, else its group's. The schema sends it as the field's
 **`card`**, and the cards themselves — their key, title, line and whether
 their fields are drawn under category legends — in the order they are drawn,
 as the schema's **`cards`** (`template.cards`). The renderer draws by `card`;
 a warning about the field carries the same `card` (§ 5.1 of
-[`ui-contract.md`](?doc=web/ui-contract.md)), so it lands on the card its
+[`web/ui-contract.md`](?doc=web/ui-contract.md)), so it lands on the card its
 field is drawn in. A form that names its cards — a stage's tab, one engine's
 own part — sends the name once as **`card_prefix`**, and every card title
 reads *device · Run profile*, *SIESTA · Raman*, so a title met twice on one
@@ -173,7 +174,7 @@ calculation* — holds the settings both engines share, and a card of one
 engine's own carries its name (*PySCF · Run profile*, *SIESTA · Raman*).
 
 **A kind offered on two engines draws their shared settings once**
-([`template.md`](?doc=engines/template.md) § 6.2a). The door gives three
+([`engines/template.md`](?doc=engines/template.md) § 6.2a). The door gives three
 parts separately — drawn by the same `catalogue_to_form_schema(surface=)` the
 transport tab's panels are; on the wire:
 `GET /api/build/schema/common?calculation=vibration&surface=state` — the
@@ -193,7 +194,7 @@ form's would.
 
 **A field that enters only under other fields' values** carries
 `active_when` — `{compute_raman: [true], raman_modes: ["range"]}`, the
-catalogue's ([`template.md`](?doc=engines/template.md) § 5). The renderer
+catalogue's ([`engines/template.md`](?doc=engines/template.md) § 6.2a). The renderer
 draws it greyed out while any named field holds another value — its words
 muted, its control disabled, and a line beside it saying what it waits on
 (`active_words`) — and follows each change; the field keeps its value and
@@ -210,23 +211,23 @@ and the solvent model on a solvent being chosen (`solvent = "set"`, an
 optional field holding any value) — the Structure-optimization tab's two
 locks.
 
-*The `group` members are named in [`template.md`](?doc=engines/template.md)
+*The `group` members are named in [`engines/template.md`](?doc=engines/template.md)
 § 5 alone: a second list of them goes stale when the vocabulary grows.*
 
 **`category` is the inner legend.** The categories are shared, so the same
 card shows the same inner headings for both engines — which is what
-[`template.md`](?doc=engines/template.md) § 6.2 exists for.
+[`engines/template.md`](?doc=engines/template.md) § 6.2 exists for.
 
 **The outer cards are load-bearing**: they are how the form is read, and
 where advice about a field lands.
 
 **Folding is the caller's choice, drawn here** *(2026-09-24)*.
 `renderForm(container, schema, {foldable, folded})` draws each outer card as
-the one foldable component ([`ui-contract.md`](?doc=web/ui-contract.md) § 4),
+the one foldable component ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 4),
 a `<details class="fold">` whose header is its `<summary>`, with the count of
 settings it holds, and `folded(role, fields)` says which start closed. The transport tab
 folds per stage — a card holding none of the stage's own items starts closed
-([`engines/transport.md`](?doc=engines/transport.md) § 3.8.2a); the other tabs
+([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 4); the other tabs
 pass nothing and keep their open cards. The component draws the two states
 (`.fold`, page-shell); form-schema's sheet keeps the card's grid, and neither
 decides which cards fold.
@@ -252,7 +253,7 @@ computed (`PROFILE_METHOD_WORDS`); a form holding both says the group's own
 line. The words are true on every form: a stage may
 override any setting that is not shared, so no card says its settings are set
 once for every stage. **A form of one stage's own values** — the transport
-tab's stage tabs ([`engines/transport.md`](?doc=engines/transport.md) § 3.8.2a)
+tab's stage tabs ([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 4)
 — carries the stage as its `card_prefix` and `stage_words`
 (`template.stage_words`): every card title is prefixed with the stage (*seed ·
 Convergence targets*), and one sentence
@@ -287,7 +288,7 @@ carries none of them.*
 | Key | What it says | The form reads the catalogue's |
 |---|---|---|
 | **`label`** | the field's display name | the control's legend; falls back to the item name |
-| **`group`** | which card — one of [`template.md`](?doc=engines/template.md) § 5's closed vocabulary, **not** restated here — unless the item names a `result` for the kind; and therefore **where a finding about it appears** (`template.card_of`) | `form-schema.js`'s cards |
+| **`group`** | which card — one of [`engines/template.md`](?doc=engines/template.md) § 5's closed vocabulary, **not** restated here — unless the item names a `result` for the kind; and therefore **where a finding about it appears** (`template.card_of`) | `form-schema.js`'s cards |
 | **`engine_key`** | the deck keyword it becomes (`MeshCutoff`) — **or a parenthesised note when the field is not a deck line at all**, e.g. `mpi_np`'s | the control's badge; the settings gate's messages |
 | **`tier`** | `basic` / `advanced` — a judgement about the parameter; the form dims an advanced field (§ 1.2) | `form-schema.js` |
 | **`range`** | `(min, max)`, inclusive — a recommendation, warned and never refused ([`engines/template.md`](?doc=engines/template.md) § 5.3) | the control's bounds; the settings gate; the description check |
@@ -311,7 +312,7 @@ reads none of them. **The one tag a class field still carries** is
 
 An item is on a form because the catalogue carries it for the kind; one the
 stage fixes is never a control (`locked`, § 1.1;
-[`template.md`](?doc=engines/template.md) § 6.4).
+[`engines/template.md`](?doc=engines/template.md) § 6.4).
 
 ### The rules a new field must satisfy
 
@@ -341,12 +342,12 @@ stage fixes is never a control (`locked`, § 1.1;
 ### What each `group` means
 
 **The members and their meanings live in
-[`template.md`](?doc=engines/template.md) § 5's `group` row, and are not
+[`engines/template.md`](?doc=engines/template.md) § 5's `group` row, and are not
 restated here.** A restated closed vocabulary is a copy that only *looks*
 authoritative, and this document has no way to know when the vocabulary
 grows.
 
-What belongs here is the part `template.md` does not say — **how a form USES
+What belongs here is the part [`engines/template.md`](?doc=engines/template.md) does not say — **how a form USES
 the axis**, which is § 1.3's table: `group` chooses the outer card, `category`
 the legend inside it. One additional consequence is the form's own and is
 stated nowhere else:
@@ -366,23 +367,28 @@ flowchart LR
     SCHEMA -->|"renderForm"| FORM["the form on screen"]
     FORM -->|"the user fills it in"| FILLED["filled-in form"]
     FILLED -->|"collectForm"| VALUES["the values"]
-    VALUES -->|"sent off to generate the input file"| GEN["the calculation"]
+    VALUES -->|"the Send: the hand-over to Task setup (prep writes the deck later)"| GEN["the hand-over on disk — Task setup finishes the description"]
 ```
 
 - **On the server**, `catalogue_to_form_schema()` walks the CATALOGUE
   (narrowed to the engine, and to the calculation kind when asked) and
   turns each item into a small JSON description — its label, its kind, its
   default, its allowed choices — grouped by category. This is served at
-  `GET /api/build/schema/<engine>?calculation=<kind>` — `siesta`, `pyscf`,
-  or `common` for the settings every engine of the kind shares but their
-  electronic state, which `common` with `&surface=state` gives alone, and
-  `&surface=own` on an engine for its own settings alone (§ 1.3) — and
-  `GET /api/transport/schema`, whose two surfaces are
-  drawn from the template the tab's describe will write, each field carrying
-  its value and source (§ 1.1).
+  `GET /api/build/schema/<engine>?calculation=<kind>` — `siesta`, `pyscf`, or
+  `common`, in the kind's three parts (§ 1.3) — and
+  `GET /api/transport/schema`, whose two surfaces are drawn from the template
+  the tab's describe will write, each field carrying its value and source
+  (§ 1.1).
+- **The template and the form are made from the one catalogue.**
+  `template.template_with_values(config, engine=…)` narrows it to one engine
+  and writes in the answers; `catalogue_to_form_schema` emits the form's
+  sections from it. A blank form is the catalogue at its defaults; an existing
+  calculation's form is its template — one format, one renderer, two states.
 - **In the browser**, this module takes that JSON and draws the matching
   controls, then — when the user submits — reads every control back into a
-  plain values object that goes to the generate step.
+  plain values object, which the page's Send hands to Task setup
+  ([`web/handover-procedure.md`](?doc=web/handover-procedure.md)); `prep`
+  writes the deck later.
 
 Because both directions start from the one catalogue, the form a user fills in
 and the config the server rebuilds can't drift apart.
@@ -394,17 +400,17 @@ register with the runtime):
 
 | Call | What it does |
 |---|---|
-| `fetchSchema(engine, opts)` | Ask the server for a form's shape (`GET /api/build/schema/<engine>?calculation=<kind>`) — `engine` an engine's form or `"common"`, the settings every engine of the kind shares; `opts.surface` `"own"` narrows an engine's form to its own, and `"state"` the shared settings to their electronic state (§ 1.3). `opts.calculation` is required: every caller states its kind, and the server refuses a request that states none rather than giving it one (2026-10-06; [`archive/2026-10-09-plan-consolidation.md`](?doc=archive/2026-10-09-plan-consolidation.md) § 0c, W57). |
+| `fetchSchema(engine, opts)` | Ask the server for a form's shape (`GET /api/build/schema/<engine>?calculation=<kind>`) — `engine` an engine's form or `"common"`, the settings every engine of the kind shares; `opts.surface` `"own"` narrows an engine's form to its own, and `"state"` the shared settings to their electronic state (§ 1.3). `opts.calculation` is required: every caller states its kind, and the server refuses a request that states none rather than giving it one (2026-10-06). |
 | `renderForm(host, schema, opts)` | Draw the form from that shape into a host element. `opts.holds = "overrides"` draws a surface of overrides over the template — its fields blank, the template's value their hint (§ 1.1); `opts.foldable` folds the cards (§ 1.3); `opts.alongside` names the parts drawn with this one, where a field's `active_when` finds the fields it waits on (§ 1.3). |
 | `showPoints(host, text)` | Show `text` in the locked box of every field answered point by point (`locked.per_point`) — the page holds the points, the form only the place to say them; the box stays locked and is never collected *(2026-10-13)* |
 | `collectForm(host, schema, names?)` | Read what the form holds back into a plain values object (the schema tells it how to read each kind): **every field, a blank as `null`** — not chosen — each value read as its type. A value that will not read is refused: it throws an `Error` naming the field (`err.field`) (§ 1.1). A `locked` field is never read. `names` reads those fields alone. |
 | `heldValues(host, schema, kept)` | What the form holds, **for saving**: `collectForm` field by field, a field that will not read keeping its value in `kept` (the previous save) — one half-typed field never costs the rest of the form its save. The Send reads through `collectForm`, which refuses. |
 | `setValues(host, schema, values)` | Push a set of values into an already-drawn form (e.g. to restore a saved config). |
-| `keepInTab(key, forms)` | **A page's forms kept in this browser tab** (`pagePrefs`, [`runtime.md`](?doc=web/runtime.md) § 3): `forms()` names each form as `{name, host, schema}`; each is saved as it stands (`heldValues`) as the page is left, and put back (`setValues`) when the page calls the answer's `restore()` — after its forms are drawn; a form not drawn, or none on a page whose forms never came, keeps what was saved for it. The one keeper of the Structure-optimization and Spectrum tabs. |
+| `keepInTab(key, forms)` | **A page's forms kept in this browser tab** (`pagePrefs`, [`web/runtime.md`](?doc=web/runtime.md) § 3): `forms()` names each form as `{name, host, schema}`; each is saved as it stands (`heldValues`) as the page is left, and put back (`setValues`) when the page calls the answer's `restore()` — after its forms are drawn; a form not drawn, or none on a page whose forms never came, keeps what was saved for it. The one keeper of the Structure-optimization and Spectrum tabs. |
 | `diffFromDefaults(host, schema)` | Which fields hold a value that is **not** the kind's default (its `default`, § 1.1), as `[{name, label, current, recommended, current_words, recommended_words, unit, help}]` — each `_words` the value as the form says it: a switch *on* / *off*, a choice its words, its unit; *(empty)* for an empty one — which the Recommended panel draws. A blank field is not listed: the default already applies, and resetting a listed one blanks it (§ 1.1). |
 | `fields(schemas)` | Every field of one schema or several, in the order drawn — the one walk of a schema's sections, which a page asks for a field's label or the value it is locked at, never walking the sections itself. |
 | `fieldIds(schemas)` | `{field name: id}` over one schema or several — the map a page places a finding by and knows a field by; the id is the server's (§ 1), read from the schema, never derived from a prefix. |
-| `takesEffect(activeWhen, valueOf)` | Whether a setting takes effect under the values it waits on — its `active_when` (§ 1.3): each setting it names holds one of the values listed, or any value where it waits on one being set; `valueOf(name)` answers each. The one rule behind a form's greyed fields and Task setup's greyed stage cells ([`task-setup.md`](?doc=web/task-setup.md) § 5). |
+| `takesEffect(activeWhen, valueOf)` | Whether a setting takes effect under the values it waits on — its `active_when` (§ 1.3): each setting it names holds one of the values listed, or any value where it waits on one being set; `valueOf(name)` answers each. The one rule behind a form's greyed fields and Task setup's greyed stage cells ([`web/task-setup.md`](?doc=web/task-setup.md) § 5). |
 
 ### 3.0a What `setValues` guarantees, and the two ways it can fail quietly
 
@@ -447,14 +453,14 @@ Two comparison rules, each earned by a way the naive version misleads:
 * **Numbers compare numerically.** A control reads back as text, so a JSON
   comparison alone makes `"300"` differ from `300` and flags a field the moment
   it is focused. A panel that cries wolf is one nobody reads.
-* **Composite kinds compare whole.** A k-grid is one decision, not three —
+* **Composite kinds compare whole.** A k-point grid is one decision, not three —
   element-wise it would be reported three times and reset a third at a time.
 
 **The consumer is the defaults panel** on the structure-optimization
 forms — *"2 settings are not at their defaults"*: it lists
 what differs, each row the value and the default — an empty default, a
 list's as a string's, said *(empty)* — and resets only what is ticked. One "reset
-everything" button cannot tell a deliberate 4×4×1 k-grid from a value that
+everything" button cannot tell a deliberate 4×4×1 k-point grid from a value that
 arrived with an older session, and both live in the same form.
 
 ## 4. What each field type becomes
@@ -463,7 +469,7 @@ The server tags each field with a *kind* (`_shared.py::control_for`), and this
 module draws the matching control — the one rule of which control edits a
 setting: Task setup's two routes carry the same tag, as `control`, and its
 stage cells, run card rows and Measure adder draw it each in their way
-([`task-setup.md`](?doc=web/task-setup.md) § 5.2). The eight kinds:
+([`web/task-setup.md`](?doc=web/task-setup.md) § 5.2). The eight kinds:
 
 | The item | The control you get |
 |---|---|
@@ -473,8 +479,8 @@ stage cells, run card rows and Measure adder draw it each in their way
 | `str`, and a list | a text box — a list typed comma-separated, which the server reads back |
 | a fixed set of choices | a dropdown — and a choice is read back as **the member itself, with its own type**: `unpaired_electrons`' `2` comes back the number 2 and `free` the word, never the text `"2"` ([`engines/template.md`](?doc=engines/template.md) § 5); its blank reads back `null`, not chosen (§ 1.1) |
 | `Optional[bool]` | a three-way select — *on* / *off* (`choice_labels`) / its blank, in the item's own words (`null_label`) |
-| three integers (e.g. a k-grid) | three linked integer inputs |
-| three numbers (e.g. the k-grid's offset) | three linked number inputs — `0.5` survives |
+| three integers (e.g. a k-point grid) | three linked integer inputs |
+| three numbers (e.g. the k-point grid's offset) | three linked number inputs — `0.5` survives |
 
 Anything the server doesn't recognize falls back to a plain text box, so an
 un-mapped item never disappears.
@@ -485,36 +491,38 @@ un-mapped item never disappears.
    `formSchema.fetchSchema("siesta", {calculation: "optimization"})`.
 2. The server reads the catalogue's SIESTA items
    (`catalogue_to_form_schema`), turns each into a small description (mesh
-   cutoff → a number input; the k-grid → three linked inputs), and returns
+   cutoff → a number input; the k-point grid → three linked inputs), and returns
    them grouped by card and category.
 3. `renderForm` draws exactly those controls — so the form shows the SIESTA
    options **because the catalogue declares those items**, not because
    someone wrote a SIESTA form.
 4. The user edits, and `collectForm` reads the controls back into a values
    object that the Send hands to Task setup
-   ([`handover-procedure.md`](?doc=web/handover-procedure.md)); `prep` writes
+   ([`web/handover-procedure.md`](?doc=web/handover-procedure.md)); `prep` writes
    the `.fdf` from the description.
 5. Later, reopening a saved config calls `setValues` to refill the same form.
 
 ## 6. Who uses it
 
-- **Structure-optimization tab** — the full four-call cycle, for SIESTA
-  and PySCF.
-- **Spectrum tab** — the same calls, against the kind's three parts: the
+- **Structure-optimization tab** — the round trip of § 5 (`fetchSchema`,
+  `renderForm`, `collectForm`, `setValues`), with `diffFromDefaults`,
+  `fieldIds` and `keepInTab`, for SIESTA and PySCF.
+- **Spectrum tab** — the same calls, against the kind's three parts (§ 1.3): the
   charge and spin both engines share, once, in the chemistry card
   (`fetchSchema("common", {calculation: "vibration", surface: "state"})`),
   the other settings they share, once (`fetchSchema("common", {calculation:
   "vibration"})`), and each engine's own (`fetchSchema(<engine>,
   {calculation: "vibration", surface: "own"})`), both engines' forms mounted
-  and the engine strip showing one ([`spectra.md`](?doc=web/spectra.md) § 5).
+  and the engine strip showing one ([`web/spectra.md`](?doc=web/spectra.md) § 5).
 - **Transport tab** — uses `renderForm` / `collectForm`, but fetches its shape
   from its own route (`GET /api/transport/schema`) rather than through
   `fetchSchema` (which asks the `/api/build/schema/*` routes).
 - **Task setup** — `takesEffect` alone, for its greyed stage cells: a cell
   whose setting takes no effect under its row's values
-  ([`task-setup.md`](?doc=web/task-setup.md) § 5).
+  ([`web/task-setup.md`](?doc=web/task-setup.md) § 5).
 
-## 7. Current → target: ES modules
+## 7. Where the module stands — a classic script
 
 `form-schema.js` is a classic `window.molbuilder.*` script; no item in
-`plans/plan.md` converts it.
+[`plans/plan.md`](?doc=plans/plan.md) converts it (every module's status:
+[`web/overview.md`](?doc=web/overview.md) § 6).

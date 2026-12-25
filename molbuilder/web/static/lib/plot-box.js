@@ -1,7 +1,7 @@
 /* plot-box.js — a Plotly chart drawn into its box, and kept to it.
  *
  * THE ONE DOOR every Plotly chart of the Results page draws through
- * (`web/results.md` § 2.5, *Shared, not copied*); SpectrumChart keeps its own
+ * (`web/results.md` § 1.3); SpectrumChart keeps its own
  * sealed door to the same rules (`web/spectrumchart.md` § 11).
  *
  *   * The box states the size and the drawing fills it: the module's markup

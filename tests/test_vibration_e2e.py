@@ -244,7 +244,7 @@ def test_water_runs_the_whole_loop_and_the_viewer_can_load_it(
     for m in d["modes"]:
         assert all(k in m for k in DERIVED_MODE_KEYS), sorted(m)
     # FROM v15 the modes' thermal block too, at the record's temperature
-    # among the modes' own (§ 6.11, part 3).
+    # among the modes' own (`engines/vibration-record.md` § 3).
     assert d["thermo"]["temperature_K"] in d["modes_thermal"]["temperature_k"]
     assert len(d["modes_thermal"]["mean_quanta"]) == len(d["modes"])
 
@@ -610,7 +610,7 @@ def test_water_with_its_oxygen_held_reports_three_vibrations(real_water_held,
     assert re.search(r"^\s*Held atoms\s*:\s*1 atom held\b", header, re.M), (
         header[:2500])
     # THE DIPOLE SWEEP NAMES EACH ATOM it pushes as every message names one
-    # (`structure.atom_words`, `model/overview.md` § 2: its index, the word
+    # (`structure.atom_words`, `model/atom-index.md` § 2: its index, the word
     # *index* in it, and its element) -- the words its stop names the SCF
     # by, should a point's not converge (§ 4.3).  THE SILENT FAILURE: an
     # atom said by a bare number, read as a count from 1.

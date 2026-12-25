@@ -731,9 +731,10 @@ def supervise(port: int, child_argv: List[str], *,
             if max_restarts is not None and restarts > max_restarts:
                 return code
     finally:
-        # THE NOTEBOOK GOES WITH THE DAEMON.  Layers 1 and 2 would get it
-        # anyway (the shepherd's PDEATHSIG fires when this process exits, and
-        # takes its group), but asking politely first lets a kernel mid-cell
+        # THE NOTEBOOK GOES WITH THE DAEMON.  The death signal and the process
+        # group would get it anyway (`web/jupyter.md` § 3.1, § 3.2: the
+        # shepherd's PDEATHSIG fires when this process exits, and takes its
+        # group), but asking politely first lets a kernel mid-cell
         # unwind rather than being killed by the kernel.
         _stop_jupyter()
         try:

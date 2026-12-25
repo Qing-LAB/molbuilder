@@ -134,7 +134,7 @@ def recorded_keys() -> Tuple[str, ...]:
     the record speaks the calculation's own vocabulary (`model/parse.md`
     § 5b; user, 2026-10-02: "i'd rather unify the names, rather than having
     a drift from contract"), so a reader takes a key as it stands.  What
-    the catalogue's ``citation`` tag names (`engines/template.md` § 5, the
+    the catalogue's ``citation`` tag names (`engines/template.md` § 6.4, the
     one source of what a citation takes), in its order, and the electronic
     state's keys (:data:`STATE_RECORD_KEYS`), which a run always carries.
     Read when first asked: the catalogue is read inside molbuilder, never
@@ -335,10 +335,9 @@ def relaxation_of_output(path, traj, *, source: str,
     parse of ``path`` -- in :func:`relaxation_of`'s shape, or ``None`` for a
     run that relaxed nothing.  :func:`relaxation_of` asks it of the file a
     viewer has open; a SIESTA vibration's record step asks it of its
-    `relax` call's own output (`engines/vibration.md` § 5.11, part 3), so the
-    record is of that call and no other, whatever else the directory
-    holds.  ``source`` is ``path`` as the caller names it
-    (:func:`relaxation_of`)."""
+    `relax` call's own output (`engines/vibration-siesta-run.md` § 3), so the
+    record is of that call and no other, whatever else the directory holds.
+    ``source`` is ``path`` as the caller names it (:func:`relaxation_of`)."""
     frames = [fr for fr in getattr(traj, "frames", []) if fr.structure is not None]
     if not frames:
         return None

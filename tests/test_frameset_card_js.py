@@ -1,5 +1,5 @@
 """The frame-set card draws transport's words of a citation as the server's
-(`lib/frameset/card.js`; `engines/transport.md` § 3.8.1): a sentence the
+(`lib/frameset/card.js`; `engines/transport-tab.md` § 2): a sentence the
 server writes for the terminal and the page alike, its dash, ` -- `, drawn
 a dash, in the warning tone (`web/ui-contract.md` § 12.1, § 5).
 
@@ -47,7 +47,7 @@ def test_the_servers_words_of_a_citation_are_drawn_with_a_dash(tmp_path):
     said = _a_pair_changed_since_it_was_pinned(tmp_path)
     assert said and " -- " in said, said
     # THE CITATION'S FRAMES AS THE PAGES ARE ANSWERED THEM
-    # (`frame_average.answer`, `engines/transport.md` § 3.8.1): the water and
+    # (`frame_average.answer`, `engines/transport-tab.md` § 2): the water and
     # the water moved, transport's words of the pair beside them.
     import numpy as np
     from molbuilder.frame_average import answer

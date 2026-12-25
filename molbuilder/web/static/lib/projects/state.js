@@ -122,10 +122,6 @@ const folderSubscribers = new Set();
 // The file doors never call it: they announce (`_changed`).
 let refreshHandler = null;
 
-// ``navigateTo`` below refuses while the page-wide busy fence
-// (``lib/page-busy.js``, ui-contract.md § 10) is claimed (§ 8.5
-// defense-in-depth for programmatic callers).
-
 // ----- shared subscriber helpers --------------------------------- //
 //
 // Two contracts driven by docs/web/projects.md:
@@ -629,55 +625,6 @@ async function upload(targetDir, file, opts) {
   return r;
 }
 
-/** Programmatic navigation -- the public-API form of openDir.
- *
- *  Per docs/web/projects.md § C7: takes an absolute
- *  path + optional opts, lists the directory, updates the cursor
- *  + sidebar DOM, and returns:
- *     ``{ok: true, path, entries}``   on success
- *     ``{ok: false, error}``          on failure
- *
- *  The actual implementation lives in list.js as ``openDir``;
- *  navigateTo is wired by ``setNavigateToImpl`` at sidebar init
- *  time.  Until that wiring fires (pre-init or in a tab that
- *  doesn't load the sidebar), navigateTo returns the documented
- *  error envelope rather than throwing.
- *
- *  Busy guard (§ 8.5 defense-in-depth): navigateTo early-returns
- *  ``{ok: false, error: "page is busy: <reason>"}`` while the page
- *  busy fence is claimed -- the impl (openDir) is NEVER called in
- *  that case.  openDir itself is intentionally NOT guarded because
- *  it doubles as the refresh handler -- the sidebar re-listing a folder
- *  an operation holding the fence announced; the guard lives at the
- *  public-surface layer here so external callers respect the contract
- *  without deadlocking that re-list.
- */
-let _navigateToImpl = null;
-async function navigateTo(absPath, opts) {
-  // Defense-in-depth busy guard per § 8.5.  openDir (the underlying
-  // impl) is intentionally NOT guarded because it doubles as the
-  // refresh handler, re-listing an announced folder mid-operation.  The
-  // public-surface wrapper enforces the contract here: external
-  // callers go through navigateTo and get the refusal; internal
-  // callers go through openDir directly and bypass it intentionally.
-  if (pageBusy.isClaimed()) {
-    return {
-      ok:    false,
-      error: "page is busy: " + (pageBusy.reason() || "operation in progress"),
-    };
-  }
-  if (typeof _navigateToImpl !== "function") {
-    return {
-      ok:    false,
-      error: "navigateTo unavailable: sidebar not initialised",
-    };
-  }
-  return _navigateToImpl(absPath, opts);
-}
-/** Wire navigateTo's impl from list.js (the openDir export).
- *  Called once at sidebar init.  Idempotent. */
-export function setNavigateToImpl(fn) { _navigateToImpl = fn; }
-
 /** What a sidebar action says once it has run -- a refusal, a failure, an
  *  archive that came out incomplete (`ui-contract.md` § 11): a row of the
  *  notification bar.  Its words are its id, so the same words twice are one
@@ -762,7 +709,6 @@ export const projects = {
   // What a folder's archive would hold, before any byte is sent.
   zipPrepare: apiZipPrepare,
   setShared,
-  navigateTo,
   // The projects root's answer, once the sidebar's start has one (§ 5).
   whenProjectsRoot,
   // Whether a path names a structure file, and the one a sidecar pairs

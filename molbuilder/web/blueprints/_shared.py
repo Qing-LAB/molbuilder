@@ -43,15 +43,14 @@ from molbuilder.periodicity_gate import (notices_for_report, receipt_notice,
 
 def cited_pair_said(citation, tree_root, files) -> List[str]:
     """WHAT TRANSPORT SAYS OF A CALCULATION'S CITED PAIR beside its frames
-    (`engines/transport.md` § 3.8.1): for a ``citation`` that is a pair
-    under ``tree_root``, its files against ``files`` (the calculation's
-    record's, the sha256 each was pinned at), the words where either is not
-    as pinned (`compose.pair_changed_said`); nothing for a run's folder, a
-    citation outside the tree or a record that pinned nothing.  The frames
-    the page draws are the calculation's own, whatever became of the pair.
-    The transport blueprint's record and reuse answers and the build
-    blueprint's folder answer (Task setup) carry it as their ``frame_set``'s
-    ``said``."""
+    (`engines/transport-tab.md` § 2): for a ``citation`` that is a pair under
+    ``tree_root``, its files against ``files`` (the calculation's record's, the
+    sha256 each was pinned at), the words where either is not as pinned
+    (`compose.pair_changed_said`); nothing for a run's folder, a citation
+    outside the tree or a record that pinned nothing.  The frames the page
+    draws are the calculation's own, whatever became of the pair.  The
+    transport blueprint's record and reuse answers and the build blueprint's
+    folder answer (Task setup) carry it as their ``frame_set``'s ``said``."""
     if not citation or files is None:
         return []
     from molbuilder.projects import OutsideRoot, at
@@ -222,7 +221,7 @@ def ok_structure_response(
     any atom-count change (molview.md § 11.1, "Effect on atom count"), so no
     per-op selection remap is emitted.  ``before``: the structure an edit
     was given -- what it outdated is said among the receipts
-    (``Structure.outdated_since``, `web/molview.md` § 8.4a), once, by the
+    (``Structure.outdated_since``, `model/structure.md` § 2.2a), once, by the
     edit that first marks the record.
 
     EVERY STRUCTURE LEAVING FOR THE BROWSER IS CHECKED HERE, and this is the
@@ -237,10 +236,10 @@ def ok_structure_response(
 
     ``extra["notices"]`` is the RECEIPTS slot, and it is kept ahead of what is
     computed here for the order the cell door already uses: what the edit did
-    first, what is now true after it (molview.md § 6.8).  The merge is not
-    decoration: without it, the assignment below would drop a caller's receipts
-    without a word, which is the failure this whole helper exists to make
-    impossible.
+    first, what is now true after it (`model/structure-periodicity.md`
+    § 8.1).  The merge is not decoration: without it, the assignment below
+    would drop a caller's receipts without a word, which is the failure this
+    whole helper exists to make impossible.
     """
     said = list((extra or {}).get("notices") or [])
     outdated = struct.outdated_since(before)
@@ -257,8 +256,8 @@ def ok_structure_response(
     # GEOMETRY'S ADVICE, WHILE EDITING (`science/overview.md` § 3; the user,
     # 2026-11-10: "show them while editing") -- atoms closer than they should
     # be, the H/heavy ratio for reference -- said beside every structure a person
-    # loads, builds or edits, never blocking (`web/molview.md` § 6.8: the
-    # receipts, the box, the seam, the geometry).
+    # loads, builds or edits, never blocking -- in the order receipts, the
+    # box, the seam, the geometry (`model/structure-periodicity.md` § 8.1).
     # The box's and the geometry's rows are the structure's CONDITIONS, so
     # each is marked one here, where it is known where they came from
     # (`web/molview.md` § 6.8); the receipts and the seam's verdict are not.
@@ -457,7 +456,7 @@ def item_record(item, *, engine: Optional[str],
         "null_label": item.null_label,
         # WHICH RUNGS READ IT (`template.md` § 6.4; empty: every one).
         "stages": list(item.stages),
-        # WHAT GREYS IT OUT (`engines/template.md` § 5): the values of other
+        # WHAT GREYS IT OUT (`engines/template.md` § 6.2a): the values of other
         # settings it takes effect under -- a form follows the named fields
         # (`form-schema.md` § 1.3), the stage table a row's values
         # (`task-setup.md` § 5) -- and what it waits on, in words, shown
@@ -495,19 +494,19 @@ def catalogue_to_form_schema(engine: Optional[str], id_prefix: str,
     its ``default`` the hint.
 
     ``rung`` narrows the ``"rung"`` surface to ONE rung's tab
-    (`engines/transport.md` § 3.8.2a): what that rung's overrides may hold
-    (`template.why_not_in` -- an item it reads, its own or one any rung may
-    set for itself), and the answers it fixes, echoed.  Every field carries
-    its ``stages`` so a surface can tell the rung's own items from the ones
-    it merely may set.
+    (`engines/transport-tab.md` § 4): what that rung's overrides may hold
+    (`template.why_not_in` -- an item it reads, its own or one any rung may set
+    for itself), and the answers it fixes, echoed.  Every field carries its
+    ``stages`` so a surface can tell the rung's own items from the ones it
+    merely may set.
 
     ``surface`` says which part of the kind's settings this form draws, on
     a page that draws them in parts.  Across a composite kind's rungs
-    (`engines/transport.md` § 3.8.2): ``"shared"`` is the panel that edits
-    the TEMPLATE -- every item the catalogue marks `shared` for this kind,
-    except the `setup` group, whose two members (the identity, the
-    pseudopotential directory) the description and the citation answer
-    themselves -- save ``asks``, what the citation asks of the person
+    (`engines/transport-tab.md` § 3): ``"shared"`` is the panel that edits the
+    TEMPLATE -- every item the catalogue marks `shared` for this kind, except
+    the `setup` group, whose two members (the identity, the pseudopotential
+    directory) the description and the citation answer themselves -- save
+    ``asks``, what the citation asks of the person
     (`citation_defaults.asked_of_the_person`: a pair's pseudopotential
     directory) -- and ``"rung"`` is the per-rung form, which never offers a
     shared item.  Across the engines a kind runs on (`engines/template.md`
@@ -515,9 +514,9 @@ def catalogue_to_form_schema(engine: Optional[str], id_prefix: str,
     settings one row serves on every engine of the kind
     (`template.shared_by_engines`), each offering every choice any of them
     takes: ``"state"`` their electronic state (`template.STATE_ITEMS`), the
-    Spectrum tab's chemistry card's, ``"common"`` the rest; and ``"own"``
-    one engine's settings without them, its name before every card title.
-    ``None`` is every surface at once, the ordinary kinds' one form.
+    Spectrum tab's chemistry card's, ``"common"`` the rest; and ``"own"`` one
+    engine's settings without them, its name before every card title.  ``None``
+    is every surface at once, the ordinary kinds' one form.
 
     **The grouping axes** (`form-schema.md` § 1.3), answering different
     questions:
@@ -644,7 +643,8 @@ def catalogue_to_form_schema(engine: Optional[str], id_prefix: str,
             if it.per_point_from:
                 field["locked"]["per_point"] = True
         # ...AND ON THE SHARED PANEL, WHICH RUNGS ONE SHARED VALUE IS FOR,
-        # in the template's words (`template.shared_scope_words`, TD11).
+        # in the template's words (`template.shared_scope_words`;
+        # `engines/template.md` § 6.4).
         if surface == "shared" and it.stages:
             field["scope"] = _T.shared_scope_words(it)
         by_category.setdefault(panel, []).append(field)
@@ -826,18 +826,17 @@ class PeriodicityRefused(Exception):
 
 def for_writing(struct: Structure, *, engine=None):
     """``(struct, notices)``: a structure the browser sent, as a web door
-    writes it for a person -- IN THE USER ORDER (``model/overview.md`` § 2.2a,
-    I1): one in an engine's order is put back (``Structure.in_user_order``)
-    and said in a ``structure.restored`` notice naming the order in its
-    words -- and ITS BOX JUDGED (:func:`checked_periodicity`), a refusal the
-    door's 400, the verdicts said after the restore.  THE ONE SEQUENCE the
-    save, the export and the hand-over run, so a save, a download and a
-    calculation's structure cannot disagree about what is written or
-    refused.  ``engine`` -- the hand-over's -- the engine its findings are
-    said to (`cell.box_findings_for`).  A title
-    holding a line break is said to be written on one line
-    (`structure.title_folded_said`; the user, 2026-12-04: "Fold to a space,
-    say so").  The run records the pair carries are said last
+    writes it for a person -- IN THE USER ORDER (``model/atom-index.md`` § 4.2,
+    I1): one in an engine's order is put back (``Structure.in_user_order``) and
+    said in a ``structure.restored`` notice naming the order in its words --
+    and ITS BOX JUDGED (:func:`checked_periodicity`), a refusal the door's 400,
+    the verdicts said after the restore.  THE ONE SEQUENCE the save, the export
+    and the hand-over run, so a save, a download and a calculation's structure
+    cannot disagree about what is written or refused.  ``engine`` -- the
+    hand-over's -- the engine its findings are said to
+    (`cell.box_findings_for`).  A title holding a line break is said to be
+    written on one line (`structure.title_folded_said`; the user, 2026-12-04:
+    "Fold to a space, say so").  The run records the pair carries are said last
     (``Structure.records_said``: the records, the outdated ones, its record
     history's count -- `web/tabs.md` § 6)."""
     struct, said = struct.in_user_order("the structure")

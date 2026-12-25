@@ -508,7 +508,7 @@ def cmd_validate(input_path, engine, calculation, exit_on_error, pretty):
     else:
         # NO ENGINE: the structure's own findings, its box's included -- a
         # box that is no box is an error whatever runs on it
-        # (`science/validation.md` § 4.1).
+        # (`science/overview.md` § 4, *Cell & periodicity*).
         issues = structure_findings(struct, cell=_cell)
 
     payload = {
@@ -535,19 +535,19 @@ def cmd_validate(input_path, engine, calculation, exit_on_error, pretty):
 def _agree_to_atom_indices(struct, indices, *, auto_yes: bool,
                            check_range: bool = True,
                            restored: bool = False) -> None:
-    """THE CLI'S ATOM INDICES, AGREED (`model/overview.md` § 2; user,
-    2026-10-10: *"we will give notification to user to agree that indices
-    start from 0 and could be different from atom list in the UI"*): what a
-    person typed is the code's own index, counted from 0 and never
-    reinterpreted, while the UI's atom list numbers the same atoms from 1 --
-    so the command says so, names the atoms, and asks before it acts
-    (`jobset.ask.confirm`, on stderr: stdout may be the structure; ``--yes``
-    for a script or a pipe, which has no one to ask).  An index outside the
-    structure is refused first -- unless ``check_range`` is off, for
-    `--electrode`, whose later slabs may centre on atoms an earlier one adds
-    and are checked against the grown structure, slab by slab.  ``restored``:
-    the file was in an engine's order and is edited in the user order, so the
-    indices count in the user order, not the file's (`model/overview.md` § 2.2a)."""
+    """THE CLI'S ATOM INDICES, AGREED (`model/atom-index.md` § 1; user,
+    2026-10-10: *"we will give notification to user to agree that indices start
+    from 0 and could be different from atom list in the UI"*): what a person
+    typed is the code's own index, counted from 0 and never reinterpreted,
+    while the UI's atom list numbers the same atoms from 1 -- so the command
+    says so, names the atoms, and asks before it acts (`jobset.ask.confirm`, on
+    stderr: stdout may be the structure; ``--yes`` for a script or a pipe,
+    which has no one to ask).  An index outside the structure is refused first
+    -- unless ``check_range`` is off, for `--electrode`, whose later slabs may
+    centre on atoms an earlier one adds and are checked against the grown
+    structure, slab by slab.  ``restored``: the file was in an engine's order
+    and is edited in the user order, so the indices count in the user order,
+    not the file's (`model/atom-index.md` § 4)."""
     from .jobset.ask import confirm
     if check_range:
         # THE ONE BOUNDS CHECK (`atom_permutation.checked_indices`), said as
@@ -585,10 +585,10 @@ def _struct_for_validate(path, *, editing: bool = False):
     ``editing`` is the editing command's read: a file of several frames is
     REFUSED (§ 2.3: an edit acts on one structure, and the command line has
     no one to ask which), and the file is read IN THE USER ORDER
-    (`model/overview.md` § 2.2a, I8) -- one in an engine's order put back,
-    said, one of a run whose order nothing states refused (I9), which a
-    reading command opens, said.  A deck block of its run that cannot be
-    read is refused, naming it.
+    (`model/atom-index.md` § 4.2, I8) -- one in an engine's order put back,
+    said, one of a run whose order nothing states refused (I9), which a reading
+    command opens, said.  A deck block of its run that cannot be read is
+    refused, naming it.
     """
     import numpy as np
     from .deck_record import DeckRecordUnreadable
@@ -1037,8 +1037,8 @@ def cmd_modify(input_path, output_path,
     with _resolve_input_path(input_path) as resolved:
         struct, _cell, said = _struct_for_validate(resolved, editing=True)
     n_in = struct.n_atoms
-    # AN EDITOR HOLDS ONLY THE USER ORDER (`model/overview.md` § 2.2a, I8): the
-    # read opened a file in an engine's order restored, and said so.
+    # AN EDITOR HOLDS ONLY THE USER ORDER (`model/atom-index.md` § 4.2, I8):
+    # the read opened a file in an engine's order restored, and said so.
     from .workingcopy_structure import RESTORED
     restored = any(s.where == RESTORED for s in said)
 
@@ -1271,10 +1271,10 @@ def _say_a_file_is_not_its_run(path):
 
 def _refuse_a_reordered_run(xv_path: Path) -> None:
     """A bare ``xv2xyz`` of an ``.XV`` a reordered run of ours holds is
-    refused, naming ``--from-run`` (`model/overview.md` § 2.2a): its atoms
-    are in its engine's order, which only the run's deck states, and a pair
-    written from them alone would be in that order, with nothing to say so.
-    So is one whose run's deck predates the record (I9)."""
+    refused, naming ``--from-run`` (`model/atom-index.md` § 4.4): its atoms are
+    in its engine's order, which only the run's deck states, and a pair written
+    from them alone would be in that order, with nothing to say so.  So is one
+    whose run's deck predates the record (I9)."""
     from .runs import OrderUnstated
     found = _its_run(xv_path)
     if found is None:
@@ -1296,9 +1296,9 @@ def _apply_run_metadata(struct, xv_path: Path):
     """``--from-run``: ``(struct, note, said)`` -- ``struct`` with what the run
     that wrote ``xv_path`` declared about its atoms and what it says about
     itself, put back in the user order (`RunView.in_user_order`; a pair is
-    written in the user order, `model/overview.md` § 2.2a, I1), one line saying
-    where it came from, and the sentence of the restore (``None`` for a run
-    in the user order).
+    written in the user order, `model/atom-index.md` § 4.2, I1), one line
+    saying where it came from, and the sentence of the restore (``None`` for a
+    run in the user order).
 
     THE RUN'S VIEW, THE ONE EVERY DOOR THAT BUILDS A STRUCTURE FROM A RUN
     ASKS (`runs.view_of`, `model/parse.md` § 5.3, § 5b; plan B12, D19): the
@@ -2121,7 +2121,7 @@ def cmd_runtime_info(input_path, out_path):
             runtime_info["frozen_atoms"], (set, frozenset)):
         runtime_info["frozen_atoms"] = sorted(runtime_info["frozen_atoms"])
     # WHICH INDEX ITS ATOMS ARE LISTED BY -- the frozen atoms among them --
-    # stated in the file this writes (`model/overview.md` § 2.2b).
+    # stated in the file this writes (`model/atom-index.md` § 5).
     atoms = _file_atoms(input_path, traj)
     if atoms is not None:
         runtime_info[MAP_KEY] = atoms
@@ -3732,7 +3732,7 @@ def cmd_watch_parse(input_path, frames_only, pretty):
     _say_a_file_is_not_its_run(input_path)
 
     payload = trajectory_payload(traj)
-    # WHICH INDEX ITS ATOMS ARE LISTED BY (`model/overview.md` § 2.2b).
+    # WHICH INDEX ITS ATOMS ARE LISTED BY (`model/atom-index.md` § 5).
     atoms = _file_atoms(input_path, traj)
     if atoms is not None:
         payload[MAP_KEY] = atoms

@@ -69,7 +69,7 @@ def test_report_emits_warnings_even_when_also_raising():
 
 # --------------------------------------------------------------------- #
 #  ONE validation gate per engine and per kind (V1/V2 --                #
-#  backend-architecture.md)                                             #
+#  architecture.md § 3a.5)                                              #
 # --------------------------------------------------------------------- #
 
 
@@ -99,7 +99,7 @@ def test_the_two_registries_hold_what_the_contract_says():
 
 #: (engine's config, calculation, the setting given, what it waits on) -- a
 #: value given to a setting whose `active_when` the other settings do not
-#: meet (`engines/template.md` § 5): a PySCF solvent model with no solvent
+#: meet (`engines/template.md` § 6.2a): a PySCF solvent model with no solvent
 #: (`active_when = { solvent = "set" }`), a SIESTA step count with no
 #: relaxation (`relax_type = "none"`).
 INACTIVE_ROWS = [

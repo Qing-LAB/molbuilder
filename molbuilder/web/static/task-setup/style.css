@@ -15,8 +15,8 @@
  * visible.  A setting with ONE point is a choice you made; with SEVERAL it is
  * a measurement you asked for (`web/task-setup.md` § 6).  `--ts-chosen` and
  * `--ts-measured` are different hues so that reads down a column at a glance,
- * and a machine-answered setting is muted with `--ts-machine-fg` because it is
- * not disabled — it is *not yours to state*.
+ * and a launch-shape setting (`allocation = true`) is muted with
+ * `--ts-machine-fg` because it is not disabled — it is *not yours to state*.
  *
  * Class prefix `ts-` throughout, so nothing here can collide with a shared
  * sheet or another module.
@@ -206,8 +206,8 @@
     background: var(--ts-measured-bg);
     color: var(--ts-measured);
 }
-/* A machine-answered setting: muted, because a description may never assert
- * a value for it (`template.md` § 6.4). */
+/* A launch-shape setting (`allocation = true`): muted, because a description
+ * may never assert a value for it (`template.md` § 6.4). */
 .ts-row[data-kind="machine"] { background: var(--ts-machine-bg); }
 .ts-row[data-kind="machine"] .ts-row-name { color: var(--ts-machine-fg); }
 

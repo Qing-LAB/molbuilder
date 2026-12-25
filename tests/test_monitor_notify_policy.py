@@ -857,7 +857,7 @@ def test_the_shipped_monitor_resolves_it_with_no_molbuilder_installed(
 
 
 #: WHAT EACH BUNDLE'S ENVIRONMENT CARRIES FOR IT AT LOAD, beyond the
-#: standard library, as `configuration.md` § 2.3 states it: the monitor
+#: standard library, as `execution/architecture.md` § 3.3 states it: the monitor
 #: nothing -- "it is the instrument that reports a broken environment, so it
 #: cannot need one" -- and a SIESTA vibration's finish and the PySCF
 #: script's imports numpy and netCDF4.
@@ -869,7 +869,7 @@ CHAPTER_PACKAGES = {"mb_monitor.pyz": (),
 @pytest.mark.parametrize("bundle", sorted(BUNDLES))
 def test_each_bundle_loads_on_the_packages_its_row_allows_alone(tmp_path,
                                                                 bundle):
-    """`configuration.md` § 2.3: a bundle runs beside the job on the job's
+    """`execution/architecture.md` § 3.3, *What ships beside a job*: a bundle runs beside the job on the job's
     own python, which on a cluster is a bare interpreter plus what its env
     carries for it -- the packages its row names (`runwrap.Bundle.packages`:
     none for the monitor, numpy and netCDF4 for a vibration's finish and
@@ -885,7 +885,8 @@ def test_each_bundle_loads_on_the_packages_its_row_allows_alone(tmp_path,
     from molbuilder import runwrap
 
     # THE ROW SAYS WHAT THE CHAPTER SAYS, and the load is held to that.
-    assert bundle in CHAPTER_PACKAGES, f"{bundle}: a bundle § 2.3 states none for"
+    assert bundle in CHAPTER_PACKAGES, (
+        f"{bundle}: a bundle execution/architecture.md § 3.3 states none for")
     packages = CHAPTER_PACKAGES[bundle]
     assert tuple(runwrap.bundle(bundle).packages) == packages, (
         bundle, runwrap.bundle(bundle).packages)
@@ -932,7 +933,7 @@ def test_the_shipped_monitor_reads_its_card_layout_from_its_own_bundle(
     (`report_cards.TRAVELS_DATA`) -- and is read through the zip's loader on
     the job's python with molbuilder absent, never a file beside the job or
     the package's; and a card is made there on the standard library alone,
-    the monitor row's rule (`configuration.md` § 2.3), since a card is
+    the monitor row's rule (`execution/architecture.md` § 3.3), since a card is
     what a run's report is sent as -- each number with its unit as every
     page and the status line spell it (§ 4.1a's table: a force in eV/Å).
     THE SILENT FAILURE (to 2.94.1): the card's force typed *eV/Ang* beside
@@ -1133,7 +1134,7 @@ def test_two_modules_under_one_name_beside_the_job_are_refused():
 
 def test_a_part_whose_module_travels_under_another_name_is_refused(
         monkeypatch):
-    """`configuration.md` § 2.3, one name rule beside a job: a module a
+    """`execution/architecture.md` § 3.3, *One name rule beside a job*: a module a
     record names as a part is imported there by its last name
     (`runpoints.part`), so one that states another (``TRAVELS_AS``) is
     refused when the bundle is gathered, naming the record.  No shipped
@@ -1181,7 +1182,7 @@ def test_a_module_travelling_under_a_standard_library_name_is_refused():
 
 def test_a_kind_step_runs_its_bundle_isolated_from_the_environment(
         tmp_path, monkeypatch):
-    """`configuration.md` § 2.3, *Each bundle starts isolated*: a point's
+    """`execution/architecture.md` § 3.3, *Each bundle starts isolated*: a point's
     report step runs its kind's own step on the job's python with ``-I``,
     so a ``PYTHONPATH`` the person's environment carries -- here one
     holding a `numpy` that cannot load, ahead of the env's own -- never

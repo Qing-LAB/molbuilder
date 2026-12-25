@@ -242,7 +242,7 @@ def probe_gpu(facts: dict, min_compute_capability: int =
     (:func:`runtime_facts`) and one line on stdout.  Anything else is a
     ``SystemExit`` naming what is missing and the two ways out.
 
-    **No CPU fallback** (user, 2026-08-17; `engines/overview.md` § 3a G-5): a
+    **No CPU fallback** (user, 2026-08-17; `execution/gpu.md` G6): a
     run that silently changed where it ran would report a CPU time under a
     GPU label, and a benchmark would score it.  Asked when the run starts,
     never at prep: the device is the compute node's (`engines/pyscf.md`).

@@ -5,14 +5,17 @@
 **Companions:** [`engines/vibration.md`](?doc=engines/vibration.md) — the
 calculation these results come from, and the rules of its result file (§ 6);
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) — the rules
-of the motion toolkit, frames from the modes, and its tools' manual (§ 9.1);
+of the motion toolkit, frames from the modes, and its generic tools' rules
+(§ 9.1), whose use is § 10 here;
 [`model/datafiles.md`](?doc=model/datafiles.md) § 9 — every name in the data
 files these calls read; [`web/spectra.md`](?doc=web/spectra.md) — the same
 results on the Results tab; [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 — why each recipe is right;
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md)
 and [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)
-— the same for an optimization and a transport calculation.
+— the same for an optimization and a transport calculation;
+[`engines/reading-results.md`](?doc=engines/reading-results.md) — every call
+of the one import, every kind's.
 
 > **In short**
 >
@@ -37,16 +40,24 @@ and [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessin
 >      beyond the harmonic picture (§ 2c);
 >   4. the files as data, and the export — `read_spectra_data`,
 >      `read_optical_data`, `read_steps`, `export` (§ 2, § 5–§ 7, § 9).
+> - **Beneath them, the generic tools** — one oscillator, a mode's state
+>   built in steps, one coordinate's distribution, random streams and their
+>   statistics (`Oscillator`, `states`, `dist`, `oscillator`, `sampling`),
+>   each call worked with an example (§ 10).
 > - **The examples run** on copies of the two vibrations molbuilder ships
 >   with its package, made in a scratch folder by § 1's first lines, and
 >   print what they printed there. Two read your own projects tree instead,
 >   and say so: § 7's steps, and § 9's terminal lines and the steps file
->   they write. The example
+>   they write; § 10's read no run. The example
 >   notebook works through this guide's calls on the same two runs
 >   ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 >   § 6.1 lists which, and what each checks).
 
-**Words used here.**
+**Words used here.** A word the whole repository uses — *run*, *stage*,
+*held atoms* — is in the README's word index
+([`README.md`](?doc=README.md)); a science term, in
+[`science/overview.md`](?doc=science/overview.md) § 8. This list holds only
+the words this guide leans on:
 
 - A *mode* is one pattern of motion of the molecule, numbered from 1 by
   frequency. Its coordinate $Q$ is mass-weighted, in amu½·Å: moving along
@@ -68,10 +79,10 @@ and [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessin
   ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5,
   *Two ways of counting*).
 - A *channel* is the infrared or the Raman; a mode's *strength* in it is
-  its infrared intensity (km/mol) or its Raman activity or strength
-  (Å⁴/amu). Each mode carries a *mark* per channel, *active* or
-  *inactive*, taken at a *share* of the strongest real mode's strength
-  (§ 3).
+  its infrared strength (km/mol; the stored key says *intensity*,
+  `ir_intensity_km_mol`) or its Raman activity or strength (Å⁴/amu). Each
+  mode carries a *mark* per channel, *active* or *inactive*, taken at a
+  *share* of the strongest real mode's strength (§ 3).
 - The *probe* is PySCF's orbital energies computed again at a few
   geometries along a mode, its *nodes* (§ 4).
 - SIESTA's *optical calls* compute the absorption spectrum — ε₂, the
@@ -81,13 +92,16 @@ and [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessin
   § 6).
 - A *view* is a number computed when you ask for it, from what the result
   stores, and never stored in the result
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 12) — the infrared
+  ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 1) — the infrared
   and Raman of § 3 are views, so they take your choices (a laser, a
   direction, a share). An export can keep one in a file of its own,
   outside the calculation (§ 9).
 - The *projects tree* is the folder molbuilder keeps your work in: a
   project, its topics (`structure`, `spectrum`, …), each topic's
   calculations.
+
+Every other word: [`engines/vibration.md`](?doc=engines/vibration.md) § 12
+and [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 0.
 
 **The two vibrations the examples use** are the two molbuilder carries in
 its package: **the carried methanol** (PySCF, six atoms, all free) and
@@ -176,7 +190,7 @@ read the same way, without the scratch line: its folder is
 `structure_dir("<project>", "spectrum", "<calculation>") / "01_freq" / "run-<n>"`,
 the run that holds the result — `run-0` after the first launch, and each
 launch again a new run, `run-1`, `run-2`, …
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6,
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6,
 *Launched again*).
 
 | call | what you hand it | what it answers |
@@ -184,10 +198,10 @@ launch again a new run, `run-1`, `run-2`, …
 | `vibration(path)` | the run's folder — or a folder inside it (a call's), its stage's or its calculation's, read as the run it names, said in `v.said` and first in what reading that run refuses — or its `.spectra.json` or `.spectra.nc` | the modes to compute with (§ 2a): each mode's frequency, shape and mechanics, its states and frames, the modes at other masses, PySCF's probe |
 | `read_spectra_data(path)` | `<label>.spectra.nc` | the whole result as data, with its atom index map (§ 2) |
 | `infrared_view(path, direction=, partition=, activity_share=)` | the run's folder (another folder of the calculation read as the run it names, said first in its `said` and in what it refuses) or either result file | the infrared the Results tab draws, each mode marked at the share asked (§ 3) |
-| `raman_view(path, laser_nm=, broaden_ev=, activity_share=, cut_ev=)` | the same, of a SIESTA run with optical calls | the Raman at a laser, each mode marked at the share asked; with `cut_ev`, the run's spectra cut there — what a lower cutoff would have given, read from the run itself (§ 3; [`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
-| `raman_stages(calculation, laser_nm=, broaden_ev=, activity_share=)` | a SIESTA vibration's calculation folder, or any folder or file inside it | the Raman across its stages, as the Results tab shows it: each mode's strength from the merged stage — the first, or a *Refine Raman* stage taking its force constants — with the finest cutoff that computed it, the others beside, the column's shares and marks judged once; each stage's run, cutoff, a molecule's HOMO–LUMO gap and its three cuts lower; `.to_wire()` as data ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 5) |
-| `write_raman_stages(calculation, laser_nm=, broaden_ev=, activity_share=)` | the same | the same table written as `<label>.raman-stages.json` in the calculation's folder, from the runs as they are now, and the file's path — the file `jobset summarize task --laser-nm` and the Results tab's *Write the table* write; written again to bring it up to date, read back by `parse(path).payload`; a calculation with no *Refine Raman* stage refused in one sentence ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0.1, item 7) |
-| `read_raman_order(stage)`, `raman_queue(stage)`, `next_optical_call(run)` | a stage's folder; a run's folder — or any folder or file inside it; a path not there refused | the weights its `raman-order` gives, and the lines read wrong; what is to come — each optical call of the stage's newest run, or of a *Refine Raman* stage not launched yet or launched taking the force constants over and not planned yet, its state, turn, its mode's weight and where that comes from; the call its pick named last — while the run goes, the call running — its mode and weight ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0) |
+| `raman_view(path, laser_nm=, broaden_ev=, activity_share=, cut_ev=)` | the same, of a SIESTA run with optical calls | the Raman at a laser, each mode marked at the share asked; with `cut_ev`, the run's spectra cut there — what a lower cutoff would have given, read from the run itself (§ 3; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
+| `raman_stages(calculation, laser_nm=, broaden_ev=, activity_share=)` | a SIESTA vibration's calculation folder, or any folder or file inside it — the calculation it lies in (`calculation.at`, as `export`) | the Raman across its stages, as the Results tab shows it: each mode's strength from the merged stage — the first, or a *Refine Raman* stage taking its force constants — with the finest cutoff that computed it, the others beside, the column's shares and marks judged once; each stage's run, cutoff, a molecule's HOMO–LUMO gap and its three cuts lower; `.to_wire()` as data ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 5) |
+| `write_raman_stages(calculation, laser_nm=, broaden_ev=, activity_share=)` | the same | the same table written as `<label>.raman-stages.json` in the calculation's folder, from the runs as they are now, and the file's path — the file `jobset summarize task --laser-nm` and the Results tab's *Write the table* write; written again to bring it up to date, read back by `parse(path).payload`; a calculation with no *Refine Raman* stage refused in one sentence (`ValueError`, in `why_no_refinement`'s words; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) |
+| `read_raman_order(stage)`, `raman_queue(stage)`, `next_optical_call(run)` | a stage's folder — the stage a folder or file lies in (`calcdirs.where`), the calculation's own folder refused; a run's folder — or any folder or file inside it; a path not there refused | the weights its `raman-order` gives, as the walk reads them (`siesta.vibration_phases.stage_weights`), and the lines read wrong; what is to come — the one answer to *what runs next*, composed from the file as it is now: each optical call of the stage's newest run, or of a *Refine Raman* stage not launched yet or launched taking the force constants over and not planned yet, its state, its place in what is coming (`turn`: 0 is next), its mode's weight and where that comes from; the call its pick named last, from the run's index (`facts.next`) — while the run goes, the call running — its mode and weight ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
 | `activity_classes(modes, activity_share=)` | a result's rows of modes (its JSON's `modes`) | each mode's infrared and Raman marks and its class at another share (§ 3) |
 | `degenerate_set_totals(values, sets)` | `{mode number: a number}` and a vibration's `degenerate_sets` | each degenerate set's total of that number, the same in every turn of the set (§ 3) |
 | `RAMAN_STEPS`, `raman_step_q(...)`, `raman_step_words(...)` | a rule and a mode | SIESTA's Raman step: its two rules, a mode's push by a rule, the step in words (§ 3) |
@@ -198,7 +212,7 @@ launch again a new run, `run-1`, `run-2`, …
 | `atom_index_map(path)` | any file of a run | which index its atoms are listed by, and both indices of each (§ 8) |
 | `export(calculation, to, *, fmt="netcdf", **asks)` | the calculation, a folder outside it, and the export's asks — each as [`model/datafiles.md`](?doc=model/datafiles.md) § 5a says | the files the Results tab's Export writes (§ 9) |
 | `read_raman_data(path)`, `read_steps_data(path)` | an exported `.raman.nc`, `.steps.nc` | the exported Raman view, the runs' steps (§ 9) |
-| `Oscillator`, `states`, `dist`, `oscillator`, `sampling` | — | the generic tools: one oscillator, a mode's state built in steps, one coordinate's distribution, random streams and their statistics — their manual is [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1 |
+| `Oscillator`, `states`, `dist`, `oscillator`, `sampling` | — | the generic tools: one oscillator, a mode's state built in steps, one coordinate's distribution, random streams and their statistics — each call worked in § 10, its rule [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1 |
 
 **Every row of the result is in your atoms' order**, listed by your index
 (the one the structure gave each atom), each atom's engine index beside it
@@ -241,8 +255,8 @@ The eigenvector's overall sign is fixed by one rule
 again states every mode the same way. Within a degenerate set — modes of
 one frequency by the structure's symmetry, which the result marks
 (`v.degenerate_sets`) — the turn among the set stays the eigensolver's, and
-a script turns the set as it needs (`v.with_set_turned`; § 6.11, part 6
-there). Each mode is
+a script turns the set as it needs (`v.with_set_turned`;
+[`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6). Each mode is
 normalised with each atom's mass: the sum over atoms of
 $m_A\lvert\mathbf L_A\rvert^2$ is 1, $m$ in amu. So two modes are orthogonal
 once each atom's mass weighs its row — a check that every row stands on its
@@ -283,7 +297,7 @@ run's own folder says nothing
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1,
 *Which paths it reads*). It answers the modes to compute with, every atom in your
 order. What each field is and how it is computed is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6
+[`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6
 (*Reading it, and computing with it*); the theory is
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2b. Mode 3 of the methanol is its C–O stretch:
@@ -340,7 +354,7 @@ another frequency (here scaled by 0.96).
 (`states.thermal(...)`, `states.level(n)`, `states.thermal(...).add_quantum()`,
 …) or a distribution of your own, bound to the mode. The binding and its
 table of chains are [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
-§ 2, the tools' manual § 9.1:
+§ 2, the tools' rules § 9.1 there, worked in § 10 here:
 
 ```python
 >>> s = m.bind(states.thermal(temperature_k=0.0))
@@ -384,7 +398,7 @@ array([-0.2057,  0.0079,  0.1844])
 **Other masses — an isotope.** The result stores the force constants its
 modes were found from (`v.hessian_eh_per_bohr2`), so the modes at other
 masses are one more diagonalisation, the masses being the numbers you give
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6, its
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6, its
 `with_masses` manual). Atom 5 is the hydroxyl hydrogen; made a deuterium,
 its stretch falls below the C–H stretches, so the modes renumber — and a
 mode may be stated the other way (with ¹³C the C–O stretch), so a signed
@@ -412,7 +426,7 @@ masses and reads back at them
 O–D example). It carries no infrared or Raman strength,
 no thermochemistry and, where a free atom's mass changed, no probe — those
 belong to the result, at its own masses. What `with_masses` refuses is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6.
+[`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6.
 
 ## 2b. Frames from the modes — the motion toolkit
 
@@ -420,7 +434,7 @@ A calculation over frames — a transport calculation, or any other — reads
 a *frame set*: frames along the modes, each written with its weight, which
 the calculation averages by those weights alone. The toolkit's rules are
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md), its tools'
-manual § 9.1 there, the theory
+rules § 9.1 there (worked in § 10 here), the theory
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2c and § 5. Paths come from the projects tree's own functions
 (`topic_dir`, `structure_dir`), which check each name, so they hold wherever
@@ -428,8 +442,8 @@ the script or notebook runs; `P` is the project — here the scratch one of
 § 1.
 
 **The whole molecule**: every mode thermal at 300 K, mode 3 (the C–O
-stretch) holding exactly one quantum, 64 snapshots in antithetic pairs
-(each draw and its mirror image):
+stretch) holding exactly one quantum, 64 snapshots in mirrored pairs
+(`antithetic=True`: each draw and its mirror image):
 
 ```python
 >>> warm = states.thermal(temperature_k=300.0)
@@ -703,7 +717,7 @@ carried CO₂'s two bends along x, one strong and one weak, are the run's turn
 `degenerate_set_totals`: per set, its modes and their strengths summed,
 along the view's direction or averaged; a set the view does not state every
 member of is left out. A combination of the members carries the same
-combination of their dipole changes (§ 6.11, part 6 there). Any per-mode
+combination of their dipole changes ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6, `v.with_set_turned`). Any per-mode
 number a script holds — PySCF's stored Raman activities, say, which no view
 re-reads — is totalled over the sets by `degenerate_set_totals`:
 
@@ -783,7 +797,7 @@ z: a partition is a choice, not a measurement.
 
 **SIESTA's Raman, at a laser** — composed from the optical calls the run
 made at $\pm\delta Q$ along each mode, at the laser's photon energy
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10,
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2,
 *Raman, presented*). On the carried CO₂:
 
 ```python
@@ -798,13 +812,20 @@ made at $\pm\delta Q$ along each mode, at the laser's photon energy
 'Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu'
 >>> raman.band
 {'holds_a_band': True, 'found': 'gap'}
->>> [(k.index_1based, f"{k.strength_laser_a4_amu:.3g}", k.raman_active) for k in raman.modes]
-[(1, '7.08e-18', False), (2, '6.63e-16', False), (3, '0.000168', False), (4, '45.3', True)]
+>>> for k in raman.modes:                         # Å⁴/amu at the laser, and static
+...     print(k.index_1based, round(k.frequency_cm1, 2), f"{k.strength_laser_a4_amu:.3g}",
+...           f"{k.strength_static_a4_amu:.3g}", k.raman_active, k.state)
+1 324.7 7.08e-18 5.03e-18 False finished
+2 324.7 6.63e-16 5.37e-16 False finished
+3 1244.62 0.000168 0.000136 False finished
+4 1305.31 45.3 36.6 True finished
+>>> [n["name"] for n in raman.derived_from]
+['CO2.spectra.json', 'CO2.optical.nc']
 >>> [round(k.dq_amu12_ang, 4) for k in raman.modes], round(raman.modes[0].largest_move_ang, 5)
 ([0.1139, 0.1139, 0.0582, 0.0568], 0.02014)
 >>> loose = raman_view(co2, laser_nm=633, activity_share=1e-6)
->>> [k.raman_active for k in loose.modes]
-[False, False, True, True]
+>>> [k.raman_active for k in loose.modes], loose.cut["words"]
+([False, False, True, True], 'Raman-active above 4.53e-05 Å⁴/amu, 1e-06 of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu')
 >>> try:
 ...     raman_view(methanol, laser_nm=633)
 ... except Exception as exc:
@@ -815,10 +836,14 @@ methanol.spectra.json: this PySCF result's Raman is not SIESTA's optical route (
 - 633 nm is 1.95868 eV; the light is along z, the run's own; the
   broadening is the run's own unless you give `broaden_ev` (never below
   it).
+- Each mode's static strength is below its strength at the laser; every
+  mode's two calls `finished`; the view names the two files it was
+  computed from.
 - Only the symmetric stretch (mode 4) is Raman-active: the centre of
-  inversion leaves the antisymmetric stretch (mode 3) a residue, under the
-  cut.
-- At a share of a millionth, that residue reads active: the share is yours
+  inversion leaves the antisymmetric stretch (mode 3) a leftover, under the
+  cut (why, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+  § 2, *On the carried CO₂*).
+- At a share of a millionth, that leftover reads active: the share is yours
   to judge.
 - A PySCF result stores its Raman activity, computed at no laser, so it has
   no Raman view; its stored numbers are in § 2.
@@ -852,7 +877,7 @@ mark is false ([`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3).
 moves along its mode. It follows one of two rules, which the run's
 description chooses: `force_constant_step` and `zero_point_fraction` (the
 default, at a half). What each pushes, and why there are two, are
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9 (*The
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1 (*The
 Raman step*, and its *Why two rules*); the measurements behind it,
 [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 3.2b. On the carried CO₂'s modes, the second rule is what the run took:
@@ -880,6 +905,32 @@ the Raman step is one of force_constant_step, zero_point_fraction, not 'half'
 the run's rule's, equals the view's `dq_amu12_ang` above. A rule that is neither of the two
 is refused by name, by `raman_step_q` and `raman_step_words` alike — the
 last lines.
+
+**Raman across stages** — a SIESTA vibration with *Refine Raman* stages,
+read as one: `raman_stages` answers what the Results tab shows, each mode's
+strength from the stage with the finest cutoff that computed it, the others
+beside ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+§ 4, item 5). The folder below is illustrative: no run molbuilder ships has
+a *Refine Raman* stage, so these lines print nothing here; one run alone is
+`raman_view`, above.
+
+```python
+from molbuilder.postprocess import raman_stages
+
+table = raman_stages("Junction/vibration/AuBDTAu", laser_nm=633)
+for stage in table.stages:          # each stage's run, its cutoff, whether it merges
+    print(stage.stage, stage.run, stage.cutoff_ev, stage.merged)
+for mode in table.modes:            # each mode, merged
+    print(mode.index_1based, mode.strength_laser_a4_amu,   # the strength, Å⁴/amu
+          mode.stage, mode.cutoff_ev,                      # where it is from
+          [(o["stage"], o["strength_laser_a4_amu"]) for o in mode.others])
+data = table.to_wire()              # the whole table as plain data (dicts and lists)
+```
+
+`write_raman_stages` writes the same table as `<label>.raman-stages.json`,
+read back by `parse(path).payload`; the weights that choose which optical
+calls run, and what is coming, are `read_raman_order` and `raman_queue`
+(§ 1).
 
 ## 4. The thermochemistry and the orbitals
 
@@ -918,7 +969,7 @@ mode — the *nodes*: the Gauss rule's frames of the mode's thermal state at
 the probe's temperature — for a *window* of orbitals around the HOMO, and
 `m.probe` holds them (`None` for a mode it did not run on):
 
-- the levels at each node, their weighted average over the state and its
+- the levels at each probe node, their weighted average over the state and its
   shift from the equilibrium — the record's;
 - the views worked out from them: each level's slope along $Q$, its
   coupling $g$, its Huang–Rhys factor, the even part's share — the part of
@@ -935,8 +986,8 @@ the probe's temperature — for a *window* of orbitals around the HOMO, and
 What each number and each mark means, and when to trust it, is
 [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 5.6; the rules that give them — which number each mark blanks among
-them — are [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11,
-part 4. On the methanol's C–O stretch, at 300 K and three nodes:
+them — are [`engines/vibration-record.md`](?doc=engines/vibration-record.md)
+§ 4. On the methanol's C–O stretch, at 300 K and three nodes:
 
 ```python
 >>> p = v.mode(3).probe
@@ -1025,7 +1076,7 @@ Nine calls: the reference, then each of the four modes at $+\delta Q$ and
 $-\delta Q$. Each frame states its Fermi level and its Kohn–Sham HOMO–LUMO
 gap per spin channel, `call["homo_lumo_gap_ev"]` (`None` where it was not
 recorded) — where the optical sum's pairs of states begin
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item 6): the
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 6): the
 carried CO₂'s reference 8.37 eV, its one channel. Each frame's geometry is every atom in your order; a call's
 move from the reference is its side times $\delta Q$ times the mode's
 eigenvector — here both oxygens move by mode 1's bend, the held carbon not
@@ -1084,7 +1135,7 @@ steps.positions_ang.shape, round(steps.final_energy_ev, 4)
   from, in the status line's words; everything else — `output_file`,
   `run_state` — is the opened run's own, and the run's output file read
   directly gives the same answer as its folder. In the junction example of
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6, these
+  [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6, these
   lines would print:
 
   ```python
@@ -1119,8 +1170,16 @@ file's `mode` axis says. `atom_index_map(path)` answers any file of a run:
 ```
 
 The CO₂'s rows are listed by your index; your atom 2, the held carbon, was
-SIESTA's atom 0. [`model/overview.md`](?doc=model/overview.md) § 2.2b states
+SIESTA's atom 0. [`model/atom-index.md`](?doc=model/atom-index.md) § 5 states
 the rule.
+
+A SIESTA vibration's `relax` and `fc` runs list the atoms held first. A file
+SIESTA wrote there, such as its `.XV`, is in that engine order; the lines
+that put its rows in your order are in
+[`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)
+§ 4. On the command line, `molbuilder atom-index <file or run folder>`
+prints the table, and `--to-engine` / `--to-user` translate indices
+([`model/atom-index.md`](?doc=model/atom-index.md) § 5.4).
 
 ## 9. The export — the Results tab's files, written by a script
 
@@ -1130,7 +1189,7 @@ the calculation, and nothing into the calculation. The export itself — its
 one door, the asks each kind takes, what it answers, what it refuses — is
 [`model/datafiles.md`](?doc=model/datafiles.md) § 5a; a vibration's files
 and its own refusals are
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2
 (*Raman, presented*). Every name in the files is
 [`model/datafiles.md`](?doc=model/datafiles.md) § 9.2–§ 9.5.
 
@@ -1211,3 +1270,430 @@ group of the file is read is
 [`engines/optimization-postprocessing.md`](?doc=engines/optimization-postprocessing.md)
 § 6; every name in it,
 [`model/datafiles.md`](?doc=model/datafiles.md) § 9.5.
+
+## 10. The generic tools — one oscillator, a state, a distribution, random streams
+
+Beneath the vibration's own calls lie five generic ones — `Oscillator`,
+`states`, `dist`, `oscillator`, `sampling`: the quantum mechanics of one
+oscillator, a mode's state built in steps, the statistics of one
+coordinate, and random sampling. They know nothing of molecules; § 2a's
+`m.bind(...)` puts them on a mode, and a case no keyword names — one
+quantum on a warm mode, a quantum added then one removed — is a
+combination of them. Their rules are
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1:
+each call's equation, what it does step by step and what it refuses, and the
+four facts every call keeps — a state lives in $x = Q/Q_{\mathrm{zp}}$, a
+quantum state is its list over the levels, a count is an integer, a number
+is one finite real. The theory is
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+§ 2e. One import reaches all five:
+
+```python
+from molbuilder.postprocess import Oscillator, states, dist, oscillator, sampling
+```
+
+**The road from a state to frames and snapshots:**
+
+```mermaid
+flowchart LR
+    CH["a chain of steps<br/>states.thermal(...).add_quantum()"]
+    subgraph BIND["m.bind(chain): these steps on mode m"]
+        OSC["Oscillator(ν̃)<br/>the mode's: m.oscillator"]
+        ON[".on(oscillator)"]
+        ST["a state<br/>its list p₀, p₁, p₂, …"]
+        OF["dist.of_state(state)<br/>P(x), in x = Q/Q_zp"]
+        SC[".scaled(Q_zp)<br/>the distribution of Q, amu½·Å"]
+    end
+    CH --> ON
+    OSC --> ON --> ST --> OF --> SC
+    SC --> GR["gauss_rule(m)<br/>m frames and their weights"]
+    SC --> DR["draw(z)<br/>one coordinate per normal number"]
+    SC --> WA["weights_at(points)<br/>frames placed for another state"]
+    NS["sampling.normal_stream<br/>(seed, mode, 0)"] --> DR
+```
+
+A distribution alone, of no mode, answers the same three in $x$; binding
+it to a mode puts them in amu½·Å
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2).
+
+**A first example, end to end** — one quantum added to a 200 cm⁻¹ mode at
+300 K (an absorbed photon on a warm mode). Every output in this section is
+what running it printed, in this guide's one session (§ 1), numpy at
+four decimals; these examples read no run.
+
+```python
+>>> import numpy as np
+>>> np.set_printoptions(precision=4, suppress=True)
+>>> from molbuilder.postprocess import Oscillator, states, dist, oscillator, sampling
+>>> osc = Oscillator(200.0)
+>>> chain = states.thermal(temperature_k=300.0).add_quantum()
+>>> state = chain.on(osc)
+>>> state.words
+'thermal at 300 K (0.621 mean quanta); one quantum added'
+>>> round(state.mean_quanta, 4)
+2.2426
+>>> state.populations[:6]
+array([0.    , 0.3804, 0.2916, 0.1676, 0.0856, 0.041 ])
+>>> d = dist.of_state(state)
+>>> type(d).__name__
+'QuantumAdded'
+>>> x, w = d.gauss_rule(3)
+>>> x, w
+(array([-3.2718,  0.    ,  3.2718]), array([0.2562, 0.4876, 0.2562]))
+>>> x * osc.zero_point_amplitude_amu12_ang
+array([-0.9499,  0.    ,  0.9499])
+>>> z = sampling.normal_stream((7, 1, 0), 4)
+>>> z
+array([ 0.3474, -2.3379, -0.3389, -0.6831])
+>>> d.draw(z)
+array([ 1.3019, -4.5589, -1.2805, -2.0086])
+```
+
+Read it in order: the chain is written without a frequency; placed on the
+oscillator it becomes a state with a list (no level 0 — a quantum was
+added); its distribution gives three frames and their weights; the frames
+times $Q_{\mathrm{zp}}$ are coordinates in amu½·Å; four normal numbers of
+seed 7's stream for mode 1 give four drawn coordinates.
+
+Below, module by module, each call at work; what it is, its equation, what
+it does step by step and what it refuses are
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1,
+under the same name.
+
+### 10.1 `oscillator` — one harmonic oscillator of a frequency
+
+Each call's rule:
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1,
+module 1.
+
+**`Oscillator(frequency_cm1)`** — one mode of a wavenumber: its zero-point
+amplitude, its quantum, the Bose–Einstein mean and its inverse, the
+classical spread; a negative frequency refused.
+
+```python
+>>> osc = Oscillator(200.0)
+>>> round(osc.zero_point_amplitude_amu12_ang, 4)
+0.2903
+>>> round(osc.quantum_ev, 5)
+0.0248
+>>> round(osc.bose_einstein_mean_quanta(300.0), 4)
+0.6213
+>>> round(osc.bose_einstein_temperature(1.0), 1)
+415.1
+>>> round(osc.classical_spread(300.0), 4)
+1.444
+>>> Oscillator(-50.0)
+Traceback (most recent call last):
+  ...
+ValueError: an oscillator needs a positive frequency, in cm⁻¹; got -50.0
+```
+
+**The mechanics on a wavenumber** — the same formulas as the `oscillator`
+module's functions, in amu½·Å: an array of frequencies gives an array, and
+an imaginary mode has no zero-point amplitude.
+
+```python
+>>> oscillator.bose_einstein_mean_quanta(np.array([50.0, 200.0, 1600.0]), 300.0)
+array([3.6902, 0.6213, 0.0005])
+>>> qzp = oscillator.zero_point_amplitude_amu12_ang(200.0)
+>>> round(oscillator.thermal_spread_amu12_ang(qzp, 200.0, 300.0), 4)
+0.4348
+>>> round(oscillator.classical_spread_amu12_ang(200.0, 300.0), 4)
+0.4192
+>>> print(oscillator.zero_point_amplitude_amu12_ang(200.0, has_imag=True))
+None
+```
+
+**`level_wavefunction(n, x)`, `level_density(n, x)`** — level 1's density at
+three points, and level 5's integrating to 1.
+
+```python
+>>> oscillator.level_density(1, np.array([0.0, 1.0, 2.0]))
+array([0.   , 0.242, 0.216])
+>>> xs = np.linspace(-12.0, 12.0, 4801)
+>>> round(float((oscillator.level_density(5, xs) * (xs[1] - xs[0])).sum()), 10)
+1.0
+```
+
+**`level_moment(n, k)`** — level 1's averages of $x^k$, and level 10's
+fourth against its closed form.
+
+```python
+>>> [round(oscillator.level_moment(1, k), 9) for k in (1, 2, 4, 6)]
+[0.0, 3.0, 15.0, 105.0]
+>>> round(oscillator.level_moment(10, 4), 9), 3 * (2 * 10**2 + 2 * 10 + 1)
+(663.0, 663)
+```
+
+**`lowering_matrix(lo, hi)`, `raising_matrix(lo, hi)`,
+`position_matrix(lo, hi)`** — the position on the first four levels, and
+the raising matrix the lowering one's transpose.
+
+```python
+>>> oscillator.position_matrix(0, 4)
+array([[0.    , 1.    , 0.    , 0.    ],
+       [1.    , 0.    , 1.4142, 0.    ],
+       [0.    , 1.4142, 0.    , 1.7321],
+       [0.    , 0.    , 1.7321, 0.    ]])
+>>> np.allclose(oscillator.raising_matrix(0, 4), oscillator.lowering_matrix(0, 4).T)
+True
+```
+
+### 10.2 `oscillator_state` (`states`) — a mode's state, built in steps
+
+Each call's rule:
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1,
+module 2.
+
+**`.reduced()`** — two chains that make one state compare equal; a quantum
+taken from the ground state refused.
+
+```python
+>>> states.ground().add_quantum().add_quantum().reduced() == states.level(2)
+True
+>>> states.level(1).remove_quantum().reduced() == states.ground()
+True
+>>> states.ground().remove_quantum()
+Traceback (most recent call last):
+  ...
+ValueError: a quantum cannot be removed from a state that holds none -- the ground state, or a thermal state at exactly 0 K or of no mean quanta
+```
+
+**`.on(oscillator, temperature_k=None, precision=1e-16)`** — a chain placed
+on the 200 cm⁻¹ oscillator: its list, how many levels each cut keeps, its
+mean and its words; an open start's temperature given where it is placed,
+and one that conflicts with the start's own refused.
+
+```python
+>>> warm = states.thermal(temperature_k=300.0).on(osc)
+>>> warm.populations[:4]
+array([0.6168, 0.2364, 0.0906, 0.0347])
+>>> warm.populations.size, warm.populations_for(0).size
+(57, 39)
+>>> round(warm.mean_quanta, 4)
+0.6213
+>>> s = states.thermal(mean_quanta=1.0).add_quantum().remove_quantum().on(osc)
+>>> s.words
+'thermal, 1 mean quantum; one quantum added; one quantum removed'
+>>> round(s.mean_quanta, 4)
+3.3333
+>>> states.thermal().on(osc, temperature_k=77.0).words
+'thermal at 77 K (0.0244 mean quanta)'
+>>> states.thermal(temperature_k=300.0).on(osc, temperature_k=77.0)
+Traceback (most recent call last):
+  ...
+ValueError: the chain's thermal start names its own temperature, 300 K; 77 K given here conflicts with it -- give one
+```
+
+**`Step`, `Chain`** — a chain's steps, and a chain built by hand with a
+misspelled step refused by name.
+
+```python
+>>> states.thermal(temperature_k=300.0).add_quantum().steps
+(Step(name='thermal', values=(('temperature_k', 300.0),)), Step(name='add_quantum', values=()))
+>>> states.Chain((states.Step("thermal", (("mean_quanta", 1.0),)), states.Step("add_quantm")))
+Traceback (most recent call last):
+  ...
+ValueError: after its start a chain holds add_quantum and remove_quantum, each of no value; got Step(name='add_quantm', values=())
+```
+
+**`chain.with_temperature(temperature_k)`, `words_with_source(source)`** —
+an open start filled while the chain stays unplaced, and the words that say
+where a temperature came from; a start that names its own refused.
+
+```python
+>>> states.thermal().with_temperature(77.0).words
+'thermal at 77 K'
+>>> states.thermal().add_quantum().on(osc, temperature_k=300.0).words_with_source("the record's")
+"thermal at 300 K (0.621 mean quanta), the record's temperature; one quantum added"
+>>> states.classical_thermal().with_temperature(300.0).words_with_source("the motion's")
+"the classical bell curve at 300 K, the motion's temperature, no zero-point motion"
+>>> states.thermal(temperature_k=300.0).with_temperature(77.0)
+Traceback (most recent call last):
+  ...
+ValueError: thermal names its own temperature or mean; a temperature fills only an open one
+```
+
+**`chain.words`, `chain.to_record()`, `Chain.from_record(record)`** — a
+chain in words, as a frame set records it, and made again from that record;
+a record that starts with an event refused.
+
+```python
+>>> c = states.thermal().add_quantum()
+>>> c.words
+'thermal, its temperature open; one quantum added'
+>>> c.on(osc, temperature_k=300.0).words
+'thermal at 300 K (0.621 mean quanta); one quantum added'
+>>> c.to_record()
+[{'step': 'thermal', 'values': {}}, {'step': 'add_quantum', 'values': {}}]
+>>> states.Chain.from_record(c.to_record()) == c
+True
+>>> states.Chain.from_record([{"step": "add_quantum", "values": {}}])
+Traceback (most recent call last):
+  ...
+ValueError: a chain starts with ground, level, thermal or classical_thermal; its first step is 'add_quantum'
+```
+
+### 10.3 `distribution` (`dist`) — one coordinate's distribution
+
+Each call's rule:
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1,
+module 3.
+
+**`Scaled(base, scale)`, `d.scaled(scale)`** — the ground state's bell curve
+put in amu½·Å by the mode's zero-point amplitude; two scales multiplied; a
+scale of 0 refused.
+
+```python
+>>> q = dist.Gaussian(1.0).scaled(osc.zero_point_amplitude_amu12_ang)
+>>> round(q.moment(2), 6), round(osc.zero_point_amplitude_amu12_ang ** 2, 6)
+(0.084288, 0.084288)
+>>> q.gauss_rule(3)[0]
+array([-0.5029,  0.    ,  0.5029])
+>>> dist.Gaussian(1.0).scaled(2.0).scaled(3.0).scale
+6.0
+>>> dist.Gaussian(1.0).scaled(0.0)
+Traceback (most recent call last):
+  ...
+ValueError: a scale is a positive number; got 0.0
+```
+
+**`from_record(record)`** — a distribution made again from its record; a
+record missing its number refused.
+
+```python
+>>> rec = dist.QuantumAdded(0.62).to_record()
+>>> rec
+{'family': 'QuantumAdded', 'nbar': 0.62}
+>>> dist.from_record(rec).moment(4) == dist.QuantumAdded(0.62).moment(4)
+True
+>>> dist.from_record({"family": "Level"})
+Traceback (most recent call last):
+  ...
+ValueError: a Level record states its n; got {'family': 'Level'}
+```
+
+**`of_state(state)`, and a list of your own** — the family each chain gives;
+a Poisson list of your own as a `LevelList`, which need not be normalised;
+the closed form and the list agreeing on one state.
+
+```python
+>>> for c in (states.thermal(temperature_k=300.0), states.thermal(temperature_k=300.0).add_quantum(),
+...           states.level(2), states.classical_thermal(temperature_k=300.0),
+...           states.thermal(temperature_k=300.0).remove_quantum().remove_quantum()):
+...     print(type(dist.of_state(c.on(osc))).__name__)
+Gaussian
+QuantumAdded
+Level
+Gaussian
+LevelList
+>>> from math import exp, factorial
+>>> poisson = dist.LevelList([exp(-3.0) * 3.0**n / factorial(n) for n in range(60)])
+>>> round(poisson.moment(2), 9)
+7.0
+>>> dist.LevelList([2.0, 2.0]).populations
+array([0.5, 0.5])
+>>> a = dist.of_state(states.thermal(temperature_k=300.0).add_quantum().on(osc))
+>>> b = dist.LevelList(states.thermal(temperature_k=300.0).add_quantum().on(osc).populations)
+>>> round(a.moment(4), 10), round(b.moment(4), 10)
+(58.7174854798, 58.7174854798)
+```
+
+**`gauss_rule(nodes)`** — one quantum's three frames and their weights,
+reproducing its averages of $x^2$ and $x^4$.
+
+```python
+>>> lvl = dist.Level(1)
+>>> x3, w3 = lvl.gauss_rule(3)
+>>> x3, w3
+(array([-2.2361,  0.    ,  2.2361]), array([0.3, 0.4, 0.3]))
+>>> [round(float((w3 * x3**k).sum()), 9) for k in (2, 4)], [round(lvl.moment(k), 9) for k in (2, 4)]
+([3.0, 15.0], [3.0, 15.0])
+```
+
+**`quantile(p)`, `draw(z)`** — the bell curve's draws, $\sigma z$; one
+quantum's draws, a mirrored pair exact and each draw's chance equal to its
+normal number's; its middle.
+
+```python
+>>> g = dist.Gaussian(1.5)
+>>> g.draw(np.array([-1.0, 0.0, 1.0]))
+array([-1.5,  0. ,  1.5])
+>>> from statistics import NormalDist
+>>> one = dist.Level(1)
+>>> z = np.array([-0.05, 0.05, 1.2])
+>>> xs = one.draw(z)
+>>> xs
+array([-0.5473,  0.5473,  2.0754])
+>>> np.round(one.cdf(xs), 8), np.round([NormalDist().cdf(v) for v in z], 8)
+(array([0.4801, 0.5199, 0.8849]), array([0.4801, 0.5199, 0.8849]))
+>>> float(one.quantile(0.5))
+0.0
+```
+
+**`points_weights`, through `weights_at`** — the five frames of 300 K
+re-weighted for 77 K: their weights, the degree they are exact to, the share
+beyond the outermost, the weights below zero; the 300 K frames read back as
+their own rule; a written set's coordinates in amu½·Å put in $x$ first.
+
+```python
+>>> hot = dist.of_state(states.thermal(temperature_k=300.0).on(osc))
+>>> cold = dist.of_state(states.thermal(temperature_k=77.0).on(osc))
+>>> frames, own_w = hot.gauss_rule(5)
+>>> pw = cold.weights_at(frames)
+>>> pw.weights
+array([-0.002,  0.136,  0.732,  0.136, -0.002])
+>>> pw.exact_to_degree, pw.own, round(pw.beyond, 8), pw.below_zero
+(5, False, 2.946e-05, (0, 4))
+>>> hot.weights_at(frames, written=own_w).own
+True
+>>> q_written = frames * osc.zero_point_amplitude_amu12_ang
+>>> np.allclose(cold.weights_at(q_written / osc.zero_point_amplitude_amu12_ang).weights, pw.weights)
+True
+```
+
+### 10.4 `sampling` — random streams, and the statistics of results
+
+Each call's rule:
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1,
+module 4.
+
+**`normal_stream(key, size, start=0)`** — mode 1's numbers of seed 7, the
+same stream continued from 3, mode 2's, and a key's trailing zero left out.
+
+```python
+>>> sampling.normal_stream((7, 1, 0), 5)
+array([ 0.3474, -2.3379, -0.3389, -0.6831,  0.6629])
+>>> sampling.normal_stream((7, 1, 0), 2, start=3)
+array([-0.6831,  0.6629])
+>>> sampling.normal_stream((7, 2, 0), 2)
+array([ 0.1751, -0.5107])
+>>> np.array_equal(sampling.normal_stream((7, 1), 5), sampling.normal_stream((7, 1, 0), 5))
+True
+```
+
+**`pair_means(values, weights)`, `even_odd_parts(values, weights)`,
+`mean_with_error(units, weights)`** — six values in three mirrored pairs:
+the pairs' means, the mean and its error, the even and odd parts; an odd
+count, and weights that do not sum to 1, refused.
+
+```python
+>>> v = np.array([1.30, 0.90, 1.12, 1.04, 0.98, 1.10])
+>>> w = np.full(6, 1 / 6)                           # each snapshot's weight, as the set stores it
+>>> sampling.pair_means(v, w).means
+array([1.1 , 1.08, 1.04])
+>>> mean, err = sampling.mean_with_error(*sampling.pair_means(v, w))
+>>> round(float(mean), 6), round(float(err), 6)
+(1.073333, 0.017638)
+>>> even, odd = sampling.even_odd_parts(v, w)
+>>> round(float(even), 6), round(float(odd), 6)
+(0.030551, 0.131149)
+>>> sampling.pair_means(v[:5], w[:5])
+Traceback (most recent call last):
+  ...
+ValueError: mirrored pairs come two by two -- each snapshot followed by its mirror, frame 0 left out; got 5 values
+>>> sampling.mean_with_error(v, np.full(6, 0.2))
+Traceback (most recent call last):
+  ...
+ValueError: the weights sum to 1.2000000000000002, not 1 within 1e-06 -- each value's share of the mean, summing to 1
+```

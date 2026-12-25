@@ -7,7 +7,7 @@ supervisor discipline this copies (pidfile, verify-before-signal, a status that
 answers two questions); [`ops/installation.md`](?doc=ops/installation.md) — the
 per-backend env model and the recipe registry;
 [`ops/access-control.md`](?doc=ops/access-control.md) — what exposing a kernel
-means; [`overview.md`](?doc=web/overview.md) — the tab registry.
+means; [`web/tabs.md`](?doc=web/tabs.md) § 1 — the tab list.
 
 ## The short version
 
@@ -21,19 +21,15 @@ means; [`overview.md`](?doc=web/overview.md) — the tab registry.
 | **Nothing runs until asked.** No kernel on page load; idle kernels are culled by Jupyter's own timeouts | § 4 |
 | **A live kernel is arbitrary code execution.** Starting one, stopping one and reaching one through `/jupyter/` are one privilege. That is a decision, not a side effect of adding a tab | § 6 |
 
-```
-   browser ──HTTP(S)─▶ molbuilder (:8888)   the tab, its control API, and
-                           │                /jupyter/… passed through
-                           │
-                           ├──HTTP + WebSocket──▶ jupyter server (127.0.0.1:8889)
-                           │                           │
-                           │                           └── ipykernel, ipykernel, …
-                           │                               each in its OWN session --
-                           │                               Jupyter collects them
-                           │
-                           └── shepherd ── <mgr> run ── jupyter server
-                               └───────────────────────────┘
-                                 one process group: a stop takes all three
+```mermaid
+flowchart LR
+  subgraph G["one process group: a stop takes all three"]
+    S["shepherd"] --> R["&lt;mgr&gt; run"] --> J["jupyter server<br/>127.0.0.1:8889 (serve + 1)"]
+  end
+  B["browser"] -->|"HTTP(S)"| M["molbuilder on its port (:8888)<br/>the tab, its control API,<br/>and /jupyter/… passed through"]
+  M -->|"HTTP + WebSocket"| J
+  M --> S
+  J --> K["ipykernel, ipykernel, …<br/>each in its OWN session —<br/>Jupyter collects them"]
 ```
 
 ---
@@ -43,7 +39,7 @@ means; [`overview.md`](?doc=web/overview.md) — the tab registry.
 The **shape** of the integration: which process talks to which, who starts and
 stops what, and what must be true when molbuilder exits. It does not own
 Jupyter's own configuration surface, nor the recipe's package list — that is
-`recipes.py` and `installation.md`.
+`recipes.py` and [`ops/installation.md`](?doc=ops/installation.md).
 
 ## 2. Through molbuilder's port
 
@@ -123,8 +119,7 @@ Three things make that honest rather than mysterious:
 **The derivation does not change.** `p + 1000` moves the collision without
 removing it, and letting Jupyter choose freely makes the runtime file
 authoritative for a port the pass-through derives — which is the design
-`port_retries = 0` was chosen against. *(User question 2026-09-15;
-[`archive/2026-10-08-plan-consolidation.md`](?doc=archive/2026-10-08-plan-consolidation.md) § 5n, J15.)*
+`port_retries = 0` was chosen against. *(User question 2026-09-15.)*
 
 ## 3. The lifecycle
 
@@ -169,7 +164,7 @@ group membership, so a new session does not disable it.
 
 ### 3.3 Reconciliation at startup
 
-Layers 1 and 2 cannot cover a machine crash, or a survivor that was re-parented
+The death signal (§ 3.1) and the process group (§ 3.2) cannot cover a machine crash, or a survivor that was re-parented
 before the signal landed. On startup molbuilder reads the pidfile and, **only
 if the pid is alive and its `/proc/<pid>/cmdline` shows a Jupyter we started**,
 stops it. Same rule `serve_daemon` states: a stale file whose pid was recycled
@@ -211,15 +206,15 @@ because you clicked its name is a tab you cannot look at safely.)*
 
 ### 4.0 The states — the table the tab is built from
 
-The code is a literal table (`STATES` in `jupyternb/index.js`) and this is
-the same list in the same order. **First match wins**, so the order is the
-contract.
+The code is a literal table (`STATES` in `jupyternb/index.js`): rows 1–9
+are `STATES`, in this order, and **first match wins**, so the order is the
+contract; row 10 is reached without a payload, so it is not in `STATES`.
 
 | # | State | When | Shows | Waits |
 |---|---|---|---|---|
 | 1 | **env-missing** | the env is not installed | the install command — the env is **opt-in**, so this is ordinary and not an error | 60 s |
 | 2 | **not-yours** | running and answering, and this viewer may not control it | that using a kernel is an admin action (§ 6). Nothing is framed: every `/jupyter/` request would be refused | 30 s |
-| 3 | **opening** | answering, **nothing to restore**, and the projects sidebar has not resolved its root | *"Opening JupyterLab…"* | the sidebar's answer (`projects.md` § 5) → 4; when the sidebar cannot resolve the root, 4 at the projects root |
+| 3 | **opening** | answering, **nothing to restore**, and the projects sidebar has not resolved its root | *"Opening JupyterLab…"* | the sidebar's answer ([`web/projects.md`](?doc=web/projects.md) § 5) → 4; when the sidebar cannot resolve the root, 4 at the projects root |
 | 4 | **framed** | running and answering | the framed JupyterLab, what it has open, and a Stop button *if this viewer may control it* | 30 s heartbeat |
 | 5 | **starting** | the process is up but not serving | *"…up but not answering yet"* | 1.5 s, **30 s** → wedged, with **Check again** and Stop |
 | 6 | **asked** | Start was clicked and nothing is up yet | *"Starting…"* | 1.2 s, **15 s** → the port clash if there is one (§ 2.1), else *"none started"* naming **both** logs, with **Check again** |
@@ -247,7 +242,7 @@ known put every new notebook in `projects/` however carefully a folder had
 been picked. It waits on the sidebar's answer rather than polling — each
 poll costs the server two blocking round-trips to Jupyter — and needs no
 budget, because that answer always comes: the root, or why the sidebar's
-start could not resolve it ([`projects.md`](?doc=web/projects.md) § 5), and
+start could not resolve it ([`web/projects.md`](?doc=web/projects.md) § 5), and
 then the tab opens at the projects root. When there is no such door on the
 page at all, state 3 simply does not match and state 4 takes it.
 
@@ -301,8 +296,8 @@ projects root instead of the selected folder.
 
 **The folder is carried exactly once.** `status` reports `workspace_saved`,
 and the tab uses it to decide the URL: with no workspace this is the first
-framing since the server started, so the URL carries the selected folder
-(`<base>/lab/tree/<folder>`) and Lab opens there; with one, the URL carries no tree
+framing since the server started, so the URL carries the folder this tab
+keeps (§ 4.3; `<base>/lab/tree/<folder>`) and Lab opens there; with one, the URL carries no tree
 path at all and nothing competes with the restore. Asking the **server** —
 rather than remembering in the browser — is what keeps the two halves from
 disagreeing: the wipe and the flag read the same directory, and nothing has
@@ -357,8 +352,15 @@ starts it, by `test_jupyter_contract.py`.)*
 **Lab's own file browser decides.** Its current folder is what the Launcher
 creates in, and molbuilder cannot see or set it once the frame is live —
 re-pointing the frame means reloading it, which discards every open document.
-The projects sidebar still chooses where Lab *opens* (the frame URL is
-`<base>/lab/tree/<selected folder>`), and after that the person is driving.
+The projects sidebar still chooses where Lab *opens*, though this tab
+mounts it without showing it (`data-sidebars-hidden`,
+[`web/tabs.md`](?doc=web/tabs.md) § 1): Lab's own file browser is the one shown,
+and a second tree of the same folders would offer a control that does not
+decide where a notebook saves. Lab opens at the folder this tab keeps — its
+own place, as every tab keeps one ([`web/projects.md`](?doc=web/projects.md)
+§ 2), on the tab's first visit the most recent folder picked on any tab —
+the frame URL `<base>/lab/tree/<that folder>`; after that the person is
+driving.
 
 So the tab states the fact it can know rather than the one it would like to.
 `jupyter.open_notebooks` asks Jupyter's own `GET /api/sessions` and the control
@@ -389,7 +391,7 @@ molbuilder jupyter start | stop | restart | status
 
 plus a blueprint the tab calls. `status` answers **two** questions separately —
 *process up* and *answering its own endpoint* — for the reason
-`deployment.md` gives: the wedge worth catching is a server that is up and not
+[`ops/deployment.md`](?doc=ops/deployment.md) § 1.0b gives: the wedge worth catching is a server that is up and not
 answering.
 
 **`start` and `restart` read `molbuilder.json` before they signal**, and so
@@ -401,8 +403,7 @@ keeps for the server ([`ops/deployment.md`](?doc=ops/deployment.md) § 1.0b).
 
 ### 5.1 `GET /api/jupyter/status` — the payload, stated once
 
-**Seventeen keys, authored in two modules and read by a third**
-([`archive/2026-10-08-plan-consolidation.md`](?doc=archive/2026-10-08-plan-consolidation.md) § 5n, J5). `jupyter.status()` produces eight, the blueprint adds
+**Seventeen keys, authored in two modules and read by a third.** `jupyter.status()` produces eight, the blueprint adds
 eight in one expression, `ok` is the envelope. `jupyternb/index.js` reads
 **fifteen** of them — `pid_state` and `url` are produced for the CLI's
 `jupyter status`, and the tab deliberately ignores `url` (see its row). This table is the
@@ -445,9 +446,10 @@ registered** and answer:
 | **202** | the signal was delivered |
 | **409** | the supervisor refused it — or, on `start`, `molbuilder.json` cannot be read, in the file's own words (§ 5) |
 
-One gate, one refusal, both in `_refuse()`. They are always registered, so
-the app's URL map never depends on how the process was started, and a test
-reaches them.
+One gate, one refusal, both in `_refuse()`. Why the routes are always
+registered and answer 404 per request is
+[`ops/access-control.md`](?doc=ops/access-control.md) § 2.0, item 1; it also lets
+a test reach them.
 
 ## 6. What this exposes
 
@@ -456,22 +458,14 @@ That is a deliberate decision, not an implication of having added a tab, so
 here is the rule that ships.
 
 **Starting one, stopping one and reaching one through `/jupyter/` are the
-same privilege**, and `_may_control` (`web/blueprints/jupyter.py`) grants all
-three together:
-
-1. an **admin** request may (`web/admin.py` — with no `admin` section
-   configured, that is anyone who can sign in, per `access-control.md` § 5);
-2. otherwise, if **sign-in is configured at all**, nobody else may;
-3. otherwise — an unauthenticated molbuilder — a **loopback** peer that asked
-   for the page by a **loopback name** (`localhost`, `127.0.0.1`, `::1`) may.
-
-Rule 3 is the one worth reading twice. "No sign-in configured" does not imply
-a loopback bind, so an unauthenticated molbuilder can legitimately be
-listening on a network interface, and there the check is the peer. And the
-peer alone is not enough: a web page from anywhere whose name its owner
-points at `127.0.0.1` is fetched by the browser on this machine, so it
-arrives from loopback too — the name it was asked by is that page's own, and
-is what refuses it.
+same privilege.** Who may is [`ops/access-control.md`](?doc=ops/access-control.md)
+§ 2.0: an admin (`web/admin.py`; with no `admin` section configured, anyone who
+can sign in — [`ops/access-control.md`](?doc=ops/access-control.md) § 5); with
+sign-in configured, nobody else; with none, a loopback caller that asked for the
+page by a loopback name (`localhost`, `127.0.0.1`, `::1`) — why the name and not
+the peer alone, and why no sign-in does not mean a loopback bind, is that
+section's item 3. `_may_control` (`web/blueprints/jupyter.py`) grants the three
+together.
 
 **The pass-through asks the same gate as the buttons** — `404` with no
 supervisor to hold a notebook, `403` for a caller who may not control it — on
@@ -498,7 +492,7 @@ another trait name fails too.
 ## 7. The env
 
 `molbuilder-jupyternb`, one recipe in the registry like every other backend
-(`installation.md` § 1), and it holds **everything a notebook needs**: the
+([`ops/installation.md`](?doc=ops/installation.md) § 1), and it holds **everything a notebook needs**: the
 JupyterLab server, the `ipykernel` a cell runs on, and the analysis stack —
 `numpy`, `scipy`, `pandas`, `matplotlib`. Jupyter is installed, activated and
 runs here. **No other env carries notebook tooling.** **It starts as this
@@ -519,7 +513,7 @@ made through molbuilder's own Structure API — the motion toolkit
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)), which
 imports with this env's packages and so makes frame sets here, as its example
 notebook does, or a person's script, `with_frames` and `set_customized` —
-written by the codec with its sidecar (`model/structure.md` § 2.2e). A file `ase` writes carries no
+written by the codec with its sidecar ([`model/structure.md`](?doc=model/structure.md) § 2.2e). A file `ase` writes carries no
 sidecar, and its comment line is never metadata
 ([`model/structure.md`](?doc=model/structure.md) § 2.3), so it reads as atoms
 and coordinates only.
@@ -532,7 +526,8 @@ started with molbuilder's own source folder on its Python path
 which a kernel it starts inherits — so a cell imports the molbuilder that
 wrote the files it reads, `from molbuilder.postprocess import parse,
 atom_index_map` ([`model/parse.md`](?doc=model/parse.md) § 3,
-[`model/overview.md`](?doc=model/overview.md) § 2.2b): nothing installed into
+[`model/atom-index.md`](?doc=model/atom-index.md) § 5.4; how to read a run's
+results from a notebook, [`engines/reading-results.md`](?doc=engines/reading-results.md)): nothing installed into
 this env, no second copy to drift. *(Measured 2026-10-23: outside the
 checkout, `import molbuilder` fails in this env; with the source on the path,
 `molbuilder.parse`, `runs`, `structure`, `atom_permutation` and both data
@@ -542,50 +537,62 @@ it.
 
 **And molbuilder's example notebooks**, in the projects tree's
 `notebooks/examples/` (their one rule,
-[`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6): the
-tab opens them there — Lab's file browser starts at the projects root, its
-`root_dir` (§ 4.3) — each on this env's kernel: the vibration module's,
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5): the
+tab opens them there — Lab's tree is rooted at the projects root
+(`ServerApp.root_dir`), so `notebooks/examples/` is in it — each on this
+env's kernel: the vibration module's,
 worked on the two vibration runs molbuilder carries
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1),
 transport's by hand on a model chain and on a transport calculation of the
-person's ([`engines/transport.md`](?doc=engines/transport.md) § 1.3, *The notebook*).
+person's ([`engines/transport-physics.md`](?doc=engines/transport-physics.md) § 2.11, *The notebook*).
 
 **And the notebook saved as a PDF, as Lab shows it** *(the user, 2026-12-08:
-"add webpdf to the recipe")*: nbconvert's WebPDF export — Lab's *File ▸ Save
-and Export Notebook As ▸ WebPDF*, or `jupyter nbconvert --to webpdf` — prints
-the notebook's page in a headless Chromium: the math as MathJax typesets it,
-Markdown's tables, the plots, a mermaid diagram. The env carries `nbconvert`
-and Playwright's Python bindings (`playwright-python`, conda-forge's), and
-its install puts Chromium **inside the prefix**, never in `~/.cache`
-(`envs.recipes.CHROMIUM_INTO_THE_PREFIX`, the host env's own step for its
-page tests), so removing the env removes the browser. **The page it prints
-is molbuilder's, with mermaid set up before it loads** (`molbuilder/envs/webpdf/`,
-the template `molbuilder-webpdf` on nbconvert's own): on nbconvert's page
-(7.17.1) mermaid draws every diagram itself as the page loads, before
-nbconvert has set it up, and each diagram printed as an empty warning box.
-**And every cell's content fits the paper** *(the user, 2026-12-08: "we need
-markup and the code cells to constrain the size of their output … such that
-all becomes more readable")*: the export typesets the page in a window
-1280 px wide and prints it on Letter less 0.5 in margins, a 7.5 in column,
-and a display formula or a code line wider than its cell was cut at the
-cell's edge. molbuilder's page is laid out at the paper's width from its
-load; a formula still wider than its column is shrunk whole to fit it —
-never broken across lines, where MathJax's own breaks split a product and
-set a matrix's name apart from it — code wraps, and a figure is at most its
-column. On the shipped transport example three formulas of 87 were cut and
-none is; on the vibration example two of 255 and none (2026-12-08, the
-pages printed and looked at). The install copies the template under the prefix's `share/jupyter` and
-names it in `etc/jupyter/jupyter_config.json`, the one file both
-`jupyter nbconvert` and the notebook's server read (the server is handed a
-config file of its own, § 4.2). Its check finds the export set up with that
-page and starts and closes the browser, offline; that a diagram is drawn
-was seen on a printed page (2026-12-08) and is not a suite test, whose
-runs connect to this machine only ([`process/testing.md`](?doc=process/testing.md)
-§ 2b). What it does not install: the system libraries Chromium
-needs, which need root (`playwright install-deps` is never run); and the page
-loads MathJax and mermaid from cdnjs.cloudflare.com as it prints, so a
-machine offline prints the math as its TeX. The LaTeX road (*PDF*: pandoc and
-a TeX) is not carried.
+"add webpdf to the recipe")*.
+
+*What you do.* nbconvert's WebPDF export — Lab's *File ▸ Save and Export
+Notebook As ▸ WebPDF*, or `jupyter nbconvert --to webpdf`. It prints the notebook's page in a headless
+Chromium: the math as MathJax typesets it, Markdown's tables, the plots, a
+mermaid diagram, and every cell's content fitted to the paper *(the user,
+2026-12-08: "we need markup and the code cells to constrain the size of their
+output … such that all becomes more readable")* — a formula wider than its
+column shrunk whole, code wrapped, a figure at most its column. The page loads
+MathJax and mermaid from cdnjs.cloudflare.com as it prints, so a machine
+offline prints the math as its TeX. The LaTeX road (*PDF*: pandoc and a TeX)
+is not carried.
+
+*How it is built:*
+
+- **The browser lives in the env.** The env carries `nbconvert` and
+  Playwright's Python bindings (`playwright-python`, conda-forge's), and its
+  install puts Chromium **inside the prefix**, never in `~/.cache`
+  (`envs.recipes.CHROMIUM_INTO_THE_PREFIX`, the host env's own step for its
+  page tests), so removing the env removes the browser. What it does not
+  install: the system libraries Chromium needs, which need root
+  (`playwright install-deps` is never run).
+- **The page it prints is molbuilder's, with mermaid set up before it loads**
+  (`molbuilder/envs/webpdf/`, the template `molbuilder-webpdf` on nbconvert's
+  own): on nbconvert's page (7.17.1) mermaid draws every diagram itself as the
+  page loads, before nbconvert has set it up, and each diagram printed as an
+  empty warning box.
+- **Laid out at the paper's width from its load.** The export typesets the
+  page in a window 1280 px wide and prints it on Letter less 0.5 in margins, a
+  7.5 in column. On nbconvert's own page a display formula or a code line
+  wider than its cell was cut at the cell's edge; molbuilder's page is laid
+  out at the paper's width from its load. A formula still wider than its
+  column is shrunk
+  whole to fit it — never broken across lines, where MathJax's own breaks
+  split a product and set a matrix's name apart from it. On the shipped
+  transport example three formulas of 87 were cut and none is; on the
+  vibration example two of 255 and none (2026-12-08, the pages printed and
+  looked at).
+- **Where the template is named.** The install copies the template under the
+  prefix's `share/jupyter` and names it in `etc/jupyter/jupyter_config.json`,
+  the one file both `jupyter nbconvert` and the notebook's server read (the
+  server is handed a config file of its own, § 4.2).
+- **How it is checked.** Its check finds the export set up with that page and
+  starts and closes the browser, offline; that a diagram is drawn was seen on
+  a printed page (2026-12-08) and is not a suite test, whose runs connect to
+  this machine only ([`process/testing.md`](?doc=process/testing.md) § 2b).
 
 **It still holds no calculation engine** — no `pyscf`, `siesta` or `rdkit`.
 Running one from a notebook would be a second place to run a calculation,
@@ -600,18 +607,18 @@ is bounded, not zero.
 `tornado` and six more into an env whose only job is reproducible
 calculation. A job env stays a job env.)*
 
-## 8. Status
+## 8. Where it lives
 
-**Built** *(2026-09-14)*, and § 3.4 — parented to the supervisor — is the
-decision the user took against the two alternatives (dying with the server
-child, or fully independent with its own pidfile).
-
-Where it lives: `molbuilder/jupyter.py` (the lifecycle, the shepherd, and the
+It lives in `molbuilder/jupyter.py` (the lifecycle, the shepherd, and the
 generated Lab settings), `serve_daemon` (the two signals, the stop-on-exit,
 and the startup reconciliation — done with its own helpers, because it may
 import nothing of the application), `web/blueprints/jupyter.py` (status ·
 start · stop · the `/jupyter/` pass-through), and the **JupyterLab** tab at
 `/jupyternb`.
+
+§ 3.4 — parented to the supervisor — is the decision the user took
+*(2026-09-14)* against the two alternatives (dying with the server child, or
+fully independent with its own pidfile).
 
 There is deliberately **no kernel search path**. The kernel lives in the
 same prefix the server runs in, and **the notebook is told to take it first**

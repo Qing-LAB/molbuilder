@@ -63,11 +63,11 @@ def parse_index_list(expression: str, *, first: int = 0,
     The one reader of the index-list grammar: comma-separated tokens, each
     ``<int>`` or ``<lo>-<hi>`` (inclusive), whitespace tolerated; an empty
     expression is an empty list.  ``first`` is where the numbering starts --
-    0 for atoms' indices (``model/overview.md`` § 2), 1 for a number a
-    person types: an atom number on the filter panel (:class:`ByIndexRange`,
-    ``web/molview.md`` § 9.5) and a vibrational mode
-    (``engines/vibration.md`` § 4.8) -- and ``count``, when the number of
-    items is known, bounds it above.  The numbers come back as written.
+    0 for atoms' indices (``model/atom-index.md`` § 1), 1 for a number a person
+    types: an atom number on the filter panel (:class:`ByIndexRange`,
+    ``web/molview.md`` § 9.5) and a vibrational mode (``engines/vibration.md``
+    § 4.8) -- and ``count``, when the number of items is known, bounds it
+    above.  The numbers come back as written.
 
     Raises :class:`SelectionError` on a malformed token (a stray comma
     included), a reversed range (``35-0``), or an index outside

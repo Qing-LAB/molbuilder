@@ -184,8 +184,8 @@ def test_emit_atom_metadata_honors_created_by_and_created_at():
 
 
 #: THE BLOCK CARRIES EVERY METADATA FIELD BUT THE BOX, and its one reader
-#: reads every field back (`job-contracts.md` § 3.4; `model/overview.md`
-#: § 2.2a, I5).  Each row: the structure a deck is written from -- the
+#: reads every field back (`job-contracts.md` § 3.4; `model/atom-index.md`
+#: § 4.2, I5).  Each row: the structure a deck is written from -- the
 #: road's CO2 -- and what the block says.  Sorted held-first, its order
 #: record is a 3-cycle (`support.road.CO2_HELD_FIRST`), so the two directions
 #: differ.

@@ -79,8 +79,9 @@ dependencies = [
     "flask>=3.0",                # bundled web UI (build + watch); core post-merge
     "click>=8.1",                # CLI plumbing for `molbuilder ...` subcommands
     "netCDF4>=1.6",              # the transport data file, <label>.transport.nc
-                                 # (engines/transport.md 2a.12), written and read
-                                 # here; also TBtrans's .TBT.nc, read directly
+                                 # (engines/transport-results.md), written
+                                 # and read here; also TBtrans's .TBT.nc,
+                                 # read directly
     "sisl>=0.14",                # SIESTA / TranSIESTA / TBtrans output parsing
                                  # (NetCDF binary + ASCII).  Required by the
                                  # Transport tab for T(E) reading, eigenchannel
@@ -267,7 +268,7 @@ markers      = [
     "interface:   L3 — contract between two modules (registry, severity, shape)",
     "integration: L4 — multiple subsystems agreeing on a shared fact",
     "smoke: subprocess-runs an engine on what molbuilder wrote (slow; needs its engine's env, docs/process/testing.md § 3)",
-    "e2e: browser-driven Playwright tests (slow; require chromium install)",
+    "e2e: a *_e2e.py file's tests, marked at collection: a real browser or a real engine (slow)",
     "slow: tests that take > 1s (`make test` skips them)",
     "engine: starts a real SIESTA / TranSIESTA / PySCF process; runs one at a time; set at collection on a test asking for a fixture declared by support.real_runs.makes_a_real_run, by hand only where a test's own body starts the engine (docs/process/testing.md § 6.1a)",
     "needs(*needs): what a test's own body needs of the machine beyond the host env -- an env, the env manager, a GPU (support.tooling.needs); skipped where one is unmet (docs/process/testing.md § 3)",

@@ -7,7 +7,7 @@
 chapter's recipes); [`engines/vibration.md`](?doc=engines/vibration.md) § 6
 (the vibration calculation: every mode's data);
 [`engines/transport.md`](?doc=engines/transport.md) § 2a.9 (a calculation
-over frames); [`normal-modes.md`](?doc=science/normal-modes.md) (what a
+over frames); [`science/normal-modes.md`](?doc=science/normal-modes.md) (what a
 vibration calculation counts as a mode).
 
 > **In short.**
@@ -49,7 +49,7 @@ A calculation over frames computes that average from a handful of **static
 frames**: geometries of the molecule, each computed as an ordinary static
 calculation and each carrying a weight, the average being
 $\sum_f w_f\,X_f$ ([`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.9, § 2a.12). Which frames, with which weights, is a question about how
+§ 2a.9; [`engines/transport-results.md`](?doc=engines/transport-results.md) § 5). Which frames, with which weights, is a question about how
 the molecule moves — this chapter's — and choosing them is the person's
 research, made with the motion toolkit
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)):
@@ -87,12 +87,18 @@ This document answers:
 - what each kind of frame set answers (§ 6), what the picture assumes (§ 7),
   and where each number is recorded (§ 8).
 
-**The words used throughout.**
+**The words used throughout.** Science words and abbreviations used across
+chapters (SCF, DFT and the rest) are
+[`science/overview.md`](?doc=science/overview.md) § 8; the project's own
+words, [`README.md`](?doc=README.md), *Words this repository uses in a
+specific way*. This chapter's own:
 
 - A **frame** is one fixed geometry of the molecule, computed as an ordinary
   static calculation; a **frame set** is a few of them, each with its
   **weight**, written as one file pair a calculation reads
-  ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5).
+  ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5;
+  the container's rules, [`model/structure.md`](?doc=model/structure.md)
+  § 2.2e–§ 2.2f).
   Frame 0 is the relaxed geometry. An array counts frames from 0 and a
   printed sentence from 1, so the frame a message calls *frame 2 of 3* is
   the array's `[1]`
@@ -189,14 +195,14 @@ $$
 G(Q) \;=\; G_0\,T(E_F;Q), \qquad G_0 = \frac{2e^2}{h}
 $$
 
-for a spin-degenerate junction (per spin channel, $e^2/h$ each; `transport.md`
-§ 2a.12).
+for a spin-degenerate junction (per spin channel, $e^2/h$ each; [`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 10).
 
 **Computed by** — `m.displacement(q)` → each atom's move $Q\,\mathbf L_A$,
 Å, zero on every held atom; `m.displaced(q)` → the geometry
 $\mathbf R^0 + Q\,\mathbf L$; `v.displaced({k: q, …})` → the geometry of
 several modes at once, $\mathbf R^0 + \sum_k Q_k\mathbf L_k$
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6
 (*Reading it, and computing with it*);
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.2).
 $G$ at each frame is the transport calculation's own, `conductance_g0` in
@@ -220,10 +226,13 @@ array([[ 0.0038,  0.0222,  0.    ],
 
 ## 2. Where the molecule is: the thermal distribution of one mode
 
-For a harmonic mode in thermal equilibrium at temperature $T_{\mathrm{K}}$ the
+For a harmonic mode in thermal equilibrium at temperature $T_{\mathrm{K}}$
+($T_{\mathrm K}$ for the temperature, where a transmission $T$ is near; in
+$k_BT$, $T$ is always the temperature) the
 probability of finding the coordinate at $Q$ is a Gaussian — exactly, quantum
 mechanically, at every temperature (the probability of each position in the
-oscillator's thermal state, [Feynman1972] § 2.5):
+oscillator's thermal state, [Feynman1972] § 2.5; derived from the density
+matrix in § 2d.3):
 
 $$
 P(Q) \;=\; \frac{1}{\sqrt{2\pi}\,\sigma}\,\exp\!\left(-\frac{Q^2}{2\sigma^2}\right),
@@ -243,7 +252,7 @@ $$
 $$
 
 $Q_{\mathrm{zp}}$ is in every vibration result already
-(`zero_point_amplitude_amu12_ang`, `vibration.md` § 6.3, beside
+(`zero_point_amplitude_amu12_ang`, [`engines/vibration.md`](?doc=engines/vibration.md) § 6.3, beside
 `zero_point_displacement_ang`, $Q_{\mathrm{zp}}\,\mathbf L$ per atom in Å), so
 $\sigma = Q_{\mathrm{zp}}\sqrt{\coth(\hbar\omega/2k_BT_{\mathrm K})}$.
 
@@ -355,7 +364,7 @@ nothing here assumes). How much is added depends on three things:
 
 | what | where it comes from |
 |---|---|
-| how strongly the light couples to the mode: $\partial\boldsymbol\mu/\partial Q$, the dipole's change along the mode, for infrared — the force per unit local field; $\partial\alpha/\partial Q$, the polarizability's change, for Raman — whose rate grows with the light's intensity | the optical method, [`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 2, § 3 |
+| how strongly the light couples to the mode: $\partial\boldsymbol\mu/\partial Q$, the dipole's change along the mode, for infrared — the force per unit local field; $\partial\alpha/\partial Q$, the polarizability's change, for Raman — whose rate grows with the light's intensity | the optical method, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 2, § 3 |
 | the local field at the molecule | the field model, or the experiment — not computed here |
 | how fast the mode loses what it gains: its quanta at the energy lifetime $\tau = 1/(2\pi c\,\Gamma)$, $\Gamma$ the line's homogeneous width (full width at half maximum, cm⁻¹) — a 10 cm⁻¹ line, 0.53 ps | the measured spectrum — not computed here. A measured line is also broadened by the spread of environments, so $\tau$ read from it is a lower bound |
 
@@ -467,7 +476,7 @@ T_{\mathrm{eff}} = \frac{\hbar\omega}{k_B\,\ln(1 + 1/n)} .
 $$
 
 **$T_{\mathrm{eff}}$ is measured, not computed here.** The ratio of the
-line's anti-Stokes to its Stokes intensity goes as $n/(n+1)$, once the two
+line's anti-Stokes to its Stokes strength goes as $n/(n+1)$, once the two
 lines' frequency factors and enhancements are divided out. Ward, Corley, Tour
 and Natelson measured mode temperatures in biased junctions this way
 [Ward2011]. Kneipp and co-workers reported pumping by surface-enhanced Raman
@@ -743,7 +752,7 @@ mode $k$, with its $Q_{\mathrm{zp}}$, its pattern $\mathbf L$, each atom's
 move and the coordinate back; `m.bind(chain_or_distribution)` → the mode in
 a state, its distribution of $Q$, draws, frames and each atom's r.m.s. move
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1, § 2;
-[`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6
+[`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6
 (*Reading it, and computing with it*)).
 
 ```python
@@ -774,10 +783,10 @@ a scaled frequency (a factor for the harmonic picture's overestimate), a
 measured one — since $\mathbf L$ is unchanged by a scale on $\omega$. **Other
 masses** (an isotope) change both $\omega$ and $\mathbf L$: that needs the
 force constants and a new diagonalisation
-([`normal-modes.md`](?doc=science/normal-modes.md) § 3.2a). The result
-stores its force constants ([`vibration.md`](?doc=engines/vibration.md)
+([`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.2a). The result
+stores its force constants ([`engines/vibration.md`](?doc=engines/vibration.md)
 § 6.2); which results hold them, and what one without them answers when
-asked for other masses, is [`vibration.md`](?doc=engines/vibration.md)
+asked for other masses, is [`engines/vibration.md`](?doc=engines/vibration.md)
 § 6.1's.
 
 **Computed by** — `oscillator.zero_point_amplitude_amu12_ang(ν̃)`, or
@@ -787,8 +796,8 @@ pattern kept; `v.with_frequency_scale(s)` → every mode at $s$ times its
 frequency; `v.with_masses({atom: amu})` → every mode at other masses,
 diagonalised again from the stored force constants
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1
-*The mechanics on a wavenumber*; [`vibration.md`](?doc=engines/vibration.md)
-§ 6.11, part 6 (*Reading it, and computing with it*)).
+*The mechanics on a wavenumber*; [`engines/vibration-record.md`](?doc=engines/vibration-record.md)
+§ 6 (*Reading it, and computing with it*)).
 
 ```python
 >>> from molbuilder.postprocess import Oscillator, oscillator
@@ -812,7 +821,7 @@ diagonalised again from the stored force constants
 
 The canonical eigenvector $\mathbf L$ is normalised with the masses,
 $\sum_A m_A\lvert\mathbf L_A\rvert^2 = 1$ ($m_A$ in amu, $\mathbf L_A$ in
-amu⁻½; `vibration.md` § 6.3). A coordinate $Q$ moves **every atom $A$ by**
+amu⁻½; [`engines/vibration.md`](?doc=engines/vibration.md) § 6.3). A coordinate $Q$ moves **every atom $A$ by**
 
 $$
 \mathbf u_A(Q) \;=\; Q\,\mathbf L_A \qquad (\text{Å, its x, y and z}),
@@ -861,7 +870,7 @@ gold barely moves in a mode a hydrogen dominates.
 $\mathbf u_A = Q\,\mathbf L_A$, Å; `m.coordinate(u)` →
 $Q = \sum_A m_A\mathbf L_A\cdot\mathbf u_A$; `m.bind(chain).atom_rms_ang` →
 each atom's r.m.s. move in that state
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 6
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6
 (*Reading it, and computing with it*);
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2).
 
@@ -984,8 +993,8 @@ Each check takes its expected numbers from the science below — never from
 molbuilder's own constants. Where two of the calls' answers are checked
 together, they are held to the relation the science or the contract states
 between them: Mehler's sum and the hot limit (§ 2b.3), the record's
-temperature ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11,
-part 9 (*The rules for the record*), item 6).
+temperature ([`engines/vibration-record.md`](?doc=engines/vibration-record.md)
+§ 9 (*The rules for the record*), item 6).
 
 | what | the test's expectation | where it comes from |
 |---|---|---|
@@ -1188,8 +1197,8 @@ mode's turn, drawn straight, is most of the motion. (The guide's example,
 `m.probe.bond_stretches` (§ 5.6). Each has `said`, the sentence where a
 straight-line stretch exceeds its width, and `words`, the numbers' line
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1,
-the manual; [`engines/vibration.md`](?doc=engines/vibration.md) § 6.11,
-part 4 (*The probe*), the probe's). **Validated** against the expansion above and CODATA on model
+the manual; [`engines/vibration-record.md`](?doc=engines/vibration-record.md)
+§ 4 (*The probe*), the probe's). **Validated** against the expansion above and CODATA on model
 molecules whose modes are known on paper, and on the carried methanol (the
 tests [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 8
 names). The table above, and the snapshots' share:
@@ -1352,7 +1361,7 @@ The carried CO₂ has such a pair: its two bends, 324.703 cm⁻¹ each, with
 the carbon held. Light along x pulls on the combination
 $c_k \propto \hat x\cdot\partial\boldsymbol\mu/\partial Q_k$, read from the
 infrared view
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 2.3); turned so, the combination along x carries the whole x-polarised
 strength, 0.4613 + 4.0769 = 4.538 km/mol, and the one across it none. At
 300 K the bends are warm — 0.27 quanta each — so the photon leaves the
@@ -1536,8 +1545,9 @@ frequencies, modes added and dropped
 The soft modes are where the choice matters, for three reasons.
 
 **Noise in the forces weighs on them most.** The force constants are
-differences of forces (`engines/vibration.md` § 5.9): noise $\varepsilon$ in
-the forces — the SCF's convergence, the real-space grid's ripple — adds about
+differences of forces ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9): noise $\varepsilon$ in
+the forces — the convergence of the SCF (the self-consistent electronic
+calculation), the real-space grid's ripple — adds about
 $\varepsilon/\delta$ to every force constant, $\delta$ the nudge, the same
 size for every mode. A mode's frequency squared is its force constant over
 its mass, so the relative error of the frequency grows as $1/\omega^2$:
@@ -1578,7 +1588,7 @@ misses that disorder. What tells them apart is measured, not guessed:
   far the soft modes take the atoms: on the carried methanol the torsion is
   most of it — a snapshot set of every mode stretches a bond beyond its
   zero-point width in about one snapshot in six, the same set without the
-  torsion in about one in three hundred (§ 2b.6 measures both).
+  torsion in about one in 250 (§ 2b.6 measures both).
 
 The selection then carries out what the person decides — e.g. every mode
 from 400 cm⁻¹ up, the torsion added back, the O–H stretch dropped — and the
@@ -1591,7 +1601,7 @@ list; `v.motion(chain, modes=selection)` → the motion of those modes, the
 steps written with the set
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1).
 Which soft frequencies hold is measured by the displacement sweep
-(`engines/vibration.md` § 5.9), no call of these.
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), no call of these.
 
 ```python
 >>> chosen = v.mode_selection().window(400.0, None).add([1]).drop([12])
@@ -1722,7 +1732,7 @@ $$
 \qquad [\hat H_k, \hat H_l] = 0,
 $$
 
-with no term joining two modes ([`normal-modes.md`](?doc=science/normal-modes.md)
+with no term joining two modes ([`science/normal-modes.md`](?doc=science/normal-modes.md)
 § 3): the Hessian is diagonal in these coordinates and the kinetic energy is
 $\tfrac12\sum_k\dot Q_k^2$, the transformation being orthogonal with the
 masses. Each $\hat H_k$ is an oscillator of its own:
@@ -1917,7 +1927,7 @@ $$
 \boldsymbol\mu(\mathbf Q) = \boldsymbol\mu_0 + \sum_k\frac{\partial\boldsymbol\mu}{\partial Q_k}\,Q_k + O(Q^2)
 $$
 
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 2, § 3; the Raman coupling likewise, through
 $\partial\alpha/\partial Q_k$). The term that moves mode $j$ is linear in
 $\hat Q_j = Q_{\mathrm{zp},j}(\hat b_j + \hat b_j^\dagger)$ and the identity on
@@ -1947,18 +1957,8 @@ thermal — **where mode $j$ is the only mode within the photon's energy
 resolution and the lines' widths**.
 
 Modes within it — two lines that overlap, or a degenerate pair — share the
-quantum. The event raises their combination
-$c_a\hat b_a^\dagger + c_b\hat b_b^\dagger$, each
-$c_k \propto \mathbf E\cdot(\partial\boldsymbol\mu/\partial Q_k)\,Q_{\mathrm{zp},k}$
-(through $\partial\alpha/\partial Q_k$ for Raman), with
-$\lvert c_a\rvert^2 + \lvert c_b\rvert^2 = 1$; a degenerate pair's
-combination is set by the field's polarisation. It leaves their coordinates
-correlated — on cold modes
-$\langle Q_aQ_b\rangle = 2\,\mathrm{Re}\big(c_ac_b^*e^{-i(\omega_a-\omega_b)t}\big)\,Q_{\mathrm{zp},a}Q_{\mathrm{zp},b}$,
-beating at $\omega_a-\omega_b$. The correlation is lost as the two dephase,
-which can be well before the energy lifetime, and leaves a mixture of
-either mode excited: uncorrelated, and still not a product. Either way it
-is a state of the pair, which no state of one mode gives.
+quantum: a state of the pair, which no state of one mode gives; what it is,
+and which pairs need it, is § 2e.5.
 
 A snapshot draws mode $j$ from $P'_j$ and every other mode as in § 2d.3.
 Which $P'_j$ depends on the experiment:
@@ -2151,8 +2151,8 @@ table of $\tilde F_n$ the first time `cdf`, `quantile` or `draw` asks for
 it, once per $n$:
 
 - **its range**: $\xi$ within $\pm(\sqrt{2n+1} + 9)$ — nine units past the
-  classical turning point $\sqrt{2n+1}$, where the density has fallen below
-  what a double holds;
+  classical turning point $\sqrt{2n+1}$, where the density has fallen far
+  below a double's precision against its peak;
 - **its pieces**: $2(n+20)$ panels, each integrated by a 40-point
   Gauss–Legendre rule. The density's $n$ zeros lie at least a panel's width
   apart (1.14 panels at the closest, at $n = 70$, for every $n$ from 2 to
@@ -2248,8 +2248,11 @@ numpy turns a key into a stream:
 - **Drawn in one block from the first**, so snapshots $s \dots s+N-1$ are
   the same however many were asked: a set continues from its last
   snapshot, and its continuation (`start=`) is a set of its own.
-- **Reproducible on the same numpy**: one seed gives the same numbers
-  there, and a set records numpy's version in its `rng` row, beside its
+- **Reproducible on the same numpy and the same result**: one seed gives
+  the same numbers there — numpy keeps its bit streams across versions, but
+  not every distribution's algorithm — and the same frames from the same
+  vibration result, a frame being the modes at the drawn coordinates. A set
+  records numpy's version in its `rng` row, beside its
   `seed` and `start` rows, from which each mode's key `[seed, mode, 0]`
   follows ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
   § 5).
@@ -2771,7 +2774,7 @@ mean ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 
 Every state takes the route below. Where a chain is one of the closed
 families, the toolkit takes its closed form instead — the same distribution,
-each the other's check (`engines/vibration-frames.md` § 9.1's diagram): the
+each the other's check ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1's diagram): the
 ground state or a thermal one, the bell curve; $n$ quanta, its level; one
 quantum added to a thermal state, the bell curve times a quadratic; the
 classical form, its bell curve — a point at rest at 0 K.
@@ -2933,22 +2936,25 @@ chances alone; `.populations` → the list cut for $\langle x^{12}\rangle$;
     that combination alone, leaving the other as it was — a product in those
     axes, one list each, nothing shared. The toolkit needs that turned mode,
     set up by hand (§ 2c.2), not a joint state.
-  - **Two modes of nearby frequencies** — within the photon's energy
-    resolution or the lines' widths — or a degenerate pair under circularly
-    polarised light. Nothing tells which took the quantum, and the event
-    raises their combination, $c_a\hat b_a^\dagger + c_b\hat b_b^\dagger$,
+  - **Two modes of nearby frequencies** — two lines that overlap, within the
+    photon's energy resolution or the lines' widths — or a degenerate pair
+    under circularly polarised light. Nothing tells which took the quantum,
+    and the event raises their combination,
+    $c_a\hat b_a^\dagger + c_b\hat b_b^\dagger$,
     $c_k \propto \mathbf E\cdot(\partial\boldsymbol\mu/\partial Q_k)\,Q_{\mathrm{zp},k}$
     (through $\partial\alpha/\partial Q_k$ for Raman),
     $\lvert c_a\rvert^2 + \lvert c_b\rvert^2 = 1$. The coordinates then move
-    together: two cold modes coupled alike, $c_a = c_b = 1/\sqrt2$, each
-    hold half a quantum on average,
-    $\langle Q_a^2\rangle = 2\,Q_{\mathrm{zp},a}^2$, and at first
+    together — on cold modes
+    $\langle Q_aQ_b\rangle = 2\,\mathrm{Re}\big(c_ac_b^*e^{-i(\omega_a-\omega_b)t}\big)\,Q_{\mathrm{zp},a}Q_{\mathrm{zp},b}$,
+    beating at $\omega_a - \omega_b$. Two cold modes coupled alike,
+    $c_a = c_b = 1/\sqrt2$, each hold half a quantum on average,
+    $\langle Q_a^2\rangle = 2\,Q_{\mathrm{zp},a}^2$, and at first ($t = 0$)
     $\langle Q_aQ_b\rangle = 2\,\mathrm{Re}\big(c_ac_b^*\big)\,Q_{\mathrm{zp},a}Q_{\mathrm{zp},b} = Q_{\mathrm{zp},a}Q_{\mathrm{zp},b}$
     — a correlation of one half, where *$a$ took it or $b$ took it, half the
-    time each* would give none. It beats at $\omega_a - \omega_b$ and fades
-    as the two lose step, leaving that *either-or* mixture — uncorrelated,
-    still not a product. It needs a density matrix over both modes' levels,
-    outside these tools.
+    time each* would give none. The correlation is lost as the two dephase,
+    which can be well before the energy lifetime, leaving that *either-or*
+    mixture — uncorrelated, still not a product. It needs a density matrix
+    over both modes' levels, outside these tools.
 
   Most modes lie far apart in frequency, and one photon then picks one.
 - **The classical state**, kept for comparison (§ 2b.3). The classical
@@ -2990,14 +2996,14 @@ fix a few numbers. They are of two kinds: **one epsilon**, which tells
 rounding from a real value — any sensible value gives the same answers —
 and **the precision**, which decides how many levels a list keeps and which
 a person may set. Each row says what the number decides, why it has its
-value, and what changing it would do; how each tool applies it is the tools'
-manual's ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+value, and what changing it would do; how each tool applies it is in the
+tools' rules ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 9.1).
 
 | the number | what it decides | why this value | if changed |
 |---|---|---|---|
 | **the one epsilon**: $10^{-12}$ of the size of what is compared | every "is this zero, are these equal": a chance just below 0 taken as 0; whether frames reproduce an average; whether weights are the ones written; a weight below zero | a distribution's own rule reproduces its averages to $1.8\times10^{-14}$ of them at worst, up to seven frames; the first average frames do not reproduce is off by $8\times10^{-5}$ or more. $10^{-12}$ lies well between | $10^{-10}$: the same answers; $10^{-14}$ or less: rounding read as a miss |
-| **the precision**: $10^{-16}$ by default, `chain.on(oscillator, precision=…)` | where a list is cut: the levels left out hold less than this share of the averages asked (§ 2e.4) | what a double holds; smaller is below rounding | larger: fewer levels and faster, the averages good to that share — $10^{-8}$ keeps 77 levels for a 50 cm⁻¹ mode at 300 K, $10^{-16}$ 154 |
+| **the precision**: $10^{-16}$ by default, `chain.on(oscillator, precision=…)` | where a list is cut: the levels left out hold less than this share of the averages asked (§ 2e.4) | a double's precision; smaller is below rounding | larger: fewer levels and faster, the averages good to that share — $10^{-8}$ keeps 77 levels for a 50 cm⁻¹ mode at 300 K, $10^{-16}$ 154 |
 | **the averages a cut keeps**: up to $\langle x^{12}\rangle$ | how the cut weighs each level, $(2n+1)^{6}$ | the highest even average seven frames reproduce (degree 13), the largest rule offered | `populations_for(order)` asks for any other |
 | **how far past the cut a list is built**: until what lies beyond holds $10^{-4}$ of the precision | that the cut counts what it leaves out | built only to the precision itself, the uncounted rest can move the cut a level early and leave out up to twice the precision (on the example below, 243 levels where 244 are needed) | smaller: more levels built, the same cut |
 | **when a search stops**: its step within four units of a double's last digit, or after 200 passes | the point where $F$ reaches $p$ (§ 2d.5) | the last digits a double can tell; 200 passes narrow any bracket a double holds | where $F$ is flat at the answer — one quantum's middle — every point within about $7\times10^{-6}$ of it meets $p$ to $F$'s last digit, and is kept |
@@ -3060,7 +3066,7 @@ toolkit: its data file's `average_transmission` →
 $\langle T(E)\rangle = \sum_f w_f T_f(E)$ at each voltage, and
 `average_conductance_g0` → $\langle G\rangle/G_0$, read with
 `read_transport_data(data_file)`
-([`engines/transport.md`](?doc=engines/transport.md) § 2a.12;
+([`engines/transport-results.md`](?doc=engines/transport-results.md) § 5;
 [`engines/transport-postprocessing.md`](?doc=engines/transport-postprocessing.md)
 § 3.2).
 
@@ -3115,11 +3121,11 @@ lopsided.
 
 ```mermaid
 flowchart TB
-    S["T at the two pushes<br/>T(+q) = 0.130 · T(−q) = 0.090 · T₀ = 0.100"] --> O["the part that flips sign<br/>½[T(+q) − T(−q)] = ±0.020"]
+    S["T at the two pushes q = ±√3σ<br/>T(+q) = 0.130 · T(−q) = 0.090 · T₀ = 0.100"] --> O["the part that flips sign<br/>½[T(+q) − T(−q)] = ±0.020"]
     S --> E["the part that is the same both ways<br/>½[T(+q) + T(−q)] − T₀ = +0.010"]
     O --> X["averages to zero:<br/>+q and −q are equally likely"]
     E --> Y["survives the average:<br/>it is the lopsidedness"]
-    Y --> M["⟨T⟩ = T₀ + (weights) × 0.010<br/>= 0.1033, i.e. +3.3 %"]
+    Y --> M["⟨T⟩ = T₀ + ⅓ × 0.010 = 0.1033, +3.3 %<br/>⅓ the outer pair's two weights, ⅙ each,<br/>at q = √3σ (§ 5.1)"]
 ```
 
 The same example drawn: the full response (lopsided), its odd part drawn
@@ -3211,17 +3217,19 @@ $$
 = e^{2\kappa^2 d'^2\sigma^2} \;>\; 1 \quad \text{for either sign of } d' ,
 $$
 
-$= 1.197$ for $a\sigma = 0.6$: a 20 % rise. The shortened side wins because it
-wins exponentially — the log-normal average of § 5.7.4.
+$= 1.197$ for $a\sigma = 0.6$: a 20 % rise. $T$ is then *log-normal*: its
+logarithm, $\ln T_0 - aQ$, follows a bell curve. The shortened side wins
+because it wins exponentially — the log-normal average.
 
 **A level near $E_F$.** A single level of full width $\Gamma$ at
-$\varepsilon(Q) = \varepsilon_0 + gQ$ transmits
+$\varepsilon(Q) = \varepsilon_0 + \varepsilon'Q$, its slope
+$\varepsilon' = \partial\varepsilon/\partial Q$, transmits
 
 $$
 T(E_F;Q) = \frac{(\Gamma/2)^2}{\big(\varepsilon(Q)-E_F\big)^2+(\Gamma/2)^2}.
 $$
 
-With $\Gamma = 0.2$ eV and a thermal level shift $g\sigma = 0.1$ eV:
+With $\Gamma = 0.2$ eV and a thermal level shift $\varepsilon'\sigma = 0.1$ eV:
 
 | where the level sits | $T_0$ | exact $\langle T\rangle$ | change | the response |
 |---|---|---|---|---|
@@ -3237,7 +3245,7 @@ calculation (§ 3), and § 5.2–§ 5.3 hold these numbers against a few frames.
 
 ---
 
-## 5. Computing the average from a few frames
+## 5. Computing the average from a few frames, and choosing the modes
 
 This section is one mode's own frames, placed and weighted by its state's
 Gauss rule; snapshots of many modes are § 5.5. The temperature, the outermost
@@ -3283,7 +3291,7 @@ is § 5.1's outermost position: $q_{\mathrm{out}} = \sqrt3\,\sigma$ for three
 frames, $2.857\,\sigma$ for five, $3.750\,\sigma$ for seven. The same largest
 row sets a SIESTA Raman step's push under the force-constant rule, which
 moves that atom by the run's own displacement
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 3.2). **Each frame also states its own largest single-atom move**, and
 the set what its straight-line move does to each bond (§ 2b.6).
 
@@ -3359,7 +3367,7 @@ Every rule here has an odd number of frames, so one of them is the relaxed
 junction itself, $Q = 0$. A *transport extension* — a calculation over the
 frames that continues a finished transport calculation of the relaxed
 junction — takes that frame's result over instead of computing it again
-([`engines/transport.md`](?doc=engines/transport.md) § 2a.16). This table is the one every other chapter points to for these
+([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 5). This table is the one every other chapter points to for these
 nodes and weights; the probe uses the same three, five or seven (§ 5.6).
 
 ![Gauss–Hermite frames on the bell curve](img/vibrational-averaging/gauss-hermite-frames.svg)
@@ -3469,15 +3477,15 @@ falls fast. Between frames, a sharp response does things the frames never
 see.
 
 Each rule against the exact average, on § 4.3's examples (a level of width
-$\Gamma$ = 0.2 eV; $g\sigma$ the level's shift at one σ):
+$\Gamma$ = 0.2 eV; $\varepsilon'\sigma$ the level's shift at one σ, $\varepsilon'$ its slope):
 
 | response | $T_0$ | exact $\langle T\rangle$ | 3 frames | 5 | 7 | 9 | 11 |
 |---|---|---|---|---|---|---|---|
 | contact bond, $a\sigma = 0.6$ | 1.000 | 1.1972 | 1.1968 | 1.1972 | 1.1972 | 1.1972 | 1.1972 |
 | contact bond, $a\sigma = 1.2$ | 1.000 | 2.0544 | 2.0195 | 2.0541 | 2.0544 | 2.0544 | 2.0544 |
-| level 0.5 eV from $E_F$, $g\sigma = 0.1$ eV | 0.0385 | 0.0436 | 0.0435 | 0.0436 | 0.0436 | 0.0436 | 0.0436 |
-| level at $E_F$, $g\sigma = 0.1$ eV | 1.000 | **0.656** | 0.750 | 0.692 | 0.672 | 0.664 | 0.660 |
-| level at $E_F$, $g\sigma = 0.2$ eV | 1.000 | **0.438** | 0.692 | 0.587 | 0.536 | 0.506 | 0.487 |
+| level 0.5 eV from $E_F$, $\varepsilon'\sigma = 0.1$ eV | 0.0385 | 0.0436 | 0.0435 | 0.0436 | 0.0436 | 0.0436 | 0.0436 |
+| level at $E_F$, $\varepsilon'\sigma = 0.1$ eV | 1.000 | **0.656** | 0.750 | 0.692 | 0.672 | 0.664 | 0.660 |
+| level at $E_F$, $\varepsilon'\sigma = 0.2$ eV | 1.000 | **0.438** | 0.692 | 0.587 | 0.536 | 0.506 | 0.487 |
 
 For a smooth response three frames are right to 0.3 %, and a stiffer contact
 needs five. For a level crossing $E_F$ within the motion, more frames narrow
@@ -3515,7 +3523,7 @@ the command line's `--nodes 3` and `--nodes 5` — each written by
 `write_frame_set` and computed by its own calculation; comparing their
 averages is the person's, no call
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4,
-§ 6). The table's row of the level at $E_F$, $g\sigma = 0.1$ eV, where
+§ 6). The table's row of the level at $E_F$, $\varepsilon'\sigma = 0.1$ eV, where
 $T = 1/(1 + u^2)$:
 
 ```python
@@ -3567,7 +3575,8 @@ motion, the odd average $\langle q^m\rangle$ vanishing on both. Frames placed fo
 motion itself do better — degree $2m-1$ — so at the set's own state the
 set's own weights are the answer, and these reproduce them; the toolkit
 states the degree it checks the weights reproduce
-(`d.weights_at(q).exact_to_degree`).
+(`d.weights_at(q).exact_to_degree`; the one statement of the three degrees
+is [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 7).
 
 **How well — the contact bond of § 4.3**, $T = T_0\,e^{-aq}$ with
 $a\sigma_T = 1$, frames written for a bell curve of spread $\sigma_T$ and
@@ -3611,19 +3620,11 @@ applies:
    poorly by any weights (§ 5.3); the frames' own values, the family of
    curves, tell more.
 
-**Which are said depends on the frames:**
-
-- **Frames placed for another motion** — the usual case — have items 1 and
-  2 said of them. The check counts every frame, so it says them even of
-  frames whose weights happen to fall on a shorter rule of the new motion
-  (a frame at weight 0).
-- **Frames placed for the motion itself** — its own rule, or a set whose
-  written weights are the motion's (an even rule's set, its frame 0 at
-  weight 0, among them) — are the rule they were written with, and neither
-  item is said of them.
-- **Item 3** is said of any frames.
-- **Item 4** is said by no rule of the weights: it is the person's to see in
-  the frames' own values.
+**Which of them are said** depends on the frames: items 1 and 2 of frames
+placed for another motion — the usual case — never of frames placed for the
+motion itself; item 3 of any frames; item 4 by no rule, the frames' own
+values showing it. The rule as the weights answer it:
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 7.
 
 **Where.** The re-averaging is an analysis of the frames' results: the
 motion toolkit gives the weights from each frame's coordinate and the new
@@ -3686,7 +3687,7 @@ units of $Q_{\mathrm{zp}}$, re-averaged to one quantum:
 7 3.2974 0.28 % beyond
 ```
 
-### 5.5 Many modes: snapshots, their error, and antithetic pairs
+### 5.5 Many modes: snapshots, their error, and mirrored pairs
 
 Snapshots of the whole molecule (§ 2c.3) are drawn so that each counts the
 same, and the set **stores** each one's weight, $w_f = 1/N$ — frame 0, the
@@ -3713,7 +3714,7 @@ X)^2 = \sigma^2(1 - 2w_f + \sum_g w_g^2)$, summed at the weights — which the
 denominator puts back; a frame of weight 0, frame 0, adds nothing to
 either.
 
-**Antithetic pairs.** In every state the toolkit draws from — thermal, $n$
+**Mirrored pairs** (`antithetic=True`). In every state the toolkit draws from — thermal, $n$
 quanta, any list over the levels — the molecule is as likely
 displaced one way as the opposite way, every mode at once: a snapshot
 $(Q_1, Q_2, \dots)$ and its mirror $(-Q_1, -Q_2, \dots)$ are equally likely.
@@ -3742,7 +3743,7 @@ even one:
 | response, over a bell curve, $u = Q/\sigma$ | independent | pairs |
 |---|---|---|
 | § 4.1's, $T = 0.100 + 0.0115\,u + 0.0033\,u^2$ — mostly odd | $0.0124/\sqrt N$ | $0.0066/\sqrt N$ — the same error from 3.5 times fewer frames |
-| a level at $E_F$ (§ 4.3, $g\sigma = 0.1$ eV), $T = 1/(1+u^2)$ — even | $0.265/\sqrt N$ | $0.374/\sqrt N$ — worse |
+| a level at $E_F$ (§ 4.3, $\varepsilon'\sigma = 0.1$ eV), $T = 1/(1+u^2)$ — even | $0.265/\sqrt N$ | $0.374/\sqrt N$ — worse |
 
 A mode that is not totally symmetric in a symmetric junction — of a
 one-dimensional symmetry species — moves the response evenly, by symmetry,
@@ -3755,24 +3756,17 @@ $\tfrac12(X_{2j-1} - X_{2j})$ the odd part's (`snaps.parts`,
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 7).
 Whether to pair is the person's (§ 3.3 there).
 
-**More frames later.** The streams of a seed are drawn in blocks, each
-mode's own (`engines/vibration-frames.md` § 3.3), so a larger count drawn
-with the same seed begins with the smaller one's frames: more frames are the
-same seed drawn further — the next $N$ snapshots, written as a set of their
-own — or another seed. To average the two sets together:
-
-1. put the two calculations' results end to end, each set's frame 0 left
-   out;
-2. give each set's weights, which sum to 1, the share of the whole the
-   person gives that set — $N_a/(N_a+N_b)$ and $N_b/(N_a+N_b)$ for two sets
-   drawn alike, as every weight is its maker's to state;
-3. take the error from all their pairs (or frames) together, with
-   `sampling.mean_with_error` and `pair_means`.
-
-The values go in one per snapshot, in the order the snapshots were drawn;
-with pairs each snapshot is followed by its mirror, and `pair_means` and
-`even_odd_parts` group the values two by two themselves — values 1 and 2
-the first pair, 3 and 4 the second:
+**More frames later.** A seed's streams are drawn in blocks, each mode's
+own (§ 2d.6), so a larger count drawn with the same seed begins with the
+smaller one's frames: more frames are the same seed drawn further — the next
+$N$ snapshots, written as a set of their own — or another seed. Two such
+sets are averaged end to end, each set's frame 0 left out and its weights
+scaled by the share of the whole the person gives it — $N_a/(N_a+N_b)$ for
+two sets drawn alike — the error from all their pairs (or frames, unpaired)
+together; the steps
+and their worked lines are
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 7. With
+pairs, the values taken two by two in the order drawn:
 
 $$
 \bar X_j = \tfrac12\,(X_{2j-1} + X_{2j}),
@@ -3785,14 +3779,12 @@ at equal weights — the error of the average the spread of the $\bar X_j$
 over $\sqrt{N/2}$, the even part the spread of the $\bar X_j$, the odd part
 that of the $\Delta_j$, each spread at the pairs' weights $W_j$ (the
 weighted form above, the sample spread at equal weights); an odd count is refused by name (most often a set's frame 0 left
-in). The worked lines are `engines/vibration-frames.md` § 7's.
+in).
 
-**The seed, and a set against its baseline.** Every set states the seed it
-was drawn with, and the same seed gives the same frames, on the same numpy.
-Each mode draws from its own stream of the seed, its normal numbers in one
-block, so changing one mode's state — the photon's mode set apart with one
-quantum — leaves every other mode's draws as they were, and the changed
-mode's normal numbers are its baseline's own. Split a response into the
+**The seed, and a set against its baseline.** Each mode draws from its own
+stream of the seed (§ 2d.6), so changing one mode's state — the photon's
+mode set apart with one quantum — leaves every other mode's draws as they
+were, and the changed mode's normal numbers are its baseline's own. Split a response into the
 changed mode's part and the rest:
 
 - **for a response that adds the modes' effects**, the rest is the same in
@@ -3882,15 +3874,17 @@ half-differences by 0.073 Å, so the average's error is 0.00054/√32 = 0.000095
 > **In short.** On a free molecule computed with PySCF, molbuilder can run
 > one SCF at each of a mode's Gauss–Hermite frames — here called the
 > probe's **nodes** — and keep every orbital energy of a window around the
-> HOMO at each. From those follow each level's average over the mode's
+> HOMO (the highest occupied orbital; the LUMO, the lowest unoccupied) at
+> each. From those follow each level's average over the mode's
 > thermal motion and its shift from the relaxed geometry, which the result
 > stores, and the slope, coupling, Huang–Rhys factor, the even part's share,
 > the harmonicity and the noise ratio, which are **views**: numbers computed from the record
 > when asked, never stored
-> ([`engines/vibration.md`](?doc=engines/vibration.md) § 12). The rules —
+> ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 1,
+> *What the file holds, and what is a view*). The rules —
 > what is recorded, which mark an orbital takes, when a number is left
-> blank — are the contract's ([`engines/vibration.md`](?doc=engines/vibration.md)
-> § 6.11, part 4 (*The probe*)); this section says what each number means,
+> blank — are the contract's ([`engines/vibration-record.md`](?doc=engines/vibration-record.md)
+> § 4 (*The probe*)); this section says what each number means,
 > and when to trust it.
 
 ```mermaid
@@ -3912,37 +3906,40 @@ the probe temperature $T_p$ (§ 5, § 5.1): three by default — $0$ and
 $\pm\sqrt3\,\sigma(T_p)$, weights ⅔, ⅙ and ⅙ — or five or seven. So each
 mode is pushed by its own spread, a soft mode further than a stiff one, and
 no single length in Å stands over every mode. A small fixed push would
-measure a derivative at one point, and a curvature from it would drown in
-the SCF's noise; the nodes are as far out as the motion at $T_p$ reaches,
-and the same three give the average and the curvature at once (§ 5.2). A
-mode costs one SCF per node beyond the first, which is the equilibrium's.
+measure a derivative at one point, as the force constants' displacement
+does, and a curvature from so small a step would drown in the SCF's noise —
+the large-minus-large problem, in $T$ as in a level $\varepsilon$; the
+nodes are as far out as the motion at $T_p$ reaches, and the same three
+give the average and the curvature at once (§ 5.2). A mode costs one SCF
+per node beyond the first, which is the equilibrium's.
 
 **What each number means.** At each node the probe has every orbital
 energy of the window and the molecule's SCF energy. Each number below is an
 estimate from those few points, and is named so; its formula and unit are
-the contract's ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11,
-part 4, *The numbers*), and here is what it means:
+the contract's ([`engines/vibration-record.md`](?doc=engines/vibration-record.md)
+§ 4, *The numbers*), and here is what it means:
 
 | number | what it means |
 |---|---|
 | the level's average | the level averaged over the mode's motion; exact for a level that is a polynomial in $Q$ of degree $2m-1$ ($m$ nodes, § 5.1): degree 5 for three |
-| its shift | one mode's adiabatic, frozen-mode contribution to the level's renormalisation at that state — the Fan and Debye–Waller terms together, in Kohn–Sham eigenvalues — the even part of § 4.1, for a level. It leaves out the non-adiabatic polaron term ($\pm g^2/\hbar\omega$, its sign by the level's occupation) and anharmonic terms. At 0 K it is the mode's zero-point shift |
-| the slope $\partial\varepsilon/\partial Q$ | the state's own straight-line fit of the level against $Q$; a cubic term $\tfrac16\varepsilon'''Q^3$ adds $\varepsilon'''\langle Q^4\rangle/6\langle Q^2\rangle$ to it, which is $\varepsilon'''\sigma^2/2$ on a thermal state's nodes |
-| the coupling $g$ | how far the slope moves the level over one zero-point amplitude: the linear electron–vibration coupling written $g\,(b+b^\dagger)$, the $M$ of [Frederiksen2007] and [Galperin2007] |
-| the Huang–Rhys factor $S$ | in that convention, with no ½ (Mahan writes $g$ for this $S$); a linear estimate from the eigenvalues, not a ΔSCF displacement |
+| its shift | one mode's adiabatic, frozen-mode contribution (the mode held at each node while the electrons relax) to the level's renormalisation at that state — the Fan and Debye–Waller terms together *(source needed)*, in Kohn–Sham eigenvalues — the even part of § 4.1, for a level. It leaves out the non-adiabatic polaron term ($\pm g^2/\hbar\omega$, its sign by the level's occupation; *source needed*) and anharmonic terms. At 0 K it is the mode's zero-point shift |
+| the slope $\varepsilon' = \partial\varepsilon/\partial Q$ | the state's own straight-line fit of the level against $Q$; a cubic term $\tfrac16\varepsilon'''Q^3$ adds $\varepsilon'''\langle Q^4\rangle/6\langle Q^2\rangle$ to it, which is $\varepsilon'''\sigma^2/2$ on a thermal state's nodes |
+| the coupling $g = \varepsilon'\,Q_{\mathrm{zp}}$ | how far the slope moves the level over one zero-point amplitude, an energy: the linear electron–vibration coupling written $g\,(b+b^\dagger)$, the $M$ of [Frederiksen2007] and [Galperin2007] |
+| the Huang–Rhys factor $S$ | in that convention, with no ½ (Mahan writes $g$ for this $S$ *(source needed)*); a linear estimate from the eigenvalues, not a ΔSCF displacement |
 | the even part's share | the level's change over the push that is even in $Q$ — the lopsided part that moves the average (§ 4.1) — against the part that is odd, so above 1 where the even part is the larger. Read at the outermost pair, it grows with the node count. At thermal nodes it can be the larger part: the carried methanol's mode 5 (1365.2 cm⁻¹, half its motion the hydroxyl H's) gives 1.69 for its LUMO against 0.14 for its HOMO (below). A cubic part shows only in the slope, its leading error |
-| the mode's harmonicity | the energy the motion costs against the harmonic $\tfrac12\omega^2\langle Q^2\rangle$ (§ 2a's virial): 1 for a harmonic mode, where the probe's SCF is the Hessian's own model. Blind to a cubic term, it reads $1 + \kappa_4\sigma^2/4\omega^2$ for a quartic one |
+| the mode's harmonicity | the energy the motion costs against the harmonic $\tfrac12\omega^2\langle Q^2\rangle$ (§ 2a's virial): 1 for a harmonic mode, where the probe's SCF is the Hessian's own model — not on the reduced route, whose Hessian is taken without density fitting ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.4). Blind to a cubic term, it reads $1 + \kappa_4\sigma^2/4\omega^2$ for a quartic one |
 | the noise ratio | whether the level's two sides differ beyond the SCF's own noise: an orbital energy's error is first order in the SCF's orbital-gradient tolerance (the energy's is second order). The integration grid's noise is not in it |
 
 **When a number is not the level's — the marks.** At each node the window's
 orbitals are taken in energy order around that geometry's own HOMO. Three
 things then give a slope, a share or a shift that is not one level's:
 
-- **a degenerate level the mode splits** — a pair split as $\mp g\lvert
-  Q\rvert$ by a mode of spread $\sigma$ reads $\pm g\sigma/\sqrt3$ at three
+- **a degenerate level the mode splits** — a pair split as $\mp\varepsilon'\lvert
+  Q\rvert$ by a mode of spread $\sigma$ reads $\pm\varepsilon'\sigma/\sqrt3$ at three
   nodes, where the upper level's true average shift is
-  $g\langle\lvert Q\rvert\rangle = g\sigma\sqrt{2/\pi}$: three nodes give
-  0.72 of it. With $g$ = 0.02 Eh per amu½·Å on a 1600 cm⁻¹ mode at 300 K
+  $\varepsilon'\langle\lvert Q\rvert\rangle = \varepsilon'\sigma\sqrt{2/\pi}$: three nodes give
+  0.72 of it. With a slope $\varepsilon'$ = 0.02 Eh per amu½·Å (Eh, the
+  hartree, 27.211 eV) on a 1600 cm⁻¹ mode at 300 K
   ($\sigma$ = 0.103 amu½·Å), ±32.3 meV against 44.6 meV (a model, computed
   below);
 - **two levels crossing inside the push** — the carried methanol's C–O
@@ -3955,7 +3952,7 @@ So each orbital takes one mark or none — `degenerate`, `reordered` or
 `noise` — and the views leave blank the numbers a mark makes meaningless,
 the record keeping every energy. The rule — which mark an orbital takes,
 and which numbers each mark leaves blank — is the contract's
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4,
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4,
 *The marks*). Why those numbers: beside `degenerate` or `reordered` the
 energies at the nodes are not one level's, so no number computed from
 them is one level's either; beside `noise` the even part's share is a ratio of two differences
@@ -4022,8 +4019,8 @@ run: `q_amu12_ang`, `weights`, `temperature_k`, `mo_energies_eh`,
 `harmonicity`, `noise_ratio`, `largest_move_ang`, `bond_stretches`;
 `said`, what is said of them; `m.probe.at(temperature_k=T)` → the probe
 re-weighted, `.reweighted` what that says
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4
-(*The probe*), the rules; part 6 (*Reading it, and computing with it*), the
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4
+(*The probe*), the rules; § 6 (*Reading it, and computing with it*), the
 manual). The person asks for a probe in the Spectrum tab's
 form: which modes, the probe temperature and the node count
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1). The table:
@@ -4077,7 +4074,7 @@ The degenerate pair's model above, from the bell curve's three nodes:
 >>> round(three, 4), round(true, 4), round(three / true, 2)
 (0.5774, 0.7979, 0.72)
 >>> sigma = oscillator.thermal_spread_amu12_ang(Oscillator(1600.0).zero_point_amplitude_amu12_ang, 1600.0, 300.0)
->>> round(sigma, 3), [round(0.02 * sigma * x * meV, 1) for x in (three, true)]   # g = 0.02 Eh per amu½·Å: meV
+>>> round(sigma, 3), [round(0.02 * sigma * x * meV, 1) for x in (three, true)]   # slope 0.02 Eh per amu½·Å: meV
 (0.103, [32.3, 44.6])
 ```
 
@@ -4087,11 +4084,10 @@ The question: a junction — gold, a molecule, gold — whose molecule and
 anchoring gold are left free while most of the gold is held, gives tens of
 modes, and the next step computes transport along a few of them. Which few?
 This section answers it from the physics of the transmission. What
-molbuilder gives for it is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.10; a calculation
-that computes the third row of § 5.7.7 at every frame is not built. The chain it
+molbuilder gives for it, and what is built, is
+[`engines/vibration.md`](?doc=engines/vibration.md) § 5.10. The chain it
 makes specific — light excites a mode, the mode moves the current — is
-[`normal-modes.md`](?doc=science/normal-modes.md) § 4b.3. It leans on two
+[`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.3. It leans on two
 textbook results: Gauss–Hermite quadrature [AbramowitzStegun1964] (§ 5.1)
 and the Breit–Wigner line shape.
 
@@ -4108,15 +4104,9 @@ At the metal that guess loses its object. The molecule's orbitals mix with
 the gold's continuum of states. Each becomes a **resonance**, a peak of
 finite width $\Gamma$ at an energy $\varepsilon_r$, and the junction as a
 whole has no gap, only a Fermi level $E_F$. What the current sees is not
-the orbitals but the transmission near $E_F$:
-
-$$
-G = G_0\,T(E_F) , \qquad G_0 = 2e^2/h \qquad \text{(zero bias)}
-$$
-
-$$
-I(V) = \frac{2e}{h}\int T(E)\,\bigl[f_L(E) - f_R(E)\bigr]\,dE \qquad \text{(a bias window)}
-$$
+the orbitals but the transmission near $E_F$: the conductance
+$G = G_0\,T(E_F)$ at zero bias (§ 1), the current the integral of $T(E)$
+over the bias window (§ 3).
 
 So the question becomes **which mode changes $T(E)$ near $E_F$ the most**.
 A mode that moves a state 3 eV below $E_F$ by 1 eV/Å can matter less than
@@ -4135,7 +4125,7 @@ atoms are held.
 | object | what it is | what it gives | its limit |
 |---|---|---|---|
 | the **projected density of states of the free atoms**, $\mathrm{PDOS}_{\mathrm{free}}(E)$, and per element | the density of states summed over the free atoms' orbitals — all of them, or one element's | its peaks — the resonances, their positions $\varepsilon_r - E_F$ and widths — and its value at $E_F$ | in a periodic calculation a peak's width also carries the broadening the output asks for and the k-sampling; the true width $\Gamma$ belongs to the open system, TBtrans's device DOS ([`engines/transport.md`](?doc=engines/transport.md) § 2a.13) |
-| the **free atoms' own states in the junction** — the projected self-consistent Hamiltonian of the extended molecule (MPSH) | the converged junction Hamiltonian restricted to the free atoms' orbitals and diagonalised, $H_{ff}\,c = \varepsilon\,S_{ff}\,c$, at Γ, in a cell wide enough that the free atoms do not touch their images; each state's weight per element says whether it is the molecule's or the gold's | discrete levels with energies against $E_F$: the highest below it is the junction's *HOMO-like* level, the lowest above it the *LUMO-like* one — frontier orbitals that carry the metal's potential and the charge it transferred | no widths: the coupling that broadens them is what the restriction cut off |
+| the **free atoms' own states in the junction** — the **molecular projected self-consistent Hamiltonian** (MPSH) [Stokbro2003] of the extended molecule | the converged junction Hamiltonian restricted to the free atoms' orbitals and diagonalised, $H_{ff}\,c = \varepsilon\,S_{ff}\,c$, at Γ, in a cell wide enough that the free atoms do not touch their images; each state's weight per element says whether it is the molecule's or the gold's | discrete levels with energies against $E_F$: the highest below it is the junction's *HOMO-like* level, the lowest above it the *LUMO-like* one — frontier orbitals that carry the metal's potential and the charge it transferred | no widths: the coupling that broadens them is what the restriction cut off |
 
 The MPSH answers *is there a HOMO and a LUMO on SIESTA*: yes, of the
 extended molecule in the junction — the states whose weight sits on the
@@ -4194,14 +4184,8 @@ $$
 A measurement averages over the motion, and in both cases that matter the
 first-order term averages away:
 
-- *thermal*: $Q$ is Gaussian, $\langle Q\rangle = 0$,
-  $\sigma^2 = \langle Q^2\rangle = (\hbar/2\omega)\coth(\hbar\omega/2k_BT)$
-  (§ 2):
-
-  $$
-  \langle T\rangle = T_0 + \tfrac12\,T''\sigma^2 + O(\sigma^4)
-  $$
-
+- *thermal*: $Q$ is the bell curve of § 2, and
+  $\langle T\rangle = T_0 + \tfrac12\,T''\sigma^2 + O(\sigma^4)$ (§ 4.2);
 - *excited*: the mode raised by light — $n$ quanta exactly, a photon
   absorbed by a cold mode its first — its density even, $\langle Q\rangle =
   0$, $\langle Q^2\rangle = (2n+1)\,\hbar/2\omega$ (§ 2b.3):
@@ -4214,9 +4198,10 @@ So a **DC** measurement — the averaged conductance, or its change when
 light excites a mode — sees only $T''$. The first derivative is an AC
 signal at the vibration's frequency; it is also the linear coupling the
 inelastic-tunnelling literature quotes, $g_\nu =
-(\partial\varepsilon/\partial Q_\nu)\,Q_{\mathrm{zp}}$ [Frederiksen2007]
-(§ 5.6). For a DC readout the detector criterion of
-[`normal-modes.md`](?doc=science/normal-modes.md) § 4b.3 therefore reads:
+\varepsilon'_\nu\,Q_{\mathrm{zp}}$, the slope $\varepsilon'_\nu =
+\partial\varepsilon/\partial Q_\nu$ times the zero-point amplitude
+[Frederiksen2007] (§ 5.6). For a DC readout the detector criterion of
+[`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.3 therefore reads:
 $\lvert\partial\mu/\partial Q_\nu\rvert$ large (the light excites the mode)
 **and** $\lvert\partial^2 T/\partial Q_\nu^2\rvert$ large (the excited motion
 changes the DC current).
@@ -4240,30 +4225,18 @@ result: it separates a mode that modulates the molecule's orbitals from one
 that modulates the interface [Galperin2007].
 
 For a mode that stretches one contact bond with the exponential coupling of
-§ 5.7.3 the average is exact, not an expansion: with the bond's thermal
-spread $\langle\Delta d^2\rangle = \sigma^2\,(\partial d/\partial Q)^2$,
-$\langle T\rangle/T_0 = \exp\bigl(2\kappa^2\langle\Delta d^2\rangle\bigr)$ —
-the log-normal average, larger than $T_0$ whatever the sign of the stretch
-(§ 4.3).
+§ 5.7.3 the average is exact, not an expansion, and log-normal — larger than
+$T_0$ whatever the sign of the stretch, with $d'\sigma$ the bond's thermal
+spread (§ 4.3).
 
 #### 5.7.5 Three frames give the curvature and the average at once
 
-The frames along a mode belong where they answer § 5.7.4's question: at
-the Gauss–Hermite nodes of the mode's state (§ 5.1), whose three frames give
-$\langle T\rangle \approx T_0 + \tfrac12\,T''\sigma^2$ with $T''$ the
-three-point difference at the step $\sqrt3\,\sigma$ (§ 5.2). σ is set by the
-temperature the person states — the junction's, or a pumped mode's
-effective one (§ 2a.1) — so the step is where the molecule actually is.
-Five frames check three, and seven check five (§ 5.3): when two averages
-agree the expansion holds across the spread; when they do not, $T(Q)$ is not
-a polynomial there — a resonance crossing $E_F$ — and the average of more
-frames is the better answer, with that said.
-
-A small fixed step would measure a derivative at a point, as the force
-constants' displacement does, and a curvature from so small a step drowns
-in the SCF's noise — the large-minus-large problem, in $T$ and
-$\varepsilon$. At the temperature the person states, the frames are as
-large as the motion at that temperature makes them.
+The frames along a mode answer § 5.7.4's question at the Gauss–Hermite
+nodes of the mode's state (§ 5.1): the three frames of § 5.2 give $T''$ and
+$\langle T\rangle$ together, at the step the stated temperature sets; five
+check three, and seven five (§ 5.3), a disagreement saying a resonance
+crosses $E_F$ within the motion. Why not a small fixed step: § 5.6, *Where
+the nodes are, and why there*.
 
 Two cautions, each **stated per frame rather than enforced**:
 
@@ -4281,12 +4254,13 @@ Two cautions, each **stated per frame rather than enforced**:
 A TranSIESTA calculation per displaced frame is the expensive step, so the
 screen should say which modes deserve it. If a mode moves the
 molecule-derived states together — a rigid shift
-$\delta(\varepsilon - E_F) = g_\varepsilon Q$, the usual case for a mode
+$\delta(\varepsilon - E_F) = \varepsilon' Q$ at the levels' common slope
+$\varepsilon'$, the usual case for a mode
 that changes the molecule's charge or its potential — then
-$T(E; Q) \approx T_0(E - g_\varepsilon Q)$, and
+$T(E; Q) \approx T_0(E - \varepsilon' Q)$, and
 
 $$
-T''_\nu \approx g_{\varepsilon,\nu}^2\,\frac{\partial^2 T_0}{\partial E^2}\bigg\rvert_{E_F} .
+T''_\nu \approx \varepsilon'^{\,2}_\nu\,\frac{\partial^2 T_0}{\partial E^2}\bigg\rvert_{E_F} .
 $$
 
 One transmission curve at the base geometry (the transport calculation's
@@ -4299,10 +4273,12 @@ explicit frames whatever the estimate says, and every mode with both an
 estimate and explicit frames reports the two side by side: the screen
 checked where the check is cheapest.
 
-The estimate also prices the DFT caveat. Semi-local DFT places the
-molecule's levels too close to $E_F$ — for Au–BDT the computed conductance
+The estimate also prices the caveat of DFT (density functional theory):
+semi-local DFT places the
+molecule's levels too close to $E_F$ — for gold–benzenedithiol–gold
+(Au–BDT) the computed conductance
 is one to two orders of magnitude above experiment
-([`engines/transport.md`](?doc=engines/transport.md) § 2) — and
+([`engines/transport-physics.md`](?doc=engines/transport-physics.md) § 1) — and
 $\partial^2 T_0/\partial E^2$ near $E_F$ depends on exactly that distance.
 Evaluated at $E_F$ shifted by a stated correction, it says how far the
 ranking depends on the level alignment: a sentence the ranking should carry.
@@ -4311,18 +4287,18 @@ ranking depends on the level alignment: a sentence the ranking should carry.
 
 | what | from | cost |
 |---|---|---|
-| **the mode's character** — each element's share of the mode's motion among the free atoms, $\sum_{k\in X} m_k\lvert L_k\rvert^2$; how much of the free atoms' motion is whole-body, the free part sliding or rocking as a unit against the held anchor; how far each bond from a free atom to a held one, and each bond between elements inside the free part (Au–S), stretches at $\sigma$ | the result file alone: it carries the free and held atoms, the elements and the geometry | the element shares and the bond stretches: read when the result is read (`m.motion_shares(by=...)`, the bond check of § 2b.6); the whole-body share is not computed yet (`plans/plan.md`, *After the finish line*: the response screen) |
-| **the charge each mode moves between the anchor and the free part**, $\partial q_{\mathrm{free}}/\partial Q_\nu$, and per element, for every mode | the force-constant run's own displaced SCFs, their charges recorded at every step: per free coordinate $\bigl(q(R_k + \delta) - q(R_k - \delta)\bigr)/2\delta$, projected onto every mode. A molecular dipole is undefined in a periodic metal; the charge on a set of atoms, by a stated partition, is not | nothing more: the charges the infrared view reads ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 2) |
-| **$E_F$, $\mathrm{PDOS}_{\mathrm{free}}(E)$ and per element, the free atoms' own levels and the charges at each frame** | one periodic SCF per frame, in the force-constant run's own cell and settings, so the modes and the screen share one model | two SCFs per mode at three nodes, four at five, plus one base: screening **every** mode at three nodes costs $2\,(3\,n_{\mathrm{free}} - n_{\mathrm{rigid}}) + 1$ SCFs, the order of the force-constant run's own $1 + 6\,n_{\mathrm{free}}$ |
+| **the mode's character** — each element's share of the mode's motion among the free atoms, $\sum_{k\in X} m_k\lvert L_k\rvert^2$; how much of the free atoms' motion is whole-body, the free part sliding or rocking as a unit against the held anchor; how far each bond from a free atom to a held one, and each bond between elements inside the free part (Au–S), stretches at $\sigma$ | the result file alone: it carries the free and held atoms, the elements and the geometry | the element shares and the bond stretches: read when the result is read (`m.motion_shares(by=...)`, the bond check of § 2b.6); what is built: [`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 |
+| **the charge each mode moves between the anchor and the free part**, $\partial q_{\mathrm{free}}/\partial Q_\nu$, and per element, for every mode | the force-constant run's own displaced SCFs, their charges recorded at every step: per free coordinate $\bigl(q(R_k + \delta) - q(R_k - \delta)\bigr)/2\delta$, projected onto every mode. A molecular dipole is undefined in a periodic metal; the charge on a set of atoms, by a stated partition, is not | nothing more: the charges the infrared view reads ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 2) |
+| **$E_F$, $\mathrm{PDOS}_{\mathrm{free}}(E)$ and per element, the free atoms' own levels and the charges at each frame** | one periodic SCF per frame, in the force-constant run's own cell and settings, so the modes and the screen share one model | two SCFs per mode at three nodes, four at five, plus one base: screening **every** mode at three nodes costs $2\,(3\,n_{\mathrm{free}} - n_{\mathrm{rigid}}) + 1$ SCFs ($n_{\mathrm{free}}$ the free atoms; $n_{\mathrm{rigid}}$ the surviving whole-body motions, [`science/normal-modes.md`](?doc=science/normal-modes.md) § 3.1 — none once any atom of a periodic cell is held, § 3.1a there), the order of the force-constant run's own $1 + 6\,n_{\mathrm{free}}$ |
 | **$T(E)$ and the open system's DOS on the free atoms** — the true widths, and whether a mode moved the level or the coupling (a Breit–Wigner fit per frame, where one resonance fits) | the transport calculation on the frame set: the device and the transmission per frame, the leads and the seed once ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9) | one TranSIESTA device SCF per frame, for the modes the screen chose |
 
-The staged workflow — the isolated molecule, the junction's PDOS,
-TranSIESTA, the average — is this table with the isolated molecule in
+The staged study — first the isolated molecule, then the junction's PDOS,
+then TranSIESTA, then the average — is this table with the isolated molecule in
 front: the probe (§ 5.6) on the free molecule, its modes matched to the
 junction's by the overlap of their shapes over the molecule's atoms — a
-match molbuilder leaves to the person. Which rows molbuilder computes is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.10's; the
-calculation kind the third row needs is not built.
+match molbuilder leaves to the person. Which rows molbuilder computes, and
+what is built, is [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 5.10's.
 
 #### 5.7.8 What the static-frame picture assumes
 
@@ -4333,7 +4309,7 @@ never dropped. What this route adds:
 
 1. **The partial Hessian's clamped gold** stiffens the lowest contact
    modes; the active-region check of
-   [`normal-modes.md`](?doc=science/normal-modes.md) § 4b.6 bounds that.
+   [`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.6 bounds that.
 2. **The projection is onto the free atoms** — the extended molecule the
    person let vibrate; how much of a state or a motion is the molecule's
    own is its weight on the molecule's elements, read, never assumed.
@@ -4446,7 +4422,7 @@ harmonic modes and each mode's state, then one mode alone or the snapshots'
 statistics, then the two sentences items 3 and 4 quote. **What any
 calculation over frames assumes** — items 5–9, whatever made the frames —
 transport states beside every average it takes, its own five, quoted as it
-states them ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12).
+states them ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 5).
 
 **A vibration's frame set, in its `assumptions` row:**
 
@@ -4481,7 +4457,7 @@ states them ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12).
    it includes, every mode left out at the relaxed geometry — an imaginary
    one named, having no harmonic state — and its average carries a
    statistical error (§ 5.5), computed by the analysis that reads the
-   results (`engines/vibration-frames.md` § 7).
+   results ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 7).
 3. **The electron fast against the vibration.** *"Frames of a vibration:
    each is a geometry the electrons cross fast against the vibration, hbar
    omega << max(|e - E_F|, Gamma); the inelastic steps at eV = hbar omega
@@ -4512,7 +4488,7 @@ states them ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12).
 6. **One set of weights at every voltage.** *"One set of weights at every
    voltage: the average is taken over the frames at each voltage
    separately, each frame's weight the same at every voltage."*
-   (`transport.md` § 2a.9, *Both axes*.) At low bias the averaged
+   ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9, *Both axes*.) At low bias the averaged
    $T(E_F)$ is the averaged conductance.
 7. **Each frame's electrons in their ground state for that frame** (the
    Born–Oppenheimer picture). *"Each frame's electrons in their ground
@@ -4530,7 +4506,7 @@ average, the data file's `average_assumptions`
 state, `reaveraged(data_file, chain)["assumptions"]` — transport's, then
 the set's, for the state it was written for
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5,
-§ 7; [`engines/transport.md`](?doc=engines/transport.md) § 2a.12).
+§ 7; [`engines/transport-results.md`](?doc=engines/transport-results.md) § 5).
 
 On a transport calculation's data file — molbuilder carries none, so these
 lines have no printed output here:
@@ -4549,35 +4525,22 @@ carried methanol, `read_frame_set` gives it back (§ 8).
 ## 8. What is recorded where
 
 **The frame set** — one pair, `.xyz` and `.molstruct.json` — states what
-every frame is, each item with its meaning; the one home of each is
+every frame is, each item with its meaning. It holds each frame's `weight`
+(the one row a calculation reads) and measured moves, the maker's rows and
+`assumptions` (§ 7), and where the frames came from: the run, its result's
+sha256, every atom's mass (the `mass_amu` channel) and `mass_source`
+(§ 2b.1), a frequency scale where one was applied, and frame 0's
+`info.calculation`, the record of the relaxation its geometry came from. It
+also holds what made the frames, `info.state` or `info.sampling`, which
+`read_frame_set` binds again. Each item's one home is
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5's
-table ([`model/structure.md`](?doc=model/structure.md) § 2.2f):
-
-- each frame's `weight`, the one row a calculation reads, beside the
-  frame's measured rows;
-- the maker's rows, the vocabulary of
-  [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5.1 —
-  the recipe, the state, the mode or the seed, and the maker's
-  `assumptions` (§ 7);
-- where the frames came from: the provenance rows `vibration_run` and
-  `vibration_result_sha256`; every atom's mass, the pair's `mass_amu`
-  channel, and `mass_source`, the words for which masses those are — the
-  standard atomic weights, or which atoms were given other masses
-  (§ 2b.1); a frequency scale, `frequency_scale`, where one was applied;
-  and frame 0's `info.calculation`, the record of the relaxation its
-  geometry came from;
-- what made the frames, to make them again: a mode's own set's
-  `info.state` — the chain or distribution it was bound from, the
-  temperature its start took and where that came from — or a snapshot
-  set's `info.sampling` — its `modes`, `background`, `frequency_scale`,
-  each mode's `states`, the modes `set_apart`, the `mode_selection`, those
-  `left_out`, the `notes`, `antithetic`, and each frame's coordinate along
-  each mode, `q_amu12_ang`. `read_frame_set` binds the state again.
+table and § 5.1's vocabulary; the container's rule is
+[`model/structure.md`](?doc=model/structure.md) § 2.2f.
 
 **A calculation over the frames** records each frame's result — the family
 of curves — and the average at the stated weights, carrying the set's rows
 as written. It derives nothing else across the frames, no slope or
-curvature ([`engines/transport.md`](?doc=engines/transport.md) § 2a.12): a
+curvature ([`engines/transport-results.md`](?doc=engines/transport-results.md) § 5): a
 number derived across frames, stored beside the measured ones, would read
 as one of them and mislead (§ 5.3 says when a slope or a curvature is not
 one). What is derived across the frames — a slope, the curvature where the
@@ -4623,7 +4586,10 @@ analyses, written nowhere — `weights_for_set(rows, chain)`,
 
 Each article checked against Crossref and each book against its publisher's
 or a library's record, 2026-10-28 (the eight added 2026-11-23, likewise; Owen's
-book against its author's page, 2026-11-23); each is in `references.bib`.
+book against its author's page, 2026-11-23), except where an entry below
+names another check. Each is in `references.bib`, whose marks say the rest:
+Frederiksen2007, Galperin2007 and Wilson1955 carry its 2026-05-11 mark,
+Stokbro2003 its Crossref check of 2026-10-27.
 
 - [Feynman1972] R. P. Feynman, *Statistical Mechanics: A Set of Lectures*
   (W. A. Benjamin, Reading, Mass., 1972; Frontiers in Physics 36), ch. 2,
@@ -4690,12 +4656,25 @@ book against its author's page, 2026-11-23); each is in `references.bib`.
 - [Owen2013] A. B. Owen, *Monte Carlo theory, methods and examples* (2013),
   https://artowen.su.domains/mc/, ch. 8, § 8.2, eq. 8.4 — antithetic sampling
   removes the odd part's variance and doubles the even part's (§ 5.5).
-- [Frederiksen2007], [Galperin2007] — inelastic transport and the
-  electron–vibration coupling (`references.bib`).
+- [Frederiksen2007] T. Frederiksen, M. Paulsson, M. Brandbyge,
+  A.-P. Jauho, *Phys. Rev. B* **75**, 205413 (2007),
+  doi:10.1103/PhysRevB.75.205413 — inelastic transport from first
+  principles: the electron–vibration coupling per zero-point amplitude, the
+  probe's coupling $g$ (§ 5.6, § 5.7.4).
+- [Galperin2007] M. Galperin, M. A. Ratner, A. Nitzan, *J. Phys.: Condens.
+  Matter* **19**, 103201 (2007), doi:10.1088/0953-8984/19/10/103201 —
+  vibrational effects in molecular transport junctions: the coupling's
+  convention (§ 5.6), and why the electronic and transport scores need not
+  rank the modes alike (§ 5.7.4).
+- [Stokbro2003] K. Stokbro, J. Taylor, M. Brandbyge, J.-L. Mozos,
+  P. Ordejón, *Comput. Mater. Sci.* **27**, 151–160 (2003),
+  doi:10.1016/S0927-0256(02)00439-1 — the molecular projected
+  self-consistent Hamiltonian, the extended molecule's own states in the
+  junction (§ 5.7.2).
 - [Wilson1955] E. B. Wilson, Jr., J. C. Decius, P. C. Cross, *Molecular
   Vibrations* (McGraw-Hill, New York, 1955) — the internal coordinates,
   linear in the Cartesian displacements to first order (§ 2b.6;
-  `references.bib`, `normal-modes.md`'s).
+  `references.bib`, [`science/normal-modes.md`](?doc=science/normal-modes.md)'s).
 - [Cordero2008] B. Cordero, V. Gómez, A. E. Platero-Prats, M. Revés,
   J. Echeverría, E. Cremades, F. Barragán, S. Alvarez, *Dalton Trans.*
   2008 (21), 2832–2838, doi:10.1039/B801115J — the covalent radii ASE's

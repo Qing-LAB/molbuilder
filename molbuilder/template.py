@@ -208,11 +208,11 @@ PROBE_TEMPERATURE, THERMO_TEMPERATURE = "probe_temperature_K", "temperature_K"
 def _probe_at_its_temperature(_push: Mapping[str, Any],
                               file: Mapping[str, Any]):
     """A PySCF VIBRATION DESCRIBED BEFORE 2.89.0, ITS PROBE AS THE PERSON
-    DECIDED (2026-11-22; `engines/vibration.md` § 6.11, part 9, item 1): the
-    fixed push not read at any value, the probe at the nodes of each mode's
-    thermal state at the thermochemistry's temperature -- the template's
-    ``temperature_K``, else that item's default -- stated as the
-    template's ``probe_temperature_K`` where it states none."""
+    DECIDED (2026-11-22; `engines/vibration-record.md` § 9, item 1): the fixed
+    push not read at any value, the probe at the nodes of each mode's thermal
+    state at the thermochemistry's temperature -- the template's
+    ``temperature_K``, else that item's default -- stated as the template's
+    ``probe_temperature_K`` where it states none."""
     items = file.get("item")
     if isinstance(items, dict) and PROBE_TEMPERATURE not in items:
         probe = one(catalogue(), PROBE_TEMPERATURE)
@@ -254,12 +254,12 @@ def _siesta_raman_said_by_its_selector(file: Mapping[str, Any]) -> bool:
 def _raman_as_its_selector_said(selector: Mapping[str, Any],
                                 file: Mapping[str, Any]):
     """A SIESTA VIBRATION DESCRIBED 2.42.0–2.44.1, ITS RAMAN AND INFRARED IN
-    TODAY'S ITEMS, as 2.100.0 read them (`engines/vibration.md` § 5.11,
-    part 9): its charges were always written, so Compute IR on; its
-    selector ``skip``, or ``explicit`` with no mode listed, no Raman; ``all``,
-    Compute Raman on, for every mode, or for the window ``freq_min_cm1`` /
-    ``freq_max_cm1`` state.  Each stated in the template where it states
-    none; the selector taken out."""
+    TODAY'S ITEMS, as 2.100.0 read them (`engines/vibration-siesta-run.md`
+    § 9): its charges were always written, so Compute IR on; its selector
+    ``skip``, or ``explicit`` with no mode listed, no Raman; ``all``, Compute
+    Raman on, for every mode, or for the window ``freq_min_cm1`` /
+    ``freq_max_cm1`` state.  Each stated in the template where it states none;
+    the selector taken out."""
     items = file.get("item")
     if not isinstance(items, dict):
         return _persist.LEFT_OUT
@@ -291,10 +291,10 @@ def _engines_of_template(file: Mapping[str, Any]) -> Sequence[str]:
     return list(file.get("engines") or ())
 
 
-#: SIESTA'S RAMAN STEP, a choice since 2.92.0 (`engines/vibration.md`
-#: § 5.11, part 9): a SIESTA vibration described before took its optical
-#: calls at the force-constant step, the only rule there was -- the
-#: catalogue's choice ``force_constant_step`` (`[item.raman_step]`).
+#: SIESTA'S RAMAN STEP, a choice since 2.92.0 (`engines/vibration-raman.md`
+#: § 1): a SIESTA vibration described before took its optical calls at the
+#: force-constant step, the only rule there was -- the catalogue's choice
+#: ``force_constant_step`` (`[item.raman_step]`).
 RAMAN_STEP = "raman_step"
 RAMAN_STEP_BEFORE_ITS_CHOICE = "force_constant_step"
 
@@ -449,12 +449,13 @@ CATEGORIES = ("system", "method", "accuracy", "convergence",
               "procedure", "execution")
 
 
-#: **THE machine-answered fact, one home.**  `engines/template.md` § 6.4.
+#: **THE launch-shape fact (``allocation = true``), one home.**
+#: `engines/template.md` § 6.4.
 #:
 #: An item the RUN states, never a template -- ranks, threads, memory: the
 #: launch shape, on the run card or as a prep flag.  A portable description
-#: states the question and never the answer, so a value on one is refused on
-#: read.
+#: states the question and never the answer, so a template holding one is not
+#: read -- said with its value (§ 2).
 #:
 #: There is no second vocabulary.  Ask ``Item.allocation``, or
 #: ``select(t, allocation=True)``.
@@ -647,7 +648,7 @@ def card_line(card: str, shown) -> Optional[str]:
 
 def stage_words(stage: str) -> str:
     """What a form of ONE stage's own values says above its cards -- the
-    transport tab's rung tabs (`engines/transport.md` § 3.8.2a): the same
+    transport tab's rung tabs (`engines/transport-tab.md` § 4): the same
     settings appear on every stage's form, so each says whose they are."""
     return (f"{stage}'s own values, over the template's: a value set here "
             f"reaches {stage}'s deck alone, and a blank field runs the "
@@ -784,7 +785,7 @@ class Item:
     manual: str = ""
     #: THE ENGINE'S OWN VALUE for this keyword, and the line of its source
     #: that sets it -- ``(value, source)``, on an item whose keyword one deck
-    #: may state and another leave to the engine (`engines/template.md` § 5):
+    #: may state and another leave to the engine (`engines/template.md` § 5.2):
     #: a keyword one deck states at this value and the other leaves out is
     #: the same engine input (`siesta.engine_input`).  Not ``default``, which
     #: is molbuilder's own.  A catalogue fact, never written into a
@@ -805,7 +806,7 @@ class Item:
     unit:    Optional[str] = None
     group:   Optional[str] = None           # the card, unless a result names one
 
-    # --- what a SURFACE needs (generator.md § 3.1a) -------------------- #
+    # --- what a SURFACE needs (`web/form-schema.md` § 1.1) ------------- #
     # The UI is built FROM the template rather than merely generated from the
     # same schema, so a template names its own fields and what UNSET is
     # called.
@@ -871,13 +872,13 @@ class Item:
     #: template.
     result: Tuple[Tuple[str, str], ...] = ()
     #: THE VALUES OTHER SETTINGS MUST HOLD for this one to enter the
-    #: calculation (§ 5), as ``(name, values)`` pairs, every one holding --
+    #: calculation (§ 6.2a), as ``(name, values)`` pairs, every one holding --
     #: *Raman for* only while *Compute Raman* is on.  Otherwise it enters
     #: nothing: the form greys it out, keeping its value, and the settings
     #: gate says so (:func:`inactive_why`).  Catalogue-only, like
     #: ``result``.
     active_when: Tuple[Tuple[str, Any], ...] = ()
-    #: THE WORDS A PERSON READS FOR EACH CHOICE (§ 5), as ``(choice,
+    #: THE WORDS A PERSON READS FOR EACH CHOICE (§ 6.2a), as ``(choice,
     #: words)`` pairs -- *All modes* for ``all``: what a form's list shows
     #: and a message says (:func:`choice_words`); the value written stays
     #: the choice.  Catalogue-only, like ``result``.
@@ -892,7 +893,7 @@ class Item:
     #: sibling ``manual`` key above.
     refs: Tuple[str, ...] = ()
 
-    #: **THE machine-answered flag.  One parameter, written to the file.**
+    #: **THE launch-shape flag.  One parameter, written to the file.**
     #:
     #: True means the run states this one, never a template -- so a portable
     #: description may state the question and never the answer (§ 2, G1).
@@ -915,7 +916,7 @@ class Item:
     #: scheduler granted.
     #:
     #: Any later kind whose values arrive from a cited result inherits the
-    #: behaviour by declaring it (`engines/transport.md` § 3.3.3).
+    #: behaviour by declaring it (`engines/transport.md` § 3.4.3).
     #:
     #: **A list of CALCULATION KINDS**, like `calculations` — not a boolean.
     #: `basis_size`, `mesh_cutoff`, `kgrid`, `pao_energy_shift`,
@@ -971,7 +972,7 @@ class Item:
     #: one a kind's description carries.  Catalogue-only.
     per_point_from: Optional[str] = None
     #: **BINDS EVERY RUNG of these kinds** -- a scope, not an answerer
-    #: (`engines/transport.md` § 3.8.6, decided 2026-09-24: a sibling marker
+    #: (`engines/transport-tab.md` § 7, decided 2026-09-24: a sibling marker
     #: beside `citation`, which keeps meaning *who supplies the default*).
     #:
     #: A transport calculation is five rungs on one electronic description:
@@ -1136,7 +1137,7 @@ class Item:
         if self.role_values and not self.role:
             _refuse("'role_values' names a stage's own answer to a `role` item, "
                     "and this item declares no `role`", where=self.name)
-        # A REASON IS ITS RULE'S (§ 5): why a rung fixes it on a `role` item,
+        # A REASON IS ITS RULE'S (§ 6.4): why a rung fixes it on a `role` item,
         # why the stages hold one value on a `shared` one, the list that
         # answers it point by point on a `role` item -- a field a kind's
         # description carries.
@@ -1291,7 +1292,7 @@ _ITEM_KEY_ORDER = ("kind", "category", "engines", "calculations", "refs", "ancho
 
 def _launch_from(name: str, raw) -> Dict[str, Tuple[str, ...]]:
     """``launch`` read: a table of program -> list of words, every word a
-    string; anything else refused naming the item (§ 5)."""
+    string; anything else refused naming the item (§ 6)."""
     if raw is None:
         return {}
     if not isinstance(raw, dict) or not all(
@@ -1533,7 +1534,7 @@ def catalogue() -> "Template":
             for v in values:
                 _check_raw_value(it.name, f"active_when.{other_name}", v,
                                  other.type, other.choices)
-        # A SHARED ITEM SAYS WHY ITS STAGES HOLD ONE VALUE (§ 5): one of
+        # A SHARED ITEM SAYS WHY ITS STAGES HOLD ONE VALUE (§ 6.4): one of
         # `shared`'s own rules, or its own ``why_shared`` -- never another
         # item's reason given for it.
         if it.shared and not it.why_shared and not (
@@ -1591,9 +1592,9 @@ def template_with_values(config, *, engine: str = "", catalogue: str = "",
             # (`engines/transport.md` § 2a.7), so what it produces at `molbuilder describe`
             # is an ordinary template value.
             # AND the rows the caller says nobody answered (``valueless``,
-            # `engines/transport.md` § 3.8.3): a citation that carries no
-            # deck answers no basis, and writing the class default there
-            # would claim a run said something no run said.
+            # `engines/transport-tab.md` § 5): a citation that carries no deck
+            # answers no basis, and writing the class default there would claim
+            # a run said something no run said.
             value=(None
                    if calculation in it.role or it.name in set(valueless)
                    else getattr(config, it.name, it.value)),
@@ -1656,7 +1657,7 @@ def _emit(items, *, engines, title: str = "") -> str:
         "engines": list(engines),
         # WHICH MOLBUILDER WROTE IT (§ 3): a later reader names a file by it
         # when an item's meaning changed since (`process/conventions.md`
-        # § 2, *Versioning*).
+        # § 2a).
         **_persist.written_by(),
         "item": {it.name: _item_payload(it) for it in items},
     }
@@ -2025,14 +2026,14 @@ def _result_from(name: str, raw) -> Tuple[Tuple[str, str], ...]:
     return tuple((str(k), str(v)) for k, v in raw.items())
 
 
-#: ``active_when``'s word for "holding any value" (§ 5): an optional setting
+#: ``active_when``'s word for "holding any value" (§ 6.2a): an optional setting
 #: set -- the solvent model waits on a solvent being chosen, whose blank is
 #: the gas phase.
 ACTIVE_WHEN_SET = "set"
 
 
 def _active_when_from(name: str, raw) -> Tuple[Tuple[str, Any], ...]:
-    """The ``active_when`` table of an item (§ 5): another item's name ->
+    """The ``active_when`` table of an item (§ 6.2a): another item's name ->
     the values it must hold, a non-empty list, or :data:`ACTIVE_WHEN_SET`:
     any value.  That each name is an item, each value passes its type and
     ``"set"`` names an optional one is the catalogue's to check, holding
@@ -2054,7 +2055,7 @@ def _active_when_from(name: str, raw) -> Tuple[Tuple[str, Any], ...]:
 
 
 def active_when_of(item: "Item") -> Dict[str, Any]:
-    """``item``'s ``active_when`` as TOML and the wire spell it (§ 5): each
+    """``item``'s ``active_when`` as TOML and the wire spell it (§ 6.2a): each
     named setting's list of values, or ``"set"``."""
     return {k: (v if v == ACTIVE_WHEN_SET else list(v))
             for k, v in item.active_when}
@@ -2062,7 +2063,7 @@ def active_when_of(item: "Item") -> Dict[str, Any]:
 
 def _holds(value: Any, wanted: Any) -> bool:
     """Whether a setting at ``value`` holds what an ``active_when`` entry
-    wants (§ 5): one of its values, or -- :data:`ACTIVE_WHEN_SET` -- any
+    wants (§ 6.2a): one of its values, or -- :data:`ACTIVE_WHEN_SET` -- any
     value at all, a blank being none."""
     if wanted == ACTIVE_WHEN_SET:
         return value not in (None, "")
@@ -2080,7 +2081,7 @@ def _sentence_from(name: str, key: str, raw) -> Optional[str]:
 
 
 def _choice_labels_from(name: str, raw, choices) -> Tuple[Tuple[Any, str], ...]:
-    """The ``choice_labels`` table of an item (§ 5): each choice, as TOML
+    """The ``choice_labels`` table of an item (§ 6.2a): each choice, as TOML
     spells a key, -> its words.  A key that names no choice, or empty
     words, is refused -- a label nothing shows."""
     if raw is None:
@@ -2164,7 +2165,7 @@ def _above_from(name: str, body: Mapping, type_: str) -> Tuple[Any, ...]:
 
 def _engine_default_from(name: str, body: Mapping, type_: str,
                          choices) -> Tuple[Tuple[Any, ...], Tuple[str, ...]]:
-    """An item's ``engine_default`` (§ 5): ``((value, source), ())`` -- the
+    """An item's ``engine_default`` (§ 5.2): ``((value, source), ())`` -- the
     engine's own value for its keyword, passing the item's own type as
     ``value`` and ``default`` do (:func:`_check_raw_value`), and the line of
     the engine's source that sets it -- or ``((), (what, source))`` when the
@@ -2525,7 +2526,7 @@ def why_run_setting(name: str) -> str:
 
 def shared_by(name: str) -> str:
     """WHO SHARES a `shared` item, in words -- *every stage of this
-    calculation*, or the stages its ``stages`` names (§ 5, TD11): what a
+    calculation*, or the stages its ``stages`` names (§ 6.4): what a
     refusal says after *"is shared by"*, before :func:`why_shared`."""
     scoped = _scoped_shared(name)
     return (f"the {_rungs_words(scoped.stages)} stages of this calculation"
@@ -2542,7 +2543,7 @@ def _scoped_shared(name: str) -> Optional["Item"]:
 def why_shared(name: str) -> str:
     """Why a `shared` item cannot be one stage's -- the clause a refusal
     puts after *"is shared by <who>"* (:func:`shared_by`): the item's own
-    ``why_shared`` where it states one (§ 5), else one of `shared`'s own
+    ``why_shared`` where it states one (§ 6.4), else one of `shared`'s own
     rules, which the catalogue requires where the item states none."""
     own = one(catalogue(), name).why_shared
     if own is not None:
@@ -2561,7 +2562,7 @@ def why_shared(name: str) -> str:
 def shared_scope_words(item: "Item") -> str:
     """WHICH RUNGS a `shared` value binds, in words -- ``""`` when every rung
     reads it, else the rungs its ``stages`` names: `shared` with `stages` is
-    one value carried by the named rungs only (§ 5, TD11).  Said beside the
+    one value carried by the named rungs only (§ 6.4).  Said beside the
     value on the transport tab's shared panel and in Task setup's echo."""
     return (f"read by the {_rungs_words(item.stages)} stages only"
             if item.stages else "")
@@ -2588,12 +2589,12 @@ def stage_role_rule(engine: str, kind: str) -> Optional[Dict[str, Any]]:
 
     A transport rung's role is its name.  A SIESTA vibration's one stage
     is one run in three phases, and carries every phase's role
-    (`engines/vibration.md` § 5.11, part 9: the stage's one resolved
-    configuration feeds every phase's deck); a PySCF vibration relaxes
-    inside its one deck, so each of its rungs is the force-constant run --
-    the pair's own word in the kind table (``stage_roles``).  A kind with
-    roles asked on an engine it does not run on is refused by the kind's
-    part (`kind_table.KindTableError`, naming the engines it runs on)."""
+    (`engines/vibration-siesta-run.md` § 9: the stage's one resolved
+    configuration feeds every phase's deck); a PySCF vibration relaxes inside
+    its one deck, so each of its rungs is the force-constant run -- the pair's
+    own word in the kind table (``stage_roles``).  A kind with roles asked on
+    an engine it does not run on is refused by the kind's part
+    (`kind_table.KindTableError`, naming the engines it runs on)."""
     if not _roles_of(kind):
         return None
     rule = _kinds.kind(kind).on(str(engine)).stage_roles
@@ -2862,7 +2863,7 @@ def choice_words(item: "Item", value: Any) -> str:
 
 def value_labels(item: "Item") -> Dict[str, str]:
     """Each value of a choice setting in the words a person reads it
-    (§ 5, ``choice_labels``) -- a switch *on* / *off* -- keyed as a page
+    (§ 6.2a, ``choice_labels``) -- a switch *on* / *off* -- keyed as a page
     spells the value (``true`` / ``false``, a choice as written): what a
     surface that lists the values shows instead of the raw ones (Task
     setup's stage table, `web/task-setup.md` § 5.2).  Empty for a setting
@@ -2874,7 +2875,7 @@ def value_labels(item: "Item") -> Dict[str, str]:
 
 
 def active_words(item: "Item", *, names: bool = False) -> Optional[str]:
-    """What ``item`` waits on (§ 5, ``active_when``), as a person reads it
+    """What ``item`` waits on (§ 6.2a, ``active_when``), as a person reads it
     -- *"it takes effect only while Compute Raman intensities is on"* --
     or ``None`` for an item that waits on nothing.  The form shows it
     beside a greyed-out field; the settings gate (:func:`inactive_why`)
@@ -2904,7 +2905,7 @@ def active_words(item: "Item", *, names: bool = False) -> Optional[str]:
 
 def inactive_why(item: "Item", values: Mapping[str, Any]) -> Optional[str]:
     """Why ``item`` enters nothing given the other settings' ``values``
-    (§ 5, ``active_when``) -- *"it takes effect only while Compute Raman
+    (§ 6.2a, ``active_when``) -- *"it takes effect only while Compute Raman
     intensities (compute_raman) is on"* -- or ``None`` when every setting
     it waits on holds one of its values.  Asked by the settings gate; the
     form shows the same words beside the field (:func:`active_words`)."""
@@ -2915,7 +2916,7 @@ def inactive_why(item: "Item", values: Mapping[str, Any]) -> Optional[str]:
 
 def inactive_settings(cfg, *, engine: str,
                       calculation: Optional[str] = None) -> Dict[str, str]:
-    """The settings of ``cfg`` that enter nothing here, each with why (§ 5,
+    """The settings of ``cfg`` that enter nothing here, each with why (§ 6.2a,
     ``active_when``; :func:`inactive_why`) -- the one reading the settings
     gate, the deck writers and a record ask: a setting in it is said once
     and never written as if it were run."""
@@ -2945,7 +2946,7 @@ def why_not_offered(name: str, value: Any, engine: str, kind: str) -> str:
 def per_point_items() -> Dict[str, "Item"]:
     """``{name: item}`` -- the `role` items no rung answers with ONE value,
     each answered point by point from the description field its
-    ``per_point_from`` names (§ 5): the bias, each point of the bias list
+    ``per_point_from`` names (§ 6.4): the bias, each point of the bias list
     one device run and one transmission (`engines/transport.md` § 2a.10) --
     the catalogue's ``value`` is the list's first point, not a rung's
     answer.  A surface echoing the rung's answers shows such an item's
@@ -2955,7 +2956,7 @@ def per_point_items() -> Dict[str, "Item"]:
 
 def why_role(name: str) -> str:
     """Why nobody may set a `role` item -- the clause a refusal puts after
-    *"which the rung fixes"*: the item's own ``why_fixed`` (§ 5), else
+    *"which the rung fixes"*: the item's own ``why_fixed`` (§ 6.4), else
     `role`'s own reason."""
     return one(catalogue(), name).why_fixed or "this stage needs this value"
 
@@ -3010,7 +3011,7 @@ TRIAL_PINS = {"max_scf_iter": 3, "relax_steps": 0, "restart": "clean",
               "scf_must_converge": False}
 
 #: THE LAUNCH SHAPE A BENCHMARK'S GRID SWEEPS -- ranks, cores per rank,
-#: devices (`execution/generator.md` § 4.3a): the machine-answered items a
+#: devices (`execution/generator.md` § 4.3a): the launch-shape items a
 #: benchmark row may name.  Another (a memory cap) is no axis the grid
 #: resolves (:func:`home_of`).
 #: Each axis by its run-card name, with its letter in a trial's name, in
@@ -3283,7 +3284,7 @@ def default_words(item: "Item", *, engine: Optional[str],
     a blank field leads it with (`web/form-schema.md` § 1.1, 2.68.1): the
     catalogue's recommendation for the kind (``recommended``, § 6.3a) --
     *recommended for a vibration*; the engine's own value, where the
-    default is it (``engine_default``, § 5, stated for an engine that reads
+    default is it (``engine_default``, § 5.2, stated for an engine that reads
     its deck as keywords) -- *SIESTA's own default*; else *default*.
     ``None`` for an item with no default.  A default the engine applies is
     never called molbuilder's advice (the user, 2026-11-08)."""

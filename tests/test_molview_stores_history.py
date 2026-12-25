@@ -9,17 +9,12 @@ The rows of ``docs/web/molview.md`` § 13.3 guarded here:
     § 9.5  a label is a change to the truth
     § 9.6  the camera is not kept, saved or read back
     § 11.2 state is the truth, not the view of it
-    § 11.2 there is no automatic write
     § 11.2 a bracketed change writes once, at the end
-    § 1.1, § 11.2 an operation that declares no point: the next Retract
-           discards its work
-    § 11.2 a Retract spends work not on the sequence first
     § 11.2 Save state drops what was above it
     § 11.2 `load(0)` puts back the point you are on
     § 11.2 a read waits for a write that has not finished
     § 11.2 a new structure invalidates the old one's pending writes
     § 11.2 the history is offered as calls, not as a control
-    § 11.3 the draft and a saved point are separate files
 
 THE WORKSPACE IS THE REAL ONE (`molview.md` § 13.1): the history is handed
 the page's own workspace door (`lib/workspace/dispatcher.js`, in one browser
@@ -77,7 +72,7 @@ function makeHistory() {{
     }});
     return {{
         h, restored,
-        edit: (t) => {{ truth = t; return h.edited(); }},
+        edit: (t) => {{ truth = t; }},
     }};
 }}
 
@@ -538,122 +533,6 @@ def test_a_drawing_setting_is_not_a_switch():
 # § 11.2 — the history
 # ---------------------------------------------------------------------------
 
-def test_an_edit_refreshes_the_session_copy_and_lays_down_no_point(app_at):
-    """A change that rewrote a point already laid would send Retract back to
-    something other than the point as it was laid; a change that skipped the
-    draft would be lost to a reload.
-
-    § 11.2 and § 11.3 — the two rules that must not collapse into each other
-    (§ 13.3: "a change rewrites the draft and never a point already laid").
-    Every change **refreshes the draft**, what would be lost if the tab
-    closed; a point is laid only when one is asked for — `save`, which an
-    operation declaring `checkpoint` and Save state both call — never by the
-    change itself.  Persistence is about the accident; the timeline is about
-    going back.
-    """
-    out = _history(app_at, """
-        const { h, edit } = makeHistory();
-        await h.anchor();                        // opening a structure
-        await __quiet();
-        const pointsAfterOpen = (await pointsOf()).length;
-        await edit("one"); await edit("two"); await edit("three");
-        await __quiet();
-        console.log(JSON.stringify({
-            pointsAfterOpen,
-            points:  await pointsOf(),
-            draft:   await ws.readDraft(TAG),
-            badge:   h.uncommitted,
-            at:      h.state_index,
-        }));
-        """)
-    assert out["pointsAfterOpen"] == 1, "opening a structure lays down point 0"
-    assert out["points"] == [0], (
-        f"a change laid down a point of its own — nobody asked for one: "
-        f"{out['points']}"
-    )
-    assert out["at"] == 0, "an edit moved the position on the sequence"
-    assert out["draft"]["state"] == "three", (
-        f"the draft does not hold the latest edit, so a reload would lose it: "
-        f"{out['draft']!r}"
-    )
-    # AND WHERE THAT LEFT YOU (molview.md § 11.2a).  A reopened page builds a
-    # fresh viewer that starts at position 0 with no sequence, so these three are
-    # the only way it can come back standing where the user left off.  Asserted
-    # as a whole envelope rather than key-by-key: this is the shape the reader
-    # in `adopt()` expects, and the two drifting apart is the failure that would
-    # restore the right structure into the wrong place on the sequence.
-    stamp = out["draft"].get("v")
-    assert out["draft"] == {
-        "v": stamp, "state": "three", "at": 0, "highest": 0, "dirty": True,
-    }, f"the draft does not describe where the session was: {out['draft']!r}"
-    # The version stamp is not decoration: the reader parses the bytes, looks for
-    # it, and hands back nothing without it. Every save went in unstamped until
-    # 2026-08-02 and no read ever came back out.
-    assert isinstance(stamp, int), "the draft carries no version stamp"
-    assert out["badge"] is True, (
-        "an edit must raise the badge — the work is kept against an accident, "
-        "but it is not on the sequence and Retract cannot reach it"
-    )
-
-
-def test_one_retract_discards_every_change_no_point_holds(app_at):
-    """A Retract that stepped back one change at a time through work no point
-    holds -- or kept some of it -- would leave the user between states nobody
-    chose to come back to.
-
-    § 13.3 (§ 1.1, § 11.2): "an operation that declares no point raises the
-    badge, and the next Retract discards its work" — three such changes are
-    one stretch of work on top of point 0, and one Retract lands on point 0.
-    """
-    out = _history(app_at, """
-        const { h, edit, restored } = makeHistory();
-        await h.anchor();                        // point 0 == "opened"
-        edit("one"); edit("two"); edit("three");
-        await h.undo();
-        console.log(JSON.stringify({
-            restored, at: h.state_index, badge: h.uncommitted,
-        }));
-        """)
-    assert out["restored"] == ["opened"], (
-        f"undo must land on the state before all three edits: {out['restored']}"
-    )
-    assert out["at"] == 0
-    assert out["badge"] is False
-
-
-def test_a_retract_spends_work_not_on_the_sequence_first(app_at):
-    """A first Retract that skipped the point under work not on the
-    sequence would throw away what the user had decided to keep along with
-    what they just did.
-
-    § 13.3: "from a point with work no point holds on top, one Retract lands
-    ON that point with the work discarded; a second lands on the point before
-    it."  § 11.2: the first press undoes what you just did.
-    """
-    out = _history(app_at, """
-        const { h, edit, restored } = makeHistory();
-        await h.anchor();                        // point 0 == "opened"
-        edit("first edit");
-        await h.save(1);                         // point 1 == "first edit"
-        edit("off the sequence");                // sits on top of point 1
-
-        await h.undo();
-        const afterFirst = { at: h.state_index, restored: restored.slice() };
-        await h.undo();
-        const afterSecond = { at: h.state_index, restored: restored.slice() };
-        console.log(JSON.stringify({ afterFirst, afterSecond }));
-        """)
-    assert out["afterFirst"]["at"] == 1, (
-        "the first Retract must land ON the saved point, discarding the edits — "
-        f"it went to {out['afterFirst']['at']}"
-    )
-    assert out["afterFirst"]["restored"] == ["first edit"]
-    assert out["afterSecond"]["at"] == 0, (
-        "only the second Retract steps to the point before it"
-    )
-    assert out["afterSecond"]["restored"] == ["first edit", "opened"]
-
-
 def test_save_state_drops_what_was_above_it(app_at):
     """A save on a retracted point that kept the abandoned points would let
     a step forward -- or a later session -- land on a path the user left.
@@ -784,55 +663,6 @@ def test_a_bracketed_change_writes_once_at_the_end(app_at):
     )
 
 
-def test_a_saved_state_wins_over_a_routine_write_held_beside_it(app_at):
-    """A routine write held after a save and sent in its place would leave
-    the user's Save state unsaved, the position where it was.
-
-    § 11.2: "At most one is remembered; if a SAVED STATE is among them, that
-    is the one sent, and a routine write arriving after it does not replace it."
-
-    Two rules of § 11.2 meet here and it is worth separating them, because they
-    answer different questions:
-
-      - WHICH BYTES land is settled by "what lands is the settled state" — so
-        they are taken when the write goes out, not when it was asked for.
-      - WHICH REQUEST wins is what this rule decides, and the difference between
-        a save and a routine write is that A SAVE MOVES YOUR POSITION. So the
-        assertion is about the position, not the payload.
-
-    Getting that backwards would mean holding stale bytes in order to honour a
-    rule that was never about bytes.
-    """
-    out = _history(app_at, """
-        const { h, edit } = makeHistory();
-        await h.anchor();
-        await __quiet();
-        __calls.length = 0;
-
-        h.beginChange();
-        edit("halfway"); await h.save(1);         // a SAVE, held
-        edit("also halfway"); await h.save(0);    // a routine write, held after it
-        edit("settled");                          // the change finishes
-        await h.endChange();
-        await __quiet();
-        console.log(JSON.stringify({
-            wrote: pointWrites(),
-            at: h.state_index,
-            badge: h.uncommitted,
-        }));
-        """)
-    assert len(out["wrote"]) == 1, f"a bracket must write once: {out['wrote']}"
-    assert out["at"] == 1, (
-        "the held SAVE is the one that went out, so the position moved — a "
-        f"routine write would have left it at 0: {out['at']}"
-    )
-    assert out["wrote"][0]["step"] == 1
-    assert out["wrote"][0]["state"] == "settled", (
-        f"the bytes must be the settled state, not the halfway one: {out['wrote']}"
-    )
-    assert out["badge"] is False, "a landed save clears the badge"
-
-
 def test_a_new_structure_drops_what_was_held_for_the_old_one(app_at):
     """A write held for the structure just replaced, sent after the new one
     opened, would put an old state over the freshly opened structure.
@@ -894,7 +724,7 @@ def test_the_mechanism_never_looks_inside_a_state(app_at):
             tag: TAG,
         });
         await h.anchor();
-        for (which = 1; which < shapes.length; which++) { h.edited(); await h.save(1); }
+        for (which = 1; which < shapes.length; which++) { await h.save(1); }
         await __quiet();
         const points = [];
         for (let k = 0; k < shapes.length; k += 1) {
@@ -968,22 +798,24 @@ def test_a_sequence_outlives_its_page_and_a_fresh_viewer_takes_it_up(app_at):
     return null` — which made that sentence false: the bytes sat on disk and
     nothing could reach them.
 
-    WHAT COMES BACK IS THE DRAFT, NOT THE POINT. The point is where the user last
-    chose to be able to return to; the draft is what was actually on screen.
-    Coming back to the point throws away every edit made after it, silently,
-    because the structure that appears looks perfectly reasonable.
+    WHAT COMES BACK IS THE DRAFT: what was on screen, with where on the
+    sequence it stood -- § 11.2a's worked example, "install, edit, edit
+    again" then a fresh viewer's `load(0)`: the second edit on screen, and
+    Retract goes to point 1 exactly as it would have.
 
     The second session is the page reopened in the same browser tab: a new
     page, a new history, sharing only what the tab kept and the server's
     files.
     """
     first = _history(app_at, """
-        // Session one: open, edit, save a point, then edit again.
+        // Session one: install, edit, edit again -- each edit its point
+        // (§ 11.2), as the model lays it.
         const one = makeHistory();
         await one.h.anchor();
         await one.edit("after-open");
-        await one.h.save(1);              // the point the user chose
-        await one.edit("work-since-the-save");
+        await one.h.save(1);              // point 1
+        await one.edit("the second edit");
+        await one.h.save(1);              // point 2
         await __quiet();
         console.log(JSON.stringify({ tab: tabStorage() }));
         """)
@@ -992,15 +824,14 @@ def test_a_sequence_outlives_its_page_and_a_fresh_viewer_takes_it_up(app_at):
         const two = makeHistory();
         const beforeAdopt = { at: two.h.state_index, badge: two.h.uncommitted };
         const adopted = await two.h.load(0);
-        // READ THE MOMENT IT LANDS. The Retract below correctly lowers the
-        // badge, so asking afterwards measures the retract, not the restore.
+        // READ THE MOMENT IT LANDS: the Retract below moves the position,
+        // so asking afterwards measures the retract, not the restore.
         const afterAdopt = {
-            at: two.h.state_index, badge: two.h.uncommitted,
-            restored: two.restored.slice(),
+            at: two.h.state_index, restored: two.restored.slice(),
         };
 
-        // And the sequence is usable: Retract spends the work not on the sequence first,
-        // landing on the point that was saved (§ 11.2).
+        // And the sequence is usable: Retract steps back one edit, to the
+        // point before the one the session was on (§ 11.2).
         const retracted = await two.h.load(-1);
 
         console.log(JSON.stringify({
@@ -1008,7 +839,6 @@ def test_a_sequence_outlives_its_page_and_a_fresh_viewer_takes_it_up(app_at):
             adopted,
             restored: afterAdopt.restored,
             at: afterAdopt.at,
-            badge: afterAdopt.badge,
             retracted,
             atAfterRetract: two.h.state_index,
             restoredAfterRetract: two.restored[two.restored.length - 1],
@@ -1018,26 +848,22 @@ def test_a_sequence_outlives_its_page_and_a_fresh_viewer_takes_it_up(app_at):
         "a fresh viewer must start knowing nothing — otherwise this test is "
         "measuring leftover state, not a restore"
     )
-    assert out["adopted"] == 1, (
+    assert out["adopted"] == 2, (
         f"load(0) on a fresh viewer did not take up the sequence: {out['adopted']!r}. "
         f"§ 11.2 says it outlives the page"
     )
-    assert out["restored"][0] == "work-since-the-save", (
-        f"the reopened page came back to the POINT, losing the work done after "
-        f"it — the exact loss persistence exists to prevent: {out['restored']!r}"
+    assert out["restored"][0] == "the second edit", (
+        f"the reopened page did not put back what was on screen when it "
+        f"closed: {out['restored']!r}"
     )
-    assert out["at"] == 1, (
+    assert out["at"] == 2, (
         f"the work came back but the position did not: standing on {out['at']}, "
         f"not on the point the session was on. Retract would go somewhere the "
         f"user never was"
     )
-    assert out["badge"] is True, (
-        "the badge came back down over work that is not on the sequence — a "
-        "history that lies about this loses work silently (§ 11.2)"
-    )
     # And the adopted sequence actually works.
     assert out["retracted"] == 1 and out["atAfterRetract"] == 1, (
-        f"Retract on an adopted sequence did not spend the work not on the sequence first: "
+        f"Retract on an adopted sequence did not step back one edit: "
         f"{out['retracted']!r} / {out['atAfterRetract']!r}"
     )
     assert out["restoredAfterRetract"] == "after-open", (

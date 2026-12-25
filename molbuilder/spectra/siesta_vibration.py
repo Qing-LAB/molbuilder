@@ -11,7 +11,7 @@ USED-BY each call's report steps (`mb_monitor.pyz point`), which run the
         ``record <deck> <output> --exit <rc>`` after it, ``pick <deck>``
         before each optical call, ``finish-run <deck>`` once no call is left
         (`execution/runs-of-points.md` § 1.2;
-        `engines/vibration.md` § 5.11, part 3; `runfiles.VIBRATION_BUNDLE`);
+        `engines/vibration-siesta-run.md` § 3; `runfiles.VIBRATION_BUNDLE`);
         the bundle's ``finish`` verb is the door, by hand, for anything holding
         a finished force-constant call (§ 5.5); on the host, a call's runs
         (`call_parts`) for `spectra.vibration_points` (where a call goes on,
@@ -36,12 +36,12 @@ owner:
   * the deck's molbuilder blocks -- their one reader, `deck_record`:
     ``atom-metadata``'s order record (the deck's atoms in held-first order,
     the way back to the user order; none for a deck the sort left in the
-    user order -- `model/overview.md` § 2.2a, I5), ``engine-offset`` (the axis
-    kinds, R3, and the box the run had, `engine_box_in`) and ``vibration`` (the stationarity criterion, the
-    thermochemistry's temperature, the person's statement, the stage,
-    Raman for and the Raman step -- its rule, ``step_rule``, and the
-    zero-point fraction -- the molbuilder that prepared it, and of the
-    structure the title, the identity columns and the notes);
+    user order -- `model/atom-index.md` § 4.2, I5), ``engine-offset`` (the axis
+    kinds, R3, and the box the run had, `engine_box_in`) and ``vibration`` (the
+    stationarity criterion, the thermochemistry's temperature, the person's
+    statement, the stage, Raman for and the Raman step -- its rule,
+    ``step_rule``, and the zero-point fraction -- the molbuilder that prepared
+    it, and of the structure the title, the identity columns and the notes);
   * the run's index -- its one reader, `runpoints.read_index`: how each
     call ended, and the `relax` call's relaxation record;
   * ``<label>.FC`` -- `parse.engines.siesta_fc`;
@@ -57,11 +57,12 @@ the held atoms are the rest: in the held-first copy (`engines/vibration.md`
 § 5.2) the free atoms are exactly that trailing range, and a deck that is
 not so shaped is refused rather than read.
 
-A FORCE-CONSTANT CALL CONTINUED OVER RUNS is read whole (§ 5.11, part 6):
-its runs are :func:`call_parts`'s, each giving the whole atoms it finished,
-and :func:`read_force_constant_run` joins them -- the range from the first
-run's ``FC.First``, each atom's force constants and charges from the run
-that gave it, the reference from the first run that gives an atom.
+A FORCE-CONSTANT CALL CONTINUED OVER RUNS is read whole
+(`engines/vibration-siesta-run.md` § 6): its runs are :func:`call_parts`'s,
+each giving the whole atoms it finished, and :func:`read_force_constant_run`
+joins them -- the range from the first run's ``FC.First``, each atom's force
+constants and charges from the run that gave it, the reference from the first
+run that gives an atom.
 """
 from __future__ import annotations
 
@@ -218,7 +219,7 @@ GEOMETRY_NOTE = ("the force-constant run relaxes nothing: its reference "
 
 #: THE BLOCK'S KEYS EVERY READER OF IT ASKS: the planning of the optical
 #: calls its ``raman``, the analysis its ``masses_amu`` -- a deck whose block
-#: lacks one is refused by name (`engines/vibration.md` § 5.11, part 4).
+#: lacks one is refused by name (`engines/vibration-siesta-run.md` § 4).
 VIBRATION_RECORD_ASKED = ("raman", "masses_amu")
 
 
@@ -233,28 +234,27 @@ def vibration_record(*, stage: str, force_criterion_ev_ang: Optional[float],
                      identity: Optional[Mapping[str, Any]] = None,
                      info: Optional[Mapping[str, Any]] = None) -> dict:
     """The deck's ``vibration`` block, format v7 (`engines/vibration.md`
-    § 5.3, § 5.11, part 4): what the finish reads back and no SIESTA keyword
-    states.  Built by `prep`, which holds every fact -- the stage it
-    prepares, the stage's resolved config (``relax_force_tol``,
-    ``already_relaxed``), the thermochemistry's temperature, every atom's
-    mass in the deck's order (``masses_amu``, `chemistry.atomic_mass`'s,
-    I3), the molbuilder that renders the deck, **Raman for** and **the
-    Raman step** as the optical phase applies them (``raman``: ``modes`` --
-    ``all`` or ``range`` -- and the range's two bounds; ``step_rule`` --
+    § 5.3, `engines/vibration-siesta-run.md` § 4): what the finish reads back
+    and no SIESTA keyword states.  Built by `prep`, which holds every fact --
+    the stage it prepares, the stage's resolved config (``relax_force_tol``,
+    ``already_relaxed``), the thermochemistry's temperature, every atom's mass
+    in the deck's order (``masses_amu``, `chemistry.atomic_mass`'s, I3), the
+    molbuilder that renders the deck, **Raman for** and **the Raman step** as
+    the optical phase applies them (``raman``: ``modes`` -- ``all`` or
+    ``range`` -- and the range's two bounds; ``step_rule`` --
     ``force_constant_step`` or ``zero_point_fraction`` -- and the
     ``zero_point_fraction``, ``None`` under the first; ``None`` whole with
-    Compute Raman off -- the two facts of that phase no keyword states),
-    and what no other block of the deck
-    carries of the structure -- its ``title``, its ``identity`` columns
-    (`structure.IDENTITY_FIELDS`, in the deck's order) and its notes,
-    ``info``, as prep hands them, the earlier run's records already left
-    behind (the user, 2026-11-18: "Keep them, as PySCF does"), for the
-    structure the result states
-    (`engines/vibration.md` § 6.10, part 1) -- and placed in the
-    deck as given (`script_emit.emit_vibration_record`).  Its keys are read
-    by :func:`result_of`.  The relaxation record is the `relax` call's, read
-    from the run's index at the finish (§ 5.11, part 3), and its stage with
-    it -- never the block's."""
+    Compute Raman off -- the two facts of that phase no keyword states), and
+    what no other block of the deck carries of the structure -- its ``title``,
+    its ``identity`` columns (`structure.IDENTITY_FIELDS`, in the deck's order)
+    and its notes, ``info``, as prep hands them, the earlier run's records
+    already left behind (the user, 2026-11-18: "Keep them, as PySCF does"), for
+    the structure the result states (`engines/vibration.md` § 6.10, part 1) --
+    and placed in the deck as given (`script_emit.emit_vibration_record`).  Its
+    keys are read by :func:`result_of`.  The relaxation record is the `relax`
+    call's, read from the run's index at the finish
+    (`engines/vibration-siesta-run.md` § 3), and its stage with it -- never the
+    block's."""
     return {"stage": str(stage),
             "force_criterion_ev_ang": (None if force_criterion_ev_ang is None
                                        else float(force_criterion_ev_ang)),
@@ -279,9 +279,9 @@ class FinishError(ValueError):
 @dataclass(frozen=True)
 class CallPart:
     """ONE RUN OF A FORCE-CONSTANT CALL, as the call is read
-    (`engines/vibration.md` § 5.11, part 6): the call's folder in that run,
-    its deck there, the atoms the run started and ended at (its ``FC.First``
-    and ``FC.Last``, SIESTA's numbering), the whole atoms it gives the call
+    (`engines/vibration-siesta-run.md` § 6): the call's folder in that run, its
+    deck there, the atoms the run started and ended at (its ``FC.First`` and
+    ``FC.Last``, SIESTA's numbering), the whole atoms it gives the call
     -- from ``first`` on -- its ``.FC`` read (``None`` where it wrote
     none), and its output (``None`` where it printed none) -- its deck and
     output named as that run's stage names them; ``gives_steps``, the steps
@@ -311,18 +311,18 @@ class CallPart:
 
 def call_parts(deck) -> Tuple[CallPart, ...]:
     """THE RUNS OF THE FORCE-CONSTANT CALL whose deck is ``deck``, in order
-    (`engines/vibration.md` § 5.11, part 6): from the call's folder back --
-    a call taken over to the call it was taken from (its index entry's
+    (`engines/vibration-siesta-run.md` § 6): from the call's folder back -- a
+    call taken over to the call it was taken from (its index entry's
     ``taken_from``, one hop), then each run's ``.continued-from`` while it
     reads *continued from* (`runrecord.point_source`), never past *started
-    from*, the call's start in its first run.  Each gives its whole atoms
-    from its ``FC.First``, up to the next run's ``FC.First`` or as far as its
-    ``.FC`` holds whole atoms, whichever comes first; a run that finished
-    no whole atom gives none.  A call one run computed is one part.  A
-    folder no calculation holds is read alone.  Each run's files are read
-    under the names its own stage gives them: a call taken over from
-    another stage's run lies in it under this stage's names
-    (`runfiles.RunNames.restaged`, `runs-of-points.md` § 1.2)."""
+    from*, the call's start in its first run.  Each gives its whole atoms from
+    its ``FC.First``, up to the next run's ``FC.First`` or as far as its
+    ``.FC`` holds whole atoms, whichever comes first; a run that finished no
+    whole atom gives none.  A call one run computed is one part.  A folder no
+    calculation holds is read alone.  Each run's files are read under the names
+    its own stage gives them: a call taken over from another stage's run lies
+    in it under this stage's names (`runfiles.RunNames.restaged`,
+    `runs-of-points.md` § 1.2)."""
     deck = Path(deck).resolve()
     folder = deck.parent
     label = system_label(read_deck(deck)) or ""
@@ -444,19 +444,19 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
     """Every input the finish needs, read from the folder ``deck`` sits in
     and from ``output``, the run's own account -- THE CALL WHOLE, its one
     reader for every reader of its force constants (`engines/vibration.md`
-    § 5.5; § 5.11, part 6).  A call continued over runs is read from its
-    parts (:func:`call_parts`): each run's force constants for the atoms it
-    gives, and each of their movements' charges; the reference geometry and
-    forces from the first run that gives an atom; the range the call's
-    whole, from its first run's ``FC.First``, whose deck the result cites;
-    the ``vibration`` block and the atoms from ``deck``, its last run's.
-    Raises :class:`FinishError` naming the file when a record is missing,
-    two of them disagree, or the runs do not cover the free atoms."""
+    § 5.5; `engines/vibration-siesta-run.md` § 6).  A call continued over runs
+    is read from its parts (:func:`call_parts`): each run's force constants for
+    the atoms it gives, and each of their movements' charges; the reference
+    geometry and forces from the first run that gives an atom; the range the
+    call's whole, from its first run's ``FC.First``, whose deck the result
+    cites; the ``vibration`` block and the atoms from ``deck``, its last run's.
+    Raises :class:`FinishError` naming the file when a record is missing, two
+    of them disagree, or the runs do not cover the free atoms."""
     deck, output = Path(deck), Path(output)
     folder = deck.parent
     parts = call_parts(deck)
     # THE DECK WHOLE, its coordinates read from the file beside it
-    # (`parse.fdf.read_deck`, `engines/vibration.md` § 5.11, part 4).
+    # (`parse.fdf.read_deck`, `engines/vibration-siesta-run.md` § 4).
     text = read_deck(deck)
     label = system_label(text)
     if not label:
@@ -474,11 +474,11 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
     n = len(elements)
 
     # WHICH ATOMS WERE NUDGED: the range the call was told -- from its
-    # first run's FC.First to its FC.Last, as its parts read them (§ 5.11,
-    # part 6).
+    # first run's FC.First to its FC.Last, as its parts read them
+    # (`engines/vibration-siesta-run.md` § 6).
     first, last = parts[0].first, parts[-1].last
     # SIESTA's atom numbers to the deck's 0-based positions, through the one
-    # door for engine numbering (`model/overview.md` § 2); every check below
+    # door for engine numbering (`model/atom-index.md` § 1); every check below
     # is on positions.
     lo, hi = convert_from_engine_numbering(first, "siesta"), convert_from_engine_numbering(last, "siesta")
     if not 0 <= lo <= hi < n:
@@ -571,16 +571,15 @@ def read_force_constant_run(deck, output) -> ForceConstantRun:
 
 
 def _joined(parts: Sequence[CallPart], fc_name: str, n_free: int):
-    """A CALL CONTINUED OVER RUNS, joined (`engines/vibration.md` § 5.11,
-    part 6): ``(fc, reference reading, its output's name, step charges)`` --
-    the force constants of the atoms each run gives, in the call's order,
-    as one table named as its last run's ``.FC``; the reading of the first
-    run that gives an atom, whose step 0 is the call's reference; and the
-    steps' charges, that reference's, then each given atom's six movements'
-    from the run that gave it, each run's own output read
-    (:attr:`CallPart.output`).  Refused where the runs do not cover the
-    ``n_free`` free atoms, or their ``.FC`` files disagree on the atoms or
-    the displacement."""
+    """A CALL CONTINUED OVER RUNS, joined (`engines/vibration-siesta-run.md`
+    § 6): ``(fc, reference reading, its output's name, step charges)`` -- the
+    force constants of the atoms each run gives, in the call's order, as one
+    table named as its last run's ``.FC``; the reading of the first run that
+    gives an atom, whose step 0 is the call's reference; and the steps'
+    charges, that reference's, then each given atom's six movements' from the
+    run that gave it, each run's own output read (:attr:`CallPart.output`).
+    Refused where the runs do not cover the ``n_free`` free atoms, or their
+    ``.FC`` files disagree on the atoms or the displacement."""
     giving = [p for p in parts if p.atoms]
     held = sum(p.atoms for p in parts)
     if held != n_free or not giving:
@@ -706,11 +705,10 @@ def result_of(run: ForceConstantRun,
     analysis (`spectra.vibrational_analysis`), with what this route says of
     itself -- the Methods paragraph, the force-constant facts, the stage.
     ``relaxation`` is the run's `relax` call's record, from the run's index
-    (`engines/vibration.md` § 5.11, part 3), which the result's `relaxation`
+    (`engines/vibration-siesta-run.md` § 3), which the result's `relaxation`
     block carries whole; ``None`` when the structure was stated relaxed.
-    ``relaxation_stage`` the stage whose run computed it, where not this
-    one: a displacement sweep's later stage took it over from its first
-    (§ 5.9)."""
+    ``relaxation_stage`` the stage whose run computed it, where not this one: a
+    displacement sweep's later stage took it over from its first (§ 5.9)."""
     n = len(run.elements)
     if run.fc.n_atoms != n:
         raise FinishError(f"{Path(run.fc.path).name} describes "
@@ -719,9 +717,9 @@ def result_of(run: ForceConstantRun,
     rec = dict(run.record)
     if relaxation is not None:
         rec["relaxation"] = dict(relaxation)
-        # THE STAGE WHOSE RUN RELAXED -- this one's `relax` call (§ 5.11,
-        # part 1), or the stage it was taken over from (§ 5.9): the remedy's
-        # launch line names it.
+        # THE STAGE WHOSE RUN RELAXED -- this one's `relax` call
+        # (`engines/vibration-siesta-run.md` § 1), or the stage it was taken
+        # over from (§ 5.9): the remedy's launch line names it.
         rec["relaxation_stage"] = relaxation_stage or rec.get("stage")
     criterion = rec.get("force_criterion_ev_ang")
     if (relaxation_stage and relaxation_stage != rec.get("stage")
@@ -758,8 +756,8 @@ def result_of(run: ForceConstantRun,
             "fc_file": Path(run.fc.path).name,
             "fc_displacement_ang": run.fc.displacement_ang,
             # SIESTA'S NUMBERING -- the deck's held-first order, 1-based:
-            # an engine fact, not an atom's identity (`model/overview.md`
-            # § 2.2a).
+            # an engine fact, not an atom's identity (`model/atom-index.md`
+            # § 4).
             "fc_range_engine_1based": [siesta_numbering(run.displaced[0]),
                                 siesta_numbering(run.displaced[-1])],
             # The block's own numerics, before the symmetrisation hides them
@@ -778,7 +776,7 @@ def result_of(run: ForceConstantRun,
         engine_version=run.engine_version,
         charge_partitions=tuple(charges["charges_e"]) if charges else ())
     # THE INFRARED IS THE CHARGES', derived on request from them -- done
-    # once they are stored (`engines/vibration.md` § 5.11, part 8).
+    # once they are stored (`engines/vibration-siesta-run.md` § 8).
     return replace(res, methods_text=methods,
                    bibliography_keys=cited_keys(methods),
                    partial_charges=charges,
@@ -795,13 +793,14 @@ def _with_raman_phase(res, run, optical, phase: str):
     under the zero-point fraction) and the Methods paragraph's sentence for
     that route, naming the modes computed the step could not take and the
     modes left out -- one composition for the force constants' record step
-    and the finish (`engines/vibration.md` § 5.11, part 8; § 5.12, part 0).
-    EVERY CALL LEFT OUT -- no mode was on -- no optical calculation ran:
-    the route none, the phase *complete*, the citation kept.  With no call
-    planned, the deck's `vibration` block says why: Compute Raman off
-    (`raman` null) -- *not requested* -- or, a run planned before every mode
-    was, Raman asked over a range that kept no mode -- *complete*, nothing
-    left to run, the Methods sentence naming the range."""
+    and the finish (`engines/vibration-siesta-run.md` § 8;
+    `engines/vibration-raman.md` § 3).  EVERY CALL LEFT OUT -- no mode was on
+    -- no optical calculation ran: the route none, the phase *complete*, the
+    citation kept.  With no call planned, the deck's `vibration` block says
+    why: Compute Raman off (`raman` null) -- *not requested* -- or, a run
+    planned before every mode was, Raman asked over a range that kept no mode
+    -- *complete*, nothing left to run, the Methods sentence naming the
+    range."""
     raman = run.record.get("raman")
     nothing = optical is not None and none_on(optical)
     route = (ROUTE_OPTICAL if optical is not None and not nothing
@@ -859,9 +858,9 @@ def _write_result(here: "_CallHere", index: dict, run, res, into: Path):
     """THE RESULT, FINAL, written into ``into`` -- the run's root for the
     run's own finish, the force-constant call's folder for the by-hand verb
     -- with the optical calls' record beside it (:func:`_write_optical`) and
-    the Raman phase complete (§ 5.11, part 8): the one step both write by, so
-    the result and the optical data it cites lie side by side.
-    ``(result, its path)``."""
+    the Raman phase complete (`engines/vibration-siesta-run.md` § 8): the one
+    step both write by, so the result and the optical data it cites lie side by
+    side.  ``(result, its path)``."""
     optical = _write_optical(here, index, res, into)
     res = _with_raman_phase(res, run, optical, PHASE_COMPLETE)
     out = into / compose(here.label, ROLE_SPECTRA)
@@ -871,8 +870,8 @@ def _write_result(here: "_CallHere", index: dict, run, res, into: Path):
 
 # --------------------------------------------------------------------- #
 #  A run of points: the kind's own steps of each call, run by its report #
-#  steps (`execution/runs-of-points.md` § 1.2; `engines/vibration.md`     #
-#  § 5.11, part 3)                                                       #
+#  steps (`execution/runs-of-points.md` § 1.2;                          #
+#  `engines/vibration-siesta-run.md` § 3)                               #
 # --------------------------------------------------------------------- #
 
 @dataclass(frozen=True)
@@ -941,12 +940,12 @@ def _facts(index: dict, call: "Call") -> dict:
 
 def plan_call(deck) -> None:
     """THE PLAN STEP of one call, before its engine -- the vibration's own
-    step ``before`` (`execution/runs-of-points.md` § 1.2; § 5.11, part 3): the
-    call's coordinates where they are another call's result -- the force
-    constants' from the `relax` call's output, written as its
-    `coordinates.fdf` -- and what its index entry keeps of it: its deck's
-    and coordinates' sha256, where they came from, its seed.  Its start
-    and the run's `start` are its report step's."""
+    step ``before`` (`execution/runs-of-points.md` § 1.2;
+    `engines/vibration-siesta-run.md` § 3): the call's coordinates where they
+    are another call's result -- the force constants' from the `relax` call's
+    output, written as its `coordinates.fdf` -- and what its index entry keeps
+    of it: its deck's and coordinates' sha256, where they came from, its seed.
+    Its start and the run's `start` are its report step's."""
     here = _here(deck)
     index = _rp.read_index(here.index)
     call = _call_of(here, index)
@@ -955,11 +954,12 @@ def plan_call(deck) -> None:
     came_from = "the structure, as prep wrote it"
     # A CALL CONTINUED from its own last run's warm files -- the hand-over
     # launch makes of a call whose relaunch is `continue`, its record
-    # reading *continued from* (`runrecord.point_source`; § 5.11, part 6),
-    # never a call *started from* one of its own run's: the run it
-    # continues, said -- its geometry its own last where it starts from the
-    # structure (the relaxation's); a force-constant call's is its
-    # reference, as below, its deck reading no geometry it saved (§ 5.3).
+    # reading *continued from* (`runrecord.point_source`;
+    # `engines/vibration-siesta-run.md` § 6), never a call *started from* one
+    # of its own run's: the run it continues, said -- its geometry its own last
+    # where it starts from the structure (the relaxation's); a force-constant
+    # call's is its reference, as below, its deck reading no geometry it saved
+    # (§ 5.3).
     started = (read_continued_from(here.folder)
                if rule.relaunch == _rp.CONTINUE else None)
     relation = (point_source(RunRef.at(here.root, here.folder), started,
@@ -1100,21 +1100,20 @@ def _force_constants_outcome(res: SpectraResults, planned: int) -> str:
 def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
                   index: dict) -> int:
     """THE OPTICAL CALLS PLANNED once the force constants are known
-    (§ 5.11, part 3; § 5.12, part 0): the equilibrium and both calls of
-    EVERY MODE, so the stage's weights can turn any mode on while the run
-    goes -- they choose which run, by the pick (`runs-of-points.md` § 1.2, *The kind's
-    pick*) -- each mode's ``δQ`` by the deck's `vibration` block's Raman
-    step (`vibration.raman_step_q`: ``δ / max_k |L_k|``, ``δ`` the `.FC`
-    header's displacement, or ``f Q_zp``, an imaginary mode taking the
-    first) -- and for each frame a call folder below the run's `optical/`,
-    opened through the opener's travelling core (`calcdirs.record`,
-    `planned.bring` from :func:`_optical_source` -- the run's own copy of
-    the optical phase's files, which the opener put in its `optical/`
-    container), holding what is its own (*What a planned point's folder
-    holds*), its `coordinates.fdf` (``R₀ ± δQ·L``, the one displacement
-    rule, `vibration.displaced`) and its index entry.  Returns how many
-    were planned -- 0 with Compute Raman off, the stage running no optical
-    phase."""
+    (`engines/vibration-siesta-run.md` § 3; `engines/vibration-raman.md` § 3):
+    the equilibrium and both calls of EVERY MODE, so the stage's weights can
+    turn any mode on while the run goes -- they choose which run, by the pick
+    (`runs-of-points.md` § 1.2, *The kind's pick*) -- each mode's ``δQ`` by the
+    deck's `vibration` block's Raman step (`vibration.raman_step_q`: ``δ /
+    max_k |L_k|``, ``δ`` the `.FC` header's displacement, or ``f Q_zp``, an
+    imaginary mode taking the first) -- and for each frame a call folder below
+    the run's `optical/`, opened through the opener's travelling core
+    (`calcdirs.record`, `planned.bring` from :func:`_optical_source` -- the
+    run's own copy of the optical phase's files, which the opener put in its
+    `optical/` container), holding what is its own (*What a planned point's
+    folder holds*), its `coordinates.fdf` (``R₀ ± δQ·L``, the one displacement
+    rule, `vibration.displaced`) and its index entry.  Returns how many were
+    planned -- 0 with Compute Raman off, the stage running no optical phase."""
     raman = run.record["raman"]
     if raman is None:
         return 0
@@ -1123,11 +1122,11 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     files_from = _optical_source(here)
     planned = list(range(1, len(res.modes) + 1))
     delta = float(run.fc.displacement_ang)
-    # THE SELECTION, AS ASKED AND AS PLANNED (§ 5.11, part 7; § 5.12, part
-    # 0): *Raman for* as asked -- what a mode with no line in the stage's
-    # `raman-order` weighs by -- and the modes planned, every one.
-    # `asked` is *Raman for* alone (`model/datafiles.md` § 9.3) -- the step
-    # is stated once, as `step`, beside it.
+    # THE SELECTION, AS ASKED AND AS PLANNED (`engines/vibration-siesta-run.md`
+    # § 7; `engines/vibration-raman.md` § 3): *Raman for* as asked -- what a
+    # mode with no line in the stage's `raman-order` weighs by -- and the modes
+    # planned, every one.  `asked` is *Raman for* alone (`model/datafiles.md`
+    # § 9.3) -- the step is stated once, as `step`, beside it.
     index.setdefault("facts", {})["selection"] = {
         "asked": raman_for({"vibration": {"raman": raman}}),
         "applied": planned, "delta_ang": delta,
@@ -1137,7 +1136,7 @@ def _plan_optical(here: _CallHere, run: ForceConstantRun, res: SpectraResults,
     n = len(run.elements)
     r0 = np.asarray(run.positions_ang, dtype=float)
     # THE MODE OVER EVERY ATOM, in the deck's order: the result lists it by
-    # user index (`model/overview.md` § 2.2b), the deck by the engine's.
+    # user index (`model/atom-index.md` § 5), the deck by the engine's.
     order = (run.permutation.map_to_user_index(list(range(n)))
              if run.permutation is not None else list(range(n)))
     species = dict(run.species)
@@ -1260,17 +1259,18 @@ def _deck_cited(deck: Path, species: Sequence[Tuple[str, int]]) -> dict:
 
 
 def _optical_source(here: _CallHere) -> Path:
-    """WHERE THE OPTICAL CALLS ARE FILLED FROM (§ 5.11, part 2, *A run keeps
-    its files*): the run's own copy of the optical phase's files -- its
-    `optical/` container, which the opener filled from the stage's, the
-    calculation's pseudopotentials with them, when it opened the run
-    (`materialize.open_sweep_run`)."""
+    """WHERE THE OPTICAL CALLS ARE FILLED FROM
+    (`engines/vibration-siesta-run.md` § 2, *A run keeps its files*): the run's
+    own copy of the optical phase's files -- its `optical/` container, which
+    the opener filled from the stage's, the calculation's pseudopotentials with
+    them, when it opened the run (`materialize.open_sweep_run`)."""
     return here.place.point(Call(OPTICAL).rel)
 
 
 def _optical_deck(here: _CallHere) -> Path:
-    """The optical deck each optical call copies (§ 5.11, part 4), where
-    :func:`_optical_source` finds it."""
+    """The optical deck each optical call copies
+    (`engines/vibration-siesta-run.md` § 4), where :func:`_optical_source`
+    finds it."""
     return _optical_source(here) / here.deck.name
 
 
@@ -1305,12 +1305,12 @@ def _optical_settings(here: _CallHere, index: dict) -> dict:
 
 
 def _call_facts(here: _CallHere, folder: Path, spins) -> dict:
-    """What a call's own files state of it (§ 5.11, part 8): from its output,
-    through SIESTA's one reading pass, the geometry it computed at
-    (the deck's order), its SCF's iterations, total energy and the Fermi
-    level of each spin channel in ``spins`` (`siesta_grammar.fermi_levels`),
-    and the build; from its session log, the engine's wall time
-    (`wrapper_log`, the one source of it)."""
+    """What a call's own files state of it (`engines/vibration-siesta-run.md`
+    § 8): from its output, through SIESTA's one reading pass, the geometry it
+    computed at (the deck's order), its SCF's iterations, total energy and the
+    Fermi level of each spin channel in ``spins``
+    (`siesta_grammar.fermi_levels`), and the build; from its session log, the
+    engine's wall time (`wrapper_log`, the one source of it)."""
     out = (run_output(folder, here.names, "siesta") if folder.is_dir()
            else None)
     if out is None:
@@ -1349,16 +1349,16 @@ def _optical_state(row) -> str:
 
 def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
                      ) -> Optional[dict]:
-    """THE OPTICAL CALLS AS THEIR DATA FILE STATES THEM (§ 5.11, part 8),
-    composed from the run's own records -- the index (each call's mode,
-    side, frequency and ``δQ``; its state by the run's one done rule), each
-    call's own files (:func:`_call_facts`, its ``.EPSIMG`` and its ``.EIG``
-    through their one readers) and the result (the reference structure, its atom index map,
-    the masses).  ``None`` where the run planned no optical call.  Every
-    frame's geometry is put in the user order through the result's map; a
-    frame whose spectrum is on another grid than the others', or on other
-    spin channels than the deck's, is refused by name -- the calls share
-    one deck."""
+    """THE OPTICAL CALLS AS THEIR DATA FILE STATES THEM
+    (`engines/vibration-siesta-run.md` § 8), composed from the run's own
+    records -- the index (each call's mode, side, frequency and ``δQ``; its
+    state by the run's one done rule), each call's own files
+    (:func:`_call_facts`, its ``.EPSIMG`` and its ``.EIG`` through their one
+    readers) and the result (the reference structure, its atom index map, the
+    masses).  ``None`` where the run planned no optical call.  Every frame's
+    geometry is put in the user order through the result's map; a frame whose
+    spectrum is on another grid than the others', or on other spin channels
+    than the deck's, is refused by name -- the calls share one deck."""
     calls = [c for c in calls_of(index) if c.phase == OPTICAL]
     if not calls:
         return None
@@ -1394,8 +1394,9 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
              "frequency_cm1": known.get("frequency_cm1"),
              "side": int(c.side or 0),
              "dq_amu12_ang": known.get("dq_amu12_ang"),
-             # THE USER ORDER, through the map's own door (§ 2.2b): the
-             # call's rows stand in the engine's, as its deck lists them.
+             # THE USER ORDER, through the map's own door
+             # (`model/atom-index.md` § 5.3): the call's rows stand in the
+             # engine's, as its deck lists them.
              "position_ang": (by_engine.map_rows_to_user_order(coords)[0]
                               .tolist() if coords is not None else None),
              "state": state,
@@ -1427,7 +1428,7 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
                      eps2=e.eps2)
         # THE GAP, from the call's own eigenvalues about each channel's Fermi
         # level its output stated (`siesta_eig_reader.Eig.homo_lumo_gap_ev`;
-        # `engines/vibration.md` § 5.12): where its optical sum's pairs of
+        # `engines/vibration-raman.md` § 3): where its optical sum's pairs of
         # states begin.  A call that left no eigenvalues, or ones that do not
         # read, records none -- said in the session log, never the call's
         # failure: the spectrum stands without it.
@@ -1461,13 +1462,12 @@ def _optical_payload(here: _CallHere, index: dict, res: SpectraResults
 
 def _write_optical(here: _CallHere, index: dict, res: SpectraResults,
                    into: Path) -> Optional[dict]:
-    """THE OPTICAL CALLS' RECORD, rewritten (§ 5.11, part 8): ``<label>.
-    optical.nc`` in ``into``, beside the result that cites it
+    """THE OPTICAL CALLS' RECORD, rewritten (`engines/vibration-siesta-run.md`
+    § 8): ``<label>.optical.nc`` in ``into``, beside the result that cites it
     (`spectra.optical_data`), and the result's citation of it
     (`spectra.results.checked_optical`) -- the file and its sha256, the
-    direction, ``δ``, the Raman step, the selection, each frame's state --
-    or ``None``
-    where the run planned no optical call."""
+    direction, ``δ``, the Raman step, the selection, each frame's state -- or
+    ``None`` where the run planned no optical call."""
     payload = _optical_payload(here, index, res)
     if payload is None:
         return None
@@ -1497,13 +1497,14 @@ def _force_constants(here: _CallHere, index: dict
                      ) -> Optional[Tuple[ForceConstantRun, SpectraResults]]:
     """THE RUN'S FORCE CONSTANTS, read and analysed from its `fc` call's own
     files -- the call this run computed, or took over from the run that did
-    (§ 5.11, part 6), whose result lies at that run's root, never this one's --
-    with the `relax` call's record from the index: ``(run, result)``, or
-    ``None`` where the call left no output.  What the finish writes the
-    result from and what each optical call's record is put in the user
-    order by.  ``None`` where the force-constant call is not done by the
-    run's one done rule (`runpoints.rows_of`) -- a call that failed leaves its
-    output and a partial `.FC`, and builds nothing (§ 5.11, part 5)."""
+    (`engines/vibration-siesta-run.md` § 6), whose result lies at that run's
+    root, never this one's -- with the `relax` call's record from the index:
+    ``(run, result)``, or ``None`` where the call left no output.  What the
+    finish writes the result from and what each optical call's record is put in
+    the user order by.  ``None`` where the force-constant call is not done by
+    the run's one done rule (`runpoints.rows_of`) -- a call that failed leaves
+    its output and a partial `.FC`, and builds nothing
+    (`engines/vibration-siesta-run.md` § 5)."""
     if not any(r["done"] for r in _rp.rows_of(index, here.run_dir)
                if r["phase"] == FC):
         return None
@@ -1517,13 +1518,13 @@ def _force_constants(here: _CallHere, index: dict
 
 def _run_read(deck, output, index: dict) -> ForceConstantRun:
     """THE FORCE-CONSTANT CALL AS THIS RUN READS IT, for its own finish and
-    for the finish by hand alike (`engines/vibration.md` § 5.5, § 5.12):
-    the call's files read (:func:`read_force_constant_run`), and, for a
-    stage that took the force constants over, its own `vibration` block --
-    which launch handed the run in its facts
-    (`vibration_points._run_facts`), what it plans its optical calls by and
-    writes its result by -- in place of the block of the deck the call was
-    computed with; the force constants, the geometry and the atoms that
+    for the finish by hand alike (`engines/vibration.md` § 5.5,
+    `engines/vibration-raman.md` § 3): the call's files read
+    (:func:`read_force_constant_run`), and, for a stage that took the force
+    constants over, its own `vibration` block -- which launch handed the run in
+    its facts (`vibration_points._run_facts`), what it plans its optical calls
+    by and writes its result by -- in place of the block of the deck the call
+    was computed with; the force constants, the geometry and the atoms that
     call's."""
     run = read_force_constant_run(deck, output)
     own = (index.get("facts") or {}).get("vibration")
@@ -1546,24 +1547,25 @@ def _relaxation_of(index: dict) -> dict:
 def finish_run(deck) -> None:
     """THE FINISH -- the vibration's own step once no call the walk may
     still run is left (`execution/runs-of-points.md` § 1.2, the kind's
-    ``finish``; § 5.11, parts 3 and 5): the result pair rewritten final from
-    the force-constant call, with the `relax` call's record and the Raman
-    phase complete, and the optical calls' data file final.  Nothing to
-    write where the force constants are not done -- the run's state says
-    why.  The index's closing, the finish's own entry and the run's
-    `finish` are its report step's (`mb_monitor.pyz point ended`)."""
+    ``finish``; `engines/vibration-siesta-run.md` § 3 and § 5): the result pair
+    rewritten final from the force-constant call, with the `relax` call's
+    record and the Raman phase complete, and the optical calls' data file
+    final.  Nothing to write where the force constants are not done -- the
+    run's state says why.  The index's closing, the finish's own entry and the
+    run's `finish` are its report step's (`mb_monitor.pyz point ended`)."""
     here = _here(deck)
     index = _rp.read_index(here.index)
     got = _force_constants(here, index)
     if got is None:
         # NO FORCE CONSTANTS DONE -- the call failed, or what it builds on
-        # did not run -- so no result (§ 5.11, part 5).
+        # did not run -- so no result (`engines/vibration-siesta-run.md` § 5).
         say("INFO", "vibration: the force-constant call is short of done "
             "-- no result to write")
         return
     run, res = got
     # THE RESULT AND THE OPTICAL CALLS' RECORD, final, at the run's root:
-    # the phase complete once every call has ended (§ 5.11, part 8).
+    # the phase complete once every call has ended
+    # (`engines/vibration-siesta-run.md` § 8).
     _res, out = _write_result(here, index, run, res, here.run_dir)
     say("INFO", f"vibration: the finish wrote {out.name}")
 
@@ -1571,14 +1573,14 @@ def finish_run(deck) -> None:
 def pick_call(deck) -> None:
     """THE PICK -- the vibration's own step ``pick``, run by the walk in the
     run's `optical/` before each optical call (`execution/runs-of-points.md`
-    § 1.2, *The kind's pick*; § 5.12, part 0): the calls not yet picked put
-    in the order they will run by the stage's `raman-order`, read now, and
-    its *Raman for* (`vibration_phases.queue_of`); the first stamped
-    picked, every call's turn and its mode's weight written into the
-    index (`runpoints.pick`), the pick recorded in its facts (``next``)
-    and its folder named in `next-point` -- nothing when no mode on is
-    left, which ends the calls.  A line of `raman-order` read wrong is said
-    and skipped, never the pick's failure."""
+    § 1.2, *The kind's pick*; `engines/vibration-raman.md` § 3): the calls not
+    yet picked put in the order they will run by the stage's `raman-order`,
+    read now, and its *Raman for* (`vibration_phases.queue_of`); the first
+    stamped picked, every call's turn and its mode's weight written into the
+    index (`runpoints.pick`), the pick recorded in its facts (``next``) and its
+    folder named in `next-point` -- nothing when no mode on is left, which ends
+    the calls.  A line of `raman-order` read wrong is said and skipped, never
+    the pick's failure."""
     here = _here(deck)
     index = _rp.read_index(here.index)
     stage_dir = here.place.stage_dir
@@ -1603,13 +1605,13 @@ def pick_call(deck) -> None:
 def record_call(deck, output, exit_code: int) -> None:
     """THE RECORD STEP of one call -- the vibration's own step ``after``,
     run by its report step once its end, exit and verdict are stamped,
-    success or failure (`execution/runs-of-points.md` § 1.2; § 5.11, part 3):
-    the `relax` call's relaxation record and its outcome; the force
-    constants' analysis -- the result pair at the run's root, the optical
-    calls planned, its outcome; an optical call's data.  What it could not
-    do is its call's, in the index (``step_error``), and its exit -- the
-    report step says it; never the run's events, which are the report
-    step's."""
+    success or failure (`execution/runs-of-points.md` § 1.2;
+    `engines/vibration-siesta-run.md` § 3): the `relax` call's relaxation
+    record and its outcome; the force constants' analysis -- the result pair at
+    the run's root, the optical calls planned, its outcome; an optical call's
+    data.  What it could not do is its call's, in the index (``step_error``),
+    and its exit -- the report step says it; never the run's events, which are
+    the report step's."""
     here = _here(deck)
     index = _rp.read_index(here.index)
     call = _call_of(here, index)
@@ -1652,8 +1654,8 @@ def record_call(deck, output, exit_code: int) -> None:
             got = _force_constants(here, index)
             if got is None:
                 # NOT DONE by the one rule -- not converged, or no .FC --
-                # so nothing to analyse; the call's row says why (§ 5.11,
-                # part 5).
+                # so nothing to analyse; the call's row says why
+                # (`engines/vibration-siesta-run.md` § 5).
                 why = next(r["why"] for r in _rp.rows_of(index, here.run_dir)
                            if r["rel"] == call.rel)
                 say("INFO", f"vibration: {call.words()} is not done -- "
@@ -1663,8 +1665,8 @@ def record_call(deck, output, exit_code: int) -> None:
                 out = here.run_dir / compose(here.label, ROLE_SPECTRA)
                 planned = _plan_optical(here, run, res, index)
                 # THE OPTICAL CALLS' RECORD, every frame pending, and the
-                # result's citation of it: the Raman phase running (§ 5.11,
-                # part 8).
+                # result's citation of it: the Raman phase running
+                # (`engines/vibration-siesta-run.md` § 8).
                 optical = (_write_optical(here, index, res, here.run_dir)
                            if planned else None)
                 dump_spectra_json(_with_raman_phase(res, run, optical,
@@ -1679,8 +1681,8 @@ def record_call(deck, output, exit_code: int) -> None:
             # THE ANALYSIS FAILED after a clean engine exit: nothing after
             # the force constants can run, and the run's finish says so.
             _record_failed("the force-constant analysis failed", exc)
-    # AN OPTICAL CALL'S RECORD: the data file rewritten with it (§ 5.11,
-    # part 8).
+    # AN OPTICAL CALL'S RECORD: the data file rewritten with it
+    # (`engines/vibration-siesta-run.md` § 8).
     if call.phase == OPTICAL:
         try:
             got = _force_constants(here, index)

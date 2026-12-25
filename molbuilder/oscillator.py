@@ -86,7 +86,7 @@ def checked_temperature_k(raw: Any, *, spell=str) -> float:
 
 def _finite_reals(raw: Any) -> Optional[np.ndarray]:
     """NUMBERS IN AN ARRAY, as every call here reads frequencies and
-    coordinates (`engines/vibration-frames.md` § 9.1, *Four facts*): ``raw``
+    coordinates (`model/datafiles.md` § 2c): ``raw``
     as floats, its shape kept, where every value in it is one finite real
     number -- an array of numpy's integers or reals, or numbers
     (:func:`units.finite_number`) alone or in lists and tuples -- else

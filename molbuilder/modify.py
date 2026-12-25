@@ -1047,7 +1047,7 @@ def append_structure(
 
     **An engine's order** -- an addition whose atoms are in an engine's
     order (it carries its order record) is put back in the user order first, and said
-    (`model/overview.md` § 2.2a).
+    (`model/atom-index.md` § 4).
 
     **A stated origin** -- centring the incoming structure reframes its
     coordinates, so an offset it states (an engine's 0, an origin its author
@@ -1068,7 +1068,7 @@ def append_structure(
     if addition.n_atoms == 0:
         return struct.copy(), notes
 
-    # THE ADDITION IN THE USER ORDER (`model/overview.md` § 2.2a): one in an
+    # THE ADDITION IN THE USER ORDER (`model/atom-index.md` § 4): one in an
     # engine's order is restored before it joins, since a merge joins
     # structures in the user order (`Structure.concat`) -- and said.
     incoming, said = addition.in_user_order("the added structure")

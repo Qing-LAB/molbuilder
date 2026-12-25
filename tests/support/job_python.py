@@ -1,5 +1,5 @@
 """A JOB'S PYTHON, stood in by this suite's own -- the one way a test runs a
-bundle as a compute node runs it (`configuration.md` § 2.3): an isolated
+bundle as a compute node runs it (`execution/architecture.md` § 3.3, *What ships beside a job*): an isolated
 python (``-I``) that imports the standard library, the packages the bundle's
 row allows (`runwrap.Bundle.packages`) with whatever they bring, and the
 bundle's members -- and nothing else, molbuilder included.

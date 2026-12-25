@@ -56,8 +56,8 @@ except ImportError:                         # beside a job, in a bundle
         DERIVED_MODE_KEYS, THERMAL_KEY)
 
 
-#: The probe's block (`engines/vibration.md` § 6.11, part 4): what the deck
-#: records at the nodes, and its derived values beside them.
+#: The probe's block (`engines/vibration-record.md` § 4): what the deck records
+#: at the nodes, and its derived values beside them.
 ES_KEYS = frozenset({
     "state", "mo_energies_eh", "scf_energies_eh", "orbital_match",
     "homo_index_in_window", "scf_conv_tol", "scf_conv_tol_grad",

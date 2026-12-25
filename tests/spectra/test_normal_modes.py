@@ -617,7 +617,7 @@ def _metric_rows(v, numbers):
 
 
 def test_a_set_turned_is_the_same_set_at_its_frequency():
-    """`engines/vibration.md` § 6.11, part 6, `with_set_turned`: a pair given
+    """`engines/vibration-record.md` § 6, `with_set_turned`: a pair given
     the first combination's coefficients is replaced by two modes
     orthonormal in the mass metric, the first those coefficients' and
     spanning what the pair spans, each at the pair's frequency, every other
@@ -695,7 +695,7 @@ _TOTALS_REFUSED = {
 
 
 def test_a_sets_total_is_the_same_in_every_turn():
-    """`engines/vibration.md` § 4.5, § 6.11, part 6,
+    """`engines/vibration.md` § 4.5, `engines/vibration-record.md` § 6,
     `degenerate_set_totals`: a set's total of a squared strength -- each
     mode's dipole change along x squared, the dipole a fixed charge on each
     atom -- is the sum of its members' and the same in every turn of the
@@ -728,7 +728,7 @@ def test_a_sets_total_is_the_same_in_every_turn():
 
 @pytest.mark.parametrize("case", list(_TOTALS_REFUSED))
 def test_totals_given_wrongly_are_refused_by_name(case):
-    """`engines/vibration.md` § 6.11, part 6, `degenerate_set_totals`: values
+    """`engines/vibration-record.md` § 6, `degenerate_set_totals`: values
     that are no mapping, sets that are no vibration's, a value that is no
     number -- each refused by name.  THE SILENT FAILURE: a list of numbers
     summed by position, or a pair of numbers taken as a set."""
@@ -786,7 +786,7 @@ _TURNS_REFUSED = {
 
 @pytest.mark.parametrize("case", list(_TURNS_REFUSED))
 def test_a_turn_that_is_no_turn_of_a_set_is_refused(case):
-    """`engines/vibration.md` § 6.11, part 6, `with_set_turned`, *It
+    """`engines/vibration-record.md` § 6, `with_set_turned`, *It
     refuses*: modes not of one set, one mode, a mode twice, a number where
     a list is, a matrix not orthogonal within 1e-8 or of another size,
     coefficients all zero, not numbers, or truth values -- by name.  THE
@@ -800,7 +800,7 @@ def test_a_turn_that_is_no_turn_of_a_set_is_refused(case):
 
 
 def test_two_calculations_are_aligned_mode_for_mode():
-    """`engines/vibration.md` § 6.11, part 6, `aligned_to`: the pyramid
+    """`engines/vibration-record.md` § 6, `aligned_to`: the pyramid
     with its pairs turned and a mode turned over, aligned to itself as run,
     gives every mode back, overlap 1; the pyramid with one deuterium, whose
     axis is gone, aligned to it states each mode's overlap and where it came
@@ -862,7 +862,7 @@ _ALIGNMENTS_REFUSED = {
 
 @pytest.mark.parametrize("case", list(_ALIGNMENTS_REFUSED))
 def test_an_alignment_to_no_like_vibration_is_refused(case):
-    """`engines/vibration.md` § 6.11, part 6, `aligned_to`, *It refuses*: a
+    """`engines/vibration-record.md` § 6, `aligned_to`, *It refuses*: a
     reference that is not a vibration, holds other free atoms or another
     count of modes -- by name.  THE SILENT FAILURE: modes matched across
     two different molecules, every overlap a number of nothing."""

@@ -2,11 +2,11 @@
 
 **Role:** contract
 **Domain:** ops
-**Companions:** [`deployment.md`](?doc=ops/deployment.md) (how the server is
-started, bound and exposed — the operational half of everything below);
-[`installation.md`](?doc=ops/installation.md) (the env model);
-— its *Restarting the server from the browser* says why the restart
-mechanism has the shape it has; [`web/web-api.md`](?doc=web/web-api.md) (the
+**Companions:** [`ops/deployment.md`](?doc=ops/deployment.md) (how the server is
+started, bound and exposed — the operational half of everything below; its
+§ 4, *Restarting the server from the browser*, says why the restart mechanism
+has the shape it has); [`ops/installation.md`](?doc=ops/installation.md) (the env
+model); [`web/web-api.md`](?doc=web/web-api.md) (the
 routes these gates sit in front of); [`design.md`](?doc=design.md) (the
 project-wide stance this is an instance of).
 
@@ -17,10 +17,14 @@ several people's, over a network, with calculations running.
 **This document is the design of the gates between those two situations** —
 what each one asks, why each is its own and not one, what happens when a
 gate is misconfigured, and which parts are known to be wrong today. It is not a
-setup guide: how to *turn on* SSO or *tune* the limiter is
-[`deployment.md`](?doc=ops/deployment.md) § 3 and § 4.
+setup guide: how to *turn on* sign-in through an identity provider (single
+sign-on, **SSO**: Google, or a CAS server such as ASU's) or *tune* the limiter
+is [`ops/deployment.md`](?doc=ops/deployment.md) § 3 and § 4.
 
-> **Words used in this document.**
+> **Words used in this document.** The project's shared words are
+> [`README.md`](?doc=README.md), *Words this repository uses in a specific
+> way*, and the science terms [`science/overview.md`](?doc=science/overview.md)
+> § 8; these are this page's own.
 >
 > - **A session** — the signed cookie a browser gets after signing in. It holds
 >   one thing that matters here: `user.email`, as its email key — trimmed and
@@ -55,8 +59,10 @@ a stranger your files.
 Four situations, and what each one meets:
 
 **One person, one laptop.** `molbuilder serve foreground`, no config. No sign-in: there is
-nobody to distinguish from. The bind guard keeps it on loopback, so "no auth" is
-true and safe at once. The limiter is running, and loopback is allowlisted, so
+nobody to distinguish from. The bind guard (the server refuses a non-loopback
+address without TLS unless told otherwise,
+[`ops/deployment.md`](?doc=ops/deployment.md) § 1.1) keeps it on loopback, so
+"no auth" is true and safe at once. The limiter is running, and loopback is allowlisted, so
 it never fires. Nothing to set up, nothing to get wrong.
 
 **A group machine.** An `auth` section names one or more identity providers, and
@@ -124,11 +130,17 @@ Three things make it differ from the restart gate, and each is deliberate:
    conditions: a server *with* sign-in falls to the `admin` list even on
    loopback, and a server without sign-in gives nobody off-machine the button —
    which matters, because "no providers" does not force a loopback bind.
+   **And the peer alone is not enough: the page must have been asked for by a
+   loopback name** (`localhost`, `127.0.0.1`, `::1` — the browser's own `Host`,
+   `serve_daemon.is_loopback`). A web page from anywhere whose name its owner
+   points at `127.0.0.1` is fetched by the browser on this machine, so it
+   arrives from loopback too; the name it was asked by is that page's own, and
+   is what refuses it.
    **Except through a reverse proxy on this machine**, which makes every
    visitor a loopback caller asking by the name the proxy forwards: an
    unauthenticated molbuilder behind one hands the notebook — and every file —
    to everyone the proxy lets through. Behind a proxy, turn sign-in on
-   ([`deployment.md`](?doc=ops/deployment.md) § 3) *(the user, 2026-11-15)*.
+   ([`ops/deployment.md`](?doc=ops/deployment.md) § 3) *(the user, 2026-11-15)*.
 
 **And reaching the notebook is the same capability.** Using a running kernel is
 the same code execution as starting one, so the `/jupyter/…` pass-through asks
@@ -136,9 +148,9 @@ this gate on every request before anything reaches Jupyter — refusing another
 page's request (`Origin`) as well as another person — and presents the
 notebook's token itself; molbuilder never hands it to the browser. `GET
 /api/jupyter/status` withholds the paths of the open notebooks from any
-caller who may not control it, by never producing them. `web/jupyter.md`
-§ 5.1 is the payload contract; § 2 and § 6 there are the pass-through and the
-exposure rule.
+caller who may not control it, by never producing them. [`web/jupyter.md`](?doc=web/jupyter.md)
+§ 5.1 is the payload contract; § 2 and § 6 there are the pass-through and how
+the gate is built (`_may_control`, `_refuse`).
 
 ### 2.1 A request, walking through them
 
@@ -241,20 +253,20 @@ road above, which returns there — so the tab that asked keeps what it holds.
 ### 3.4 The session key lives outside the repo
 
 Sessions are signed with a key at `<config dir>/secrets/secret_key` — one home,
-not a configured path (`configuration.md` § 2.1e)
-(the config directory — [`configuration.md`](?doc=configuration.md) § 2.1c).
+not a configured path ([`configuration.md`](?doc=configuration.md) § 2.1e;
+`<config dir>` is [`configuration.md`](?doc=configuration.md) § 2.1c's).
 Not in `molbuilder.json`, not in the
 tree, and never committed. Client secrets follow the same rule: one file per
 provider kind, `<config dir>/secrets/<kind>_client_secret`. See
-[`deployment.md`](?doc=ops/deployment.md) § 5.1.
+[`ops/deployment.md`](?doc=ops/deployment.md) § 5.1.
 
 **And so does the config that names them.** `molbuilder auth-setup` writes the
-file the server reads (`$MOLBUILDER_CONFIG_DIR/molbuilder.json` if set, else
-`$XDG_CONFIG_HOME/molbuilder/molbuilder.json`, else
-`~/.config/molbuilder/molbuilder.json`), asked of the reader's own resolver. So
+file the server reads, `<config dir>/molbuilder.json`
+([`configuration.md`](?doc=configuration.md) § 2.1c), asked of the reader's own
+resolver. So
 the wizard can never report success into a file nothing consults, and its
 config and its secrets land in one directory. A `./molbuilder.json` is neither
-read nor written (`configuration.md` § 2.1a).
+read nor written ([`configuration.md`](?doc=configuration.md) § 2.1a).
 
 > **The file is gitignored, and has never been committed** —
 > `molbuilder.json`, which holds `auth` and `tls`.
@@ -270,14 +282,14 @@ paths to find a weak point.** Everything about its shape follows from that.
 
 | Signal | Trips on | Default |
 |---|---|---|
-| **Attack signature** | one match in the decoded path+query — `<script`, `<meta http-equiv`, `document.cookie`, `union select`, `; drop table`, `/etc/passwd`, `../../../` | on whenever the limiter is: a threshold of 0 does not turn it off |
-| **404 storm** | `threshold_404` 4xx responses within `window_404_s` | on — its numbers are [`deployment.md`](?doc=ops/deployment.md) § 4's |
+| **Attack signature** | one match in the decoded path+query — cross-site scripting (`<script`, `<meta http-equiv`, `document.cookie`), SQL injection (`union select`, `; drop table`), path traversal (`/etc/passwd`, `../../../`) | on whenever the limiter is: a threshold of 0 does not turn it off |
+| **404 storm** | `threshold_404` or more 4xx responses within `window_404_s` — a scanner walking for files | on — its numbers are [`ops/deployment.md`](?doc=ops/deployment.md) § 4's |
 | **Total burst** | `threshold_total` requests within `window_total_s` | **off** (`0`) |
 
 The path is URL-decoded *and* `+`-unpadded before matching, so encoding
 `%3Cscript%3E` does not walk past the signature check.
 
-A trip blocks the IP for `cooldown_s` ([`deployment.md`](?doc=ops/deployment.md) § 4 gives its default), answering an empty `429` with
+A trip blocks the IP for `cooldown_s` ([`ops/deployment.md`](?doc=ops/deployment.md) § 4 gives its default), answering an empty `429` with
 `Retry-After` and `Connection: close`. No body, no page render, no hint about
 what is behind the door.
 
@@ -285,10 +297,23 @@ what is behind the door.
 
 - **Allowlisted IPs** (loopback by default). With nothing in front of the
   server, a loopback request really is local. Behind a reverse proxy on the
-  same host every request arrives from loopback, so set `auth.trust_proxy`
-  (with sign-in) or `rate_limit.trust_proxy`, or the limiter never counts
-  anyone.
-- **A logged-in session.** Somebody who came through the SSO gate has already
+  same host every request arrives from loopback, so unless the server is told a
+  proxy is in front, the limiter never counts anyone. *Is a proxy in front?* is
+  answered by two keys, and they trust different things:
+  - `auth.trust_proxy` installs werkzeug's `ProxyFix` for one hop, so sign-in
+    builds the public URL, and every address the server reads — the limiter's
+    included — becomes the one the proxy added. It exists only beside
+    `auth.providers`: it cannot be set without sign-in.
+  - `rate_limit.trust_proxy` makes the limiter alone take the **first**
+    `X-Forwarded-For` entry — the one a visitor can write when the proxy
+    appends to the header.
+
+  With the first on, the second adds only that forgeable reading; and a server
+  with no sign-in behind a proxy can set only the second, so the forgeable
+  reading is all it has. Either key trusts exactly one proxy, which must drop
+  what a client sends in those headers. How to set one up:
+  [`ops/deployment.md`](?doc=ops/deployment.md) § 2.
+- **A logged-in session.** Somebody who came through the sign-in gate has already
   been vouched for by an identity provider; the limiter is there to deflect
   anonymous probing, not to throttle a colleague who is mis-clicking.
 
@@ -298,8 +323,8 @@ what is behind the door.
 reaches a buffer. A 200 or a 304 is invisible to the limiter.
 
 That is not an implementation detail — it is the assumption that lets every
-static asset revalidate on every page load ([`deployment.md`](?doc=ops/deployment.md),
-*Restarting the server from the browser*). ~170 assets asking
+static asset revalidate on every page load ([`ops/deployment.md`](?doc=ops/deployment.md)
+§ 4, *Restarting the server from the browser*). ~170 assets asking
 "is my copy still good" answer 304, and 304 does not count. If the limiter is
 ever widened to count 3xx, ordinary use trips it; `tests/test_rate_limit.py`'s
 `test_200s_do_not_count_toward_storm` pins the predicate for 200s.
@@ -362,16 +387,18 @@ from a shell does the same).
 
 **Reload server** exits the process with a sentinel its supervisor is waiting
 for, so a fresh child starts with every Python module imported again. The design
-of that mechanism is [`deployment.md`](?doc=ops/deployment.md)'s *Restarting the
-server from the browser*;
-what belongs here is who may press it.
+of that mechanism is [`ops/deployment.md`](?doc=ops/deployment.md) § 4,
+*Restarting the server from the browser*; what belongs here is who may press
+it.
 
 `POST /api/admin/reload` **is registered only when a supervisor is running**:
 `serve start` always runs one, and `serve foreground` does unless
 `--no-supervise` or `--debug` takes it away. Without one nothing brings the server back, and an endpoint that
 stops an unsupervised server leaves a dead site with no way back from a browser —
 so without one the route does not exist: **404**, and the button is missing,
-which is what it is.
+which is what it is. Whether a supervisor runs is a property of the deployment,
+not of who is asking, so it decides whether the route **exists**; who is asking
+decides what it **answers**.
 
 **With one, it answers an admin, by § 5's rule** — the one the block list asks:
 anyone who can sign in, unless the `admin` section names addresses, which
@@ -397,10 +424,13 @@ Five honest sharp edges. Each is stated because finding one by surprise is worse
 than reading it here.
 
 **⚠ TLS is not authentication.** The bind guard checks *host + TLS* and never
-asks whether auth is on. `molbuilder serve start --host 0.0.0.0 --cert … --key …` passes it while
+asks whether auth is on — and auth is opt-in: with no `auth` section in
+`molbuilder.json` the server authenticates nobody. So
+`molbuilder serve start --host 0.0.0.0 --cert … --key …` passes the guard while
 serving a **public, unauthenticated, fully read/write/delete `projects/` tree**.
-Encryption on the wire is not access control. A real deployment turns auth on
-(§ 3) or sits behind a proxy that authenticates.
+Encryption on the wire is not access control: `--cert`/`--key` alone is defence
+in depth. A real deployment turns auth on (§ 3) or sits behind a proxy that
+authenticates ([`ops/deployment.md`](?doc=ops/deployment.md) § 2).
 
 **⚠ The app can generate 4xx during ordinary use, and the limiter counts 4xx.**
 So the rule is: **a 4xx means the request was wrong, not that the answer was
@@ -427,8 +457,8 @@ never cooled off. A scanner is unaffected in practice, because it probes paths
 that map to nothing and those reach the limiter untouched. Pinned as a known
 shape in `tests/test_rate_limit.py` rather than left to be rediscovered.
 
-**The admin API needs auth on.** With no `auth` section there is no session, so
-`is_admin_request()` is false for everyone: both block-list routes answer `403`
+**The admin API needs auth on.** With no `auth` section (or under `--no-auth`)
+there is no session, so `is_admin_request()` is false for everyone: both block-list routes answer `403`
 forever, and so does the restart route, whose button is never drawn. On the default localhost shape that costs nothing — loopback is
 allowlisted and can never be blocked, so there is nothing to clear. If you want
 to *use* the admin API, turn auth on.
@@ -437,7 +467,7 @@ to *use* the admin API, turn auth on.
 restart — including a restart the Reload button caused — and two workers would
 keep two independent block lists. It is one more reason `serve` is one process
 and production means a proxy in front, not a worker pool
-([`deployment.md`](?doc=ops/deployment.md) § 2).
+([`ops/deployment.md`](?doc=ops/deployment.md) § 2).
 
 ---
 
@@ -490,17 +520,17 @@ The transferable part. A new gate should be able to point at one of these.
 
 ## 9. How it is verified
 
+The gates' tests. The server's own — TLS, the bind guard, the supervisor, the
+headers every response carries — are [`ops/deployment.md`](?doc=ops/deployment.md)
+§ 7's map.
+
 | What | Where |
 |---|---|
 | The limiter, signal by signal — signature · 404-storm · total-burst · TTL expiry · allowlist · `X-Forwarded-For` trust · the admin routes · the admin role gate · the sign-in check not counted · the authenticated bypass · disabled mode · LRU eviction | `tests/test_rate_limit.py` (12 classes) |
-| Auth config validation + provider entries | `tests/test_auth_config.py`, `tests/test_auth_setup.py` |
+| Auth config validation + provider entries; the session cookie's security flags | `tests/test_auth_config.py`, `tests/test_auth_setup.py` |
 | `--no-auth` refused off loopback | `tests/test_cli.py::test_serve_no_auth_refuses_non_loopback_host` |
-| TLS cert/key resolution (flags vs `molbuilder.json`, incomplete pairs fall back to HTTP) | `tests/test_cli_tls.py` |
-| The reload gate — **404** with no supervisor, **403** for a session that is not an admin's; the availability answer in four configurations; the respawn loop; the supervisor never importing the app; a reload refused, 409, while `molbuilder.json` cannot be read (`deployment.md` § 1.0b) | `tests/test_admin_reload.py` |
+| The reload gate — **404** with no supervisor, **403** for a session that is not an admin's; the availability answer in four configurations | `tests/test_admin_reload.py` |
 | Successes staying invisible to the limiter (the § 4.3 assumption) | `tests/test_rate_limit.py::TestStorm404::test_200s_do_not_count_toward_storm` |
-| No inline JavaScript on any page served — a `<script>` with no `src`, an `on…` attribute, a `javascript:` URL, each of which the CSP's `script-src 'self'` would block in silence; every page of the route map, the sign-in page included, parsed as the browser parses it | `tests/test_security_headers.py::test_no_page_served_carries_inline_javascript` |
-| The header values themselves — the CSP's directives, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: same-origin` on a page and on an API answer; HSTS over HTTPS (direct or `X-Forwarded-Proto`) and never over plain HTTP | `tests/test_security_headers.py` |
-| The bind guard's refusal of a public interface without TLS (`serve foreground --host 0.0.0.0`, no certificate), before anything binds | `tests/test_security_headers.py::test_a_public_bind_without_tls_is_refused` |
 
 ---
 
@@ -515,4 +545,4 @@ The transferable part. A new gate should be able to point at one of these.
 - **Not multi-tenancy.** One `projects/` root, one workspace tree, one process.
   Separating two groups means two servers.
 - **Not a production hardening guide.** The exposure shape — proxy, TLS
-  termination, firewall — is [`deployment.md`](?doc=ops/deployment.md) § 2.
+  termination, firewall — is [`ops/deployment.md`](?doc=ops/deployment.md) § 2.

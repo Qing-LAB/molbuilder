@@ -5,24 +5,25 @@
 **This is the master doc for the Structure aspect.** Its large facets live as
 sub-documents sharing the `structure-` filename prefix (so the hierarchy is
 visible in the name itself):
-- [`structure-periodicity.md`](?doc=model/structure-periodicity.md) — cell · engine offset ·
+- [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) — cell · engine offset ·
   axis_kind · vacuum (the per-axis box behaviour; the boolean `pbc()` is an
-  accessor for ASE (`to_ase`), not a field — `structure-periodicity.md` § 2.0a).
-- [`structure-annotations.md`](?doc=model/structure-annotations.md) — per-atom channel
+  accessor for ASE (`to_ase`), not a field — [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 2.0a).
+- [`model/structure-annotations.md`](?doc=model/structure-annotations.md) — per-atom channel
   model (`tag`/`flag`/`value`) + the region-label vocabulary.
-- [`structure-molstruct.md`](?doc=model/structure-molstruct.md) — the `.molstruct.json`
-  save file: envelope · schema versioning · codec · file pairing.
+- [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) — the `.molstruct.json`
+  save file: its header · schema versioning · codec · file pairing.
 
 **Companions** (separate model modules):
 [`model/parse.md`](?doc=model/parse.md) (the read stack that produces a
-Structure from engine output), [`model/overview.md`](?doc=model/overview.md)
-§ 2 (the shared JSON vocabulary). **Frontend** (see
+Structure from engine output), [`model/atom-index.md`](?doc=model/atom-index.md)
+(the atom index convention), [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+§ 6 (the shared data vocabulary). **Frontend** (see
 [`web/projects.md`](?doc=web/projects.md)): the
 projects-sidebar module (the Load/Save UI over the doors) and the MolView
 module (`molview.data`, the JS model primitives).
 
-`Structure` is molbuilder's **lingua franca**: the one dataclass every builder
-yields and every emitter consumes. This doc is the contract for the object
+`Structure` is the one object every part of molbuilder passes a structure in:
+the one dataclass every builder yields and every emitter consumes. This doc is the contract for the object
 itself, its serialization codec, and the one door that reads/writes it as a
 paired file on disk — across **both** the Python/CLI backend and the JS/user
 frontend.
@@ -32,14 +33,13 @@ frontend.
 > language may **name a field** or index a structure dict by key: the Python
 > `Structure` codec, and the JS translators in `lib/molview/model-jobs.js`
 > (`structureFromServer` / `structureForServer`). Everyone else
-> carries the dict verbatim as an opaque envelope. This is what stops the
-> recurring "a field silently drops to its default on reload" bug (the
-> `cell_origin → 0` regression); the field set appears in source **once per
-> language**.
+> carries the dict verbatim as an opaque envelope. This is what stops a
+> field silently dropping to its default on reload; the field set appears in
+> source **once per language**.
 
 ```mermaid
 flowchart LR
-    PY["molbuilder.Structure<br/>(Python dataclass — SSOT)"]
+    PY["molbuilder.Structure<br/>(Python dataclass — the one source of truth)"]
     JSON["JSON envelope<br/>(the wire dict)"]
     JS["molview.data<br/>(browser model)"]
     PY -- "to_dict() + to_wire()" --> JSON
@@ -62,23 +62,23 @@ nothing names a field of a structure's dict or record, writes a field of a
 
 | the data | read | written |
 |---|---|---|
-| **the object's fields** | its attributes, and the doors below | construction; **`replace`**, a copy with the fields it names, every other carried and the whole checked by the one validator — the periodicity gate's every edit of the box ([`structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.2); the module's own operations. Never a field assigned, nor the validator run, outside the module |
-| **the labels** | `label`, `labels`; their meaning `held_atoms` ([`structure-annotations.md`](?doc=model/structure-annotations.md) § 2–3) | `set_label`, `relabelled`, `labels_apart_from`, `labels_only`; a whole store at construction |
+| **the object's fields** | its attributes, and the doors below | construction; **`replace`**, a copy with the fields it names, every other carried and the whole checked by the one validator — the periodicity gate's every edit of the box ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.2); the module's own operations. Never a field assigned, nor the validator run, outside the module |
+| **the labels** | `label`, `labels`; their meaning `held_atoms` ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2–3) | `set_label`, `relabelled`, `labels_apart_from`, `labels_only`; a whole store at construction |
 | **`info`**, the open store beside the fields (§ 2.2a) | `info`; a pair's through the codec (`StructureCodec().load(path).info`); the words of its run records, `records_said`, `outdated_since` | `set_info`, `apply_info_dict`, `replace(info=…)`; an edit's mark, `mark_contract_outdated`; a run's view, `info_entering`, the one composer of its `record_history` (the person may clean it on the Metadata page) |
-| **the box an engine had**, for coordinates in its frame | — | **`in_engine_box(cell, axis_kind)`**, the one place its rule is spelled: a copy in that cell, those axis kinds, the engine's origin `(0,0,0)` recorded as the engine's (§ 6.0 there) — asked by every door that makes such coordinates: the run door, the SIESTA finish, the `.XV` reader, the validators' subject and PySCF's own pairs. The deck's box record (ENGINE-OFFSET) is its owner's format, read by `deck_record.engine_box_in(record, lattice)` → the cell, the axis kinds and the offset prep applied |
+| **the box an engine had**, for coordinates in its frame | — | **`in_engine_box(cell, axis_kind)`**, the one place its rule is spelled: a copy in that cell, those axis kinds, the engine's origin `(0,0,0)` recorded as the engine's ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0) — asked by every door that makes such coordinates: the run door, the SIESTA finish, the `.XV` reader, the validators' subject and PySCF's own pairs. The deck's ENGINE-OFFSET block is its owner's format ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1), read by `deck_record.engine_box_in(record, lattice)` → the cell, the axis kinds and the offset prep applied |
 | **a record** — a sidecar's payload; a deck's ATOM-METADATA block, the same shape | the structure module's reads: `structure.labels_in`, `held_atoms_in`, `atom_count_in`, `order_record_in` (the order record, read by `atom_permutation.Permutation` over the record's own atom count) and `order_stated_in` (whether it states one at all, `null` included — the run door's I9 question) | built by `molstruct`: the sidecar by `to_dict`, a deck's block by `atom_metadata_record(struct, …)` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) |
 | **the wire envelope** | **`Structure.from_wire(envelope)`**: its keys checked against the dict's own (`_DICT_KEYS`, beside the wire's own two, `_WIRE_ONLY_KEYS`) and its coordinates, then `from_dict` — the web's one door (`_shared.struct_from_body`) asks it | `to_dict`, `to_wire` |
 | **in the browser** | the translator, `lib/molview/model-jobs.js`; a page outside MolView through MolView's public `geometryOf(structure)` — a structure's elements and frame-0 positions as the server states them (the Results tab's vibration view, handed it with the viewer) — or its own viewer's reads (`getElements`, `getUnitCell`); the Modify canvas's load gate says how many atoms it put there (`added`) | `structureForServer` |
 
 **What is not the module's**: an engine's output — its trajectory XYZ, its
 `.ANI`, its log — is the parse layer's file, read by its reader and handed to
-the `Structure` constructor ([`parse.md`](?doc=model/parse.md) § 4); the
+the `Structure` constructor ([`model/parse.md`](?doc=model/parse.md) § 4); the
 module's XYZ reader is the pair's (§ 2.3). The version any sidecar states —
 the structure's, a spectrum's, a transport record's — is read by the parse
-layer's one envelope read across them (`parse/sidecars/_helpers`,
-[`parse.md`](?doc=model/parse.md) § 6). A request a page sends about a
-structure — the Cell page's edit, its `box_corner` — is that route's own
-format, read by its owner.
+layer's one read of a sidecar's header across them (`parse/sidecars/_helpers`,
+[`model/parse.md`](?doc=model/parse.md) § 6). A request a page sends about a
+structure — the Modify card's Cell tab's edit, its `box_corner` — is that
+route's own format, read by its owner.
 
 ---
 
@@ -129,14 +129,14 @@ class Structure:
   frame row sets, its rows valid and its names unique as § 2.2d states.
 - Every optional list, if provided, has length N; `None` gets the per-field
   default above.
-- The metadata fields are validated/reconciled here too (see
-  `structure-periodicity.md` for the cell/axis_kind reconciliation). Because
+- The metadata fields are validated here too ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 5
+  says how). Because
   `apply_metadata_dict` re-runs `__post_init__`, **all field validation lives
   in one place** — there is no second validator to drift from.
 
 Atom **order is identity**: the 0-based index into `elements`/`positions`,
 fixed by the atom order in the source file, is the canonical atom identity
-carried everywhere (see [`model/overview.md`](?doc=model/overview.md) § 2 for
+carried everywhere (see [`model/atom-index.md`](?doc=model/atom-index.md) § 1 and § 2 for
 the full provenance + the 0-based/1-based boundary).
 
 ---
@@ -151,7 +151,20 @@ Three methods on `Structure` (`structure.py`), all shipped:
 |---|---|---|
 | `to_dict()` → `dict` | The ONE canonical serializer: coordinates + per-atom columns + the full metadata block (via `metadata_to_dict()`). | **Yes** — `from_dict(s.to_dict())` reproduces `s` exactly. |
 | `from_dict(d)` → `Structure` | The ONE canonical deserializer: builds the object, then `apply_metadata_dict` (the same validator a fresh Structure runs). | inverse of `to_dict` |
-| `to_wire()` → `dict` | What the server works out about the structure that `to_dict` does not carry, sent beside it in every structure answer (`web-api.md` § 1): `resolved_box` — `resolved_cell`, `box_corner`, `resolved_vacuum`, the box as it will be used, through the one resolver and placement rule, which the client must not recompute (`structure-periodicity.md` § 6.0), and `outside`, the box's findings that atoms lie outside it or past a face (`cell.outside_said`) — `atom_order_said`, the order the atoms are in, in words, and `box_fields`, the keys of the metadata that make the box (`_BOX_FIELDS`), which the browser composes the box from and writes it back under. Nothing `to_dict` carries | No — derived, read-only |
+| `to_wire()` → `dict` | What the server works out about the structure that `to_dict` does not carry, sent beside it in every structure answer ([`web/web-api.md`](?doc=web/web-api.md) § 1) — its three keys below | No — derived, read-only |
+
+`to_wire()`'s keys, none of which `to_dict` carries:
+
+- **`resolved_box`** — the box as it will be used, through the one resolver
+  and placement rule, which the client must not recompute
+  ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+  § 6.0): `resolved_cell`, `box_corner`, `resolved_vacuum`, and `outside`,
+  the box's findings that atoms lie outside it or past a face
+  (`cell.outside_said`);
+- **`atom_order_said`** — the order the atoms are in, in words;
+- **`box_fields`** — the keys of the metadata that make the box
+  (`_BOX_FIELDS`), which the browser composes the box from and writes it back
+  under.
 
 ```python
 # to_dict() — the loss-free round-trip unit; NOBODY else assembles this dict
@@ -174,7 +187,7 @@ words — which `from_dict` never has to invert, and which no field of
 so it can never drift or drop. The web layer's one composer,
 `_shared.structure_answer`, sends the two side by side, and the kind table's
 labels beside them; `ok_structure_response` wraps it with what the call says
-(`web-api.md` § 1) — one copy of the structure per answer *(the user,
+([`web/web-api.md`](?doc=web/web-api.md) § 1) — one copy of the structure per answer *(the user,
 2026-11-10: "one shape, sent once")*.
 
 ### 2.2 The metadata authority — `metadata_to_dict` / `apply_metadata_dict`
@@ -193,14 +206,16 @@ Structure.apply_metadata_dict(d)  -> None   # JSON metadata dict → struct (THE
   and `order_unstated` (below). **What a file states of them** is named
   once too: `FILE_FIELDS`, every one but the view's (`_VIEW_FIELDS`, below)
   — the sidecar's spread — and of those the deck's ATOM-METADATA block
-  carries every one but the box (`ATOM_METADATA_FIELDS`, `_BOX_FIELDS`). (`regions` is the
+  carries every one but the box (`ATOM_METADATA_FIELDS`, `_BOX_FIELDS`; the
+  block's rules, [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+  § 3.4). (`regions` is the
   whole label store; a reserved label such as `frozen_atoms` is in it, so there
-  is no field of its own to serialise — `structure-annotations.md` § 2.)
+  is no field of its own to serialise — [`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2.)
   `customized`'s frame row sets are indexed by frame, so the block is applied
   to a structure holding the frames it describes (§ 2.2e).
 - **Strict JSON** — the dict is lists/dicts/bools/floats. `annotations` are
   JSON channel dicts (via `_annotations_to_json`), **never** live `AtomChannel`
-  objects (those live only in-memory; see `structure-annotations.md`).
+  objects (those live only in-memory; see [`model/structure-annotations.md`](?doc=model/structure-annotations.md)).
 - `apply_metadata_dict` is **full-replace**: an absent key resets that field
   to its default (absent `cell` → non-periodic; absent `regions` → none). It
   re-runs `__post_init__`, so validation is single-sourced. A caller holding
@@ -208,20 +223,20 @@ Structure.apply_metadata_dict(d)  -> None   # JSON metadata dict → struct (THE
   block — **completes the block before applying it**, never patches the result; there
   is no partial door, and full-replace is what keeps *an absent key resets*
   legible.
-- **NOT in scope** (it sits *around* the contract): the sidecar **envelope**
-  (`schema_version` /
+- **NOT in scope** (it sits *around* the contract): the sidecar's header, its
+  bookkeeping keys (`schema_version` /
   `n_atoms_total` / `geometry_hash` / `created_by` / `created_at`) — see
-  `structure-molstruct.md`.
+  [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 1.
 
 **To add a metadata key:** (1) add the field to the dataclass with its
 `__post_init__` validation, and its name to `_METADATA_FIELDS`; (2) add it to
 `metadata_to_dict()` + `apply_metadata_dict()` — nowhere else; (3) the
 sidecar's version does not move: a key added is absent from an older pair,
-which leaves the field unset (`structure-molstruct.md` § 2; the versions are
-frozen, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); (4)
+which leaves the field unset ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2; the versions are
+frozen, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b); (4)
 nothing in the browser:
 MolView carries every metadata key it does not shape whole, in
-`otherMetadata`, through its two translators (`web/molview.md` § 6.2) — only a
+`otherMetadata`, through its two translators ([`web/molview.md`](?doc=web/molview.md) § 6.2) — only a
 key MolView must show or edit in a shape of its own joins its shaped keys
 (`model-jobs.js`'s `shapedMetadataKeys`) and is folded and unfolded there;
 (5) add a
@@ -239,73 +254,54 @@ recorded decision. A pair that still holds it is read for every other key,
 the retired one said by name and not read; a deck's ATOM-METADATA block,
 read as written ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 § 3.4), passes over it; no writer emits it again
-(`structure-molstruct.md` § 2). Never leave a
+([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2). Never leave a
 "read-but-never-write" half-migration — that is the drift this contract exists
 to prevent.
 
-**A field of the view, `order_unstated`** *(2.32.0 —
-[`model/overview.md`](?doc=model/overview.md) § 2.2b, F4; the user,
-2026-10-23: "build it")*. A tenth field, true for a structure the load route
-read from a run whose deck states no order (I9) — its atoms may be in the
-engine's order, and nothing says. It rides `to_dict` / `from_dict` and the
-browser's road whole (MolView carries it in `otherMetadata`, unopened), so a
-Save, a Download or a hand-over of that view reaches the codec still
-marked; **a file states it only as its map** — the codec writes
-`atoms_listed_by` `not_stated` — and the sidecar and the deck never carry
-it as a field (`_VIEW_FIELDS`, left out of `FILE_FIELDS`; a result file's
-embedded structure, `to_dict(view=False)`, leaves it out too). A read of a
-file for a person sets it false: a `not_stated` pair is read as listed by
-user index, warned (`structure.order_not_stated`), and saved again records
-the user index. **A copy molbuilder makes of a pair for a calculation**,
-with no save of the person's in between — the source pair `molbuilder
-describe` reads and the description's one writer copies
-(`describe.write_description`) — reads it marked
-(`StructureCodec.load(…, a_copy=True)`), so the copy states `not_stated`
-as its source does: nothing molbuilder writes claims what it does not know
-(F4).
+**The order record of a remapped structure — `atom_order`**
+*([`model/atom-index.md`](?doc=model/atom-index.md) § 4)*. A metadata field:
+null for a structure in the user order; for one in an engine's order, its order
+record — an `atom_permutation.Permutation`: the key that made it (one of the
+keys `atom_permutation` names) and both directions, checked to be inverse
+bijections over the structure's atoms by `__post_init__`. **Present means
+remapped** (I2), and nothing else states it. It rides every road a metadata
+field rides — `replace`, `copy`, `frame_at`, `with_frames`, `affine` and every
+derived copy that keeps the atoms in place; the sidecar (v14,
+[`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2); the
+deck's ATOM-METADATA block; the browser. `transport.sort.sort_by` sets it and
+`runs.view_of` attaches it from a run's deck; the codec carries it and refuses
+to write it except as an engine's record (§ 2.4). Crossing it — `sort_by` in,
+`restored()` and `in_user_order` out, atoms named in the user order
+(`map_to_user_index`, `map_from_user_index`, `atoms_named`), and the
+refusals (`take`, an edit that adds or removes atoms, `concat`) — is
+[`model/atom-index.md`](?doc=model/atom-index.md) § 4.3–4.4. An editor never
+meets one: it opens a remapped file restored (I8).
 
-**The order record of a remapped structure**
-*([`model/overview.md`](?doc=model/overview.md) § 2.2a)*. A ninth
-field, **`atom_order`**: null for a structure in the user order; for one in an
-engine's order, its order record — an `atom_permutation.Permutation`: the key
-that made it (one of the keys `atom_permutation` names) and both directions,
-checked to be inverse bijections over the structure's atoms by
-`__post_init__`. **Present means remapped** (I2), and nothing else states it.
-It rides every road a metadata field rides — `replace`, `copy`, `frame_at`,
-`with_frames`, `affine` and every derived copy that keeps the atoms in place;
-the sidecar (v14, `structure-molstruct.md`); the deck's ATOM-METADATA block;
-the browser. **Two calls cross with it**: `transport.sort.sort_by` sets it
-(refusing a structure that already has one, I4), and **`Structure.restored()`**
-moves every per-atom field and every frame's atoms back to the user order through
-it and clears it — `info` (its relaxation record's fingerprint sorts its
-lines, so it survives) and the `customized` rows untouched; a structure in
-the user order comes back unchanged. `Structure.in_user_order(what)` is that
-restore with the sentence a door says of it (*… held atoms first …*), and
-**an atom of a structure that may be remapped is named in the user order** —
-`Structure.map_to_user_index` for its index, `Structure.map_from_user_index` the
-other way — a structure's own index and the user index, the identity for a
-structure with no record (whether a structure was given to an engine is the
-writer door's to say, and an engine's index the atom index map's,
-[`model/overview.md`](?doc=model/overview.md) § 2.2b, F2) —
-`Structure.atoms_named` for the words
-every message names atoms in (`atom_words`, with each element): a deck's
-sorted copy names the atom the person knows. `runs.view_of` attaches it from a run's
-deck; the codec carries it, and refuses to write it except for an engine's
-record (§ 2.4). **Refused by name**, naming `restored()`: `take` on a
-remapped structure, an edit that adds or removes atoms on one — one sentence,
-as a frame set's refusal is (§ 2.2e) — and `concat` of a remapped input
-(`modify.append_structure` restores the addition first, and says so), so an
-order record never outlives the atoms it describes. An editor never meets
-one: it opens a remapped file restored (I8).
+**A field of the view, `order_unstated`**
+*([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F4; the user,
+2026-10-23: "build it")*. True for a structure the load route read from a run
+whose deck states no order (I9) — its atoms may be in the engine's order, and
+nothing says. It rides `to_dict` / `from_dict` and the browser's road whole
+(MolView carries it in `otherMetadata`, unopened), so a Save, a Download or a
+hand-over of that view reaches the codec still marked; **a file states it only
+as its map** — the codec writes `atoms_listed_by` `not_stated` — and the
+sidecar and the deck never carry it as a field (`_VIEW_FIELDS`, left out of
+`FILE_FIELDS`; a result file's embedded structure, `to_dict(view=False)`,
+leaves it out too). How a `not_stated` pair is read (warned,
+`structure.order_not_stated`), what a read for a person does to the mark, and
+the copy molbuilder makes of one for a calculation
+(`StructureCodec.load(…, a_copy=True)`) are F4
+([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2).
 
 ### 2.2a `info` — metadata that travels
 
 **`info` IS metadata** *(user, 2026-09-21)*. It is what the MolView
-Metadata pane displays (`web/molview.md` § 8.4a), it is written into the
+Metadata page displays ([`web/molview.md`](?doc=web/molview.md) § 8.4a), it is written into the
 sidecar from schema 9, and it rides every export. What it is **not** is
 part of the structure:
 
-- **Not structural.** It never enters the frozen/region machinery. The one
+- **Not structural.** It never enters the label machinery (the held labels
+  among it). The one
   engine input read from it is a run record's charge and spin, where the
   person states none (`info.calculation`, ES7: `electronic_state`); beyond
   that a deck carries it only as its record of the structure — PySCF's
@@ -315,11 +311,11 @@ part of the structure:
   earlier runs' records and its record history left behind.
 - **Not in the hash.** `geometry_hash` is computed without it, so
   recording or removing a key never changes the identity of the
-  coordinates (`structure-molstruct.md`).
-- **Not gated.** `web/molview.md` § 9.4's one question — *"does this change the structure
+  coordinates ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3).
+- **Not gated.** [`web/molview.md`](?doc=web/molview.md) § 9.4's one question — *"does this change the structure
   the calculation ran on?"* — answers *no* for `info`, which is what
-  lets the read-only Results viewer attach a recorded contract before
-  export.
+  lets the read-only Results viewer attach a run record (`info.calculation`,
+  the level of theory) before export.
 
 Those three are why it sits **outside `_METADATA_FIELDS`** (§ 2.2): that
 set is the strictly-enumerated STRUCTURAL block — hash input,
@@ -334,16 +330,16 @@ the geometry ops, `to_dict`/`from_dict`, the sidecar codec. A caller who
 wants it gone states that; a rebuild that simply did not list the field
 is a **defect**, not a default.
 A builder's own steps — `add_hydrogens`, `protonate_phosphate_oxygens`,
-3DNA's completion of its 5′-phosphate (`engines/builders.md` § 5) — run on
+3DNA's completion of its 5′-phosphate ([`engines/builders.md`](?doc=engines/builders.md) § 5) — run on
 what the backend returned, before the structure holds any non-atom fact (a
 modified residue's atoms are added earlier still, on the kit's own residue,
-before the structure exists — `engines/builders.md` § 2). `add_hydrogens`
+before the structure exists — [`engines/builders.md`](?doc=engines/builders.md) § 2). `add_hydrogens`
 carries only the identity columns and title; the two that add atoms join
 them through `chemistry.with_atoms` (`concat` and `take`), which carries the
 rest.
 
 Two run records ship today, both recorded by the Results tab from the run
-directory ([`model/parse.md` § 5b, § 5b.1](?doc=model/parse.md)):
+directory ([`model/parse.md`](?doc=model/parse.md) § 5b, § 5b.1):
 `calculation`, the level of theory the deck stated, and `relaxation`, what
 the run did to the geometry it left — with a fingerprint of that geometry
 (`Structure.geometry_fingerprint()`), so a consumer can tell whether the
@@ -351,13 +347,59 @@ coordinates it holds are the ones the record describes — and beside them the
 record history, the run records the structure carried into the run (below).
 
 Why the distinction is load-bearing rather than tidy: a structure whose
-recorded contract vanished cannot be told apart from one that never had
-one. The warning that says *"the mesh cutoff and transverse k-mesh below
-were converged for a cell that is no longer there"* reads
-`info.calculation`, so a silent drop does not degrade that warning — it
+recorded level of theory (`info.calculation`, the recorded contract of
+[`model/parse.md`](?doc=model/parse.md) § 5b) vanished cannot be told apart
+from one that never had one. The warning that says *"the mesh cutoff and
+transverse k-mesh below were converged for a cell that is no longer there"*
+reads `info.calculation`, so a silent drop does not degrade that warning — it
 deletes it, and the citation then looks clean. An edit is meant to
 OUTDATE the record (`structure_modified` / `labels_modified`), which is a
 MARK ON IT; a record that is gone cannot carry a mark.
+
+**An edit outdates the run's record — two flags, because they invalidate
+different things** *(user, 2026-08-29; 2026-09-07)*. The settings a later
+calculation inherits are the run's recorded level of theory — the
+catalogue's cited settings and the electronic state
+([`model/parse.md`](?doc=model/parse.md) § 5b) — and **a label write cannot
+invalidate any of them**: labels are names for atoms, and no setting is a
+function of a name. One flag for geometry, cell and label edits alike would
+cry wolf on renaming a region, which is a routine thing to do to a junction.
+So:
+
+| flag | set by | what it invalidates |
+|---|---|---|
+| `calculation.structure_modified` | a geometry op, a cell op | **the inherited settings.** The mesh cutoff is a grid density over the cell and the transverse k-point grid samples the reciprocal cell, so both were converged for a geometry that is no longer there |
+| `calculation.labels_modified` | a label write | **the region assignment.** Not the settings — but on a junction the electrode/device partition is labels, so which atoms were the left electrode, the device, the held set may now differ from what was relaxed |
+
+Neither flag says the pair is wrong; both say a later reader must not
+assume. A reader that wants "was this touched at all" asks for both — never
+`structure_modified` alone. Neither is cleared by the viewer (Retract is how
+an edit is undone), and both ride the pair like everything in `info`.
+
+**Who decides it, in one language** *(2026-09-21)*. The edit itself decides,
+and every geometry and cell edit runs in Python:
+`Structure.mark_contract_outdated()` is called at each edit exit in
+`modify.py`, and inside `periodicity_gate.apply_edit` only when the box the
+edit leaves differs from the one it was given (cell, origin, axis kinds,
+vacuum) — an Apply that changed nothing keeps the run's record, its charge
+and spin among it. A failed edit never marks. The answer carries the marked
+`info` back inside its `structure`, the one shape every door answers with
+(`/api/modify/<name>` and `/api/structure/periodicity` alike); the browser
+adopts it and never re-decides it (`structureFromServer`, `applyCell`). The
+one exception is the label write (`writeLabel`), the only edit that makes no
+request: it rewrites `annotations` in place, so `labels_modified` is decided
+in the browser, where there is nowhere else it could be
+([`web/molview.md`](?doc=web/molview.md) § 8.4a). Two languages setting one
+flag is how they came to disagree about what an edit had done.
+
+**One composer of a run's records.** A run directory's records are composed
+server-side by one function, `parse.dirs.run_info.run_info`
+([`model/parse.md`](?doc=model/parse.md) § 5b), so the doors that ask cannot
+come to disagree. **A new category of run record is a new key there**,
+listed in `structure.RUN_INFO_KEYS` so a deck leaves it behind and the record
+history keeps it (below). That is the whole reason `info` is a free dict
+rather than a field per category: the labels and the box become the
+structure, while `info` only describes it.
 
 **The run records a structure carried into a run are kept —
 `info.record_history`** *(the user, 2026-12-09: "we consider reserve a
@@ -368,7 +410,7 @@ only, the history following a structure through its calculations; "hand edit
 should be kept because it means user intentionally wanted to clean/edit
 things, and that is the freedom")*. A
 structure a run starts from may carry the records of the runs that made it —
-its relaxation, the contract it ran with. The structure the run leaves holds
+its relaxation, the level of theory it ran with. The structure the run leaves holds
 that run's own records under the same keys, so the ones it carried in would
 be gone, and with them how the geometry was made. A run's structure keeps
 them, in its `info`, under one key: `record_history`, a list, oldest first,
@@ -468,11 +510,11 @@ one is TAKEN FROM A STATED OWNER:
 |---|---|---|
 | `cell`, `engine_offset`, `offset_by` | the first input that **states a cell** | a lattice is the one thing an incoming fragment can supply that a cell-less canvas genuinely lacks. A slab's explicit 2.9 Å box is a real crystal; the molecule's derived vacuum box is not a competing statement, so there is nothing to override *(user, 2026-09-22)* |
 | `axis_kind`, `vacuum`, `info` | **the first input**, cell or no cell | these are facts OF THE CANVAS — what the person set in the Cell tab and the contract they recorded. They are equally true of a structure that states no lattice, so a fragment arriving with a box must not restate them |
-| everything atom-indexed | joined | `regions`, the annotation channels and the residue IDs are re-indexed and unioned — see `concat`; before the join, the addition's labels are kept apart from the canvas's by the label store's own rule, `Structure.labels_apart_from` (a name the canvas carries numbered after its `#` mark, the two held labels kept as spelled — [`structure-annotations.md`](?doc=model/structure-annotations.md) § 2). Residue re-indexing is conditional: `renumber_residues=True` (the default) renumbers, `False` concatenates the ids verbatim |
+| everything atom-indexed | joined | `regions`, the annotation channels and the residue IDs are re-indexed and unioned — see `concat`; before the join, the addition's labels are kept apart from the canvas's by the label store's own rule, `Structure.labels_apart_from` (a name the canvas carries numbered after its `#` mark, the two held labels kept as spelled — [`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2). Residue re-indexing is conditional: `renumber_residues=True` (the default) renumbers, `False` concatenates the ids verbatim |
 | `title` | **neither input** — the caller's `title=` argument (§ 2.2c) | a merged structure is not either input, so `concat` takes the name from whoever asked for the merge. `Structure.concat([a, b])` with no `title=` yields `''`; `append_structure` passes the canvas's, which is why the seam this section is about keeps its name |
 | `customized` | **the first input** — its rows and its frame's rows | named values about the canvas, as `info` is; the addition's rows are not joined, because a row about one structure is not true of the merge |
 | frames | — | a merge joins one-frame structures; a frame set is refused (§ 2.2e) |
-| `atom_order` | — | *(2026-10-14)* `concat` refuses a remapped input; `append_structure` restores the addition first and says so (`overview.md` § 2.2a, I8); the canvas, held by an editor, is never remapped |
+| `atom_order` | — | *(2026-10-14)* `concat` refuses a remapped input; `append_structure` restores the addition first and says so ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I8); the canvas, held by an editor, is never remapped |
 
 **What the merge does not carry, it says** (`modify.append_structure`'s
 notes, shown on the page that asked): the addition's cell when the canvas has
@@ -501,7 +543,7 @@ If the cell is too short in one direction, that direction gets the "too
 short" note. Atoms outside the box in any other direction get the "atoms
 outside" note. Both are said wherever the box is — the merge's answer,
 the Cell page, the report of every deck whose engine computes in the cell —
-and neither stops anything: the person decides (`structure-periodicity.md`
+and neither stops anything: the person decides ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
 § 6.0, check 1).
 
 **Why row 2 is load-bearing for this.** If `axis_kind` rode in from the
@@ -553,12 +595,12 @@ comment line is never something the sidecar says; `apply_to_structure` leaves
 it alone — it neither applies a stored copy over the comment line nor resets
 it to `""` when the sidecar names none — so a comment line edited by hand is
 never overridden. `title` is a retired identity key: a sidecar that holds
-one has it said and not read (`structure-molstruct.md` § 2).
+one has it said and not read ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2).
 
 **Pinned by**
 `tests/test_structure_authority_roundtrip.py::TestTitleBelongsToTheGeometryFile`.
 
-### 2.2d `customized` — named values the structure carries, its own and each frame's *(W39; `archive/2026-10-09-plan-consolidation.md` § 5z.8 F)*
+### 2.2d `customized` — named values the structure carries, its own and each frame's *(user, 2026-09-27; 2026-10-09)*
 
 *(User, 2026-09-27: "provide an additional customization list so user can make
 a list of parameters as meta data to be stored in the \"customized\" category
@@ -586,7 +628,8 @@ or true/false states none.
 **The rule holds where a row is made** *(the user, 2026-11-24; where the
 browser's rows are judged, 2026-11-24: at Apply)*: at the script's doors
 (`set_customized`, and `with_frames`' frame rows, § 2.2e) and at MolView's
-Info page when a person applies a named value — the one place a row is made
+Metadata page ([`web/molview.md`](?doc=web/molview.md) § 8.4a) when a person
+applies a named value — the one place a row is made
 in the browser, which asks the server to write it into the structure on
 screen through `set_customized` (`/api/structure/row`,
 [`web/molview.md`](?doc=web/molview.md) § 9.3) — all through one rule,
@@ -613,8 +656,8 @@ is the structure's may not also be a frame's.
 Unlike `info` (§ 2.2a) it is **STRUCTURAL**: it describes what the structure is
 for a task — the mode a frame set samples (the structure's rows), each frame's
 displacement and its weight in an average (that frame's rows) — so it is in `_METADATA_FIELDS`, carried by every derivation, gated
-like any edit (`web/molview.md` § 9.4), and in the sidecar (schema 11,
-`structure-molstruct.md` § 2). It is never a free-form store: a
+like any edit ([`web/molview.md`](?doc=web/molview.md) § 9.4), and in the sidecar (schema 11,
+[`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2). It is never a free-form store: a
 calculation over the frames reads one row, each frame's `weight` (§ 2.2f,
 `frameset.WEIGHT_ROW`), and every other row is the writer's, carried and
 shown as written — a set's maker reads its own rows back (the motion
@@ -626,7 +669,7 @@ toolkit its sets', [`engines/vibration-frames.md`](?doc=engines/vibration-frames
 |---|---|
 | write a row | `Structure.set_customized(name, value, unit=None, note=None, frame=None, *, where=…)` — `frame=None` the structure's rows, an index that frame's; an index outside `0 … F−1` refused, naming `F`; every rule of a named value asked, a refusal's words starting with `where`, the caller's name for the value |
 | read | `Structure.customized_rows(frame=None)` — that set only, never a fall-back to the other |
-| the browser | MolView's `data.customized.list(frame)` / `made(name, value, {unit, note, frame})` / `set(name, value, {unit, note, frame})` / `remove(name, {frame})` (`web/molview.md` § 9.3) — every rule of a named value is the server's, asked by `made` at the Metadata page's Apply: the structure on screen and the row sent to `/api/structure/row`, written there through `set_customized`; the page `set`s the row as answered |
+| the browser | MolView's `data.customized` calls — `list(frame)`, `made`, `set`, `remove` ([`web/molview.md`](?doc=web/molview.md) § 9.3); a row a person makes is judged by the server at the Metadata page's Apply (above) |
 
 **On the wire and on disk** it is one block of the metadata dict, written by
 `metadata_to_dict` and applied by `apply_metadata_dict` like every structural
@@ -644,7 +687,7 @@ unset value, and otherwise written whole:
 `frames` has exactly `F` entries — an empty list for a frame with no rows — so
 every per-frame list of the structure has the same length (§ 2.2e).
 
-### 2.2e Frames — a frame set is a data set *(user, 2026-10-09; `archive/2026-10-09-plan-consolidation.md` § 5z.8 F)*
+### 2.2e Frames — a frame set is a data set *(user, 2026-10-09)*
 
 > *"The multi-frame is a tool for us to manage data set that's intrinsically
 > consistent with each other … the way we create them is a set of script that
@@ -660,11 +703,11 @@ structure's `customized` rows) and, per frame, its coordinates and its
 **What a frame set is.** A data set whose frames are consistent by
 construction — the same atoms in the same order, the same species, the same
 cell, each frame's rows saying what it is (a displacement along a normal mode,
-`engines/transport.md` § 2a.9). It is MADE by code that understands this,
+[`engines/transport.md`](?doc=engines/transport.md) § 2a.9). It is MADE by code that understands this,
 through the doors below — the motion toolkit, a person's script. **It is never
 edited**: nothing moves atoms, adds or removes them, or rewrites coordinates in
 a frame set; the browser views one and the Molbuilder tab loads one frame of it
-(`web/molview.md` § 9.4, `web/tabs.md` § 2).
+([`web/molview.md`](?doc=web/molview.md) § 9.4, [`web/tabs.md`](?doc=web/tabs.md) § 2).
 
 **Stored once.** `frames`, shape `(F, N, 3)`, present when `F > 1`, and
 `positions` is a view of frame 0 — one coordinate store, never two copies.
@@ -674,7 +717,7 @@ a frame set; the browser views one and the Molbuilder tab loads one frame of it
 |---|---|
 | how many; one of them | `n_frames`; `frame_at(i)` → a one-frame Structure at frame `i`, its rows that frame's (as its own frame 0), its origin the set's (below); an index outside `0 … F−1` refused naming `F` |
 | build a set | `with_frames(coordinates, frame_rows=None)` — every frame `N` atoms of the same species in the same order; frame 0 becomes `positions` |
-| reorder the atoms | `take(order)` — the order applied to every per-atom field and every frame; the transport sort's one reorder (`transport/sort.py`), which is not an edit. `take` refuses a remapped structure — its one reorder back is `restored()` (`overview.md` § 2.2a; 2026-10-14) |
+| reorder the atoms | `take(order)` — the order applied to every per-atom field and every frame; the transport sort's one reorder (`transport/sort.py`), which is not an edit. `take` refuses a remapped structure — its one reorder back is `restored()` ([`model/atom-index.md`](?doc=model/atom-index.md) § 4; 2026-10-14) |
 | the shared facts | labels, cell, `info`, the structure's rows change for every frame at once — they are shared |
 
 **Refused, by name**: on a set of several frames, anything that moves atoms or
@@ -683,7 +726,7 @@ changes their number — the geometry ops (`modify.py`), `affine` / `translated`
 not edited — take one frame with `frame_at(i)`"*.
 
 **One origin for the set.** The offset an engine gets is the set's —
-`structure-periodicity.md` § 6.0, *A frame set gets one offset*: "frames 1…N
+[`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0, *A frame set gets one offset*: "frames 1…N
 state frame 0's offset". So `frame_at(0)` is frame 0 as it is, and `frame_at(i)`
 for `i ≥ 1` states frame 0's offset — the stated one, or the rule's computed on
 frame 0 — and every frame reaches the engine through `cell.to_engine` with the
@@ -691,35 +734,20 @@ same one. Where the rule cannot place frame 0 (no cell to place it in) there is
 no offset to state, and the door that acts refuses the cell itself. The cell is
 shared like the offset when the set states one; a set that states none has no
 shared box — each `frame_at(i)` gets the box derived from its own atoms
-(`resolve_cell`, `structure-periodicity.md` § 4), which differs from frame 0's
+(`resolve_cell`, [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 4), which differs from frame 0's
 by as much as the frames differ, while still taking frame 0's offset.
 
-**Reading a file** (§ 2.3, § 2.4): frame 0 by default — exactly as before — or
-one frame (`frame=i`) or the whole set (`frames=True`), and a door that prints
-says when it took one frame of several, which and how many. **One frame taken
-out of several** (user, 2026-10-10: *"when we constrain what is loaded,
+**Reading a file** answers frame 0, one frame or the whole set (§ 2.3, *Which
+frame*). **One frame taken out of several** (user, 2026-10-10: *"when we constrain what is loaded,
 calling modify would always work on a single frame"*) arrives with the shared
 facts, `info`, the structure's rows and its own, as written
 (`StructureCodec.frame_choice`, the one rule for which frame a read answers
 with). A one-frame file is what it is.
 
-**Counting — a frame's index in code and files, its number wherever a person
-reads** *(the user, 2026-10-10: "unify the frame index, we have one api on the
-molview for frame and that should be the starting point and standard";
-2026-11-05, of what a message says: "From 1 in messages")*. The API indexes
-frames from 0, as MolView's does (`frame_at(0)`, `frame=0`,
-`setCurrentFrame(0)`, a record's `frame`), and so do the files, **a folder name
-included**: a transport point's frame level is `f001` for the frame of index 1
-(`engines/transport.md` § 2a.11, `paths.frame_token`, a vibration's optical
-calls' too). What a person reads counts from 1: every message, on the page and
-in the terminal alike — *frame 2 of 3* (`structure.frame_words`, which the
-travelling module `vibration` asks too, `structure` travelling beside it) —
-and the UI's
-own display — the frame bar's `1 / F`, the Molbuilder tab's frame picker, the
-Customized heading's *Frame 2 of 3* — through MolView's `toDisplay` /
-`fromDisplay` (`web/molview.md` § 11.5); nothing else writes a `+ 1`, those two
-doors the only ones. A script's
-own index, refused, is said as the index it typed: *frame index 5 is outside*.
+**Counting.** Frames are indexed from 0 in code and files — a folder name
+included (`f001` is the frame of index 1) — and numbered from 1 wherever a
+person reads ([`model/atom-index.md`](?doc=model/atom-index.md) § 1,
+*Frames*).
 
 ### 2.2f A multi-frame structure — what a calculation over it needs, and its maker's rows *(user, 2026-10-18)*
 
@@ -738,7 +766,7 @@ point per frame ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9):
 |---|---|---|
 | every frame's coordinates | the `.xyz`, one block per frame (§ 2.2e) | each frame is its own geometry, run in turn |
 | one set of atoms, labels, box and `info.calculation`, shared by every frame | the pair (§ 2.2e: the same atoms in every frame, the structure's invariant) | the labels say which atoms are the electrodes and the bridge; `info.calculation` which settings the geometry was optimized with |
-| the electrode atoms where frame 0 has them, in every frame | the coordinates | every frame shares the leads' calculation (`engines/transport.md` § 2a.9). Which atoms are the leads is transport's to know: a transport citation names the frames that move one beyond the leads' tolerance (`engines/transport.md` § 2a.9, its home), said, never refused; a maker checks only the atoms it holds still |
+| the electrode atoms where frame 0 has them, in every frame | the coordinates | every frame shares the leads' calculation ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9). Which atoms are the leads is transport's to know: a transport citation names the frames that move one beyond the leads' tolerance ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9, its home), said, never refused; a maker checks only the atoms it holds still |
 
 **The one row a calculation reads: each frame's `weight`**
 (`frameset.WEIGHT_ROW`) — its share of the combined result — **required**
@@ -747,46 +775,49 @@ weight is explicitly calculated and saved with multiframe data, and is
 required, and will be checked for normalization"; "if there is no weight
 then the user need to call a function to assign equal weight"; of a sum off
 1, "Refuse"; and 2026-10-09: "all weights should add up to 1 that's an
-explicit rule within error tolerance")*. Every
-frame of a set of two frames or more (`frameset.FEWEST_FRAMES`, the
-count the weights' rule, the frames' average, the motion toolkit's writer
-and reader and transport's citation and data file ask) states one as a finite
-number — a number by the one rule of a number, `units.finite_number`:
-a truth value or a text is none — and they sum to 1 within
-`sampling.WEIGHT_SUM_TOLERANCE`, 10⁻⁶ — the one value, in `sampling`,
-which travels in a job's bundle with the statistics of a set's results,
-and which `frameset` imports — one structure has no frames to weigh, and
-none is asked of it; no reader fills one in or
-rescales them, and a weight below 0 is the maker's. **A frame set that
-breaks the rule is refused by name wherever its frames are averaged or
-cited** — a transport calculation's citation
-([`engines/transport.md`](?doc=engines/transport.md) § 3.1), the motion
-toolkit's writer, reader and analyses
-([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5,
-§ 7) — by the one rule, `frameset`'s (`weights_of` asked of a structure,
-`read`'s `weights` and `warnings` of its rows), naming the frames that
-state none, a weight that is not a number, or the sum, and the way on: **`frameset.with_weights(structure, weights)`** — a new
-structure, each frame's `weight` row set, refused by the same rule — or
-**`frameset.equal_weights(structure)`**, $1/F$ on every frame, frame 0
-included (both handed on by `postprocess`; one structure refused by
-both); a person who wants frame 0 out of the average gives its weight 0.
-**Weights a person gives** — to a data file's frames
-(`postprocess.averaged_at`, by `frameset.sum_broken`), to the statistics
-(`sampling`, at the same tolerance, which also refuses a weight below 0, a
-share of a mean) — meet the same sum; the set's own weights are not asked
-there. `frameset.read` answers the weights only
-where they meet the rule, its `warnings` the rule's words where they do not.
-Viewing frames reads no weight — the frame bar, a frame taken out
-(§ 2.2e). **A weight is the motion's,
-not the frame's**: the set's maker's, for the motion the set was made for.
-An average over another motion is an analysis of the frames' results — for a
-mode's own set, with the motion toolkit's weights
-([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 7) —
-never written into the set.
+explicit rule within error tolerance")*.
+
+- **The rule.** Every frame of a set of two frames or more
+  (`frameset.FEWEST_FRAMES`, the count the weights' rule, the frames'
+  average, the motion toolkit's writer and reader and transport's citation and
+  data file ask) states one as a finite number — a number by the one rule of
+  a number, `units.finite_number`: a truth value or a text is none — and they
+  sum to 1 within `sampling.WEIGHT_SUM_TOLERANCE`, 10⁻⁶ — the one value, in
+  `sampling`, which travels in a job's bundle with the statistics of a set's
+  results, and which `frameset` imports. One structure has no frames to
+  weigh, and none is asked of it. No reader fills one in or rescales them,
+  and a weight below 0 is the maker's.
+- **Who refuses a set that breaks it.** It is refused by name wherever its
+  frames are averaged or cited — a transport calculation's citation
+  ([`engines/transport.md`](?doc=engines/transport.md) § 3.1), the motion
+  toolkit's writer, reader and analyses
+  ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5,
+  § 7) — by the one rule, `frameset`'s (`weights_of` asked of a structure,
+  `read`'s `weights` and `warnings` of its rows), naming the frames that
+  state none, a weight that is not a number, or the sum. `frameset.read`
+  answers the weights only where they meet the rule, its `warnings` the
+  rule's words where they do not.
+- **The way on.** **`frameset.with_weights(structure, weights)`** — a new
+  structure, each frame's `weight` row set, refused by the same rule — or
+  **`frameset.equal_weights(structure)`**, $1/F$ on every frame, frame 0
+  included (both handed on by `postprocess`; one structure refused by both).
+  A person who wants frame 0 out of the average gives its weight 0.
+- **Weights a person gives** — to a data file's frames
+  (`postprocess.averaged_at`, by `frameset.sum_broken`), to the statistics
+  (`sampling`, at the same tolerance, which also refuses a weight below 0, a
+  share of a mean) — meet the same sum; the set's own weights are not asked
+  there.
+- **Who reads none.** Viewing frames reads no weight — the frame bar, a frame
+  taken out (§ 2.2e).
+- **A weight is the motion's, not the frame's**: the set's maker's, for the
+  motion the set was made for. An average over another motion is an analysis
+  of the frames' results — for a mode's own set, with the motion toolkit's
+  weights ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+  § 7) — never written into the set.
 
 **Frame 0 is the set's reference**: the geometry a calculation measures
-each frame's change from ([`engines/transport.md`](?doc=engines/transport.md)
-§ 2a.12). What a maker puts there is the maker's; every set the motion
+each frame's change from ([`engines/transport-results.md`](?doc=engines/transport-results.md)
+§ 5). What a maker puts there is the maker's; every set the motion
 toolkit writes has the relaxed geometry there
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5, the
 rule's home).
@@ -798,7 +829,7 @@ the one reader). The
 summary `summarize` prints, transport's, says each row by its name, value and
 unit as written, a whole number whole, and transport's pages show each by
 its stored name, value and unit, none interpreted
-([`engines/transport.md`](?doc=engines/transport.md) § 3.8.1). **What travels with the set**: its `info` keys and channels go
+([`engines/transport-tab.md`](?doc=engines/transport-tab.md) § 2). **What travels with the set**: its `info` keys and channels go
 wherever the structure goes, as every structure's do — into a composed
 junction, and with it into a calculation's sidecar and data file
 (`structure_json`), cited whole as the structure. **Of `info`, a calculation
@@ -828,7 +859,7 @@ as written, a frame row read with the first meaning any frame writes —
 the rows `postprocess.frame_rows` gives ([`model/parse.md`](?doc=model/parse.md)
 § 3). **A citation carries a row whole** — name, value, unit
 and note: a transport calculation's record and its data file
-([`engines/transport.md`](?doc=engines/transport.md) § 2a.12), so a number
+([`engines/transport-results.md`](?doc=engines/transport-results.md) § 5, § 6), so a number
 cited downstream keeps what it means and where it came from.
 
 **A vibration's frame set, as its maker writes it** — its rows, their names,
@@ -841,7 +872,7 @@ maker's.
 
 | Method | Format | Guarantees |
 |---|---|---|
-| `to_xyz(*, comment="")` | xmol XYZ **text** | one block per frame the structure holds (§ 2.2e): line 1 = `N`; line 2 = comment-or-title, and nothing else; then per atom its species label's name and `x y z` — `Au1` is written `Au` (`chemical_symbols`; `model/chemistry.md` § 3) |
+| `to_xyz(*, comment="")` | xmol XYZ **text** | one block per frame the structure holds (§ 2.2e): line 1 = `N`; line 2 = comment-or-title, and nothing else; then per atom its species label's name and `x y z` — `Au1` is written `Au` (`chemical_symbols`; [`model/chemistry.md`](?doc=model/chemistry.md) § 3) |
 | `to_pdb()` | PDB ATOM records, as **text** | the element columns 77–78 each label's name, as `to_xyz` writes it; TITLE if set, continued onto numbered records past seventy characters (§ 2.2c); serial capped `99999` (overflow → `*****`); residue id capped `9999`; chain id truncated to 1 char |
 | `to_pyscf(*, as_string=False)` | PySCF `gto.M` atom kwarg | `(symbol,(x,y,z))` tuples; multi-line string if `as_string=True` |
 | `to_ase()` | `ase.Atoms` | each atom by its label's name, as `to_xyz` writes it; raises `ImportError` with install hint if ASE absent |
@@ -849,17 +880,15 @@ maker's.
 | `from_pdb(text, *, title=None)` | PDB **text** | reads `ATOM`/`HETATM`; first MODEL only; TER handling below |
 
 **The readers take a document, never a path** (`_require_text`
-— a `Path` raises `TypeError` naming the door instead). To read a *file*, call
+— a `Path` raises `TypeError` naming the door instead; a geometry reader is a
+block reader, [`model/parse.md`](?doc=model/parse.md) § 7, rule 2). To read a *file*, call
 `StructureCodec().load(path)`: it reads the `.molstruct.json` beside the
 geometry, which a bare reader cannot.
 
 **The writers return a document and cannot be handed a path.** A lone
-geometry file drops the frozen atoms, the labels and the explicit cell
-silently, so to write a *file* call `StructureCodec().write(struct, path)`,
+geometry file drops the labels (the held labels among them) and the explicit
+cell silently, so to write a *file* call `StructureCodec().write(struct, path)`,
 which writes the pair; a lone-geometry write is not a call anyone can express.
-
-> A reader takes a path or text, never both (`model/parse.md` § 7):
-> `_require_text` refuses a path, naming the door that reads a file.
 
 **Round-trip guarantees.** XYZ: element symbols exact, positions to the six
 decimals `to_xyz` writes (1e-6 Å), every frame; metadata drops to defaults
@@ -868,7 +897,7 @@ atom names and residue names exact; positions to the three decimals of the
 ATOM record (1e-3 Å); residue ids up to 9999 and serials up to 99999 (the
 columns' widths, above); chain ids to their first character. The pair
 carries what the geometry cannot: the sidecar holds the real identity
-columns and the species labels (`structure-molstruct.md` § 1), so a saved
+columns and the species labels ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 1), so a saved
 pair loses none of them.
 
 **`from_xyz` requirements:** a document ASE's extended-XYZ reader reads,
@@ -925,19 +954,24 @@ file**: a reader that takes the geometry alone hands back a structure smaller
 than what is on disk — so the parse registry reads a `.xyz` with its sidecar
 through this door too (`parse/coords/pair.py`, [`model/parse.md`](?doc=model/parse.md)
 § 4; the user, 2026-11-10: *read the pair whole*), and its `xyz` reader keeps
-the XYZ files no sidecar is beside. **What the read says** to a person goes in `said_out`,
+the XYZ files no sidecar is beside. One read takes the geometry alone on
+purpose: `StructureCodec.geometry_of(path)` — the file's atoms and
+coordinates through `read_document`, no sidecar applied — for a job that
+continues from the geometry its previous start kept and takes its labels
+from its own deck (the PySCF continuation,
+[`engines/pyscf.md`](?doc=engines/pyscf.md) § 3). **What the read says** to a person goes in `said_out`,
 each a notice by its name and level — one table, `_READ_NOTICES`, made by
 `read_notice`: `structure.lone_file` (info, below), `structure.geometry_changed`
-(warn, `structure-molstruct.md` § 3), `structure.order_unstated` (warn,
-`model/overview.md` § 2.2a, I9), `structure.restored` (info, I8) and
+(warn, [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3), `structure.order_unstated` (warn,
+[`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I9), `structure.restored` (info, I8) and
 `structure.order_not_stated` (warn — a pair whose map states `not_stated`,
 saved from a view of a run whose order nothing states, read as listed by user
-index, `model/overview.md` § 2.2b, F4). The first two warned states are refusals for a door that builds
+index, [`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F4). The first two warned states are refusals for a door that builds
 from the file; a door that only shows it names them in `opened` and opens it,
 said. **`structure.order_not_stated` refuses nothing** — every door opens the
-pair, saying it: the person saved it so, warned (`model/overview.md` § 2.2a,
+pair, saying it: the person saved it so, warned ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2,
 I9), and saving it again on the Molbuilder tab records its order
-(`model/overview.md` § 2.2b, F4). `in_user_order` is the
+([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F4). `in_user_order` is the
 read of an editor or of `molbuilder describe`: a structure in an engine's order is put
 back in the user order and said, and a run whose order nothing states is refused —
 asking to open it as well is refused too. A calculation's own structure needs
@@ -948,7 +982,7 @@ by the same parse, `StructureCodec.read_document(text, fmt)`: the format by
 the codec's one rule, `format_of_text(text, name)` — the one its name names,
 else the text's own first line (§ 2.4) — then the reader that format picks,
 every frame, the title the comment line without an engine record's words
-(`model/overview.md` § 2.2b), atoms only. `load` is that parse of a file's
+([`model/atom-index.md`](?doc=model/atom-index.md) § 5.5), atoms only. `load` is that parse of a file's
 text with its sidecar applied.
 
 **A lone file says what was read** *(user, 2026-10-09: "If the XYZ file doesn't
@@ -973,8 +1007,9 @@ default. So we are not breaking any existing behavior")*. The pair is read
 whole and its sidecar applied to the whole set; then `load(path)` answers
 **frame 0** — `frame_at(0)`, its rows as its own — exactly as every caller has
 always had it; `load(path, frame=i)` answers frame `i`, an index outside
-`0 … F−1` refused naming `F`; `load(path, frames=True)` answers the whole set.
-A one-frame file answers the same for all three. A door that prints
+`0 … F−1` refused naming `F`; `load(path, frames=True)` answers the whole set —
+every frame in file order, in one structure, the shared facts once and each
+frame's rows at its index. A one-frame file answers the same for all three. A door that prints
 (`molbuilder describe`, `molbuilder validate`) says when it took one frame of
 several: *"this file holds 3 frames; frame 1 of 3 was taken"* — a
 line, never a refusal. **`molbuilder modify` refuses a file of several frames**
@@ -1025,9 +1060,9 @@ copy of any of them:
    or piped in, it is XYZ when its first non-blank line is a positive
    integer, its atom count, else PDB (`format_of_text(text, name)`, the one
    rule);
-3. **the sidecar envelope** — `schema_version`, the `geometry_hash` pinning it
-   to its geometry and checked on every read (`structure-molstruct.md` § 3),
-   and the one serialisation (`molstruct.dumps`);
+3. **the sidecar's header** — `schema_version`, the `geometry_hash` pinning it
+   to its geometry and checked on every read of a pair that states one
+   ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3), and the one serialisation (`molstruct.dumps`);
 4. **the invariants** — **every pair molbuilder writes has its sidecar**, a
    structure with nothing to say about its atoms included, because the
    sidecar carries the pin; **both or neither on write** — both halves rendered first, so a
@@ -1040,28 +1075,31 @@ copy of any of them:
    through that run's view** (`runs.view_of(run).onto(struct)`), as every
    door that builds a structure from a run reads it: the run's frame — the
    cell and axis kinds its deck recorded and the engine's origin, a stated 0,
-   because `structure-periodicity.md` § 6.0 asks it of every door that makes
-   a structure from an engine's output — its deck's labels and order record,
-   and what it says about itself, whole: its contract from its deck, its
+   because [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0 asks it of every door that makes
+   a structure from an engine's output — its deck's labels and order record
+   (I5; a reordered run's file is answered as it is, marked, unless an editor
+   asks the load to restore, I8), and what it says about itself, whole: its
+   level of theory (`info.calculation`) from its deck, its
    relaxation record from the output a viewer opens in its folder
-   (`runs.openable`; `model/parse.md` § 5b.1), and the record history its
+   (`runs.openable`; [`model/parse.md`](?doc=model/parse.md) § 5b.1), and the record history its
    structure starts with (§ 2.2a). A file molbuilder writes, or
    one in a folder no calculation marks, reads as before. **Not** a periodicity gate: reading does not judge
-   (`structure-periodicity.md` § 8.2) — see the `load` docstring below.
+   ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 8.2) — see the `load` docstring below.
 
-   **The order record travels inside the pair**
-   ([`model/overview.md`](?doc=model/overview.md) § 2.2a) — a
-   remapped structure's `atom_order` is a field of its sidecar (v14), read and
-   written by the codec with its atoms and nowhere else (I7). **The codec
-   refuses to write a remapped structure**, naming `restored()` — `write`,
-   `files` and `source_files` alike — **except `write(…, engine_record=True)`**,
-   the one door for an engine's record, which the transport composer alone
-   calls for its junction; so no pair molbuilder writes for a person is
-   remapped (I1), and a door that writes for a person — the save, export and
-   hand-over routes, `molbuilder describe`, `xv2xyz --from-run` — restores first. **An engine's own
-   structure file** in a reordered run is read through that run's view
-   (`runs.view_of`), carrying the run's order record from its deck (I5) —
-   answered as it is, marked, unless an editor asks the load to restore (I8).
+   **The order record travels inside the pair**: a remapped structure's
+   `atom_order` is a field of its sidecar (v14), read and written by the codec
+   with its atoms and nowhere else (I7). **The codec refuses to write a
+   remapped structure** — `write`, `files` and `source_files` alike — except
+   as an engine's record, `write(…, engine_record=True)`; who calls that, and
+   which doors restore first so that no pair molbuilder writes for a person is
+   remapped (I1): [`model/atom-index.md`](?doc=model/atom-index.md) § 4.3,
+   calls 2 and 6.
+
+**The pair's fingerprint** is the codec's too: `StructureCodec.fingerprint(files)`,
+a SHA-256 over the pair's two files with their stamps masked, and
+`fingerprint_on_disk(path)`, the same of the pair as it lies on disk — a
+calculation's description records it of its structure and every prep
+compares it ([`engines/stages.md`](?doc=engines/stages.md) § 6.3).
 
 **How it is shaped: one generator, and an adapter per destination.**
 
@@ -1135,8 +1173,8 @@ class StructureCodec:                       # L2 (may use the L2 sidecar codec)
         JUDGE: a box nothing can be done with LOADS, and is refused at the
         doors that ACT on it (`structure-periodicity.md` § 8.2, decided
         2026-08-03 -- raising here made such a file unopenable and therefore
-        unfixable, since the Cell page cannot be reached without the
-        structure on screen)."""
+        unfixable, since the Modify card's Cell tab cannot be reached without
+        the structure on screen)."""
 
 
 def pair_files_changed(path, pinned) -> list[str]:   # beside the codec
@@ -1146,7 +1184,7 @@ def pair_files_changed(path, pinned) -> list[str]:   # beside the codec
     gone, or never pinned. The one comparison every reader of a cited pair
     against its record asks: a transport calculation's composition, which
     refuses on it, and the frame-set card, which says it
-    (`engines/transport.md` § 3.1, § 3.8.1)."""
+    (`engines/transport.md` § 3.1, `engines/transport-tab.md` § 2)."""
 ```
 
 > **The rule this shape exists to make checkable:** *every structure↔bytes
@@ -1165,33 +1203,33 @@ def pair_files_changed(path, pinned) -> list[str]:   # beside the codec
 > sections")* — the person's files placed as they are, under their own
 > names, a `.xyz` with its sidecar, a sidecar, a `.pdb` alike, as a copy by
 > hand places them, and never over a file already there
-> ([`projects.md`](?doc=web/projects.md) § 4.1). Molbuilder writes no
+> ([`web/projects.md`](?doc=web/projects.md) § 4.1). Molbuilder writes no
 > structure there and reads none: each file is read where it is read — a
 > load, a prep, a composer — by this door's read (§ 2.3), its sidecar checked
 > against its geometry
-> ([`structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3);
+> ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3);
 > the file read answers
 > `read_only` for both, so the preview shows them and edits neither; and the
 > hand-over's pair is written on the server
-> ([`handover-procedure.md`](?doc=web/handover-procedure.md) § 2).
+> ([`web/handover-procedure.md`](?doc=web/handover-procedure.md) § 2).
 >
 > **`write` names the file; `files` does not.** The difference is who chose the
 > name. A project save was given an exact path through a picker, with an
 > overwrite gate on it, so `write` puts the bytes exactly there. An export was
 > given a *stem* and nothing else, so `files` completes it. Different questions,
 > and conflating them is how the pairing rule came to have a second
-> implementation in the browser (`web/molview.md` § 11.7).
+> implementation in the browser ([`web/molview.md`](?doc=web/molview.md) § 11.7).
 >
 > One frame or many, the file is plain XYZ under `.xyz`, so `load` reads back
 > every file `write` makes.
 >
 > A coordinate document is never written to ask a question about coordinates
-> (`web/molview.md` § 11.7).
+> ([`web/molview.md`](?doc=web/molview.md) § 11.7).
 
 > **Why the file door is L2, not a method on L1 `Structure`.** The layering
-> invariant (`architecture.md` § 3; kept by review) forbids an L1 module
+> invariant ([`architecture.md`](?doc=architecture.md) § 3; kept by review) forbids an L1 module
 > importing an L2 one. Reading/writing the pair needs the **L2** sidecar codec
-> (`sidecars/molstruct.py` — path derivation, atomic JSON, the envelope).
+> (`sidecars/molstruct.py` — path derivation, atomic JSON, the header).
 > Putting it on L1 would force a second L1 copy of the sidecar format — the
 > exact drift this contract kills. So the pure data codec
 > (`to_dict`/`from_dict`/`to_wire`/`metadata_to_dict`) is L1; the paired-file
@@ -1205,21 +1243,21 @@ molbuilder peptide ASEQ                            # → XYZ on stdout
 molbuilder dna ATGC > seq.xyz                      # Structure on stdout
 ```
 
-**A remapped file on the command line** *([`model/overview.md`](?doc=model/overview.md)
-§ 2.2a, I8)*: `molbuilder modify` is an editor — it opens a remapped pair
+**A remapped file on the command line** *([`model/atom-index.md`](?doc=model/atom-index.md)
+§ 4.2, I8)*: `molbuilder modify` is an editor — it opens a remapped pair
 restored, says so, and its agreement says the atom indices it takes count in
 the user order, not the file's; `xv2xyz --from-run` writes the run's geometry
 restored, and says so; a bare `xv2xyz` of an `.XV` a reordered run of ours
-holds is refused, naming `--from-run` *(2026-10-14, plan § 5ab R1–R2)*.
+holds is refused, naming `--from-run` *(2026-10-14)*.
 
-**Both sides of the CLI now go through the door.** Reads: `jobset prep`
+**Both sides of the CLI go through the door.** Reads: `jobset prep`
 reads the calculation's structure through `StructureCodec().load`
 (`jobset/rung.py::structure_for`); every deck is made from that structure,
-so every emitter sees regions and frozen atoms (SIESTA writes
-`Geometry.Constraints` from them). `pyscf/input.py` reads no file: it is
+so every emitter sees the labels, the held labels among them (SIESTA writes
+`Geometry.Constraints` from the held atoms). `pyscf/input.py` reads no file: it is
 handed the structure prep read. Writes: `_emit` and
 `molbuilder modify` call `StructureCodec().write`, so a CLI save emits the
-**pair** — and the two surfaces now agree about what saving a structure means.
+**pair** — and the two surfaces agree about what saving a structure means.
 
 > **What `write` writes, `load` reads back.** `write` writes the target
 > verbatim, and `load` dispatches on its suffix, so XYZ bytes under a `.pdb`
@@ -1231,98 +1269,56 @@ handed the structure prep read. Writes: `_emit` and
 
 ## 3. Frontend surface (JS / user)
 
-The tab-facing surface is **two doors** plus the model primitives they call.
-A tab calls a door and nothing below it; reaching around a door (a second
-file stack, a browser-written sidecar, poking the store) is wrong by
-definition.
+The tab-facing surface is **two doors** plus the model primitives they call; a
+tab calls a door and nothing below it
+([`web/projects.md`](?doc=web/projects.md) § 3).
 
-### 3.1 The open door — `projects.parser.openMolecule`
+### 3.1 The two doors — `projects.parser.openMolecule` and `projects.molviewFiles.save`
 
-**Opening needs the pairing rule; saving needs a destination** — one door
-each: `openMolecule` opens a file, `projects.molviewFiles.save` asks where and
-owns the overwrite flow.
-
-It is **FILE-ONLY**: the door hands a `path` to the **server**, which owns file access, the
-`.xyz`↔`.molstruct.json` pairing, and the sidecar schema. The browser reads
-no bytes, derives no sidecar path, writes no coordinate document, and **never
-authors the sidecar schema** (a browser-written sidecar had no
-`schema_version`, so the load door rejected the pair — the save→reload breaker,
-task #75).
+Opening needs the pairing rule and saving needs a destination, so there is one
+door for each. Both hand the server a path or the structure as data, and the
+server alone reads and writes the `.xyz` + `.molstruct.json` pair. Which tabs
+call each door, the frame question, a lone file, where a save asks, the
+overwrite question and why the server writes the sidecar are all in
+[`web/projects.md`](?doc=web/projects.md) § 3.
 
 | Door | Does | Server seam |
 |---|---|---|
-| `openMolecule(viewer, path, {restore?})` | `viewer.data.installMolecule({path, restore, enforce: true})` — `restore` asks for a file in an engine's order put back in the user order ([`model/overview.md`](?doc=model/overview.md) § 2.2a) | `POST /api/build/load` → `StructureCodec.load` |
+| `openMolecule(viewer, path, {restore?})` | `viewer.data.installMolecule({path, restore, enforce: true})` — `restore` asks for a file in an engine's order restored to the user order ([`model/atom-index.md`](?doc=model/atom-index.md) § 4) | `POST /api/build/load` → `StructureCodec.load` |
 | *(saving)* `projects.molviewFiles.save("project", stem, exportFile(range))` | asks WHERE (`chooseSavePath`) → POST → confirms an overwrite → refreshes the sidebar | `POST /api/structure/save` → `struct_from_body` + `StructureCodec.write` (stamps `schema_version` + the `geometry_hash` of what it writes) |
-
-`openMolecule` is **only** for a project-file path. A generated structure
-(smiles/dna/…) has no file, so the generators' page hands its envelope to
-`molview.data.installMolecule({structure})` directly — the model primitive,
-not the door. **The browser saves XYZ only** — the save door names the file
-`<stem>.xyz` (`lib/projects/molview-doors.js`), and the codec writes a
-plain `.xyz` there, one block per frame. A `.pdb` is read, never written
-(§ 2.4): `openMolecule` loads one, and its save writes `<stem>.xyz` with its
-sidecar.
-A 409 "exists" envelope → `{needsOverwrite:true, replaces}`, and the door
-confirms and retries with `{overwrite:true}` — the dialog is `projects`' own
-(`confirmOverwrite`, the one question naming what a yes replaces), so the
-model layer stays DOM-free.
 
 ### 3.2 The model primitives + the JS key-namer
 
-`molview.data` (`lib/molview/model.js`) is the browser model:
-`installMolecule({path} | {structure} | {text, filename})`, `exportFile(range) → {name,
-structure}` — ONE envelope, the range's frames and their rows inside it
-(§ 2.2e). Named-key reads of the wire dict happen
-in **one** place — the model's accessors (`getUnitCell`,
+`molview.data` (`lib/molview/model.js`) is the browser's model. Its two calls
+for a structure are `installMolecule` (in) and `exportFile(range)` (out: one
+envelope, the range's frames and their rows inside it, § 2.2e) —
+[`web/molview.md`](?doc=web/molview.md) § 9.3a. It reads the keys of the
+structure it receives in one place — the model's accessors (`getUnitCell`,
 `getUnitCellOrigin`, `getVacuum`, `getAxisKind`, …), the JS analogue of
-Structure's codec. The inbound translator composes `periodicity` from the
-box keys of the structure's metadata — the ones the answer names
-(`box_fields`, `Structure.to_wire`: `_BOX_FIELDS`), which the outbound
-translator writes the box back under — and the resolved box beside them;
-every other metadata key rides whole in `otherMetadata`, so a server-added
-field survives persistence untouched. The one
-periodicity writer, `commitPeriodicityOp`, posts the op to the server's door
-and adopts the block it answers — it carries no key list of its own, so it
-cannot drop an unlisted field.
+Structure's codec — composing the box from the keys the answer names
+(`box_fields`, § 2.1), carries every metadata key it does not shape whole as
+`otherMetadata`, and changes the box only through `commitPeriodicityOp`
+([`web/molview.md`](?doc=web/molview.md) § 6.2, § 9.3).
 
-### 3.3 SETTLE-BEFORE-READY — one store write per load
+### 3.3 One store write per load
 
-`installMolecule` installs the FINAL model — sidecar-enriched atoms, source,
-periodicity, AND the cleared selection — in **one** synchronous write; the
-"ready" signals fire at that write, and **no second store write may follow**
-(it would land after "ready" and clobber whatever a consumer already did).
-
-```mermaid
-sequenceDiagram
-    participant U as Sidebar
-    participant D as parser.openMolecule(path)
-    participant IM as molview.data.installMolecule({path})
-    participant BL as server /api/build/load
-    U->>D: commit path
-    D->>IM: { path }
-    IM->>BL: POST { path }
-    BL-->>IM: StructureCodec.load (.xyz + paired .molstruct.json) → atoms + periodicity + annotations
-    Note over IM: ONE synchronous write — model SETTLED, the history anchored on it (recordFirstState)
-    D-->>U: resolve — NO second store write
-```
-
-> No second store write follows the install: one landing after "ready" would
-> clobber what a consumer did in between.
+`installMolecule` puts the finished model in place in one write, and nothing
+writes to the store after it — [`web/molview.md`](?doc=web/molview.md) § 9.3a.
 
 ### 3.4 Consumer map (shipped)
 
 | Consumer | `file:function` | Call |
 |---|---|---|
-| Molbuilder tab — Load / dblclick | `modify/selection-bootstrap.js:_commitFile` | `POST /api/build/load`; on a file of several frames, which frame (1 … F, frame 1 offered) and a second load of that one (§ 2.2e — the tab holds one frame); with a structure open, the add-or-clear question (`tabs.md` § 2, *Creating a structure*); then `structurePage.loadIntoCanvas(…, {replace})` — *Add* merges through `/api/modify/append` (§ 2.2b), *Clear* installs the file over the view |
-| Molbuilder tab — Save panel | `modify/structure/save.js:save` | `projects.molviewFiles.save("project", stem, exportFile())` — the door asks WHERE and owns the overwrite flow (`tabs.md` § 6) |
+| Molbuilder tab — Load / dblclick | `modify/selection-bootstrap.js:_commitFile` | `POST /api/build/load`; on a file of several frames, which frame (1 … F, frame 1 offered) and a second load of that one (§ 2.2e — the tab holds one frame); with a structure open, the add-or-clear question ([`web/tabs.md`](?doc=web/tabs.md) § 2, *Creating a structure*); then `structurePage.loadIntoCanvas(…, {replace})` — *Add* merges through `/api/modify/append` (§ 2.2b), *Clear* installs the file over the view |
+| Molbuilder tab — Save panel | `modify/structure/save.js:save` | `projects.molviewFiles.save("project", stem, exportFile())` — the door asks WHERE and owns the overwrite flow ([`web/tabs.md`](?doc=web/tabs.md) § 6) |
 | Transport report | `lib/inspectors/transport.js` | `molview.mount` + `openMolecule(handle, junction, {restore})` — in the user order |
 | Results structure inspector | `lib/inspectors/structure.js` | `molview.mount` + `openMolecule(handle, path)` |
-| Structure-optimization and Spectrum — Load / dblclick | `lib/structure-card.js:loadNow` | `molview.mount` + `openMolecule(handle, path)`, one load on the canvas at a time, the newest asked winning (`tabs.md` § 3); reads state off the model |
+| Structure-optimization and Spectrum — Load / dblclick | `lib/structure-card.js:loadNow` | `molview.mount` + `openMolecule(handle, path)`, one load on the canvas at a time, the newest asked winning ([`web/tabs.md`](?doc=web/tabs.md) § 3); reads state off the model |
 | Generators (smiles/dna/…) | `modify/structure/*.js` → `page.js` | `molview.data.installMolecule({structure, filename})` (not a door) |
-| Trajectory inspector | `lib/trajectory/core.js` | `installMolecule({structure, filename, frames, forces})` + `reloadFrames(...)` — **the one exception to frames-in-the-envelope**: a run's frames are parsed by the tab from the run's own file, carry forces and no rows, and replace any frame axis the envelope had (`web/molview.md` § 11.7) |
+| Trajectory inspector | `lib/trajectory/core.js` | `installMolecule({structure, filename, frames, forces})` + `reloadFrames(...)` — **the one exception to frames-in-the-envelope**: a run's frames are parsed by the tab from the run's own file, carry forces and no rows, and replace any frame axis the envelope had ([`web/molview.md`](?doc=web/molview.md) § 11.7) |
 
-> The Molbuilder tab's static files live under `modify/` — the `/modify`
-> route was renamed to `/molbuilder`, but the directory name is historical.
+> The Molbuilder tab's static files live under `modify/`; its route is
+> `/molbuilder`.
 
 "Load + mount is ONE shared path": Transport, Spectra, and the Results
 inspector each mount its viewer (`molview.mount(host, ws, {mode, owner})`)
@@ -1367,15 +1363,11 @@ flowchart TB
 | `molview.data` primitives | a path or an envelope ⇄ live molecule; the atomic install | fetches a file; owns a file endpoint |
 | tab / UI | wiring buttons; UI policy (dirty/overwrite — injected) | reaches past a door |
 
-**A frame set crosses in the same envelope** (§ 2.2e): the structure's own
-dict, with `frames` in place of `positions` (§ 2.1) and every row in
-`metadata.customized` (§ 2.2d) — never a `frames` list beside it.
-`/api/build/load` answers a file as `StructureCodec.load` does — frame 0,
-`frame`, or the whole set with `frames` — and always says how many frames the
-file holds (`web/web-api.md`). Its put-back branch, `{structure}` — a tab
-putting back the structure it showed before the page was left — is
-`exportFile`'s exact inverse: the envelope answered whole, a frame set with
-every frame, and no frame chosen (the load route's put-back branch).
+**A frame set crosses in the same envelope**: `frames` in place of
+`positions` (§ 2.1), every row in `metadata.customized` (§ 2.2d, § 2.2e), never
+a `frames` list beside it. Which frame `/api/build/load` answers, and its
+put-back branch, are in [`web/web-api.md`](?doc=web/web-api.md) § 1, the
+`/api/build/load` row.
 
 **Where the sidecar schema lives** (server, one home):
 `sidecars/molstruct.py` — `apply_to_structure(struct, dict)`, `load(path)`,
@@ -1394,8 +1386,8 @@ viewer shows its JSON) — open the paired `.xyz` to view the structure.
 
 A single Python test constructs a Structure with every metadata field but
 `customized` set to a non-default value and asserts it survives each hop
-unchanged — the test that would have caught `cell_origin → 0` at the source
-(`tests/test_structure_authority_roundtrip.py`):
+unchanged — the test that catches a field silently dropping to its default
+on reload, at the source (`tests/test_structure_authority_roundtrip.py`):
 
 ```python
 def _fully_populated_structure():

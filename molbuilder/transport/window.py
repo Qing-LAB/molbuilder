@@ -1,11 +1,12 @@
-"""A TRANSMISSION WINDOW FITTED TO A FINISHED GRID (`engines/transport.md`
-§ 2a.16, *A wider window, fitted to the finished grid*): in a calculation
-that reuses a finished one, the person states the range wanted -- and, to go
-finer, how many times finer, an odd number -- and the window is fitted to
-the finished point's grid, as its deck states it: its spacing, over that
-factor, and its alignment, extended outward by whole spacings until the
-range asked is covered.  Every finished energy is then a point of the new
-grid, and every new energy lies at the same spacing (:func:`fitted`).
+"""A TRANSMISSION WINDOW FITTED TO A FINISHED GRID
+(`engines/transport-reuse.md` § 8, *A wider window, fitted to the finished
+grid*): in a calculation that reuses a finished one, the person states the
+range wanted -- and, to go finer, how many times finer, an odd number -- and
+the window is fitted to the finished point's grid, as its deck states it: its
+spacing, over that factor, and its alignment, extended outward by whole
+spacings until the range asked is covered.  Every finished energy is then a
+point of the new grid, and every new energy lies at the same spacing
+(:func:`fitted`).
 """
 from __future__ import annotations
 
@@ -28,10 +29,10 @@ def window_rung() -> str:
     """THE RUNG THAT READS THE WINDOW -- the one rung every window item's
     catalogue ``stages`` names (the transmission, TBtrans's): where a fitted
     window is written, and the rung whose points share energies with a
-    finished calculation's (`engines/transport.md` § 2a.16).  Declared once,
-    on the items; a catalogue whose window items name another rung, or none,
-    or more than one, is a defect of the shipped catalogue -- raised as one,
-    never answered as the person's error."""
+    finished calculation's (`engines/transport-reuse.md`).  Declared once, on
+    the items; a catalogue whose window items name another rung, or none, or
+    more than one, is a defect of the shipped catalogue -- raised as one, never
+    answered as the person's error."""
     from ..template import catalogue, one
     rungs = {tuple(one(catalogue(), n).stages) for n in WINDOW_ITEMS}
     if len(rungs) != 1 or len(next(iter(rungs))) != 1:

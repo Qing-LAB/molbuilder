@@ -572,8 +572,8 @@
         // `opts.foldable` draws each card as a <details> whose header is
         // its <summary>, and `opts.folded(card, fields)` says which start
         // closed.  The Build tab passes nothing and gets open <section>
-        // cards; the transport tab folds per rung (transport.md § 3.8.2a).
-        // A FORM DRAWN IN PARTS names the parts drawn with this one
+        // cards; the transport tab folds per rung (transport-tab.md § 4).  A
+        // FORM DRAWN IN PARTS names the parts drawn with this one
         // (`opts.alongside`, each {host, schema}), where a field's
         // `active_when` may find the fields it waits on (§ 1.3).
         opts = opts || {};
@@ -709,7 +709,7 @@
     const _activeWhenWiring = new WeakMap();
 
     /* A FIELD THAT ENTERS ONLY UNDER OTHER FIELDS' VALUES (`active_when`,
-     * form-schema.md § 1.3; the catalogue's, `engines/template.md` § 5):
+     * form-schema.md § 1.3; the catalogue's, `engines/template.md` § 6.2a):
      * drawn greyed out while any named field holds another value -- a blank
      * field holding its default -- or, where the field waits on one being
      * "set", while it holds none; followed as they change.  A named
@@ -1095,7 +1095,7 @@
 
     /* WHETHER A SETTING TAKES EFFECT under the values it waits on -- its
      * `active_when` (form-schema.md § 1.3; the catalogue's,
-     * `engines/template.md` § 5): every named setting holds one of the
+     * `engines/template.md` § 6.2a): every named setting holds one of the
      * values listed, or, where it waits on one being "set", holds any.
      * ``valueOf(name)`` answers each named setting's value.  The one rule:
      * a form's greying and Task setup's stage cells (`task-setup.md` § 5). */

@@ -1,12 +1,15 @@
 # Installation — molbuilder and its science backends
 
-**Role:** guide
+**Role:** guide and contract
 **Domain:** ops
-**Companions:** [`deployment.md`](?doc=ops/deployment.md) — running the server once
+**Companions:** [`ops/deployment.md`](?doc=ops/deployment.md) — running the server once
 it's installed; [`execution/overview.md`](?doc=execution/overview.md) — the job
 system that dispatches into these envs; [`engines/siesta.md`](?doc=engines/siesta.md)
 — the SIESTA engine (incl. the GPU *eigensolver setting*, as opposed to the GPU
 *build* here).
+
+**M1–M6 (§ 1a) are binding rules — the profile, the `Makefile` and the code
+cite them by id; the rest of the chapter is guide.**
 
 molbuilder itself is a light Python app, but the calculations it drives —
 SIESTA, PySCF, AmberTools, and friends — have **mutually incompatible dependency
@@ -33,7 +36,7 @@ flowchart TD
   HOST -.->|"molbuilder jupyter start"| NB["molbuilder-jupyternb<br/>JupyterLab · ipykernel · numpy/scipy/pandas/matplotlib · ase/sisl/netCDF4 · WebPDF<br/>(optional)"]
 ```
 
-The dotted edge is the notebook tab, and it is the only one: the notebook env
+The dotted edge is the JupyterLab tab, and it is the only one: the notebook env
 is **self-contained**. It holds the JupyterLab server, the `ipykernel` a cell
 runs on, and the analysis stack — Jupyter is installed, activated and runs
 there, and **no other env carries notebook tooling**. It deliberately holds no
@@ -54,16 +57,16 @@ of truth; the `molbuilder envs` command reads it.
 > **This page is the guide — what to type and what it does for you.** How the
 > machinery underneath works (the registry's shape, the install state machine,
 > the audit and repair) is
-> [`env-framework.md`](?doc=ops/env-framework.md).
+> [`ops/env-framework.md`](?doc=ops/env-framework.md).
 
 
-## The package manager — one setting, one door *(2026-08-21)*
+## 1a. The package manager — one setting, one door *(2026-08-21)*
 
 **Resolution order, everywhere in the CLI:**
 
 1. **`envs.manager` in `molbuilder.json`** — which manager to use on this
    machine, an absolute path to a conda-compatible CLI (mamba /
-   micromamba / conda) — a preference (`configuration.md` § 4).  Set it once
+   micromamba / conda) — a preference ([`configuration.md`](?doc=configuration.md) § 4).  Set it once
    on machines where the manager
    arrives via `module load` (ASU Sol), because a PATH probe's answer
    there changes with the shell's module state:
@@ -89,7 +92,7 @@ again.
 
 The resolver lives in `molbuilder/diagnostics.py` and NOWHERE else —
 a module that probes for a manager by name is a second door, and review
-refuses it (`process/code-audit.md` § 1c).  Every consumer reads
+refuses it ([`process/code-audit.md`](?doc=process/code-audit.md) § 1c).  Every consumer reads
 `caps.conda_binary`; `doctor` and `repair` print the resolved manager
 **and its provenance** at the head of their output, so "which manager did it
 use" is never a mystery to reconstruct from a stack trace.
@@ -103,39 +106,37 @@ to execute the script rather than directly hacking to the directory.")*
 Detecting the manager was half the rule. **How a command gets INTO an env is the
 same question**, and the answer is the same: ask the thing that knows.
 
+> **M1–M6 here are the package-manager rules.** They are not
+> [`configuration.md`](?doc=configuration.md) § 5's M-1…M-6 (the machine
+> record's rules), nor [`execution/project-layout.md`](?doc=execution/project-layout.md)
+> § 2.3.1b's M1–M6 and M2a (capability against allocation). A citation from
+> another chapter names this one: "`ops/installation.md` M6".
+
 | | the rule | what the violation looks like |
 |---|---|---|
-| **M1** | **The manager activates; molbuilder does not.** A step enters an env as `<mgr> run --prefix <the prefix the manager reported> …` (by `-n <env>` only before the prefix is known) — the detected binary's own mechanism, which performs the activation the env's own packages expect, `activate.d` hooks included | exporting `PATH` / `LD_LIBRARY_PATH` / `CONDA_PREFIX` by hand and sourcing `<prefix>/etc/conda/activate.d/*.sh` from a generated shell wrapper |
+| **M1** | **The manager activates; molbuilder does not.** A step enters an env as `<mgr> run --prefix <the prefix the manager reported> …` (by `-n <env>` only before the prefix is known) — the detected binary's own mechanism, which performs the activation the env's own packages expect, `activate.d` hooks included | exporting `PATH` / `LD_LIBRARY_PATH` / `CONDA_PREFIX` by hand and sourcing `<prefix>/etc/conda/activate.d/*.sh` from a generated shell script |
 | **M2** | **A path inside an env is ASKED FOR, never derived.** The prefix comes from the manager — `env list --json`, `info --json` | `<manager root>/envs/<name>`, `~/.conda/envs/<name>`, `Path(binary).parent.parent/etc/profile.d/conda.sh`. The binary's path says where the **manager** is installed; it does not say where that manager keeps envs, and on exactly the machines `envs.manager` exists for, the two differ |
 | **M3** | **A remedy names the DETECTED manager** — `caps.conda_binary` | a literal `conda env remove …` printed on a machine that has only micromamba: a remedy the person cannot run |
-| **M4** | **A manager's bug is MEASURED, then worked around — inside the one door.** Taken only when that bug's signature actually appears, reported once, and **not** recorded as the step's outcome: a broken manager is a fact about the machine — so **the machine's record remembers it** (`jobset probe` measures it there, `manager_run`, [`configuration.md`](?doc=configuration.md) § 5 M-2) and the door reads the record before it tries, trying nothing the record says is broken; calling every step on such a machine `RECOVERED` would say the PACKAGE came from elsewhere | making the workaround unconditional: every other machine loses the manager's real activation, the bug becomes invisible, and the hand-written copy drifts — twice, here |
+| **M4** | **A manager's bug is MEASURED, then worked around — inside the one door.** Taken only when that bug's signature actually appears, reported once, and **not** recorded as the step's outcome: a broken manager is a fact about the machine — so **the machine's record remembers it** (`jobset probe` measures it there, `manager_run`, kept as [`configuration.md`](?doc=configuration.md) § 5 M-2 says — the record's one shape) and the door reads the record before it tries, trying nothing the record says is broken; calling every step on such a machine `RECOVERED` would say the PACKAGE came from elsewhere | making the workaround unconditional: every other machine loses the manager's real activation, the bug becomes invisible, and the hand-written copy drifts — twice, here |
 | **M5** | **A remedy the program prints may not destroy working state.** A fix command must be runnable *and* must not be ruinous: nothing may propose removing the env the process is running from | `doctor` printing `install molbuilder --clean --yes` for the host env |
-| **M6** | **What runs in an env is the env's own — its Python and its programs, named by its path; no other is ever tried.** The door hands the manager no active env, so the manager's activation puts the env's `bin` first on `PATH`; a Python it carries is named `<prefix>/bin/python` (or `python3`) (`builds.env_python_argv`); a tool molbuilder routes (`diagnostics.TOOL_TO_CATEGORY`: `tleap`, `sander`, `cpptraj`, `parmchk2`, `antechamber`) runs from its env by its path, and where the env lacks it nothing runs (`envs.run_tool`); a probe names the env's binaries by path — `envs validate`'s `python`, `ctest`, `make`, `mpiexec` and `mpirun`, its ELPA check entered through the door so the validators' own bare `mpiexec` is the env's; a step or self-test written as a shell line names `"${CONDA_PREFIX:?}/bin/python"` and the env's own program likewise (an env not entered stops the line, never reaching `/bin/python`); a program of the env's Python is started as that Python running it (the notebook: `python -m jupyterlab`, its kernel the env's own); a job's Python is `$_mb_py` ([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.2a), its program the first on `PATH` in a folder of its env and its MPI `$CONDA_PREFIX/bin/mpirun`, else the job stops before its engine starts (§ 2.3). An env lacking one fails, said, naming the repair. A file molbuilder writes for a person to run carries no Python interpreter line — the `molbuilder` command is a `/bin/sh` script that names the host env's Python by its path (§ 4) — and a molbuilder command it prints is that command, as `identity.as_typed` spells it ([`job-system.md`](?doc=execution/job-system.md) § 5.3). The machine's own programs — the shell, the driver's `nvidia-smi` — are the machine's | `shutil.which("python") or "python"` when the env has none; `shutil.which("mpirun")` when it has none; `python -c …` or `tleap` in a self-test, which the host's answers when the env lacks one; a routed tool run from the host's `PATH` when its env is missing; `#!/usr/bin/env python3` atop a written script; `jupyter lab`, which PATH's `jupyter` answers when the env lacks JupyterLab |
+| **M6** | **What runs in an env is the env's own — its Python and its programs, named by its path; no other is ever tried.** What that means at each place a program starts: *M6 in full*, below | a bare `python`, `mpirun`, `tleap` or `jupyter` that `PATH` answers when the env lacks one; `#!/usr/bin/env python3` atop a written script — the full list below |
 
-**Why M4 is stated as a fallback rather than a version check.** Some mambas'
-`run` generates a shell stub whose `exec --` bash rejects (mamba 1.x; the `mamba`
-module 2.9.0 on ASU Sol, seen 2026-10-18), and that is a real failure on real
-clusters — but "which versions are broken" is a fact about someone else's
-software that we would have to keep current, whereas *"the stub failed, here is the
-alternative"* is a fact we measure on the spot. **What the person sees**, the
-first time on such a machine, on stderr: *`mamba run` does not work on this machine:
+**M4 in practice.** Some mambas' `run` generates a shell stub whose `exec --`
+bash rejects (mamba 1.x; the `mamba` module 2.9.0 on ASU Sol, seen 2026-10-18)
+— a real failure on real clusters. Why molbuilder measures it rather than
+checking versions, how the door works around it, and how the machine's record
+keeps the measurement are [`ops/env-framework.md`](?doc=ops/env-framework.md)
+§ 5.6. **What the person sees**, the first time on such a machine, on stderr: *`mamba run` does not work on this machine:
 it stopped before the command started … Nothing ran. For the rest of this command
 each env is entered as `run` would enter it: its prefix, its bin on PATH, its
 activate.d hooks. Saved in this machine's record (…), so no later command
 measures it again.* It names no version,
 because none was measured; the rest of the command's output is the real result.
-**And once per machine, not once per command** *(the user, 2026-10-18: "remember
-the measurement in the machine record so it stops repeating"; "facts has only
-one version")*: the command that measures it saves it in this machine's record
-there and then (`builds.remember_manager_run`, `manager_run` in
-[`configuration.md`](?doc=configuration.md) § 5 M-2), and the note says so;
-every later command reads the record first and, where it says `run` is broken
-for the manager in hand, goes straight to the activation hooks and says
-nothing. A machine with no record yet cannot hold the fact — the note says
-that too, and `jobset probe --write`, which makes the same measurement,
-writes one. Nobody re-runs anything to record a fact molbuilder has measured. The
-workaround lives inside the one door, never as a declared alternative on a step
-([`env-framework.md`](?doc=ops/env-framework.md) § 5.6).
+It happens **once per machine, not once per command** *(the user, 2026-10-18:
+"remember the measurement in the machine record so it stops repeating"; "facts
+has only one version")*: later commands read this machine's record and say
+nothing; on a machine with no record yet the note says so, and
+`jobset probe --write` writes one.
 
 **M1 and M4 hold** for all three dispatches —
 install steps, build phases and tool routing — through one door,
@@ -143,48 +144,6 @@ install steps, build phases and tool routing — through one door,
 verified, no generated shell) and, for the mamba-1.x stub this machine cannot
 produce, by a fake manager that emits exactly its signature
 (`tests/test_envs_enters_the_env_through_the_manager.py`).
-
-**M6 has no exception** *(the user, 2026-11-21: "we should never try to reach
-out of designated environment"; "make sure that no bare python or out-of-env
-python is ever tried. period."; "apply the same rule to ctest, make, mpirun and
-tleap too")*. A program that is not the env's own answers for another env: a
-self-test imports the host's packages and calls the env verified; `python -m
-pip install` installs into whichever interpreter answered — the host env, or
-`~/.local` — and leaves the env as it was; a probe measures a library through
-another install, or runs ELPA's validator under an MPI it was not built
-against; a system AmberTools builds different chemistry from the pinned one.
-Nor is a bare word the env's because the env was entered. The manager's `run`,
-called from a shell where an env is active — molbuilder's own may be — puts
-the entered env's `bin` on `PATH` where the active env's stood, not first:
-whatever stands ahead of it answers, an env holding its own program included
-(measured 2026-11-21, conda 26.7.1: a `python` placed ahead on `PATH` ran for
-both). Called with no env active, it puts the entered env's `bin` first (the
-same measurement). A site's activation can leave its own ahead as well (ASU
-Sol, 2026-08-21 and 2026-10-24,
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 2.2a). So the word is
-never left to `PATH`. **Where it is enforced:** the door, for every command it
-carries — the caller's active env not handed to the manager (`CONDA_PREFIX`,
-`CONDA_SHLVL`, `CONDA_DEFAULT_ENV`, `CONDA_PROMPT_MODIFIER`, `CONDA_PREFIX_<n>`),
-so its own activation, which it still performs (M1), is a first one; a bare
-`python`/`python3`/`python3.N` the env's by path, another path to a Python
-refused, an env without one refused before anything starts, naming `doctor`,
-which names the repair. The tool router (`envs.run_tool`, `route`) names the
-tool by its path in its env and refuses where the env is missing or lacks it.
-The job's run script takes its program from a folder of its env and launches
-it under its env's `mpirun`, stopping otherwise
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 2.3,
-`runwrap._program_launcher_block`).
-**Where it is checked:** tests that put a decoy `python`, `python3`, `jupyter`,
-`ctest`, `make`, `mpirun` and `tleap` first on `PATH` in a shell with an env
-active, each failing loudly if reached, and run through them the door, every
-self-test, a package step, the notebook's command line and its kernel, the
-tool router and every `envs validate` probe; an env without its Python, which
-must be refused, said (`tests/test_envs_enters_the_env_through_the_manager.py`);
-and a run script started with a site's `siesta` and `mpirun` ahead of its
-env's (`tests/test_launch_door_gate.py`).
-molbuilder itself runs on the host env's Python, the one the person started;
-what it starts of its own (the server's child, the notebook's shepherd, a
-re-run of itself) is that one, `sys.executable`.
 
 **M3**: the remedy speller lives below the surfaces (`envs/hints.py`), so
 `recipes.py` imports it rather than hand-copying a command that could name a
@@ -203,8 +162,101 @@ nothing about the installation, which is exactly what a derivation cannot see.
 **Cluster note (ASU Sol):** the module's `mamba` is a shell wrapper,
 and login nodes kill memory-heavy solves — `rc=137` from `repair` means
 the login node's cap killed the dependency resolution, and the repair
-now says so and hands over the `salloc` line.  Run installs and repairs
+says so and hands over the `salloc` line.  Run installs and repairs
 inside a short interactive allocation.
+
+#### M6 in full
+
+The table states the rule in one line. At each place a program starts, it
+means:
+
+- **The door** hands the manager no active env, so the manager's activation
+  puts the env's `bin` first on `PATH`.
+- **A Python the env carries** is named `<prefix>/bin/python` (or `python3`)
+  (`builds.env_python_argv`).
+- **A tool molbuilder routes** (`diagnostics.TOOL_TO_CATEGORY`: `tleap`,
+  `sander`, `cpptraj`, `parmchk2`, `antechamber`) runs from its env by its
+  path, and where the env lacks it nothing runs (`envs.run_tool`).
+- **A probe** names the env's binaries by path — `envs validate`'s `python`,
+  `ctest`, `make`, `mpiexec` and `mpirun`, its ELPA check entered through the
+  door so the validators' own bare `mpiexec` is the env's.
+- **A step or self-test written as a shell line** names
+  `"${CONDA_PREFIX:?}/bin/python"` and the env's own program likewise (an env
+  not entered stops the line, never reaching `/bin/python`).
+- **A program of the env's Python** is started as that Python running it (the
+  notebook: `python -m jupyterlab`, its kernel the env's own).
+- **A job's Python** is `$_mb_py`
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.2a), its
+  program the first on `PATH` in a folder of its env and its MPI
+  `$CONDA_PREFIX/bin/mpirun`, else the job stops before its engine starts
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3).
+- **A file molbuilder writes for a person to run** carries no Python
+  interpreter line — the `molbuilder` command is a `/bin/sh` script that names
+  the host env's Python by its path (§ 4) — and a molbuilder command it prints
+  is that command, as `identity.as_typed` spells it
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.3).
+- **The machine's own programs** — the shell, the driver's `nvidia-smi` — are
+  the machine's.
+
+An env lacking one fails, said, naming the repair.
+
+**What a violation looks like:** `shutil.which("python") or "python"` when the
+env has none; `shutil.which("mpirun")` when it has none; `python -c …` or
+`tleap` in a self-test, which the host's answers when the env lacks one; a
+routed tool run from the host's `PATH` when its env is missing;
+`#!/usr/bin/env python3` atop a written script; `jupyter lab`, which PATH's
+`jupyter` answers when the env lacks JupyterLab.
+
+**M6 has no exception** *(the user, 2026-11-21: "we should never try to reach
+out of designated environment"; "make sure that no bare python or out-of-env
+python is ever tried. period."; "apply the same rule to ctest, make, mpirun and
+tleap too")*. A program that is not the env's own answers for another env:
+
+- a self-test imports the host's packages and calls the env verified;
+- `python -m pip install` installs into whichever interpreter answered — the
+  host env, or `~/.local` — and leaves the env as it was;
+- a probe measures a library through another install, or runs ELPA's validator
+  under an MPI it was not built against;
+- a system AmberTools builds different chemistry from the pinned one.
+
+**Nor is a bare word the env's because the env was entered.** The manager's
+`run`, called from a shell where an env is active — molbuilder's own may be —
+puts the entered env's `bin` on `PATH` where the active env's stood, not
+first: whatever stands ahead of it answers, an env holding its own program
+included (measured 2026-11-21, conda 26.7.1: a `python` placed ahead on `PATH`
+ran for both). Called with no env active, it puts the entered env's `bin`
+first (the same measurement). A site's activation can leave its own ahead as
+well (ASU Sol, 2026-08-21 and 2026-10-24,
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.2a). So the
+word is never left to `PATH`.
+
+**Where it is enforced:**
+
+- **the door**, for every command it carries — the caller's active env not
+  handed to the manager (`CONDA_PREFIX`, `CONDA_SHLVL`, `CONDA_DEFAULT_ENV`,
+  `CONDA_PROMPT_MODIFIER`, `CONDA_PREFIX_<n>`), so its own activation, which it
+  still performs (M1), is a first one; a bare `python`/`python3`/`python3.N` the
+  env's by path, another path to a Python refused, an env without one refused
+  before anything starts, naming `doctor`, which names the repair;
+- **the tool router** (`envs.run_tool`, `route`) names the tool by its path in
+  its env and refuses where the env is missing or lacks it;
+- **the job's run script** takes its program from a folder of its env and
+  launches it under its env's `mpirun`, stopping otherwise
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.3,
+  `runwrap._program_launcher_block`).
+
+**Where it is checked:** tests that put a decoy `python`, `python3`, `jupyter`,
+`ctest`, `make`, `mpirun` and `tleap` first on `PATH` in a shell with an env
+active, each failing loudly if reached, and run through them the door, every
+self-test, a package step, the notebook's command line and its kernel, the
+tool router and every `envs validate` probe; an env without its Python, which
+must be refused, said (`tests/test_envs_enters_the_env_through_the_manager.py`);
+and a run script started with a site's `siesta` and `mpirun` ahead of its
+env's (`tests/test_launch_door_gate.py`).
+
+molbuilder itself runs on the host env's Python, the one the person started;
+what it starts of its own (the server's child, the notebook's shepherd, a
+re-run of itself) is that one, `sys.executable`.
 
 ## 2. Installing — one command
 
@@ -231,12 +283,12 @@ env's own Python. **`bootstrap`, in order** *(the user, 2026-12-10)*:
    installed;
 2. **brings every env of the default stack to its recipe**: an env that is
    absent is installed; one that exists is audited (`doctor`'s audit,
-   [`env-framework.md`](?doc=ops/env-framework.md) § 6) and given only what the
+   [`ops/env-framework.md`](?doc=ops/env-framework.md) § 6) and given only what the
    audit finds missing — nothing installed or fetched again where nothing is
    missing — then, where its recipe has post-install steps (the notebook
    env's Chromium and WebPDF page, GPU SIESTA's), checked as `doctor` checks
    it, those steps run where the check fails
-   ([`env-framework.md`](?doc=ops/env-framework.md) § 4.4); an opt-in env you
+   ([`ops/env-framework.md`](?doc=ops/env-framework.md) § 4.4); an opt-in env you
    installed (the notebook's, GPU SIESTA) included, never installed again or
    wiped unasked. `--every-step` runs
    every step again on every env of the default stack;
@@ -251,7 +303,7 @@ env's own Python. **`bootstrap`, in order** *(the user, 2026-12-10)*:
    that is absent, never for one that is there.
 
 Every env keeps a record of the conda packages it was built with
-([`env-framework.md`](?doc=ops/env-framework.md) § 6.1), so `doctor` can say
+([`ops/env-framework.md`](?doc=ops/env-framework.md) § 6.1), so `doctor` can say
 what changed in it since. `bootstrap --clean`, which removes each env of the
 default stack (and GPU SIESTA with `--include-source-builds`) and builds it
 again, is refused while a molbuilder server runs from the host env — it would
@@ -264,39 +316,42 @@ with its reason after the name, and comments above the lines that need one — a
 both the shim and molbuilder's own
 recipe read it, so a bootstrap and `molbuilder envs` always mean the same host
 env. To add or drop a host package, change its line; nothing else holds the
-list ([`env-framework.md`](?doc=ops/env-framework.md) § 3.4).
+list ([`ops/env-framework.md`](?doc=ops/env-framework.md) § 3.4).
 
 `doctor` verifies the installed backends; its checks include `siesta`, the
 `pyscf` import probe, and AmberTools `LEaP`. **Every problem it detects
 ends with its exact fix command** *(user, 2026-08-20)* — a `next:` line
 (`enable:` for gated features, `add:` for opt-in packages) naming the
-install script's invocation that repairs it, **by the checkout's full path**,
-`bash <checkout>/scripts/install-env.sh …`, so the line runs typed in any
-folder *(the user, 2026-11-22: "Launcher by full path"; `envs.hints.LAUNCHER`,
-every printed env command's one spelling)* — and in a file prepared for
-another machine, and in a run script on every machine, as typed in
-molbuilder's checkout, `bash scripts/install-env.sh … in molbuilder's
-checkout`, since nothing prep writes names the machine it was prepared on and
-a run script is one file for every machine
-([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
+install script's invocation that repairs it — so the report is the
+instruction and this page is background, not a required detour:
+
+| `doctor` found | the line names |
+|---|---|
+| a backend env missing | `install --yes` |
+| the host env missing — the one the script runs its other verbs from | `bootstrap --yes` |
+| packages missing | `repair` |
+| a backend env whose check fails while its recipe has post-install steps | `install --yes` — it runs those steps again and removes nothing ([`ops/env-framework.md`](?doc=ops/env-framework.md) § 4.4) |
+| only version or build pins differ | `repair --include-version-fix` |
+| the same, in a source build, whose binaries a repair would not recompile | `install --clean --yes` |
+| a gated feature off | `repair --include-optional` |
+
+**How the line is spelled.** On this machine, by the checkout's full path —
+`bash <checkout>/scripts/install-env.sh …` — so it runs typed in any folder
+*(the user, 2026-11-22: "Launcher by full path"; `envs.hints.LAUNCHER`, every
+printed env command's one spelling)*. In a file prepared for another machine,
+and in a run script on every machine, in words: "`bash scripts/install-env.sh …`
+in molbuilder's checkout" (`envs.hints.LAUNCHER_IN_CHECKOUT`), since nothing
+prep writes names the machine it was prepared on and a run script is one file
+for every machine
+([`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
 § 2; the user, 2026-11-22: "Full path here, words there", "Run script: words
-everywhere") (`install --yes` for a
-missing env — `bootstrap --yes` for the host env, the one the script runs its
-other verbs from — `repair` for missing packages, `install --yes` for a
-backend env whose check fails while its recipe has post-install steps (it runs
-them again and removes nothing; [`env-framework.md`](?doc=ops/env-framework.md)
-§ 4.4),
-`repair --include-version-fix` when
-only version/build pins differ — `install --clean --yes` for a source build,
-whose binaries a repair would not recompile — `repair --include-optional` to
-turn on gated features) — so the report is
-the instruction and this page is background, not a required detour.
+everywhere").
 
 **Non-interactive use** *(2026-09-12)*. `doctor`, `list`, `validate` and `repair`
 need **no flag and no terminal** — run them from CI, a batch step or `nohup` as
 they are. Only `bootstrap` and `install` confirm the env manager, and both take
 `--yes`. (Those four verbs define no `--yes`, and the shim asks none of them for
-one — `env-framework.md` § 8 has the rule.) `bootstrap` without `--yes` asks
+one — [`ops/env-framework.md`](?doc=ops/env-framework.md) § 8 has the rule.) `bootstrap` without `--yes` asks
 what `molbuilder.json` does not already say, and says so up front when there is
 no terminal to ask in.
 
@@ -313,7 +368,7 @@ molbuilder serve start      # the web UI on 127.0.0.1:8000
 > host env: `bootstrap` writes the env one path file naming this checkout,
 > `molbuilder-source.pth` in its `site-packages`, so the env's own Python finds
 > molbuilder, and rewrites it on each run, so a moved checkout follows
-> ([`deployment.md`](?doc=ops/deployment.md) § 0; the user, 2026-11-22: "Host
+> ([`ops/deployment.md`](?doc=ops/deployment.md) § 0; the user, 2026-11-22: "Host
 > env points at the repo").
 
 Once the host env exists, **`molbuilder envs` is the same surface** the shim used —
@@ -325,13 +380,13 @@ Once the host env exists, **`molbuilder envs` is the same surface** the shim use
 **What `bootstrap` leaves you with** — the whole shape (the checkout, the host
 env and its path file, the `molbuilder` command, the engine envs, the config
 directory, the projects tree) and how a command finds molbuilder is
-[`deployment.md`](?doc=ops/deployment.md) § 0. Its questions are asked first;
+[`ops/deployment.md`](?doc=ops/deployment.md) § 0. Its questions are asked first;
 `init-config` writes the answers after the installs, before the closing
 `doctor`, and seeds a config directory you can start from rather than one you
 have to discover:
 
 ```
-~/.config/molbuilder/              0700
+<config dir>/                      0700
 ├── molbuilder.json                0600 -- a TEMPLATE: env_init as you
 │                                  answered, every section that can be empty
 │                                  present and empty, each with a comment
@@ -345,98 +400,75 @@ have to discover:
     └── README                     0600 -- the mode rule, the two kinds of
                                    credential in here, the function each is
                                    reached through, and mock notify channels
-
-The session key, the notify channels file, the run-report signing keys and
-each OAuth provider kind's client secret all live in `secrets/`, and
-`molbuilder.json` names no secret but the cert files (`configuration.md` § 3.1).
 ```
 
-Two things are **asked**, because install time is the one moment the answer is
-known and every later surface can only report that nobody said:
+`<config dir>` is [`configuration.md`](?doc=configuration.md) § 2.1c's. The
+session key, the notify channels file, the run-report signing keys and each
+OAuth provider kind's client secret all live in `secrets/`, and
+`molbuilder.json` names no secret but the cert files
+([`configuration.md`](?doc=configuration.md) § 3.1).
+
+Two things are **asked**, never detected, because install time is the one
+moment in the program's life when the answer is both known and being discussed
+— conda has just been located and you have just confirmed it — and every later
+surface can only report that nobody said:
 
 * **how this machine enters a conda env** — the activation has no default, and
-  unset it makes *every* generated wrapper refuse to render. It is written into
-  `molbuilder.json` as `env_init`, beside the preamble found from the conda
-  installation, and `jobset probe --write` copies both into every record it
-  writes ([`configuration.md`](?doc=configuration.md) § 4).
+  unset it makes *every* generated run script refuse to render
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.2). It
+  is written into `molbuilder.json` as `env_init`, beside the preamble found
+  from the conda installation, and `jobset probe --write` copies both into
+  every record it writes ([`configuration.md`](?doc=configuration.md) § 4).
 * **where the project tree lives** — its default is inside the checkout, which
   is often not what you want on a cluster (a home with a quota, or scratch).
   Declared, it is written as `paths.projects`.
 
-`--yes` takes both defaults and **prints** them. `--projects PATH` declares the
-tree non-interactively. A file a person wrote is never overwritten, and one that
-exists is reported, so re-running shows you what is there (§ 2.1) — but a
-question it does not answer gains your answer, and a value you type,
-`--activation` or `--projects`, replaces its one key in it, each said as what it
-was and what it is now.
+`--yes` takes both defaults and **prints** them; `--projects PATH` declares the
+tree without asking. What `init-config` writes, what it asks, and the few
+things it may rewrite in a file you wrote are
+[`configuration.md`](?doc=configuration.md) § 3.2.
 
 **Where the tree is, you are always told.** Four things can answer, in the order
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5 gives, so every
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5 gives, so every
 `jobset` verb, `serve` and `envs doctor` print the path **and which of them
 supplied it**:
 
 ```
-projects  /scratch/qqing/mb-projects   (molbuilder.json -> paths.projects)
-projects  /home/qqing/molbuilder/projects   (default -- no paths.projects set)
+projects  /scratch/<user>/mb/projects   (molbuilder.json -> paths.projects)
+projects  <checkout>/projects   (default -- no paths.projects set)
 ```
 
 ### 2.1 What `bootstrap` seeds — the config directory *(2026-09-08)*
 
 `bootstrap` asks **`molbuilder envs init-config`**'s questions before the
-installs and writes its answers after them, before the closing `doctor`; it
-creates
-the per-user config directory and writes the one thing a fresh machine cannot
-work out for itself:
+installs and writes its answers after them, before the closing `doctor`. What
+it seeds — the config directory and its files, each one's mode, the READMEs,
+and the projects tree's own folders — and the rule that it never overwrites a
+file you wrote are [`configuration.md`](?doc=configuration.md) § 3.2; the
+picture is the tree above.
 
-| what | why it is seeded here |
-|---|---|
-| `<config dir>/` | mode `0700` — the session key, the OAuth client secret and the notify tokens live in it. Matches what `auth-setup` already creates it as; the files inside are `0600` (`configuration.md` § 2.1b) |
-| `<config dir>/molbuilder.json` | the template — each section empty, with `_`-prefixed comment keys naming the command and the document that own it — the activation and preamble you answered (`env_init`), and `paths.projects` when you declared one; mode `0600`. What may go in it is [`configuration.md`](?doc=configuration.md) § 4 |
-| `<config dir>/environments/` | where a record for a machine you prep **for** but are not **on** goes — `jobset probe --write --name sol` writes one, you copy it here |
-| `<config dir>/environment.json` | this machine, probed, through the same doors `jobset probe --write` uses — carrying a copy of the activation and preamble |
-
-The config directory is `$MOLBUILDER_CONFIG_DIR` if set, else
-`$XDG_CONFIG_HOME/molbuilder`, else `~/.config/molbuilder`
-(`configuration.md` § 2.1c).
-
-**Why the installer and not first run.** The activation has no
-default, and without it *every* wrapper refuses to render —
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 5.2. Install is the one moment in the program's life when the answer is both
-known and being discussed: conda has just been located and you have just
-confirmed it. Every later surface can only report that nobody ever said.
-
-**It is asked, never sniffed.** Activation is *declared*
-(`running-a-job.md` § 5); nothing detects it. `bootstrap` puts the question to you and writes your
-answer into `molbuilder.json`, and the probe copies it into this machine's
-record; `--yes` takes the recommendation — `conda activate` when conda's
-`etc/profile.d/conda.sh` hook is on disk, `source activate` otherwise — and
-**prints the line it wrote** either way, so a wrong default is visible rather
-than silent. Override it without being asked -- it reaches your runs once this machine's
-record copies it (`molbuilder jobset probe --write`, which the step names):
+**The activation is asked, never sniffed** — it is *declared*
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5);
+nothing detects it. Override it without being asked — it reaches your runs once
+this machine's record copies it (`molbuilder jobset probe --write`, which the
+step names):
 
 ```bash
 bash scripts/install-env.sh init-config --activation "source activate" --yes
 ```
 
-**A file you wrote is never overwritten**, and every step says what it did —
-what it may rewrite, a key you typed among them, is
-[`configuration.md`](?doc=configuration.md) § 3.2's. Re-run it any time:
+**A file you wrote is never overwritten**, and every step says what it did.
+Re-run it any time:
 
 ```bash
 bash scripts/install-env.sh init-config     # idempotent; asks only what the file does not say
 ```
 
-`--no-probe` seeds the config and writes no `environment.json`; `jobset probe
---write` makes it later, copying the activation from `molbuilder.json`.
-
-**And the projects tree's own folders**: the last of `init-config`'s steps
-make them in the projects tree the config answers, a line each — its
-pseudopotential library, `pseudopotential/`, with a README saying what goes
-there (one set of `.psml` files, one per element; a SIESTA calculation whose
-Pseudopotential directory is `pseudopotential` takes its files from there),
-and molbuilder's example notebooks, by their one rule
-([`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.6); `init-config` run again makes whichever is missing. To write the
-notebooks again without seeding anything:
+**The projects tree's own folders** — its pseudopotential library and
+molbuilder's example notebooks (their rule:
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5) — are
+the last of `init-config`'s steps. To write the notebooks again without seeding
+anything:
 
 ```bash
 bash scripts/install-env.sh examples      # molbuilder examples, through the shim
@@ -445,7 +477,7 @@ bash scripts/install-env.sh examples      # molbuilder examples, through the shi
 **What it deliberately does not seed**: `scheduler`, refused in
 `molbuilder.json` ([`configuration.md`](?doc=configuration.md) § 4). The queues and node topology are *facts about a machine*, which `jobset
 probe` measures into `environment.json`; a job states its own queue, time limit and
-memory ([`architecture.md`](?doc=execution/architecture.md) § 5.2).
+memory ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2).
 
 **Sign-in, TLS, the admin list** are sections of the same `molbuilder.json`.
 `molbuilder auth-setup` writes the `auth` block (CAS or Google) and **preserves
@@ -455,24 +487,65 @@ section — it refuses only when an `auth` block is already there, and
 so `auth.trust_proxy` survives. For the other providers (GitHub, Microsoft,
 ORCID), TLS and the admin list, the keys are documented where the rules live —
 there is **no example config file in this repository** to copy from, and that is
-deliberate (`ops/deployment.md` § 5: a config file is yours, and a second
+deliberate ([`ops/deployment.md`](?doc=ops/deployment.md) § 5: a config file is yours, and a second
 hand-maintained template only drifts from the one `init-config` generates).
 Reference:
 [`ops/access-control.md`](?doc=ops/access-control.md) and
 [`ops/deployment.md`](?doc=ops/deployment.md) § 5.
+
+### 2.2 Choosing the Python every env is built on
+
+One value: the `python` line of `molbuilder/envs/host-env.txt` (**3.12** today),
+which `--python` or `MOLBUILDER_PYTHON` overrides. It sets the `python=` pin in
+**every** recipe — there is no exception:
+
+```bash
+bash scripts/install-env.sh bootstrap --python 3.13 --yes
+MOLBUILDER_PYTHON=3.13 bash scripts/install-env.sh bootstrap --yes   # equivalent
+```
+
+Four things are worth knowing before you move it.
+
+* **It is read when the recipes are imported**, like `MOLBUILDER_GCC` (§ 6.1), so the
+  shim consumes `--python` rather than forwarding it. A long-running
+  `molbuilder serve` keeps the value it started with until it is restarted.
+* **A minor version, not a major.** conda reads a bare `3` as `3.*`, so two
+  machines installing weeks apart would resolve different interpreters. The
+  flag refuses anything but `3.<minor>`.
+* **The floor is real** — it is `pyproject.toml`'s `requires-python`, which the
+  script reads (3.12: molbuilder's code uses its syntax). The flag refuses
+  below it in the first second rather than after a multi-gigabyte solve. The ceiling is
+  not guessed at: whether conda-forge has rdkit, openbabel and sisl for a
+  given python is the solver's question and it answers it.
+* **Every env carries it, `molbuilder-siesta` included**, and it costs that
+  solve nothing: with `python=3.12` it resolves the **identical** siesta build
+  (`5.4.2-mpi_openmpi_h9ae7e9f_3`), drops nothing, and adds 9 packages
+  (80 → 89). Why every env needs one is the next paragraph.
+
+**It does not appear in a generated job script, and that is why every env
+needs one.** Every python a job runs — its deck, its monitor, its finish — is
+the activated env's own, `$CONDA_PREFIX/bin/python3`, and a job whose env
+holds none stops before it starts ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2). The
+variable reaches a job by deciding what the env *contains*, never by being
+written into a script.
+
+That makes an env declaring no python a job that cannot start: it stops at
+its first check, saying the env holds no python of its own. With the pin,
+every job runs on the interpreter this variable names, on every machine the
+env reaches.
 
 ## 3. What lives where — the backends
 
 | Backend | Environment | How it's installed |
 |---|---|---|
 | **SIESTA (CPU)** | `molbuilder-siesta` | conda `siesta=5.4.2=mpi_openmpi_*` — the MPI build string is load-bearing (a `nompi_*` build silently runs serial) |
-| **SIESTA (GPU)** | `molbuilder-siesta-gpu` | **built from source** (§6), not a conda package |
-| **PySCF, geomeTRIC** | `molbuilder-pySCF` | conda (`pyscf`, `pyscf-dispersion`, `geometric`) + pip `pyscf-properties` **from git**, with the index as a declared fallback, for analytic IR — see §3.1 |
+| **SIESTA (GPU)** | `molbuilder-siesta-gpu` | **built from source** (§ 6), not a conda package |
+| **PySCF, geomeTRIC** | `molbuilder-pySCF` | conda (`pyscf`, `pyscf-dispersion`, `geometric`) + pip `pyscf-properties` **from git**, with the index as a declared fallback, for analytic IR — see § 3.1 |
 | **gpu4pyscf / cupy** | `molbuilder-pySCF` | pip `cupy-cuda<N>x[ctk]` + `gpu4pyscf-cuda<N>x` — the `<N>` wheel suffix is **derived from the host's CUDA version** (`cuda13x` by default, `cuda12x` on a CUDA-12 host), not hardcoded — optional, GPU only |
 | **AmberTools** (tleap; sander and cpptraj for `minimize`) | `molbuilder-MDtools` | conda `dacase::ambertools-dac=26` |
 | **RDKit, OpenBabel, ASE, sisl, netCDF4, biopython** | host `molbuilder` | conda |
-| **numpy, ASE, sisl, netCDF4** in the job envs | `molbuilder-siesta`, `molbuilder-siesta-gpu` (numpy, ASE, sisl, netCDF4); `molbuilder-pySCF` (numpy, ASE, netCDF4) | conda — a SIESTA vibration's job derives its modes with numpy after the force-constant run (`engines/vibration.md` § 5.5) and writes its result's data file with netCDF4, as a PySCF vibration's deck does (`engines/vibration.md` § 6.10, part 5), and its wrapper does not start the engine without them; ASE because a job's own python reads a geometry through molbuilder's one XYZ reader (`Structure.from_xyz`, imported from the job's bundle), whose parse is ASE's (`engines/pyscf.md` § 3) — in every job env, so which engine a job runs under never changes what it can import (the user, 2026-10-10); sisl is SIESTA's own reader of its outputs (`.HSX` and `.TSHS` binary, `.TBT.nc` NetCDF, `.PDOS` XML), in every SIESTA env so a job can always read what its engine wrote (`engines/vibration.md` § 5.10 D5). The same packages on both SIESTA recipes, so the GPU switch never changes what a job can import. **An existing env gains what its recipe declares with** `molbuilder envs repair <env>` — the installer's own conda step for each missing package, added packages only (measured 2026-09-28: sisl 0.16.4 with netcdf4, pandas and xarray into both SIESTA envs) |
-| **JupyterLab** (the notebook tab) | `molbuilder-jupyternb` | conda `jupyterlab`, `ipykernel`, the analysis stack (`numpy`, `scipy`, `pandas`, `matplotlib`) and the file-level science libraries `ase` and `sisl`, `netcdf4` to open the data files molbuilder writes and `xarray` to read them as the post-processing document does, and `nbclient` and `nbformat`, which run a notebook start to end with no browser — molbuilder's example notebook's test and `tools/make_example_runs.py`, which saves it with its outputs (`engines/vibration-frames.md` § 6.1) — and `nbconvert` and `playwright-python` with Chromium inside the prefix, the WebPDF export, its page molbuilder's so a mermaid diagram prints (`molbuilder/envs/webpdf/`, [`web/jupyter.md`](?doc=web/jupyter.md) § 7) — **the whole notebook environment, entire**. Jupyter is installed, activated and runs here, and **no other env carries notebook tooling**. It holds no calculation engine (no pyscf / siesta / rdkit): a notebook reads the MD and trajectory formats calculations produce, and is not a second place to run one; a frame set is made here only through molbuilder's motion toolkit, never with `ase` (`web/jupyter.md` § 7, `engines/vibration-frames.md` § 1). A notebook's LaTeX is drawn by the MathJax JupyterLab carries in its own bundle, so the recipe adds no math package. **Opt-in**, like the GPU env: `bootstrap` does not install it |
+| **numpy, ASE, sisl, netCDF4** in the job envs | `molbuilder-siesta`, `molbuilder-siesta-gpu` (numpy, ASE, sisl, netCDF4); `molbuilder-pySCF` (numpy, ASE, netCDF4) | conda — a SIESTA vibration's job derives its modes with numpy after the force-constant run ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.5) and writes its result's data file with netCDF4, as a PySCF vibration's deck does ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.10, part 5), and its run script does not start the engine without them; ASE because a job's own python reads a geometry through molbuilder's one XYZ reader (`Structure.from_xyz`, imported from the job's bundle), whose parse is ASE's ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3) — in every job env, so which engine a job runs under never changes what it can import (the user, 2026-10-10); sisl is SIESTA's own reader of its outputs (`.HSX` and `.TSHS` binary, `.TBT.nc` NetCDF, `.PDOS` XML), in every SIESTA env so a job can always read what its engine wrote ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 D5). The same packages on both SIESTA recipes, so the GPU switch never changes what a job can import. **An existing env gains what its recipe declares with** `molbuilder envs repair <env>` — the installer's own conda step for each missing package, added packages only (measured 2026-09-28: sisl 0.16.4 with netcdf4, pandas and xarray into both SIESTA envs) |
+| **JupyterLab** (behind the JupyterLab tab) | `molbuilder-jupyternb` | conda `jupyterlab`, `ipykernel`, the analysis stack (`numpy`, `scipy`, `pandas`, `matplotlib`) and the file-level science libraries `ase` and `sisl`, `netcdf4` to open the data files molbuilder writes and `xarray` to read them as the post-processing document does, and `nbclient` and `nbformat`, which run a notebook start to end with no browser — molbuilder's example notebook's test and `tools/make_example_runs.py`, which saves it with its outputs ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1) — and `nbconvert` and `playwright-python` with Chromium inside the prefix, the WebPDF export, its page molbuilder's so a mermaid diagram prints (`molbuilder/envs/webpdf/`, [`web/jupyter.md`](?doc=web/jupyter.md) § 7) — **the whole notebook environment, entire**. Jupyter is installed, activated and runs here, and **no other env carries notebook tooling**. It holds no calculation engine (no pyscf / siesta / rdkit): a notebook reads the MD and trajectory formats calculations produce, and is not a second place to run one; a frame set is made here only through molbuilder's motion toolkit, never with `ase` ([`web/jupyter.md`](?doc=web/jupyter.md) § 7, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1). A notebook's LaTeX is drawn by the MathJax JupyterLab carries in its own bundle, so the recipe adds no math package. **Opt-in**, like the GPU env: `bootstrap` does not install it |
 | **PeptideBuilder, pubchempy** | host | pip |
 | **Plotly.js** (every chart in the web UI) | host `molbuilder` | conda `plotly` — the browser bundle is package data of the Python package, and the app serves it at `/vendor/plotly.min.js` |
 | **The web UI's other browser libraries** (3D viewer, editor, Markdown, diagrams, math) | none — **the source tree** | **committed** under `molbuilder/web/static/vendor/`, each beside its licence, its release and its citation — that folder's `README.md` is the inventory. They come with the clone and the app serves them; nothing installs them, and a new one is added by that README's procedure, not by a recipe |
@@ -555,7 +628,7 @@ what the audit reads — so what landed stays auditable without one.
 Optional pip packages install in their **own non-fatal step**; optional *conda*
 packages degrade differently, because conda solves everything at once. The
 generic rule and its reasons live in
-[`env-framework.md`](?doc=ops/env-framework.md) § 4.3, their one home.
+[`ops/env-framework.md`](?doc=ops/env-framework.md) § 4.3, their one home.
 
 **A missing `infrared` is a WARNING, not a failure.** The env is degraded, not
 broken: the deck still computes IR by finite-difference dipoles, spending `6N`
@@ -626,7 +699,7 @@ UI), `describe` and `jobset` (a calculation: describe it, prepare it, launch
 it, read it back), `jobs` (the jobs launched from this machine), `envs` (this
 doc), `examples` (molbuilder's example notebooks written into the projects
 tree, § 2.1) and `pseudo`. Each has its own home — see
-[`execution/`](?doc=execution/overview.md) for the run and job commands.
+[`execution/overview.md`](?doc=execution/overview.md) for the run and job commands.
 
 ## 5. A worked example
 
@@ -644,7 +717,7 @@ molbuilder serve start    # open http://127.0.0.1:8000
 A SIESTA job's run script enters `molbuilder-siesta`, and a PySCF job's
 `molbuilder-pySCF`, with the activation line of the machine it runs on — the
 `env_init` that machine's record holds
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 5.2) — so you never
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.2) — so you never
 activate those yourself.
 
 ## 6. Appendix — building the GPU SIESTA (optional)
@@ -656,7 +729,7 @@ activate those yourself.
 > | **A GPU, to build** | **No.** The build completes on a machine with no NVIDIA hardware at all. |
 > | **An NVIDIA driver, to build** | **No.** A missing driver is a warning, never an error. |
 > | **CUDA installed on the host** | **No, and it is never read.** The CUDA toolkit is a conda package and lives inside `$CONDA_PREFIX`. |
-> | **A minimum CUDA version** | **None is declared.** The toolkit version is the recipe's own pin (`cuda-version=` — `MOLBUILDER_CUDA_VERSION`, else the major the driver reports, else `13.*`; [`env-framework.md`](?doc=ops/env-framework.md) § 3), so there is nothing to check it against. ELPA documents no minimum either — the only CUDA version in its changelog is a workaround *for* versions below 12.1. |
+> | **A minimum CUDA version** | **None is declared.** The toolkit version is the recipe's own pin (`cuda-version=` — `MOLBUILDER_CUDA_VERSION`, else the major the driver reports, else `13.*`; [`ops/env-framework.md`](?doc=ops/env-framework.md) § 3), so there is nothing to check it against. ELPA documents no minimum either — the only CUDA version in its changelog is a workaround *for* versions below 12.1. |
 > | **A driver, to RUN on the GPU** | **Yes** — on the machine that runs the job, and only for the GPU path. That is why it is listed as an *optional* system precondition, which `install --dry-run` prints. |
 > | **A card this CUDA builds for** | **Yes — checked before ELPA's build.** The env's own compiler lists the architectures it builds for (`nvcc --list-gpu-code`, asked once the env is made; no list of the architectures a CUDA builds for is typed into molbuilder). The target is `MOLBUILDER_CUDA_CC` where it is set, else the card `nvidia-smi` reports, else `sm_80` (*CUDA target architecture*, below); the card is named only where it set the target. A card the list does not hold — a GTX 1080, `sm_61`, under CUDA 13, whose oldest is `sm_75` — stops the install before anything is built, naming the card, its architecture and what this CUDA builds for, and points to the CPU build, `molbuilder-siesta` (`builds.preflight`). No older CUDA is offered. |
 > | **A card that would help** | **Said, never required.** SIESTA's GPU solver works in double precision. A card whose double precision runs at 1/32 of its single precision or slower — a T4 or an RTX 20xx at 1/32, an RTX 30xx, 40xx or 50xx at 1/64 — is unlikely to beat the CPU build, and the install says so as a warning before the build, *Proceed despite warnings?* answered yes by default and by `--yes`: a bench of both tells, and the card is yours to use. The cards fast in double precision (A100, A30, H100, B200, at 1/2) are said nothing of, nor is a card the table does not list. The rates: `molbuilder/data/gpu_double_precision.toml`, from NVIDIA's own throughput table. |
@@ -741,7 +814,9 @@ GPU; you only need `nvidia-smi` to actually use the GPU at run time.
 > undefined `process_k_cell_`.
 >
 > **A second force will move this pin, and it is not SIESTA's.** conda-forge
-> is migrating its Fortran stack to gcc 15, and a prebuilt library built by a
+> is migrating its Fortran stack to gcc 15 (seen 2026-09-16, when conda-forge
+> rebuilt `netcdf-fortran` against gfortran 15 — § 6.3, *What it looks like
+> when it is wrong*), and a prebuilt library built by a
 > newer gfortran than this one cannot be compiled against at all (§ 6.3). The
 > ceiling that holds that line is derived from *this* number, so when the
 > migration reaches OpenMPI and libxc the env stops solving and the re-test
@@ -783,11 +858,10 @@ fails on `Src/siesta` is this.
 > TranSiesta/NEGF because that direction is a semi-infinite open boundary, not a
 > periodic one. Remove it and a transport run asking for a 4×4×4 grid silently
 > uses 4 k-points along transport. Our binary contains that code — measured on
-the 2026-09-19 build, 176 `TS.*` keywords in the installed `siesta` (5.x folds
-transport into the main binary; the `-DSIESTA_WITH_TRANSIESTA=ON` the recipe
-passes is reported *unused* by 5.4.2's cmake and transport is built in anyway).
-So the patch
-> trades a loud build failure for a quiet wrong answer.
+> the 2026-09-19 build, 176 `TS.*` keywords in the installed `siesta` (5.x folds
+> transport into the main binary; the `-DSIESTA_WITH_TRANSIESTA=ON` the recipe
+> passes is reported *unused* by 5.4.2's cmake and transport is built in anyway).
+> So the patch trades a loud build failure for a quiet wrong answer.
 
 **To choose a different compiler** — for the CUDA pairing below, or if 14.3 is
 ever unavailable:
@@ -797,46 +871,8 @@ bash scripts/install-env.sh install molbuilder-siesta-gpu --gcc 13 --yes
 MOLBUILDER_GCC=13 bash scripts/install-env.sh install molbuilder-siesta-gpu   # equivalent
 ```
 
-### Choosing the Python every env is built on
-
-One value: the `python` line of `molbuilder/envs/host-env.txt` (**3.12** today),
-which `--python` or `MOLBUILDER_PYTHON` overrides. It sets the `python=` pin in
-**every** recipe — there is no exception:
-
-```bash
-bash scripts/install-env.sh bootstrap --python 3.13 --yes
-MOLBUILDER_PYTHON=3.13 bash scripts/install-env.sh bootstrap --yes   # equivalent
-```
-
-Four things are worth knowing before you move it.
-
-* **It is read when the recipes are imported**, like `MOLBUILDER_GCC`, so the
-  shim consumes `--python` rather than forwarding it. A long-running
-  `molbuilder serve` keeps the value it started with until it is restarted.
-* **A minor version, not a major.** conda reads a bare `3` as `3.*`, so two
-  machines installing weeks apart would resolve different interpreters. The
-  flag refuses anything but `3.<minor>`.
-* **The floor is real** — it is `pyproject.toml`'s `requires-python`, which the
-  script reads (3.12: molbuilder's code uses its syntax). The flag refuses
-  below it in the first second rather than after a multi-gigabyte solve. The ceiling is
-  not guessed at: whether conda-forge has rdkit, openbabel and sisl for a
-  given python is the solver's question and it answers it.
-* **Every env carries it, `molbuilder-siesta` included**, and it costs that
-  solve nothing: with `python=3.12` it resolves the **identical** siesta build
-  (`5.4.2-mpi_openmpi_h9ae7e9f_3`), drops nothing, and adds 9 packages
-  (80 → 89). Why every env needs one is the next paragraph.
-
-**It does not appear in a generated job script, and that is why every env
-needs one.** Every python a job runs — its deck, its monitor, its finish — is
-the activated env's own, `$CONDA_PREFIX/bin/python3`, and a job whose env
-holds none stops before it starts (`execution/running-a-job.md` § 2). The
-variable reaches a job by deciding what the env *contains*, never by being
-written into a script.
-
-That makes an env declaring no python a job that cannot start: it stops at
-its first check, saying the env holds no python of its own. With the pin,
-every job runs on the interpreter this variable names, on every machine the
-env reaches.
+**Which Python every env is built on** — `--python`, `MOLBUILDER_PYTHON` —
+is no GPU setting: it is every env's, § 2.2.
 
 **CUDA target architecture.** The GPU kernels are compiled for the compute
 capability `nvidia-smi` reports on the machine you install from; with no GPU
@@ -858,7 +894,7 @@ compiler, and nothing else*: **CUDA 12.0–12.7 wants gcc ≤ 13**, **CUDA 11.x 
 gcc ≤ 11**, and gcc 14 wants **CUDA ≥ 12.8**. The installer checks this pairing
 and fails fast with the value to use. It is checked against the toolkit **in the
 env**, which this recipe pins (`cuda-version=` — `MOLBUILDER_CUDA_VERSION`,
-else the major the driver reports, else `13.*`; `env-framework.md` § 3), so
+else the major the driver reports, else `13.*`; [`ops/env-framework.md`](?doc=ops/env-framework.md) § 3), so
 with the shipped defaults on a CUDA-13 host, or one with no driver, the pairing
 holds and there is nothing to do. It bites only if
 you move one of the two: setting `MOLBUILDER_CUDA_VERSION=12.4` with the default
@@ -1089,7 +1125,8 @@ SIESTA `use`s most:
 | libxc (`xc_f03_lib_m`) | 5 |
 
 **This fence has a lifetime, and that is the point.** conda-forge is migrating to
-gcc 15. When openmpi and libxc follow `netcdf-fortran`, no `libgfortran5<15`
+gcc 15 (seen 2026-09-16, when it rebuilt `netcdf-fortran` against gfortran 15 —
+*What it looks like when it is wrong*, above). When openmpi and libxc follow `netcdf-fortran`, no `libgfortran5<15`
 solve exists any more and a **fresh create stops solving** — in seconds, naming
 the spec, instead of failing ten minutes into a compile with a message about a
 module file.
@@ -1235,7 +1272,10 @@ That guard exists so a packager can hand it the answer. The recipe passes
 `-DnetCDF_LIBRARIES` and `-DnetCDF_INCLUDE_DIR`, so `FIND_PACKAGE(netCDF)` never
 runs and libnetcdf's own cmake package config is never read — which is the file
 conda-forge's recipe deletes out of `$PREFIX/lib/cmake/netCDF/` before building,
-calling the result *"general chaos"*. Using the door the source provides means
+calling the result *"general chaos"* (conda-forge, `netcdf-fortran-feedstock`,
+[`recipe/build.sh`](https://github.com/conda-forge/netcdf-fortran-feedstock/blob/main/recipe/build.sh):
+the comment "…and general chaos in the builds here…" above
+`rm -rf ${PREFIX}/lib/cmake/netCDF/*`; seen 2026-12-25). Using the door the source provides means
 this build removes nothing from the env.
 
 **The source.** Unidata's release server, version-pinned and SHA256-checked, the
@@ -1262,7 +1302,7 @@ dragging a quarter of an hour of ELPA.
 
 **An env that carries the conda `netcdf-fortran` takes `--clean`, and that is
 not a nicety.** `install` **never removes a package** — it closes absence only
-(`env-framework.md` § 4.4) — so a plain re-install leaves it in
+([`ops/env-framework.md`](?doc=ops/env-framework.md) § 4.4) — so a plain re-install leaves it in
 `$CONDA_PREFIX/include` beside the source build, which is the collision this
 section opened with.
 
@@ -1365,7 +1405,7 @@ its own header documents the three and its error text names all three.
   when no driver answers, read off `envs install --dry-run` (what a real driver
   and the variable over it give is `tests/field/test_the_cuda_version.py`); and that
   a command needing neither the machine snapshot nor a recipe runs neither probe
-  (`env-framework.md` § 3).
+  ([`ops/env-framework.md`](?doc=ops/env-framework.md) § 3).
 - `test_envs_siesta_gpu_recipe.py` — the GPU recipe's lines whose loss the build
   does not show, or shows only after a long wait: the toolchain pins and the gcc
   row of the SIESTA tag (§ 6.1), the one OpenMP runtime, the OpenMPI variants,

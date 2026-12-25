@@ -933,7 +933,7 @@ def test_the_card_is_offered_exactly_what_a_save_of_that_calculation_accepts(
         request reporting ``report`` -- read as the save reads both."""
         if calculation == "transport":
             # its identity is the junction it cites (run-identity.md 2.0a),
-            # and its stages are its rungs (engines/transport.md § 3.8.2a)
+            # and its stages are its rungs (engines/transport-tab.md § 4)
             d = {"schema": SCHEMA, "engine": {"name": engine},
                  "shape": "hierarchical",
                  "run": {"name": "J", "id": "J_p_optimization_relax"},

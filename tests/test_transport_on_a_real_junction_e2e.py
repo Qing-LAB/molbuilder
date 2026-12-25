@@ -89,7 +89,7 @@ _BOX = 8.0
 #: (0 the lowest): the bridge, then the right block, then the left.
 #: TranSIESTA's order is the chain's, so the sort moves every atom, and its
 #: record is not its own inverse -- a result put back the wrong way round is
-#: told apart (`model/overview.md` § 2.2a).
+#: told apart (`model/atom-index.md` § 4).
 _LISTED = (tuple(range(_LEAD, _LEAD + _WIRE))
            + tuple(range(_LEAD + _WIRE, 2 * _LEAD + _WIRE))
            + tuple(range(_LEAD)))
@@ -131,7 +131,7 @@ _BIAS = (0.0, 0.2)
 #: Each SCF stage's own mixing weight, set on its tab -- every one distinct
 #: from the cited run's 0.1 and from each other, so a deck carrying another
 #: stage's value is told apart; electrode_R sets none and runs the
-#: template's, the cited run's (`engines/transport.md` § 2a.13, § 3.8.2a).
+#: template's, the cited run's (`engines/transport.md` § 2a.13, `engines/transport-tab.md` § 4).
 _OWN_MIXING = {"seed": 0.12, "electrode_L": 0.15, "device": 0.08}
 
 #: The frame set the second calculation cites, written by the motion toolkit's doors
@@ -166,7 +166,7 @@ _C2_CM_K = 1.438776877
 #: (`model/structure.md` § 2.2d): blank where the name carries it, ``1`` for
 #: a number of none, none for a text --
 #: in its order: what the Transport tab's card shows for the set the
-#: fixture wrote (`engines/transport.md` § 3.8.1); the doors' rule and
+#: fixture wrote (`engines/transport-tab.md` § 2); the doors' rule and
 #: masses as `engines/vibration-frames.md` § 4 and § 5 state them.
 _SET_ROWS = (("vibration_run", None), ("vibration_result_sha256", None),
              ("mass_source", None), ("assumptions", None),
@@ -243,7 +243,7 @@ def _highest_mode(tree: Path, run: str) -> int:
     """The highest mode of vibration run ``run`` (tree-relative), as its
     result numbers it -- the result found through the one door for a
     result on the label (`runs.on_label_at`: at the root of the run in
-    phases, `engines/vibration.md` § 5.11, part 2)."""
+    phases, `engines/vibration-siesta-run.md` § 2)."""
     from molbuilder.runfiles import ROLE_SPECTRA
     from molbuilder.runs import on_label_at
     from molbuilder.sidecars.spectra import parse_spectra_json
@@ -348,8 +348,8 @@ def junction(tmp_path_factory):
         assert s.status_code == 200, s.get_json()
 
         # ...and through the Transport tab's describe, which writes the
-        # description into the folder it names (`engines/transport.md`
-        # § 3.8.2a), and its card's read of the citation.
+        # description into the folder it names (`engines/transport-tab.md`
+        # § 4), and its card's read of the citation.
         run.described_at = tree / "P" / "transport" / "T2"
         run.described_at.mkdir()
         b = client.post("/api/transport/describe", json=dict(
@@ -357,7 +357,7 @@ def junction(tmp_path_factory):
             dest=str(run.described_at)))
         run.said["describe"] = Said(b.status_code, json.dumps(b.get_json()))
         # ...AND AGAIN, INTO THE FOLDER IT HAS JUST DESCRIBED: Describe is
-        # one act, and that folder is now a calculation (§ 3.8.2a).
+        # one act, and that folder is now a calculation (`engines/transport-tab.md` § 4).
         run.described_before = all_written(run.described_at)
         b = client.post("/api/transport/describe", json=dict(
             engine="siesta", name="T2", junction=cite, bias=[0.0, 0.5],
@@ -498,7 +498,7 @@ def junction(tmp_path_factory):
               "device", "--mode", "direct", "--foreground", "--yes")
         taken(from_pair, "status device", "status", "device")
         # ITS RECORD WHILE NO TRANSMISSION HAS RUN, where the Results tab
-        # asks it (`engines/transport.md` § 2a.12).
+        # asks it (`engines/transport-results.md` § 11).
         run.average_waiting = client.get(
             f"/api/transport/record?path={from_pair.bundle}").get_json()
         prepped(from_pair, "prep transmission", stages=("transmission",))
@@ -733,7 +733,7 @@ def junction(tmp_path_factory):
                 client.post("/api/spectra/frameset", json=ask))]
         run.frameset_mode = mode
 
-        # THE TRANSPORT TAB'S CARD, for each kind it cites (§ 3.8.1): what
+        # THE TRANSPORT TAB'S CARD, for each kind it cites (`engines/transport-tab.md` § 2): what
         # the describe door says each citation's frames are, and whether the
         # shared panel asks a pseudopotential directory of the person.
         run.tab_said = {}
@@ -744,7 +744,7 @@ def junction(tmp_path_factory):
                            f"&surface=shared&junction={cited}")
             run.tab_said[kind] = (d.get_json(), s.get_json())
         # ...and Task setup's echo of the frame-set calculation (its § 3),
-        # and the tab's describe of its folder, to reuse it (§ 2a.16).
+        # and the tab's describe of its folder, to reuse it (`engines/transport-reuse.md` § 3).
         run.folder_said = client.get(
             f"/api/task-setup/folder?dir={from_pair.bundle}").get_json()
         run.reuse_said = client.get(
@@ -1074,7 +1074,7 @@ def test_describe_from_a_citation_writes_the_description_alone(junction):
     and offers the first prep naming the calculation by its address from
     the projects root (`job-system.md` § 5.3, *What molbuilder prints, you
     can type*).  The Transport tab's Describe answers the same three files
-    (§ 3.8.2a: it *writes the template, `task.json` and `job-request.json`,
+    (`engines/transport-tab.md` § 4: it *writes the template, `task.json` and `job-request.json`,
     every file or none*).  THE SILENT FAILURES: a describe that composes the
     junction or copies a file before any prep -- a record no prep checked
     against its citation -- and a next step naming no calculation, which
@@ -1144,7 +1144,7 @@ def test_the_form_draws_its_rungs_and_choosing_a_junction_cites_the_run(
     (`engines/transport.md` § 3.1), as a person gives it: *Choose junction…*
     walks the tree, the picked run's line answers before it is confirmed, and
     confirmed the tab says the citation.  The form draws a tab per rung from the
-    start (§ 3.8.2a), so that is read before the citation.
+    start (`engines/transport-tab.md` § 4), so that is read before the citation.
 
     THE SILENT FAILURE: a control renamed in the page, so the button does
     nothing when clicked and the form has nowhere to draw, with no error
@@ -1238,11 +1238,11 @@ def test_the_tab_shows_what_the_citation_measured(junction, page,
 ])
 def test_the_shared_panel_says_which_kind_of_citation_its_values_came_from(
         junction, page, monkeypatch, cited, says):
-    """`engines/transport.md` § 3.1, § 3.8.1: the shared panel is drawn
+    """`engines/transport.md` § 3.1, `engines/transport-tab.md` § 2: the shared panel is drawn
     holding the citation's answers, and the line above it says where they
     came from -- the run cited, or the record the cited pair carries -- the
     citation's kind as the server sends it and the page reads it.  A cited
-    set is drawn by the one frame-set card (§ 3.8.1): its rows as the set
+    set is drawn by the one frame-set card (`engines/transport-tab.md` § 2): its rows as the set
     stores them, none interpreted.
 
     THE SILENT FAILURE: the kind spelled one way by the server and another
@@ -1266,7 +1266,7 @@ def test_the_shared_panel_says_which_kind_of_citation_its_values_came_from(
 
 def _the_card_says_the_set(card, junction):
     """The frame-set card as a person reads it for the set the fixture wrote
-    (`engines/transport.md` § 3.8.1; the user, 2026-11-26: "the frame's own
+    (`engines/transport-tab.md` § 2; the user, 2026-11-26: "the frame's own
     information is its own, transport does not interpret that at all"): its
     count, each row by the name, value and unit the set stores -- its
     vibration run a value like any other -- and nothing transport says of
@@ -1290,7 +1290,7 @@ def _the_card_says_the_set(card, junction):
              .all_inner_texts()]
     assert heads == ["Frame"] + [n if u in (None, "1") else f"{n} ({u})"
                                  for n, u in _FRAME_ROWS], heads
-    # ...NOTHING OF TRANSPORT'S OWN about the set (§ 3.8.1): its one line
+    # ...NOTHING OF TRANSPORT'S OWN about the set (`engines/transport-tab.md` § 2): its one line
     # the count -- no line saying what it is or where it came from -- and
     # no row's meaning, the notes its maker wrote staying in its file.
     lines = [x.strip() for x in card.locator(".frameset-line")
@@ -1302,7 +1302,7 @@ def _the_card_says_the_set(card, junction):
 
 
 def test_describe_is_one_act_and_refuses_a_described_folder(junction):
-    """`engines/transport.md` § 3.8.2a: the describe door writes a
+    """`engines/transport-tab.md` § 4: the describe door writes a
     description into a folder that holds none and refuses one that holds one
     -- the one-calculation-per-folder refusal `molbuilder describe` asks, in the door
     that writes -- leaving the folder exactly as it was.  Without it a second
@@ -1438,7 +1438,7 @@ def test_a_vibration_of_the_relaxed_pair_is_judged_by_what_it_held(
     atom next to the bridge, which the relaxation held, is a warning naming
     it: its force was never balanced -- named in the user order also when the
     check is asked of the deck's held-first copy, as prep asks it, where that
-    atom stands at another index (`model/overview.md` § 2.2a, I3: the sorted
+    atom stands at another index (`model/atom-index.md` § 4.2, I3: the sorted
     order never reaches a person)."""
     from molbuilder.config.siesta import SiestaConfig
     from molbuilder.validation import validate
@@ -1526,7 +1526,7 @@ def _prepared_decks(run, stage):
     return [f / home.names.name(".fdf") for f in (folders or [home.dir])]
 
 
-#: The ladder's rungs, a tab each (`engines/transport.md` § 3.8.2a).
+#: The ladder's rungs, a tab each (`engines/transport-tab.md` § 4).
 _RUNGS = TRANSPORT_STAGES
 
 
@@ -1638,20 +1638,20 @@ def _set_on_its_tab(probe, client, unset: str, rung: str, name: str):
 def test_every_value_a_rungs_tab_offers_reaches_its_deck(junction, rung,
                                                          name):
     """A value set on a rung's tab changes what that rung's engine reads
-    (`engines/transport.md` § 3.8.2a: a tab offers the items its rung owns
-    and the items any rung may set; § 3.8.9: the deck writes each rung its
+    (`engines/transport-tab.md` § 4: a tab offers the items its rung owns
+    and the items any rung may set; `engines/transport-tab.md` § 10: the deck writes each rung its
     own).  Each row is one value set alone on one rung, as the tab writes it,
     one step from what the rung runs with nothing set, and that rung's group
     prepared again (`_set_on_its_tab`); its decks, where
     prep wrote them, are asked whether the engine now reads another input
     than with nothing set in at least one of them, by the gather's own
-    question (`siesta.engine_input.engine_input_differences`, § 6.1) -- the
+    question (`siesta.engine_input.engine_input_differences`, `engines/transport.md` § 6.1) -- the
     probe is described at a voltage as well as at zero, so an item the engine
     reads under bias alone is read in one.
     THE SILENT FAILURE: a rung's layout is a hand list of items in
     `transport/deck.py` beside the catalogue's `stages`, so an item the tab
     offers and the layout leaves out is set, stored, and never written --
-    the run takes the engine's default and nothing says so (§ 3.4.2: an item
+    the run takes the engine's default and nothing says so (`engines/transport.md` § 3.4.2: an item
     absent from a stage's layout is not written).  Found 2026-10-16:
     `TBT.Progress` taken out of the transmission's section turned no test
     red."""
@@ -1703,8 +1703,8 @@ def _shared_rows():
 def _set_in_the_template(probe, name: str):
     """``name`` set alone in the template of a copy of the calculation as
     described and prepared (`support.real_runs.copy_of`), as a person sets
-    it there (the shared panel edits the template, `engines/transport.md`
-    § 3.8.2), every group prepared again: ``{was, value, said, decks}``,
+    it there (the shared panel edits the template, `engines/transport-tab.md`
+    § 3), every group prepared again: ``{was, value, said, decks}``,
     the decks of every rung that reads the item (`template.reads`)."""
     from molbuilder.template import catalogue, one, reads
     task = json.loads((probe.bundle / "task.json").read_text())
@@ -1726,7 +1726,7 @@ def test_every_shared_value_reaches_every_deck_that_reads_it(junction,
                                                              name):
     """A value set on the shared panel -- in the calculation's template --
     changes what every rung that reads it gives its engine
-    (`engines/transport.md` § 3.8.9: one value, every rung; § 2a.13 Class
+    (`engines/transport-tab.md` § 10: one value, every rung; `engines/transport.md` § 2a.13 Class
     A).  Each row is one value set alone in the template and every group
     prepared again (`_set_in_the_template`); each reading rung's deck is
     asked, as the rung rows ask theirs.  THE SILENT FAILURE: a rung's
@@ -1763,7 +1763,7 @@ def test_preparing_again_with_nothing_set_changes_no_deck(junction):
 
 def test_each_scf_stage_writes_its_own_mixer_and_the_transmission_none(
         junction):
-    """SCF-RUNG (`engines/transport.md` § 2a.13 Class C, § 3.8.2a; TD12):
+    """SCF-RUNG (`engines/transport.md` § 2a.13 Class C, `engines/transport-tab.md` § 4; TD12):
     with several stages' own mixing weights set at once, each stage's decks
     state its own value exactly and no other's; a stage that sets none
     writes the template's -- the cited run's 0.1, TD6; and the transmission,
@@ -1805,7 +1805,7 @@ def test_each_scf_stage_writes_its_own_mixer_and_the_transmission_none(
 
 
 def test_every_rung_of_the_junction_states_its_order(junction):
-    """`model/overview.md` § 2.2a, I5, I7: every rung written from the
+    """`model/atom-index.md` § 4.2, I5, I7: every rung written from the
     composed junction -- the seed, and the device's and the transmission's
     points, which a later prep renders from the composition record -- states
     in its deck the order record of TranSIESTA's order, the chain's
@@ -1894,7 +1894,7 @@ def test_a_voltage_added_after_the_device_ran_is_saved_and_said(junction):
     first launch.  Then a prep of the device is refused in the same words
     (`job-system.md`, *Changed after it ran*), and an extension of the
     calculation says it computed the voltages its runs did, never 0.4 V
-    (`engines/transport.md` § 2a.16).  THE SILENT FAILURES: the edit refused
+    (`engines/transport-reuse.md` § 4).  THE SILENT FAILURES: the edit refused
     though nothing breaks until a prep; written with nothing said; or an
     extension told 0.4 V was computed and copying nothing for it."""
     c = junction.point_added
@@ -2012,7 +2012,7 @@ def test_every_difference_between_two_decks_is_said(junction):
 def test_each_leads_measurements_reach_the_card_under_its_name(junction):
     """The lead gate's measurements are `info` findings of the card's
     answer, each lead's prefixed with the lead it is about
-    (`engines/transport.md` § 3.8.1; `web/web-api.md`,
+    (`engines/transport-tab.md` § 2; `web/web-api.md`,
     `/api/transport/describe_attempt`'s `findings`: *"each lead's period
     `info` and seam at its weight"*).  THE SILENT FAILURE: a seam verdict
     said with no lead named, so the person cannot tell which lead's block
@@ -2295,7 +2295,7 @@ def test_launched_again_warm_it_takes_the_done_points_over(junction):
 
 
 def test_a_frame_sets_average_waits_for_every_frame(junction):
-    """§ 2a.12: a point not done is a gap in the family, and the average at
+    """`engines/transport-results.md` § 5: a point not done is a gap in the family, and the average at
     that voltage waits for it -- never computed from the frames that happen
     to be there.  The record asked where the Results tab asks it, the
     frame set's device run and no transmission yet: at each voltage the
@@ -2548,7 +2548,7 @@ def test_every_prep_log_at_the_root_is_said_as_molbuilders(junction):
     """`web/results.md` § 3b, `job-contracts.md` § 2.2: a file molbuilder
     writes is read back with its run's label -- at the calculation's root a
     lead's prep log on the lead's own stem -- and the folder's listing, the
-    Results tab's directory door, says each as the file card does.  THE
+    Results tab's folder answer, says each as the file card does.  THE
     SILENT FAILURE (the 2.40 review's BE5): the file card said each lead's
     log was not molbuilder's.  MUTATION THIS MUST FAIL AGAINST: the
     listing's row reading a file with the run's label alone
@@ -2565,7 +2565,7 @@ def test_every_prep_log_at_the_root_is_said_as_molbuilders(junction):
 
 
 def test_a_frame_sets_record_has_a_point_per_frame_and_voltage(junction):
-    """§ 2a.12's frame dimension: a frame set's record has a point per frame
+    """`engines/transport-results.md` § 5, the frame dimension: a frame set's record has a point per frame
     and voltage, each carrying its frame, its folder's tokens and its
     frame's `customized` rows whole -- what the cited set states for that
     frame -- and the I-V is per frame: each row tagged by the frame its
@@ -3058,7 +3058,7 @@ def _frame_curves(run, label, volts):
     """Each frame's T(E) at ``volts``, read from the transmission TBtrans
     wrote at that frame's point, through its parser -- its energies at the
     full precision of the point's `.TBT.nc`, which the `.TBT.AVTRANS` prints
-    to five decimals (§ 2a.12, *the data file*)."""
+    to five decimals (`engines/transport-results.md` § 6, *the data file*)."""
     from molbuilder.parse.engines.tbtrans_nc import point_averages
     from molbuilder.transport.transiesta import LEAD_NAMES, LEAD_PAIR
     curves = []
@@ -3073,7 +3073,7 @@ def _frame_curves(run, label, volts):
 
 def test_the_frames_average_is_every_frames_curve_at_its_stated_weight(
         junction):
-    """§ 2a.12, `science/vibrational-averaging.md` § 5.2: at each voltage
+    """`engines/transport-results.md` § 5, `science/vibrational-averaging.md` § 5.2: at each voltage
     the record's average is the sum over every frame of its T(E) -- read
     from the transmission TBtrans wrote at that frame's point -- at the
     weight the frame states; its change is from frame 0's; at E_F the
@@ -3108,7 +3108,7 @@ def test_the_frames_average_is_every_frames_curve_at_its_stated_weight(
         "rows": cited.customized_rows()}
     # ...and `summarize` prints the set's rows as written, a whole number
     # whole, no unit where it is the dimensionless one or the name carries
-    # it (§ 3.8.1).
+    # it (`engines/transport-tab.md` § 2).
     _said(run, "summarize", "  the frame set's rows, as written:",
           "    sampling_nodes 3", f"    temperature_k {_TEMPERATURE_K:g}\n")
     assert [e["bias_v"] for e in avg["at"]] == list(_BIAS)
@@ -3129,12 +3129,12 @@ def test_the_frames_average_is_every_frames_curve_at_its_stated_weight(
 
 def test_the_data_file_holds_every_point_beside_its_frames_definition(
         junction):
-    """§ 2a.12, *the data file* -- *The calculation as groups*:
+    """`engines/transport-results.md` § 6, *the data file* -- *The calculation as groups*:
     `<label>.transport.nc`, read through its door, holds the junction whole
     in `/structure` -- each frame's weight, the set's rows whole in its
     structure (`postprocess.frame_rows`), every atom's element, coordinates,
     region and labels in the user order, the cited set's
-    (`model/overview.md` § 2.2a, I1), the cell and its periodicity -- each
+    (`model/atom-index.md` § 4.2, I1), the cell and its periodicity -- each
     stage in `/stages/<stage>`, each point in `/points/<frame>/<voltage>` with
     its device run, and `/summary` across the points: T(E) TBtrans's own,
     the device's facts, the I-V and the frames' average each at its own
@@ -3369,7 +3369,7 @@ def test_the_frames_are_reaveraged_at_another_state(junction):
 
 
 def test_a_persons_own_weights_average_each_frames_results(junction):
-    """`engines/transport.md` § 2a.12, `engines/transport-postprocessing.md`
+    """`engines/transport-results.md` § 5, `engines/transport-postprocessing.md`
     § 3.2 (the user, 2026-11-26: "api should allow user to take results from
     individual frames and assign its own weight as a post-processing and
     analysis"): each frame's results, read from the data file one per
@@ -3441,7 +3441,7 @@ def _weights_as_given(structure, weights):
 
 
 def test_the_data_file_holds_every_runs_convergence_on_its_grid(junction):
-    """§ 2a.12, *the data file*: every run's convergence on the grid it
+    """`engines/transport-results.md` § 6, *the data file*: every run's convergence on the grid it
     varies over -- each device point's SCF history in its own (frame,
     voltage) cell on the `scf_cycle` axis, the cycles past its last the fill
     value; the once-run rungs on the `rung` axis; each point's state; the
@@ -3488,7 +3488,7 @@ def test_the_data_file_holds_every_runs_convergence_on_its_grid(junction):
                 assert D["scf_charge_e"][c][parts.index(k)] == q
         assert D["scf_phases"] == p["scf_phases"]
     # THE BRIDGE'S CHARGE FROM 0 V -- each frame against its own 0 V point,
-    # the D column (engines/transport.md § 2a.12, *The device's charges*).
+    # the D column (engines/transport-results.md § 8, *The device's charges*).
     for f in range(_N_FRAMES):
         zero = device_of(f, _BIAS[0])
         d = list(zero["charge_part"]).index("D")
@@ -3526,7 +3526,7 @@ def _export(junction, monkeypatch, run, fmt, to, *asks):
 
 def test_an_export_is_the_data_file_and_its_tables(junction, monkeypatch,
                                                    tmp_path):
-    """§ 2a.12, *Export*: the command's NetCDF is the data file `summarize
+    """`engines/transport-results.md` § 7, *Export*: the command's NetCDF is the data file `summarize
     task` wrote, variable for variable; its CSV is the same values as long
     tables -- T(E) at each frame, voltage and energy -- with their README;
     the report's route hands the tables over as one zip, named; and nothing
@@ -3632,7 +3632,7 @@ def test_an_export_is_the_data_file_and_its_tables(junction, monkeypatch,
 
 def test_an_export_reads_no_data_file_and_says_what_is_missing(
         junction, monkeypatch, tmp_path):
-    """§ 2a.12, *Export* (the user, 2026-10-23: "the export should only
+    """`engines/transport-results.md` § 7, *Export* (the user, 2026-10-23: "the export should only
     contain information that is already processed"): the points whose DOS
     per orbital is not kept -- a calculation whose transmission ran and
     that `summarize task` has not read (``junction.unread``; a copy of its
@@ -3666,7 +3666,7 @@ def test_an_export_reads_no_data_file_and_says_what_is_missing(
 
 
 def test_a_scripts_read_of_a_sorted_run_stands_on_the_persons_atoms(junction):
-    """`model/overview.md` § 2.2b, *A reading of a run's own file says whose
+    """`model/atom-index.md` § 5.4, *A reading of a run's own file says whose
     order it hands back*: the seed run sorted its atoms, so `read_steps` crosses
     its rows and `parse` says whose its own are.  Each is checked against what
     SIESTA itself wrote, its `.FA`, at the atom's engine index from the
@@ -3707,7 +3707,7 @@ def test_a_scripts_read_of_a_sorted_run_stands_on_the_persons_atoms(junction):
 
 
 def test_the_files_say_which_index_their_atoms_are_listed_by(junction):
-    """`model/overview.md` § 2.2b: the data file is listed by user index,
+    """`model/atom-index.md` § 5: the data file is listed by user index,
     each atom's engine index the composed junction's order record's; a
     point's digest by engine index, each atom's user index the same
     record's; `molbuilder atom-index` says so of the point's folder and maps
@@ -3744,7 +3744,7 @@ def test_the_files_say_which_index_their_atoms_are_listed_by(junction):
                      str(engine_of_user[0])).output
     assert "-> user index 0" in out, out
     # A LEAD'S FILE GATHERED INTO THE DEVICE RUN is its electrode cell's own
-    # (§ 2.2a, I6) -- refused, never answered with the junction's map.
+    # (`model/atom-index.md` § 4.2, I6) -- refused, never answered with the junction's map.
     from molbuilder.kind_table import rung_label
     from molbuilder.atom_index import AtomIndexUnknown
     lead = (_point(run, "device", _BIAS[0])
@@ -3794,7 +3794,7 @@ def test_a_scripts_parse_keeps_a_reading_that_states_both_indices(
 
 
 def test_a_scripts_read_structure_gives_the_map_of_what_it_returns(junction):
-    """`model/parse.md` § 3; `model/overview.md` § 2.2b:
+    """`model/parse.md` § 3; `model/atom-index.md` § 5.4:
     `postprocess.read_structure` of the calculation's junction -- the
     engine's record, its atoms in TranSIESTA's order -- returns it in the
     user order with the atom index map OF THAT STRUCTURE: listed by user
@@ -3816,7 +3816,7 @@ def test_a_scripts_read_structure_gives_the_map_of_what_it_returns(junction):
 
 
 def test_the_data_file_holds_the_calculations_own_records(junction):
-    """§ 2a.12, *the data file*: the calculation's own records -- its
+    """`engines/transport-results.md` § 6, *the data file*: the calculation's own records -- its
     description, template and job request, each the file's text -- the
     provenance chain, and each point's transmission k-points, as the
     record states them.  The silent failure: a result no one can rerun or
@@ -3843,7 +3843,7 @@ def test_the_data_file_holds_the_calculations_own_records(junction):
 
 def test_a_ladder_without_a_transmission_exports_what_exists(
         junction, monkeypatch, tmp_path):
-    """§ 2a.12, *Export* (the user, 2026-10-22: "export what exists"): a
+    """`engines/transport-results.md` § 7, *Export* (the user, 2026-10-22: "export what exists"): a
     calculation whose transmission never ran exports its rungs' facts and
     every SCF history -- the seed's, the leads', the device's -- its energy
     axis empty, where `summarize task` refuses.  The silent failure: the
@@ -3937,7 +3937,7 @@ def test_the_spectrum_viewers_door_writes_the_same_doors_set(junction):
 
 
 def test_the_tab_cites_a_frame_set_and_answers_its_rows_as_stored(junction):
-    """§ 3.8.1: the Transport tab cites either kind of § 3.1 -- and for a
+    """`engines/transport-tab.md` § 2: the Transport tab cites either kind of `engines/transport.md` § 3.1 -- and for a
     pair the describe door answers its frames as the set stores them: a
     mode's set its rows by name, value and unit and its weights
     (transport's `frame_average.answer`), none interpreted -- no words, no
@@ -4046,7 +4046,7 @@ def test_the_tab_cites_a_frame_set_and_answers_its_rows_as_stored(junction):
     assert "psml_lib" not in fields["run"]
     # TASK SETUP, THE RESULTS TAB AND THE TAB'S REUSE ANSWER ECHO THE SAME
     # FRAMES, through the same helper (`web/task-setup.md` § 3,
-    # `web/results.md` § 2.5, `engines/transport.md` § 2a.16) -- the last
+    # `web/results.md` § 2.5, `engines/transport-reuse.md` § 3) -- the last
     # two of the frames the calculation ran, the pair's files checked
     # against the record and found as pinned.
     for answer in (junction.folder_said, junction.average_waiting,
@@ -4057,7 +4057,7 @@ def test_the_tab_cites_a_frame_set_and_answers_its_rows_as_stored(junction):
 
 def test_a_cited_pair_edited_after_the_calculation_is_said_until_put_back(
         junction, monkeypatch):
-    """`engines/transport.md` § 3.8.1, § 3.1, `web/task-setup.md` § 3: the
+    """`engines/transport-tab.md` § 2, `engines/transport.md` § 3.1, `web/task-setup.md` § 3: the
     person edits the frame set a calculation cited, after it ran; the
     Results tab's record answer, the Transport tab's reuse answer and Task
     setup's folder answer say, beside the frames the calculation ran, that the pair is not as its record pinned -- naming the file
@@ -4132,8 +4132,8 @@ def test_a_selections_pdos_is_asked_at_its_frame_and_voltage(junction, ask):
     orbitals, so every atom of the junction (the device region's counted,
     the rest named outside it) is that point's total DOS, and the bridge's
     atoms its bridge's, as the record states them, and no other point's; the
-    atoms named in the user order, asked and answered (`model/overview.md`
-    § 2.2a, I1); a frame set's point names its frame, one structure's names
+    atoms named in the user order, asked and answered (`model/atom-index.md`
+    § 4.2, I1); a frame set's point names its frame, one structure's names
     none, and either asked otherwise is refused by name (`web/web-api.md`,
     `/api/transport/pdos`).  THE SILENT FAILURE: a selection's PDOS summed at
     another frame or voltage than asked, or over the atoms in TranSIESTA's
@@ -4165,7 +4165,7 @@ def test_a_selections_pdos_is_asked_at_its_frame_and_voltage(junction, ask):
         for p in others), "the points' DOS do not tell them apart"
 
 
-#: A PDOS OF CHOSEN ATOMS FROM THE FILES (`engines/transport.md` § 2a.12),
+#: A PDOS OF CHOSEN ATOMS FROM THE FILES (`engines/transport-results.md` § 6),
 #: a mixed selection each -- atoms, labels and regions together, an atom
 #: named twice -- at a frame set's point and at one structure's.
 _FILE_PDOS = (
@@ -4184,7 +4184,7 @@ _FILE_PDOS = (
 @pytest.mark.parametrize("ask", _FILE_PDOS, ids=lambda a: a["name"])
 def test_a_pdos_from_the_files_is_the_reports(junction, ask, tmp_path,
                                              monkeypatch):
-    """`engines/transport.md` § 2a.12, *A PDOS of the atoms you choose,
+    """`engines/transport-results.md` § 6, *A PDOS of the atoms you choose,
     from the files* (the user, 2026-11-16: "go with option 3, and allow
     mixed selections"): `postprocess.pdos` of a selection -- the union of
     the atoms, labels and regions named -- read from the data file and the
@@ -4236,7 +4236,7 @@ def test_a_pdos_from_the_files_is_the_reports(junction, ask, tmp_path,
 
 def test_a_pdos_of_a_point_that_shares_energies_is_the_reports(
         junction, reused, monkeypatch):
-    """§ 2a.16, § 2a.12, *A PDOS of the atoms you choose, from the files*:
+    """`engines/transport-reuse.md` § 8, `engines/transport-results.md` § 6, *A PDOS of the atoms you choose, from the files*:
     at a point that shares energies with a finished calculation's -- its
     own run's energies and its `shared/` digest joined -- `postprocess.pdos`
     reads both digests the file names and joins them on the point's own
@@ -4280,7 +4280,7 @@ def test_a_pdos_of_a_point_that_shares_energies_is_the_reports(
 
 def test_a_pdos_from_the_files_refuses_a_digest_read_again(junction,
                                                           monkeypatch):
-    """`engines/transport.md` § 2a.12: a digest is read as the reading the
+    """`engines/transport-results.md` § 6: a digest is read as the reading the
     data file was composed from -- one read again from another version of
     its data file is refused by name, the way on said.  The other version is
     caused as TBtrans rewriting the file would leave it: its modification
@@ -4333,7 +4333,7 @@ def test_a_pdos_from_the_files_refuses_a_digest_read_again(junction,
 
 def test_summarize_keeps_each_points_reading_and_its_digest_reads_alone(
         junction):
-    """`model/parse.md` § 5e, `engines/transport.md` § 2a.12: `summarize
+    """`model/parse.md` § 5e, `engines/transport-results.md` § 4: `summarize
     task` reads each transmission point's data file, saying so, keeps its
     reading beside it and the record states it kept; the digest describes
     itself, so a person's script reads it with netCDF4 alone -- its schema
@@ -4499,7 +4499,7 @@ def test_one_reading_of_a_data_file_at_a_time(junction, tmp_path, case):
 
 def test_the_report_draws_the_junction_in_the_user_order(junction, page,
                                                      monkeypatch):
-    """`web/results.md` § 2.5, § 3; `model/overview.md` § 2.2a, I1: the
+    """`web/results.md` § 2.5, § 3; `model/atom-index.md` § 4.2, I1: the
     transport report draws the composed junction -- the engine's record, in
     TranSIESTA's order -- put back in the user order, the order its PDOS
     selections are named in, and says so: the viewer's notice names the
@@ -4692,7 +4692,7 @@ def test_the_calculations_export_is_in_the_tabs_top_line(junction, page,
 
 
 # --------------------------------------------------------------------- #
-#  The record (§ 2a.12)                                                  #
+#  The record (`engines/transport-results.md`)                           #
 # --------------------------------------------------------------------- #
 
 def test_the_record_is_the_sweeps_and_says_its_treatment(junction):
@@ -4708,7 +4708,7 @@ def test_the_record_is_the_sweeps_and_says_its_treatment(junction):
 def test_a_perfect_wire_conducts_one_quantum(junction):
     """The science the junction was chosen for: one orbital a site, one band
     through E_F, so T(E_F) = 1 and G = G0 · T(E_F) = G0 at equilibrium
-    (`engines/transport.md` § 2a.12; Landauer).  A ladder that ran end to
+    (`engines/transport-results.md` § 8; Landauer).  A ladder that ran end to
     end with a lead attached wrongly -- its self-energy on the wrong side,
     its levels off the device's E_F -- still draws a curve; this number is
     what tells the two apart."""
@@ -4720,7 +4720,7 @@ def test_a_points_current_is_the_junctions_total(junction):
     """TBtrans prints one spin channel's current; the record's is the
     junction's total -- twice the printed figure for a non-polarized point --
     with the printed figure beside it and the spin its own deck states
-    (`engines/transport.md` § 2a.12)."""
+    (`engines/transport-results.md` § 10)."""
     points = _record(junction)["points"]
     assert [p["spin"] for p in points] == ["non-polarized"] * len(_BIAS)
     biased = [p for p in points if p["bias_v"] != 0.0]
@@ -4742,7 +4742,7 @@ def test_a_points_current_is_the_junctions_total(junction):
 ])
 def test_the_bridges_charge_since_0v_is_taken_against_a_done_0v_point(
         junction, scenario, expected, tmp_path):
-    """`engines/transport.md` § 2a.12, *The device's charges*: D(V) − D(0 V)
+    """`engines/transport-results.md` § 8, *The device's charges*: D(V) − D(0 V)
     is measured against the frame's 0 V point only where that point is done
     -- its run finished and its SCF converged; one that failed or finished
     unconverged is no reference, and no voltage of its frame states one; 0 V
@@ -4894,7 +4894,7 @@ def test_a_transmissions_records_say_its_loop_as_tbtrans_measured_it(
     no estimate: the estimate ends with its pass (`model/parse.md` § 5d.1b,
     § 5d.5; `web/results.md` § 3a).  The calculation's record keeps its
     passes' loop time on the point, summed -- the time a point still to come
-    is judged by (`engines/transport.md` § 2a.12).  The silent failures, measured on the
+    is judged by (`engines/transport-results.md` § 3).  The silent failures, measured on the
     junction's own runs 2026-10-16: a finished run's record still said it
     was 98 % done with 0 s left, and the points' loop times were read and
     dropped."""
@@ -4925,7 +4925,7 @@ def test_a_transmission_stopped_in_its_loop_says_where_it_stopped(
     loop stopped, in the one sentence: its run record, its monitor's last
     [STATUS] line and the calculation's record of the point
     (`model/parse.md` § 5d.5; `run-reports.md` § 2.2;
-    `engines/transport.md` § 2a.12).  The silent failures: a stopped run
+    `engines/transport-results.md` § 3).  The silent failures: a stopped run
     still quoting its last estimate as if it went on, or said as
     finished."""
     from conftest import point_the_one_door_at
@@ -5100,7 +5100,7 @@ def test_a_device_says_where_it_is_before_its_first_negf_row(junction,
     m = _G.TS_GF_SIZE.match(s[sized[1]])
     size = f"{m.group(1)} {m.group(2)}"
     # A FIRST POINT'S PERIODIC ROWS come between the leads' files and the
-    # charge line (`transport.md` § 2a.12): at the charge line the last
+    # charge line (`engines/transport-results.md` § 8): at the charge line the last
     # periodic row speaks.
     periodic = [i for i, ln in enumerate(s)
                 if re.match(_G.SCF_ROW_ERE, ln) and "ts-" not in ln.lower()
@@ -5354,7 +5354,7 @@ def test_the_results_tab_opens_a_transmission_folder_at_its_point(
 
 
 # --------------------------------------------------------------------- #
-#  A calculation that reuses this one (`engines/transport.md` § 2a.16)   #
+#  A calculation that reuses this one (`engines/transport-reuse.md`)     #
 # --------------------------------------------------------------------- #
 
 #: The fitted window's range asked -- wider than the catalogue's, so the
@@ -5365,7 +5365,7 @@ _WIDER = (-3.0, 3.0)
 @makes_a_real_run("module", "molbuilder-siesta")
 def reused(junction, tmp_path_factory):
     """Calculations that reuse the finished one, `P/transport/T`, each made
-    on the road as a person makes it (`engines/transport.md` § 2a.16): the
+    on the road as a person makes it (`engines/transport-reuse.md`): the
     same question, every group copied in; the voltage list widened, the
     device's and the transmission's done points taken over and the new one
     walked -- the transmission prepared while the device, prepared before
@@ -5432,7 +5432,7 @@ def reused(junction, tmp_path_factory):
 
         # A CALCULATION OF ONE VOLTAGE, ITS DEVICE LAUNCHED TWICE, THE
         # SECOND WARM -- its newest device run's own record names the leads
-        # alone, what it carries the seed's density too (§ 2a.16, *At
+        # alone, what it carries the seed's density too (`engines/transport-reuse.md` § 6, *At
         # prep*) -- then THE MODE'S FRAME SET IN PLACE OF ITS JUNCTION
         # (*A frame set of the same junction*): its frame 0 that junction,
         # one atom more held -- the seed and the leads copied in, frame 0's
@@ -5469,7 +5469,7 @@ def reused(junction, tmp_path_factory):
 
         # ONE GEOMETRY WHERE THE FINISHED CALCULATION RAN A FRAME SET: the
         # set's first frame -- the junction itself -- its results copied
-        # in, re-laid, and nothing runs (§ 2a.16, *A narrower question*).
+        # in, re-laid, and nothing runs (`engines/transport-reuse.md` § 6, *A narrower question*).
         first = reusing("first", "--slot", f"junction={junction.cite}",
                           "--bias", "0.0", reuses="P/transport/framed")
         typed(first, "prep bare", "prep", "task")
@@ -5509,7 +5509,7 @@ def reused(junction, tmp_path_factory):
 
         # ...THAT LIST NARROWED AGAIN, reusing the wider one: a narrower
         # question, answered from the finished results -- every group
-        # copied in at prep, nothing runs (§ 2a.16, *A narrower question*).
+        # copied in at prep, nothing runs (`engines/transport-reuse.md` § 6, *A narrower question*).
         r = molbuilder("describe", "--calculation", "transport", "--reuses",
                        "P/transport/wider", "--bundle", "P/transport/narrow",
                        "--bias", "0.0,0.2", "--no-low-bias-approximation")
@@ -5577,7 +5577,7 @@ def reused(junction, tmp_path_factory):
 
         # A CALCULATION WHOSE TRANSMISSION WAS STOPPED IN ITS LOOP, reused:
         # what finished copied in, the transmission computed here, its
-        # newest run's state named (§ 2a.16, *Which of O's results*).
+        # newest run's state named (`engines/transport-reuse.md` § 2, *Which of O's results*).
         again = reusing(
             "again",
             reuses=junction.stopped.bundle.relative_to(junction.tree)
@@ -5708,7 +5708,7 @@ def reused(junction, tmp_path_factory):
 def _copied_in(plan: str) -> list:
     """The groups a plan says are copied in, each by its own line --
     `group N  <members>  copied in`, or `would be copied in` before anything
-    is written (`engines/transport.md` § 2a.16, *The manifest*) -- never a
+    is written (`engines/transport-reuse.md` § 7, *The manifest*) -- never a
     count of the words, which a group prepared here may say of a stage it
     takes inputs from."""
     import re
@@ -5752,7 +5752,7 @@ def test_a_group_copied_in_regrouped_names_the_group_it_was_copied_in_as(
 
 def test_a_folder_that_cannot_be_reused_is_refused_before_anything_is_written(
         reused):
-    """`engines/transport.md` § 2a.16, *Describing it*: refused before
+    """`engines/transport-reuse.md` § 3, *Describing it*: refused before
     anything is written -- a folder that is not a transport calculation's, a
     new folder inside the finished calculation, as a folder inside any
     calculation's is (`execution/project-layout.md` § 7, invariant 2a),
@@ -5782,7 +5782,7 @@ def test_a_folder_that_cannot_be_reused_is_refused_before_anything_is_written(
         assert not written, step
 
 
-#: A QUESTION THE FINISHED RESULTS ANSWER (§ 2a.16, *A group copied in*,
+#: A QUESTION THE FINISHED RESULTS ANSWER (`engines/transport-reuse.md` § 6, *A group copied in*,
 #: *A narrower question*): the calculation, the one it reuses, the voltages
 #: it asks, where the finished calculation's newest run holds the first
 #: result it takes ("" -- the same folders, every run copied whole), and
@@ -5802,7 +5802,7 @@ _ANSWERED = [
                          ids=[row[0] for row in _ANSWERED])
 def test_a_question_the_finished_results_answer_is_copied_in(
         reused, name, finished, bias, at, unasked, monkeypatch):
-    """§ 2a.16, *A group copied in* and *A narrower question* (the user,
+    """`engines/transport-reuse.md` § 6, *A group copied in* and *A narrower question* (the user,
     2026-10-25: "One rule: reuse completes"; "when citing a multi frame
     calculation, first frame result is used ... same checking for validate
     if this reuse is correct should still be in place"): the same question,
@@ -5846,7 +5846,7 @@ def test_a_question_the_finished_results_answer_is_copied_in(
     # comparison an extension's junction is held to (`frame_set_refusal`),
     # and, citing the same junction, the whole record by the one comparison
     # two junctions are compared by -- and THE PSEUDOPOTENTIALS ITS RUNS
-    # READ, byte for byte (§ 2a.16, *Describing it*; 2.65.4).
+    # READ, byte for byte (`engines/transport-reuse.md` § 3, *Describing it*; 2.65.4).
     if "describe" in made.said:
         _head, files, _first = _described_as_printed(made.said["describe"])
         assert sorted(files) == sorted([f"{label}.template.toml",
@@ -5951,7 +5951,7 @@ def test_a_question_the_finished_results_answer_is_copied_in(
 
 
 def test_a_result_that_did_not_finish_is_computed_here_and_named(reused):
-    """§ 2a.16, *Which of O's results can be used* and *What is never
+    """`engines/transport-reuse.md` § 2, *Which of O's results can be used*, and § 9, *What is never
     copied* (the user, 2026-10-25: "newest, must be finished ... only
     finished ones will guarantee the correct result"): a calculation
     reusing one whose transmission was stopped in its loop -- the seed, the
@@ -5980,7 +5980,7 @@ def test_a_result_that_did_not_finish_is_computed_here_and_named(reused):
 
 
 def test_a_frame_set_of_the_same_junction_takes_over_frame_0(reused):
-    """§ 2a.16, *A frame set of the same junction*: the mode's set cited in
+    """`engines/transport-reuse.md` § 5, *A frame set of the same junction*: the mode's set cited in
     place of the junction O ran -- its frame 0 that junction, its held set
     larger -- is the calculation's junction, every frame, its label O's; the
     seed and both leads are copied in; at their first launch the device and
@@ -6045,7 +6045,7 @@ def test_a_frame_set_of_the_same_junction_takes_over_frame_0(reused):
 
 
 def test_more_voltages_take_the_finished_points_over(reused):
-    """§ 2a.16, *At prep* and *What it gives*: more voltages, self-
+    """`engines/transport-reuse.md` § 6, *At prep*, and § 10, *What it gives*: more voltages, self-
     consistent -- the seed and both leads copied in; at its first launch
     each rung of points takes over the finished calculation's done points,
     the same calculation given the same inputs, and walks the new voltage
@@ -6135,7 +6135,7 @@ def test_a_voltage_starts_from_the_closest_one_before_it_in_its_frame(
 
 def test_a_fitted_window_computes_only_the_energies_the_finished_point_did_not(
         reused):
-    """§ 2a.16, *A transmission point's energies* and *A wider window,
+    """`engines/transport-reuse.md` § 8, *A transmission point's energies* and *A wider window,
     fitted*: the window asked fitted to the finished grid -- every finished
     energy a point of it, recorded as fitted; each transmission point
     shares the energies the finished point computed and computes the rest,
@@ -6188,7 +6188,7 @@ def test_a_fitted_window_computes_only_the_energies_the_finished_point_did_not(
 
 @pytest.mark.parametrize("which", ["fitted", "finer"])
 def test_a_sharing_points_round_says_the_records_conductance(reused, which):
-    """§ 2a.16, *the point's result is its grid, joined*; `run-reports.md`
+    """`engines/transport-reuse.md` § 8, *the point's result is its grid, joined*; `run-reports.md`
     § 2.9: a transmission point that shares energies with a finished point
     computes only part of its grid -- a wider window's wings, a finer
     one's energies between the finished ones -- and the round that point
@@ -6221,7 +6221,7 @@ def test_a_sharing_points_round_says_the_records_conductance(reused, which):
 
 def test_a_finer_grid_keeps_every_finished_energy_and_reads_its_data_file(
         reused):
-    """§ 2a.16, *A wider window, fitted* -- three times finer: each point's
+    """`engines/transport-reuse.md` § 8, *A wider window, fitted* -- three times finer: each point's
     new energies lie between the finished ones, its deck's contours
     interleaved, which TBtrans keeps in its data file contour by contour
     and prints in its text files sorted (`model/parse.md` § 5e, *Both
@@ -6260,7 +6260,7 @@ def test_a_finer_grid_keeps_every_finished_energy_and_reads_its_data_file(
 
 
 def test_a_transmission_that_runs_once_shares_as_its_one_point(reused):
-    """§ 2a.16, *A transmission point's energies*: under the low-bias
+    """`engines/transport-reuse.md` § 8, *A transmission point's energies*: under the low-bias
     approximation the transmission runs once -- its one point, the run
     itself -- and, its window fitted wider, shares the energies the
     finished run holds -- here a copy of the finished 0 V point -- its
@@ -6288,7 +6288,7 @@ def test_a_transmission_that_runs_once_shares_as_its_one_point(reused):
 
 def test_an_extension_keeps_what_its_finished_calculation_computed_once(
         reused):
-    """§ 2a.16, *Extending it* (the user, 2026-10-22, 2026-10-23): an
+    """`engines/transport-reuse.md` § 4, *Extending it* (the user, 2026-10-22, 2026-10-23): an
     extension changes what is computed per voltage; the shared values and
     the rungs that run once -- the seed, the leads -- are the finished
     calculation's, drawn at its values and never a control; its voltages
@@ -6297,8 +6297,8 @@ def test_an_extension_keeps_what_its_finished_calculation_computed_once(
     a fixed one, writing nothing, and answers what will be reused.  Since
     2.65.3 it also refuses, by name and writing nothing, a changed rename
     (*"a changed fixed value, or its rename or its label changed is refused
-    by name"*), an empty voltage list (§ 2a.10: *"an empty list is written
-    by neither"*) and a value the shared panel does not carry (§ 3.8.2: the
+    by name"*), an empty voltage list (`engines/transport.md` § 2a.10: *"an empty list is written
+    by neither"*) and a value the shared panel does not carry (`engines/transport-tab.md` § 3: the
     panel holds *"every value binding all five rungs"*); and what a request
     leaves out is the finished calculation's -- its voltages, their
     treatment, its junction and rename (*Describing it*: *"voltages typed
@@ -6384,7 +6384,7 @@ def test_an_extension_keeps_what_its_finished_calculation_computed_once(
 
 def test_task_setups_save_of_an_extension_writes_and_prep_says_what_it_means(
         reused):
-    """§ 2a.16, *Extending it*: *"The command line limits no value: a fixed
+    """`engines/transport-reuse.md` § 4, *Extending it*: *"The command line limits no value: a fixed
     value typed into the template is the person's, and the manifest names
     what it makes run again"*; `job-system.md`, *Changed after it ran*:
     *"nothing about what has run refuses an edit"*; § 4, the junction a
@@ -6479,7 +6479,7 @@ def test_a_rung_of_points_changed_after_its_prep_is_said_by_status(reused):
 
 
 def test_the_transport_tab_describes_a_calculation_that_reuses_one(reused):
-    """§ 2a.16, *On the page* and *Describing it*: the junction card's
+    """`engines/transport-reuse.md` § 11, *On the page*, and § 3, *Describing it*: the junction card's
     picker takes a transport calculation's folder -- the describe door
     answers its meta line, its junction's citation and `reuses` -- and
     Describe writes what `molbuilder describe --reuses` writes: its three
@@ -6521,7 +6521,7 @@ def test_the_transport_tab_describes_a_calculation_that_reuses_one(reused):
 
 def test_the_tab_cites_a_frame_set_of_the_junction_it_extends(
         reused, page, monkeypatch):
-    """§ 2a.16, *A frame set of the same junction* and *On the page*, on the
+    """`engines/transport-reuse.md` § 5, *A frame set of the same junction*, and § 11, *On the page*, on the
     Transport tab (`web/tabs.md` § 4), driven by its clicks: extending O,
     the page says EXTENDING O, draws neither the shared panel, the
     chemistry card nor the seed's and the leads' tabs, folds what O fixes
@@ -6673,7 +6673,7 @@ def _junction_edited(copy):
 
 def test_a_junction_that_does_not_read_is_said_and_the_points_still_read(
         junction, monkeypatch):
-    """§ 2a.12, *A record that does not read is said, never the whole report
+    """`engines/transport-results.md` § 11, *A record that does not read is said, never the whole report
     refused*: the composed junction edited by hand so it no longer reads --
     the report says why where it draws the junction, and every point still
     reads; a selection's PDOS and the data file, which name its atoms,
@@ -6715,7 +6715,7 @@ def test_a_junction_that_does_not_read_is_said_and_the_points_still_read(
 
 def test_the_report_says_why_its_junction_does_not_read(junction, page,
                                                         monkeypatch):
-    """`web/results.md` § 2.5; § 2a.12: the report of a calculation whose
+    """`web/results.md` § 2.5; `engines/transport-results.md` § 11: the report of a calculation whose
     composed junction no longer reads (the hand edit above) draws its curves
     and says, where the junction would be drawn, why it does not read.
     Opened as a person opens it: the Results tab on the calculation's
@@ -6749,7 +6749,7 @@ _SHARED_BROKEN = [
                          ids=[b[0] for b in _SHARED_BROKEN])
 def test_a_point_whose_shared_record_does_not_read_is_said_on_it_alone(
         junction, reused, monkeypatch, name, edited, said):
-    """§ 2a.12, *A record that does not read is said, never the whole report
+    """`engines/transport-results.md` § 11, *A record that does not read is said, never the whole report
     refused*: one transmission point of the fitted window, which shares
     energies with the finished calculation, has the record of what it
     shares broken in its deck -- that point is not done, in its reader's
@@ -6871,7 +6871,7 @@ def _comparisons(lines) -> set:
                                    "a point's shared energies"])
 def test_the_example_notebook_reads_the_calculation_a_person_names(
         junction, reused, which, tmp_path):
-    """`engines/transport.md` § 1.3, *The notebook*: its Part III, ``B`` set
+    """`engines/transport-physics.md` § 2.11, the notebook: its Part III, ``B`` set
     to a transport calculation, reads every point the calculation holds --
     each attempt's voltages, its frames, each frame's voltages, or the run
     itself where it has no point -- its lead's blocks, its runs' provenance notes, each
@@ -6889,7 +6889,7 @@ def test_the_example_notebook_reads_the_calculation_a_person_names(
     the cell rather than saying how to make one."""
     run = {"sweep": junction, "frames": junction.from_pair,
            "one voltage": junction.single,
-           # THE TWO LAYOUTS A REUSE MAKES (§ 2a.16): a frame set cited at
+           # THE TWO LAYOUTS A REUSE MAKES (`engines/transport-reuse.md`): a frame set cited at
            # one voltage, and a point whose energies lie in its `shared/`.
            "a frame set at one voltage": reused["framed"],
            "a point's shared energies": reused["fitted"]}[which]
@@ -6965,7 +6965,7 @@ def test_the_example_notebook_reads_the_calculation_a_person_names(
 
 def test_extending_what_an_older_molbuilder_finished_names_no_scratch_folder(
         junction, monkeypatch):
-    """`job-contracts.md` § 6.1b, `engines/transport.md` § 2a.16 (the user's
+    """`job-contracts.md` § 6.1b, `engines/transport-reuse.md` § 3 (the user's
     browser walk, 2026-12-16: extending `lowbias`, which an older molbuilder
     finished, the Transport tab said a notice naming
     `.molbuilder-plan-…/lowbias/lowbias.template.toml` beside the same notice

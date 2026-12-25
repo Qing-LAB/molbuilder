@@ -5,7 +5,7 @@ it is rendered from, and the modes derived from what the run leaves.
 nudges the free atoms (`MD.TypeOfRun FC`, one contiguous range) and writes
 `.FC`; everything after that is the one path both engines share.  The
 held-first sort is what makes a scattered held set a range
-(`model/overview.md` § 2.2), and the copy's order record is what puts the
+(`model/atom-index.md` § 3), and the copy's order record is what puts the
 answer back in the user order.  Every deck is read as the engine reads it,
 through the deck's reader (`parse.fdf`).
 """
@@ -64,7 +64,7 @@ def test_the_force_constant_deck_nudges_the_free_range_only(tmp_path,
 
 def test_a_deck_with_its_coordinates_beside_it_reads_as_one_deck(tmp_path,
                                                                 monkeypatch):
-    """`engines/vibration.md` § 5.11, part 4; `parse/fdf.read_deck`: the
+    """`engines/vibration-siesta-run.md` § 4; `parse/fdf.read_deck`: the
     force-constant deck prep writes reads its coordinates from
     `coordinates.fdf` beside it (libfdf's `%block Label < Filename`), and
     through the deck's one file reader it reads as one deck -- its atoms, their
@@ -122,7 +122,7 @@ def test_each_phase_s_record_lists_what_its_role_reads(tmp_path,
 
 
 #: (the person's values, the charges' keywords in the fc deck, an optical
-#: phase prepared) -- `engines/vibration.md` § 3.1, § 5.3, § 5.11, part 9.
+#: phase prepared) -- `engines/vibration.md` § 3.1, § 5.3; `engines/vibration-siesta-run.md` § 9.
 _SWITCH_ROWS = [
     ({}, True, False),                         # the defaults: IR on, Raman off
     ({"compute_ir": False}, False, False),
@@ -159,7 +159,7 @@ def test_compute_ir_and_compute_raman_reach_the_decks(
 
 
 #: (the person's values, the cutoff and the resolution the optical deck
-#: states, eV) -- `engines/vibration.md` § 3.1, § 5.11 part 9: the cutoff's
+#: states, eV) -- `engines/vibration.md` § 3.1; `engines/vibration-siesta-run.md` § 9: the cutoff's
 #: default its tight tier, 20 eV; the resolution 0.027 eV.
 _OPTICAL_ROWS = [
     ({"compute_raman": True}, 20.0, 0.027),
@@ -172,7 +172,7 @@ _OPTICAL_ROWS = [
 def test_the_optical_cutoff_and_resolution_reach_the_deck_in_ev(
         tmp_path, monkeypatch, values, cutoff_ev, broaden_ev):
     """*Optical spectrum cutoff* and *Optical resolution* are held in eV --
-    the unit a person reads them in (`engines/vibration.md` § 5.11, part 9)
+    the unit a person reads them in (`engines/vibration-siesta-run.md` § 9)
     -- and the optical deck states them so, read as SIESTA reads it, its
     unit word converted.  THE SILENT FAILURE: a value typed in eV written
     beside another unit's word, its energy 13.6 times off.  On 2.100.2 the
@@ -195,7 +195,7 @@ def test_the_optical_cutoff_and_resolution_reach_the_deck_in_ev(
 
 #: (the person's values, the Raman step the fc deck's `vibration` block
 #: states -- its rule and fraction -- and the words prep's count line says
-#: it in) -- `engines/vibration.md` § 5.3, § 5.11, part 9 (the user, 2026-11-22
+#: it in) -- `engines/vibration.md` § 5.3, `engines/vibration-raman.md` § 1 (the user, 2026-11-22
 #: and 2026-11-29: the step a choice, the fraction ½ unless set; 2026-12-07:
 #: half of each mode's zero-point amplitude the default).
 _STEP_ROWS = [
@@ -227,7 +227,7 @@ def test_the_raman_step_set_reaches_the_force_constant_deck(
     step item set says it has no effect here.  THE SILENT FAILURE: a step
     chosen on Task setup that never reaches the job, which then plans every
     call by the default; or one set with Raman off, silently ignored.
-    CONTRACT: `engines/vibration.md` § 5.3 (the block, v7), § 5.11, part 9 (the
+    CONTRACT: `engines/vibration.md` § 5.3 (the block, v7), `engines/vibration-raman.md` § 1 (the
     two items, prep's count line)."""
     from molbuilder.deck_record import extract_vibration_record
     from support.road import (CO2, described, prep_groups, road_tree,
@@ -363,7 +363,7 @@ def test_a_kind_step_its_finish_does_not_run_is_refused_at_prep(
 
 def test_a_run_keeps_its_own_copy_of_what_its_optical_calls_run_from(
         tmp_path, monkeypatch):
-    """`engines/vibration.md` § 5.11, part 2, *A run keeps its files* (the
+    """`engines/vibration-siesta-run.md` § 2, *A run keeps its files* (the
     user, 2026-11-21): the optical calls are opened while the run goes, so the
     run's `optical/` container holds its own copy of the stage's
     `optical/` files -- the deck, the run script, the coordinates, both
@@ -405,7 +405,7 @@ def test_a_run_keeps_its_own_copy_of_what_its_optical_calls_run_from(
 
 def test_the_run_scripts_finish_check_starts_the_bundle_isolated(
         tmp_path, monkeypatch):
-    """`configuration.md` § 2.3, *Each bundle starts isolated*: before the
+    """`execution/architecture.md` § 3.3, *Each bundle starts isolated*: before the
     engine starts, the run script asks the finish whether it loads on the
     job's python -- with ``-I``, so a ``PYTHONPATH`` the person's
     environment carries, here one holding a `numpy` that cannot load ahead

@@ -1,4 +1,4 @@
-"""The transport composite's RECORD — `engines/transport.md` § 2a.12.
+"""The transport composite's RECORD — `engines/transport-results.md`.
 
 TBtrans's own outputs are the truth this module reads: the k-averaged
 transmission file (``<label>.TBT.AVTRANS_<L>-<R>``, two columns E vs T)
@@ -16,7 +16,7 @@ current, with the
 figure TBtrans printed and the factor between them (:data:`CURRENT_MEANS`)
 -- and the provenance that says which junction built it — the citation (from
 ``slot-provenance.json``).  The junction it names (``junction_file``)
-carries its own order record in its sidecar (`model/overview.md` § 2.2a), so
+carries its own order record in its sidecar (`model/atom-index.md` § 4), so
 every index in the engine's order goes back to the user order.
 
 Reading is ASYNCHRONOUS by design, the same doctrine as the bench
@@ -25,13 +25,12 @@ summarizer: a point whose transmission has not run yet reads as
 its transmission reads as *failed*, in its run's own words — `summarize`
 is a reader, and nothing is produced on a host that has produced nothing.
 
-**COMPOSED ON READ** (`engines/transport.md` § 2a.12): every rung's state is
-the one status door's (`runstatus.jobset_status`, what `jobset status` and
-the Results tab's ladder say), and every point's its run's row there
-(`runs.concluded` for a run it has no rows for);
-the Results tab asks `/api/transport/record`, which composes the record
-each time it is opened, so a rung that ran since `summarize` is never shown
-as it was.
+**COMPOSED ON READ** (`engines/transport-results.md`): every rung's state is
+the one status door's (`runstatus.jobset_status`, what `jobset status` and the
+Results tab's ladder say), and every point's its run's row there
+(`runs.concluded` for a run it has no rows for); the Results tab asks
+`/api/transport/record`, which composes the record each time it is opened, so a
+rung that ran since `summarize` is never shown as it was.
 """
 from __future__ import annotations
 
@@ -75,8 +74,8 @@ CURRENT_MEANS = {
         "channels' currents as TBtrans printed each (empty when it printed "
         "only one)."),
     # A POINT THAT SHARES ENERGIES with a finished calculation's point
-    # (`engines/transport.md` § 2a.16): TBtrans printed its own run's
-    # energies' current alone.
+    # (`engines/transport-reuse.md`): TBtrans printed its own run's energies'
+    # current alone.
     "joined": (
         "A point sharing energies with a finished calculation's point: its "
         "current is summed over the joined grid -- each energy's transmission, times the grid's "
@@ -87,7 +86,8 @@ CURRENT_MEANS = {
 }
 
 #: THE CAVEAT that goes with any DFT-NEGF conductance (`engines/transport.md`
-#: § 1 and § 2a.12), carried on the result so every reader says it.
+#: § 1 and `engines/transport-results.md`), carried on the result so every
+#: reader says it.
 CAVEAT = (
     "A DFT-NEGF conductance with a plain GGA functional places the "
     "molecule's levels too close to the Fermi level, and so overestimates a "
@@ -152,15 +152,15 @@ def point_transmission(where, label: str, spin: str, *,
     """What TBtrans wrote at one point, read through the SIESTA family's
     parser (`tbtrans_nc.point_averages`, `model/parse.md` § 5e): its
     k-averaged transmission on the data file's energies, at full precision
-    (`engines/transport.md` § 2a.16) -- ``energy_ev`` and ``transmission``
-    **per spin channel, so G = G0 · T(E_F)** with G0 = 2e²/h: the
-    unpolarized file's T as it is; a polarized point's two channels
-    averaged, (T↑ + T↓)/2, each kept whole in ``channels`` and their sum in
-    ``transmission_total`` -- and ``transmission_file``.  :class:`RecordError`
-    names what is missing: a polarized deck whose run wrote one channel is
-    not done (`engines/transport.md` § 2a.12).  ``av`` is the point's
-    averages where the caller read them already (:func:`point_averages_of`,
-    one read for the transmission and the DOS)."""
+    (`engines/transport-reuse.md`) -- ``energy_ev`` and ``transmission`` **per
+    spin channel, so G = G0 · T(E_F)** with G0 = 2e²/h: the unpolarized file's
+    T as it is; a polarized point's two channels averaged, (T↑ + T↓)/2, each
+    kept whole in ``channels`` and their sum in ``transmission_total`` -- and
+    ``transmission_file``.  :class:`RecordError` names what is missing: a
+    polarized deck whose run wrote one channel is not done
+    (`engines/transport-results.md`).  ``av`` is the point's averages where the
+    caller read them already (:func:`point_averages_of`, one read for the
+    transmission and the DOS)."""
     if av is None:
         try:
             av = point_averages_of(where, label)
@@ -298,8 +298,8 @@ def landauer_current(energies: List[float], trans: List[float],
     on the mid-rule grid -- the window's spacing, ``spacing_ev``
     (`energies.spacing`) -- times the two leads' Fermi functions'
     difference, G0 times the sum in eV (`engines/transport.md` § 2a.10,
-    § 2a.16).  ``trans`` per spin channel, as :func:`point_transmission`
-    gives it."""
+    `engines/transport-reuse.md`).  ``trans`` per spin channel, as
+    :func:`point_transmission` gives it."""
     import numpy as np
     e = np.asarray(energies, dtype=float)
     # SIGNED: a negative voltage carries a negative current, as TBtrans's
@@ -353,11 +353,11 @@ def low_bias_iv(energies: List[float], trans: List[float],
 def joined_currents(read: Dict, volts: float, kt_ev: float,
                     spacing_ev: float) -> Dict:
     """A POINT THAT SHARES ENERGIES -- its current the record's, over its
-    joined grid (`engines/transport.md` § 2a.16), TBtrans's printed one
-    covering its own run's energies alone: :func:`landauer_current` of
-    ``read`` (:func:`point_transmission`'s, joined) on its deck's grid; a
-    polarized point's each channel beside its total.  It printed no
-    figure of its current (``printed_a`` empty)."""
+    joined grid (`engines/transport-reuse.md`), TBtrans's printed one covering
+    its own run's energies alone: :func:`landauer_current` of ``read``
+    (:func:`point_transmission`'s, joined) on its deck's grid; a polarized
+    point's each channel beside its total.  It printed no figure of its current
+    (``printed_a`` empty)."""
     e = read["energy_ev"]
     out: Dict = {"current_a": landauer_current(e, read["transmission"],
                                                volts, kt_ev, spacing_ev),
@@ -398,7 +398,7 @@ def result_folders(calc, stage: str, run: Optional[Path] = None
     point ``Point()`` at 0 V -- ``folder`` ``None`` while no run is open
     (`engines/transport.md` § 2a.11).  ``run`` is where the launch record
     lies; given, that run is read instead of the latest (the device run
-    the transmission gathered, § 2a.12)."""
+    the transmission gathered, `engines/transport-results.md`)."""
     from ..jobset.materialize import latest_attempt
     from ..jobset.points import rung_points_of
     from .stages import Point, points_in
@@ -433,7 +433,8 @@ def _stage_facts(calc, *, status) -> List[Dict]:
     * *electrode_L* / *electrode_R* -- **the lead's Fermi level**, as its
       run computed it: a lead is a periodic BULK run, whose E_F places its
       bands in the device; T(E)'s energies are measured from the device's
-      E_F, and `G = G0 * T(E_F)` is evaluated there (§ 2a.12).
+      E_F, and `G = G0 * T(E_F)` is evaluated there
+      (`engines/transport-results.md`).
     * *transmission* -- has its own `points` / `pending` / `failed` blocks.
 
     ``status`` is that door's answer, read once by the caller
@@ -447,7 +448,7 @@ def _stage_facts(calc, *, status) -> List[Dict]:
     tokens = {h.name: h.token for h in calc.homes()}
     # THE DEVICE RUNS THE TRANSMISSION READ, when it has read any -- the
     # device facts shown beside T(E) are each point's own, never the newest
-    # by itself (`engines/transport.md` § 2a.12); the rung's run its first
+    # by itself (`engines/transport-results.md`); the rung's run its first
     # point's.
     device_runs, device_unread = gathered_device_runs(calc)
     device_run = gathered_device_run(device_runs)
@@ -465,12 +466,12 @@ def _stage_facts(calc, *, status) -> List[Dict]:
                       "detail": s.detail,
                       # THE RUN IT IS A COPY OF, a run copied in from the
                       # finished calculation this one reuses
-                      # (`engines/transport.md` § 2a.16), and its words.
+                      # (`engines/transport-reuse.md`), and its words.
                       **({"copied_from": s.copied_from,
                           "copied_said": copied_in_said(s.copied_from)}
                          if s.copied_from else {})}
         # ITS COPY NOTE NOT READ, said on the rung as every record that does
-        # not read (§ 2a.12).
+        # not read (`engines/transport-results.md`).
         if s.start_unread:
             _say_unreadable(fact, s.start_unread)
         run = None
@@ -486,8 +487,9 @@ def _stage_facts(calc, *, status) -> List[Dict]:
         # points; TBtrans converges nothing and reports no total energy.
         answers = STAGE_FACT[name]
         # THE RUN THE TRANSMISSION GATHERED answers for itself when it is not
-        # the stage's newest (§ 2a.12: the device facts beside T(E) are that
-        # run's): its state in its own words, and a detail naming both.
+        # the stage's newest (`engines/transport-results.md`: the device facts
+        # beside T(E) are that run's): its state in its own words, and a detail
+        # naming both.
         newest = base / s.dir / s.attempt if s.dir and s.attempt else None
         another = run is not None and newest is not None and run != newest
         per_point = bool(rung_points_of(calc, name)
@@ -501,7 +503,8 @@ def _stage_facts(calc, *, status) -> List[Dict]:
                     f"newest run is {s.dir}/{s.attempt}: {s.detail}")
         if another:
             # THE RUN IT IS A COPY OF, the gathered run's own -- never the
-            # newest run's beside the other's figures (§ 2a.16).
+            # newest run's beside the other's figures
+            # (`engines/transport-reuse.md`).
             from ..runrecord import LaunchRecordError, copied_of
             fact.pop("copied_from", None)
             fact.pop("copied_said", None)
@@ -518,11 +521,12 @@ def _stage_facts(calc, *, status) -> List[Dict]:
             _say_unreadable(fact, *device_unread)
         # EVERY SWEPT RUNG'S POINTS, as the status door reads them: the
         # folder each ran in, what it started from and what it alone took
-        # (§ 2a.11, § 2a.12) -- the provenance chain's per-point lines, for
-        # a product rung (the transmission) as for the device.  THE RUN THE
-        # TRANSMISSION GATHERED answers for its own points when it is not
-        # the stage's newest (§ 2a.12): the same per-point reader
-        # (`continuation.point_rows`), asked for that run.
+        # (§ 2a.11, `engines/transport-results.md`) -- the provenance chain's
+        # per-point lines, for a product rung (the transmission) as for the
+        # device.  THE RUN THE TRANSMISSION GATHERED answers for its own points
+        # when it is not the stage's newest (`engines/transport-results.md`):
+        # the same per-point reader (`continuation.point_rows`), asked for that
+        # run.
         points = s.points
         points_run = newest
         gathered = None
@@ -626,8 +630,8 @@ def _periodic_shift(base: Path, folder: Path) -> Optional[Dict]:
     ``folder``'s own output, else of the run it continued from, back along
     the chain of runs to where it began (TranSIESTA carries the E_F over in
     the density file a run continues from, so the shift printed there is
-    this run's; `engines/transport.md` § 2a.12) -- or ``None`` when no run
-    of the chain is in the folder to say it."""
+    this run's; `engines/transport-results.md`) -- or ``None`` when no run of
+    the chain is in the folder to say it."""
     from ..runrecord import LaunchRecordError, read_continued_from
     seen: set = set()
     while folder is not None and folder.is_dir() and folder not in seen:
@@ -649,7 +653,7 @@ def gathered_device_runs(calc) -> Tuple[Dict[str, Path], List[str]]:
     """THE DEVICE RUN EACH TRANSMISSION POINT GATHERED, by the device
     point's folder below its run (``v0.2``, ``f001/v0.2``) -- read from each
     point's own ``.gathered-from`` (`runrecord.read_gathered_from`), the run
-    above the device point named there (`engines/transport.md` § 2a.12: the
+    above the device point named there (`engines/transport-results.md`: the
     provenance is what was gathered, never the newest run by file time).  A
     point a launch took over keeps the device run it was computed from,
     whatever the new run gathered (§ 2a.11, *Launched again*), so one
@@ -721,7 +725,7 @@ def _science(out: Path) -> Dict:
     fact["scf_converged"] = res.scf_converged
     frames = res.frames or []
     info = res.runtime_info or {}
-    # THE ENGINE THAT RAN IT (`engines/transport.md` § 2a.12).
+    # THE ENGINE THAT RAN IT (`engines/transport-results.md`).
     version = engine_version(info)
     if version:
         fact["engine_version"] = version
@@ -743,11 +747,11 @@ def _science(out: Path) -> Dict:
         fact["scf_phase_words"] = info["scf_phase_words"]
     if info.get("scf_phases"):
         fact["scf_phases"] = info["scf_phases"]
-    # THE PERIODIC START'S SHIFT (`engines/transport.md` § 2a.12): the
-    # `ts-Vha` TranSIESTA printed in the device cell's SCF before its NEGF
-    # cycles -- the shift between the device's zero and the seed's.  A run
-    # continued from a density file has no periodic start
-    # (:func:`_periodic_shift` follows its chain).
+    # THE PERIODIC START'S SHIFT (`engines/transport-results.md`): the `ts-Vha`
+    # TranSIESTA printed in the device cell's SCF before its NEGF cycles -- the
+    # shift between the device's zero and the seed's.  A run continued from a
+    # density file has no periodic start (:func:`_periodic_shift` follows its
+    # chain).
     from ..parse.engines.siesta_grammar import (PHASE_NEGF, PHASE_PERIODIC,
                                                 rows_of_phase)
     periodic = [c for c in rows_of_phase(hist, PHASE_PERIODIC)
@@ -755,22 +759,24 @@ def _science(out: Path) -> Dict:
     if periodic:
         fact["periodic"] = {"vha_ev": periodic[-1]["vha_ev"]}
     # THE NEGF PHASE'S OWN FIGURES -- never the periodic start's
-    # (`engines/transport.md` § 2a.12): its last row's E_F and charge, and
-    # how many cycles it ran.
+    # (`engines/transport-results.md`): its last row's E_F and charge, and how
+    # many cycles it ran.
     negf = rows_of_phase(hist, PHASE_NEGF)
     if negf:
         last = negf[-1]
         # `vha_ev` is the last NEGF cycle's `ts-Vha`, as TranSIESTA printed
-        # it -- a value, not the shift between the two zeros (§ 2a.12).
+        # it -- a value, not the shift between the two zeros
+        # (`engines/transport-results.md`).
         fact["negf"] = {"cycles": len(negf),
                         **{k: last[k] for k in ("ef", "dq", "charges",
                                                 "energy", "vha_ev")
                            if k in last}}
-        # THE CONTOUR THE DENSITY WAS INTEGRATED ON (§ 2a.12: "the contour
-        # and pole count TranSIESTA used"), from the engine's own start-up
-        # echo (`siesta_reader` keeps it under `runtime_info.transiesta`):
-        # the equilibrium contour's pole count, and the non-equilibrium
-        # line's window and points when the run had a bias.
+        # THE CONTOUR THE DENSITY WAS INTEGRATED ON
+        # (`engines/transport-results.md`: "the contour and pole count
+        # TranSIESTA used"), from the engine's own start-up echo
+        # (`siesta_reader` keeps it under `runtime_info.transiesta`): the
+        # equilibrium contour's pole count, and the non-equilibrium line's
+        # window and points when the run had a bias.
         contour = _contour_facts((info.get("transiesta") or {})
                                  .get("contours") or {})
         if contour:
@@ -780,9 +786,9 @@ def _science(out: Path) -> Dict:
         # THE RUN'S FERMI LEVEL, from the last SCF cycle of the last frame
         # -- the converged one: a lead's its bulk's, the seed's the periodic
         # junction's, the device's its NEGF loop's (the last row is NEGF) --
-        # the one T(E)'s energies are measured from (§ 2a.12).
-        # Asked by the COLUMN, so adding a third lead one day is a table
-        # row and not a third name here.
+        # the one T(E)'s energies are measured from
+        # (`engines/transport-results.md`).  Asked by the COLUMN, so adding a
+        # third lead one day is a table row and not a third name here.
         for cyc in reversed(hist):
             if cyc.get("ef") is not None:
                 fact["fermi_ev"] = cyc["ef"]
@@ -794,13 +800,13 @@ def _bridge_charge_from_0v(points: List[Dict],
                            ran_at: Optional[float] = None) -> None:
     """Each device point's ``negf.d_change_from_0v_e``: ``D(V) - D(0 V)``,
     the bridge's net Mulliken population at its voltage less its frame's at
-    0 V, both the last NEGF cycle's (`engines/transport.md` § 2a.12, *The
-    device's charges*) -- set where both are stated and the 0 V point is
-    done, its run finished and its SCF converged; a 0 V point that is not
-    is no reference.  A frame's later voltages start from the previous
-    voltage's density, so 0 V is the one reference every voltage of a
-    frame shares.  ``ran_at``: the voltage of a device that runs once, whose
-    one entry states none."""
+    0 V, both the last NEGF cycle's (`engines/transport-results.md` § 8, *The
+    device's charges*) -- set where both are stated and the 0 V point is done,
+    its run finished and its SCF converged; a 0 V point that is not is no
+    reference.  A frame's later voltages start from the previous voltage's
+    density, so 0 V is the one reference every voltage of a frame shares.
+    ``ran_at``: the voltage of a device that runs once, whose one entry states
+    none."""
     def volts(p) -> Optional[float]:
         v = p.get("bias_v") if ran_at is None else ran_at
         return None if v is None else float(v)
@@ -864,7 +870,7 @@ def _points_read(calc, name: str, run: Path, rung: Dict):
 def _say_unreadable(fact: Dict, *said: str) -> None:
     """RECORDS THAT DO NOT READ, said on the rung (``unreadable``) -- each
     sentence beside those said before, never one over another, and never
-    the whole record refused (`engines/transport.md` § 2a.12)."""
+    the whole record refused (`engines/transport-results.md`)."""
     fact["unreadable"] = "; ".join(
         [*([fact["unreadable"]] if fact.get("unreadable") else []), *said])
 
@@ -872,9 +878,9 @@ def _say_unreadable(fact: Dict, *said: str) -> None:
 #: WHERE A POINT CAME FROM AND WHAT IT TOOK, as its run's row states it --
 #: the status door's reading of its run index's ``taken_from``, its
 #: ``.continued-from`` and ``.gathered-from`` (`StageStatus.points`;
-#: `engines/transport.md` § 2a.12), said by the one composer
-#: (``came_from``, `runrecord.point_source`): why its start is not known
-#: where that does not read, and the run copied in it lies in (§ 2a.16).
+#: `engines/transport-results.md`), said by the one composer (``came_from``,
+#: `runrecord.point_source`): why its start is not known where that does not
+#: read, and the run copied in it lies in (`engines/transport-reuse.md`).
 _PROVENANCE = ("came_from", "started_from", "continued_from", "taken_from",
                "start_unread", "copied_from", "took")
 
@@ -992,7 +998,7 @@ def _chain(base: Path, stages: List[Dict]) -> List[Dict]:
         # A SWEPT RUN'S POINTS, each with what it started from and what it
         # alone took (the status door's reading, carried by the rung's
         # facts) -- a transmission point's device Hamiltonian, a device
-        # point's start (§ 2a.11, § 2a.12).
+        # point's start (§ 2a.11, `engines/transport-results.md`).
         if st.get("taken"):
             row["points"] = list(st["taken"])
         out.append(row)
@@ -1033,7 +1039,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     split, `spectra.displacement_sweep`).  Raises :class:`RecordError` when
     no point has its transmission -- an empty record would say less than
     the refusal -- unless ``partial``: the Results tab's read, where a
-    ladder in progress has a report (`engines/transport.md` § 2a.12).
+    ladder in progress has a report (`engines/transport-results.md`).
     """
     from ..parse.sidecars.transport import TRANSPORT_RESULT_SCHEMA
     from ..parse.dirs.job import FINAL_STATES, NOT_ENDED_STATES
@@ -1059,8 +1065,8 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     base_dir = calc.base
     base, task = Path(base_dir), calc.task
     # THE COMPOSED JUNCTION, or why it does not read -- said, never the
-    # whole report refused (`engines/transport.md` § 2a.12; F12's review,
-    # E-D1: an HTML 500 on Results, a traceback from `summarize`).
+    # whole report refused (`engines/transport-results.md`; F12's review, E-D1:
+    # an HTML 500 on Results, a traceback from `summarize`).
     try:
         recorded, junction_unread = recorded_junction(base), None
     except compose_refusals() as exc:
@@ -1077,7 +1083,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     regions = device_regions(junction)
     # THE JUNCTION'S ATOM INDEX MAP, as the transmission's deck writes it
     # (`runs.stage_atom_map`) -- which each point's kept reading must
-    # state (`model/overview.md` § 2.2b, F7).
+    # state (`model/atom-index.md` § 5.2, F7).
     from ..runs import stage_atom_map
     junction_atoms = (stage_atom_map(junction.n_atoms, junction.atom_order,
                                      task.calculation, window_rung())
@@ -1137,7 +1143,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
                 reader = read_output(output)
                 now = reader.now()
                 # THE TBTRANS THAT RAN IT -- the family's one read
-                # (`engines/transport.md` § 2a.12).
+                # (`engines/transport-results.md`).
                 version = engine_version(reader.runtime_info)
                 keep_reading(output, version_of(output), reader.finish())
             except OSError:
@@ -1162,16 +1168,17 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             continue
         # WHAT ITS RUN COMPUTES, beside what it shares -- the energies of
         # its grid its own run computes, and those the finished point holds
-        # (`engines/transport.md` § 2a.16): its deck's record, said beside
-        # its loop, which counts its own run's energies.
+        # (`engines/transport-reuse.md`): its deck's record, said beside its
+        # loop, which counts its own run's energies.
         try:
             sharing = sharing_of(where)
         except DeckRecordUnreadable as exc:
             # ITS DECK'S RECORD OF WHAT IT SHARES DOES NOT READ: said on this
-            # point alone, never the whole record refused (§ 2a.12) -- one
-            # that finished is not done, in the words status gives its row
-            # (`continuation.point_done`); one not ended is said once it
-            # ends, its progress said now.
+            # point alone, never the whole record refused
+            # (`engines/transport-results.md`) -- one that finished is not
+            # done, in the words status gives its row
+            # (`continuation.point_done`); one not ended is said once it ends,
+            # its progress said now.
             if state == "finished":
                 failed.append({**at, "attempt": rel, "state": "finished",
                                "why": str(exc)})
@@ -1208,7 +1215,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             spin = spin_of(params)
             # ITS GRID, JOINED -- its own run's energies and those it shares
             # with a finished calculation's point (`energies.joined`,
-            # `engines/transport.md` § 2a.16).
+            # `engines/transport-reuse.md`).
             read = joined(where, lambda f: point_transmission(
                 f, task.label, spin, av=_averages(f)))
         except (OSError, ValueError, RecordError) as exc:
@@ -1234,8 +1241,8 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             dos, dos_why = None, NO_CURVE
         if dos is not None and "device_atoms" in dos:
             # THE ATOMS ITS DOS COVERS, in the user order, as the record
-            # names every atom (`model/overview.md` § 2.2a, I1) -- never
-            # by engine index under the record's name for them.
+            # names every atom (`model/atom-index.md` § 4.2, I1) -- never by
+            # engine index under the record's name for them.
             engine = dos.pop("device_atoms")
             if junction is not None:
                 dos["device_atoms"] = sorted(
@@ -1262,8 +1269,8 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
         # run or the finished one this one reuses -- in the one composer's
         # words (``came_from``), as the ladder says it (`runstatus.every_run`);
         # and the run it is a copy of, a point of a run copied in from the
-        # finished calculation (§ 2a.16, `runrecord.copied_of`) -- the data
-        # file's, never said of the point.
+        # finished calculation (`engines/transport-reuse.md`,
+        # `runrecord.copied_of`) -- the data file's, never said of the point.
         from ..runrecord import LaunchRecordError, copied_of
         taken = row.get("taken_from") if row is not None else None
         came = row.get("came_from") if taken else None
@@ -1273,12 +1280,13 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             try:
                 copied = copied_of(base, where)
             except LaunchRecordError as exc:
-                # SAID ON THE RUNG, never the whole record refused (§ 2a.12).
+                # SAID ON THE RUNG, never the whole record refused
+                # (`engines/transport-results.md`).
                 copied = None
                 _say_unreadable(rung, f"{pt.words()}: {exc}")
-        # ITS CURRENT, and which it is (`engines/transport.md` § 2a.16): the
-        # printed figures' total, or -- for a point that shares energies --
-        # the record's over its joined grid.
+        # ITS CURRENT, and which it is (`engines/transport-reuse.md`): the
+        # printed figures' total, or -- for a point that shares energies -- the
+        # record's over its joined grid.
         currents = point_currents(now, spin)
         currents.update(
             joined_currents(read, pt.volts or 0.0,
@@ -1295,7 +1303,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
                 if frame_set is not None else []),
             "attempt": rel,
             # ITS STATE, as a pending or failed point states its own
-            # (`engines/transport.md` § 2a.12).
+            # (`engines/transport-results.md`).
             "state": state,
             **read,
             # G/G0 = T(E_F), the one rule (`conductance.at_fermi`), which a
@@ -1304,8 +1312,8 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             # THE TOTAL, and the figure it came from (`CURRENT_MEANS`), with
             # the run's k-sampling.
             **currents,
-            # THE WINDOW AND ITS POINTS, as written (`engines/transport.md`
-            # § 2a.12).
+            # THE WINDOW AND ITS POINTS, as written
+            # (`engines/transport-results.md`).
             "window_ev": [min(energies), max(energies)],
             "n_energies": len(energies),
             **shares,
@@ -1341,9 +1349,9 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
                                         (FAILED, failed)) if got))
 
     try:
-        # A PAGE STILL OPENS (`engines/transport.md` § 3.8.1): the Results
-        # tab's read draws a refused average where the average would be;
-        # the record `summarize` writes is refused by name.
+        # A PAGE STILL OPENS (`engines/transport-tab.md` § 2): the Results
+        # tab's read draws a refused average where the average would be; the
+        # record `summarize` writes is refused by name.
         average = (average_said if partial else average_block)(
             frames_had(calc) if junction is not None or junction_unread
             else None, frame_set,
@@ -1384,9 +1392,10 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
         # the field.  A self-consistent sweep is T(E, V), and a single bias
         # its own SCF at its voltage: neither carries that caveat.
         #
-        # Recorded here, not decided in the browser: § 2a.12 requires the
-        # treatment NAMED BESIDE THE CURVE and not in metadata, because "the
-        # two kinds of I-V are different claims and look identical on a plot".
+        # Recorded here, not decided in the browser:
+        # `engines/transport-results.md` requires the treatment NAMED BESIDE
+        # THE CURVE and not in metadata, because "the two kinds of I-V are
+        # different claims and look identical on a plot".
         "treatment": treatment,
         # WHETHER THE LOW-BIAS APPROXIMATION WAS MADE, the flag itself and
         # its words (`engines/transport.md` § 2a.10, *The labelling rule*).
@@ -1412,9 +1421,9 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
                   [pt.frame for pt in rung_points_of(calc, window_rung())]
                   or [None], polarized),
         # THE FRAMES' AVERAGE at each voltage -- their post-process's
-        # (`frame_average`, § 2a.12) -- and the frame set it is taken over,
-        # cited: the pair and its files' sha256, its rows as written with
-        # their meanings; null for one structure.
+        # (`frame_average`, `engines/transport-results.md`) -- and the frame
+        # set it is taken over, cited: the pair and its files' sha256, its rows
+        # as written with their meanings; null for one structure.
         "average": average,
         "frame_set": citation_block(
             junction.restored() if junction is not None else None,
@@ -1431,7 +1440,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
             "slot": provenance,
             # WHAT EACH RUNG WAS GATHERED FROM -- its attempt's
             # `.gathered-from`, never the newest attempt by file time
-            # (`engines/transport.md` § 2a.12).
+            # (`engines/transport-results.md`).
             "chain": _chain(base, stages),
         },
         "caveat": CAVEAT,
@@ -1445,7 +1454,7 @@ def collect_record(calc, *, partial: bool = False) -> Dict:
     # THE RUNG SAYS ITS RUNNING POINT'S LOOP, naming the point, how many
     # points are still to come after it, and the last finished point's
     # loop -- what a point still to come is judged by; nothing projects it
-    # (`engines/transport.md` § 2a.12).
+    # (`engines/transport-results.md`).
     at_i = next((i for i, p in enumerate(pending)
                  if p.get("state") == "running" and p.get("progress")), None)
     if at_i is not None:
@@ -1496,7 +1505,7 @@ def device_orbital_index(calc) -> Optional[Path]:
     """The device run's ``<label>.ORB_INDX`` -- each atom's basis, in its
     order -- of the device run the transmission gathered, at the first point
     holding one: one junction, one basis at every point
-    (`engines/transport.md` § 2a.12, *A PDOS of the atoms you choose, from
+    (`engines/transport-results.md` § 6, *A PDOS of the atoms you choose, from
     the files*); ``None`` where no device run holds one."""
     from ..runfiles import SIESTA_ORB_INDX
     from ..runs import run_of
@@ -1524,10 +1533,10 @@ def selection_pdos(calc, bias_v: float, atoms, orbitals: str,
     composed junction's atom order.  ``atoms`` are
     named in the user order, the order the report draws the junction in,
     and so are the answer's ``atoms`` and ``outside_device``
-    (`model/overview.md` § 2.2a, I1, I3); an index that is not one of the
-    junction's atoms is refused by name.  ``frame`` is the frame's index,
-    named for a frame set and for nothing else.  :class:`RecordError` names
-    what is missing."""
+    (`model/atom-index.md` § 4.2, I1, I3); an index that is not one of the
+    junction's atoms is refused by name.  ``frame`` is the frame's index, named
+    for a frame set and for nothing else.  :class:`RecordError` names what is
+    missing."""
     from ..atom_permutation import AtomIndexError
     from .rung import frames_had
     from .stages import Point, same_volts
@@ -1572,7 +1581,7 @@ def selection_pdos(calc, bias_v: float, atoms, orbitals: str,
                for v in treatment_run(calc)[1]):
         raise RecordError(f"no transmission point at {volts_words(bias_v)}")
     # THE SELECTION CROSSES INTO THE JUNCTION'S ORDER through its own order
-    # record, and the answer's atoms back (`model/overview.md` § 2.2a, I3):
+    # record, and the answer's atoms back (`model/atom-index.md` § 4.2, I3):
     # the runs list the atoms as the composed junction does.
     from .compose import recorded_junction
     from .rung import compose_refusals
@@ -1601,7 +1610,7 @@ def selection_pdos(calc, bias_v: float, atoms, orbitals: str,
     # reading's own orbital counts are held against it (`tbtnc._orbitals_of`).
     orb = device_orbital_index(calc)
     # THE SELECTION, each atom one of the junction's -- refused by name
-    # otherwise, never wrapped (`model/overview.md` § 2.2a).
+    # otherwise, never wrapped (`model/atom-index.md` § 4.4).
     try:
         mine = junction.map_from_user_index(atoms)
     except AtomIndexError as exc:
@@ -1660,24 +1669,22 @@ def treatment_run(calc) -> Tuple[Optional[str], List[float]]:
 def _iv(base: Path, voltages: List[float], treatment: str,
         points_out: List[Dict], frames: List[Optional[int]],
         polarized: bool) -> Dict:
-    """The record's I-V block -- PER FRAME (`engines/transport.md` § 2a.12):
+    """The record's I-V block -- PER FRAME (`engines/transport-results.md`):
     columns ``frame`` (each row's frame, ``None`` on a calculation with no
-    frame axis), ``voltages_v``, ``current_a``.
-    ``computed`` says where the currents came from: ``tbtrans`` -- each
-    point's own printed integral -- or ``low-bias-approximation`` -- the record's
-    integral of each frame's own 0 V slice for every listed voltage, with
-    the Fermi tails at the electronic temperature that point's deck states
-    (§ 2a.10).  The frames share one transmission deck, so ``kt_ev``,
-    ``window_ev`` and the ``notes`` are the block's: each ``{frame, bias_v,
-    note}`` -- a voltage whose window reaches past the slice's, or a frame
-    whose 0 V point has not run, its ``bias_v`` ``None``: one form
-    for the page, the table `summarize` prints and the data file, which has
-    no row axis.  A POLARIZED calculation adds
-    ``current_up_a`` and ``current_down_a``, each spin's current beside the
-    total
+    frame axis), ``voltages_v``, ``current_a``.  ``computed`` says where the
+    currents came from: ``tbtrans`` -- each point's own printed integral -- or
+    ``low-bias-approximation`` -- the record's integral of each frame's own 0 V
+    slice for every listed voltage, with the Fermi tails at the electronic
+    temperature that point's deck states (§ 2a.10).  The frames share one
+    transmission deck, so ``kt_ev``, ``window_ev`` and the ``notes`` are the
+    block's: each ``{frame, bias_v, note}`` -- a voltage whose window reaches
+    past the slice's, or a frame whose 0 V point has not run, its ``bias_v``
+    ``None``: one form for the page, the table `summarize` prints and the data
+    file, which has no row axis.  A POLARIZED calculation adds ``current_up_a``
+    and ``current_down_a``, each spin's current beside the total
     (`web/results.md` § 2.5): TBtrans's printed figures, or under the
-    approximation each spin's own integral, :func:`low_bias_iv` of that
-    spin's T(E, 0) by :func:`channel_current`."""
+    approximation each spin's own integral, :func:`low_bias_iv` of that spin's
+    T(E, 0) by :func:`channel_current`."""
     from ..structure import frame_words
     from .energies import spacing, window_of
     from .stages import same_volts
@@ -1757,18 +1764,18 @@ def write_record(base_dir, record: Dict) -> Path:
 
 def fermi_frames(stages: List[Dict]) -> Optional[Dict]:
     """THE FERMI LEVELS, EACH IN ITS RUN'S OWN FRAME, said once for every
-    reader (`engines/transport.md` § 2a.12).  The seed's and the leads' E_F
-    are in their periodic cells, where the cell-average potential is zero.
+    reader (`engines/transport-results.md`).  The seed's and the leads' E_F are
+    in their periodic cells, where the cell-average potential is zero.
     TranSIESTA fixes the Hartree potential on the boundary plane instead and
     reports the device's E_F against that: the `ts-Vha` it printed in its
     periodic start -- the device cell's SCF before the NEGF cycles -- is the
     shift between the two zeros, so ``device_ef + vha`` is the device's E_F
-    back in the seed's frame, beside the seed's own, their difference a
-    number and no verdict.  A run continued from a density file has no
-    periodic start; the shift is the one printed where its chain began, that
-    run named (`_periodic_shift`), and with none the device's E_F is given
-    alone, saying why.  Nothing here enters T(E), G or the I-V.  ``None``
-    until the device has a NEGF E_F."""
+    back in the seed's frame, beside the seed's own, their difference a number
+    and no verdict.  A run continued from a density file has no periodic start;
+    the shift is the one printed where its chain began, that run named
+    (`_periodic_shift`), and with none the device's E_F is given alone, saying
+    why.  Nothing here enters T(E), G or the I-V.  ``None`` until the device
+    has a NEGF E_F."""
     by = {st["stage"]: st for st in stages}
     device = by.get(DEVICE_RUNG) or {}
     dev = device.get("negf") or {}
@@ -1834,8 +1841,9 @@ LOW_BIAS_SAID = {
 
 
 #: WHAT EACH TREATMENT'S I-V IS ENTITLED TO BE CALLED, beside the curve
-#: (`engines/transport.md` § 2a.10, § 2a.12) -- the one wording, which the
-#: record carries and both the Results report and `summarize` print.
+#: (`engines/transport.md` § 2a.10, `engines/transport-results.md`) -- the one
+#: wording, which the record carries and both the Results report and
+#: `summarize` print.
 TREATMENT_NOTE = {
     SINGLE_BIAS: ("One device SCF and one transmission, at the one "
                     "voltage: T(E) there, with no approximation beyond the "

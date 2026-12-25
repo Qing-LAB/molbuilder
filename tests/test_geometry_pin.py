@@ -24,7 +24,7 @@ Keys of a ``[[case]]``:
     label set edited by hand.
 ``marked``
     ``true``: the pair as a viewer of a run whose deck states no order holds
-    it -- ``order_unstated`` (`model/overview.md` § 2.2b, F4).
+    it -- ``order_unstated`` (`model/atom-index.md` § 5.2, F4).
 ``stated``
     the ``atoms_listed_by`` the written pair's sidecar states; and the
     pair's read then says ``read_said``.

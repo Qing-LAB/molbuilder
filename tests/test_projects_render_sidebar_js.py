@@ -2,7 +2,7 @@
 
 The renderSidebar function is the single point of selection-state-to-
 DOM sync.  Wired as a ``projects.onChange`` subscriber so every
-``setShared`` / ``navigateTo`` automatically syncs the entry-marker
+``setShared`` automatically syncs the entry-marker
 + status line -- no inline DOM-mutation calls from click handlers.
 
 These tests verify:

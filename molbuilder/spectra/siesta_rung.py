@@ -2,8 +2,9 @@
 engine (`execution/architecture.md` § 3.3): its builder,
 :func:`siesta_vibration_rung_of`, is the pair's ``rung`` part, which the
 conductor resolves (`jobset.prep`); one run of points in phases
-(`engines/vibration.md` § 5.11), its force-constant deck's `vibration` block
-(:func:`_vibration_block`) built where the stage's resolved config is held.
+(`engines/vibration-siesta-run.md`), its force-constant deck's `vibration`
+block (:func:`_vibration_block`) built where the stage's resolved config is
+held.
 """
 from __future__ import annotations
 
@@ -18,19 +19,20 @@ def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
                      struct) -> dict:
     """A SIESTA force-constant deck's `vibration` block, format v7: the
     facts the run's finish reads and no SIESTA keyword states
-    (`engines/vibration.md` § 5.3, § 5.11, part 4), built here because only
-    `prep` holds all of them -- the stage, its resolved config, the
-    molbuilder rendering the deck -- and *Raman for*, the modes on with no
-    weight given (`select_modes`; `engines/vibration.md` § 5.12, part 0),
-    and the *Raman step*, how far each of
-    its calls pushes along its mode -- the two facts of that phase no
-    keyword states.  ``criterion`` is the relaxation phase's own ``relax_force_tol``
+    (`engines/vibration.md` § 5.3, `engines/vibration-siesta-run.md` § 4),
+    built here because only `prep` holds all of them -- the stage, its resolved
+    config, the molbuilder rendering the deck -- and *Raman for*, the modes on
+    with no weight given (`select_modes`; `engines/vibration-raman.md` § 3),
+    and the *Raman step*, how far each of its calls pushes along its mode --
+    the two facts of that phase no keyword states.  ``criterion`` is the
+    relaxation phase's own ``relax_force_tol``
     -- the force the reference geometry is relaxed to, and judged by.
     ``struct`` is the structure the deck is written from, whose atoms'
     masses the block states (`chemistry.atomic_mass`, I3).  The relaxation
     record is the `relax` call's, read from the run's index at the finish
-    (§ 5.11, part 3), never written here.  The structure's notes go in with
-    the earlier run's records left behind (`info_without_run_records`)."""
+    (`engines/vibration-siesta-run.md` § 3), never written here.  The
+    structure's notes go in with the earlier run's records left behind
+    (`info_without_run_records`)."""
     from .. import __version__ as _mb_version
     from ..chemistry import atomic_mass
     from ..siesta.vibration_phases import OPTICAL, phases_on
@@ -74,20 +76,21 @@ def _vibration_block(stage: str, cfg, *, criterion, criterion_from: str,
 
 def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
                              reuse=None) -> Rung:
-    """A SIESTA vibration's rung -- ONE RUN OF POINTS (`engines/vibration.md`
-    § 5.11): the relaxation, the force constants and the optical calls,
-    each phase a point of the run with its own deck, written for its part
-    by the one deck writer (§ 5.11, part 4) from the structure as given -- the
-    atoms in the order the force-constant run needs, the held ones first,
-    on a COPY whose order record its deck states and the job's finish
-    inverts (`model/overview.md` § 2.2a, I5); the user order never reaches
-    the engine and the sorted order never reaches a person.  Every phase's
-    deck is written at the structure's coordinates; what a call computes
-    at is its own `coordinates.fdf`, written by the run's plan step
-    (§ 5.11, part 3).  Which phases run is the stage's config's: each `PHASES`
-    row's switch (`already_relaxed` turns the relaxation off,
-    `compute_raman` off the optical calls).  Each phase's run script
-    is rendered with its own `resumes` (:attr:`Rung.wrapper_at`); its
+    """A SIESTA vibration's rung -- ONE RUN OF POINTS
+    (`engines/vibration-siesta-run.md`): the relaxation, the force constants
+    and the optical calls, each phase a point of the run with its own deck,
+    written for its part by the one deck writer
+    (`engines/vibration-siesta-run.md` § 4) from the structure as given -- the
+    atoms in the order the force-constant run needs, the held ones first, on a
+    COPY whose order record its deck states and the job's finish inverts
+    (`model/atom-index.md` § 4.2, I5); the user order never reaches the engine
+    and the sorted order never reaches a person.  Every phase's deck is written
+    at the structure's coordinates; what a call computes at is its own
+    `coordinates.fdf`, written by the run's plan step
+    (`engines/vibration-siesta-run.md` § 3).  Which phases run is the stage's
+    config's: each `PHASES` row's switch (`already_relaxed` turns the
+    relaxation off, `compute_raman` off the optical calls).  Each phase's run
+    script is rendered with its own `resumes` (:attr:`Rung.wrapper_at`); its
     report steps and the kind's own steps are every run of points'
     (`PointOfRun`, the kind table's ``steps``)."""
     from ..siesta.vibration_phases import (FC, PHASES, RELAX, Call, phase,
@@ -99,7 +102,7 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
     from ..jobset.naming import stage_home
     base, task = calc.base, calc.task
     # THE GEOMETRY IN THE USER ORDER, then sorted as every prep sorts
-    # (`model/overview.md` § 2.2a, I3-I5): the structure as given, every
+    # (`model/atom-index.md` § 4.2, I3-I5): the structure as given, every
     # phase's deck at it.  THE ORDER RECORD RIDES THE COPY into its deck's
     # ATOM-METADATA block (I5): the deck states the way back, beside the job.
     struct = structure_for(task, base)
@@ -108,9 +111,10 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
     log.step(f"the atom order the engine needs -- {key}, {struct.n_atoms} "
              f"atoms; the deck states its order record")
     cfg0 = pset[0].render_config()
-    # THE PHASES THIS STAGE RUNS, by the table's switches (§ 5.11, part 1) --
-    # each a point of the run: its folder below the stage, holding the
-    # phase's deck and run script every call of it copies (§ 5.11, part 2).
+    # THE PHASES THIS STAGE RUNS, by the table's switches
+    # (`engines/vibration-siesta-run.md` § 1) -- each a point of the run: its
+    # folder below the stage, holding the phase's deck and run script every
+    # call of it copies (`engines/vibration-siesta-run.md` § 2).
     on = phases_on(cfg0)
     # EACH PHASE'S ROLE IS ONE ITS KIND NAMES: the phase table
     # travels beside the job and cannot ask the kind table, so prep asks it
@@ -151,10 +155,10 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
                    if part == FC and not element.is_trial else {})}
 
     def wrapper_at(point):
-        # EACH PHASE'S RUN SCRIPT (§ 5.11, part 6): the phase's `resumes` from
-        # its warm-files section -- what its Mode line says of the restart
-        # files it finds; what a launch again does with the point is its
-        # declared relaunch (`PointOfRun.relaunch`).
+        # EACH PHASE'S RUN SCRIPT (`engines/vibration-siesta-run.md` § 6): the
+        # phase's `resumes` from its warm-files section -- what its Mode line
+        # says of the restart files it finds; what a launch again does with the
+        # point is its declared relaunch (`PointOfRun.relaunch`).
         return {"resumes": warm_list(task.engine, phase(point.phase).warm_kind,
                                      base).resumes}
 
@@ -162,31 +166,34 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
         # THE ROLE A PHASE PLAYS (`PHASES`' role): its deck states the rows
         # that role reads, and its run script's record of what the engine
         # will read lists them -- never another phase's settings, nor the
-        # relaxation's `restart` in a call that fixes its own start (§ 5.11,
-        # part 4).  A benchmark trial's deck, at no point, plays every role.
+        # relaxation's `restart` in a call that fixes its own start
+        # (`engines/vibration-siesta-run.md` § 4).  A benchmark trial's deck,
+        # at no point, plays every role.
         return phase(point.phase).role if point is not None else None
 
     def beside(point, spec, folder, plan):
-        # THE STRUCTURE'S COORDINATES, beside every phase's deck (§ 5.11,
-        # part 4): the rows the deck writer derived, as the deck reads them.
+        # THE STRUCTURE'S COORDINATES, beside every phase's deck
+        # (`engines/vibration-siesta-run.md` § 4): the rows the deck writer
+        # derived, as the deck reads them.
         from ..runfiles import COORDINATES_FILE
         plan.text(Path(folder) / COORDINATES_FILE,
                   spec.derived["coordinates_file"])
 
-    # THE COUNT AND THE SIZES, beside the wall (§ 5.11, part 9): the free atoms
-    # are those the held label leaves; the modes the run reports, the rank
-    # rule's -- the one count prep's check states too.
+    # THE COUNT AND THE SIZES, beside the wall
+    # (`engines/vibration-siesta-run.md` § 9): the free atoms are those the
+    # held label leaves; the modes the run reports, the rank rule's -- the one
+    # count prep's check states too.
     from ..validation.spectra import modes_of
     n_free, _n_rigid, n_modes = modes_of(struct, task.engine)
 
     def job_facts(job):
         # THE RUN'S PHASES, on its job (`Job.phases`): what launch opens and
         # walks, what the run's own python follows.  AND WHAT A LAUNCH AGAIN
-        # HANDS OVER (§ 5.11, part 6): the files of each phase on that
-        # continues, by its row's section (`warm_kind`) -- the relaxation's
-        # where the stage relaxes, the force constants' in every stage --
-        # each named once; none where the stage starts clean (`_job_for`
-        # gave it none).
+        # HANDS OVER (`engines/vibration-siesta-run.md` § 6): the files of each
+        # phase on that continues, by its row's section (`warm_kind`) -- the
+        # relaxation's where the stage relaxes, the force constants' in every
+        # stage -- each named once; none where the stage starts clean
+        # (`_job_for` gave it none).
         from ..jobset.model import warm_declaration
         from ..runpoints import CONTINUE
         warm = {}
@@ -196,8 +203,9 @@ def siesta_vibration_rung_of(calc, pset, *, seam, sweep, log, plan,
                                           p.warm_kind, base):
                     warm.setdefault(f.name, f)
         # AND WHAT IT TAKES OVER from the stage it continues from (§ 5.9,
-        # § 5.12; `Job.carried`): the relaxation, and a Refine Raman stage's
-        # force constants -- what launch asks of each point it would take.
+        # `engines/vibration-raman.md` § 3; `Job.carried`): the relaxation, and
+        # a Refine Raman stage's force constants -- what launch asks of each
+        # point it would take.
         return dataclasses.replace(
             job, phases=list(phase_names(cfg0)),
             carried=list(carried_phases(cfg0)),

@@ -175,9 +175,9 @@ class TestF4DerivesOnlyABoxTheStructureAskedFor:
 
 
 class TestSpatialAdequacyIsAdvisoryNotBlocking:
-    """PINS: docs/science/validation.md § 4.1 clause R4, spatial-severity rule
-    (owner's decision, 2026-07-29): "the validation of space is warning, not
-    blocking".
+    """PINS: docs/science/validation.md § 4.1 clause R4; the spatial-severity
+    rule, docs/science/overview.md § 4 (owner's decision, 2026-07-29): "the
+    validation of space is warning, not blocking".
 
     INVARIANT: a check about how MUCH space there is — vacuum thinness, image
     distance, cell tightness — is a `warn` and never stops a run.  The cell is

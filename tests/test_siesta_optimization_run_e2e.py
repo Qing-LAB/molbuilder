@@ -204,7 +204,7 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
     read against the node's (a run here, whose monitor states no limit),
     under it what each percentage is a fraction of in the monitor's own
     words, through the page's one chart door -- each lane's title fitted to
-    its lane (§ 2.5) -- with the chart's own Export, its curves the chart
+    its lane (`web/results.md` § 1.3) -- with the chart's own Export, its curves the chart
     table's `run-load`.
 
     THE SILENT FAILURE (the person, 2026-12-17): when the job started and
@@ -294,7 +294,7 @@ def test_the_run_panel_says_when_the_job_started_and_draws_its_load(
         [float(c) if c.strip() else float("nan")
          for c in (r[header.index(ML.CSV_CPU)] for r in rows)], equal_nan=True)
     # Each lane's title in its words, a line break where it is fitted to its
-    # lane read as the space it stands for (`results.md` § 2.5).
+    # lane read as the space it stands for (`web/results.md` § 1.3).
     assert drawn["lanes"] == ["use, %", "memory, GB", "seconds per SCF iteration"], drawn
     assert titles_out(fitted) == [], (
         f"a lane's title leaves its lane, meets the next or starts left of "

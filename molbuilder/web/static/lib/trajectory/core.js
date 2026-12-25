@@ -174,10 +174,10 @@ import { outcome } from "../validation-findings.js";
             // with new content leaves it out.
             run: null,
             // WHAT THE LOAD SAID OF THE RUN -- today a deck prepared before
-            // the order its atoms are in was recorded (`model/overview.md`
-            // § 2.2a, I9) -- the server's own notices.  Kept per file, like
-            // the envelope, and carried on every summary line the tab
-            // writes (`_withRunNotes`), so a poll does not wipe it.
+            // the order its atoms are in was recorded (`model/atom-index.md`
+            // § 4.2, I9) -- the server's own notices.  Kept per file, like the
+            // envelope, and carried on every summary line the tab writes
+            // (`_withRunNotes`), so a poll does not wipe it.
             notices: null,
             // THE RUN'S TARGETS, as the server says them (`targets`: the rows
             // said, the force threshold, their source) -- the page spells no

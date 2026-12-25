@@ -4,14 +4,14 @@
 **Domain:** execution
 **Owns:** the one walk-through of a two-stage calculation — describe, measure,
 prepare, launch, look, continue, read the results, save and go back.
-**Read with:** [`job-system.md`](?doc=execution/job-system.md) § 5.0 (what
+**Read with:** [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 (what
 prep checks and writes), § 5.3 (the commands), § 5.4 (what a stage takes), § 6.0
-(the launch) · [`job-request.md`](?doc=execution/job-request.md) § 3 (the job
-request) · [`project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the
-folder tree) · [`generator.md`](?doc=execution/generator.md) § 4.3a (the
-benchmark) · [`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 (a
-run's states) · [`scheduler.md`](?doc=execution/scheduler.md) § 6a (the header
-and the send line) · [`checkpointing.md`](?doc=execution/checkpointing.md) § 5,
+(the launch) · [`execution/job-request.md`](?doc=execution/job-request.md) § 3 (the job
+request) · [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the
+folder tree) · [`execution/generator.md`](?doc=execution/generator.md) § 4.3a (the
+benchmark) · [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 (a
+run's states) · [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a (the header
+and the send line) · [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5,
 § 9 (the saved states) · [`configuration.md`](?doc=configuration.md) § 4, § 5
 (`molbuilder.json`, the machine record)
 
@@ -27,11 +27,11 @@ this example's names; ids and times are the example's.
 | step | what you do | owner |
 |---|---|---|
 | § 3 describe | the Structure-optimization tab, **Send to Task setup**; Task setup, **Save to this folder** | [`web/task-setup.md`](?doc=web/task-setup.md) |
-| § 5 measure | `jobset prep bench tight` · `jobset launch bench tight` · `jobset summarize bench tight` | [`generator.md`](?doc=execution/generator.md) § 4.3a |
-| § 6 prepare | `jobset prep task --group 1 --group 2` | [`job-system.md`](?doc=execution/job-system.md) § 5.0 |
-| § 7 run coarse | `jobset launch task --group 1` · `jobset status` | [`job-system.md`](?doc=execution/job-system.md) § 6.0 |
-| § 8 continue | `jobset launch task --group 2` | [`job-system.md`](?doc=execution/job-system.md) § 5.4 |
-| § 9 results, again, back | the Results tab · `jobset launch task --stage tight` · `checkpoint restore` | [`checkpointing.md`](?doc=execution/checkpointing.md) § 5 |
+| § 5 measure | `jobset prep bench tight` · `jobset launch bench tight` · `jobset summarize bench tight` | [`execution/generator.md`](?doc=execution/generator.md) § 4.3a |
+| § 6 prepare | `jobset prep task --group 1 --group 2` | [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 |
+| § 7 run coarse | `jobset launch task --group 1` · `jobset status` | [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 |
+| § 8 continue | `jobset launch task --group 2` | [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4 |
+| § 9 results, again, back | the Results tab · `jobset launch task --stage tight` · `checkpoint restore` | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5 |
 
 Every `jobset` command runs from inside the calculation's folder, or names it
 with `--bundle BDT-Au/optimization/bdt-relax` from anywhere.
@@ -66,12 +66,12 @@ flowchart LR
 ## 2. The structure into the tree
 
 The description points at a structure; it does not contain one
-([`stages.md`](?doc=engines/stages.md) § 6.3). The Molbuilder tab's **Save to
+([`engines/stages.md`](?doc=engines/stages.md) § 6.3). The Molbuilder tab's **Save to
 project** writes the structure and its sidecar into the folder you pick:
 
 ```text
 projects/BDT-Au/structure/bdt_au.xyz
-                          bdt_au.molstruct.json     ← regions, frozen atoms
+                          bdt_au.molstruct.json     ← the labels, the held labels among them
 ```
 
 ---
@@ -80,11 +80,13 @@ projects/BDT-Au/structure/bdt_au.xyz
 
 Two tabs share the work. The **Structure-optimization tab** collects the
 physics — every parameter, stated once — and **Send to Task setup** writes the
-hand-over into the calculation folder you pick: the template, the structure
+hand-over (the tab's hand-over to Task setup,
+[`web/handover-procedure.md`](?doc=web/handover-procedure.md)) into the calculation
+folder you pick: the template, the structure
 pair, and `task.1st.json`. The **Task setup tab** then asks what only it asks —
 the stages, their groups, the run card — and **Save to this folder** writes
 `task.json` and `job-request.json`, removes the hand-over, and saves the
-folder's state first ([`checkpointing.md`](?doc=execution/checkpointing.md)
+folder's state first ([`execution/checkpointing.md`](?doc=execution/checkpointing.md)
 § 9). From a terminal, `molbuilder describe` writes the same files.
 
 |  | **base** | **01 coarse** | **02 tight** |
@@ -95,17 +97,17 @@ folder's state first ([`checkpointing.md`](?doc=execution/checkpointing.md)
 | everything else | stated once | — | — |
 
 **Only what differs is written down.** A stage is a name and its overrides
-([`stages.md`](?doc=engines/stages.md) § 2), so the second stage cannot drift
+([`engines/stages.md`](?doc=engines/stages.md) § 2), so the second stage cannot drift
 into different physics because one copy was edited and the other not.
 
 **Each stage is its own group.** `tight` builds on `coarse`, so they cannot
 share one job: a group holds stages that take nothing from each other
-([`job-request.md`](?doc=execution/job-request.md) § 3.3). `coarse` is group 1,
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3). `coarse` is group 1,
 `tight` group 2.
 
 **The run card says how it runs.** On this workstation, eight ranks of one
 core each; a launch value stated nowhere is refused at prep
-([`architecture.md`](?doc=execution/architecture.md) § 5.2):
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2):
 
 ```json
 {
@@ -127,7 +129,7 @@ id      BDT_Au_relax_Au38C6H4S2   ← recorded in task.json; never a filename
 
 The **label** is what lets `tight` pick up `coarse`'s geometry at all: SIESTA
 reads `<SystemLabel>.XV`. The **id** is how molbuilder knows which calculation
-a state belongs to ([`run-identity.md`](?doc=execution/run-identity.md) § 2.0a).
+a state belongs to ([`execution/run-identity.md`](?doc=execution/run-identity.md) § 2.0a).
 Neither names the folder; you pick that.
 
 ---
@@ -154,8 +156,8 @@ launch: the rank count it is rendered for is recorded in it, and the run script
 beside it is written for that deck. A `BlockSize` is written only when a run
 card states one; the environment the run script enters follows the job's GPU
 request alone, never the eigensolver
-([`architecture.md`](?doc=execution/architecture.md) § 9;
-[`gpu.md`](?doc=execution/gpu.md)).
+([`execution/architecture.md`](?doc=execution/architecture.md) § 9.2;
+[`execution/gpu.md`](?doc=execution/gpu.md)).
 
 ---
 
@@ -164,7 +166,7 @@ request alone, never the eigensolver
 `tight` is the expensive stage. Before committing to it, measure which shape
 runs *this system at these settings* fastest. Add a plan to the job request —
 what to try, never an answer
-([`job-request.md`](?doc=execution/job-request.md) § 3.4):
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.4):
 
 ```json
 "bench": {"mpi_np": [4, 8], "omp_threads": [1, 2]}
@@ -191,7 +193,7 @@ no queue, a cell's fit is said only when the node cannot hold it:
 Each trial renders `tight`'s settings with the trial pins over them — SCF
 capped at three iterations, no relaxation step, a cold start — and is relabelled
 `BDT_Au_relax-<point>`, so it can neither read nor overwrite the real run's
-files ([`generator.md`](?doc=execution/generator.md) § 4.2):
+files ([`execution/generator.md`](?doc=execution/generator.md) § 4.2):
 
 ```text
 02_tight/                         (abridged)
@@ -226,7 +228,7 @@ To run at it, put this in job-request.json and save:
 ```
 
 **Nothing reads the verdict.** It names no time limit and no memory — those are yours
-([`architecture.md`](?doc=execution/architecture.md) § 5.2) — and the run uses
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2) — and the run uses
 what you write. You write it on `tight`'s own card, since `coarse` keeps the
 calculation's eight ranks of one core:
 
@@ -252,7 +254,7 @@ projects  /home/you/molbuilder/projects   (default -- no paths.projects set)
 
 `prep` checks everything first, then saves the folder's state, said with the
 state's note, and only then writes
-([`job-system.md`](?doc=execution/job-system.md) § 5.0):
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0):
 
 ```text
 the folder's state was saved first: 2026-11-03 09:02:10 · before prep task group 1 (coarse), group 2 (tight) (7b3c9f1)
@@ -267,7 +269,7 @@ at launch: continues from `coarse`'s newest run, which must have finished: would
 
 The optimizer history, `BDT_Au_relax.CG`, is not among them: it carries only
 between stages that use the same optimizer, and `coarse` is CG while `tight` is
-Broyden ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a).
+Broyden ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a).
 
 ```text
 bdt-relax/                                (abridged)
@@ -288,8 +290,8 @@ bdt-relax/                                (abridged)
 
 On a machine whose scheduler has queues, each stage also gets its `.sbatch`
 header, unless prep is given `--no-sbatch` (§ 10;
-[`scheduler.md`](?doc=execution/scheduler.md) § 6a). The whole tree is
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.1; every file in it,
+[`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). The whole tree is
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1; every file in it,
 with who writes it, is the manifest there (§ 5).
 
 ---
@@ -303,7 +305,7 @@ molbuilder jobset launch task --group 1 --mode direct
 `launch` shows the exact line it will run and asks; you answer, and the
 group's first launch saves the folder's state before anything starts. A run
 here starts in the background and the launch returns; `--foreground` waits
-for it ([`job-system.md`](?doc=execution/job-system.md) § 6.0). `--mode` may
+for it ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0). `--mode` may
 be left out once `launch.mode` is set in `molbuilder.json`
 ([`configuration.md`](?doc=configuration.md) § 4). The run script is started
 with its counts alone:
@@ -324,7 +326,7 @@ The run writes into `01_coarse/run-0/`: the engine's output
 the monitor's samples, and the restart files `BDT_Au_relax.XV`,
 `BDT_Au_relax.DM`, `BDT_Au_relax.CG`. How `status` reads a run's state —
 queued, running, finished, failed — is
-[`running-a-job.md`](?doc=execution/running-a-job.md) § 4.2.
+[`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2.
 
 ---
 
@@ -337,7 +339,7 @@ only then launch `tight`.
 **That pause is the design.** A stage is a long job, and one that continued by
 itself could spend a week refining a geometry you would have rejected in a
 minute. So nothing starts a stage but you
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6). To run the
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6). To run the
 whole ladder unattended, you name its groups at one launch, as one job (§ 10).
 
 ```bash
@@ -347,7 +349,7 @@ molbuilder jobset launch task --group 2 --mode direct
 At `tight`'s first launch, `coarse`'s newest run must have finished; its
 restart files are **copied** into `02_tight/run-0/` — copied, not linked,
 because `tight` writes to those very names
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5). Before the
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5). Before the
 question the launch says what it would take — *WOULD launch it into run-0: it
 continues from 01_coarse/run-0 (…): would copy …* — and once sent, what it
 took:
@@ -358,7 +360,7 @@ took:
 
 **You may say which run it comes from**, or none — continuing from `run-0` and
 from `run-2` are different scientific choices
-([`job-system.md`](?doc=execution/job-system.md) § 5.4):
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4):
 
 ```bash
 molbuilder jobset launch task --group 2 --from 01_coarse/run-0 --mode direct   # this run, as said
@@ -377,7 +379,7 @@ says the same on the terminal.
 the next run, `run-1`, then `run-2`, and continues from the stage's own latest
 run — `--cold` starts it over. `run-0` is left as it was; there is no
 `--force`, because there is nothing to reset
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1):
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1):
 
 ```bash
 molbuilder jobset launch task --stage tight --mode direct
@@ -385,7 +387,7 @@ molbuilder jobset launch task --stage tight --mode direct
 
 **The saved states.** Every `prep`, every group's first launch and every Task
 setup Save saved the folder first, each with a note saying when and before
-what ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9). Save one
+what ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9). Save one
 yourself when a stage converges:
 
 ```bash
@@ -415,12 +417,12 @@ Manifest-SHA256: 9f2c…
 
 Files under the size limit are kept in git, the large ones — the `.DM` files —
 in the archive beside it, and an engine's scratch in neither
-([`checkpointing.md`](?doc=execution/checkpointing.md) § 3). A restore is a
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 3). A restore is a
 rewind of the whole folder: anything newer that was not saved goes with it
-([`checkpointing.md`](?doc=execution/checkpointing.md) § 8).
+([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 8).
 
 **Changing your mind.** Two weeks later you want a third stage, a finer
-k-grid, from `tight`'s result:
+k-point grid, from `tight`'s result:
 
 ```mermaid
 flowchart LR
@@ -432,13 +434,14 @@ flowchart LR
 - **Stages append; they never renumber.** A new stage is `03`, even if it is
   coarser than `tight`, so a run's outputs stay with the stage that made them.
 - **A branch is restore, then save.** The folder has one history
-  ([`checkpointing.md`](?doc=execution/checkpointing.md) L1); trying another
+  ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) L1, one repository
+  per calculation); trying another
   idea from `tight` is restoring a state that holds it and saving what you
   change from there.
 - **Redoing a launched stage** is going back to the state saved before its
   group's first launch and preparing it again — after saving the folder as it
   stands, so the run you leave is kept
-  ([`checkpointing.md`](?doc=execution/checkpointing.md) § 7.1):
+  ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 7.1):
 
   ```bash
   molbuilder checkpoint save -m "tight as launched, before going back"
@@ -452,20 +455,20 @@ flowchart LR
 ## 10. The same walk on a cluster
 
 The folder is the same; what changes is the machine's record and what the run
-states ([`architecture.md`](?doc=execution/architecture.md) § 9).
+states ([`execution/architecture.md`](?doc=execution/architecture.md) § 9).
 
 1. **The cluster's record.** On the cluster, `molbuilder jobset probe --write`
    measures it — its queues, their limits, its nodes — and writes its record
    ([`configuration.md`](?doc=configuration.md) § 5). To prepare from your
    workstation instead, probe it with `--name sol`, copy the record over and
    prepare with `--target sol`
-   ([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
+   ([`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)).
 2. **What the run states.** On a queue a run also states its queue, its time limit
    and its memory. The job request's `allocation` — Task setup's queue card — is
    the run's; the benchmark states its own queue and time limit,
    `bench_allocation` — *What to measure*'s two rows; memory is
    `allocation.mem` for both, or `--mem` at prep
-   ([`job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.4a). So
+   ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1, § 3.4a). So
    `allocation` names the run's long queue, and `bench_allocation` the
    benchmark's short one:
 
@@ -476,12 +479,12 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
    ```
 
    On ASU Sol, `htc` holds a job up to four hours and `public` up to seven days
-   ([`asu-sol.md`](?doc=execution/asu-sol.md)).
+   ([`execution/asu-sol.md`](?doc=execution/asu-sol.md)).
 
 3. **Prepare, then send.** `prep` writes each group's `.sbatch` header, placed
    on its queue and its fit printed; `launch` sends that header as it is,
    one job, after showing the `sbatch` line and asking
-   ([`scheduler.md`](?doc=execution/scheduler.md) § 6a):
+   ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a):
 
    ```bash
    molbuilder jobset prep task --group 1 --group 2
@@ -494,11 +497,11 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
 4. **The benchmark on a cluster** takes its queue and time limit from `prep
    bench`'s own `--domain` and `--time`, else its `bench_allocation`, else
    `allocation` — never from a run card — so here it goes to `htc` for an hour,
-   one job per resource shelf
-   ([`generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4a).
+   one job per shelf — its trials that ask the same resources
+   ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4a).
 5. **The whole ladder unattended** is one job you name group by group — the
    groups prepared together with their sequence's header, then sent at once
-   ([`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of
+   ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of
    groups*):
 
    ```bash
@@ -508,7 +511,7 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
 
    Inside the job, each group is launched in turn by `jobset launch
    --in-sequence`, and each group's first launch saves the folder's state
-   there, on the node ([`checkpointing.md`](?doc=execution/checkpointing.md)
+   there, on the job's compute node ([`execution/checkpointing.md`](?doc=execution/checkpointing.md)
    § 9).
 
 ---
@@ -517,6 +520,6 @@ states ([`architecture.md`](?doc=execution/architecture.md) § 9).
 
 One description producing several decks with one label; a benchmark nested
 under the stage it measures without being able to touch it; runs that never
-overwrite each other; a hand-over between stages that is a copy, made at the
-launch, from a run you have seen finish; and stage numbers that keep an output
+overwrite each other; a stage's start that is a copy, made at the launch, from
+a run you have seen finish; and stage numbers that keep an output
 attached to the stage that made it, however many times you change your mind.

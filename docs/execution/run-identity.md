@@ -3,7 +3,7 @@
 **Role:** contract
 **Domain:** execution
 **Owns:** the label (what the typed name becomes, and the three normalisation rules), the run id (the label plus the formula, or plus the citation) and what it is tied to, and each engine's restart group — the one `restart` field and the two silent failures it prevents.
-**Read with:** [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3 (every name made from the label) and § 4.2a (the warm files) · [`job-system.md`](?doc=execution/job-system.md) § 5.4 (what a stage takes, launching again) · [`project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the folder tree) · [`engines/stages.md`](?doc=engines/stages.md) § 6 (the description the id is written in)
+**Read with:** [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3 (every name made from the label) and § 4.2a (the restart files each engine's `warm-files.toml` lists) · [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4 (what a stage takes, launching again) · [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the folder tree) · [`engines/stages.md`](?doc=engines/stages.md) § 6 (the description the id is written in)
 
 ---
 
@@ -16,8 +16,8 @@ restart keywords from one field. So:
 
 - **The label** is the name you typed, normalised once (§ 3, rules 1–3). It is
   the `SystemLabel` / `JOB` literal and the stem of every file (§ 2.0a).
-- **The id** is the label plus the structure's formula — or, for a kind that
-  cites a finished run, plus the citation. It is a record in `task.json`,
+- **The run id** (*the id* below) is the label plus the structure's formula —
+  or, for a kind that cites a finished run, plus the citation. It is a record in `task.json`,
   never a filename (§ 2, § 2.0a).
 - **What the id is tied to** is only which atoms the coordinates belong to;
   everything a stage tunes is left out (§ 2.1).
@@ -34,20 +34,20 @@ Every deck declares its label in one literal — SIESTA's `SystemLabel`,
 PySCF's `JOB = "…"` — and every restart file is named on that literal:
 `<label>.XV`, `<label>.DM`, `<label>.chk`. Every stage
 of one calculation shares it
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, rule 2).
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, rule 2).
 
 So **continuing is not something molbuilder does.** It is what the engine
 does when it finds restart files named on the label it was given and its
 restart parameters say to load them (§ 4). molbuilder's part is to make the
 label right, and to put the files in the run before it starts (the launch
-copies them in, [`project-layout.md`](?doc=execution/project-layout.md)
+copies them in, [`execution/project-layout.md`](?doc=execution/project-layout.md)
 § 1.6.5).
 
 Two failures follow from getting the label wrong, and both are refused (§ 5):
 
 - **two calculations under one label in one folder** — the second would
-  warm-start from the first's geometry, and its Mode line would truthfully say
-  `continues (engine will load …)` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.4);
+  warm-start from the first's geometry, and its MODE line would truthfully say
+  `continues (engine will load …)` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.4);
 - **a label edited between runs** — the restart files no longer match, and a
   run that should continue starts cold.
 
@@ -77,8 +77,9 @@ flowchart LR
 
 **The label is where this contract stops.** What is attached to it — the
 stage token, the role — is
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a's grammar,
-composed by `runfiles` and never by hand (rule **A14**); read its *"Which
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.2a's grammar,
+composed by `runfiles` and never by hand ([`execution/architecture.md`](?doc=execution/architecture.md)
+A14); read its *"Which
 door to call"* before writing code that names a file.
 
 **A kind that cites a finished run takes the citation as the second half.**
@@ -128,7 +129,7 @@ A real calculation, from typed name to file names:
 | the name you typed (`run.name`) | `pyscf-held-ir` |
 | the label | `pyscf-held-ir` — the `JOB` literal |
 | the id (`run.id`) | `pyscf-held-ir_H2O` |
-| the files | `pyscf-held-ir_01_freq.py`, `pyscf-held-ir_01_freq.run.sh`, `pyscf-held-ir.template.toml`, `pyscf-held-ir.source.xyz` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) |
+| the files | `pyscf-held-ir_01_freq.py`, `pyscf-held-ir_01_freq.run.sh`, `pyscf-held-ir.template.toml`, `pyscf-held-ir.source.xyz` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3) |
 
 The folder and the label differ here, and that is allowed: the folder is
 named by you, the label by the normaliser (§ 3.0).
@@ -152,41 +153,42 @@ row).
 description was written (`run.created`); putting it in the id would make every
 regeneration a new identity, and so a cold start.
 
-**Two starts of one calculation are told apart by their folders**, not by the
+**Two runs of one calculation are told apart by their folders**, not by the
 id: each launch is a run folder of its own, `run-<n>/`
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1).
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1).
 
 ### 2.1 What the identity is tied to — as little as possible
 
-Overstating the pin is not a safe error: every extra thing in it is a case
-where someone tunes something reasonable and loses a geometry they should have
-kept. A run's result is a set of coordinates, and **coordinates cannot be in
-the identity** — bind them in and the pin changes every time a stage succeeds.
+Tying the id to too much is not a safe error: every extra thing it is tied to
+is a case where someone tunes something reasonable and loses a geometry they
+should have kept. A run's result is a set of coordinates, and **coordinates
+cannot be in the identity** — bind them in and the id would change every time
+a stage succeeds.
 What is left is what those coordinates are *of*:
 
-| considered | in the pin? | why |
+| considered | tied to it? | why |
 |---|:--:|---|
 | the molecule — its formula (§ 2.0) | **yes** | a `.XV` is positions for *these* atoms |
 | the positions | no | they are the output |
 | the cell | no | § 5 says what answers a changed cell |
 | basis, XC | no | the geometry stays valid; a `.DM` of the wrong shape the engine reports |
 | charge and spin | no — a stage cannot change them | see below |
-| mesh, tolerances, force, steps, algorithm | no | exactly what a description's stages vary |
+| real-space mesh, tolerances, force, steps, algorithm | no | exactly what a description's stages vary |
 | ranks, threads, GPU | no | how fast it ran says nothing about whether it may be continued |
 
 - **The cell:** a `.XV` carries its own cell, so on a continue the saved cell
   wins and the deck's is not read. That is a fact to say, not a difference to
-  pin.
+  tie the id to.
 - **Charge and spin** belong to the calculation; a stage override of either is
   refused (ES1,
   [`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
   § 2a). A `.DM` or `.chk` is a density for one electronic state, and a
   density for another is exactly what the engine does not catch — it runs,
   from the wrong start. Changing the template's spin between continuations is
-  the same hazard one level up, and nothing pins it.
+  the same hazard one level up, and the id is not tied to it.
 
-The id is deliberately blind to the row *mesh, tolerances, force, steps,
-algorithm* — that blindness is what makes several stages one calculation.
+The id is deliberately blind to the row *real-space mesh, tolerances, force,
+steps, algorithm* — that blindness is what makes several stages one calculation.
 A differing atom *count* the engine already refuses; the id is there for what
 the engine cannot see. Being tied to the id means *a different formula is
 written in `task.json` and said by the surface*, not a different filename
@@ -202,9 +204,9 @@ A name with a space or a slash breaks a shell line, a glob or a scheduler
 argument, so **what you type is never used raw.**
 
 **The allowed set is the basename rule's**: one token of `[A-Za-z0-9_-]`
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, rule 2). The
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, rule 2). The
 project tree uses the same set per segment
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.5).
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5).
 
 **The transform, in order** (`identity.normalise_id`, the one place it
 happens):
@@ -258,8 +260,18 @@ sanitiser for a calculation's or a stage's name.
    `runfiles` grammar — refuse, they never normalise. The id
    it makes is stored in `task.json`; every read derives the label again from
    the stored name through the same function and refuses a description whose
-   name, formula and id disagree (`Task._check_id`) — which of the three was
-   edited is not something a reader may guess.
+   name, formula and id disagree (`Task._check_id`). Why it is checked, and
+   a mismatch refused rather than repaired:
+   - without the check, `id` would be a free string, and `task.json` could
+     say two different things about which calculation it is;
+   - `task.json` may be edited by hand, and the edit that matters most is the
+     cheapest to make: rename `run.name`, leave `id` behind — every restart
+     file on disk is then orphaned (§ 1's second failure: a run that silently
+     starts cold);
+   - a corrected formula and a renamed calculation look the same from inside
+     the file: which of the three was edited is not something a reader may
+     guess, and guessing would be rule 3's *append a digit and carry on* in
+     another form.
 2. **The result is shown, never hidden — on every surface, the terminal
    included.** Task setup shows the name and the id, read-only, before you
    save; `molbuilder describe` prints the label it described (`Described
@@ -267,7 +279,7 @@ sanitiser for a calculation's or a stage's name.
    given). A surface that hid it would hide the thing that
    decides whether the next run continues.
 3. **A normalisation that loses the name is refused, not patched** — never a
-   digit appended and carried on. Two cases refuse:
+   digit appended and carried on. Three cases refuse:
    - **a letter or a digit would be replaced.** Replacing a *separator* — a
      space, a `/`, a `.` — is expected and silent. A character outside
      `[A-Za-z0-9_-]` that is nonetheless alphanumeric is a letter or digit of
@@ -279,15 +291,16 @@ sanitiser for a calculation's or a stage's name.
      same name.
    - **an engine would cut it.** An engine that cuts the names of the files it
      writes states the longest label it keeps whole (the engine table's
-     `longest_label`, [`architecture.md`](?doc=execution/architecture.md)
+     `longest_label`, [`execution/architecture.md`](?doc=execution/architecture.md)
      § 3.3): SIESTA's 48 — SIESTA cuts a longer label in the names of the
      files it writes, so two labels that differ only past the cut would write
      one stem. A label, or a trial's label, past it is refused at prep in that
      engine's words; an engine that states none cuts nothing, and only the cap
      above binds it.
 
-Each refusal says what failed — the letter or digit, nothing left, or the
-length against the cap; a description whose name, formula and id disagree is
+Each refusal says what failed — the letter or digit, nothing left, the
+length against the cap, or the engine's longest label (SIESTA's 48); a
+description whose name, formula and id disagree is
 refused, naming the id they give (`Task._check_id`).
 
 ### 3.0 The calculation folder is not named by the label
@@ -295,11 +308,11 @@ refused, naming the id they give (`Task._check_id`).
 The folder that holds a calculation — the third level of
 `projects/<project>/<topic>/<calculation>/` — is **the name you type for the
 folder**, and `task.json` inside it is what says which calculation it is
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.4a). The label and the id name its files and its
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.4a). The label and the id name its files and its
 record, never the folder. The tree and who creates each level are
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.1; the
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1; the
 folder names' forms are
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3, *Directories*.
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3, *Directories*.
 
 *Decided 2026-08-07 (user).* The same system studied two ways in one topic
 — `bdt-relax-pbe/` and `bdt-relax-blyp/` — derives one id, because the id
@@ -354,11 +367,11 @@ next stage finds the previous stage's state with no renaming once its launch
 has copied it in. molbuilder spends its own names on a cross-check: the stage
 folder and the deck inside it both say the stage, so a deck swapped by a bad
 copy is wrong on sight. The rule is
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3, *Files*.
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3, *Files*.
 
 **The history names the folder, a third name.** A saved state's
 `Calculation:` trailer is the calculation folder's name, read from the
-directory, not the label and not the id (`checkpointing.md` **L3**). All
+directory, not the label and not the id ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) **L3**). All
 three share one character set, so none needs a second sanitiser.
 
 **A collision is narrower than it sounds, and molbuilder does not go looking
@@ -394,24 +407,25 @@ notion.** A design that names only the filename has described none of it.
 - **PySCF**'s script takes the SCF initial guess from `<JOB>.chk` when that
   file exists and is not empty, and `<JOB>_optimized.xyz` replaces the
   literal geometry (the code is
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2).
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2).
 
 The identity is the same *idea* in both columns and a different
 *mechanism*; the bound parameters are a declared keyword family in one and
 generated control flow in the other. Neither is a filesystem fact, and
 neither is the scheduler's business.
 
-**So they are one named group per engine, and the group is the generator's:**
+**So they are one named group per engine, and the group is the deck writer's:**
 
-1. **An engine declares its group** — its identity literal, the parameters
+1. **An engine declares its group** — the literal that carries its label
+   (`SystemLabel`, `JOB`), the parameters
    bound to it, and the restart files they govern — each in the one home
    its readers ask: the literal's field is the engine record's
    `identity_field` (`engine_table`), the bound keywords the catalogue's
    `[item.restart].expands` (for a script, the read branches it
    generates), and the files each engine's `warm-files.toml`
-   ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a). *A new engine that cannot fill this in is a new engine whose
+   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a). *A new engine that cannot fill this in is a new engine whose
    restart behaviour nobody has thought about yet.*
-2. **You say one thing; the generator sets the group.** `restart` is one
+2. **You say one thing; the deck writer sets the group.** `restart` is one
    field — `continue` or `clean` — and the renderer expands it into that
    engine's group: SIESTA's keywords, the catalogue's
    `[item.restart].expands`, written together; PySCF's read branches,
@@ -421,8 +435,8 @@ neither is the scheduler's business.
 3. **`continue` is the default, and nothing computes it.** A stage launched
    after the one it builds on is launched by somebody who looked at that run,
    so it continues from it: its launch copies in the restart files of the run
-   it continues from ([`job-system.md`](?doc=execution/job-system.md) § 5.4,
-   [`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5), and
+   it continues from ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4,
+   [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5), and
    `continue` lets its deck read them. Saying `clean` overrides the default:
    the stage declares no restart files, so its launch copies none, and its
    deck says `.false.` to every member of the group.
@@ -436,19 +450,19 @@ neither is the scheduler's business.
      discard a result the moment a ladder was run again in a folder holding
      one.
    - **Keeping an old state is a separate tool and decision**: `molbuilder
-     checkpoint save` ([`checkpointing.md`](?doc=execution/checkpointing.md)
+     checkpoint save` ([`execution/checkpointing.md`](?doc=execution/checkpointing.md)
      § 5). A run that starts over is a new run folder, and
      `jobset launch --cold` copies nothing into it, so nothing is removed.
 4. **What `continue` implies is a short declared set, and what a stage needs
-   beyond it is declared data too — never engine knowledge in a producer.**
+   beyond it is declared data too — never engine knowledge in a deck writer.**
    `restart: continue` means the files the engine's `warm-files.toml` marks
    `carry` for that kind — for a SIESTA relaxation `.XV`, `.DM` and `.CG`,
    because that is what continuing a relaxation *is*
-   ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a). What a
+   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a). What a
    stage needs from *other* stages is its kind's own graph — a transport
    device's electrode `.TSHS` files, a transmission's device `.TS.HSX` —
    gathered at its first launch
-   ([`job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, *What a stage
+   ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.1, *What a stage
    needs*; [`engines/transport.md`](?doc=engines/transport.md) § 6.1). Neither
    is a field a description sets, and neither is checked by the run script.
 
@@ -468,24 +482,24 @@ it.
 
 ## 5. What the id cannot catch, and what answers it
 
-An identity that tried to prevent every wrong continuation would have to pin
-everything, and § 2.1 is why that is worse. These are the real cases; most
+An identity that tried to prevent every wrong continuation would have to be
+tied to everything, and § 2.1 is why that is worse. These are the real cases; most
 are closed by the layout — one calculation per folder, one folder per run,
-every file a run takes handed over and recorded:
+every file a run takes copied in by its launch and recorded:
 
 | case | why the id cannot fix it | what answers it |
 |---|---|---|
 | two calculations under one label in one folder | since § 2.0a the formula is not in the stem | **refused** — see below |
 | a label edited between runs | the label is the half the engine sees | **refused** — see below |
-| files left in a run folder from an earlier fill | the id names files; it cannot say which fill wrote them | **closed by the layout** — [`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 |
-| the structure moved under a saved description | the description holds a reference and a witness | **refused at prep** — [`job-system.md`](?doc=execution/job-system.md) § 5.0 |
+| files left in a run folder from an earlier fill | the id names files; it cannot say which fill wrote them | **closed by the layout** — [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 |
+| the structure moved under a saved description | the description holds a reference and a witness | **refused at prep** — [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 |
 | prior state that matches: the run continues | nothing is wrong; you should still know | **said twice** — see below |
 | a changed cell | the cell is derived, and derived values are not in the id | **nothing says it** — see below |
 
 - **One folder, one calculation.** Every door that describes refuses a
   folder that already holds a description, one inside another calculation's
   folder and one holding a calculation (`describe.refuse_described`;
-  [`project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a),
+  [`execution/project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a),
   and Task setup's Save refuses a description whose run id differs from the
   folder's.
 - **A label edit.** The label is half of the run id, so Save refuses the
@@ -494,17 +508,17 @@ every file a run takes handed over and recorded:
 - **Said twice, at two moments.** `launch` shows which run each stage
   continues from and every file it copies, asks once, and records it
   (`.continued-from`, `run.json`'s `continued_from`;
-  [`job-system.md`](?doc=execution/job-system.md) § 5.4) — before anything is
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — before anything is
   sent, while the choice is open. The run script's MODE line says what lies
   in the run as it starts — `continues (engine will load <files>)`
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.4). Neither
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.4). Neither
   replaces the other, and neither may contradict the other. molbuilder
   informs; you decide to continue.
 - **A changed cell.** A `.XV` carries its own cell and frame, so on a
   continue it wins: widening the vacuum after a stage ran changes the next
   stage's deck and nothing about its run. A launched stage is not prepared
   again for a changed cell
-  ([`job-request.md`](?doc=execution/job-request.md) § 5), so its own runs
+  ([`execution/job-request.md`](?doc=execution/job-request.md) § 5), so its own runs
   never meet it; the case is a stage that continues from an earlier one and
   was prepared after the cell changed — its first launch copies the earlier
   run's `.XV`, and the cell that runs is that run's.
@@ -513,18 +527,16 @@ every file a run takes handed over and recorded:
 
 ## 6. Making a stage again
 
-What prep does with a stage that is already prepared or launched — its group
-prepared again whole while never launched; once launched, prepared again only
-for a changed job request, else refused naming the way back through the saved
-state — is one of prep's checks,
-[`job-system.md`](?doc=execution/job-system.md) § 5.0 (the request rule,
-[`job-request.md`](?doc=execution/job-request.md) § 5). Running a stage again
-is launching it again, § 5.4 there.
+What prep does with a stage that is already prepared or launched is one of
+prep's checks, [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0
+(prep's checkpoint 2a; its refusal R-P5, with its ways on; the request rule,
+[`execution/job-request.md`](?doc=execution/job-request.md) § 5).
+Running a stage again is launching it again, § 5.4 there.
 
 **Never rename.** A run's files keep the names its engine and molbuilder gave
 them, in a folder of their own, and the next run continues from them by
 copying them in under the same names
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5). A name made
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5). A name made
 unique to avoid a clash would leave the engine nothing to read.
 
 ---
@@ -540,21 +552,22 @@ The id is a starting point, agreed as one. It does not separate:
   that change it (`species_order`, which orders SIESTA's
   `ChemicalSpeciesLabel` block) are therefore identity-sensitive: change them
   only in a calculation that does not continue from a run written before;
-- **a composite's parts** — a junction's id names its citation (§ 2), not
-  its molecule and electrodes.
+- **a transport calculation's parts** — a junction's id names its citation
+  (§ 2), not its molecule and electrodes.
 
 ---
 
 ## 7. What this contract does not own
 
-- **The run's file names, the warm-file vocabulary and the MODE lines** —
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.3, § 4.2a and
+- **The run's file names, the restart-file lists (`warm-files.toml`) and the
+  MODE lines** —
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.3, § 4.2a and
   § 4.4. This document adds no file.
 - **The folder tree and who creates each level** —
-  [`project-layout.md`](?doc=execution/project-layout.md) § 1.1.
+  [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1.
 - **What a stage takes at its launch, and launching again** —
-  [`job-system.md`](?doc=execution/job-system.md) § 5.4.
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4.
 - **How the run script runs the engine** —
-  [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.
+  [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.
 - **What a stage is, and the description the id is written in** —
   [`engines/stages.md`](?doc=engines/stages.md).

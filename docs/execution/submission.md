@@ -4,13 +4,13 @@
 **Domain:** execution
 **Owns:** the sending rules — the full request is shown before anything
 irreversible goes (S4), and a scheduler is handed one job at a time.
-**Read with:** [`job-system.md`](?doc=execution/job-system.md) § 6.0 — the
+**Read with:** [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 — the
 launch protocol that carries these rules out (plan, show, ask, send, record) ·
-[`job-system.md`](?doc=execution/job-system.md) § 6.0a — the jobs sent from this
-machine, asked after and stopped · [`scheduler.md`](?doc=execution/scheduler.md)
+[`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a — the jobs sent from this
+machine, asked after and stopped · [`execution/scheduler.md`](?doc=execution/scheduler.md)
 R6, § 6a — placement, the header, the send line ·
-[`generator.md`](?doc=execution/generator.md) § 4.3a — a benchmark's shelves ·
-[`architecture.md`](?doc=execution/architecture.md) § 5.2 — where every launch
+[`execution/generator.md`](?doc=execution/generator.md) § 4.3a — a benchmark's shelves ·
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2 — where every launch
 value is stated
 
 ## The short version
@@ -19,17 +19,19 @@ molbuilder sends nothing a person has not seen. Before a job is submitted, or a
 run started here, the launch prints the exact line it will send and every value
 of the header it sends, and asks; `--yes` is how a person says *I have decided
 to trust this*, and with nobody to ask, nothing goes (S4). `--mode ask` puts the
-same lines to the scheduler and sends nothing (§ 1, *Asking without sending*). It
+same lines to the scheduler and sends nothing (S4, *Asking without sending*). It
 hands a scheduler few, deliberate jobs — one per launch of a task, one per shelf
-of a benchmark, sent one after another — never a flood (§ 1, *One job at a
-time*). The other rule ids — S1, S2, S3, S5 — point to where each rule is decided
+of a benchmark (its trials that ask the same resources), sent one after another —
+never a flood (§ 1, *One job at a time*). The other rule ids — S1, S2, S3, S5 — point to where each rule is decided
 (§ 2); § 3 shows what the person sees.
 
 ---
 
 ## 1. The sending rules
 
-**S4 — Nothing is submitted unseen, and nothing run here unseen** *(user,
+### S4 — nothing is sent unseen
+
+**Nothing is submitted unseen, and nothing run here unseen** *(user,
 2026-10-05: a run here is shown and asked as a submission is)*.
 
 - **What is shown — the full request, before the irreversible step, on every
@@ -37,7 +39,7 @@ time*). The other rule ids — S1, S2, S3, S5 — point to where each rule is de
   sequence of groups. For each job: its line and its header; a sequence's first
   group's plan in full, and each later group said as launched inside the job
   when the one before has finished, its plan made then
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0).
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).
 - **Prep** prints every value it decided with where it came from, and every value
   of the header it writes. **The launch** shows the line as sent and every value
   of the header it sends, and a time limit it restates on the line.
@@ -48,12 +50,14 @@ time*). The other rule ids — S1, S2, S3, S5 — point to where each rule is de
   ask (no terminal), nothing goes and the launch is refused**, naming `--yes`, so
   a script reading the exit code is not told it went.
 - **Every question and its answer is written down**, a *no* too
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0).
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).
 
-**Asking without sending — `--mode ask`.** `jobset launch … --mode ask` submits
+#### Asking without sending — `--mode ask`
+
+`jobset launch … --mode ask` submits
 nothing: in place of the question, each submission's line is put to the
 scheduler with its kind's ask — SLURM's `--test-only` after the command
-([`scheduler.md`](?doc=execution/scheduler.md) § 6a) — and the answer is printed
+([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a) — and the answer is printed
 (`submit.ask_launch`).
 
 - **One question per submission, as `submit` would send it** — so one per shelf
@@ -69,10 +73,11 @@ scheduler with its kind's ask — SLURM's `--test-only` after the command
   prediction the scheduler declines or refuses reads *no prediction*, with the
   scheduler's own words — **unknown, never soon** (`ask.Prediction`).
 - **On a machine with no queue** there is nothing to wait for, and it says so.
-- **What was asked is written down** in the calculation's ledger.
+- **What was asked is written down** in the calculation's ledger
+  (`jobset-decisions.log`, [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).
 - **It needs a login node**: there is no prediction without the cluster.
 
-**One job at a time.**
+### One job at a time
 
 > *"SLURM should never submit jobs in parallel. Submission is manual and one by
 > one. It is a disaster to do parallel job submission on HPC."* — the user
@@ -91,14 +96,14 @@ So `--mode submit` hands the scheduler few, deliberate jobs:
 | launch | jobs it sends |
 |---|---|
 | a task | one job per invocation — a stage, a group of stages, or a sequence of groups launched one after another inside it |
-| a benchmark | one job per resource shelf, sent one after another; a named trial goes alone |
+| a benchmark | one job per shelf, sent one after another; a named trial goes alone |
 
 A shelf's trials run one after another inside its one job, so no two contend —
 how shelves are made, ordered and sent is
-[`generator.md`](?doc=execution/generator.md) § 4.3a. **`--mode direct` is not
+[`execution/generator.md`](?doc=execution/generator.md) § 4.3a. **`--mode direct` is not
 submission**: it runs each job here, one after another —
 in the background unless `--foreground`
-([`job-system.md`](?doc=execution/job-system.md) § 6.0). The rule lives in the
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0). The rule lives in the
 launch entry (`submit.plan_launch`), not in the command line, so every caller
 meets it.
 
@@ -108,10 +113,10 @@ Code cites these ids, so each is kept here as a pointer to the rule's home:
 
 | id | rule | decided in |
 |---|---|---|
-| **S1** | a launch value nobody stated is refused at prep, never filled with a default — the framework's or the scheduler's | [`architecture.md`](?doc=execution/architecture.md) § 5.2 |
-| **S2** | nothing is derived: the time limit and the memory are stated, never worked out from other numbers | [`architecture.md`](?doc=execution/architecture.md) § 5.2 |
-| **S3** | a measurement is not portable: comparability is the machine a run landed on, and no verdict reaches a run by itself | [`scheduler.md`](?doc=execution/scheduler.md) R11 |
-| **S5** | the queue is named by the person, never inferred; prep places the job on it and prints its fit; a page that offers queues proposes no value | [`scheduler.md`](?doc=execution/scheduler.md) R8, R6 |
+| **S1** | a launch value nobody stated is refused at prep, never filled with a default — the framework's or the scheduler's | [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2 |
+| **S2** | nothing is derived: the time limit and the memory are stated, never worked out from other numbers | [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2 |
+| **S3** | a measurement is not portable: comparability is the machine a run landed on, and no verdict reaches a run by itself | [`execution/scheduler.md`](?doc=execution/scheduler.md) R11 |
+| **S5** | the queue is named by the person, never inferred; prep places the job on it and prints its fit; a page that offers queues proposes no value | [`execution/scheduler.md`](?doc=execution/scheduler.md) R8, R6 |
 
 ## 3. What the person sees
 
@@ -120,7 +125,7 @@ terminal and Task setup's Prep cannot disagree about what was asked:
 
 | function | what it gives |
 |---|---|
-| `placement.queue_table` | the queues the target's record lists, their machines and the job's fit on each — printed in prep's refusal of a run that names none ([`scheduler.md`](?doc=execution/scheduler.md) R8) |
+| `placement.queue_table` | the queues the target's record lists, their machines and the job's fit on each — printed in prep's refusal of a run that names none ([`execution/scheduler.md`](?doc=execution/scheduler.md) R8) |
 | `ask.gpu_share_notes` | what a run's GPU request means — its ranks over its GPUs — said at its prep, where the grid can still change |
 | `ask.confirm` | the one question — approve, or don't; for a run here, also approve the other way, in the foreground or in the background (`Said.other`) |
 
@@ -143,4 +148,4 @@ about to submit:
 ```
 
 What each part of the line and the header is:
-[`scheduler.md`](?doc=execution/scheduler.md) § 6a.
+[`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a.

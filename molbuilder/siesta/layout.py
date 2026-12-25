@@ -62,20 +62,19 @@ OUTPUT_SECTION = Section(
 )
 
 #: The force-constant run's item (the vibration kind on this engine): the
-#: nudge (`engines/vibration.md` § 5.3, § 5.11, part 9).  The run type, the
-#: atom range and the charges Compute IR asks for are structural text --
-#: `siesta/vibration_deck.py` -- not items.
+#: nudge (`engines/vibration.md` § 5.3, `engines/vibration-siesta-run.md` § 9).
+#: The run type, the atom range and the charges Compute IR asks for are
+#: structural text -- `siesta/vibration_deck.py` -- not items.
 FC_SECTION = Section(
     "Force constants",
     ("fc_displacement",),
 )
 
 #: The optical calculation's items (the vibration run's optical phase,
-#: `engines/vibration.md` § 5.11, part 9): the run's resolution, the energy
-#: range and the bands.  The switch, the polarization, the light's
-#: direction and the mesh are structural text -- `siesta/vibration_deck.
-#: optical_block` -- the two blocks among them written whole, as the
-#: k-point block is.
+#: `engines/vibration-siesta-run.md` § 9): the run's resolution, the energy
+#: range and the bands.  The switch, the polarization, the light's direction
+#: and the mesh are structural text -- `siesta/vibration_deck.optical_block` --
+#: the two blocks among them written whole, as the k-point block is.
 OPTICAL_SECTION = Section(
     "Optical",
     ("optical_broaden", "optical_energy_max", "optical_bands"),

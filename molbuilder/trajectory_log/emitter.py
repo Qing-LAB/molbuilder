@@ -116,8 +116,8 @@ def header_and_preview(*, job, engine, generator, elements, coords_ang,
     (`model/parse.md` § 5.3).  ``runtime_info`` writes one
     ``# runtime.<key>: <value>`` line per key handed in, in its order, with
     no whitelist: the reader accepts any key.  ``atom_index_map`` -- the
-    map's own block (`model/overview.md` § 2.2b) -- one
-    ``# atom_index_map: {…}`` line, the log's atoms' indices said.
+    map's own block (`model/atom-index.md` § 5) -- one ``# atom_index_map:
+    {…}`` line, the log's atoms' indices said.
     """
     lines = [f"{_k.LOG_TITLE} {_k.LOG_VERSION}",
              f"# generator: {generator}",

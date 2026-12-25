@@ -858,10 +858,14 @@ def api_modify_lattice_from_run():
     the box may be conventional, primitive, or their own layered lead cell,
     and the file does not say which.
 
-    Two refusals, because guessing would be worse than stopping: a file with
-    **no cell** (no periodic images, so on a small cell the measured minimum
-    is simply wrong), and **more than one element with none named**.
-    Everything else is a note.
+    Refused where guessing would be worse than stopping (`web/web-api.md`
+    § 4, the route's row): a file with **no cell** (no periodic images, so on
+    a small cell the measured minimum is simply wrong); **more than one
+    element with none named**; an element named that the file does not hold;
+    more than :data:`_MAX_ATOMS` atoms of the element (the measurement is
+    exact and grows as the square of the count); and what `cell.measure_fcc`
+    itself refuses -- no atom to measure, a cell with no volume.  Everything
+    else is a note.
     """
     from .files import _existing, _resolve_within_roots
 

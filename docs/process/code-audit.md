@@ -1,10 +1,10 @@
 # The code-audit playbook — how to run a systematic review
 
-**Role:** reference
+**Role:** process
 **Domain:** process
-**Companions:** [`testing.md`](?doc=process/testing.md) — what a test may ask
+**Companions:** [`process/testing.md`](?doc=process/testing.md) — what a test may ask
 of the code, and why the invariants below are review steps (§ 1 rule 5);
-[`conventions.md`](?doc=process/conventions.md)
+[`process/conventions.md`](?doc=process/conventions.md)
 — the conventions those tests gate; [`web/web-api.md`](?doc=web/web-api.md) — the
 response-envelope spec the API dimension checks against;
 [`science/validation.md`](?doc=science/validation.md) — the scientific-correctness
@@ -18,8 +18,9 @@ down once, not re-learned each time.
 > **How to use it.** Before starting an audit, read § 1 (the principles that govern
 > every audit) + § 2 (pick your dimensions) + the § 3 traps relevant to what you're
 > touching + the § 5 checklist for each dimension. When a new bug class turns up, add
-> it here (§ 6) rather than to memory — memory holds *principles*, this doc holds
-> *playbooks*. A memory note about auditing should point here, not restate it.
+> it here (§ 6), not to anyone's private notes: this page holds the playbooks. A
+> private note about auditing (an assistant's memory, for one) points here and
+> never restates it.
 
 ## 1. Audit principles
 
@@ -29,7 +30,7 @@ These hold regardless of which dimension you're auditing.
    action, check the finding against the consumer side, the design intent (read `git
    blame` + the surrounding file), and the actual runtime behaviour. This applies
    doubly to "nothing uses this" claims: verify across tests, docs, and sibling
-   modules — not one grep pass. (Past sessions have found roughly half of an agent's
+   modules — not one grep pass. (Past audits have found roughly half of an agent's
    confident findings to be false on check.)
 2. **Structural audits miss behavioural bugs.** Slicing by code dimension (CSS / JS /
    API / tests as separate sweeps) catches *shape* problems but routinely misses
@@ -46,27 +47,15 @@ These hold regardless of which dimension you're auditing.
    same bug because the audit hadn't been generalised (fixed 2026-06-14, `e7651cb`).
 5. **Graduate an invariant into a test once it stops finding new violations.** The end
    state of a mature audit dimension is an **artifact lint** that fails the build —
-   see [`testing.md § 3a`](?doc=process/testing.md). None of the traps below is
+   see [`process/testing.md`](?doc=process/testing.md) § 3a. None of the traps below is
    held by a test: the lints they had read source and were retired; what a
    page shows is asked of the page as served (§ 3.1). When an audit stops turning up fresh
    violations, that's the signal to write the test and retire the manual pass.
 
-   **An artifact lint is not a source pin, and this step means only the first.**
-   The distinction is what the assertion *quantifies over*:
-
-   | | an artifact **lint** ✅ | a source **pin** ❌ |
-   |---|---|---|
-   | scope | **every** file in a class | **one** named file |
-   | asserts | a property the shipped artifact must not violate | that one line is spelled a certain way |
-   | a rename | is irrelevant to it | breaks it |
-   | deleting the code | **fails** it | passes it, if the name survives in a comment |
-   | examples | `test_page_ids_unique.py`; every page the app serves parsed for inline JavaScript (`test_security_headers.py`) | `assert "function _themeColors" in core_js` |
-
-   A lint is a *generalised* audit — the same reading you did by hand, done over
-   the whole class, forever. A pin is a transcript of one line you happened to be
-   looking at, and it rots the moment the line moves.
-   [`testing.md § 3a`](?doc=process/testing.md) forbids the second outright; this
-   step licenses only the first.
+   **An artifact lint is not a source pin, and this step means only the first**:
+   what each quantifies over, and how to tell them apart, is
+   [`process/testing.md`](?doc=process/testing.md) § 6, *Artifact lints* (*The
+   boundary*); § 3a there forbids the pin outright.
 
 ## 1a. Rules for a loose-interface language *(user, 2026-08-24)*
 
@@ -108,7 +97,7 @@ correctly is a trap for the next reader and the next refactor.
 
 > `_render_sbatch_for(base / f"{name}.sh", ...)` derived its config scope from
 > `script_path.parent`, and worked only because the path was chosen so the
-> parent was the bundle root. It now takes the machine record
+> parent was the calculation's folder. It now takes the machine record
 > (`machine_record=`) outright.
 
 ### D3 — The UI answers its own preconditions; the server is not the validator
@@ -127,9 +116,11 @@ When a rule must exist twice because the surfaces cannot share code (a
 browser cannot import Python), the duplication is permitted **only** with a
 test that runs both over the same inputs and compares.
 
-> `viewer.js` and `ask.py` both parse `"4h"` and `"128G"`. They had already
+> `viewer.js` and `ask.py` both parsed `"4h"` and `"128G"`, and they had
 > drifted: the browser accepted SLURM's `7-00:00:00` — which is what the tab
-> FILLS a field with — and Python refused it.
+> filled a field with — and Python refused it. The browser's codec went on
+> 2026-10-18: the page writes what is typed, and the one parser is
+> `scheduler/quantities.py`.
 
 ### D5 — Never overwrite an answer with a suggestion
 
@@ -167,18 +158,18 @@ is worse than the bug because it stops anyone else looking.
 
 **R4 — The last mile is the user's click.** For anything with a UI, drive the
 real control in the real browser to completion before calling it done. Every
-button defect this session survived unit tests, structural sweeps and a
+button defect found on 2026-08-24 survived unit tests, structural sweeps and a
 passing full lane, and died the moment the button was actually pressed.
 
 ## 1c. What review must carry because a test cannot *(2026-09-08)*
 
-`testing.md` § 3a is the rule — *a test asserts on the END PRODUCT, never on
+[`process/testing.md`](?doc=process/testing.md) § 3a is the rule — *a test asserts on the END PRODUCT, never on
 the source that made it*. Thirty-seven tests in the task-setup lane broke it:
 they read `viewer.js`, `style.css`, `task_setup.html` or `build.py` as text,
 split on a function name, and asserted a substring. They were deleted rather
 than rewritten, and **this section is what they are replaced by** — not a
 checklist of the thirty-seven claims, which would be the same lint written in
-prose, but the four *reasons* a source pin gets written at all.
+prose, but the *reasons* a source pin gets written at all.
 
 **Why a source pin is worse than no test.** It fails on a rename that changes
 nothing, and passes on a rewrite that changes everything, so its signal is
@@ -199,7 +190,7 @@ what you lift out of it: `tests/test_task_setup_tab.py` loads
 routes, and asks what it does. A refactor that keeps the rule keeps it
 passing. Lifting to *read* is the pin; lifting to *run* is a test.
 
-### 1c.1 The five questions that replace them
+### 1c.1 The six questions that replace them
 
 Each is a class of failure that is **silent at runtime** — nothing throws,
 nothing logs, and the screen looks plausible. That silence is why someone
@@ -267,42 +258,33 @@ per-folder cache with no reset is the shape; so is a per-engine cache keyed by
 nothing.
 
 **(e) Does an import point up a layer?**
-The layer rule is `architecture.md` § 3's: an L1 module imports nothing above
-it, L2 may import L1, and only the two surfaces, `cli` and `web` (L3), may
-import both. **It is kept by review, not by a test** *(user, 2026-09-27: "a
-static code review problem")*: a test that opens the package's source to read
-its imports earns no place (`testing.md`, *What does NOT earn a place*), and
-the two failures that matter at run time show up without one — an upward
-import at a module's top closes a cycle that fails every import of the module,
-and a file that ships beside a job and reaches into molbuilder fails there,
-where molbuilder is not installed, which
-`tests/test_monitor_watches_a_live_run_e2e.py` runs. **The proof that the imports
-and the shipped files' dependencies comply is a workflow that finishes end to
-end** *(user, 2026-09-27)*: the road tests launch real runs through
-`molbuilder describe → prep → launch` in each engine's own env and assert that the
-monitor beside the job closed with its report — `test_siesta_vibration_e2e.py`
-(SIESTA), `test_vibration_e2e.py` (PySCF). The monitor imports every shipped
-file when it starts, so a file that reached into molbuilder, or a package the
-job's env does not have, leaves no report; a finished run alone would not
-show it, because the engine does not wait for the monitor. What stays silent
-is the erosion: an upward import inside a function, which runs only when the function
-does, and a floor boundary inside one package (`execution/architecture.md`
-A7).
+The layer rule, why review keeps it and not a test *(user, 2026-09-27: "a
+static code review problem")*, what a run shows of a breach and the
+end-to-end workflow that proves the imports comply are
+[`architecture.md`](?doc=architecture.md) § 3's. Two things a reviewer needs
+beside them. The road tests see a shipped file's breach through the monitor:
+it imports every shipped file when it starts, so a file that reached into
+molbuilder, or a package the job's env does not have, leaves no report — and a
+finished run alone would not show it, because the engine does not wait for
+the monitor. And what stays silent is the erosion, which only review sees: an
+upward import inside a function, which runs only when the function does, and a
+floor boundary inside one package
+([`execution/architecture.md`](?doc=execution/architecture.md) A7).
 
 Look for: each import a diff adds — absolute or relative, at the top of a
 module or inside a function — against the importing module's layer and the
-imported one's (§ 3's layer key: L1 is the index, L3 the two surfaces and
-`__main__`, every other module L2), and anything the package root
-(`molbuilder/__init__.py`) imports, which loads under every module and so may
-only be L1. A new module that is core goes into § 3's index in the diff that
-adds it; otherwise it is L2.
+imported one's ([`architecture.md`](?doc=architecture.md) § 3's layer key: L1
+is the index, L3 the two surfaces and `__main__`, every other module L2), and
+anything the package root (`molbuilder/__init__.py`) imports, which loads under
+every module and so may only be L1. A new module that is core goes into that
+index in the diff that adds it; otherwise it is L2.
 
 **(f) Does a caller spell a name the framework composes?**
-`project-layout.md` § 4.5: for every name molbuilder composes, the framework
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 4.5: for every name molbuilder composes, the framework
 owns the search. A caller with a question and no finder spells a glob, or
 composes the name again beside its composer, and every spelling is a place the
 rule can drift (24 such sites surveyed on 2026-09-08). **It is kept by review,
-not by a test** *(2026-10-16; `testing.md` § 3a)*: the instrument is
+not by a test** *(2026-10-16; [`process/testing.md`](?doc=process/testing.md) § 3a)*: the instrument is
 `tools/classify_path_finders.py --check`, an AST survey of `molbuilder/` that
 exits non-zero on a site that spells a composed name (`owned`), a site nobody
 has read (`unclassified`), and an exemption that no longer matches a site. What
@@ -311,12 +293,12 @@ a run can show is held by tests: each finder's answer on files the test builds
 through the run door.
 
 Look for: a `glob`, `rglob`, `iterdir` filter or f-string a diff adds that
-names one of the catalogue's roles, an attempt directory or a trial directory;
-run the survey at each milestone and read every site it lists.
+names one of the catalogue's roles, a run's folder (`run-<n>`) or a trial's folder;
+run the survey at each release's close and read every site it lists.
 
 ### 1c.2 How to report one
 
-Under R3: say which class you swept, and name what you did not. "Swept (a)
+Under R3 (§ 1b): say which class you swept, and name what you did not. "Swept (a)
 across the task-setup card; did not read the checkpoint panel" is honest.
 A finding is worth reporting only with the **silent consequence** attached —
 *this renders no background*, *this copies a command that does not run*, *this
@@ -355,8 +337,8 @@ the projection was deliberately retired.
 
 **So the bar, in these words:**
 
-1. Read the **owning module end to end**, not the function. This session's own
-   worst bug lived in the caller's context, not in the changed function.
+1. Read the **owning module end to end**, not the function: a bug can live in
+   the caller's context, not in the changed function.
 2. Read **what replaced it**, and confirm the replacement covers *every* rule
    the old one carried. Name the rules; do not assume the overlap.
 3. Read the **history** for why the caller went — a deliberate retirement reads
@@ -414,8 +396,8 @@ are the ones nobody opens.
 
 ### 3. Check the two rosters by hand
 
-`conventions.md` § 3's command catalogue against `cli.commands`, and
-`presenters.md` § 1's viewer table against the `register()` calls; no test
+[`process/conventions.md`](?doc=process/conventions.md) § 3's command catalogue against `cli.commands`, and
+[`web/presenters.md`](?doc=web/presenters.md) § 1's viewer table against the `register()` calls; no test
 compares them.
 
 **That check is necessary and not sufficient**, which is the whole reason this
@@ -425,7 +407,7 @@ green — it had simply become unreachable.
 
 ### How to report it
 
-Under R3, with the same honesty § 1c.2 asks for: name what the deletion
+Under R3 (§ 1b), with the same honesty § 1c.2 asks for: name what the deletion
 orphaned (or state that you asked and the answer was nothing), name the files
 whose headers you read, and name the ones you did not. *"Asked what
 `/api/transport/render` was the last caller of; read `transport/__init__.py`
@@ -434,7 +416,8 @@ symbol count is not.
 
 ## 2. The audit dimensions
 
-What there is to audit; each has a checklist in § 5.
+What there is to audit; each has a checklist in § 5, except the diagrams,
+whose standing pass is § 2a.
 
 | Dimension | What it covers |
 |---|---|
@@ -444,11 +427,25 @@ What there is to audit; each has a checklist in § 5.
 | **UI ↔ API interface** | wire-shape match, error UX, race conditions |
 | **Tests** | coverage gaps, wrong-layer tests, fragile fixtures, vague intent |
 | **Scientific correctness** | chemistry validation, engine-keyword correctness — see [`science/validation.md`](?doc=science/validation.md) |
+| **Diagrams** | every diagram and file tree against the code it draws (§ 2a) |
+
+## 2a. Diagram faithfulness — a standing pass *(user, 2026-08-21)*
+
+**A diagram is a claim like any other, and it drifts like any other.**
+When a review touches an area, every diagram and file-tree the area's
+documents draw is checked AGAINST THE CODE it depicts — nodes that no
+longer exist, files a tree omits, arrows whose direction changed.  A gap
+found is reconciled in the same pass, on whichever side is wrong: fix the
+document when the code is right, fix the code when the document records
+the ruling.  (Found necessary the day it was named:
+[`science/validation.md`](?doc=science/validation.md)'s § 7 tree listed seven
+files while the package held eleven.)
 
 ## 3. Known traps
 
 Bug patterns that have caught us before. Each entry: symptom, why it happens, the
-smoking-gun diagnostic, the fix pattern, precedents, and the audit invariant to run.
+diagnostic (a pointer to its § 4 one-liner, where one exists), the fix pattern,
+precedents, and the audit invariant to run.
 
 ### 3.1 CSS `[hidden]`-attribute precedence
 
@@ -460,14 +457,8 @@ but its preconditions early-return because the element was supposed to be gone.
 specificity with the UA stylesheet's `[hidden] { display: none }` and **wins by
 source order** — so the attribute is silently overridden.
 
-**Diagnostic (DevTools one-liner).**
-
-```js
-const el = document.getElementById("foo");
-({ hidden_attr: el.hidden, computed_display: getComputedStyle(el).display })
-```
-
-Smoking gun: `hidden_attr: true, computed_display: <not "none">`.
+**Diagnostic.** § 4.1's one-liner: the attribute set and a computed display
+other than `none` is the smoking gun.
 
 **Fix pattern.** Every rule that sets `display:` on a class/id pairs with a `[hidden]`
 guard in the same commit:
@@ -507,11 +498,12 @@ in a browser and assert the dependent surface changed.
 > A source-text test that a function body names the option is a pin, not a
 > lint: it passes on a function that reads the option and ignores it, and fails
 > on a rename. The observable is a **visible checkbox with a visible effect**
-> (frozen atoms' force arrows appear or don't) — an e2e
-> ([`testing.md § 3a`](?doc=process/testing.md)).
+> (the held atoms' force arrows appear or don't) — an e2e
+> ([`process/testing.md`](?doc=process/testing.md) § 3a).
 
 **Precedents.**
-- 2026-06-14 — trajectory-inspector `refreshForcesStatus` ignored hide-frozen entirely
+- 2026-06-14 — trajectory-inspector `refreshForcesStatus` ignored the `hide-frozen`
+  toggle (the inspector's *Exclude frozen*) entirely
   (fixed `65e8246`).
 - 2026-06-13 — a projection-toggle label inversion: a different bug, same
   audit-dimension gap (no per-feature traversal caught it).
@@ -541,7 +533,7 @@ populate the JS state field from A too.
 - 2026-06-14 — SIESTA `runtime_info.frozen_atoms` was populated only from the
   `.molstruct.json` sidecar, while the chart's `max_force_constrained` came from `.out`
   parsing. A trajectory with `.fdf` constraints but no sidecar had the chart working
-  and the hide-frozen toggle hidden.
+  and the `hide-frozen` toggle hidden.
 
 **Audit invariant.** When a UI feature needs data X, trace *every* code path that could
 provide X and verify each is honoured.
@@ -556,12 +548,8 @@ mutation, the user clicks it and no handler fires.
 yet, or against an element that gets recreated later — leaving the listener orphaned on
 a detached node.
 
-**Diagnostic (DevTools one-liners).**
-
-```js
-document.querySelectorAll("#foo").length          // extra copies of the element?
-document.getElementById("foo")?.checked           // did .checked flip after the click?
-```
+**Diagnostic.** § 4.2's one-liner: extra copies of the element, or `.checked`
+not flipping after the click.
 
 **Fix pattern.** Either (a) defer listener attachment to after the DOM exists (e.g.
 from inside the partial-fetch resolve), or (b) use event delegation on a stable parent
@@ -585,7 +573,7 @@ relationship is obvious (`errors_only`, not `errors`).
 **Precedents.**
 - 2026-06-14 — transport `errors` → `errors_only` (commit `3c32ded`) so the field's
   relationship to `issues` is in the name; the envelope spec was added to
-  [`web/web-api.md § 1`](?doc=web/web-api.md) (commit `d36d3de`).
+  [`web/web-api.md`](?doc=web/web-api.md) § 1 (commit `d36d3de`).
 
 **Audit invariant.** Before flagging a field as "duplicate" or "redundant," read every
 consumer *and* the field's git history. A deliberate filtered view is not a duplicate.
@@ -613,7 +601,7 @@ longer commute.
 - 2026-08-05 — the vibrational-mode composition ("the motion is 91% C, 9% H")
   needed atomic masses in the Spectra panel. Added `chemistry.atomic_mass` over
   `ase.data` and computed the share server-side in `/api/spectra/load`; no table
-  was written. See [`web/spectra.md § 4.2`](?doc=web/spectra.md).
+  was written. See [`web/spectra.md`](?doc=web/spectra.md) § 4.2.
 
 **Audit invariant.** A hand-typed constant table is a second source of truth
 with no test guarding it — a wrong value in a rarely used row is found by a
@@ -693,8 +681,10 @@ For each interactive element (checkbox, input, select, stateful button, menu ite
 
 - [ ] A documented contract: when is it visible / enabled / checked, and which surfaces
       update when the user acts on it?
-- [ ] An `e2e` test that drives it through its states with a realistic fixture — not
-      just the happy path.
+- [ ] Driven through its states **by hand in the real browser** before it is called
+      done (§ 1b R4). An e2e test only where
+      [`process/testing.md`](?doc=process/testing.md) § 3b, *The three kinds that
+      earn a place*, says one is earned.
 - [ ] Visibility honoured at the *computed-style* level, not just the attribute (§ 3.1).
 - [ ] The listener attached to the actually-existing DOM node, not an orphan (§ 3.4).
 
@@ -702,7 +692,7 @@ For each interactive element (checkbox, input, select, stateful button, menu ite
 
 For each endpoint:
 
-- [ ] The response follows the envelope spec ([`web/web-api.md § 1`](?doc=web/web-api.md)).
+- [ ] The response follows the envelope spec ([`web/web-api.md`](?doc=web/web-api.md) § 1).
 - [ ] Every JS caller of the route is verified to exist (grep `static/`).
 - [ ] If zero callers: trace the migration trail (what replaced it?) and verify no
       chemistry / multi-backend contract is entangled before deleting.
@@ -715,33 +705,22 @@ For each test file:
 - [ ] The docstring cites a specific contract or regression — not "tests the foo
       function" without saying which contract.
 - [ ] The test lives at the right layer (`unit` / `module` / `interface` /
-      `integration`, or `e2e` for browser-only) per [`testing.md § 1`](?doc=process/testing.md).
+      `integration`, or `e2e` for browser-only) per [`process/testing.md`](?doc=process/testing.md) § 1.
 - [ ] No `time.sleep` / unconditional `wait_for_timeout` without a justifying physics
-      reason — wait on state ([`testing.md § 5`](?doc=process/testing.md)).
+      reason — wait on state ([`process/testing.md`](?doc=process/testing.md) § 5).
 - [ ] It doesn't mock the very thing it claims to test.
 
 ## 6. Adding a new entry
 
 When a new bug class turns up:
 
-1. Add it as a `§ 3.N` trap: symptom, why, diagnostic, fix pattern, precedents, audit
-   invariant.
+1. Add it as a `§ 3.N` trap: symptom, why, diagnostic (a pointer to its § 4
+   one-liner), fix pattern, precedents, audit invariant.
 2. Add a smoking-gun one-liner to § 4 if there's a useful one.
 3. Add the check to the relevant § 5 checklist.
-4. Reference this entry from any related memory note — don't duplicate the content
-   there.
+4. Point any private note (an assistant's memory, for one) at this entry; never
+   copy it there.
 5. Once the invariant stops finding fresh violations, ask whether a test of the
    OUTCOME can reach it — what ships, asked as it ships, never the source it was
-   made from ([`testing.md § 3a`](?doc=process/testing.md)). If one can, write it
+   made from ([`process/testing.md`](?doc=process/testing.md) § 3a). If one can, write it
    and name it here; if none can, the invariant stays a review item (§ 1c).
-
-## Diagram faithfulness — a standing pass *(user, 2026-08-21)*
-
-**A diagram is a claim like any other, and it drifts like any other.**
-When a review touches an area, every diagram and file-tree the area's
-documents draw is checked AGAINST THE CODE it depicts — nodes that no
-longer exist, files a tree omits, arrows whose direction changed.  A gap
-found is reconciled in the same pass, on whichever side is wrong: fix the
-document when the code is right, fix the code when the document records
-the ruling.  (Found necessary the day it was named: validation.md's § 7
-tree listed seven files while the package held eleven.)

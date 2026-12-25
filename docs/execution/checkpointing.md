@@ -1,13 +1,13 @@
 # Checkpointing — saving a calculation so you can always get it back
 
-**Role:** guide (§§ 1–10) and contract (§§ 11–16)
+**Role:** guide and contract
 **Domain:** execution
 **Owns:** a calculation folder's saved history — states, tags, the two stores, saving and restoring, when molbuilder saves and when it never does (§ 9), the `molbuilder checkpoint` verbs and the run-history panel
-**Read with:** [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1 (the MANIFEST and archive formats) ·
-[`project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the folder being saved) ·
-[`job-system.md`](?doc=execution/job-system.md) § 5.0 and § 6.0 (prep and launch, the acts that save first) ·
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a (which files are an engine's scratch) ·
-[`run-identity.md`](?doc=execution/run-identity.md) (the calculation name every state carries)
+**Read with:** [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1 (the MANIFEST and archive formats) ·
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.1 (the folder being saved) ·
+[`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 and § 6.0 (prep and launch, the acts that save first) ·
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a (which files are an engine's scratch) ·
+[`execution/run-identity.md`](?doc=execution/run-identity.md) (the calculation name every state carries)
 
 **The short version.**
 
@@ -22,8 +22,9 @@
   neither (§ 3, § 4).
 - Use the `checkpoint` verbs, never bare git, in a calculation folder (§ 2.0).
 - **Reading map.** §§ 1–10 are for the person using molbuilder: the goal and its limits, the shape, the commands,
-  saving and restoring, when molbuilder saves, examples. §§ 11–16 are for developers: the rules, their status,
-  the tests, the code and what other chapters own. § 14 lists every section.
+  saving and restoring, when molbuilder saves, examples. §§ 11–16 are for developers: the rules,
+  the tests, the code and what other chapters own. § 14 lists every section. A rule id in §§ 1–10 (S1, I2b, A5, …)
+  names the rule in § 11 behind the sentence; you can skip it.
 
 ---
 
@@ -123,7 +124,9 @@ no agent for would stop a save. The rest of your configuration stands —
 Both commands print and touch nothing. **Which one you need depends on the
 store the file was in** — the one place where the two stores reach you.
 
-**Small enough for git** — the deck, `task.json`, `run.json`, an `.XV`:
+**Small enough for git** — the deck, `task.json`, `run.json`, an `.XV` or a
+`.CG` (an engine's small restart files are in git, so a restore brings back a
+state the engine can resume from):
 
 ```bash
 git show <state>:<path>
@@ -215,7 +218,7 @@ bdt-relax/                           the folder: the user typed this name
 ```
 
 A MANIFEST is three tab-separated columns — sha256, bytes, path — sorted by
-path ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1 gives the
+path ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1 gives the
 format and why each rule is there):
 
 ```text
@@ -228,7 +231,7 @@ format and why each rule is there):
 **The path is relative to the folder root, not a bare filename**, so one archive
 holds a `.DM` from every stage without them colliding. What else a path may not
 hold — and so where a restore can never be steered — is the format's
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
 
 **Identical content is stored once.** Two saves that both hold an unchanged
 `.DM` record the same sha256, so the second hard-links the first's file rather
@@ -282,12 +285,12 @@ neither store, and no person's config names them:
   shipped `molbuilder/<engine>/warm-files.toml` names `scratch`
   (`warmfiles.scratch_families`, read once a process): SIESTA's `*.TSGFL`,
   `*.TSGFR`, `*.contrib.EPSIMG`; PySCF none
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a). No engine is
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a). No engine is
   asked, because no engine writes another's files: every folder gets one answer,
   `warmfiles.is_scratch(name)`;
 - **molbuilder's temporary files** — the rows the file catalogue
   (`runfiles.WRITTEN`) calls `transient`
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 5): a file being
+  ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 5): a file being
   written before it replaces its target, a data file's reading's claim, the
   per-rank GPU launcher.
 
@@ -427,7 +430,8 @@ arrows moving between the states, each state's words a button that opens its
 actions — *Restore to here* the next stop — as a click on the row does, named
 by what the row says, and kept open across a redraw; the pill is a button that
 reads the state again. A restore runs under
-the page-wide cover, as every heavy click does (§ 10 there).
+the page-wide cover, as every heavy click does
+([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10).
 **Refresh is explicit**: the panel reads when you enter a directory, when you
 open it or press the pill, when you press Refresh — which asks the exact
 content question rather than the cheap one — and, while it is open, when a prep
@@ -442,8 +446,9 @@ on the other.
 **There is no `branch`, `diff`, `prune` or `verify` verb, and none is planned.**
 A fork is a save after a restore (§ 7.1). Two states are compared by restoring
 each, or by reading one file of each (§ 2.2); the panel's graph shows how they
-relate. Nothing a state holds is ever reclaimed (§ 12). An archive is verified
-by the restore that uses it (§ 12, *Verifying without restoring*).
+relate. Nothing a state holds is ever reclaimed (§ 11, *Nothing a state holds is
+reclaimed*). An archive is verified by the restore that uses it (§ 11,
+*Verifying without restoring*).
 
 ### 5.1 The note
 
@@ -517,8 +522,8 @@ flowchart TB
 ```
 
 **A save fingerprints its large files eight at a time** (`sha256_all`): every
-large file is read for its sha256 on every save, so that read is a save's
-floor, and the hashes run side by side. A restore's verify (§ 7) reads its
+large file is read for its sha256 on every save, so that read is the least a
+save costs, and the hashes run side by side. A restore's verify (§ 7) reads its
 archive the same way. A file that does not read ends the read — the files not
 yet begun are never read. The re-hash of a copy and an exact `status` read one
 file at a time.
@@ -701,7 +706,7 @@ exists (A6). That is what makes it safe to wander.
 In a calculation run through `jobset`, the same moves are what a launched
 stage's *way back* is made of — the state saved before its group's first launch,
 restored, and the group prepared again
-([`job-system.md`](?doc=execution/job-system.md), *How the checkpoint supports
+([`execution/job-system.md`](?doc=execution/job-system.md), *How the checkpoint supports
 you*).
 
 ### 7.2 How much is checked, and when
@@ -778,7 +783,7 @@ checking what is unsaved here…"*.
 Every stage and every run stays on disk at once: each launch opens a new run
 folder beside the ones before it, and a run's files and records live in that
 run folder whether or not any state holds them
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1, § 1.6.3).
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1, § 1.6.3).
 Going back to stage 1's geometry means opening `01_coarse/run-0/`. A saved
 state is protection against loss and a place to branch from — valuable, not
 load-bearing.
@@ -826,7 +831,10 @@ one a redo restores.
 
 - **prep** saves once every check has passed and the plan stands, before it
   writes anything — its ledger lines included, so the state holds no line of
-  this prep ([`job-system.md`](?doc=execution/job-system.md) § 5.0).
+  this prep. The save is prep's checkpoint 5, between the plan (prep's
+  checkpoints 1–4b) and its writing (6), which is why a refused prep saves
+  nothing ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0,
+  *The agreement*, rule 3).
 - **Task setup's Save** saves before it writes `task.json` and
   `job-request.json` ([`web/task-setup.md`](?doc=web/task-setup.md) § 8).
 - **A group's first launch** — any member never launched, whatever its flags (a
@@ -834,7 +842,7 @@ one a redo restores.
   you have answered yes, before it copies anything in or sends; a send the
   scheduler then refuses has made its save all the same. This is the state a
   launched stage's way back restores: it holds every run the group builds on
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0).
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).
 - **A sequence of groups** (`prep task --group 1 --group 2 --one-job`, then one
   launch) sends one job whose walk runs `jobset launch --in-sequence` for every
   group in turn, the first included, on the job's node; the send itself only
@@ -842,7 +850,7 @@ one a redo restores.
   as a group's first launch does — and only then: a group the sequence names
   that was launched already goes as a launch again and saves nothing. A later
   group's state holds the finished runs of the group before it
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of
   groups*).
 - **A launch again** — any launch of a group already launched, whatever its
   flags — opens a new run beside the old ones and saves nothing; the state
@@ -851,11 +859,11 @@ one a redo restores.
 - **Between the stages of one group** there is nothing to save: a group's stages
   take nothing from each other — they run one after another in one job with
   nothing handed between them, and prep refuses a group holding a stage and one
-  it builds on ([`job-request.md`](?doc=execution/job-request.md) § 3.3;
+  it builds on ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.3;
   `group.check_groups`). Stages that build on each other are separate groups,
   and each group's first launch saves.
 - **The run script and the monitor never save**
-  ([`running-a-job.md`](?doc=execution/running-a-job.md) § 6). The monitor sits
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 6). The monitor sits
   beside the job, knows when the run has ended, reads the outputs and can notify
   you — it observes and tells, and never changes the calculation.
 - **After the last run** nothing saves, because no act follows. The sidebar's
@@ -891,14 +899,14 @@ the act is about to change, each group named by its number and its members:
 |---|---|
 | prep of groups | `2026-10-30 19:03:24 · before prep task group 1 (seed, electrode_L, electrode_R), group 2 (device), group 3 (transmission)` |
 | prep of a benchmark | `… · before prep bench coarse` |
-| prep copying a group in from a finished calculation | `… · before prep task group 1 (seed, electrode_L, electrode_R), copied in from <calculation>` ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16) |
+| prep copying a group in from a finished calculation | `… · before prep task group 1 (seed, electrode_L, electrode_R), copied in from <calculation>` ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 6) |
 | a group's first launch | `2026-10-31 21:19:11 · before launch task group 1 (coarse)` |
 | a group's first launch inside a sequence's job | `… · before launch task group 2 (medium), in job 4817 (sequence H2_sequence-01_coarse-02_medium)` — the job as `molbuilder jobs status` names it (a run here's walk, `<host>-<pid>`), and the sequence its header and launch record are named by |
 | Task setup's Save | `2026-10-30 19:01:58 · before saving the description` |
 
 A state the job took says so, so it is never read as one your own launch took.
 A group is named by its members as well as its number because a number shifts
-when a stage above it is removed ([`job-request.md`](?doc=execution/job-request.md)
+when a stage above it is removed ([`execution/job-request.md`](?doc=execution/job-request.md)
 § 3.3). The note's words are read back: a launched stage's way back finds its
 state by the note its group's first launch wrote, and a copied-in group's by the
 note of the prep that copied it in.
@@ -1030,8 +1038,15 @@ half-completing (§ 7), and every state stays listed afterwards (A6).
 
 ## 11. The rules
 
-Each rule names what it prevents and how it is tested; § 12 says which hold and
-which are asserted. The ids are cited by code and keep their meaning:
+Each rule names what it prevents and how it is tested; § 13.4 says where each is
+asserted, and a test marked *owed* is listed in
+[`plans/plan.md`](?doc=plans/plan.md). The ids are cited by code and keep their
+meaning. **These ids are this chapter's**: A, L and S ids elsewhere —
+[`execution/architecture.md`](?doc=execution/architecture.md) A1–A18, import
+depth L1–L3, [`execution/submission.md`](?doc=execution/submission.md) S1–S5 —
+are other sets; the table of every set is
+[`execution/architecture.md`](?doc=execution/architecture.md) § 7, *Which rule
+ids are whose*.
 
 | group | rules |
 |---|---|
@@ -1055,8 +1070,8 @@ reason:
 2. **An engine's scratch** *(the user, 2026-10-20, after a prep on Sol copied a
    device run's two lead Green's-function files, 98 of the folder's 99 GB, into
    its save)* — the files the engines' own vocabularies name `scratch`
-   ([`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a: TranSIESTA's
-   `*.TSGFL`, `*.TSGFR`; an optical call's `*.contrib.EPSIMG`). The vocabulary
+   (§ 4 lists them; [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
+   § 4.2a is their home). The vocabulary
    already says these are recomputed by every run, never carried and never taken
    over, and the checkpoint asks the one answer every reader asks
    (`warmfiles.is_scratch`, § 4) — one answer to *is this file kept*, not two.
@@ -1066,7 +1081,7 @@ reason:
    run's walk empties them
    ([`engines/transport.md`](?doc=engines/transport.md) § 2a.11), or a person
    does (`jobset scratch --empty`,
-   [`job-system.md`](?doc=execution/job-system.md) § 5.3). The families are
+   [`execution/job-system.md`](?doc=execution/job-system.md) § 5.3). The families are
    every engine's, whatever engine the folder records.
 3. **molbuilder's temporary files** *(the user, 2026-10-22: "leave them
    out")* — the files the file catalogue calls `transient`, there only while a
@@ -1097,7 +1112,7 @@ make. A snapshot of *most* of a folder is not a snapshot of the folder.
 
 **Symlinks are outside the archive, and "regular" is load-bearing.** Nothing
 molbuilder writes into a calculation is a link — every file in a run is a real
-copy ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.5) — but a
+copy ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5) — but a
 link a person plants is still an entry of the tree. A link has no content of its
 own, so following one would archive the content a *second* time under the link's
 path, and a restore would write a real file where a link belongs. **The link
@@ -1210,7 +1225,7 @@ until the shipped vocabularies name other families; a lost record costs one
 more walk.
 
 The archive format needs no migration
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1).
 
 **I2 — a MANIFEST is authoritative for its archive.** For every entry of a
 state — every entry but what no copy carries (`state_entries`): the file exists,
@@ -1303,7 +1318,8 @@ commit would be a second thing that can disagree with the first.
 carries a trailer, so a state without one is damage, named as such. **A commit
 that archived nothing still carries a trailer** — the digest of an empty
 MANIFEST, a fixed value — so *"this save had no big files"* and *"this save's
-archive is gone"* are two different observations (§ 12).
+archive is gone"* are two different observations (*A lost archive is a fact*,
+below).
 
 **Records are named so nobody mistakes one for a setting.** `MANIFEST` looks like
 a file a person may adjust; `MANIFEST.do_not_edit` does not. That buys nothing
@@ -1331,6 +1347,20 @@ at all. Never the glob list.
   modify it, restore an earlier state — the warning still names that file. Then
   create a big file no MANIFEST mentions and assert `save` still sees it.
 
+#### A lost archive is a fact, not a suspicion
+
+**Every state carries the digest of the archive it expects** — including the
+empty one, whose digest is a fixed value (I2b). So "this state had no big files"
+and "this state's archive is gone" are two different observations.
+
+That is read on **both** paths. A restore verifying the target is the obvious
+one; but a folder whose archive has vanished must not sit in the panel reading
+*"12 changed"* until somebody acts on it — with no record of what the state held,
+every archived file would look newly created, an invitation to save over the
+loss. So a missing archive, a missing digest, and a MANIFEST that does not hash
+to its own name are each named where they are found; `list` still prints the
+states, then the damage, and exits 1.
+
 ### A save or a restore completes, or does not happen
 
 **A1 — archiving is build, verify, publish** (§ 6). *Publishing deletes
@@ -1352,7 +1382,7 @@ lines, a launch's copies and its send, Save's two files.
 
 - **Test:** in a folder saved a moment before, a prep names the state it stands
   at — so nothing it wrote came before its save. The same for a group's first
-  launch and for Save is owed (§ 12).
+  launch and for Save (owed).
 
 **A4 — a restore returns the whole folder, or it does not happen.** Text and
 binaries are one state; returning half of one save and keeping half of another
@@ -1363,8 +1393,7 @@ route reads `path`, `state` and `force` alone. Reading an old input without
 disturbing the present is § 2.2's pair of read commands.
 
 - **Fails as:** exactly S8, offered by molbuilder itself.
-- **Test:** none — no surface has a parameter a partial restore could ride on
-  (§ 12).
+- **Test:** none — no surface has a parameter a partial restore could ride on.
 
 **A5 — a restore makes the folder equal the target state exactly, and warns
 first about anything that will be lost.** It does not refuse, and it does not
@@ -1429,6 +1458,35 @@ nothing depends on where HEAD points.
 - **Test:** restore, save, restore elsewhere, collect git's garbage, then list —
   the intermediate save is still there and still restorable.
 
+#### Nothing a state holds is reclaimed
+
+A6 makes every state permanent, so every archive a state names is permanently
+needed: there is no garbage to collect among them. The one thing a save frees is
+an engine's scratch an archive still holds from before it was left out — bytes
+no state holds (I1).
+
+**One kind of archive is garbage**, with a single cause: a save interrupted after
+the archive was written and before the state was recorded (§ 6). Nothing names
+it; the next save of the same content adopts it. No verb sweeps it.
+
+**So the folder grows, and that is the design.** If a calculation's history
+becomes more than you want to carry, the answer is § 2's: this is not a backup
+system — copy what you want elsewhere, or delete the whole folder. Removing
+*part* of a history would make § 1's promise conditional.
+
+**Disk cost.** *Identical content is stored once* (§ 3.1), so a second save of an
+unchanged 2 GB file costs a directory entry. That is a property, not an
+invariant, and it is never bought by storing less. No surface prints an archive
+total: hard links would be counted in full — ten saves of an unchanged 2 GB file
+would read as 20 GB where the disk holds 2 — and the number feeds no decision,
+since nothing prunes.
+
+**Verifying without restoring.** `verify_archive` checks everything I2 asks and
+touches nothing, but no verb reaches it: the exact check runs when a restore
+uses an archive, and the cheap one whenever a status reads the standing state.
+There is no `checkpoint verify` verb, and none is planned
+([`plans/plan.md`](?doc=plans/plan.md)).
+
 ### Nothing else touches the state
 
 **I3 — `restore` is the only checkpoint operation that changes a file you
@@ -1472,7 +1530,7 @@ repository is refused: a history inside a history cannot be restored
 consistently. **A folder inside a calculation's folder is refused a history of
 its own, naming that calculation**: the calculation's history already covers it,
 and a calculation is never inside another
-([`project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a).
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 2a).
 The folder above is the nearest one holding `task.json`, looked for up to the
 projects tree's root (`calcdirs.calculation_above`). An act whose save would
 begin that history — a prep, a group's first launch, Task setup's Save — stops
@@ -1483,7 +1541,7 @@ required.
 
 *The calculation's name*, as a `Calculation:` trailer, so a folder moved to a
 cluster or opened a year later still says which calculation its history belongs
-to ([`run-identity.md`](?doc=execution/run-identity.md)). Nothing is normalised —
+to ([`execution/run-identity.md`](?doc=execution/run-identity.md)). Nothing is normalised —
 a name needing repair is **refused**, because silently fixing it would decouple
 the history's name from the folder's. **It is refused on the save, not only at
 `init`**, since a folder somebody `git init`-ed by hand never passes `init`'s
@@ -1494,12 +1552,11 @@ already-named one alone. Every surface can answer the refusal: the route's
 advisory carries `where: "calculation"`, which tells *this folder needs a name*
 from *this folder holds several calculations*, where a name would not help.
 
-*The note* — written by whoever takes the save (§ 5.1). A save you take carries
-the note you type, required and never defaulted: a save with no note is refused,
+*The note* — written by whoever takes the save. A save you take carries the
+note you type, required and never defaulted: a save with no note is refused,
 never filled in. A save an act takes writes the act's own note — the time and
-what it is about to change (§ 9) — never a time alone. The note answers the
-question you bring to a history: *why did I stop here, and what was I about to
-do?*
+what it is about to change (§ 9) — never a time alone. What a note is for, and
+an example list, are § 5.1.
 
 - **Test:** a save with no note is refused; a state names its calculation
   without polluting the note; a name needing repair is refused, on the save too;
@@ -1552,14 +1609,15 @@ allowed.
 
 ### Rules of the run layer, as a save sees them
 
-The folder's layout is [`project-layout.md`](?doc=execution/project-layout.md)'s:
-these rules are its, kept here under their ids because code cites them and
-because a save is where breaking them would show.
+The folder's layout is [`execution/project-layout.md`](?doc=execution/project-layout.md)'s.
+**S2, S3, S4 and L8 are rules that chapter states**; each keeps its id here,
+because code cites it, with the test a save owes it — a save is where breaking
+one would show. S5 and S6 are this chapter's own.
 
-**S2 — shared state lives above; a run writes only inside its run folder.** What
-lives above is the calculation's own records — its ledger
-(`jobset-decisions.log`), a submission's `launch/` folder — written by the verbs,
-never by a run ([`project-layout.md`](?doc=execution/project-layout.md) § 1.1).
+**S2 — shared state lives above; a run writes only inside its run folder** —
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 6
+(what lives above is the calculation's own records, its ledger and a
+submission's `launch/` folder, written by the verbs, never by a run).
 
 - **Test (owed):** run one stage, then read what changed since the last save —
   every changed path is under that run, or one of the calculation's own records.
@@ -1567,22 +1625,20 @@ never by a run ([`project-layout.md`](?doc=execution/project-layout.md) § 1.1).
   archive too; git's half alone passes while a run overwrites another run's
   `.DM`.
 
-**S3 — a run records what it continued from.** `run.json`'s `continued_from` names
-the run its files came from, or is `null` when it continued from no run — it
-took the calculation's structure, or what it gathered — the key always written.
-A point's `.continued-from` that does not read, or names no run, stops what
-would build on it rather than reading as a start from the structure; so does a
-`.gathered-from` whose line does not read as
-`<file> <- <run>` (`runrecord`). The record is explicit because the files are
-copies, and a copy says nothing about where it came from
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3, § 1.6.5).
+**S3 — a run records what it continued from** —
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3 (`run.json`'s
+`continued_from`, a point's `.continued-from`, `.gathered-from`, and a record
+that does not read stopping what would build on it); why the record is
+explicit — the files are copies, and a copy says nothing about where it came
+from — is § 1.5 and § 1.6.5 there.
 
 - **Test (owed):** for every run in a finished tree, `continued_from` names a
   directory that exists, or is `null`.
 
-**S4 — the description is input; everything else is derived.** No prep, no
-launch and no run edits `task.json` or `job-request.json`. Task setup's Save
-writes them, after its save (§ 9).
+**S4 — the description is input; everything else is derived** —
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 7, invariant 9:
+no prep, no launch and no run edits `task.json` or `job-request.json`; Task
+setup's Save writes them, after its save (§ 9).
 
 - **Test (owed):** hash them before and after a prep, a launch and a run.
 
@@ -1601,116 +1657,16 @@ produced.
 
 - **Test (owed):** restore a state and prep the restored group again — prep
   answers *nothing to write* for a group already as it would prepare it
-  ([`job-system.md`](?doc=execution/job-system.md) § 5.0), the comparison this
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0), the comparison this
   needs.
 
 **L8 — a run that ended never differs afterwards, but for what the layout lets
-it receive**: its launch record's `ended`, readings kept beside a file, an
-engine's scratch taken away
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.3). This
-is I2 pointed at a directory. A run saved while it still runs — another group's
-prep saves the whole folder — is saved mid-run, and the next save records what
-it wrote since.
+it receive** — [`execution/project-layout.md`](?doc=execution/project-layout.md)
+§ 7, invariant 8a (what a run may still receive: § 1.5 there; a run saved
+mid-run). This is I2 pointed at a directory.
 
 - **Test (owed):** save a folder holding an ended run, then at every later save
   that run's files match the earlier state's, but for what the layout names.
-
----
-
-## 12. Status
-
-✅ held and asserted · **held** held by the code, its test owed · the test files
-are § 13.4's.
-
-| Rule | | Held | Asserted |
-|---|---|:--:|---|
-| **S1** | everything stored but the two stores and what no copy carries | ✅ | ✅ — but a save untracking what an older save tracked (owed) |
-| **S1a** | `.gitignore` generated, one source | ✅ | ✅ |
-| **S1b** | the store is chosen by measuring the file | ✅ | ✅ |
-| **S1c** | the classification lives outside every calculation folder | ✅ | ✅ |
-| **S7** | a file that changes category leaves the store it left | ✅ | ✅ both directions |
-| **L2** | the archive matches at depth | ✅ | ✅ |
-| **L7** | a big-file-only change still produces a state | ✅ | ✅ |
-| **I1** | archived content is never changed, but for an engine's scratch | ✅ | ✅ |
-| **I2** | a MANIFEST is authoritative | ✅ | ✅ |
-| **I2a** | a restore replays the save and consults no config | ✅ | ✅ |
-| **I2b** | the records are tamper-evident | ✅ | ✅ |
-| **I2c** | the warning is measured against the records | ✅ | ✅ |
-| **A1** | build, verify, publish | ✅ | ✅ |
-| **A2** | verify before changing anything | ✅ | ✅ |
-| **A3** | the save precedes the change | ✅ | prep ✅ — a group's first launch and Save owed |
-| **A4** | a restore is whole or does not happen | ✅ | none needed — no surface takes a partial restore |
-| **A5** | the folder equals the target; warn, then obey | ✅ | ✅ |
-| **A6** | every state stays listed and restorable | ✅ | ✅ |
-| **I3** | only `restore` changes a file you made | ✅ | ✅ |
-| **L4** | nothing tags on your behalf | ✅ | ✅ |
-| **L1** | one repository per calculation | ✅ | ✅ |
-| **L3** | a note, and the calculation's name | ✅ | ✅ |
-| **S8** | a folder out of step is never acted on as whole | ✅ | ✅ |
-| **S9** | two saves cannot corrupt each other | ✅ | ✅ |
-| **S2** | a run writes only inside its run folder | held | owed |
-| **S3** | a run records what it continued from | held | owed |
-| **S4** | the description is never modified but by Save | held | owed |
-| **S5** | nothing about a run changes the id | ✅ | the half a save sees ✅ — the run layer's owed |
-| **S6** | a restored folder is consistent | held | owed |
-| **L8** | an ended run never differs afterwards | held | owed |
-
-Where each owed test stands:
-
-- **A3** — every act's save is asserted (§ 13.4); that a group's first launch and
-  Save write nothing before it is held by the code — `save_before` is called
-  before the plan's writes in `jobset/ledger.save_then_carry_out`, which
-  `submit.send_launch` takes, and before `write_task` in the Save route — with
-  no test.
-- **S1, the untracking** — the save's `_untrack` of what no copy carries, before
-  anything is added, exists; no test.
-- **S2, S3, S4, L8** — their surfaces exist (the run folders, `runrecord`'s
-  records, `task.json`); the tests are not written.
-- **S5's run-layer half, S6** — need a prep and a run, or a prep again, inside
-  the test.
-
-### A lost archive is a fact, not a suspicion
-
-**Every state carries the digest of the archive it expects** — including the
-empty one, whose digest is a fixed value (I2b). So "this state had no big files"
-and "this state's archive is gone" are two different observations.
-
-That is read on **both** paths. A restore verifying the target is the obvious
-one; but a folder whose archive has vanished must not sit in the panel reading
-*"12 changed"* until somebody acts on it — with no record of what the state held,
-every archived file would look newly created, an invitation to save over the
-loss. So a missing archive, a missing digest, and a MANIFEST that does not hash
-to its own name are each named where they are found; `list` still prints the
-states, then the damage, and exits 1.
-
-### Nothing a state holds is reclaimed
-
-A6 makes every state permanent, so every archive a state names is permanently
-needed: there is no garbage to collect among them. The one thing a save frees is
-an engine's scratch an archive still holds from before it was left out — bytes
-no state holds (I1).
-
-**One kind of archive is garbage**, with a single cause: a save interrupted after
-the archive was written and before the state was recorded (§ 6). Nothing names
-it; the next save of the same content adopts it. No verb sweeps it.
-
-**So the folder grows, and that is the design.** If a calculation's history
-becomes more than you want to carry, the answer is § 2's: this is not a backup
-system — copy what you want elsewhere, or delete the whole folder. Removing
-*part* of a history would make § 1's promise conditional.
-
-**Disk cost.** *Identical content is stored once* (§ 3.1), so a second save of an
-unchanged 2 GB file costs a directory entry. That is a property, not an
-invariant, and it is never bought by storing less. No surface prints an archive
-total: hard links would be counted in full — ten saves of an unchanged 2 GB file
-would read as 20 GB where the disk holds 2 — and the number feeds no decision,
-since nothing prunes.
-
-**Verifying without restoring.** `verify_archive` checks everything I2 asks and
-touches nothing, but no verb reaches it: the exact check runs when a restore
-uses an archive, and the cheap one whenever a status reads the standing state.
-There is no `checkpoint verify` verb, and none is planned
-([`plans/plan.md`](?doc=plans/plan.md)).
 
 ---
 
@@ -1873,7 +1829,7 @@ take. A test file in no entry is a file nobody maintains against this document.
 
 **The surfaces**
 
-- **the five refusals** — `states`: `GitNotInstalledError` is raised where git
+- **git missing** — `states`: `GitNotInstalledError` is raised where git
   is absent and says how to fix it.
 - **the verbs as printed** — `cli`: the verb set is exactly `init`, `save`,
   `list`, `tag`, `restore`, `config`; what each verb prints and exits with, the
@@ -1884,12 +1840,12 @@ take. A test file in no entry is a file nobody maintains against this document.
   are advisories, an unknown state and a bad `limit` the caller's mistake, an
   archive or a state's record of one that does not verify
   (`ArchiveUnreadable`) a file its reader cannot read, the edge's 400 in its
-  words ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1),
+  words ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1),
   everything else a fault.
 - **the panel** — `sensor_js`: the state route opens no big file it can rule out
   by size and timestamp; the panel **runs**
   in Node against a stand-in DOM, its requests answered by the real routes on
-  a calculation the real commands made ([`testing.md`](?doc=process/testing.md)
+  a calculation the real commands made ([`process/testing.md`](?doc=process/testing.md)
   § 4) — re-entering the directory it shows
   fetches nothing, a refusal the user can answer gets one question, one they
   cannot gets none.
@@ -1911,7 +1867,6 @@ take. A test file in no entry is a file nobody maintains against this document.
 | **9** | when molbuilder saves and when it never does, the note an act writes, why a run's end saves nothing |
 | **10** | worked examples — § 10.1 several tries from one state, § 10.2 from Python |
 | **11** | the rules a change must not break |
-| **12** | which hold, which are asserted, and what is owed |
 | **13** | how the tests are designed · § 13.4 where each rule is asserted |
 | **14–15** | this index, and where the code is |
 | **16** | what other chapters own |
@@ -1934,7 +1889,7 @@ take. A test file in no entry is a file nobody maintains against this document.
 | `Repo._manifest_of` | a state's MANIFEST, read off its own record — the one place damage to it is named (I2b) |
 | the note and calculation-name builder | `message_with_trailers`, `note_of`, `calculation_of`, `trailer_of` — written and read through one parser (L3) |
 | `save_before(path, what, *, engine)` · `Kept` | the save an act takes before it changes the folder — a `save`, so *already saved* is answered by content — and the line both doors show and the ledger records (§ 9) |
-| `CheckpointError` and its subclasses | what a refusal raises. `InputError` and the classes under it — `CalculationNameError`, `NestedRepoRefusedError`, `NoSuchRefError`, `NotACheckpointFolder` — are the **user's** to resolve (exit 2); `DirtyWorkingTreeError` is restore's question, what is unsaved named (A5); `ArchiveUnreadable` — an archive or a state's record of one that does not verify — is a file its reader cannot read, carrying the mark the edges say (a 400 at every route, [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1); `GitNotInstalledError` is a fault. Every surface buckets them by class, on every verb — a blanket `except CheckpointError` reports "fix your input" for a broken disk |
+| `CheckpointError` and its subclasses | what a refusal raises. `InputError` and the classes under it — `CalculationNameError`, `NestedRepoRefusedError`, `NoSuchRefError`, `NotACheckpointFolder` — are the **user's** to resolve (exit 2); `DirtyWorkingTreeError` is restore's question, what is unsaved named (A5); `ArchiveUnreadable` — an archive or a state's record of one that does not verify — is a file its reader cannot read, carrying the mark the edges say (a 400 at every route, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1); `GitNotInstalledError` is a fault. Every surface buckets them by class, on every verb — a blanket `except CheckpointError` reports "fix your input" for a broken disk |
 | `molbuilder/warmfiles.py` | `never_carried`, `is_scratch`, `scratch_families`, `never_carried_families` — what no copy carries (S1) |
 | `molbuilder/runtime_config.py` | the `checkpoint` section: `get_checkpoint`, `_validate_checkpoint`, `get_checkpoint_engines` (§ 4) |
 | `molbuilder/cli.py` | the `molbuilder checkpoint` verbs |
@@ -1952,18 +1907,18 @@ take. A test file in no entry is a file nobody maintains against this document.
 ## 16. What this does not own
 
 - **The file formats** — the MANIFEST, the archive, the trailers' files:
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1.
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1.
 - **Which files are an engine's scratch**, and `jobset scratch`:
-  [`job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a;
-  [`job-system.md`](?doc=execution/job-system.md) § 5.3.
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a;
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 5.3.
 - **The folder being saved** — the tree, a run's record files, one start per
-  run, copy never link: [`project-layout.md`](?doc=execution/project-layout.md)
+  run, copy never link: [`execution/project-layout.md`](?doc=execution/project-layout.md)
   § 1.1, § 1.6.3, § 1.6.1, § 1.6.5.
 - **What a change to a calculation takes** — prep again, or the way back through
-  a saved state: [`job-system.md`](?doc=execution/job-system.md), *How the
+  a saved state: [`execution/job-system.md`](?doc=execution/job-system.md), *How the
   checkpoint supports you*.
 - **The prep and launch protocols** that save first:
-  [`job-system.md`](?doc=execution/job-system.md) § 5.0, § 6.0.
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0, § 6.0.
 - **The routes' envelope** and the panel's place in the sidebar:
   [`web/web-api.md`](?doc=web/web-api.md) § 5,
   [`web/projects.md`](?doc=web/projects.md).

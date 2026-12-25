@@ -31,7 +31,7 @@ the first write under ``already_relaxed``, vibration.md § 4.9, with the
 post-SCF gradient check that WARNS and never refuses), the thermochemistry (headline at (T, P), the documented
 default temperature grid the viewer's G/H/S curves draw, and the regime
 word — ``rrho`` for a free molecule, ``vibrational-only`` when atoms are
-frozen, `web/spectra.md` § 8), and the infrared-only arm of Phase 3 (the
+frozen, `engines/vibration.md` § 4.7), and the infrared-only arm of Phase 3 (the
 one sweep, a dipole read per displaced point — far cheaper than Raman's
 polarizability).
 """
@@ -725,7 +725,7 @@ def vibration_spec(struct: Structure, cfg, *, names) -> "_sc.DeckSpec":
         # configures -- every mf here is built through it -- once per run:
         # the progress log states them as the optimization deck's does, and
         # the probe's record states the tolerances its noise is read
-        # against (`engines/vibration.md` § 6.11, part 4).
+        # against (`engines/vibration-record.md` § 4).
         from .input import emit_molwatch_emitter, emit_scf_criteria_readback
         # The solver asked is THIS run's class (`layout.scf_class`).
         from .layout import scf_module

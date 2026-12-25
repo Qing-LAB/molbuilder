@@ -85,10 +85,6 @@ class PySCFConfig:
     # ---------------- System ----------------
     job_name: str = field(
         metadata={"validate": _validate_basename("job_name")})
-    # THE ELECTRONIC STATE (`science/chemistry-correctness.md` § 2a) -- the
-    # three merged items, declared once in `config/state.py` for both
-    # engines, and `method` below.  A blank means *work it out*;
-    # `electronic_state` does, for the form, the checks and the deck alike.
     # THE ELECTRONIC STATE'S ITEMS -- `net_charge`, `spin_treatment`,
     # `unpaired_electrons` -- one question asked of both engines, declared
     # once in the catalogue (`engines/template.md` § 6.3); a blank means
@@ -207,8 +203,8 @@ class PySCFConfig:
     freq_max_cm1: Optional[float]
     es_n_homo_below: int
     es_n_lumo_above: int
-    # THE PROBE'S STATE AND ITS NODES (`engines/vibration.md` § 6.11, part 4):
-    # each selected mode computed at the nodes of its thermal state at this
+    # THE PROBE'S STATE AND ITS NODES (`engines/vibration-record.md` § 4): each
+    # selected mode computed at the nodes of its thermal state at this
     # temperature -- three, five or seven (`vibration.OFFERED_NODES`).
     probe_temperature_K: float
     probe_nodes: int

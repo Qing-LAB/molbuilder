@@ -2,7 +2,7 @@
  * every page that shows a citation (the Transport tab's junction card, Task
  * setup's echo, the Results tab's report).
  *
- * Contract: docs/engines/transport.md § 3.8.1 ("A frame set's rows, as it
+ * Contract: docs/engines/transport-tab.md § 2 ("A frame set's rows, as it
  *           stores them"); docs/model/structure.md § 2.2f (the rows as
  *           written).
  * Data:     the server's `frame_set` — `{n_frames, definition, said}`,
@@ -20,7 +20,7 @@
  *     frames or where they came from — transport does the transport
  *     calculation, and that is all.
  *   - number a frame on its own: the frame bar's numbers, through MolView's
- *     one translation (`toDisplay`, model/overview.md § 2).
+ *     one translation (`toDisplay`, model/atom-index.md § 1).
  */
 import { toDisplay } from "/static/lib/molview/index.js";
 

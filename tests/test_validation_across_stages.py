@@ -83,7 +83,7 @@ def test_a_sequence_finding_carries_NO_stage_label():
 
 
 def test_a_loosening_ladder_warns_and_never_blocks():
-    """`validation.md § 4.1`: adequacy is advisory, representability is
+    """`science/overview.md` § 4: adequacy is advisory, representability is
     blocking.  A loosening ladder runs perfectly well — what is in question is
     whether it is what the user meant, and deliberately loosening is
     legitimate (a cheap wide scan after an expensive refinement)."""

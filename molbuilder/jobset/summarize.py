@@ -17,7 +17,7 @@ engine (:class:`TaskSum`, the kind table's ``sum`` part), each option it
 reads declared with its rule (:class:`SumOption`), every pair's summary
 and option (:func:`summaries`, :func:`sum_options`) and the values a
 calculation is asked for in words (:func:`asked_of`;
-`engines/vibration.md` § 5.12, part 0.2).
+`execution/job-system.md` § 5.3, *The summary's options*).
 """
 
 from __future__ import annotations
@@ -715,15 +715,16 @@ class Summed:
 @dataclass(frozen=True)
 class SumOption:
     """ONE OPTION A SUMMARY READS, judged per calculation
-    (`engines/vibration.md` § 5.12, part 0.2, *what `summarize task` adds
-    up*): its ``name`` -- the keyword ``run`` takes it by, its flag the name
-    with dashes by the one rule (`commands.option_flag`), its value a number
+    (`execution/job-system.md` § 5.3, *The summary's options*; the
+    declaration, `execution/architecture.md` § 3.3): its
+    ``name`` -- the keyword ``run`` takes it by, its flag the name with dashes
+    by the one rule (`commands.option_flag`), its value a number
     (`_cli._sum_options`) -- the ``help`` the verb shows beside it;
-    ``why_not``, the sentence why a
-    calculation has nothing it applies to, ``None`` where it applies; and
-    ``asks``, where a file needs it, the words the next step asks for its
-    value in, after its flag (`job-system.md` § 5.3: a value only the
-    person knows is asked for in words, never a ``<placeholder>``)."""
+    ``why_not``, the sentence why a calculation has nothing it applies to,
+    ``None`` where it applies; and ``asks``, where a file needs it, the words
+    the next step asks for its value in, after its flag (`job-system.md` § 5.3:
+    a value only the person knows is asked for in words, never a
+    ``<placeholder>``)."""
     name: str
     help: str
     why_not: Callable[[Any], Optional[str]]
@@ -758,9 +759,10 @@ class TaskSum:
 def sum_of(task) -> Optional[TaskSum]:
     """THE SUMMARY THIS DESCRIPTION'S PAIR NAMES -- its kind's record on its
     engine (``sum``, `execution/architecture.md` § 3.3): a transport
-    calculation's record and data file (`engines/transport.md` § 2a.12), a
-    SIESTA vibration's force-constant stages compared and its Raman across
-    its stages (`engines/vibration.md` § 5.9, § 5.12) -- or ``None``, a
+    calculation's record and data file (`engines/transport-results.md`), a
+    SIESTA vibration's force-constant stages compared and its Raman across its
+    stages (`engines/vibration.md` § 5.9, `engines/vibration-raman.md` § 3)
+    -- or ``None``, a
     pair whose stages each write their own result.  The one door, asked by
     the verb (`_cli.summarize_cmd`), which says why when the description
     has nothing to add up, and by :func:`task_summary`."""

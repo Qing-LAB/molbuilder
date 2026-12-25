@@ -1090,8 +1090,9 @@ function exportStem(model, source, range) {
     const lo = range ? range.from : model.currentFrame();
     const hi = range ? range.to : model.currentFrame();
     if (lo === 0 && hi === count - 1) return base;
-    // A FILE IS NAMED BY THE INDEX, as every file is (model/overview.md § 2):
-    // the dialog asks in the frame bar's numbers, the name keeps the code's.
+    // A FILE IS NAMED BY THE INDEX, as every file is (model/atom-index.md
+    // § 1): the dialog asks in the frame bar's numbers, the name keeps the
+    // code's.
     if (lo === hi) return base + "_frame" + lo;
     return base + "_frame" + lo + "-" + hi;
 }
@@ -1395,7 +1396,7 @@ function mountPanel(doc, card, model) {
     const panelNotices = el("ul", "issues-panel molviewer-notices");
     panelNotices.hidden = true;
     root.appendChild(panelNotices);
-    /* THE ORDER THE ATOMS ARE IN (`model/overview.md` § 2.2a; § 6.8): a
+    /* THE ORDER THE ATOMS ARE IN (`model/atom-index.md` § 4; § 6.8): a
      * viewer holding a structure in an engine's order says so, in the
      * server's words for it, read from the structure at every redraw --
      * never a notice, which a change to the structure clears.  An editor

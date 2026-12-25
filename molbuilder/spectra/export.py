@@ -1,7 +1,6 @@
 """THE EXPORT OF A VIBRATION RESULT -- its data files as their writers wrote
 them, and the Raman view at a laser composed now, as files or as their tables
-(`engines/vibration.md` § 5.11, part 10, *The export of a vibration
-calculation*).
+(`engines/vibration-raman.md` § 2, *The export of a vibration calculation*).
 
 MODULE  spectra.export (L2; floor 6, observe)
 ROLE    :func:`export` -- a vibration calculation's export, which the one
@@ -60,20 +59,19 @@ def result_path(calc, folder=None):
     """THE VIBRATION RESULT AN EXPORT OF ``calc`` IS OF, AND WHICH RUN IT
     READ -- the result file ``folder`` names (the calculation's folder when
     ``None``), by the one rule every vibration door reads a path by
-    (`vibration_frames.result_file_of`, `engines/vibration.md` § 5.11, part
-    10), its answer whole (`vibration_frames.NamedResult`): a run's folder
-    or any folder in it, that run's; a stage's folder or the calculation's,
-    the stage's newest run's -- ``said`` the sentence naming which run it
-    read, ``()`` where the run itself was named.  Refused by name
-    (:class:`ncdata.ExportError`), in that door's words: a stage with no
-    run; a run that holds no result, named with its state; a folder no run
-    of ours lies in.  A displacement sweep's own folder -- its stages, each
-    a run of its own (`vibration_frames.SeveralResultsRefused`) -- is
-    refused in the export's words: the sweep's fact and the two ways to
-    the export of one of its results, the Results tab's Export of the run
-    it shows, or a script's `postprocess.export` naming that run's folder
-    (the user, 2026-12-02: the export command stays a calculation's
-    folder)."""
+    (`vibration_frames.result_file_of`, `engines/vibration-raman.md` § 2), its
+    answer whole (`vibration_frames.NamedResult`): a run's folder or any folder
+    in it, that run's; a stage's folder or the calculation's, the stage's
+    newest run's -- ``said`` the sentence naming which run it read, ``()``
+    where the run itself was named.  Refused by name
+    (:class:`ncdata.ExportError`), in that door's words: a stage with no run; a
+    run that holds no result, named with its state; a folder no run of ours
+    lies in.  A displacement sweep's own folder -- its stages, each a run of
+    its own (`vibration_frames.SeveralResultsRefused`) -- is refused in the
+    export's words: the sweep's fact and the two ways to the export of one of
+    its results, the Results tab's Export of the run it shows, or a script's
+    `postprocess.export` naming that run's folder (the user, 2026-12-02: the
+    export command stays a calculation's folder)."""
     from ..vibration_frames import SeveralResultsRefused, result_file_of
     try:
         return result_file_of(Path(calc.base if folder is None else folder))
@@ -154,10 +152,9 @@ def export(calc, fmt: str, *, folder=None, spell=str,
             raise ExportError(str(exc)) from exc
         optical = has_optical_route(result)
         # A WIDTH OR A SHARE IS THE RAMAN VIEW'S, AT A LASER (`engines/
-        # vibration.md` § 5.11, part 10): named alone, refused in the
-        # export's own words -- and where the result has no such view and a
-        # share was named, where its marks at another share are asked
-        # instead.
+        # vibration-raman.md` § 2): named alone, refused in the export's own
+        # words -- and where the result has no such view and a share was named,
+        # where its marks at another share are asked instead.
         alone = [spell(name) for name, value in (("broaden_ev", broaden_ev),
                                                  ("activity_share",
                                                   activity_share))
@@ -222,7 +219,7 @@ def export(calc, fmt: str, *, folder=None, spell=str,
         # A CALCULATION WITH REFINE RAMAN STAGES: each stage's run is
         # exported alone, as any run is -- no file of the table across them,
         # which a script reads over the calculation, or its file where it is
-        # written (`engines/vibration.md` § 5.12, items 5 and 7).
+        # written (`engines/vibration-raman.md` § 4, items 5 and 7).
         from .raman_stages import raman_stages_path, refining
         refined_by = refining(calc)
         if refined_by:

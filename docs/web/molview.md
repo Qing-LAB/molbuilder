@@ -2,17 +2,17 @@
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`overview.md`](?doc=web/overview.md) (the web start-here map);
-[`workspace.md`](?doc=web/workspace.md) (where a saved session's bytes are kept);
-[`projects.md`](?doc=web/projects.md) (the file browser that hands structures to
-MolView); [`web-api.md`](?doc=web/web-api.md) (the server routes MolView calls);
+**Companions:** [`web/overview.md`](?doc=web/overview.md) (the web start-here map);
+[`web/workspace.md`](?doc=web/workspace.md) (where a saved session's bytes are kept);
+[`web/projects.md`](?doc=web/projects.md) (the file browser that hands structures to
+MolView); [`web/web-api.md`](?doc=web/web-api.md) (the server routes MolView calls);
 [`model/structure.md`](?doc=model/structure.md) +
 [`model/structure-annotations.md`](?doc=model/structure-annotations.md) (the
 structure and the labels MolView carries);
 [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) (the
 `.molstruct.json` sidecar it reads and writes). How a user *builds* a structure —
 the Molbuilder tab's source bar and its save dialog — belongs to
-[`tabs.md`](?doc=web/tabs.md), not here.
+[`web/tabs.md`](?doc=web/tabs.md), not here.
 
 MolView is the one 3D molecular viewer used everywhere in the browser. The
 Molbuilder tab (its editing card headed *Modify*, the name used below) edits a
@@ -27,8 +27,17 @@ refuses to do, what it holds, how it is layered, what each API is for, how the
 pieces fit together, and how its tests are derived. It is not a tour of the
 current code.
 
+**How to read it.** A person using the viewer reads § 1.1 (what it looks like in
+use), then § 8.4a (the Metadata pane), § 11.3 (the four kinds of saving) and
+§ 11.6 (measuring). A developer starts at § 4 to § 7 (the seal, the ideas, the
+data a viewer holds, the layers) and § 9 (the doors). § 14 maps every section
+to what it is for, and § 15 every file.
+
 > **Words used in this document.** A few terms come up constantly. Each is
-> defined here in plain terms and used consistently below.
+> defined here in plain terms and used consistently below. Words the whole
+> project uses are in [`README.md`](?doc=README.md), *Words this repository
+> uses in a specific way*; science terms in
+> [`science/overview.md`](?doc=science/overview.md) § 8.
 >
 > - **A viewer** — one mounted MolView: one 3D window, its panel, its controls,
 >   and everything it holds. Two viewers on a page are two of these.
@@ -204,7 +213,7 @@ edit and there is never work that only *some* of is recoverable (user,
 2026-09-07: *"all operation should automatically call state save timeline api,
 such that the user always can retract back"*). Saving by hand is still there for
 a point you want to mark that no edit produced — a selection you want to come
-back to — and the badge still says when there is work not on the sequence yet.
+back to — and the badge still says when there is work not on the timeline yet.
 The button belongs to the page rather than to the viewer — in the Molbuilder tab it
 sits with the editing (§ 11.2). This is not a file and nothing appears in your
 project (§ 11.3).
@@ -228,15 +237,16 @@ and the format follows: one frame of Data is an `.xyz` of one block, a range an
 rendered frame by frame with the view you have set. A structure with one frame
 never asks, there being nothing to choose.
 
-Two things are worth knowing about that menu, both in § 11.3: **Data** comes
+Two things are worth knowing about that menu (§ 11.3, § 11.7): **Data** comes
 from the structure while **Image** comes from what is on screen — and *Save*
 versus *Download* is only a choice of destination, since MolView never writes a
 file itself: Data hands the structure to the file door, which has the server
 write the pair, and Image hands it the picture MolView rendered. Why it is two items and a range rather
 than four items is § 11.3's; who the menu belongs to is § 11.4.
 
-**The unit cell.** When a structure is periodic, the panel shows its cell too, and
-in an editable view it can be changed there. A cell edit goes through one door and
+**The unit cell.** When a structure is periodic, the panel shows its cell too, on
+its **Cell** page — a readout, in every viewer; in the Molbuilder tab the cell is
+changed on the Modify card's Cell tab. A cell edit goes through one door and
 only one (§ 9.3), so everything drawn from it — the box, the axes — cannot end up
 describing a different cell from the one the structure has.
 
@@ -337,8 +347,8 @@ frame-0 positions, `null` for none — for a page outside MolView that draws
 atoms without a viewer of its own (the Results tab's vibration view; [`model/structure.md`](?doc=model/structure.md) § 0.1),
 so no page names a field of the server's structure; `toDisplay` / `fromDisplay`
 are the browser's one translation between an index and the number a person
-reads (§ 11.5), for a page outside MolView that shows or asks one — the Modify
-tab's frame picker and its anchor text (`model/overview.md` § 2: *"one place a
+reads (§ 11.5), for a page outside MolView that shows or asks one — the Molbuilder
+tab's frame picker and its anchor text ([`model/atom-index.md`](?doc=model/atom-index.md) § 2: *"one place a
 number is made from an index"*). Every other file in the module
 is internal — the model, the stores, the renderEngine, the panel, the sealed
 layer. A consumer that imports any of them directly has broken the module, not
@@ -346,12 +356,12 @@ found a shortcut.
 
 **Nothing it needs comes from a global.** A viewer needs three things at mount:
 an element to live in, a workspace to save through, and the door its questions
-to the server go through — a load, an edit, a cell, a filter: `server`, `{ask}`,
-the app's one reader of an answer ([`ui-contract.md`](?doc=web/ui-contract.md)
-§ 12). All three are handed in. Every structure comes in through the
+to the server go through — a load, an edit, a cell, a filter: `server`, an
+object holding one function, `ask` — the app's one reader of an answer
+([`web/ui-contract.md`](?doc=web/ui-contract.md) § 12). All three are handed in. Every structure comes in through the
 server, so a mount without the server door is refused, as one without an owner
 is. The app's doors for a viewer — `files` (§ 11.3) and `server` — are one
-bundle, `molviewDoors` in `lib/projects/molview-doors.js`, which every page that
+object, `molviewDoors` in `lib/projects/molview-doors.js`, which every page that
 mounts a viewer hands it whole. It does not look up the tab it is inside, does
 not read app configuration, and does not consult any other module by name.
 
@@ -376,9 +386,8 @@ miss are the server routes it calls and the workspace it saves through — and
 both of those are reached through doors handed in at mount, not by importing
 anything.
 
-**This is true of the code today.** The module publishes nothing to
-`window.molbuilder` — no shared model, no node-test entry point, no readiness
-signal. A consumer written against those globals reads `undefined`, and the
+**The module publishes nothing to `window.molbuilder`** — no shared model, no
+node-test entry point, no readiness signal. A consumer written against those globals reads `undefined`, and the
 answer is to take the handle `mount` returned, which is the only way in (§ 5.6).
 
 ---
@@ -490,7 +499,7 @@ are identical for frame 0 and frame 400. That is exactly what makes a trajectory
 frame `f`. Per-atom forces, when a calculation produced them, sit in a matching
 list of the same shape, and so do the frame's own `customized` rows
 (`rowsPerFrame[f]` — what that frame is: its displacement, its weight;
-`model/structure.md` § 2.2e). **A frame carries its coordinates, its forces and
+[`model/structure.md`](?doc=model/structure.md) § 2.2e). **A frame carries its coordinates, its forces and
 its rows, and nothing else**, and every one of those lists has one entry per
 frame: the one place frames arrive in the model moves them together (§ 9.3). A
 structure that is not a trajectory is simply a list of **one** frame.
@@ -513,18 +522,27 @@ above the drawing itself (§ 9.6).
 
 ### 6.2 The shapes
 
-*([`model/overview.md`](?doc=model/overview.md) § 2.2a.)* The structure carries its `atom_order` — null in the person's
-order, the order record of an engine's order otherwise — with the rest of its
-metadata. **The per-atom halves stay folded onto the atoms** (the labels, each
-channel's values — what lets an edit move a label with its atom), and the
-keys this module edits keep the shapes below (the box keys in `periodicity`,
-the named values in `customized` and `rowsPerFrame`); **every other metadata
-key rides whole in `otherMetadata`**, carried and never opened. One list names
-the shaped keys (`model-jobs.js`'s `shapedMetadataKeys`, the box keys among
-them the ones the answer names, `box_fields`): the inbound translator reads it
-to set every other key aside as `otherMetadata`, the outbound one writes
-`otherMetadata` back whole beside the keys it unfolds, and `getStructure` lists no field of its own — so a key the
-server adds reaches every road with no edit here. One list, so a key no
+*([`model/atom-index.md`](?doc=model/atom-index.md) § 4.)* The structure carries
+its `atom_order` — null in the user order
+([`model/atom-index.md`](?doc=model/atom-index.md) § 4.1), the order record of
+an engine's order otherwise — with the rest of its metadata. **The per-atom
+parts of the metadata stay on the atoms** — which labels each atom carries,
+each channel's value for it — so an edit moves them with the atom. The keys
+this module edits keep the shapes below (the box keys in `periodicity`, the
+named values in `customized` and `rowsPerFrame`), and **every other metadata
+key is carried unchanged in `otherMetadata`**, never opened.
+
+**One list names the keys this module shapes** — `model-jobs.js`'s
+`shapedMetadataKeys`, its box keys being the keys that make the box as the
+server's answer names them (`box_fields`; the `boxKeys` row below):
+
+- the inbound translator reads it to set every other key aside as
+  `otherMetadata`;
+- the outbound one writes `otherMetadata` back whole beside the keys it
+  unfolds;
+- `getStructure` lists no field of its own.
+
+So a key the server adds reaches every road with no edit here, and a key no
 translator names is carried rather than dropped on every save. An editor's
 model never holds a remapped structure — the Molbuilder tab asks the load to
 restore, and says so; a viewer's may, and shows its order (§ 6.8).
@@ -612,18 +630,29 @@ classDiagram
 |---|---|---|
 | `elements` | `string[]` | element per atom. **Shared by every frame.** |
 | `annotations` | per atom: the labels it carries, its identity — residue name, atom name, residue id, chain, real ones from a format that has them or the server's synthesized placeholders from one that does not (§ 6.1) — and its per-atom channel values (the sidecar's `annotations` block, atom-indexed half) | **Shared by every frame.** These are facts about the molecule, not switches — the panel reads them, writes them and filters on them (§ 9.5); the drawing does not use them. Writing one is a change to the structure, gated like any other (§ 9.4). Some label names are **reserved** and mean something downstream (§ 6.6) |
-| `periodicity` | the a/b/c vectors, the offset the structure states (if any) and the corner the box is drawn at, how each axis is treated — repeating, isolated, or a transport lead — how much empty space an isolated axis should have, and beside each of those the **resolved** answer the server worked out. Every structure has one — an isolated molecule's states each axis isolated | **One fact that travels together**, which is why there is one door to change it (§ 9.3). **Carried under the server's field names** — `cell`, `engine_offset` with its `offset_by`, `axis_kind`, `vacuum`, the same names the sidecar on disk uses, because both are the codec's — composed by the inbound translator from the box keys of the structure's `metadata` (`boxKeys`, below) and, beside them, the answer's `resolved_box` (`resolved_cell`, `box_corner`, `resolved_vacuum`, `outside`), the one shape every answer carries, the cell door's included (`web-api.md` § 1). MolView holds the block, offers it, edits it through that one door, and interprets none of it. Those names and the rules for resolving them belong to [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) |
+| `periodicity` | the a/b/c vectors, the offset the structure states (if any) and the corner the box is drawn at, how each axis is treated — repeating, isolated, or a transport lead — how much empty space an isolated axis should have, and beside each of those the **resolved** answer the server worked out. Every structure has one — an isolated molecule's states each axis isolated | **One fact that travels together**, which is why there is one door to change it (§ 9.3); carried under the server's field names (below the table) |
 | `title` + `channelDefs` | the structure's title, and per channel its `kind`/`color`/`fdf` — the channel-LEVEL half of the sidecar's `annotations` block | **Carried verbatim** *(2026-08-20)*: the viewer edits neither, so neither is per-atom — the atom-indexed half of each channel rides on the atoms (above), and the two doors (§ 11.1's adoption, the one outbound read) fold and unfold between this split and the wire's shape. Whether an identity value is a placeholder is the **server's** judgment; this module carries what it is given |
 | `info` | the records that describe the structure without being it (§ 8.4a) | **Shared by every frame**, carried verbatim; never hashed, never gated for the host's writes |
-| `customized` | `Row[]` — `{name, value, unit?, note?}`, the structure's named values (`model/structure.md` § 2.2d) | **Shared by every frame.** Part of the structure: written only through `data.customized` (§ 9.3), gated like any edit (§ 9.4) |
-| `otherMetadata` | every other key of the structure's metadata, as the server stated it — today `atom_order`, the order record (`model/overview.md` § 2.2a) | **Shared by every frame**, carried whole and never opened: in from the envelope's `metadata`, back out into it |
+| `customized` | `Row[]` — `{name, value, unit?, note?}`, the structure's named values ([`model/structure.md`](?doc=model/structure.md) § 2.2d) | **Shared by every frame.** Part of the structure: written only through `data.customized` (§ 9.3), gated like any edit (§ 9.4) |
+| `otherMetadata` | every other key of the structure's metadata, as the server stated it — today `atom_order`, the order record ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.1) | **Shared by every frame**, carried whole and never opened: in from the envelope's `metadata`, back out into it |
 | `orderSaid` | the order the atoms are in, in the server's words — *in the engine's order (held atoms first)* — or `null` in the user order | **Worked out by the server** from the order record, like the resolved box (`atom_order_said` on the answer); shown, never sent back (§ 6.8) |
 | `boxKeys` | `string[]` — the keys of the structure's metadata that make its box, as the answer names them (`box_fields`, `Structure.to_wire`) | **Served beside the structure**: the inbound translator composes `periodicity` from them and the outbound writes the box back under them, so MolView names none of them; never sent back |
-| `labelsOffered` | `{name, description, held}[]` — the labels a calculation kind reads, each with what it is for, then the held labels, each with what it does and `held`, `[]` when the answer carried none | **Served beside the structure** (the answer's `labels`: the kind table's, then the structure model's held labels): the palette offers them (*The viewer does hold the SPELLINGS*); a state put back offers what the load door answers for it today (§ 11.2), and with nothing loaded the palette offers MolView's own `interface`; never sent back |
+| `labelsOffered` | `{name, description, held}[]` — the labels a calculation kind reads, each with what it is for, then the held labels, each with what it does and `held`, `[]` when the answer carried none | **Served beside the structure** (the answer's `labels`: the kind table's, then the structure model's held labels): the palette offers them (§ 6.6, *The viewer does hold the SPELLINGS*); a state put back offers what the load door answers for it today (§ 11.2), and with nothing loaded the palette offers MolView's own `interface`; never sent back |
 | `contactDistances` | `{metal, anchor, d}[]` — the measured metal-to-anchor contact distances, `d` in Å, `[]` when the answer carried none | **Served beside the structure** (the answer's `contact_distances`, the package's `data/contact_distance.json`): what a two-atom measurement is read against (§ 11.6); never sent back |
 | `frames` | `Vec3[][]` | `frames[f]` = the coordinates of frame `f`. At least one. **Coordinates only** — no elements, no labels |
 | `forcesPerFrame` | `Vec3[][]` or `null` | `forcesPerFrame[f]` = the forces of frame `f` |
 | `rowsPerFrame` | `Row[][]` or `null` | `rowsPerFrame[f]` = frame `f`'s own `customized` rows; `null` when no frame has one, otherwise exactly one entry per frame. Folded in from the envelope's `metadata.customized.frames` and out again only by the two translators (§ 11.1), as the annotations are |
+
+**`periodicity` is carried under the server's field names** — `cell`,
+`engine_offset` with its `offset_by`, `axis_kind`, `vacuum`, the same names the
+sidecar on disk uses, because both are the codec's. The inbound translator
+composes it from the box keys of the structure's `metadata` (`boxKeys`) and,
+beside them, the answer's `resolved_box` (`resolved_cell`, `box_corner`,
+`resolved_vacuum`, `outside`) — the one shape every answer carries, the cell
+door's included ([`web/web-api.md`](?doc=web/web-api.md) § 1). MolView holds
+the block, offers it, edits it through that one door, and interprets none of
+it. Those names and the rules for resolving them belong to
+[`model/structure-periodicity.md`](?doc=model/structure-periodicity.md).
 
 > **A carried block keeps its own names.** MolView renames nothing it does not
 > interpret. A second name for a fact you do not own is how a reader comes to
@@ -771,16 +800,13 @@ identically shaped, and it means a marked atom keeps its own element colour with
 the marks simply sitting over it. **Two lists, two constants**: the difference
 between the two marks is which list and which constant the layer was handed.
 
-**Under isolate, a click in the 3D window does not select.** Isolate draws only
-the selected atoms, so clicking one to toggle it would make it vanish under the
-cursor; the panel curates the selection instead and always speaks in original
-numbers. The ruler's clicks still land: the window turns the drawn index back
-into the real atom through the renderEngine's map, and the ruler's marks go on
-being drawn, renumbered through `sourceIndex` like every other overlay.
+**Under isolate, a click in the 3D window does not select, and the ruler's
+clicks still land** (§ 11.6, *Under isolate the ruler still picks*): the window
+turns the drawn index back into the real atom through `sourceIndex`, and the
+ruler's marks are renumbered through it like every other overlay.
 Measurement's *readout* is a separate thing from drawing: it reads its
 coordinates from the **master copy** at the current frame, so it stays correct
-and frame-aware whatever the drawing is doing. Selecting by click returns when
-isolate is off, or when nothing is selected and isolate hides nothing.
+and frame-aware whatever the drawing is doing.
 
 ### 6.6 Reserved labels — one mechanism, interpreted at the end
 
@@ -788,21 +814,20 @@ A label is just a name attached to a set of atoms. **Some names are reserved**:
 they are stored, filtered and displayed exactly like any other label, and the
 only difference is that something downstream knows what they mean.
 
-Today's set is the two held labels, `frozen_atoms` and `frozen_for_spectrum`,
-and the labels the transport kind reads —
-`L-electrode`, `R-electrode`, `bridge`, `buffer`. They are named here as
-examples, not as a list this document keeps: **what each one MEANS lives with the labels
-themselves** — a calculation kind's in the kind table, each beside the sentence
-its chip shows a user
+Today's reserved names are the transport kind's labels and the two held labels,
+listed with their sources under *The viewer does hold the SPELLINGS* below;
+what each one MEANS lives with the labels themselves — a kind's in the kind
+table, each beside the sentence its chip shows a user
 ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 5),
-and the held labels in the structure model (§ 2 there), each beside the
-sentence that says what it does. That is deliberate, so that adding a reserved
-MEANING touches that table or that model and nothing else in the viewer — a
-label that holds atoms wears a warning's tone of its own (below).
+the held labels in the structure model (§ 2 there), each beside the sentence
+that says what it does — so adding a reserved meaning touches that table or
+that model and nothing in the viewer: a name and its rule, and, for a label
+that holds atoms, its sentence beside it and a tone in the offered list
+(below). It changes neither what a viewer holds nor how an atom is drawn.
 
-The viewer offers them, and its own `interface`, as **spellings** (below). The two are
-different things and they are allowed to be in different places: a spelling costs
-nothing to know, a meaning is what § 6.6 keeps out of here.
+The viewer offers them, and its own `interface`, as **spellings** (below): a
+spelling costs nothing to know, and a meaning is what this section keeps out
+of the viewer.
 
 **MolView does not interpret any of them.** It stores them, offers them in the
 label list, filters by them, and writes them out. What `frozen_atoms` *means* —
@@ -812,20 +837,24 @@ generates the input, not here. The viewer's job ends at "these atoms carry this
 name".
 
 **The viewer does hold the SPELLINGS, and only the spellings.** Seven names are
-offered before anyone has used them. **Six come with the structure**: the
-labels a calculation kind reads — a transport calculation's two leads,
-`L-electrode` and `R-electrode`, and its `bridge` and `buffer` — each with the
-sentence its chip shows on hover, read from the kind table
-([`execution/architecture.md`](?doc=execution/architecture.md) § 3.3;
-*Decided* 6, 2.65.0), and the two held labels, `frozen_atoms` and
-`frozen_for_spectrum`, each with what it does and marked `held`, read from the
-structure model (`structure._HELD_LABELS`) — all in the structure answer's
-`labels`, beside every structure the server hands MolView, so a rename happens
-there, once. **One is MolView's own**, `interface` — `PREDEFINED_LABELS` in
-`model-jobs.js` — offered after the kind's and before the held ones. **Each
-entry carries the sentence its chip shows on hover** — a served label the
-sentence its record gives, MolView's own the sentence MolView keeps — **and the
-colour it wears by its place in the list** (`offeredLabels`).
+offered before anyone has used them:
+
+- **six come with the structure**, in the structure answer's `labels`
+  ([`web/web-api.md`](?doc=web/web-api.md) § 1), beside every structure the
+  server hands MolView, so a rename happens there, once:
+  - the labels a calculation kind reads — a transport calculation's two leads,
+    `L-electrode` and `R-electrode`, and its `bridge` and `buffer` — read from
+    the kind table ([`execution/architecture.md`](?doc=execution/architecture.md)
+    § 3.3);
+  - the two held labels, `frozen_atoms` and `frozen_for_spectrum`, each marked
+    `held`, read from the structure model (`structure._HELD_LABELS`);
+- **one is MolView's own**, `interface` — `PREDEFINED_LABELS` in
+  `model-jobs.js` — offered after the kind's and before the held ones.
+
+**Each entry carries the sentence its chip shows on hover** — a served label
+the sentence its record gives (what a kind's label is for, what a held label
+does), MolView's own the sentence MolView keeps — **and the colour it wears by
+its place in the list** (`offeredLabels`).
 
 > The kind's labels come with the structure, never as a mount option: every
 > page MolView is on gets them through the one answer every structure crosses.
@@ -836,7 +865,7 @@ That is not the module acquiring a meaning. A predefined name is a **spelling**:
 it exists so that the seven names nearly every device structure needs are picked
 rather than typed, because a retyped name is how `L-electrode` and `L-Electrode`
 become two regions that look like one. MolView still assigns none of them,
-interprets none of them, and treats a user's own name identically.
+and treats a user's own name identically.
 
 **What the colours say, and what they do not.** Five of the seven —
 `L-electrode`, `R-electrode`, `bridge`, `buffer`, `interface` — each wear a
@@ -857,28 +886,28 @@ names first — the kind's labels in its table's order, then MolView's own, then
 the held labels (`offeredLabels`); then whatever the loaded structure carries that is not
 already among them; and a name appears once however many
 sources name it. Two controls ask this question — the Assign chooser and the
-filter's `by label` row — and both read the one list, redrawn when it changes
+filter's *By label* row — and both read the one list, redrawn when it changes
 (a structure's arrival brings the kind's labels), because reading it twice is
 how they come to disagree about what exists. **A default is nobody's choice**:
 until a person picks a name, the Assign chooser shows the first one offered and
 follows the list as it changes; a name picked is kept.
 
-**`by label` chooses; the other rules type.** A label that is not defined matches
+***By label* chooses; the other rows type.** A label that is not defined matches
 no atom, so a free-text box on that rule can only ever produce an empty selection
-and a user wondering why. `by element`, `by atom number` and `by residue` stay
+and a user wondering why. *By element*, *By atom number* and *By residue* stay
 typed: a symbol, a range and a residue name are written, not picked. A row still
 carrying a name that has since gone keeps showing it rather than silently
 becoming the first option — the rule is still what the row says it is.
 
-**A row's value belongs to its kind.** Change a row from `by atom number` to
-`by label` and what was typed does not come with it: `3-7` is a range of atoms,
+**A row's value belongs to its kind.** Change a row from *By atom number* to
+*By label* and what was typed does not come with it: `3-7` is a range of atoms,
 not a label, and a rule that kept it would be saying something it cannot mean.
 The row comes back empty — a chooser that has not been filled in says *choose a
 label* rather than picking the first one on the user's behalf, exactly as an
 empty text box says nothing on the other three rules, and a rule with no value
-is skipped. This went wrong the obvious way: the typed `3-7` was carried across,
-and since the chooser must show whatever the row holds, it appeared **in the
-list of labels** as though somebody had defined one.
+is skipped. Carried across, the typed `3-7` would show **in the list of
+labels** as though somebody had defined one, since the chooser must show
+whatever the row holds.
 
 **Typing a reserved name is allowed, and the viewer says so.** A user can type
 any label they like, including a reserved one. Nothing refuses it — refusing
@@ -908,34 +937,23 @@ its own control in the panel, and a translation between the name the user sees
 and the name the field has. That is six places to keep in step for something a
 label already expresses.
 
-**A reserved label is read and written as every label is.** It has no door of
-its own: the viewer reads it through the same read as any label (`getRegions()`),
-and the structure model the same (`model/structure-annotations.md` § 3, the label
-store's doors). Its name is spelled once — the structure model's constant in
-`structure.py`, served to the viewer with its sentence — and what it means,
-the atoms a calculation holds, is one rule at the structure model's end
-(`Structure.held_atoms`), never re-derived in the viewer.
-
-So adding a reserved meaning later is a name and its rule — and, for a label
-that holds atoms, its sentence beside it and a tone in the offered list
-(above). It changes neither what a viewer holds nor how an atom is drawn.
-
-> **Both ends hold this.** `frozen_atoms` is a label in the one label store at
-> the structure model's end too
-> ([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2,
-> and § 4a there for the saved file), so the server sends the fact once and
-> every route gives the same answer about the same structure.
+**A reserved label is read and written as every label is**: the viewer reads it
+through the same read as any label (`getRegions()`), and at the structure
+model's end it is a label in the one label store, its name spelled once (the
+structure model's constant in `structure.py`, served to the viewer with its
+sentence) and what it means — the atoms a calculation holds — one rule,
+`Structure.held_atoms`, never re-derived here
+([`model/structure-annotations.md`](?doc=model/structure-annotations.md) § 2,
+§ 3; the saved file, § 4a there). So the server sends the fact once, and every
+route gives the same answer about the same structure.
 
 ### 6.7 What a viewer does not hold
 
 | Not held | Whose it is | Why |
 |---|---|---|
 | parsed structure text | the **server** | MolView never parses. It posts bytes and adopts the structure that comes back (§ 11.1) |
-| files on disk | the **projects** module | `exportFile(range)` returns the structure **as data, not bytes** (§ 11.7); MolView owns no file route **and writes no file-handling code of its own** — see below |
+| files on disk | the **projects** module | `exportFile(range)` returns the structure **as data, not bytes** (§ 11.7); MolView owns no file route **and writes no file-handling code of its own** (§ 11.2a, *No hand-rolled file handling*) |
 | the saved session bytes | the **workspace** module | MolView decides when and how far; the workspace knows where (§ 11.2) |
-
----
-
 
 **It does not hold which file this came from.** MolView tracks **contents** — the
 atoms, their labels, the cell, the frames. Which file they were read out of is a
@@ -985,7 +1003,7 @@ you delete the last atom.
 | atoms | gone | gone |
 | metadata (`info`) | **kept** | gone |
 | the cell | **kept** | gone |
-| `unit` | `HOLDING` — a structure is held, and it has no atoms | `EMPTY` — nothing is loaded, and there is no atom identity |
+| `unit` (the viewer's two states, § 11.2a) | `HOLDING` — a structure is held, and it has no atoms | `EMPTY` — nothing is loaded, and there is no atom identity |
 
 > *(User, 2026-09-02: "clear is just the init status or clear operation, but
 > atom deletion would just update list properly.")* Deleting atoms keeps the
@@ -1063,26 +1081,31 @@ page would go on believing the file it had just discarded is still open.
 
 ### 6.8 Notices — what the server warns about, and how long it stays true
 
-*([`model/overview.md`](?doc=model/overview.md) § 2.2a: the engine's order is
-**not** a notice. How long a notice lasts is *The lifetime rule*
-below; a viewer holding a remapped structure shows its order from the
-structure's own `atom_order`, read at every settle, so the mark lasts exactly
-as long as the state — one line above the tabs, `.molviewer-order`, in the
-words the server sends beside the structure (`orderSaid`, § 6.2). The Molbuilder tab's open of a remapped file says once,
-as a notice of that load — `structure.restored`, info, naming the order in its words — that it
-restored it: true of the load, and the editor then holds the user order.)*
-
 Some answers come back with **notices** — the wire row
-[`web-api.md`](?doc=web/web-api.md) § 1 defines — in plain language,
+[`web/web-api.md`](?doc=web/web-api.md) § 1 defines — in plain language,
 about the structure the answer describes. They are not errors — an error fails
 the request. A notice is the server saying "this worked, and here is something
 you should know about the result".
 
-**And MolView does not DRAW one either** *(2026-09-11)*. A notice is a finding
-under a different word, so the row is `lib/validation-findings.js`'s —
-`science/validation.md` § 4.1 R2a — reached by a named `import` from `ui.js`.
-MolView's `drawNotices` only hands the list to that renderer, so a severity is
-drawn one way everywhere — an error never in the tone of a remark.
+**The engine's order is not a notice**
+([`model/atom-index.md`](?doc=model/atom-index.md) § 4). A viewer holding a
+remapped structure shows its order from the structure's own `atom_order`, read
+at every settle, so the mark lasts exactly as long as the state — one line
+above the tabs, `.molviewer-order`, in the words the server sends beside the
+structure (`orderSaid`, § 6.2). The Molbuilder tab's open of a remapped file
+says once, as a notice of that load — `structure.restored`, info, naming the
+order in its words — that it restored it: true of the load, and the editor then
+holds the user order. How long a real notice lasts is *The lifetime rule*
+below.
+
+**And MolView does not draw one either** *(2026-09-11)*: a notice is a finding
+under another word, so `drawNotices` hands the list to the app's one findings
+renderer, `lib/validation-findings.js`
+([`science/validation.md`](?doc=science/validation.md) § 4.1 R2a), reached by a
+named `import` from `ui.js` — so a severity is drawn one way everywhere, an
+error never in the tone of a remark. The rule, and how MolView's sheet sizes
+the row and owns nothing about the severity, are
+[`web/ui-contract.md`](?doc=web/ui-contract.md) § 5.1.
 
 > **Depending on it does not weaken § 4.** That
 > rule says nothing outside is importable but the entry point, and that a mount
@@ -1093,19 +1116,17 @@ drawn one way everywhere — an error never in the tone of a remark.
 > `test_mounting_needs_only_what_it_is_handed` (`tests/test_molview_mount.py`)
 > proves mounting still publishes nothing. Each dependency is a decision, read at
 > review: today four — `lib/validation-findings.js`; `lib/dialog.js`, the
-> export's question being a dialog of the one component (`web/ui-contract.md`
+> export's question being a dialog of the one component ([`web/ui-contract.md`](?doc=web/ui-contract.md)
 > § 11); `lib/media-export.js`, which encodes a range of pictures as a movie;
 > and `lib/codemirror-load.js`, the app's code view the Metadata pane's JSON
 > opens in.
-> MolView's sheet sets the row's type scale
-> for this panel's density and owns nothing about the severity.
 
 Every one but one is worded by the server — the conditions by the structure
 check (the box's by `cell.check`, the geometry's advice by
 `validate_geometry`), the receipts by `periodicity_gate` and the structure module (`Structure.outdated_since`),
 and what a read says about the file by the load
 door: a lone `.xyz` read as atoms and coordinates, its comment line quoted
-(`structure.lone_file`, `model/structure.md` § 2.3), a receipt of the read — MolView rewords
+(`structure.lone_file`, [`model/structure.md`](?doc=model/structure.md) § 2.3), a receipt of the read — MolView rewords
 none, because the numbers in them (determinants, per-axis clearances)
 were computed there and a second author would be writing a sentence only one of
 them can. They reach it through three doors:
@@ -1113,20 +1134,19 @@ them can. They reach it through three doors:
 | Door | What it validates | When |
 |---|---|---|
 | `/api/build/load` | the structure as read from disk | every load |
-| `/api/structure/periodicity` | the structure the edit produced — a box nothing can be done with is refused by the edit itself — and what the boundary does to an fcc metal's crystal, the slab build's seam verdict (`science/junction-cell.md` § 6.1) | every cell edit |
+| `/api/structure/periodicity` | the structure the edit produced — a box nothing can be done with is refused by the edit itself — and what the boundary does to an fcc metal's crystal, the slab build's seam verdict ([`science/junction-cell.md`](?doc=science/junction-cell.md) § 6.1) | every cell edit |
 | `/api/modify/*` | the structure the op produced | every edit, all seven ops |
 
-The third door is not many doors. Every op's `/api/modify/*` route returns
-through one helper, `ok_structure_response`, and the check lives **in that return path**
-— so an op cannot answer without having been checked. "Always validated" is a
-property of the shape of the code, not of each author remembering.
+The third door is not many doors: every op's `/api/modify/*` route returns
+through one helper, `ok_structure_response`, which checks what it sends, so an op
+cannot answer unchecked
+([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 8.1, seam 2).
 
-(The ops are delete, add_atom, orient, rotate, translate, slab and append.
-`meta`, `spacings` and `lattice-from-run` are `/api/modify/*` routes and not
-ops: the first two are GETs — the dropdown enums, and one surface's layer
-spacing and bond length — the third reads a number out of a finished run, and
-none carries a structure in both directions. The ops are counted from this
-table, never written into prose beside it.)
+(The ops are the rows of § 11.1's table. `meta`, `spacings` and
+`lattice-from-run` are `/api/modify/*` routes and not ops: the first two are
+GETs — the dropdown enums, and one surface's layer spacing and bond length —
+the third reads a number out of a finished run, and none carries a structure
+in both directions.)
 
 (`/api/structure/export` returns them too, but MolView does not call it — bytes
 leave through the `files` door, § 6.7.)
@@ -1142,14 +1162,18 @@ so it says in the browser that it first outdated the run's record (§ 8.4a).
 | **A receipt** | *"explicit cell cleared; the box is derived again"* | what the edit just **did**. True about that moment, meaningless afterwards |
 
 The conditions are the structure check's — the box's, `cell.check`'s (the full
-set is `model/structure-periodicity.md` § 6.1a, table B), and the geometry's
+set is [`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.1a, table B), and the geometry's
 advice (`validate_geometry`: two atoms too close, the H/heavy ratio for
 reference) — and
 the server marks each one as it composes the answer, `condition: true`
-([`web-api.md`](?doc=web/web-api.md) § 1): by where the row came from, never by
+([`web/web-api.md`](?doc=web/web-api.md) § 1): by where the row came from, never by
 its id, since a receipt may carry a `cell.` id too (`cell.edit`). The receipts are the
-periodicity gate's, one per edit on the Modify card's Cell tab plus the regime-change line. That line reads like a condition and is not one: it says
-what the edit did to the box, which is the definition of a receipt. One more
+periodicity gate's, one per edit on the Modify card's Cell tab, plus the line an
+edit of the vacuum or the axis kinds adds when it puts an explicit cell back to
+a derived box (*vacuum changed → the box is derived again: …*,
+`periodicity_gate._derived_box`). That line reads like a condition and is not
+one: it says what the edit did to the box, which is the definition of a
+receipt. One more
 receipt is the structure module's: the one every edit's exit adds when it
 first outdates a run's record (`Structure.outdated_since`, § 8.4a).
 
@@ -1188,22 +1212,27 @@ receipt when it first outdates a run's record (§ 8.4a).
 2026-12-23)*. In an editable viewer — the Molbuilder tab's, one frame, every
 change answered — what this viewer holds are the conditions of the structure
 it holds, kept true by the lifetime rule. So a host's own line about an action
-on that structure — the lines [`tabs.md`](?doc=web/tabs.md) § 2 names — says
-what the action did and leaves the conditions here; drawn a second time, they would outlive the edit that ended
-them. The viewer's own Export → Data line says *saved* and the file's path,
-or *downloaded* and the files' names, then the notices the answer carried —
-in the editable viewer none of the conditions (`withoutConditions`); in a
-read-only viewer — the Results tab's frames, a describe tab's structure card
-— all of them, because nothing in a read-only viewer can end them, and what
-it shows may be another frame than the one checked, or none (a run's poll
-clears the set). Either way the line is composed by the
-findings module's one composer (`outcome`,
-[`science/validation.md`](?doc=science/validation.md) R2a), taken by name
-from the module this viewer already depends on (above), and wears the tone of
-the most severe as `tone <kind>` ([`ui-contract.md`](?doc=web/ui-contract.md)
-§ 5), a failed save or export `tone error`, the class set by the viewer on
-its own line (it takes no global, § 4) and its look `page-shell.css`'s — so
-this viewer's sheet owns nothing about the severity.
+on that structure — the lines [`web/tabs.md`](?doc=web/tabs.md) § 2 names — says
+what the action did and leaves the conditions here; drawn a second time, they
+would outlive the edit that ended them.
+
+**The viewer's own Export → Data line** says *saved* and the file's path, or
+*downloaded* and the files' names, then the notices the answer carried:
+
+- **in the editable viewer**, none of the conditions (`withoutConditions`);
+- **in a read-only viewer** — the Results tab's frames, a describe tab's
+  structure card — all of them, because nothing in a read-only viewer can end
+  them, and what it shows may be another frame than the one checked, or none
+  (a run's poll clears the set).
+
+Either way the line is composed by the findings module's one composer
+(`outcome`, [`science/validation.md`](?doc=science/validation.md) R2a), taken
+by name from the module this viewer already depends on (above). It wears the
+tone of the most severe as `tone <kind>`
+([`web/ui-contract.md`](?doc=web/ui-contract.md) § 5), a failed save or export
+`tone error`; the viewer sets the class on its own line (it takes no global,
+§ 4), and its look is `page-shell.css`'s — so this viewer's sheet owns nothing
+about the severity.
 
 Notices are never stored, never saved, and never survive a reload. They describe
 one exchange.
@@ -1250,55 +1279,17 @@ are.
 **An edit is checked like a load.** Move an atom outside the box, delete the
 atom holding a clearance, translate the structure — the op's answer carries what
 is now true of the box, so a condition is reported by the edit that caused it,
-not when the user next opens the Cell page. Every op follows one procedure:
+not when the user next opens the Cell page; a cell edit's conditions describe
+the box it made, its receipts first. The server's side — the procedure from
+gather to adopt, the check in the one return path, the cell edit's steps and
+the tests that pin them — is
+[`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 8.1;
+the answer's shape, [`web/web-api.md`](?doc=web/web-api.md) § 1.
 
-```
-gather   the master copy + the current frame's coordinates + the selection
-rebuild  the server reconstructs the Structure from the body
-apply    the op transforms it                         -> receipts
-settle   explicit cell -> kept verbatim
-         derived  cell -> recomputed from the new positions, at read time
-check    validate the RESULT                          -> conditions
-answer   one envelope: the new structure + both sets
-adopt    one settle: master copy, history, selection, notices — together
-```
-
-`settle` needs no code: `resolve_cell` rebuilds a derived cell on every read, so
-it follows the atoms by construction, and an explicit cell is returned untouched
-— which is precisely the case where atoms can end up outside it, and precisely
-what `check` reports.
-
-Two properties make it hold rather than depend on care:
-
-* **The check is in the return path, not in the ops.** `ok_structure_response`
-  is the only way out, so an op that says nothing has been checked and had
-  nothing to say — a different thing from not being checked.
-* **The data and its verdict land in one `settle`.** Set afterwards, the panel
-  would draw the new structure beside the previous answer's notice (§ 6.4).
-
-Pinned by `TestEveryOpIsChecked` — the op list is read from the app's own route
-table, so an op added later fails the test until it is covered.
-
-**A cell edit's conditions describe the box it made**, because a surface that
-sometimes shows a false warning is a surface people learn to ignore. The door
-does not check what arrived — it applies the edit and answers through the same
-return path, so the conditions are worked out on the **result**:
-
-```
-new_struct, receipts = apply_edit(struct, op, payload)   # what the edit DID; a box nothing can be done with is refused here
-seam = box_seam_notices(new_struct)                      # what the boundary does to the crystal
-ok_structure_response(new_struct, before=struct, extra={"notices": receipts}, found=seam)
-    # receipts (a first outdated record's among them), then cell.check on the
-    # result, then the seam, then the geometry's advice
-```
-
-**Receipts first, then conditions** — what you did, then what holds.
-`apply_edit` does not report containment itself: that is a condition, answered
-once, by the check. Saying it in both places would put the same fact in one
-answer twice, in two wordings.
-
-Pinned by `test_a_fixed_box_is_not_still_reported_as_broken` and
-`test_a_condition_is_reported_once_not_twice`.
+MolView's end of it is one rule: **the data and its verdict land in one
+`settle`** — the master copy, the history, the selection and the notices
+adopted together. Set afterwards, the panel would draw the new structure beside
+the previous answer's notice (§ 6.4).
 
 ### 6.9 When a change does not happen
 
@@ -1344,11 +1335,15 @@ own refusals and shows them in its own card, by the same rule and for the same
 reason.
 
 **The words are the server's, unchanged.** It is the side that decided, and its
-sentence carries the numbers — the clearance, the axis, what to do instead.
-When there is none to quote — the request never arrived, or something
-answered without saying why — the sentence is the reader's, the one handed in
-at mount (§ 4; [`ui-contract.md`](?doc=web/ui-contract.md) § 12), never
-MolView's own.
+sentence carries the numbers — the clearance, the axis, what to do instead
+(*"Fix it by swapping any two of the three rows, or by flipping the sign of
+one"*). `postJson` throws the one reader's sentence whole, and the periodicity
+door catches nothing (`model-jobs.js`), so a refusal never reads as having
+nothing to do. When there is none to quote — the request never arrived, or
+something answered without saying why — the sentence is the reader's, the one
+handed in at mount (§ 4; [`web/ui-contract.md`](?doc=web/ui-contract.md) § 12),
+never MolView's own. How the app's other doors answer a failure, by contrast:
+[`web/overview.md`](?doc=web/overview.md) § 5.
 
 **A read that fails is said where it was asked, too** *(the person,
 2026-12-24)*. The filter is the read MolView asks of the server
@@ -1378,50 +1373,15 @@ nothing can go wrong, and a result object that can be used as though it worked.
 
 #### Saving a state is the exception, and for a reason
 
-All of the above is about the doors that ask **the server** a question and wait
-for the answer. **`save(step)` does not wait**, and cannot be made to.
+`save(step)` hands its point to storage — the workspace, which writes it as a
+file on the server — and waits for no answer, so a slow disk never freezes an
+edit; it never throws: it answers `true` when its point
+was handed to storage and the position moved, `false` when the write is held
+behind a change in flight (§ 11.2's machine) or the viewer is read-only. A point
+the server refuses turns up afterwards, as the badge and a line on the app-wide
+bar — § 11.2, *When the server refuses a point*.
 
-**It is also not one write.** § 11.3 names the two: the **draft**, rewritten
-after every write that lands — a point laid by an edit or by Save state, an
-edit that lays none, a Retract — and the **saved point**, added by every edit
-and by Save state. Both are
-files on the server and neither is waited for — a slow disk must never freeze an
-edit — so `save` has already returned by the time either one's fate is known.
-Making it throw would mean awaiting a write that exists precisely so nothing
-awaits it.
-
-So it answers, and never throws:
-
-| | Means |
-|---|---|
-| **`true`** | the write was sent and the position moved |
-| **`false`** | the write is **held** behind a change still in flight and goes out after it (§ 11.2's machine), or the viewer is read-only and keeps no history — not a failure, and nothing to say about it |
-
-**A failure turns up afterwards, not here.** The workspace is non-blocking but
-*error-explicit*: a write that does not arrive reaches its own error channel, and
-the app-wide notification bar shows it, in the one sentence
-[`notifications.md`](?doc=web/notifications.md) § 3 gives — and the badge
-goes up for the point it was (§ 11.2).
-
-**And the app-wide bar is the right place for it**, which is worth saying because
-§ 6.8 keeps notices *out* of it. The rule there is that the bar is for what
-matters after you navigate away. A warning about the cell you are editing does
-not. Work that was never written down does: leaving the page is exactly when it
-is lost.
-
-**The badge answers a narrower question than either write.** It says *there is
-work here that is not on the sequence yet* — so it stands when a save did not
-land, and it says nothing about the draft, which is not a point on the sequence
-(§ 11.3). It is not a general "something went wrong" light, and reading it as one
-is how a failed draft write comes to look handled.
-
-> **The reason reaches the caller whole.** `postJson` throws the one reader's
-> sentence — the server's own, *"Fix it by swapping any two of the three rows,
-> or by flipping the sign of one"* — and the periodicity door catches nothing
-> (`model-jobs.js`), so a refusal never reads as having nothing to do. The
-> selection filter's read (`/api/selection/eval`) throws the same way, and its
-> panel says the reason (above).
-
+---
 
 ## 7. The layers
 
@@ -1446,10 +1406,8 @@ measurement and a server request all read. The renderEngine (level 5) is *handed
 it, works it through the switches, and produces the **drawing copy**, which lives
 in the sealed layer (level 7) and exists only to be looked at.
 
-Data goes down. Nothing comes back up as an answer about the data. Three things
-cross upward, each as it is: the renderEngine's *question about its own work*
-(§ 10.10), which never reaches a user; the camera's pose, which the view context
-keeps (§ 11.2b); and the window's picture, which Export → Image saves (§ 11.3).
+Data goes down, and nothing comes back up as an answer about the data; the
+three things that cross upward, each as it is, are § 3's (*Data flows down*).
 
 ### 7.2 The shape of each surface tells you its job
 
@@ -1537,8 +1495,9 @@ viewer.dispose();            // tears down in reverse order of assembly
 **Dispose leaves the page as the mount found it** — every listener the viewer's
 controls put on the document or the window taken off, every element it drew
 removed — **but for its drawing surface, which goes back on the sealed layer's
-shelf, its models, shapes and labels removed, for the next mount** (§ 9.9a). So opening and closing viewers on
-a page, any number of times, leaves on it what one open and close left.
+shelf, its models, shapes and labels removed, for the next mount** (§ 9.9a;
+the rule every sealed viewer keeps, [`web/overview.md`](?doc=web/overview.md)
+§ 1.1).
 
 `mount` assembles a complete viewer in one call — the 3D window, the panel beside
 it, the switches, and MolView's own menu surface (§ 11.4). The frame bar is the
@@ -1547,17 +1506,12 @@ and the bar appears once a structure with more than one frame is loaded into it.
 
 The **workspace** is handed in when the viewer is created; MolView never goes
 looking for one. What it expects is the set of calls
-[`workspace.md`](?doc=web/workspace.md) § 5 lists — `persist`, `readState`,
+[`web/workspace.md`](?doc=web/workspace.md) § 5 lists — `persist`, `readState`,
 `pruneStatesAbove`, `persistDraft`, `readDraft`, each naming its tag —
 and a test page standing in for it has to
 provide those same calls. That is § 4's "nothing it needs comes from a global",
 and it is why swapping in a stand-in is a test's business rather than a change
 here.
-
-**`owner` is also the name the work is saved under.** The viewer's identity and
-its storage slot are the same fact, so it is passed down rather than worked out
-again — which is what makes two viewers on one page save separately without
-either of them arranging it.
 
 > The workspace is specified by its calls, because a door that names no call,
 > no argument and no answer gets filled with a guess: a stand-in implements the
@@ -1575,18 +1529,21 @@ a consequence rather than a promise (§ 11.7).
 on a settings key; it is the identity of an instance. The structure, the
 selection, the switches, the displayed frame and its range, the session history,
 the renderEngine and its sealed layer all belong to that owner. Two
-mounts with different owners share nothing (§ 5.6). A viewer with no owner has no
-identity, which is why one is always given.
+mounts with different owners share nothing (§ 5.6). **It is also the name the
+work is saved under**: the viewer's identity and its storage slot are the same
+fact, so it is passed down rather than worked out again — which is what makes
+two viewers on one page save separately without either of them arranging it. A
+viewer with no owner has no identity, which is why one is always given.
 
-**`server`** — `{ask}`, the app's one reader of an answer (`ui-contract.md`
-§ 12) — is the door every question MolView asks goes through, and it is
+**`server`** — an object holding one function, `ask`, the app's one reader of
+an answer ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 12) — is the door every question MolView asks goes through, and it is
 required: every structure arrives through a load the server answers, so a viewer
 without it is refused at the mount, as one with no owner is. **`files`** is the
 door an export leaves through.
 
 **`mode: "readonly"`** freezes the master copy and changes nothing else — § 9.4.
 
-**Mount answers as every sealed viewer's does** ([`overview.md`](?doc=web/overview.md)
+**Mount answers as every sealed viewer's does** ([`web/overview.md`](?doc=web/overview.md)
 § 1.1). A viewer that cannot fit — a host narrower than the card's minimum width — renders a blank
 card with the error written in it, rather than a half-built viewer.
 
@@ -1711,20 +1668,22 @@ numbering, which crosses at exactly one point (§ 11.5).
 
 The panel's third page, beside Selection and Cell.  It renders the
 structure's **`info` store** — metadata that is not part of the
-structure and not in its hash (`model/structure.md` § 2.2a), a JSON
+structure and not in its hash ([`model/structure.md`](?doc=model/structure.md) § 2.2a), a JSON
 dict of key → value — with an honest empty state when nothing is
 recorded.
 
 **Which keys exist is the host tabs' business**, through the host's
-doors (`viewer.data.info` — § 9.3): a run's file opened on the Results tab
-arrives carrying the finished run's electronic contract
-(`info.calculation`), what the run did to the geometry it left
-(`info.relaxation`) and the run records its structure carried in
-(`info.record_history`, below), the server's one read of it
-([`model/parse.md` § 5b.1](?doc=model/parse.md)) — each naming the run it
-came from, in its `source` and in its own words, `said`, which the tree shows
-as it shows every field: the page composes no sentence of its own; a future
-tab records whatever describes its structure.
+doors (`viewer.data.info` — § 9.3). A run's file opened on the Results tab
+arrives carrying, from the server's one read of it
+([`model/parse.md`](?doc=model/parse.md) § 5b.1):
+
+- the finished run's electronic contract (`info.calculation`);
+- what the run did to the geometry it left (`info.relaxation`);
+- the run records its structure carried in (`info.record_history`, below).
+
+Each names the run it came from, in its `source` and in its own words,
+`said`, which the tree shows as it shows every field: the page composes no
+sentence of its own. A future tab records whatever describes its structure.
 
 **Read through, not scrolled past** *(user, 2026-10-03: "we need a good
 way to go through them")*.  A run's recorded contract and relaxation fill
@@ -1755,12 +1714,14 @@ the opened file carries — a run's, read from the run's files; a saved
 structure's, from its sidecar — read again at every load, so an edit there
 would vanish on the next one; the page says where to edit instead.
 
-**A person's edit is an edit; a host's write is not.**  The person's
-doors — `data.info.edit(key, value)` and `data.info.drop(key)` — are
-**gated**: refused on a read-only viewer, and recorded on the history like
-any other edit — each lays a point of its own (§ 11.2), so Retract takes it
-back; the whole store applied as JSON is one edit, and lays one point.  The host's doors — `set`, `remove` — stay ungated and silent: a
-page describing what it loaded has changed nothing the person made.
+**A person's edit is an edit; a host's write is not.** What a person changes
+on the page is **gated** — refused on a read-only viewer — and recorded on the
+history like any other edit: each lays a point of its own (§ 11.2), so Retract
+takes it back, and the whole store applied as JSON is one edit, and lays one
+point. What a host writes stays ungated and silent: a page describing what it
+loaded has changed nothing the person made. The doors themselves — the
+person's `edit` / `drop`, the host's `set` / `remove` — are § 9.3's (*The
+`info` doors*).
 
 **An edited record says so.**  A block that names its `source` — a run's
 recorded contract (`calculation`) and relaxation (`relaxation`), both
@@ -1773,10 +1734,10 @@ word, not the run's — the relaxation check does
 [`engines/vibration.md`](?doc=engines/vibration.md) § 2.2).  Nothing
 refuses it: the person may state what they know; the reader says whose
 statement it is.  A hand edit is the person's, and keeps no copy of what it
-was (`model/structure.md` § 2.2a, *A hand edit makes none*).
+was ([`model/structure.md`](?doc=model/structure.md) § 2.2a, *A hand edit makes none*).
 
 **The record history — the run records a structure carried into a run**
-*(the user, 2026-12-09, 2026-12-14; `model/structure.md`
+*(the user, 2026-12-09, 2026-12-14; [`model/structure.md`](?doc=model/structure.md)
 § 2.2a)*.  A structure opened from a run holds, in `info.record_history`, the
 run records the structure it started from carried — each *left when it
 entered* that run.  The page shows it as a section of its own, below the
@@ -1794,7 +1755,7 @@ as the shaped metadata keys are (§ 6.2); the raw JSON shows the store as it
 is, the history in it.
 
 **A Customized section — the structure's named values, and the displayed
-frame's** *(W39, user 2026-09-27; `archive/2026-10-09-plan-consolidation.md` § 5z.8 F, 2026-10-09)*.  Below the
+frame's** *(user 2026-09-27)*.  Below the
 `info` entries the page shows the structure's `customized` rows
 ([`model/structure.md`](?doc=model/structure.md) § 2.2d) — one row each, name,
 value, unit as written and note: no unit shown for a row whose name carries
@@ -1817,7 +1778,7 @@ the structure, it is not the structure.  So the host's `info` doors are
 **ungated on a read-only viewer** (that is precisely what lets the
 read-only Results viewer attach the contract before an export), they
 never raise the timeline badge, and the store never enters
-`geometry_hash` (`model/structure-molstruct.md` § 3).  It rides
+`geometry_hash` ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 3).  It rides
 `installMolecule` in and `exportFile` out, so what the pane shows is
 exactly what the `.xyz + .molstruct.json` pair will carry — and the
 **Export menu says so** (user, 2026-08-29): when the store is
@@ -1827,92 +1788,68 @@ their export carries more than geometry.  The Metadata tab wears the
 panel's presence dot in the accent tone for the same reason —
 recorded, not warned.
 
-**A HOST THAT RE-LOADS MUST RE-SUPPLY THE STORE** (user, 2026-08-30).
-`installMolecule` REPLACES the structure, and the store is a field of
-the structure — so a load with no `info` in it does not merge, it
-empties.  A host that loads ONCE may attach the store afterwards
-through `data.info.set`; a host that REBUILDS — the Results trajectory
-rebuilds on its first load and on a poll that is not a provable
-continuation of the frames it holds (the atom count or the cell changed,
-the frames shrank, the last frame it holds rewritten, an append that did
-not land), never on a poll that only appends frames or brings nothing
-new — hands the store to every `installMolecule` call (it rides the
-server's frame-0 envelope), or it lasts until the next rebuild.  The
-load parameter is also the only way the store is on the atoms *before*
+**A host that re-loads must re-supply the store** (user, 2026-08-30).
+`installMolecule` replaces the structure, and the store is a field of the
+structure — so a load with no `info` in it does not merge, it empties:
+
+- **a host that loads once** may attach the store afterwards through
+  `data.info.set`;
+- **a host that rebuilds** — the Results trajectory, on its first load and on
+  a poll that is not a provable continuation of the frames it holds
+  ([`web/trajectory.md`](?doc=web/trajectory.md) § 5) — hands the store to
+  every `installMolecule` call (it rides the server's frame-0 envelope), or it
+  lasts until the next rebuild.
+
+The load parameter is also the only way the store is on the atoms *before*
 anything can read them (§ 6.4) and the only way the history anchor is
-recorded WITH it (§ 11.2) — the same argument the frames won on.
+recorded *with* it (§ 11.2) — the same argument the frames won on.
 
-**WHICH SIDE FINDS IT.**  Never the viewer: it has no idea what
-describes the run on screen, and never looks.  The tab a viewer sits in
-does — and for a run directory that is ONE server-side composer,
-`parse.dirs.run_info.run_info`, so the doors that ask cannot
-come to disagree.  **A new metadata category is a new KEY in the block
-there**, listed among the run's records in `structure.RUN_INFO_KEYS` so a
-deck leaves it behind and the record history keeps it; the run door's view
-adds the record history beside them (`structure.info_entering`,
-`model/structure.md` § 2.2a).  That is the whole reason `info` is a free
-dict rather than a field per category: the labels and the box BECOME
-the structure, while `info` only describes it.
+**Which side finds it.** Never the viewer: it has no idea what describes the
+run on screen, and never looks. The tab a viewer sits in does — for a run
+directory through the server's one composer of a run's records. That
+composer, why a new category of record is a new key listed in
+`structure.RUN_INFO_KEYS`, and why `info` is a free dict rather than a field
+per category (the labels and the box become the structure, while `info` only
+describes it) are [`model/structure.md`](?doc=model/structure.md) § 2.2a,
+*One composer of a run's records*; the run door's view adds the record history
+beside them (`structure.info_entering`, the same section).
 
-**The store arrives in the CANONICAL envelope.**  It is a field of a
-`Structure`, so it comes back inside `payload.structure`, exactly like
-`title` — never as a flat top-level key.  A reader that looks for a flat
-`payload.info` finds nothing, and every structure arrives with an empty
-store at HTTP 200: a saved pair loses its recorded contract the moment it
-is re-opened, a modify op wipes a Results tab's contract (`applyOp`
-installs the server's answer the same way a load does), and with the store
-gone the `structure_modified` flag below has nothing left to mark.
+**The store arrives inside the structure, never beside it.** It is a field of
+a `Structure`, so it comes back inside `payload.structure`, exactly like
+`title` — never as a flat top-level key. A reader that looks for a flat
+`payload.info` finds nothing, and every structure arrives with an empty store
+at HTTP 200: a saved pair loses its recorded contract the moment it is
+re-opened, a modify op wipes a Results tab's contract (`applyOp` installs the
+server's answer the same way a load does), and with the store gone the
+`structure_modified` flag below has nothing left to mark.
 
-**An edit outdates a recorded contract** (user, 2026-08-29).  When the
-store carries `info.calculation` and an edit lands, the flag is recorded
-beside the contract, inside the edit's own change — before its point is
-laid, so the point and the draft carry it; a read-only viewer or a failed edit
-never flags.  Neither
-flag is ever cleared by the viewer (Retract is how an edit is un-done)
-and both ride the pair like everything in the store.  **The edit that first
-sets a flag says so** *(the user, 2026-12-09: "the user should be
-notified")*: its answer carries the notice `structure.record_outdated`
-(info), naming the record and its run — the one answer every edit leaves
-through asks the structure the edit made whether it marks a record the
-structure it was given did not (`Structure.outdated_since`; § 6.8: it lasts
-as *The lifetime rule* says, so it is said once).  A label write, which makes no
-request, says it in the browser, where `labels_modified` is decided.
+**An edit outdates a recorded contract** (user, 2026-08-29). When the store
+carries `info.calculation` and an edit lands, the flag is recorded beside the
+contract, inside the edit's own change — before its point is laid, so the
+point and the draft carry it; a read-only viewer or a failed edit never flags.
+Neither flag is ever cleared by the viewer (Retract is how an edit is
+un-done), and both ride the pair like everything in the store.
 
-**WHO DECIDES IT, IN ONE LANGUAGE** *(2026-09-21)*.  The edit itself
-decides, and every geometry and cell edit runs in **Python**:
-`Structure.mark_contract_outdated()` is called at each edit exit in
-`modify.py` and inside `periodicity_gate.apply_edit` -- there, only when the
-box the edit leaves differs from the one it was given (cell, origin, axis
-kinds, vacuum): an Apply that changed nothing keeps the run's record, its
-charge and spin among it (2.77.5; F12's review, G-D1) -- and the answer
-carries the marked `info` back inside the answer's `structure`, the one
-shape every door answers with (`/api/modify/<name>` and
-`/api/structure/periodicity` alike).  The browser **adopts** that answer and never
-re-decides it; `structureFromServer` and `applyCell` are where it lands.
-The one exception is `writeLabel`, the only edit that makes no request
-at all — it rewrites `annotations` in place, so `labels_modified` is
-decided in the browser because there is nowhere else it could be.  Two
-languages setting one flag is how they came to disagree about what an
-edit had actually done.
-
-**TWO FLAGS, because they invalidate different things** *(user,
-2026-09-07)*.  The settings a later calculation inherits are
-`mesh_cutoff`, `kgrid` and its offset `kgrid_displacement`,
-`xc_functional`, `electronic_temperature`, and the charge and spin the
-run carried — and **a label write cannot invalidate any of them**: labels
-are names for atoms, and no setting is a function of a name.  One flag
-for geometry, cell and label edits alike would cry wolf on renaming a
-region, which is a routine thing to do to a junction.  So:
-
-| flag | set by | what it invalidates |
-|---|---|---|
-| `calculation.structure_modified` | a geometry op, a cell op | **the inherited settings.** Mesh cutoff is a grid density over the CELL and the transverse k-mesh samples the reciprocal cell, so both were converged for a geometry that is no longer there |
-| `calculation.labels_modified` | a label write | **the region assignment.** Not the settings — but on a junction the electrode/device partition IS labels, so which atoms were the left electrode, the device, the frozen set may now differ from what was relaxed |
-
-Neither flag says the pair is wrong; both say a later reader must not
-assume.  A reader that wants "was this touched at all" asks for both —
-it must not ask for `structure_modified` alone and call that its
-answer, which is the mistake the one-flag shape invited.
+- **Which flag, and why two**: `calculation.structure_modified` for a geometry
+  or cell op, `calculation.labels_modified` for a label write, because a label
+  write cannot invalidate the inherited settings — the table, its reasons, and
+  why a reader that wants "was this touched at all" asks for both, are
+  [`model/structure.md`](?doc=model/structure.md) § 2.2a, *An edit outdates the
+  run's record*.
+- **Who decides it**: the server, at each edit's exit (*Who decides it, in one
+  language*, the same section); the browser adopts the marked `info` from the
+  answer and never re-decides it (`structureFromServer`, `applyCell`). The one
+  exception is `writeLabel`, the only edit that makes no request: it rewrites
+  `annotations` in place, so `labels_modified` is decided in the browser,
+  where there is nowhere else it could be.
+- **The edit that first sets a flag says so** *(the user, 2026-12-09: "the
+  user should be notified")*: its answer carries the notice
+  `structure.record_outdated` (info), naming the record and its run — the one
+  answer every edit leaves through asks the structure the edit made whether it
+  marks a record the structure it was given did not
+  (`Structure.outdated_since`; § 6.8: it lasts as *The lifetime rule* says, so
+  it is said once). A label write, which makes no request, says it in the
+  browser, where `labels_modified` is decided.
 
 ### 8.5 The controls, and what each one reads
 
@@ -1960,11 +1897,9 @@ Neither is a second home for anything: both write into the store that owns the
 fact, exactly as the panel does (§ 11.4 — where a control sits and where a fact
 lives are different questions).
 
-**The measurement readout never touches the drawing.** It takes atom numbers from
-the ruler's own track (`measurement`, § 11.6) — not from the panel's selection —
-and coordinates from the master copy, which is exactly why
-it stays correct while a trajectory plays and under isolate, where the drawn
-numbering no longer matches the real one (§ 11.6).
+**The measurement readout never touches the drawing** — its atoms are the
+ruler's own track and its coordinates the master copy's, so it stays correct
+while a trajectory plays and under isolate (§ 11.6).
 
 **Reset is the handle's**, and it is the one control here that writes to neither
 store. § 9.6 keeps the camera out of every layer above the drawing, so there is
@@ -2022,7 +1957,7 @@ frame redraws at each — drawing is local. What asks the SERVER about the frame
 shown waits for the frame playback stops on: the view context writes nothing
 while the movie plays and writes once when it stops (§ 11.2b), and a tab's
 per-frame question — the transport report's PDOS of a selection
-([`results.md`](?doc=web/results.md) § 2.5) — is asked once, there. Playback
+([`web/results.md`](?doc=web/results.md) § 2.5) — is asked once, there. Playback
 is announced once per start and once per stop (`onPlaybackChange`), never on a
 restart at a new speed.
 
@@ -2050,7 +1985,7 @@ have them?"*
 `measurement` are surfaces over the stores, not the stores, so a tab reaches a store's reads
 and only the writes a surface carries.
 
-The module's own pieces — the panel, the view context, the render engine — are
+The module's own pieces — the panel, the view context, the renderEngine — are
 still handed the model itself, because **they are the module**. A tab is not,
 and it gets surfaces instead, under the rule the code states:
 
@@ -2077,11 +2012,6 @@ properties; it does not re-list the model, so a door added to the model is
 reachable without anyone remembering to add it here.
 
 ### 9.3 The model — the one place the structure lives
-
-*(2026-10-14: `getStructure` answers in this module's words, as § 9.3a says,
-and the metadata keys it does not open ride in it as `otherMetadata`, the one
-object the translators carry — no field list of its own; `model/overview.md`
-§ 2.2a; [`archive/2026-10-18-5ab-remapped-state.md`](?doc=archive/2026-10-18-5ab-remapped-state.md), R1.)*
 
 Every read of data returns a **copy**, so changing what you were given can never
 change the viewer. The two entries that are not data — `selection` and `view` —
@@ -2111,9 +2041,9 @@ rather than maintained separately.
 | Edit the geometry | `applyOp(name)` (§ 11.1) | | **yes** |
 | Edit the cell | `commitPeriodicityOp` — the one way the cell changes | | **yes** |
 | Load or extend the frames | `reloadFrames` · `addFrame` · `addFrames` · `setForces` | | — *(delivery, not a change — § 9.4)* |
-| Write a named value about the structure, or about its frame | `data.customized.set` · `data.customized.remove` (§ 8.4a) | `data.customized.list` — the read; `data.customized.made` — the row as the server makes it, which changes nothing | **yes** |
+| Write a named value about the structure, or about its frame | `data.customized.set` · `data.customized.remove` (§ 8.4a; below, *The `customized` doors*) | `data.customized.list` — the read; `data.customized.made` — the row as the server makes it, which changes nothing | **yes** |
 | Tag the selected atoms | the label door on `selection` (§ 9.5) — the atoms it applies to are the selection, but what it writes is the structure | | **yes** |
-| Save a point, and move through the sequence | `save(step)` · `load(step)` (§ 11.2) | `undo`, which is exactly `load(-1)`. `load(0)` is not a move — it puts back the point you were on | **yes** |
+| Save a point, and move along the timeline | `save(step)` · `load(step)` (§ 11.2) | `undo`, which is exactly `load(-1)`. `load(0)` is not a move — it puts back the point you were on | **yes** |
 | Know where you are in the history | `state_index` · `uncommitted` · `retract_to` | | — |
 | Make several changes land as one | `beginChange` · `endChange` — the bracket of § 11.2: writes asked for inside are held, and one lands at the end carrying the settled state | | — |
 | Ask which kind of viewer this is | `mode` — so MolView can hide the controls the gate would swallow (§ 9.4). Configuration, not data: the gate is still what makes the guarantee true | | — |
@@ -2148,33 +2078,33 @@ read answers `null`** — "there is nothing here", which is a different answer f
 | `getAtoms()` | — | `[{index, element, labels, residue}]` |
 | `getElements()` · `getCoordinates()` | — | the elements; `{frames, forcesPerFrame}` |
 | `getRegions()` | — | `{label: [atom…]}` |
-| `getLabelsOffered()` | — | the labels the structure arrived with, as the server served them: the kind's, then the held ones marked `held`, `[{name, description, held?}]` (§ 6.6; *The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
+| `getLabelsOffered()` | — | the labels the structure arrived with, as the server served them: the kind's, then the held ones marked `held`, `[{name, description, held?}]` (§ 6.6, *The viewer does hold the SPELLINGS*) — **`[]` with nothing loaded**, not `null`: a list the choosers read |
 | `getContactDistances()` | — | the measured metal-to-anchor contact distances the structure arrived with, `[{metal, anchor, d}]`, as the server served them (§ 11.6) — `[]` with nothing loaded |
 | `getNotices()` | — | what the server said about the answer now showing — after a label write, the conditions it kept and its own receipt (§ 6.8) — `[{severity, message, about}]`, or `null` |
 | `getFrameAllAtoms(i)` | `i` — frame index, 0-based | every atom of that frame, original order |
-| `getUnitCellInfo()` | — | the cell **as it will be used** — `{cell, box_corner, axis_kind, vacuum, outside}`, each `null` where there is nothing; `box_corner` is the server's, where the box is drawn (`structure-periodicity.md` § 6.0), never worked out here; `outside`, the box's own findings that atoms lie outside the cell or past a face, `[]` when every atom is inside — the server's, for this structure as it stands (`web-api.md` § 1). **Never `null` itself** |
+| `getUnitCellInfo()` | — | the cell **as it will be used** — `{cell, box_corner, axis_kind, vacuum, outside}`, each `null` where there is nothing; `box_corner` is the server's, where the box is drawn ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 6.0), never worked out here; `outside`, the box's own findings that atoms lie outside the cell or past a face, `[]` when every atom is inside — the server's, for this structure as it stands ([`web/web-api.md`](?doc=web/web-api.md) § 1). **Never `null` itself** |
 | `getUnitCell()` · `getUnitCellOrigin()` · `getAxisKind()` · `getVacuum()` | — | what the structure itself states, `null` where it states nothing — `getUnitCellOrigin()` is the STATED origin — the person's, or an engine's — `null` for *Automatic* |
 | `currentFrame()` · `frameCount()` | — | **`0` with nothing loaded**, not `null` — they are counts |
 | `setCurrentFrame(i)` | `i` — resolved against the range, never taken on trust | — |
 | `onFrameChange(fn)` · `subscribe(fn)` | `fn` | an unsubscribe function |
-| `exportFile(range)` | `range` — `{from, to}`, inclusive, 0-based, clamped to what exists. Omitted means the displayed frame alone | `{name, structure}` — ONE envelope, the range's frames and their rows inside it: `positions` and the frame's rows as the structure's frame 0 for one frame, `frames` and `metadata.customized.frames` for several (`model/structure.md` § 2.2e). `null` if the geometry and the per-atom facts disagree |
+| `exportFile(range)` | `range` — `{from, to}`, inclusive, 0-based, clamped to what exists. Omitted means the displayed frame alone | `{name, structure}` — ONE envelope, the range's frames and their rows inside it: `positions` and the frame's rows as the structure's frame 0 for one frame, `frames` and `metadata.customized.frames` for several ([`model/structure.md`](?doc=model/structure.md) § 2.2e). `null` if the geometry and the per-atom facts disagree |
 | `mode` | — | **`"editable"` or `"readonly"`**, never `null` |
-| `state_index` · `uncommitted` · `retract_to` | — | the position; whether there is work not on the sequence yet; the point `load(-1)` would put back — `load`'s own target, a point the server refused stepped past (§ 11.2) — or `null` when there is none |
-| `installMolecule(input)` | `{path}` **or** `{structure}` **or** `{text, filename}`; `frame?` — one frame of a file of several, 0-based; without it the whole file arrives, which a read-only viewer takes and an editable one refuses when it holds several frames (§ 9.4, *"pick a frame"*); plus `frames?` + `forces?` for a run's own trajectory (§ 9.3a, § 11.7's one exception) and `enforce?` (§ 9.4); `restore?` — with `{path}`, the file read in the user order (`model/overview.md` § 2.2a) | the structure · `null` if there was nothing to do · **throws** if it was refused (§ 6.9) |
+| `state_index` · `uncommitted` · `retract_to` | — | the position; whether there is work not on the timeline yet; the point `load(-1)` would put back — `load`'s own target, a point the server refused stepped past (§ 11.2) — or `null` when there is none |
+| `installMolecule(input)` | `{path}` **or** `{structure}` **or** `{text, filename}`; `frame?` — one frame of a file of several, 0-based; without it the whole file arrives, which a read-only viewer takes and an editable one refuses when it holds several frames (§ 9.4, *"pick a frame"*); plus `frames?` + `forces?` for a run's own trajectory (§ 9.3a, § 11.7's one exception) and `enforce?` (§ 9.4); `restore?` — with `{path}`, the file read in the user order ([`model/atom-index.md`](?doc=model/atom-index.md) § 4.2, I8) | the structure · `null` if there was nothing to do · **throws** if it was refused (§ 6.9) |
 | `clear()` | — | `true` — back to EMPTY, the cell and the metadata gone with the structure (§ 6.7a) · `false` when read-only |
 | `applyOp(name, args)` | `name` — a row of § 11.1's table, and the route segment. `args` — that operation's own arguments, flat | the structure · `null` if there was nothing to do · **throws** if it was refused (§ 6.9) |
 | `commitPeriodicityOp(op, payload)` | `op` — `vacuum` · `axis_kind` · `cell` · `box_corner` (the origin the person assigns; `null` is *Automatic*) · `block`. `payload` — that op's value; `null` clears | the cell block · `null` if there was nothing to do · **throws** if it was refused (§ 6.9) |
 | `reloadFrames(frames, opts)` | `opts` — `{forces?, enforce?}` | — |
 | `addFrame(frame, opts)` · `addFrames(frames, opts)` | `opts` — `{forces?}` | — |
 | `setForces(perFrame)` | one entry per frame; `null` clears | — |
-| `save(step)` | `1` — a new point, dropping everything above. `0` — rewrite this one | did it land |
+| `save(step)` | `1` — a new point, dropping everything above. `0` — rewrite this one | `true` handed to storage, `false` held (§ 6.9) |
 | `load(step)` | `-1` back · `+1` forward · `0` **restore, not a move** | the point, or `null` |
 | `undo()` | — | exactly `load(-1)` |
 | `beginChange()` · `endChange()` | — | the bracket (§ 11.2) |
 | `selection.writeLabel(name, verb, atoms?)` | `verb` — `replace` · `add` · `remove`. `atoms` defaults to the selection | did it apply |
 | `data.customized.list(frame?)` | `frame` — omitted, the structure's rows; an index, that frame's (0-based) | a copy of the rows, `[]` when there are none |
-| `data.customized.made(name, value, opts?)` | `opts` — `{unit?, note?, frame?}`; asks `/api/structure/row` (§ 11.1) with the structure on screen | a promise of the row as the server writes it into that structure — every rule of a named value asked there (`model/structure.md` § 2.2d) · **rejects** with the rule's refusal in its words; changes nothing, so it runs on a read-only viewer too |
-| `data.customized.set(name, value, opts?)` · `data.customized.remove(name, opts?)` | `value` — a number, text or true/false; `opts` — `{unit?, note?, frame?}`. `set` lays the row `made` answered, every rule of a named value asked there; a frame outside the range is refused naming the count | `true` when it applied (or there was nothing to change) · `false` read-only, nothing loaded, or (`remove`) no such row · **throws** for a frame outside the range |
+| `data.customized.made(name, value, opts?)` | `opts` — `{unit?, note?, frame?}` | a promise of the row as the server writes it into the structure on screen (below) · **rejects** with the rule's refusal in its words; changes nothing, so it runs on a read-only viewer too |
+| `data.customized.set(name, value, opts?)` · `data.customized.remove(name, opts?)` | `value` — a number, text or true/false; `opts` — `{unit?, note?, frame?}`. `set` lays the row `made` answered (below) | `true` when it applied (or there was nothing to change) · `false` read-only, nothing loaded, or (`remove`) no such row · **throws** for a frame outside the range, naming the count |
 
 > **`getStructure` lists no field of its own**: it returns every field the
 > structure carries, so a field is never dropped on a read. A cut documented as
@@ -2203,30 +2133,23 @@ vacuum has three states — a number, zero, and never chosen — and only the la
 is the default: a zero somebody typed means *"no gap"*, a choice, so it is not
 tagged.
 
-**Where a derived box comes from.** With no explicit `cell`, the server resolves
-one per axis kind — and the kinds are not interchangeable:
+**Where a derived box comes from** is the server's resolver: with no explicit
+`cell`, an `isolated` axis is the atoms' extent plus the vacuum on each face, a
+`transport` axis the extent with the vacuum ignored, and a `periodic` axis an
+error, never a bounding box — the rules and their reasons are
+[`model/structure-periodicity.md`](?doc=model/structure-periodicity.md) § 3,
+§ 4 (`Structure.resolve_cell`).
 
-- **`isolated`** → `bbox + 2 × vacuum`. Vacuum is the gap on **each face**, so
-  the molecule sits centred with that clearance on both sides. Widening the
-  vacuum widens the box.
-- **`transport`** → `bbox`, and **vacuum is ignored** — the device length is
-  matched to the structure, because padding a transport axis would insert vacuum
-  into the lead.
-- **`periodic`** → **an error, never a bounding box.** A repeating axis needs a
-  commensurate lattice that came from construction or import; deriving one from
-  where the atoms happen to sit would invent a periodicity the crystal does not
-  have.
-
-That third rule is why **`axis_kind` is the one field MolView will not default**.
+The periodic rule is why **`axis_kind` is the one field MolView will not default**.
 `getAxisKind()` returns what the structure says and `null` when it says nothing,
 because periodic / isolated / transport is a *scientific choice*: guessing
 `periodic` would silently generate a wrong boundary for a transport cell. Vacuum
 left unset is `null`, and the box takes the default gap; the axis kinds do not
 default at all.
 
-> The four rules are written here, not only in the code: without them a Cell
-> page cannot show the cell vectors, or tell a box a person fixed from one
-> resolved out of their vacuum.
+> The tags' rules are written here, not only in the code: without them the
+> Cell page cannot tell a box a person fixed from one resolved out of their
+> vacuum.
 
 **`getFrameAllAtoms(i)` is named for exactly what it promises:** every atom of
 frame `i`, in the original numbering, before isolate cuts anything down.
@@ -2243,14 +2166,14 @@ are JSON only; the store rides the structure through every install and
 export — a structure installed without one has none (§ 8.4a: a host that
 re-loads re-supplies it), `clear()` takes it with the structure, and otherwise
 it is removed only by an explicit `remove` or `drop`
-(`model/structure.md` § 2.2a).  The host's are ungated in
+([`model/structure.md`](?doc=model/structure.md) § 2.2a).  The host's are ungated in
 read-only mode and badge-silent in editable mode — `info` describes the
 structure rather than being it, which is § 9.4's one question answered.
 The person's are gated and recorded on the history, and stamp
 `edited_by_hand` on a block that names its `source` — the Metadata page
 is their caller.
 
-**The `customized` doors** (§ 8.4a; `model/structure.md` § 2.2d): `data.customized.list(frame?)`,
+**The `customized` doors** (§ 8.4a; [`model/structure.md`](?doc=model/structure.md) § 2.2d): `data.customized.list(frame?)`,
 `made(name, value, {unit, note, frame})`, `set(name, value, {unit, note, frame})`,
 `remove(name, {frame})` — `frame` omitted, the structure's rows; an index,
 that frame's. `set` and `remove` are the model's only writers of either list,
@@ -2264,7 +2187,7 @@ screen and the named value to `/api/structure/row` (§ 11.1), which writes it
 through the structure's one door (`Structure.set_customized`), and answers the
 row as the server writes it — or throws the rule's refusal in its words
 ([`model/structure.md`](?doc=model/structure.md) § 2.2d); it changes
-nothing. The Info page's *Apply* asks `made`, says a refusal (*Not applied
+nothing. The Metadata page's *Apply* asks `made`, says a refusal (*Not applied
 -- …*), and `set`s what it answers; its unit field says the rule in its own
 words (*1 for a count; blank if the name ends in it*). The save, the
 download and the hand-over carry a structure's rows as they are — a record
@@ -2273,7 +2196,7 @@ frames**: the one place frames arrive in the model — a load, an append, a
 reload, a restore — moves `frames`, `forcesPerFrame` and `rowsPerFrame` in the
 same step, so no list is ever a frame longer than another.
 
-### 9.3a Handing the structure to the server
+### 9.3a Structure in and out — `exportFile` and `installMolecule`
 
 Everything the server is ever asked about a structure — check this, generate an
 input from it, write it to a file — needs the same four things: the coordinates,
@@ -2296,7 +2219,7 @@ did it itself would be a second translator, and the two would drift.
 #### What that looks like — one worked case
 
 A user opens a 40-frame optimisation, scrubs to **frame 12**, tags four atoms
-`frozen_atoms`, sets a 10 Å cubic cell on the Cell page, and presses **Save**.
+`frozen_atoms`, sets a 10 Å cubic cell on the Modify card's Cell tab, and presses **Save**.
 
 ```
 the tab does exactly this:
@@ -2371,9 +2294,28 @@ because a coordinate document is a format the server owns).
   way. One entrance means one place the rules are checked and one place the
   history is anchored.
 
+  **The install is one synchronous write** — the atoms with their sidecar
+  facts, the source, the box and the cleared selection. The "ready" signals
+  fire at that write, and no second store write may follow: one landing after
+  "ready" would overwrite what a subscriber did in between.
+
+  ```mermaid
+  sequenceDiagram
+      participant U as Sidebar
+      participant D as parser.openMolecule(path)
+      participant IM as molview.data.installMolecule({path})
+      participant BL as server /api/build/load
+      U->>D: commit path
+      D->>IM: { path }
+      IM->>BL: POST { path }
+      BL-->>IM: StructureCodec.load (.xyz + paired .molstruct.json) → atoms + periodicity + annotations
+      Note over IM: ONE synchronous write — model SETTLED, the history anchored on it (recordFirstState)
+      D-->>U: resolve — NO second store write
+  ```
+
   **A trajectory arrives with it, not after it.** A frame set the server opens
   arrives **inside the envelope** — `frames` in place of `positions`, each
-  frame's rows in `metadata.customized.frames` (`model/structure.md` § 2.2e) —
+  frame's rows in `metadata.customized.frames` ([`model/structure.md`](?doc=model/structure.md) § 2.2e) —
   when the install named no `frame`; and the frames of a run come from the
   tab's own parsed run file (§ 6.3), handed over by the caller, whose frames
   replace any the envelope had (§ 11.7's one exception). Either way they land
@@ -2389,10 +2331,10 @@ because a coordinate document is a format the server owns).
   anchor throws the trajectory away** (§ 11.2).
 
   **And so does everything else that came with the structure**, for the same
-  reason: its region labels and frozen tags (recovered from the input script),
+  reason: its region labels and held labels (recovered from the input script),
   the cell it ran in, the axis kinds its deck recorded, and the engine's origin
   stated `0`. The Results door composes all of it ON THE SERVER into the
-  envelope it answers with (`web-api.md`, `/api/watch/load`), and the tab
+  envelope it answers with ([`web/web-api.md`](?doc=web/web-api.md) § 5c, `/api/watch/load`), and the tab
   installs that envelope with the frames in this one call — so no structure
   ever exists, even briefly, without the facts that came with it, and nothing
   reaches the model through a second door.
@@ -2461,14 +2403,14 @@ we deal with multi-frame files, we refuse edits … the edit or modify tab would
 only load a single frame. If it's pointed to a multi-frame, it will warn you or
 ask you, which frame do you want to load?")*. A frame set — a file's frames,
 arriving in the envelope each with its rows — is a data set made by scripts and
-never edited (`model/structure.md` § 2.2e). So one rule stands at the one
+never edited ([`model/structure.md`](?doc=model/structure.md) § 2.2e). So one rule stands at the one
 entrance: **an editable viewer's `installMolecule` refuses a frame set** with
 *"a frame set is not edited — pick a frame"*, and nothing is installed. No
 editing door ever meets one, so none of them needs a rule of its own. A
 read-only viewer takes a frame set whole. A run's own frames are not a frame set
 (§ 11.7): they are delivered through the frame doors, the same in both modes, as
 above. The tab that wants one frame of a file asks the person which (the
-Molbuilder tab's Load, `tabs.md` § 2): it reads the file through
+Molbuilder tab's Load, [`web/tabs.md`](?doc=web/tabs.md) § 2): it reads the file through
 `/api/build/load`, which says how many frames it holds, asks for the chosen
 one with `frame`, and installs the one-frame envelope that answered, put back
 (`{structure}`, § 11.7).
@@ -2480,11 +2422,12 @@ one with `frame`, and installs the one-frame envelope that answered, put back
 > ever hold would be the one it was seeded with. The question is whether something **changes** the structure the
 > calculation ran on — and its own output does not.
 
-**One mutation in flight is the gate's second reason** (§ 11.1). While an
-edit, a cell commit or a Retract is on its way to the server, every door the
-table below answers with a no-op — but for the install, `reloadFrames` and
-`save` — answers the same: what is on its way replaces the structure whole, so a change landing in
-between would be overwritten. Saving is not one of them — it records and
+**One mutation in flight is the gate's second reason** (§ 11.1). While an edit,
+a cell commit or a Retract is on its way to the server, every door that the
+table below shows as a no-op in a read-only viewer answers that same no-op —
+except the install, `reloadFrames` and `save`: what is on its way replaces the
+structure whole, so a change landing in between would be overwritten. Saving is
+not one of them — it records and
 changes nothing. A load is the one door that still lands, the more
 authoritative statement (§ 10.9), and an edit's answer that arrives after it is
 not adopted: the edit's door answers `null`.
@@ -2525,7 +2468,7 @@ append doors are never gated, so their count check speaks in both modes.
 | `reloadFrames` | throws | silent no-op — the gate answered first |
 
 **`mode` says which kind of viewer this is**, and it is how MolView hides the
-controls the gate would swallow (§ 9.4's courtesy half). It is configuration, not
+controls the gate would swallow (the courtesy half, below). It is configuration, not
 data: the gate is still the thing that makes the guarantee true.
 
 Looking at the picture is what a read-only viewer is *for*. Somebody studying a
@@ -2583,7 +2526,7 @@ this snapshot names it**.
 
 **THIS SELECTION IS A SET, AND IT CARRIES NO ORDER** *(user, 2026-08-31)*. It is
 how a person manages **groups and labels** — which atoms are the bridge, which
-are frozen, which the next op acts on — and a set is the honest shape for that:
+are held, which the next op acts on — and a set is the honest shape for that:
 "these forty atoms" has no first and no second. Anything that needs a **specific
 order** or a **count limit** is a different kind of thing and belongs to the pick
 track (§ 11.6), which has both by construction.
@@ -2601,9 +2544,10 @@ from the snapshot.
 - **The switches live here** — every one of them off by default, and the arrow
   scale at its default — not in the renderEngine and not in the panel.
 - **The selection is the truth; the atom list and the filter are two editors of
-  it.** Switching between them does not touch what is selected. The **atom list**
-  edits by hand, entirely in the browser. Filter mode composes a query that the
-  user explicitly applies, and applying it **replaces** the selection.
+  it.** Switching between them does not touch what is selected. The **Atom list**
+  page edits by hand, entirely in the browser. The **Filter** page composes a
+  query that the user explicitly applies, and applying it **replaces** the
+  selection.
 
   **They are named for what they are, not for the gesture that reaches them.**
   *Atom list* is what the user is looking at; a name like *Click* names an input
@@ -2644,10 +2588,18 @@ from the snapshot.
 
   | Row | Matches | What the user types |
   |---|---|---|
-  | by element | atoms of those elements | `Au,C` |
-  | by atom number | atoms at those positions | `1-4, 6, 10-11` |
-  | by residue | atoms in residues of those names | `ALA,DA` |
-  | by label | atoms carrying that label — reserved names included (§ 6.6) | picked from the names offered for this structure — the calculation kind's, then MolView's own, then the held labels — followed by the labels its atoms carry |
+  | *By element* | atoms of those elements | `Au,C` |
+  | *By atom number* | atoms at those positions | `1-4, 6, 10-11` |
+  | *By residue* | atoms in residues of those names | `ALA,DA` |
+  | *By label* | atoms carrying that label — reserved names included (§ 6.6) | picked from the one list of labels (§ 6.6, *Where a label can be chosen*) |
+
+  Each row kind is one entry of `FILTER_ROWS` (`stores.js`): its kind, the
+  menu's words, and its rule — *By element* → `by_element`, *By atom number* →
+  `by_index_range`, *By residue* → `by_residue_name`, *By label* →
+  `by_region`. The panel's kind menu (`ui.js`) reads the same table,
+  `buildRule` joins the rows that are filled in, and `/api/selection/eval`
+  evaluates the rule against the structure the viewer sends (a number range
+  through `selection.ByIndexRange`).
 
   Several rows combine under one **Match all** (and), **Match any** (or) or
   **Match none** (NOT(a or b)). One row is the rule by itself, negated under
@@ -2659,7 +2611,7 @@ from the snapshot.
   anything to intersect with yet" is the correct reading of a blank row, and
   treating it as "match nothing" would make the panel feel broken mid-typing.
 
-- **By atom number is the one row that crosses the numbering boundary.** An atom's
+- ***By atom number* is the one row that crosses the numbering boundary.** An atom's
   index is not something it *has* — it is *where it sits* — so it is the one rule
   matched against positions rather than names. The user types 1-based, matching
   what is on screen, and the rule is sent as typed, its numbering stated
@@ -2670,14 +2622,10 @@ from the snapshot.
   2-5 out of [1, 3)* on two atoms *(the person, 2026-12-24)*. Every other row
   compares names to names and never touches a number.
 
-- **The four kinds are always offered; what a by-label row offers is read from
-  the structure.** The label names in the by-label list are the names offered
-  for this structure — the calculation kind's, then MolView's own, then the
-  held labels — followed by
-  the labels its atoms carry. That reading decides *what to offer*;
-  the four rules above decide *how to match*. Keeping those apart is why a new
-  label needs no panel change, and why filtering for frozen atoms needs no case
-  of its own (§ 6.6).
+- **The four kinds are always offered; the *By label* list is read from the
+  structure** (the table above). That reading decides *what to offer*; the four
+  rules decide *how to match* — which is why a new label needs no panel change,
+  and filtering for held atoms needs no case of its own (§ 6.6).
 
 **What this store lets you do:** turn isolate on or off, set a switch, apply a
 filter, adopt a restored session's selection, the click operations (toggle, add,
@@ -2717,28 +2665,34 @@ no handle read. The window itself has one — a view of a 3D scene must have a
 point of view, and § 9.9 lists it among the things the sealed layer holds.
 What no layer above it does is *track* it: it is the one thing a user changes
 without telling MolView (a drag rotates it directly in the window), and no
-saved **state** ever carries it. On load — a structure installed, a page
-reopened, a saved state put back (a Retract, which opens fitted with the
-drawing at its defaults, § 11.2) — and on Reset, the camera is **fitted to
-what is drawn**:
-turned to look along whichever of the structure's own x, y and z its drawn
-atoms span least, then zoomed to show every atom. Looked at down its longest
-extent a molecule hides behind itself — H2 or CO2 lying along z, looked at
-along z, is one dot — and down its thinnest it shows the most of itself; a
-flat molecule is seen face on. A tie keeps z, the window's own view, then x.
-The turn is only ever to one of the structure's own axes, so *along z* on
-screen is z in the file. A fit sets the turn as well as the zoom, so Reset
-undoes a drag too. An empty window is framed the same way on the axis triad,
-looking along z (§ 6.7a). **An operation on the structure keeps the camera
-where it is** — an atom added, deleted or moved: the structure open is still
-the one the user turned to look at, and the angle they chose is theirs. A
-viewer can be
-told to **look along an axis** (the handle's `lookAlong`): from then on every
-fit — the load's, Reset's — looks along it.
-A transport report says `x`, because looked at down its own axis a junction
-is a square with the molecule hidden inside it (`engines/transport.md`
-§ 2a.12). The pose the lane puts back on a matching reopen (below) still
-wins, as it does over any fit.
+saved **state** ever carries it.
+
+**When the camera is fitted, and to what.** On load — a structure installed, a
+page reopened, a saved state put back (a Retract, which opens fitted with the
+drawing at its defaults, § 11.2) — and on Reset, the camera is **fitted to what
+is drawn**:
+
+- **turned** to look along whichever of the structure's own x, y and z its
+  drawn atoms span least. Looked at down its longest extent a molecule hides
+  behind itself — H2 or CO2 lying along z, looked at along z, is one dot — and
+  down its thinnest it shows the most of itself; a flat molecule is seen face
+  on. A tie keeps z, the window's own view, then x. The turn is only ever to
+  one of the structure's own axes, so *along z* on screen is z in the file;
+- **then zoomed** to show every atom. A fit sets the turn as well as the zoom,
+  so Reset undoes a drag too. An empty window is framed the same way on the
+  axis triad, looking along z (§ 6.7a).
+
+**An operation on the structure keeps the camera where it is** — an atom added,
+deleted or moved: the structure open is still the one the user turned to look
+at, and the angle they chose is theirs.
+
+**A viewer can be told to look along an axis** (the handle's `lookAlong`): from
+then on every fit — the load's, Reset's — looks along it. A transport report
+says `x`, because looked at down its own axis a junction is a square with the
+molecule hidden inside it
+([`engines/transport-results.md`](?doc=engines/transport-results.md) § 3, *The
+device, side-on*). The pose the lane puts back on a matching reopen (below)
+still wins, as it does over any fit.
 
 **It is, however, recorded — in the view context, not in any state**
 *(user-decided 2026-08-19)*. § 11.2b's lane keeps *how you were looking*
@@ -2811,12 +2765,10 @@ it carries **input arriving from the user**, not an answer about the drawing. Th
 layer holds no notion of what is selected and says only "this atom was clicked";
 what that means is decided in `selection`, several levels up (§ 9.5).
 
-Plus **two questions, asked only by the renderEngine, only about the drawing
-itself**: *is there a movie loaded at all?* and *how many frames does it have?*
-Both exist for one purpose — so the renderEngine can check whether its own last
-instruction actually landed (§ 10.10). Neither is reachable from outside, and
-neither answer ever reaches a user. Beside them, the two things of the window
-§ 9.7 names are carried up verbatim: the camera's pose and the picture.
+Plus the **two questions the renderEngine asks about the drawing itself**, so
+it can check whether its own last instruction landed — § 9.9, the layer that
+answers them; beside them, the two things of the window § 9.7 names are
+carried up verbatim: the camera's pose and the picture.
 
 ### 9.9 The sealed layer — the only code that knows about 3Dmol
 
@@ -2847,49 +2799,45 @@ derived thing for the truth is asking the wrong copy, and it will be the wrong
 one the moment the two have drifted (§ 6.4). Asking for something it was given is
 pointless, because whoever gave it still knows.
 
-Which is why the camera is the awkward case: it is neither derived nor given —
-the user put it there by dragging — so it is the one fact only this layer knows.
-§ 9.6 keeps it nowhere above, and reads it out only as the pose its lane stores,
-put back only on the structure it belongs to.
+The camera is the awkward case: neither derived nor given — the user put it
+there by dragging — it is the one fact only this layer knows; how it is kept
+nowhere above and read out only as a pose is § 9.6.
 
 ### 9.9a The drawing surfaces — kept by the sealed layer, lent to a mount *(2026-10-15)*
 
-**A surface is one drawing-library window**: the library's viewer, living for
-good in an element the sealed layer owns. The sealed layer keeps the page's
-surfaces on a **shelf**. A mount **takes** one — a cleared one off the shelf, or a
-new one when none is free — and puts its element in the 3D window; `dispose`
-**returns** it: every model, shape and label removed, its element taken out of
-the window, and the surface put back on the shelf. The
-library never learns its window moved: its element is the only container it was
-ever given, and it follows that element's size as it follows any window's.
-Nothing else measures it: a size given by hand at the take would be read while
-the card is still being laid out, and the window would keep it.
+**A drawing surface is the drawing library's viewer**, living for good in an
+element the sealed layer owns. Kept and lent, never remade, is the rule both
+3Dmol viewers keep, and why — 3Dmol has no teardown — is
+[`web/overview.md`](?doc=web/overview.md) § 1.1, *A drawing surface is kept
+and lent, never remade*. What is MolView's own:
+
+**The shelf.** The sealed layer keeps the page's surfaces on a **shelf**. A
+mount **takes** one — a cleared one off the shelf, or a new one when none is
+free — and puts its element in the 3D window; `dispose` **returns** it: every
+model, shape and label removed, its element taken out of the window, and the
+surface put back on the shelf. The library never learns its surface moved: its
+element is the only container it was ever given, and it follows that element's
+size as it follows any container's. Nothing else measures it: a size given by
+hand at the take would be read while the card is still being laid out, and the
+surface would keep it. The page holds as many surfaces — and their listeners
+and graphics contexts — as viewers were ever open on it at once, by
+construction rather than by undoing what the library did; giving contexts back
+by hand (`WEBGL_lose_context`) would free the contexts and leave the surfaces,
+their listeners still called on every resize of the browser window.
 
 **A surface taken is a new one.** Its ground and its projection are the
-mount's own drawing settings, given to every window at mount (§ 9.6). Its
+mount's own drawing settings, given to every surface at mount (§ 9.6). Its
 camera is set by its first draw, as every fit sets it — turned from the view
-a new window opens with, and framed — or put back from the lane's pose
-(§ 9.6). Nothing of the last owner survives: its drawing
-copy was cleared when the surface came back, and § 5.6 holds — two viewers
-open at once hold two surfaces, never one.
-
-**Why a surface is kept and not remade.** The drawing library has no teardown.
-A window it makes attaches listeners to the page — on the document's body and
-on the window — and an observer on its container, keeps a GL context, and
-offers no way to take any of it back. Made per mount, every file opened in a
-viewer would leave a window, its listeners and its GL context alive for the
-page's life, and every resize of the browser window would call each; giving
-contexts back by hand (`WEBGL_lose_context`) frees the contexts and leaves the
-windows.
-Kept on the shelf, the page holds as many surfaces — and their listeners and
-contexts — as viewers were ever open on it at once, by construction rather than
-by undoing what the library did.
+a new surface opens with, and framed — or put back from the lane's pose
+(§ 9.6). Nothing of the last owner survives: its drawing copy was cleared when
+the surface came back, and § 5.6 holds — two viewers open at once hold two
+surfaces, never one.
 
 **The shelf is the sealed layer's own**, as the library is: nothing above it
-knows surfaces exist (§ 5.3), and a mount asks for none — it gets its window as
-it always has. What a surface on it still has of the last viewer — the camera
-it was left at, its ground and its projection — nothing reads, and the take
-gives each again.
+knows surfaces exist (§ 5.3), and a mount asks for none — it gets its 3D window
+as it always has. What a surface on it still has of the last viewer — the
+camera it was left at, its ground and its projection — nothing reads, and the
+take gives each again.
 
 This is the layer that makes § 5.3 true. Everything above it — the commands, the
 renderEngine, the model, the panel, the tab — could be read end to end without
@@ -2973,7 +2921,7 @@ selected, the frame keeps only the selected atoms and drops the rest. Otherwise 
 keeps everything.
 
 (This step is deliberately *not* called filtering. "Filter" already means
-something else in this viewer — the panel's Filter mode, which is a question asked
+something else in this viewer — the panel's Filter page, which is a question asked
 of the server about which atoms to select (§ 9.5). One word for two mechanisms is
 how a reader comes to believe the server is consulted on every redraw.)
 
@@ -3019,10 +2967,8 @@ identical answer four hundred times.
 
 **Measurement is deliberately not in this list.** The position / distance / angle
 readout is the result of a user *interacting* with the view, not part of
-producing a frame. It lives on its own (§ 11.6), takes its atoms from the ruler's
-own track, not the panel's selection, and reads coordinates from the master copy
-— which is exactly why it
-stays correct under isolate, where the drawn numbering has changed.
+producing a frame, and it stays correct under isolate because it reads the ruler's
+own track and the master copy (§ 11.6).
 
 > **The cell's geometry and the cell's visibility travel separately.**
 >
@@ -3050,29 +2996,32 @@ stays correct under isolate, where the drawn numbering has changed.
 > structure, a box the server could not resolve — draws no box and no a/b/c
 > triad, rather than one anchored at a corner the browser made up; the world
 > triad, which needs no cell, still draws.
->
-> **The origin is said** *(the user, 2026-12-10: "can we have molview module
-> respect this and make sure the display of cell frame is correct and
-> "automatic" or fixed origin can be somehow made clear")*. An overlay hung
-> just under the chrome row, at the window's right, says which origin the box
-> has — it takes no room in the row, so a narrow window wraps nothing for it
-> *(the user, 2026-12-10: "can we have the "cell origin" notion put as a
-> overlay in the view window?")*: **Cell origin:
-> Automatic**, the structure's centre aligned with the cell's centre; or
-> **Cell origin: fixed**, the structure states an origin
-> (`getUnitCellOrigin()` not `null`) and its centre may not align with the
-> cell's centre. It comes and goes with **Show unit cell** while a structure
-> is loaded, in every viewer, read-only ones too: a calculation tab shows the
-> input a run will take, and the Results tab a run's output, which keeps the
-> engine's origin and so reads fixed *(the user, 2026-12-10: "Every
-> viewer")*. It paints in the chrome row's layer, so the rebuild cover dims it
-> with the row. The words alone say it: nothing is drawn at the
-> corner, because a mark there reads as an atom *(the user, 2026-12-10:
-> "the origin seems to show up as a ball, which could mix up with atoms in a
-> structure")*. MolView decides nothing here: the corner is the server's
-> `box_corner`, and the state is whether the structure states an offset
-> ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
-> § 6.0).
+
+**The origin is said** *(the user, 2026-12-10: "can we have molview module
+respect this and make sure the display of cell frame is correct and
+"automatic" or fixed origin can be somehow made clear")*. An overlay hung just
+under the chrome row, at the window's right, says which origin the box has —
+it takes no room in the row, so a narrow window wraps nothing for it *(the
+user, 2026-12-10: "can we have the "cell origin" notion put as a overlay in
+the view window?")*:
+
+- **Cell origin: Automatic** — the structure's centre aligned with the cell's
+  centre;
+- **Cell origin: fixed** — the structure states an origin
+  (`getUnitCellOrigin()` not `null`), and its centre may not align with the
+  cell's centre.
+
+It comes and goes with **Show unit cell** while a structure is loaded, in every
+viewer, read-only ones too: a calculation tab shows the input a run will take,
+and the Results tab a run's output, which keeps the engine's origin and so
+reads fixed *(the user, 2026-12-10: "Every viewer")*. It paints in the chrome
+row's layer, so the rebuild cover dims it with the row. The words alone say
+it: nothing is drawn at the corner, because a mark there reads as an atom
+*(the user, 2026-12-10: "the origin seems to show up as a ball, which could
+mix up with atoms in a structure")*. MolView decides nothing here: the corner
+is the server's `box_corner`, and the state is whether the structure states an
+offset ([`model/structure-periodicity.md`](?doc=model/structure-periodicity.md)
+§ 6.0).
 
 ### 10.4 Load once; playing is a frame swap, not a redraw
 
@@ -3146,8 +3095,8 @@ what.
 **Everything drawn beside the atoms is a free-standing object, and they divide by
 what decides their content.**
 
-**Atom-number labels and the highlight are keyed to ATOMS.** Which atom a label
-belongs to does not change when the frame does — only where that atom is. So the
+**Atom-number labels, the highlight and the ruler's marks are keyed to ATOMS.**
+Which atom a label or a mark belongs to does not change when the frame does — only where that atom is. So the
 drawing re-places them itself on every swap, from the atoms it has just moved to,
 and nothing above needs to re-send them.
 
@@ -3156,9 +3105,9 @@ from *that frame's* forces, which the drawing does not hold and cannot work out 
 so the pipeline sends the shown frame's arrows with each swap. One frame's worth
 of shapes, derived from one frame's forces.
 
-That difference is why the drawing can re-place four of the five kinds on its own
-and not the fifth: the first four are *positions of things it already knows
-about*, and the fifth is *new content*. It is also why changing the forces switch
+That difference is why the drawing can re-place the atom-keyed kinds on its own
+and not the arrows: the first are *positions of things it already knows
+about*, and the arrows are *new content*. It is also why changing the forces switch
 or the arrow scale costs an overlay refresh and not a rebuild — the coordinates
 are untouched either way.
 
@@ -3188,7 +3137,10 @@ constraint that runs through the whole design: **the highlight says *which* atom
 never *what it looks like*.**
 
 Selecting an atom has to do three things: show the atom clearly, be cheap on a
-click, and keep up with a playing trajectory. Three mechanisms were measured:
+click, and keep up with a playing trajectory. Three mechanisms were measured on
+2026-07-26 ([`archive/old_docs/protocols/molview-render-streamline.md`](?doc=archive/old_docs/protocols/molview-render-streamline.md),
+*2026-07-26 spikes*; the record names no machine, browser or library version,
+so the times are orders of size):
 
 | Mechanism | One click costs | During playback | Verdict |
 |---|---|---|---|
@@ -3199,9 +3151,9 @@ click, and keep up with a playing trajectory. Three mechanisms were measured:
 Two facts decided it:
 
 1. **The drawing library has no partial model update.** Restyling *one* atom
-   rebuilds the entire model's geometry. Measured: styling 1 atom costs the same
-   as styling all of them — tens to hundreds of milliseconds on a 2000-atom
-   model. So *any* highlight living in the atom styles pays a cost proportional
+   rebuilds the entire model's geometry. Measured (the same record): styling 1
+   atom costs the same as styling all of them — tens to hundreds of
+   milliseconds on a 2000-atom model. So *any* highlight living in the atom styles pays a cost proportional
    to the whole structure on every single click.
 2. **The library renders shapes translucently, but rebuilds their material every
    frame.** So a shape highlight needs re-placing each frame — cheap, a few
@@ -3263,7 +3215,7 @@ It does three things, in that order of importance:
 
 | It | How |
 |---|---|
-| **blocks** the operations | it lies over the whole 3D window at `pointer-events: auto`, above everything with a button in it, so hit-testing stops at it. Verified on a real page: at the canvas centre, `elementFromPoint` returns the canvas before, the cover while it is up, and the canvas again after |
+| **blocks** the operations | it lies over the whole 3D window at `pointer-events: auto`, above everything with a button in it, so hit-testing stops at it. Checked by hand on a real page: at the canvas centre, `elementFromPoint` returns the canvas before, the cover while it is up, and the canvas again after. The automated check is `tests/test_molview_render_engine.py`'s cover tests, on a DOM stand-in: the cover shows, and says its message |
 | **outlives** the work | a frozen page does not discard the clicks made during the freeze — it **queues** them and delivers them the instant it is free. Dropping the cover as the work ends would let that backlog flush onto the canvas against the new data: the very operations the guard exists to stop, arriving late. It is held a beat longer so the queue drains into it |
 | **says** what is happening | the message *"Updating view…"*, and `aria-live="polite"` so it is announced rather than only seen. This is the courtesy, not the purpose |
 
@@ -3350,21 +3302,24 @@ do**: `applyOp(name)` posts to the matching server route and applies the
 structure that comes back, all at once. One small table declares each operation's
 shape, rather than each one being hand-coded:
 
-| Operation | The selection is | Where it lands | With nothing selected | Needs exactly | Effect on atom count |
-|---|---|---|---|:--:|---|
-| `translate` | the thing being moved | `indices` | act on all atoms | — | unchanged |
-| `rotate` | the thing being rotated | `indices` | act on all atoms | — | unchanged |
-| `orient` | a reference the move is defined against | `anchors` | refuse | 2 | unchanged |
-| `add_atom` | a reference the new atom attaches to | `anchor_index` (one number) | measure from the world origin | 1 | grows |
-| `delete` | the atoms to remove | `indices` | refuse | — | shrinks |
-| `slab` | **not read at all** | — | *(nothing to fall back from)* | — | grows |
-| `append` | **not read at all** | — | *(nothing to fall back from)* | — | grows |
+| Operation | The selection is | Where it lands | With nothing selected | Needs exactly | `ordered` | Effect on atom count |
+|---|---|---|---|:--:|:--:|---|
+| `translate` | the thing being moved | `indices` | act on all atoms | — | | unchanged |
+| `rotate` | the thing being rotated | `indices` | act on all atoms | — | | unchanged |
+| `orient` | a reference the move is defined against | `anchors` | refuse | 2 | yes | unchanged |
+| `add_atom` | a reference the new atom attaches to | `anchor_index` (one number) | measure from the world origin | 1 | | grows |
+| `delete` | the atoms to remove | `indices` | refuse | — | | shrinks |
+| `slab` | **not read at all** | — | *(nothing to fall back from)* | — | | grows |
+| `append` | **not read at all** | — | *(nothing to fall back from)* | — | | grows |
 
 Those columns drive one generic piece of code. **"Where it lands" is the body key
 the resolved selection is written to** — without it the table says how many atoms
 an operation needs and not where to put them, which is not enough to build a
 request. It is **omitted entirely when nothing is selected**, so the server
-applies its own centring rather than being handed an empty list.
+applies its own centring rather than being handed an empty list. **`ordered`**
+(the code's key) says the operation reads its atoms from the ruler's picks, in
+the order they were picked, not from the selection — `orient`'s tilt runs from
+the first to the second; why that is the pick track's is § 11.6.
 
 **An absent key is an answer, not a missing argument.** For `add_atom` the
 absence *is* "measure from the world origin": with no atoms on the canvas there
@@ -3380,17 +3335,18 @@ them. Nesting them under a `params` object sends them where nothing looks.
 **"Needs exactly" is about a selection that exists.** The count is checked
 **before** the request goes out — `orient` with one atom selected never reaches
 the network. It says nothing about **zero**: that case belongs to "With nothing
-selected" alone. Letting the count answer it too made every operation with a
-count refuse at zero whatever its own column said, which is how `add_atom` came
-to be unable to place the first atom on an empty canvas.
+selected" alone. Letting the count answer it too would make every operation
+with a count refuse at zero whatever its own column says, and `add_atom` could
+not place the first atom on an empty canvas.
 
 **Two operations send no selection, and the table says which.** `append` places the incoming fragment on the world
-origin — a load is an edit (2026-09-07), and there is nothing a picked atom
-could mean to it. `slab` places its slab from
+origin — loading a file or running a generator adds to what is open, so Retract
+can undo it like an edit (the user, 2026-09-07), and there is nothing a picked
+atom could mean to it. `slab` places its slab from
 **absolute coordinates** — a starting z, a growth direction and an (x, y)
 measured from the world origin — so there is nothing for a selection to mean;
 it is the one edit whose panel a user can drive with atoms picked and get the
-same answer either way (`archive/2026-09-01-modify-redesign-plan.md` § 3). The shared
+same answer either way. The shared
 mechanism is one flag: *the selection is not sent*.
 
 **One mutation in flight.** A second edit started while one is still running is
@@ -3423,14 +3379,14 @@ exactly.
 edit, resolve a cell, resolve a filter, and make a named value's row. The fourth
 is § 9.5's — "filtering is a question asked of the server, not a scan done
 here"; the fifth is § 9.3's — every rule of a named value is the server's,
-asked where a person makes a row (`model/structure.md` § 2.2d). The list names every route
+asked where a person makes a row ([`model/structure.md`](?doc=model/structure.md) § 2.2d). The list names every route
 the module calls, so a sixth cannot appear unnoticed. On the way in, the server's payload is normalised into
 the shapes of § 6.2 — the server's names become this module's names, in one
 place, so nothing downstream has to know both.
 
 **What is on the other side of each.** The routes are the server's, and so is
 their behaviour — what a body must contain, what comes back, and which status a
-refusal carries. That is [`web-api.md`](?doc=web/web-api.md)'s, and the five
+refusal carries. That is [`web/web-api.md`](?doc=web/web-api.md)'s, and the five
 MolView calls are listed there with their bodies and answers:
 
 | MolView's call | Route | Sends | Answers |
@@ -3446,23 +3402,23 @@ hands the structure to the `files` door, and turning it into bytes is that door'
 business (§ 6.7, § 11.7).
 
 > The **field-level** JSON of those payloads — the structure envelope, a named
-> value's row, the error envelope — belongs to [`web-api.md`](?doc=web/web-api.md). This
+> value's row, the error envelope — belongs to [`web/web-api.md`](?doc=web/web-api.md). This
 > document names the routes and the direction data flows; copying the schemas
 > into two documents is how two documents come to disagree.
 
 ### 11.2 Session history, and what the workspace owns
 
 **This is undo, made to survive.** A saved state is a point you can get back to
-after a modification; the saved states form an ordered **sequence**, and moving
+after a modification; the saved states form an ordered **timeline**, and moving
 back along it is exactly what undo means. The difference from an in-memory undo
-is that the sequence is **persistent** — it outlives the page, so "get me back to
+is that the timeline is **persistent** — it outlives the page, so "get me back to
 before I deleted those atoms" still works after a reload.
 
 `save`, `load` and `undo` are that history, and the mechanism is internal to
 MolView.
 
-It owns the position in the sequence (0 is the state the structure opened at), a
-flag saying whether there is work not on the sequence yet, and the save/restore chain itself.
+It owns the position on the timeline (0 is the state the structure opened at), a
+flag saying whether there is work not on the timeline yet, and the save/restore chain itself.
 Both `save` and `load` take a **step**, and the step is what tells them apart:
 
 | The call | What it does | The user calls it |
@@ -3471,7 +3427,7 @@ Both `save` and `load` take a **step**, and the step is what tells them apart:
 | `save(0)` | re-write the current point where it is, without moving, and drop every point above it, as `save(1)` does | — |
 | `load(-1)` | step back one point; `undo` is exactly this | **Retract** |
 | `load(+1)` | step forward again, into a point a Retract moved away from | — |
-| `load(0)` | **not a move**: put back the point you were on. On a **fresh viewer** it adopts the sequence already in storage and puts back the *draft* — how a reopened page returns to where it was (§ 11.2a) | — |
+| `load(0)` | **not a move**: put back the point you were on. On a **fresh viewer** it adopts the timeline already in storage and puts back the *draft* — how a reopened page returns to where it was (§ 11.2a) | — |
 
 `load(0)` is the one worth reading twice. Zero is not "move by nothing"; it is a
 different verb. The three things this surface does are *step back*, *step forward*,
@@ -3482,10 +3438,8 @@ and *restore where I was* — and the third is what a session restore needs.
 **Every edit lays down a point of its own** (§ 1.1, the user, 2026-09-07). An
 edit — a delete, a rotate, a new slab, a label written, a cell committed —
 records a point when it lands (`save(1)`), so Retract steps back exactly one
-edit. Which operations lay one is declared, not decided per call: an operation
-says so in its own entry (`checkpoint` in `OPERATIONS`), and one that declares
-none leaves its work on top of the current point, on no point yet, the badge
-saying so.
+edit. Work not on the timeline is a point the server refused (below) or a save
+not yet landed; the badge says so, and the first Retract discards it.
 **Save state** is still there for a point no edit produced — a selection you
 want to come back to.
 
@@ -3497,22 +3451,27 @@ Three consequences follow, and they are the whole user-facing shape of this:
 
 - **Undo returns to the point before the last edit.** Three edits are three
   points, and three Retracts undo them one at a time. **A Retract spends work
-  not on the sequence first:** with work no point holds sitting on the current point (an
-  operation that declares no point), the first Retract discards that
+  not on the timeline first:** with work not on the timeline sitting on the current point (a
+  point the server refused, or a save not yet landed), the first Retract discards that
   work and leaves you *on* the point; only the next one steps to the point before
   it. The first press undoes what you just did, not what you had already kept.
 - **Stepping forward lasts until the next point is laid.** After a Retract you
   can step forward again into the points you moved away from. The next edit or
   save ends that: a new point is written and everything above it is dropped. The moment a user commits to a
   different path, the abandoned one stops existing — which is the same rule as
-  *opening a new structure prunes the old sequence* below, one scale smaller.
-- **The badge is what makes that honest.** The flag for work no point holds
-  is not bookkeeping: it shows as a small badge in the corner of the 3D window,
-  *Not on the timeline yet*, so "there is work here that is not on the
-  sequence yet" is visible without opening a menu. Its words are the
+  *opening a new structure prunes the old timeline* below, one scale smaller.
+- **The badge is what makes that honest.** The flag for work not on the
+  timeline is not bookkeeping: it shows as a small badge in the corner of the
+  3D window, *Not on the timeline yet*, so "there is work here that is not on
+  the timeline yet" is visible without opening a menu. Its words are the
   timeline's, never *Unsaved*, which the Molbuilder tab's readout keeps for
-  the file ([`tabs.md`](?doc=web/tabs.md) § 6) *(the person, 2026-12-24)*.
-  Without it, work no point holds would be lost silently by the next Retract.
+  the file ([`web/tabs.md`](?doc=web/tabs.md) § 6) *(the person, 2026-12-24)*.
+  Without it, work not on the timeline would be lost silently by the next
+  Retract. **It answers a narrower question than either write**: it stands
+  when a save did not land, and it says nothing about the draft, which is not
+  a point on the timeline (§ 11.3). It is not a general *something went wrong*
+  light, and reading it as one is how a failed draft write comes to look
+  handled.
 
 **State is the truth. What you are looking at is not state.**
 
@@ -3541,7 +3500,7 @@ Which is why this section lists no exclusions of its own. Nothing is left out by
 the saving machinery. Things are left out because they are not the truth, and
 that is one rule rather than a list to maintain.
 
-**A saved state is a crossing like any other** (`web-api.md` § 1, *The rule*).
+**A saved state is a crossing like any other** ([`web/web-api.md`](?doc=web/web-api.md) § 1, *The rule*).
 The structure in it is kept as it leaves for every door — the one envelope an
 edit sends, every frame, its rows and metadata (`readData`, § 9.3) — and it comes
 back as a structure opened does: the load door answers it whole (`/api/build/load`,
@@ -3550,35 +3509,42 @@ the viewer's own working copy: what a structure holds is read by the server's
 one reader when the state is put back — a state written by an earlier release
 by that reader's rules — and what the server owns about a structure (the labels
 it offers, its contact table, its box's fields) is its answer of today, never a
-copy kept from the day the state was written. The state's version stamp is
-the history's own (§ 11.2a): what the history and the model write around the
-envelope. Putting a state back is one round trip to the server, as every edit
+copy kept from the day the state was written.
+
+**The version stamp.** A point and the draft are written as `{v, state}`. `v`
+is the history's version (`VERSION` in `history.js`, today 2) of what the
+history and the model write around a structure: the wrapper's fields and the
+state's own two (the structure as it crosses every door, and the selection). A
+point or draft at another version is read as nothing (`load` answers `null`).
+The structure inside is not versioned here; the server's reader reads it.
+
+Putting a state back is one round trip to the server, as every edit
 is; a state the server cannot be reached for, or will not read, is *nothing to
 put back*. The empty viewer (`clear()`'s point) holds no structure and goes
 back without one.
 
-**This is true of the code today.** A saved state carries the structure with
-every frame it had and the selection, and nothing about looking: there is no
+**A saved state carries nothing about looking.** It carries the structure with
+every frame it had and the selection: there is no
 page-hide flush, and neither the camera nor the switches nor the displayed
 frame is written into any **state**. *(They are recorded — in the view
 context, § 11.2b, a separate lane that no state, draft or export ever
 reads.)*
 
-**No POINT is laid down on a timer.** The sequence grows from exactly three
+**No POINT is laid down on a timer.** The timeline grows from exactly three
 things: opening a structure (which lays down point 0; `clear()` lays the empty
-one), an edit that lays its point (§ 1.1, § 11.2), and an explicit save. A load
-along the sequence rewrites the draft and lays no point.
+one), an edit that lays its point (above), and an explicit save. A load
+along the timeline rewrites the draft and lays no point.
 
-**That rule is about the sequence, and only about it.** The draft — the other
+**That rule is about the timeline, and only about it.** The draft — the other
 file, § 11.3 — is rewritten by *every* change, because that is what it is for: an
 edit changes what would be lost if the tab reloaded. Nobody asks for it and
 nobody should have to.
 
 **The two together are the whole promise.** Persistence means *you do not lose
 work you did* — automatic, and about the accident: the draft. The timeline means
-*you can go back* — a point per edit (§ 1.1), and Save state for a moment no edit
-marks. Neither stands in for the other: without the draft, work no point holds
-is lost on a reload; without the points, there is nothing to step back *to*.
+*you can go back*. Neither stands in for the other: without the draft, work not
+on the timeline is lost on a reload; without the points, there is nothing to
+step back *to*.
 
 **When a write may go out is a state machine, and it has three states.** Every
 rule below is a transition of it; there is no fourth state and no other reason a
@@ -3617,7 +3583,7 @@ Three words, used exactly:
   among them;
 - **finished** means the server has answered the write — stored it, or
   refused it. The workspace sends each write at once and keeps one tag's
-  writes in order (`workspace.md` § 9.2); a read waits for the answers to
+  writes in order ([`web/workspace.md`](?doc=web/workspace.md) § 9.2); a read waits for the answers to
   every point already handed over, so it knows which the server refused.
 
 **Why waiting is not just about the bytes.** A save that lands moves the position
@@ -3632,7 +3598,7 @@ reopened page uses — asked while a save is still on its way. Which point that
 before it: you ask to be put where you are and are given where you were.
 
 > A Retract does **not** show it, and the difference is worth knowing before
-> anyone writes a test: `load(-1)` from an edit not on the sequence spends that edit and
+> anyone writes a test: `load(-1)` from an edit not on the timeline spends that edit and
 > lands on the current point, and after the save it steps back one from a
 > position one higher. Both routes arrive at the same point, so a test built on
 > that case passes whether the rule is honoured or not; the rule is pinned with
@@ -3651,7 +3617,8 @@ truth, and a slow or unreachable disk must not stall an edit.
 past it** *(the user, 2026-11-16: "warn about the state, roll back goes to the
 last correctly saved state or none if none exists")*: the badge goes up — the
 state on screen is not on the server — and the notification bar gives the
-server's reason; a Retract goes back to the last point the server stored,
+server's reason, in the one sentence
+[`web/notifications.md`](?doc=web/notifications.md) § 3 gives; a Retract goes back to the last point the server stored,
 past every one it refused, and to none when it stored none. Saving again
 writes the state on screen as a new point.
 
@@ -3660,7 +3627,10 @@ edit throws, carrying the server's sentence, because MolView asked and waited
 (§ 6.9). A failed write has no such moment — by the time it is known, `save` is
 long finished. So the store reports its own failures on its own channel, and the
 app-wide notification bar shows them; the badge is the standing half of the same
-answer and needs no second voice.
+answer and needs no second voice. **And the app-wide bar is the right place for
+it**, though § 6.8 keeps notices *out* of it: the bar is for what matters after
+you navigate away. A warning about the cell you are editing does not; work that
+was never written down does — leaving the page is exactly when it is lost.
 
 Two rules sit on top of the machine:
 
@@ -3670,7 +3640,7 @@ Two rules sit on top of the machine:
   structure. This is the same rule as § 10.9's, one subsystem over: the more
   authoritative statement about what the structure is beats whatever is in flight.
 - **A save is never asked for during CHANGING.** It moves your position on the
-  sequence, and the write has to land together with the move. Anything that wants
+  timeline, and the write has to land together with the move. Anything that wants
   both waits until the change has finished.
 
 **Why CHANGING exists at all.** A host that changes the structure in several
@@ -3694,6 +3664,206 @@ rather than sent.
 The mechanism is blind to the file format: the model hands it a way to record a
 state and a way to put one back, and nothing else.
 
+### 11.2a Loading and saving, start to restart
+
+The two machines above — the viewer's own state and the write machine — meet at
+one place: what happens when a structure is put in. This is that meeting, in both
+modes, so starting and restarting are not left to be inferred.
+
+**The viewer is in one of two states**: an install, or a reopened page's
+`load(0)` adopting a draft, takes it from EMPTY to HOLDING, and `clear()`
+(§ 6.7a) returns it to EMPTY:
+
+```mermaid
+stateDiagram-v2
+    [*] --> EMPTY: mount
+    EMPTY --> HOLDING: installMolecule — allowed in ANY mode
+    HOLDING --> HOLDING: installMolecule (editable) · installMolecule({enforce}) (read-only)
+    HOLDING --> HOLDING: a casual install in read-only — refused, nothing moves
+    HOLDING --> EMPTY: clear()
+```
+
+| In this state | A load | Frames / forces | An edit | A save |
+|---|---|---|---|---|
+| **EMPTY** | takes the structure, in either mode | frames: hard error — there is no atom identity yet (§ 10.8); `setForces` makes no check of its own | nothing to edit | nothing to record |
+| **HOLDING**, editable | replaces it, and re-anchors the timeline | **delivered** | applied | records a point |
+| **HOLDING**, read-only | refused unless `enforce` | **delivered** | no-op | no-op |
+
+**Frames arrive the same way in both modes — the line is rewrite versus
+append.** `addFrame`, `addFrames` and `setForces` only EXTEND: after them frame 0
+is still exactly what the run produced, and § 10.8 forbids an arriving frame from
+carrying different atoms. Nothing already held is altered, so an editable viewer
+follows a running job exactly as a read-only one does; this is not a read-only
+concession and not an editable privilege.
+
+`reloadFrames` is the exception and belongs with the edits. It **replaces** every
+coordinate and can shrink the trajectory, so after it frame 0 need not be what the
+calculation produced at all — which is the same kind of act as `applyOp`, not the
+same kind as an append. A read-only viewer refuses it unless the caller says it
+means to, with the same `enforce` that a replacement of the structure takes.
+
+**Arriving frames do not raise the timeline badge**, in either mode. The badge
+means "there is work here that is not on the timeline yet" (§ 11.2), and a run's
+own output is not the user's work — it is reproducible from the run, and a poll
+arriving every few seconds would otherwise flicker the badge continuously. Only
+an edit raises it.
+
+**The calls involved, and what each does in each mode.** A no-op returns the
+value in the last column — it never throws, so no caller has to wrap it (§ 9.4).
+
+| Call | What it does | Editable | Read-only |
+|---|---|---|---|
+| `mount(host, workspace, opts)` | builds the viewer, in **EMPTY**. `opts.mode: "readonly"` is what makes it one; `workspace` is the door the states go through | — | — |
+| `installMolecule(input)` | the **only** way a structure gets in. One settle, every frame (§ 9.3), then the timeline is anchored | always | from EMPTY: **yes**. From HOLDING: **no-op → `null`**, unless `input.enforce` |
+| `reloadFrames(frames, {forces, enforce})` | **replace** every coordinate — it can shrink the trajectory, so after it frame 0 need not be what the run produced | yes | no-op unless `enforce` — this one rewrites (above) |
+| `addFrame(frame, {forces})` | extend by one | yes | **yes** |
+| `addFrames(frames, {forces})` | extend by several | yes | **yes** |
+| `setForces(perFrame)` | swap the forces, coordinates untouched | yes | **yes** |
+| `applyOp(name, args)` | a geometry edit (§ 11.1) | yes | no-op → `null` |
+| `commitPeriodicityOp(op, payload)` | the one cell door (§ 9.3) | yes | no-op → `null` |
+| `selection.writeLabel(name, verb, atoms?)` | tag atoms (§ 9.5) | yes | no-op → `false` |
+| `save(1)` | write a new point one on, dropping everything above | → `true` handed to storage, `false` held | no-op → `false` |
+| `save(0)` | re-write the point you are on, without moving, and drop every point above it, as `save(1)` does | → `true` handed to storage, `false` held | no-op → `false` |
+| `load(-1)` · `undo()` | step back — spends work not on the timeline first (§ 11.2) | → the point, or `null` | no-op → `null` |
+| `load(+1)` | step forward into a point a Retract left | → the point, or `null` | no-op → `null` |
+| `load(0)` | **not a move** — put back the point you are on; from EMPTY, adopt the stored timeline and put back the draft (below, *Coming back to a session*) | → the point, or `null` | no-op → `null` |
+| `state_index` | where you are on the timeline | reads it | always `0` |
+| `uncommitted` | is there work not on the timeline yet | reads it | always `false` |
+| `retract_to` | where `load(-1)` would go | reads it | always `null` |
+| `beginChange()` · `endChange()` | the bracket: writes asked for inside land once, at the end, carrying the settled state | holds them | nothing to hold |
+
+**The workspace is the bottom of this stack.** MolView owns the timeline —
+when to write, what goes in the bytes, what a save records, what to prune
+**above** the current point, how far a step moves; the workspace owns where the
+bytes go (the browser tab's own files, under the `owner` given at mount, so two
+viewers on one page never write over each other, § 5.6 — a place fixed by the
+workspace's own contract, never chosen above it) and how many there are: it
+keeps the newest 30 points per tab and tag, so Retract reaches back 30 saves
+and, at that floor, `load` answers `null`, which the host reports as nothing
+having moved — who trims which end is
+[`web/workspace.md`](?doc=web/workspace.md) § 9.2. The workspace cannot read
+what it stores. A point is laid by § 11.2's three things only (*No POINT is
+laid down on a timer*); the draft is rewritten by every change (§ 11.3).
+
+**Starting, in an editable viewer.** `mount` → EMPTY → `installMolecule(input)`
+→ the whole structure lands in one settle (§ 6.4) → **point 0 is laid down**, the
+point the structure opened at. From there: each edit lays down its own point
+(§ 1.1) and rewrites the draft, so nothing is lost to a reload; `save(1)` writes a point and
+drops everything above it, `load(-1)` steps back,
+`load(0)` puts back the point you are on.
+
+**Starting, in a read-only viewer.** `mount` → EMPTY → `installMolecule(input)`
+→ HOLDING, and **no point 0 is laid down at all**: a read-only viewer has no
+history (§ 9.4), so no state or draft is ever written, the badge never
+appears, and `save` / `load` / `undo` are no-ops. *(The view context —
+§ 11.2b — is the one thing it does write: how you were looking is not a
+state, and a read-only viewer is exactly where the selection has no other
+way to survive a reload.)* Its frames keep arriving, so it follows a
+running job and scrubs a finished one. That is the whole of its lifecycle: one
+load, then delivery, for as long as it lives.
+
+**A load lays down a fresh point 0, and that is right.** Opening a molecule is
+opening a molecule: the state you started from is the state *this* molecule was
+opened at, and the timeline above it belonged to whatever was there before.
+§ 11.2 says so directly — "opening a new structure prunes the old timeline".
+Point 0 being overwritten is not a loss; it is the floor moving to where the work
+is now standing.
+
+So the two ways back are both within an open structure, and both work:
+`load(0)` puts back the point you are on, and `load(-1)` steps to the one before.
+
+**Coming back to a session, without re-opening the file.** § 11.2 says the
+timeline is persistent — *it outlives the page* — and calls `load(0)` "how a
+reopened page returns to where it was". A reopened page builds a **fresh viewer**,
+and a fresh viewer has no timeline, so `load(0)` has to be able to **adopt one
+that already exists**. That is the one way into HOLDING other than installing.
+
+```
+session 1: install, edit, edit again
+session 2: fresh viewer, load(0)  ->  the second edit is on screen,
+                                      and Retract goes to point 1
+                                      exactly as it would have
+```
+
+**What comes back is the draft, not the point** — and that is the whole of
+§ 11.2's first promise. "Persistence means *you do not lose work you did*". The
+numbered point is the last one laid; the draft is what was actually on screen.
+Coming back to the point would silently throw away any work not on the timeline yet,
+which is precisely the loss persistence exists to prevent.
+
+**So three things travel with the draft**, because a reopened page cannot work
+them out and nothing else knows them:
+
+| | Why it cannot be inferred |
+|---|---|
+| the **position** on the timeline | a fresh viewer starts at 0; without this, Retract from a session that was on point 3 steps to −1 and answers nothing |
+| the **highest** point that exists | `load(+1)` has nowhere to go, and a save would drop a tail it never knew about |
+| whether there was **work not on the timeline** | the badge says there is such work (§ 11.2); coming back with it down would say the work was on the timeline when it is not |
+
+They ride in the draft's own wrapper (`{v, state}`, § 11.2). MolView already decides "what goes in the
+bytes" — the workspace holds no opinion about content — so this needs nothing new
+from underneath and no second file.
+
+**Adopting is not anchoring.** `anchor()` lays down a *fresh* point 0 and prunes
+what was above it, which is right when a molecule is opened and wrong when a page
+is reopened: the timeline being adopted is the one that was already there.
+Adoption puts the work back and takes the position with it; it writes nothing.
+
+**A reopened page and the tab you left are then the same thing** — same
+structure, same selection, same place on the timeline, same badge. Which is what
+"it outlives the page" has to mean if it means anything.
+
+**Two ways it can find nothing, and they are not the same.** No draft at all is a
+first visit — `load(0)` answers `null` and the viewer stays EMPTY, ready for an
+install. A draft this code cannot read (a version it does not know) is also
+`null`: bytes from a layout this build does not understand are not something to
+guess at (§ 11.2, *The version stamp*).
+
+**A read-only viewer adopts nothing.** It has no history at all (§ 9.4), so there
+is nothing to come back to, and `load` stays a no-op in every form.
+
+**Save state and Retract are calls, not controls.** MolView offers the doors and
+draws no button for them. That is deliberate, and it is the opposite of the Export
+menu (§ 11.4) for a reason worth stating plainly: an export carries a **decision**
+— which copy it is read from, which frame, which files — and a decision made in
+the wrong place drops the sidecar (§ 11.4: built at the bottom, an export
+serialises only the coordinates it has). Saving a state
+carries no decision. What a save *means* is fixed here, identically for every
+caller; the only thing that varies is *when* it is worth offering one, and a host
+knows that better than a viewer does. So the host places the control where its own
+workflow puts it — today the Molbuilder tab, beside the editing it belongs next to.
+
+A host that mounted a read-only viewer knows not to offer it, because it is the
+one that passed the flag. The gate (§ 9.4) is what makes the guarantee true even
+if it does.
+
+**No hand-rolled file handling, anywhere.** MolView does not build a download
+link, does not make an object URL, does not touch a filesystem API, and does not
+call a file endpoint. Every one of those is somebody else's job, reached through
+a door handed in at mount (§ 8) — the workspace for session state, the projects
+module for files.
+
+The rule is worth stating flatly because the alternative looks so reasonable in
+the moment: offering a download is four lines of DOM, and writing them is much
+quicker than threading a door through. Written here, it would make a viewer that
+knows how to put a file on a user's disk: a second place that knowledge lives,
+drifting from the one the projects module already has, and outside every rule that applies to the real one (where files may go, what names
+are legal, what happens on a collision).
+
+**The door is also what keeps the export concealed.** MolView names a
+destination and hands over the structure (a picture's bytes, for Export →
+Image); it learns nothing about how files are stored,
+and nothing outside learns how MolView exports. A viewer that called the projects
+module directly would couple the two in both directions — MolView would know the
+file module's surface, and the file module's shape would show through MolView's
+menu. The door is the seal, not a formality.
+
+**One byte-producing path, one destination argument.** Save-to-project and
+download differ *only* in where the bytes end up (§ 11.3), so they are not two
+mechanisms — they are one call that names a destination. A viewer that grew a
+separate download path would have two places to keep in step for something one
+already expressed.
+
 ### 11.2b The view context — how you were looking, kept beside the truth
 
 *(User-decided 2026-08-19: "similar/same view/state as much as possible" on
@@ -3701,7 +3871,7 @@ returning to a tab — and explicitly "not a change of data, just UI
 persistency".)*
 
 **One more slot per viewer, and it is not a state.** Under the tag
-**`<owner>:ui`** (workspace.md § 4's multi-saver rule — two tags, two slots)
+**`<owner>:ui`** ([`web/workspace.md`](?doc=web/workspace.md) § 4's multi-saver rule — two tags, two slots)
 a viewer keeps what § 11.2 deliberately keeps out of the truth:
 
 | Field | What it is |
@@ -3712,7 +3882,7 @@ a viewer keeps what § 11.2 deliberately keeps out of the truth:
 | `frame` | the displayed frame |
 | `measuring` | whether the ruler is on — a standing preference, applied like a switch |
 | `selection` | the picked atoms — **read back only by a viewer with no truth lane** (read-only); where a draft exists it owns the selection, and two lanes restoring one fact is § 5.2's drift |
-| `match` | the structure this context belonged to: its atoms' elements in order, its atom and frame counts, and the order it is listed in (the server's words for an engine's order, none for the user order) — so a selection is never put back onto another structure that merely has as many atoms, the same molecule listed in an engine's order among them (`model/overview.md` § 2.1: an index holds only against the structure it was made on) |
+| `match` | the structure this context belonged to: its atoms' elements in order, its atom and frame counts, and the order it is listed in (the server's words for an engine's order, none for the user order) — so a selection is never put back onto another structure that merely has as many atoms, the same molecule listed in an engine's order among them ([`model/atom-index.md`](?doc=model/atom-index.md) § 2: an index holds only against the structure it was made on) |
 
 **Writing it is never an edit.** The lane's writer is MolView's own, debounced,
 triggered by view/switch/frame changes, the ruler and the selection changing,
@@ -3738,269 +3908,16 @@ stated so a test can pin it).
 a read-only viewer still has a user looking at it, and this lane is exactly
 where that user's selection survives a reload (§ 11.2a).
 
-### 11.2a Loading and saving, start to restart
-
-The two machines above — the viewer's own state and the write machine — meet at
-one place: what happens when a structure is put in. This is that meeting, in both
-modes, so starting and restarting are not left to be inferred.
-
-**The viewer is in one of two states**: an install, or a reopened page's
-`load(0)` adopting a draft, takes it from EMPTY to HOLDING, and `clear()`
-(§ 6.7a) returns it to EMPTY:
-
-```mermaid
-stateDiagram-v2
-    [*] --> EMPTY: mount
-    EMPTY --> HOLDING: installMolecule — allowed in ANY mode
-    HOLDING --> HOLDING: installMolecule (editable) · installMolecule({enforce}) (read-only)
-    HOLDING --> HOLDING: a casual install in read-only — refused, nothing moves
-    HOLDING --> EMPTY: clear()
-```
-
-| In this state | A load | Frames / forces | An edit | A save |
-|---|---|---|---|---|
-| **EMPTY** | takes the structure, in either mode | frames: hard error — there is no atom identity yet (§ 10.8); `setForces` makes no check of its own | nothing to edit | nothing to record |
-| **HOLDING**, editable | replaces it, and re-anchors the sequence | **delivered** | applied | records a point |
-| **HOLDING**, read-only | refused unless `enforce` | **delivered** | no-op | no-op |
-
-**Frames arrive the same way in both modes — the line is rewrite versus
-append.** `addFrame`, `addFrames` and `setForces` only EXTEND: after them frame 0
-is still exactly what the run produced, and § 10.8 forbids an arriving frame from
-carrying different atoms. Nothing already held is altered, so an editable viewer
-follows a running job exactly as a read-only one does; this is not a read-only
-concession and not an editable privilege.
-
-`reloadFrames` is the exception and belongs with the edits. It **replaces** every
-coordinate and can shrink the trajectory, so after it frame 0 need not be what the
-calculation produced at all — which is the same kind of act as `applyOp`, not the
-same kind as an append. A read-only viewer refuses it unless the caller says it
-means to, with the same `enforce` that a replacement of the structure takes.
-
-**Arriving frames do not raise the timeline badge**, in either mode. The badge
-means "there is work here that is not on the sequence yet" (§ 11.2), and a run's
-own output is not the user's work — it is reproducible from the run, and a poll
-arriving every few seconds would otherwise flicker the badge continuously. Only
-an edit raises it.
-
-**The calls involved, and what each does in each mode.** A no-op returns the
-value in the last column — it never throws, so no caller has to wrap it (§ 9.4).
-
-| Call | What it does | Editable | Read-only |
-|---|---|---|---|
-| `mount(host, workspace, opts)` | builds the viewer, in **EMPTY**. `opts.mode: "readonly"` is what makes it one; `workspace` is the door the states go through | — | — |
-| `installMolecule(input)` | the **only** way a structure gets in. One settle, every frame (§ 9.3), then the sequence is anchored | always | from EMPTY: **yes**. From HOLDING: **no-op → `null`**, unless `input.enforce` |
-| `reloadFrames(frames, {forces, enforce})` | **replace** every coordinate — it can shrink the trajectory, so after it frame 0 need not be what the run produced | yes | no-op unless `enforce` — this one rewrites (§ 11.2a) |
-| `addFrame(frame, {forces})` | extend by one | yes | **yes** |
-| `addFrames(frames, {forces})` | extend by several | yes | **yes** |
-| `setForces(perFrame)` | swap the forces, coordinates untouched | yes | **yes** |
-| `applyOp(name, args)` | a geometry edit (§ 11.1) | yes | no-op → `null` |
-| `commitPeriodicityOp(op, payload)` | the one cell door (§ 6.2) | yes | no-op → `null` |
-| `selection.writeLabel(name, verb, atoms?)` | tag atoms (§ 9.5) | yes | no-op → `false` |
-| `save(1)` | write a new point one on, dropping everything above | → landed? | no-op → `false` |
-| `save(0)` | re-write the point you are on, without moving, and drop every point above it, as `save(1)` does | → landed? | no-op → `false` |
-| `load(-1)` · `undo()` | step back — spends work not on the sequence first (§ 11.2) | → the point, or `null` | no-op → `null` |
-| `load(+1)` | step forward into a point a Retract left | → the point, or `null` | no-op → `null` |
-| `load(0)` | **not a move** — put back the point you are on; from EMPTY, adopt the stored sequence and put back the draft (§ 11.2a) | → the point, or `null` | no-op → `null` |
-| `state_index` | where you are on the sequence | reads it | always `0` |
-| `uncommitted` | is there work not on the sequence yet | reads it | always `false` |
-| `retract_to` | where `load(-1)` would go | reads it | always `null` |
-| `beginChange()` · `endChange()` | the bracket: writes asked for inside land once, at the end, carrying the settled state | holds them | nothing to hold |
-
-**The workspace is the bottom of this stack, and it knows about the session** —
-this tab's identity, and where things are kept. **Where is not MolView's to
-choose:** the persistency directory is fixed by the workspace's own contract
-([`workspace.md`](?doc=web/workspace.md)), decided there, and nothing above it
-picks a location.
-
-What is left to MolView is **when** to write and **what goes in** the bytes. The
-`owner` given at mount travels with it, so two viewers on one page never write
-over each other (§ 5.6). The workspace cannot read what it stores and holds no
-opinion about the content.
-
-**Three things lay down a point:** anchoring a structure (an install or
-`clear()`), an edit (§ 1.1), and an explicit `save`. **The draft is rewritten by every change**, which is the other half of
-§ 11.2's promise and not an exception to it.
-
-**Starting, in an editable viewer.** `mount` → EMPTY → `installMolecule(input)`
-→ the whole structure lands in one settle (§ 6.4) → **point 0 is laid down**, the
-point the structure opened at. From there: each edit lays down its own point
-(§ 1.1) and rewrites the draft, so nothing is lost to a reload — an operation
-that declares no point raises the badge instead — `save(1)` writes a point and
-drops everything above it, `load(-1)` steps back,
-`load(0)` puts back the point you are on.
-
-**Starting, in a read-only viewer.** `mount` → EMPTY → `installMolecule(input)`
-→ HOLDING, and **no point 0 is laid down at all**: a read-only viewer has no
-history (§ 9.4), so no state or draft is ever written, the badge never
-appears, and `save` / `load` / `undo` are no-ops. *(The view context —
-§ 11.2b — is the one thing it does write: how you were looking is not a
-state, and a read-only viewer is exactly where the selection has no other
-way to survive a reload.)* Its frames keep arriving, so it follows a
-running job and scrubs a finished one. That is the whole of its lifecycle: one
-load, then delivery, for as long as it lives.
-
-**A load lays down a fresh point 0, and that is right.** Opening a molecule is
-opening a molecule: the state you started from is the state *this* molecule was
-opened at, and the sequence above it belonged to whatever was there before.
-§ 11.2 says so directly — "opening a new structure prunes the old sequence".
-Point 0 being overwritten is not a loss; it is the floor moving to where the work
-is now standing.
-
-So the two ways back are both within an open structure, and both work:
-`load(0)` puts back the point you are on, and `load(-1)` steps to the one before.
-
-**Coming back to a session, without re-opening the file.** § 11.2 says the
-sequence is persistent — *it outlives the page* — and calls `load(0)` "how a
-reopened page returns to where it was". A reopened page builds a **fresh viewer**,
-and a fresh viewer has no sequence, so `load(0)` has to be able to **adopt one
-that already exists**. That is the one way into HOLDING other than installing.
-
-```
-session 1: install, edit, edit again
-session 2: fresh viewer, load(0)  ->  the second edit is on screen,
-                                      and Retract goes to point 1
-                                      exactly as it would have
-```
-
-**What comes back is the draft, not the point** — and that is the whole of
-§ 11.2's first promise. "Persistence means *you do not lose work you did*". The
-numbered point is the last one laid; the draft is what was actually on screen.
-Coming back to the point would silently throw away any work no point holds yet,
-which is precisely the loss persistence exists to prevent.
-
-**So three things travel with the draft**, because a reopened page cannot work
-them out and nothing else knows them:
-
-| | Why it cannot be inferred |
-|---|---|
-| the **position** on the sequence | a fresh viewer starts at 0; without this, Retract from a session that was on point 3 steps to −1 and answers nothing |
-| the **highest** point that exists | `load(+1)` has nowhere to go, and a save would drop a tail it never knew about |
-| whether there was **work not on the sequence** | the badge says there is work no point holds (§ 11.2); coming back with it down would say the work was on the sequence when it is not |
-
-They ride in the draft's own envelope. MolView already decides "what goes in the
-bytes" — the workspace holds no opinion about content — so this needs nothing new
-from underneath and no second file.
-
-**Adopting is not anchoring.** `anchor()` lays down a *fresh* point 0 and prunes
-what was above it, which is right when a molecule is opened and wrong when a page
-is reopened: the sequence being adopted is the one that was already there.
-Adoption puts the work back and takes the position with it; it writes nothing.
-
-**A reopened page and the tab you left are then the same thing** — same
-structure, same selection, same place on the sequence, same badge. Which is what
-"it outlives the page" has to mean if it means anything.
-
-**Two ways it can find nothing, and they are not the same.** No draft at all is a
-first visit — `load(0)` answers `null` and the viewer stays EMPTY, ready for an
-install. A draft this code cannot read (a version it does not know) is also
-`null`: bytes from a layout this build does not understand are not something to
-guess at (§ 11.2's version stamp, the history's own — the wrapper and the state's
-two fields; the structure inside is the server's reader's to read, § 11.2).
-
-**A read-only viewer adopts nothing.** It has no history at all (§ 9.4), so there
-is nothing to come back to, and `load` stays a no-op in every form.
-
-**MolView owns the whole mechanism and the policy** — what a save records, what
-to prune **above** the current point, how far a step moves, and the rule that a
-point is laid by opening a structure, by an edit and by an explicit save, and by
-nothing else. The **workspace** module owns what
-sits
-underneath: where the bytes actually go, reached through an accessor handed in at
-mount, and **how many of them there are**.
-
-That last one is the boundary worth being exact about, because both sides trim a
-sequence and they trim opposite ends. MolView drops the **future**: a save on top
-of a retracted point makes the abandoned branch meaningless, so `pruneStatesAbove`
-clears it. The workspace drops the **past**: a session's history is bounded at the
-**last 30 saves**, so it cannot grow without limit
-([`workspace.md`](?doc=web/workspace.md) § 9.1).
-
-So MolView decides *where you are* in the sequence and *what a step means*; it
-does not decide *how long the sequence may be*. Retract therefore reaches back 30
-saves and no further, and at that floor `load` answers `null` — which the host
-must report as *there is nothing further back*, not as a move that happened. Work
-not on the timeline is outside it ([`workspace.md`](?doc=web/workspace.md) § 9.1).
-
-**Save state and Retract are calls, not controls.** MolView offers the doors and
-draws no button for them. That is deliberate, and it is the opposite of the Export
-menu (§ 11.4) for a reason worth stating plainly: an export carries a **decision**
-— which copy it is read from, which frame, which files — and a decision made in
-the wrong place is exactly how the sidecar came to be dropped. Saving a state
-carries no decision. What a save *means* is fixed here, identically for every
-caller; the only thing that varies is *when* it is worth offering one, and a host
-knows that better than a viewer does. So the host places the control where its own
-workflow puts it — today the Molbuilder tab, beside the editing it belongs next to.
-
-A host that mounted a read-only viewer knows not to offer it, because it is the
-one that passed the flag. The gate (§ 9.4) is what makes the guarantee true even
-if it does.
-
-**No hand-rolled file handling, anywhere.** MolView does not build a download
-link, does not make an object URL, does not touch a filesystem API, and does not
-call a file endpoint. Every one of those is somebody else's job, reached through
-a door handed in at mount (§ 8) — the workspace for session state, the projects
-module for files.
-
-The rule is worth stating flatly because the alternative looks so reasonable in
-the moment: offering a download is four lines of DOM, and writing them is much
-quicker than threading a door through. Written here, it would make a viewer that
-knows how to put a file on a user's disk: a second place that knowledge lives,
-drifting from the one the projects module already has, and outside every rule that applies to the real one (where files may go, what names
-are legal, what happens on a collision).
-
-**The door is also what keeps the export concealed.** MolView names a
-destination and hands over bytes; it learns nothing about how files are stored,
-and nothing outside learns how MolView exports. A viewer that called the projects
-module directly would couple the two in both directions — MolView would know the
-file module's surface, and the file module's shape would show through MolView's
-menu. The door is the seal, not a formality.
-
-**One byte-producing path, one destination argument.** Save-to-project and
-download differ *only* in where the bytes end up (§ 11.3), so they are not two
-mechanisms — they are one call that names a destination. A viewer that grew a
-separate download path would have two places to keep in step for something one
-already expressed.
-
 ### 11.3 Four different things that all look like saving
 
 Four kinds of thing, not variants of each other. Sorted by what somebody wants
 when they do it:
 
-1. **come back to this later** — a **saved point**, one step on the sequence;
+1. **come back to this later** — a **saved point**, one step on the timeline;
 2. **do not lose this if the tab closes** — the **draft**, which nobody asks for
    and which happens on its own;
 3. **take the structure away** — an **export of the truth**, to compute on;
 4. **take a picture away** — an **export of the view**, to look at.
-
-The first two are easy to run together and must not be. They are both files in
-the same place — under the project directory, on the server — but they answer
-different questions and one must never land on the other. **A saved point is
-somewhere you chose to be able to return to. The draft is just where you are.**
-Every change rewrites the draft and never rewrites a point already laid; an edit
-that lays its point, and a save, add one and leave the earlier ones alone.
-
-> Writing an edit onto the point you last saved would be the quiet version of
-> losing work: Retract would take you back to something that had been rewritten
-> since you chose it. So they are two file names, and only that keeps them apart.
-
-The last two are exports, and they split for a different reason: 3 is the truth
-and 4 is a view of it, which is the line § 11.2 draws.
-
-**What an export of the truth carries** *(2026-08-20)*: everything the
-structure says — elements, the frame range's coordinates, labels (as
-`regions`), the identity columns (atom names, residue ids/names, chains —
-the title is the geometry file's own comment line, `model/structure.md`
-§ 2.2c), the per-atom channels, the periodicity block, the `customized` rows —
-the structure's and each exported frame's (`model/structure.md` § 2.2d) — and
-the `info` records (§ 8.4a). There is no
-narrower "export subset": the envelope is built by the ONE outbound read
-(§ 9.3's `structureForServer`), whose fields mirror the ONE adoption
-(§ 11.1), so a pair that enters the viewer leaves with all of it — edits
-included, because the per-atom halves ride each atom and the server remaps
-them with the geometry. The pair persists all of it too: the
-`.molstruct.json` carries the identity columns when they are real, so
-nothing an export says stops at the file boundary
-([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 1).
 
 ```mermaid
 flowchart LR
@@ -4018,165 +3935,155 @@ flowchart LR
 
 | | Produces | Reads from | Which frames | Undoable |
 |---|---|---|---|:--:|
-| **Save state** (and Retract) | one point in an ordered, numbered sequence of files kept on the server, the browser tab's own ([`workspace.md`](?doc=web/workspace.md) § 4) — undo that survives a reload of the tab | **the truth** — the structure with its cell and labels, and the selection (§ 11.2) | all of them | **yes** — going back is the whole point of it |
-| **The draft** | one file beside those points, replaced each time rather than added to — what makes a reloaded tab find the work you never saved | the same bytes a point is made of | all of them | no — it is not a place on the sequence, it is *where you were* |
+| **Save state** (and Retract) | one point on the timeline — an ordered, numbered run of files kept on the server, the browser tab's own ([`web/workspace.md`](?doc=web/workspace.md) § 4) — undo that survives a reload of the tab | **the truth** — the structure with its cell and labels, and the selection (§ 11.2) | all of them | **yes** — going back is the whole point of it |
+| **The draft** | one file beside those points, replaced each time rather than added to — what makes a reloaded tab find the work you never saved | the same bytes a point is made of | all of them | no — it is not a place on the timeline, it is *where you were* |
 | **Export → Data** | the structure as data — a coordinate document and the metadata beside it (§ 11.7). One frame writes an `.xyz`; a range writes one `.xyz`, a block per frame. The `.json` is written once either way | **the truth** — the master copy | **the range asked for**, defaulting to the displayed frame | no |
-| **Export → Image** | a picture of the molecule as it is drawn. One frame is a `.png`; a range is a `.webm` or `.gif`, rendered frame by frame with the view as it is set | **the drawing** | **the range asked for**, defaulting to the displayed frame | no |
+| **Export → Image** | a picture of the molecule as it is drawn, at the **resolution** asked (1×/2×/4× of the window). One frame is a `.png`; a range is a `.webm` or `.gif`, as asked, rendered frame by frame with the view as it is set | **the drawing** | **the range asked for**, defaulting to the displayed frame | no |
+
+**A saved point and the draft must never land on each other.** They are both
+files in the same place — under the project directory, on the server — but they
+answer different questions. **A saved point is somewhere you chose to be able
+to return to. The draft is just where you are.** Every change rewrites the
+draft and never rewrites a point already laid; an edit that lays its point, and
+a save, add one and leave the earlier ones alone.
+
+> Writing an edit onto the point you last saved would be the quiet version of
+> losing work: Retract would take you back to something that had been rewritten
+> since you chose it. So they are two file names, and only that keeps them apart.
 
 **When each is written.** An edit changes what would be lost if the tab
-reloaded, so **an edit rewrites the draft**. And **an edit lays down its own point** (§ 1.1,
-§ 11.2), so Retract always steps back one edit; an operation that declares no
-point leaves its work in the draft alone, the badge saying so.
+reloaded, so **an edit rewrites the draft**. And **an edit lays down its own
+point** (§ 11.2), so Retract always steps back one edit. The draft is
+rewritten after every write that lands — a point laid by an edit or by Save
+state, an edit that lays none, a Retract — because it records where that left
+you; a saved point is added by each edit that lays its point and by Save
+state. **Neither write is
+waited for**; a failure turns up afterwards, on the workspace's error channel
+and the notification bar (§ 11.2).
 
-**Neither write is waited for.** Both are sent to the server without waiting, so
-a slow disk never freezes an edit — which means neither one's outcome can come
-back from the call that made it. A failure turns up afterwards, on the
-workspace's own error channel, and the notification bar shows it.
+> One place your work is kept: the files ([`web/workspace.md`](?doc=web/workspace.md)
+> § 2). No copy is kept in the browser's own storage, because every reopen reads
+> the server and a browser copy would cost a write on every edit and buy nothing.
 
-> One place your work is kept: the files (workspace.md § 2). No copy is kept in
-> the browser's own storage, because every reopen reads the server and a
-> browser copy would cost a write on every edit and buy nothing.
+**Save state is not a file, and not a record.** It is private working history —
+how you get back to where you were after a modification (§ 11.2). Nothing
+appears in the project, nothing is named, nothing reads it but this viewer and
+nothing is generated from it; it is the only one of the four you can step
+backwards through, where an export produces something and is finished. A saved
+state is the truth too — it is just not an export. The project is what you
+*meant to keep*; a saved state is where you happened to be.
 
-**The exports are a 2×2 — and only one of its axes is a menu.**
+**Data is the truth, and Image is the view** — the line § 11.2 draws. That
+division is the one worth remembering, because the rest follows from it, and it
+is the reason these two are a menu at all while the frame range is not.
 
-| | the displayed frame | every frame |
-|---|---|---|
-| **the truth** | plain `.xyz` + `.json` | plain `.xyz`, a block per frame, + `.json` |
-| **a view of it** | `.png` | `.webm` / `.gif` |
+- **Data has to be the truth.** You export a structure to run a calculation on
+  it: a structure saved into the project — the `.xyz` and its `.json`
+  together — is the source a calculation's input script is generated from, and
+  what analysis later refers back to. Taken from the drawing it would be
+  missing every atom isolate had hidden, with the survivors renumbered
+  (§ 6.3), and a script generated from it would compute the wrong system. It
+  comes from the master copy, and it is **two files, not one**: the
+  coordinates, and the metadata that has to travel with them (§ 5.5). A `.xyz`
+  saved without its `.json` is a structure whose labels have been quietly
+  dropped on the way to the calculation that needed them: which atoms were to
+  be held still, which were the electrodes, gone without a word.
+- **A picture has to be the view.** A `.png` is for a slide, so what you want is
+  exactly what was on screen — the camera angle, the style, the transparent
+  background you picked, the atoms you isolated to make the point. From the
+  truth it would be useless. MolView does not draw it either: the drawing
+  library already has the image, so it is asked for it. **A movie is the same
+  thing, every frame in the range**, each rendered with the **current** view
+  settings — the isolate, the labels, the arrows and the camera on screen when
+  it was made. Spanning frames does not make it any less a render, which is
+  why it is Image's range and not a third menu item.
 
-Drawing it shows that both rows have two cells: **a user who wants the whole
-optimization as data — not as a movie of it — needs the top row's second cell as
-much as the bottom row's.**
+**What an export of the truth carries** *(2026-08-20)*: everything the
+structure says — elements, the frame range's coordinates, labels (as
+`regions`, reserved names included, § 6.6), the identity columns (atom names,
+residue ids/names, chains — the title is the geometry file's own comment line,
+[`model/structure.md`](?doc=model/structure.md) § 2.2c), the per-atom
+channels, the periodicity block (the cell, the corner it is anchored at, how
+each axis is treated and how much empty space an isolated one gets), the
+`customized` rows — the structure's and each exported frame's
+([`model/structure.md`](?doc=model/structure.md) § 2.2d) — and the `info`
+records (§ 8.4a). There is no narrower "export subset": the envelope is built
+by the one outbound read (§ 9.3a), whose fields mirror the one adoption
+(§ 11.1), so a pair that enters the viewer leaves with all of it — edits
+included, because the per-atom halves ride each atom and the server remaps
+them with the geometry. The pair persists all of it too: the
+`.molstruct.json` carries the identity columns when they are real (not the
+placeholders the server would make up), so they survive a save as plain XYZ, a
+format that cannot hold them, and nothing an export says stops at the file
+boundary ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md)
+§ 1, the sidecar's field-by-field shape). MolView produces those fields, not
+the file (§ 11.7).
 
-But the fix is not a fourth menu item, because **the two axes are not the same
-kind of question.**
+**What it does not carry** is anything about looking — no camera, no switches,
+no displayed frame — nor the selection, which is working state rather than a
+fact about the molecule. That is § 11.2's line drawn a second time, at the
+file. (A saved state and an export are written by different code: the
+history's record-the-state function, which takes the selection too, and the
+write-out helper, which is handed the structure's read and nothing about the
+selection.)
 
-- *Truth or view* changes **what the thing is**. A structure and a picture are
-  not the same object, are read from different copies (§ 6.3), and are wanted at
-  different moments. That is a choice, so it is a menu.
-- *Which frames* changes **how much of it**. That is a quantity, and a menu can
-  only ever offer a quantity two values — this one, or all of them.
-
-So the menu offers **two** things, and each asks **which frames** as a range:
-
-| The menu item | Reads from | Asks | Produces |
-|---|---|---|---|
-| **Data** | the master copy | a frame range | a plain `.xyz` + `.json` — a block per frame, as many as the range |
-| **Image** | the drawing | a frame range, a **resolution** (1×/2×/4× of the window), and — for a range — **webm or gif** | one frame → `.png`; more → the chosen `.webm` / `.gif` |
-
-**A picture is drawn at the size asked** *(the user, 2026-11-15: "Render
-at the size asked")*: the drawing library keeps its canvas at its own pixel
-count -- the screen's ratio, doubled below 2 -- and its picture call takes
-no size, so a size the canvas does not hold is drawn at that size for the
-picture and put back, in one step the page never shows (the sealed layer's
-`capture`).
-
-*(The resolution and the movie-format choice are the user's additions,
-2026-08-19.  A movie plays at the viewer's own playback speed — the rate you
-set the frame bar to is the rate the file plays at, one fact with one home
-rather than a second slider in a dialog.)*
-
-**A range is strictly more than the grid could say.** Frames 40–120 of a
-400-frame optimization is an ordinary thing to want — the converged tail without
-the noisy start — and four menu items can express it only by exporting all 400
-and throwing most away. The grid's four cells are the two corners of this range
-at each menu item; they are what the range *degenerates to*, not what it can do.
+**Two questions, and only one of them is a menu.** *Truth or view* changes
+**what the thing is**: a structure and a picture are not the same object, are
+read from different copies (§ 6.3), and are wanted at different moments — that
+is a choice, so it is a menu of two. *Which frames* changes **how much of it**:
+that is a quantity, and a menu can only ever offer a quantity two values — this
+one, or all of them — so each item asks for a frame range. Neither predicts the
+other, which is why both are asked. A user who wants the whole optimization as
+data — not as a movie of it — needs Data's every-frame case as much as Image's;
+and a range is strictly more than four menu items could say: frames 40–120 of a
+400-frame optimization — the converged tail without the noisy start — is an
+ordinary thing to want, which four items could express only by exporting all
+400 and throwing most away. This frame and every frame are the two corners of
+the range, what it *degenerates to*, not what it can do.
 
 **The format follows from the count, and is not a third question.** One frame is
-an `.xyz` of one block or a `.png`; more than one is an `.xyz` of as many blocks or a movie. Nobody is asked,
-because there is nothing to decide: the count already determined it.
+an `.xyz` of one block or a `.png`; more than one is an `.xyz` of as many blocks
+or a movie. Nobody is asked, because there is nothing to decide: the count
+already determined it.
 
 **The range defaults to the displayed frame**, which is what keeps § 5.1 true at
 the point a user acts — "scroll to frame 40, export it, and frame 40 is what the
-file holds". The dialog opens on the frame you are looking at, so accepting it
-unchanged is the common case and costs one keystroke; widening it is what the
-dialog is *for*. A dialog that opened on the whole range would quietly make the
-easy action the wrong one.
+file holds". Scrubbing a trajectory is how a user *chooses* a geometry: look
+through the optimization, stop on the one worth taking forward, export that. The
+frame bar and this export are one workflow, not two features that happen to
+meet. So the dialog opens on the frame you are looking at: accepting it
+unchanged is the common case and costs one keystroke, and widening it — keeping
+the part of the run that converged — is what the dialog is *for*. A dialog that
+opened on the whole range would quietly make the easy action the wrong one.
 
 **A one-frame structure is never asked for a range.** With nothing to choose
 between, the range is the whole of it: Data exports at once, and Image asks only
 its resolution.
 
+**A picture is drawn at the size asked** *(the user, 2026-11-15: "Render
+at the size asked")*: the drawing library keeps its canvas at its own pixel
+count — the screen's ratio, doubled below 2 — and its picture call takes no
+size, so a size the canvas does not hold is drawn at that size for the picture
+and put back, in one step the page never shows (the sealed layer's `capture`).
+The resolution and the movie-format choice are the user's additions
+(2026-08-19). A movie plays at the viewer's own playback speed — the rate you
+set the frame bar to is the rate the file plays at, one fact with one home
+rather than a second slider in a dialog.
+
 **The cell is in the `.json`, never in the comment line** *(user,
 2026-10-09: "The metadata have always to come from the accompanied JSON file,
 which has a known origin")*. A range is plain XYZ, a block per frame, each
 comment line the title alone; the comment line is never metadata, in either
-direction (`model/structure.md` § 2.3). The **metadata `.json` is written
-once**, not per frame: the labels and the cell block are § 6.2's shared
-identity, the same for frame 0 and frame 400, and writing them four hundred
-times would be four hundred chances to disagree.
-
-Every export goes either into the project or to a download. That choice is a
-separate axis from all of the above, and it is the subject of the second half of
-this section.
-
-**Save state is not a file.** It is how you get back to where you were after a
-modification. Nothing appears in the project, nothing is named, and it is the
-only one you can step backwards through — an export produces something and is
-finished.
-
-**Of the two Export menu items, only Data is about the truth.** Image is a
-render and nothing else. (A saved state is the truth too — it is just not an
-export, which is the distinction the numbered list above makes.) That division is
-the one worth remembering, because the rest follows from it, and it is the reason
-these two are a menu at all while the frame range is not.
-
-**Data has to be the truth.** You export a structure to run a calculation on it.
-Taken from the drawing it would be missing every atom isolate had hidden, with
-the survivors renumbered (§ 6.3). It comes from the master copy at the displayed
-frame — § 5.1, at the user's end of it — and it is **two files, not one**: the
-coordinates, and the metadata that has to travel with them (§ 5.5). One without
-the other is a structure that has lost what the user said about it.
-
-**What the second file carries** is everything about the structure that a
-coordinate file cannot hold: the labels each atom carries, reserved names included
-(§ 6.6); the unit cell, the corner it is anchored at, how each axis is treated and
-how much empty space an isolated one gets; and the extensible annotation channels.
-That is the sidecar, and its field-by-field shape belongs to
-[`model/structure-molstruct.md`](?doc=model/structure-molstruct.md), not here.
-The identity columns — atom names, residue ids and names, chain ids — are among
-them when they are real (not the placeholders the server would make up), which
-is how they survive a save as plain XYZ, a format that cannot hold them.
-
-**MolView produces those fields; it does not produce the file** (§ 11.7). The
-envelope that makes a `.molstruct.json` loadable — the schema version, the hash
-pinning it to its geometry — is stamped by the codec that writes the bytes.
-What it does **not** carry is anything about looking — no camera, no switches, no
-displayed frame — nor the selection, which is working state rather than a fact
-about the molecule. That is § 11.2's line drawn a second time, at the file. (A
-saved state and an export are written by different code: the history's
-record-the-state function, which takes the selection too, and the write-out
-helper, which is handed the structure's read and nothing about the selection.)
-
-**It opens on the displayed frame**, and that is the point of the default
-rather than a limit on the export. Scrubbing a trajectory is how a user *chooses*
-a geometry: look through the optimization, stop on the one worth taking forward,
-export that. The frame bar and this export are one workflow, not two features
-that happen to meet — and § 5.1 is the promise holding it together, that the
-frame you stopped on is the frame you get. Widening the range is the other
-workflow, and it is the same one act: keep the part of the run that converged.
-
-**A picture has to be the view.** A `.png` is for a slide, so what you want is
-exactly what was on screen — the camera angle, the style, the transparent
-background you picked, the atoms you isolated to make the point. From the truth
-it would be useless. MolView does not draw it either: the drawing library already
-has the image, so it is asked for it.
-
-**A movie is the same thing, every frame in the range.** Each is rendered with
-the **current** view settings — so the isolate, the labels, the arrows and the
-camera in the file are the ones on screen when it was made. Spanning frames does
-not make it any less a render, which is the whole reason it is Image's range and
-not a third menu item.
-
-Notice those are two independent axes, and that neither predicts the other —
-which is why both have to be asked. What sorts them is that only one of the two
-changes *what the thing is*: a structure and a picture are different objects, and
-a frame range is an amount of either.
+direction ([`model/structure.md`](?doc=model/structure.md) § 2.3). The
+**metadata `.json` is written once**, not per frame: the labels and the cell
+block are § 6.2's shared identity, the same for frame 0 and frame 400, and
+writing them four hundred times would be four hundred chances to disagree.
 
 **Save-to-project and Download produce the same file — and mean different
-things.** MolView writes neither: it produces the bytes and stops there, the
-project is the projects module's job (§ 2) and a download is the browser's. It
-holds no file route at all.
+things.** Where the file goes is a separate axis from all of the above. MolView
+writes neither: it hands the structure to the files door and stops there; the
+server's one generator makes the pair (§ 11.7), the project is the projects
+module's job (§ 2) and a download is the browser's.
 
 > **Same file, to one exception worth naming.** The coordinate document is
 > byte-identical; the sidecar is identical in **content**, and differs in its
@@ -4184,32 +4091,17 @@ holds no file route at all.
 > rather than a fact about the molecule. Two separate requests happen at two
 > instants, so they cannot share one.
 
-But where those bytes land decides what happens next.
+But where those bytes land decides what happens next:
 
-**A download leaves the application.** It is for the user — a file on their
-machine, for a paper, a colleague, another tool. Nothing here will read it
-again. **When the export is a pair, it leaves as one archive**
-(`<stem>.zip`, store-mode, both files inside): a second programmatic
-download is what browsers silently swallow, and the `.json` would be the half
-lost. One artifact cannot lose its half.
-
-**The project is the scientific record.** A structure saved there — the `.xyz`
-and its `.json` together — is what the rest of the app builds on: it is the
-source a calculation's input script is generated from, and what analysis later
-refers back to. That is the handoff out of the viewer and into the workflow.
-
-Which retro-justifies two things that would otherwise look like details. The Data
-export **must** be the truth, because a script generated from a cut-down drawing
-would compute the wrong system. And it **must** be both files, because the
-metadata is where the user's intent lives (§ 5.5) — a `.xyz` saved without its
-`.json` is a structure whose labels have been quietly dropped on the way to the
-calculation that needed them: which atoms were to be held still, which were the
-electrodes, gone without a word.
-
-**A saved state is not a record.** It is private working history — how you get
-back to where you were (§ 11.2). Nothing reads it but this viewer, nothing is
-generated from it, and it never appears in the project. The project is what you
-*meant to keep*; a saved state is where you happened to be.
+- **A download leaves the application.** It is for the user — a file on their
+  machine, for a paper, a colleague, another tool. Nothing here will read it
+  again. **When the export is a pair, it leaves as one archive**
+  (`<stem>.zip`, store-mode, both files inside): a second programmatic
+  download is what browsers silently swallow, and the `.json` would be the half
+  lost. One artifact cannot lose its half.
+- **The project is the scientific record** — what the rest of the app builds
+  on (Data, above). That is the handoff out of the viewer and into the
+  workflow.
 
 Which leaves one question: who decides any of this. That is § 11.4.
 
@@ -4266,8 +4158,8 @@ is written by the one generator and cannot come apart.
 
 **An export out of a trajectory names the frames it came from.** The stem
 carries their indices — `wire_frame49` for one, `wire_frame39-119` for a range,
-a file being named by the code's index as every file is (`model/overview.md`
-§ 2), while the dialog asks in the numbers the frame bar shows — so the file
+a file being named by the index as every file is ([`model/atom-index.md`](?doc=model/atom-index.md)
+§ 1), while the dialog asks in the numbers the frame bar shows — so the file
 says what is in it without anyone having to remember. A structure with one
 frame gets no suffix, and neither does a range that covers the whole run: in both
 cases there is nothing to disambiguate it from.
@@ -4285,32 +4177,28 @@ MolView never writes a bare `+1` of its own anywhere.
 
 One shared piece of code owns the translation in both directions — `toDisplay`,
 the number a user reads, and `fromDisplay`, a typed number back to its index (a
-frame number, below). A typed 1-based input like `1-4, 6` in the "by atom
-number" filter row is not translated here: it goes to the server as typed, its numbering stated —
+frame number, below). A typed 1-based input like `1-4, 6` in the *By atom
+number* filter row is not translated here: it goes to the server as typed, its numbering stated —
 `first`, the number the first atom reads as, from this same code (§ 9.5).
+That code answers numbers, never a finished label (no `"#5"`), and touches no DOM,
+store or network; every caller composes its own words from them.
 
 **Every** surface that shows an atom number goes through it: the
 measurement readout, the atom-list column, the atom-number labels in the 3D
 window (§ 10.3 step 2). That is why they cannot drift apart,
 and why the first atom reads as `#1` everywhere even though the code sees `0`.
 
-**A frame number crosses the same way** (`model/structure.md` § 2.2e): the
+**A frame number crosses the same way** ([`model/atom-index.md`](?doc=model/atom-index.md) § 1, *Frames*): the
 frame bar's `1 / F`, the export dialog's range, the Customized heading's
 *Frame 1 of 3* and the Molbuilder tab's frame picker go through the same two
 functions — exported for that page (§ 4) — while an export's file name keeps
 the index (§ 11.4).
 
-This is the browser end of a rule that spans the whole application: the server
-translates only a number list sent with its numbering stated, read by the one
-reader of such lists (§ 9.5) — its messages name the index, said as one
-(`structure.atom_words`) — and the number a user reads here is index + 1 of
-the structure this view holds: the deck's own number for the same atom where
-the deck lists the atoms as the view does, and not where the calculation
-sorted them (an editor and the transport report hold the user order; a
-sorted deck's number is the engine index + 1 — `model/overview.md` § 2.2b,
-F5). Its single home is
-[`model/overview.md`](?doc=model/overview.md) § 2, and MolView defers to it
-rather than restating it.
+This is the browser end of a rule that spans the application, and its one home
+is [`model/atom-index.md`](?doc=model/atom-index.md) § 1–§ 2: the number a person
+reads here is index + 1 of the structure this view holds, which is the deck's
+own number for that atom only where the deck lists the atoms as the view does
+([`model/atom-index.md`](?doc=model/atom-index.md) § 5.2, F5).
 
 ### 11.6 Measurement is its own layer, not part of drawing
 
@@ -4357,7 +4245,8 @@ exists; the atom rows already carry real ones.
 What stays shut is **selecting** by window click while isolating, and for its own
 reason rather than a numbering one: isolate draws only the selected atoms, so
 clicking one to toggle it would make it vanish under the cursor. The rows curate
-that instead. Measuring has no such circularity — the picks change nothing — and
+that instead. Selecting by click returns when isolate is off, or when nothing is
+selected and isolate hides nothing. Measuring has no such circularity — the picks change nothing — and
 § 6.5's `measured` list is already exempted from isolate on the way *out*, so
 this makes the two directions agree.
 
@@ -4366,27 +4255,30 @@ this makes the two directions agree.
 (`measurement.setActive(true)`) — the axis gesture needs ordered picks and
 this is where they come from — rather than failing quietly against a ruler the
 person left off; turning it off again is theirs to do. A mode that turns
-itself on without saying so is the thing § 11.2b's lane exists to prevent, and
-**saying so is the viewer's, read off the ruler's own state**: while the ruler
-is on, the measurement readout (§ 8.5) — a corner is for state that persists
-(§ 6.8) — heads its lines with *Measuring is on: clicks pick atoms for the
-ruler, not the selection. ∡ turns it off.*, shown before any atom is picked,
-on every page and in every tab that shows this viewer, and gone when the ruler
-is off. The ruler's state outlives the tab that turned it on — it is kept with
-the viewer, across a tab change and a reload — so a sentence a page posted
-once would be gone while the ruler stays on, and a click on an atom row would
-pick for it with nothing saying why the box did not tick. The line breaks at
-its spaces within the readout, each measurement line below it stays one line,
-and while the timeline badge (§ 11.2) shows, the readout stands above the
-badge's row rather than beside it, so neither covers the other at any width;
-the readout's Clear shows only while there are picks to clear. No page posts a
-sentence of its own about it.
+itself on without saying so is the thing § 11.2b's lane exists to prevent, so
+**saying so is the viewer's, read off the ruler's own state**:
+
+- **The words.** While the ruler is on, the measurement readout (§ 8.5) — a
+  corner is for state that persists (§ 6.8) — heads its lines with *Measuring
+  is on: clicks pick atoms for the ruler, not the selection. ∡ turns it off.*,
+  shown before any atom is picked, on every page and in every tab that shows
+  this viewer, and gone when the ruler is off.
+- **Why the viewer says it, not a page.** The ruler's state outlives the tab
+  that turned it on — it is kept with the viewer, across a tab change and a
+  reload — so a sentence a page posted once would be gone while the ruler
+  stays on, and a click on an atom row would pick for it with nothing saying
+  why the box did not tick. No page posts a sentence of its own about it.
+- **The layout, at every width.** The line breaks at its spaces within the
+  readout, each measurement line below it stays one line, and while the
+  timeline badge (§ 11.2) shows, the readout stands above the badge's row
+  rather than beside it, so neither covers the other. The readout's Clear shows
+  only while there are picks to clear.
 
 **It is the ordered-pick track, and the ruler is its first reader — not its
 owner** *(user, 2026-08-31: "this feels cleaner")*. Order and a small count limit
 are what it promises; measuring is one use of that promise. The **Modify card's
 Cell tab's axis gesture is the second**: two picks are a row of the cell matrix, one is the
-origin (§ 4 of `archive/2026-09-01-modify-redesign-plan.md`), and both need exactly what this
+origin, and both need exactly what this
 store has and `selection` refuses to give — a first and a second.
 
 **Orient is the third, and an op declares which track it reads** *(user, 2026-08-31: "why don't we also unify the transform,
@@ -4452,11 +4344,11 @@ S #40 — (0.000, 0.000, 2.412) Å
 Au–S reference: 2.40 Å
 ```
 
-**A reference, not a default and not a verdict.** Junctions are no longer built
+**A reference, not a default and not a verdict.** Junctions are not built
 from bond distances — metal is added by hand and a slab is placed by its z
 offset — so the measured table (`data/contact_distance.json`: a metal, its
-anchor atom and their measured distance in Å, each row with its literature
-source in the file's `_sources`) has one job left: answering *what is this bond usually* at the moment
+anchor atom and their measured distance in Å, each row with its source in the
+file's `_sources`, all approximate) has one job left: answering *what is this bond usually* at the moment
 you are looking at one.
 
 Three rules follow, and each is the opposite of a plausible alternative:
@@ -4469,11 +4361,14 @@ Three rules follow, and each is the opposite of a plausible alternative:
 - **The pair reads in the TABLE's order**, metal–anchor, whichever atom you
   clicked first. One reference, one name.
 
-The anchor element is half the key: Pt–N is 2.05 Å and Pt–S is 2.30, so a table
-keyed by the metal alone answers the wrong bond. The server reads the table
+The anchor element is half the key: the table holds one anchor per metal (S,
+except N for Pt), and a reference is shown only for that pair — another pair
+(Pt–S) shows none, because a key by the metal alone would show the wrong bond's
+number. The server reads the table
 once and sends it beside every structure (the answer's `contact_distances`,
-`{metal, anchor, d}`; § 6.2's `contactDistances`), so the readout holds no
-number of its own.
+`{metal, anchor, d}`, [`web/web-api.md`](?doc=web/web-api.md) § 1, *The
+structure answer*; § 6.2's `contactDistances`), so the readout holds no number
+of its own.
 
 **And the marks carry the ORDER** *(user, 2026-08-30: "the measurement
 selection need some indicator at the atom?"; 2026-08-31: "using arrows to show
@@ -4490,8 +4385,8 @@ which is the difference between picking and picking blind.
 
 **Why arrows and not a glow.** A glow said *which* atoms and nothing else, so an
 ordered pick and an unordered one looked identical — and that is not a cosmetic
-complaint: it is why `orient` reading a **sorted set** as though it were a click
-order went unnoticed for as long as it did (§ 11.1's `ordered` column). An arrow
+complaint: with a glow, `orient` reading a **sorted set** as though it were a
+click order goes unnoticed (§ 11.1's `ordered` column). An arrow
 per step says which was first, so the picture stops needing the caption. At
 three picks the second arrow's tail is the angle's vertex, which is the same
 thing the readout says in words.
@@ -4548,7 +4443,7 @@ things:
 |---|---|
 | `getState()` | the settled snapshot — the picks and whether the ruler is on, handed over whole (§ 8.4) |
 | `subscribe(fn)` | a reader repaints when the track changes |
-| `setActive(on)` | turning measuring on or off is a thing a **person** does — and a tab whose gesture needs ordered picks does it for them, `setActive(true)`, which the readout then says (§ 11.6) |
+| `setActive(on)` | turning measuring on or off is a thing a **person** does — and a tab whose gesture needs ordered picks does it for them, `setActive(true)`, which the readout then says (above) |
 | `clear()` | so is emptying it — that is the chip's Clear |
 | `positions()` | where the picked atoms are at the displayed frame, in pick order, `null` if any pick names no atom — the Modify card's Cell tab reads it |
 
@@ -4566,7 +4461,7 @@ restore.
 model's own `readPicks`; the surface offers the snapshot, `getState()`, so no
 two callers ask one question two ways.
 
-**WHEN IT CLEARS — every situation, and nothing outside this list**
+**When it clears — every situation, and nothing outside this list**
 *(user, 2026-08-31: "define all situations that measurement selection will be
 cleared"; and the same day, "this should be a system-wide handling framework of
 how and when to clear it up")*.
@@ -4581,7 +4476,7 @@ reason — and **no door decides it for itself**:
 
 | what happened | door |
 |---|---|
-| any edit — delete, translate, rotate, orient, add atom, slab | `applyOp` |
+| any edit (an `OPERATIONS` row, § 11.1) | `applyOp` |
 | a cell commit | `commitPeriodicityOp` |
 | a structure loaded or replaced | `installMolecule` |
 | Retract, or restoring a saved state | `restoreState` |
@@ -4599,7 +4494,7 @@ which empties the track *without* leaving the mode.
 under Off, the Modify card's Cell tab's pick buttons, which read the COUNT, would stay
 enabled and stage a cell row from picks nothing on screen shows.
 
-**WHAT DOES NOT CLEAR THEM, each for its own reason:**
+**What does not clear them, each for its own reason:**
 
 | | why it must not |
 |---|---|
@@ -4673,14 +4568,15 @@ is no round trip through text and no second writer to keep in step by hand.
 The cell door takes the same envelope as every other, because a door whose shape
 only one side can speak is a door that is shut.
 
-**A frame set crosses inside the envelope, both ways** *(`archive/2026-10-09-plan-consolidation.md` § 5z.8 F)*. In:
+**A frame set crosses inside the envelope, both ways**. In:
 `installMolecule` handed a path or a text and no `frame` asks the server for
 the whole file (`frames`) — the envelope with `frames` in place of `positions`
-and each frame's rows in `metadata.customized.frames` (`model/structure.md`
+and each frame's rows in `metadata.customized.frames` ([`model/structure.md`](?doc=model/structure.md)
 § 2.1, § 2.2d), which a read-only viewer takes and an editable one refuses
 when it holds several (§ 9.4) — and one that names a `frame` asks for that
 frame alone. (The route itself, asked neither, answers frame 0 —
-[`web-api.md`](?doc=web/web-api.md); the viewer always asks one or the other.)
+[`web/web-api.md`](?doc=web/web-api.md) § 1, the `/api/build/load` row; the
+viewer always asks one or the other.)
 A structure put back (`{structure}`) is answered whole, as `exportFile`'s
 inverse, with no frame choice. Out: `exportFile(range)` hands over one
 envelope, the range's frames and their rows inside it. There is no `frames`
@@ -4692,7 +4588,7 @@ to `installMolecule` / `reloadFrames` / `addFrames` by that tab, and replace
 any frame axis the envelope had.
 
 > The envelope's field-level JSON lives with the other wire shapes in
-> [`web-api.md`](?doc=web/web-api.md) § 1, not here. This document says *that* a
+> [`web/web-api.md`](?doc=web/web-api.md) § 1, not here. This document says *that* a
 > structure crosses whole and who may write a file; that one says what the JSON
 > looks like.
 
@@ -4713,16 +4609,18 @@ atom count and the per-atom facts disagree, nothing is produced at all (§ 9.3).
 
 Those are different things that share a name, and the difference is the whole of
 this rule. The **fields** are what the viewer knows: which atoms carry which
-label — the reserved ones among them, in the same list — and the cell block. The **file** adds an envelope that only
-the writer can supply — the schema version the reader checks first, the content
-hash that pins the sidecar to the geometry it belongs to, and the provenance
-stamp. Those are the codec's, written when the bytes are written.
+label — the reserved ones among them, in the same list — and the cell block. The
+**file** adds the sidecar's bookkeeping keys (its header), which only the writer
+can supply — the schema version the reader checks first, the content hash that
+pins the sidecar to the geometry it belongs to, and the provenance stamp. Those
+are the codec's, written when the bytes are written.
 
-> This is not a preference: a pair whose envelope lacks the schema version is
+> This is not a preference: a pair whose header lacks the schema version is
 > refused by the load door on the next open, and every label in it is dropped on
-> reload — so the envelope is never written in the browser.
+> reload — so the header is never written in the browser.
 
-So an export names a **destination** and hands over the blob; what a valid
+So an export names a **destination** and hands over the blob to the files door
+([`web/projects.md`](?doc=web/projects.md) § 3); what a valid
 `.molstruct.json` looks like belongs to
 [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md), and putting
 the bytes on disk in that shape is the server's job.
@@ -4741,7 +4639,7 @@ Those look like one decision and are two. A stem is the export's *identity*, and
 only the viewer knows it: which structure, which frames, chosen at which moment.
 The rest of the name — the geometry extension, and what the sidecar beside it is
 called — is the **pairing rule**, which is the codec's and has exactly one home
-(`model/structure.md` § 2.4). A caller that builds either is keeping a second
+([`model/structure.md`](?doc=model/structure.md) § 2.4). A caller that builds either is keeping a second
 copy of a rule it does not own.
 
 **The geometry is `.xyz`, whether it holds one frame or four hundred** — plain
@@ -4757,7 +4655,7 @@ never becomes a second question.
 shape — the atoms and their facts, the cell block, the per-atom identity columns
 a coordinate file cannot hold (atom names, residue ids, chain ids) and the
 annotation channels — and beside it what the server says of it: the one answer
-every structure-returning route gives (`web-api.md` § 1, *The structure
+every structure-returning route gives ([`web/web-api.md`](?doc=web/web-api.md) § 1, *The structure
 answer*).
 
 > MolView carries the identity columns and the annotation channels verbatim,
@@ -4853,7 +4751,7 @@ project** — with isolate switched on, because they had been looking at one reg
    nothing else about the export changes.
 4. It hands the structure — frame 40 of it — and a stem to the projects module's
    files door, which asks the server to write the pair. MolView writes no file
-   itself (§ 2).
+   itself (§ 11.7).
 
 Later, an input script is generated from that pair, and the atoms tagged
 `frozen_atoms` come out held still — because the label reached the file and the file
@@ -4888,17 +4786,17 @@ handle you were handed (§ 5.6).
 ## 13. How the tests are designed
 
 **How the tests are designed is the sealed viewers' rule**
-([`overview.md`](?doc=web/overview.md) § 1.1), applied below.
+([`web/overview.md`](?doc=web/overview.md) § 1.1), applied below.
 
 ### 13.1 What that rules out
 
-- **Reading the implementation to build the assertion** (§ 1.1 of the overview
-  says why).
+- **Reading the implementation to build the assertion**
+  ([`web/overview.md`](?doc=web/overview.md) § 1.1 says why).
 - **Lists of names copied out of the code.** A pinned list of method names is a
   transcription, not a contract. The contract is *what a surface must be able to
   do and must refuse to do* — the "never" column of § 7, not a spelling.
 - **Stand-ins that copy how the code happens to work.** A stand-in obeys the
-  rules of the level it stands for (the overview's § 1.1). A stand-in for the
+  rules of the level it stands for ([`web/overview.md`](?doc=web/overview.md) § 1.1). A stand-in for the
   sealed layer that claims a two-frame movie loaded while also
   reporting that no movie exists describes something this design forbids — and a
   suite built on it will confirm behaviour that cannot happen while missing
@@ -4906,10 +4804,10 @@ handle you were handed (§ 5.6).
 - **A stand-in for what is real and reachable** *(the user, 2026-11-14:
   "otherwise you are maintaining two sets of facts and tests are not actively
   reviewed so it will desync easily")*. The server is the app's own routes,
-  answering in node (`support.node_esm.served`, `process/testing.md` § 3b, § 4): a
+  answering in node (`support.node_esm.served`, [`process/testing.md`](?doc=process/testing.md) § 3b, § 4): a
   stand-in server that answered every route alike passed an operation the
   route refuses. A stand-in stays only where a named need asks for one
-  (`testing.md` § 3b) — in these tests, what node cannot run: the drawing
+  ([`process/testing.md`](?doc=process/testing.md) § 3b) — in these tests, what node cannot run: the drawing
   library (it needs WebGL) and a page's DOM; a test that needs the real one of
   those runs in a browser.
 
@@ -4923,59 +4821,48 @@ handle you were handed (§ 5.6).
 
 ### 13.3 What each rule obliges a test to show
 
-This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
+This table is the test plan ([`web/overview.md`](?doc=web/overview.md) § 1.1).
 
 | The rule | A test must show |
 |---|---|
+| § 1.1 — the gold is the largest force's | forces drawn beside a triad longer than any of them are drawn as they are without it |
+| § 1.1, § 11.2 — every edit lays its own point | after three edits, three Retracts step back one edit each |
 | § 4 — the module is self-contained | nothing outside is importable but the entry point; the module mounts given only a host element, something that satisfies the workspace door, and the server door — and refuses a mount without the server door |
 | § 5.6 — a viewer is owned | two mounts hold two structures, two selections, two displayed frames, two points of view; changing one leaves the other untouched, and neither is reachable from the other's handle |
 | § 6.1 — one frame is not a special case | no read, edit, export or save path treats a single frame differently from four hundred |
+| § 6.2 — the cell is one fact with one door | every path that changes the cell goes through that door; nothing writes a part of it — the vectors, the anchor, how an axis is treated — on its own |
 | § 6.3 — each question goes to the copy that can answer it | measurement, export and a server request all read the master copy; nothing outside the renderEngine reads the drawing, and nothing reads coordinates out of it at all |
 | § 6.4 — nothing keeps its own copy | exactly one place answers "which frame"; one write reaches **every** subscriber, whatever moved it |
 | § 6.4 — master copy, then range, then frame, then notify | after a load that shortens a trajectory, no subscriber ever sees a range from the new structure beside a frame number from the old one; an out-of-range write is resolved against the range, not accepted |
 | § 6.5 — the drawn-to-original map holds | under isolate, atom-number labels carry original numbers and measurement resolves panel numbers against the master copy |
 | § 6.5 — the highlight is content, not styling | per-frame data carries no colour, radius or opacity |
-| § 6.8 — the dot is for what has not been read | opening the Cell page clears it; leaving the page does not raise it for the same notices; a new set does |
-| § 8.4a — a label write's flag rides its point | the point a label write lays carries `labels_modified`, so a Retract back to it gives the flag with the label |
-| § 9.5 — a run from the tick box | a shift-click on a row's tick box selects the run from the last row clicked, as a shift-click on the row does |
-| § 11.2 — a count-changing edit's point holds the cleared selection | a Retract back to it marks no atom nobody picked |
-| § 11.2 — a load beats a read on its way | a Retract whose point is still being read when a structure is opened puts nothing back over it |
-| § 6.7a — the triad goes up as the window arrives empty | an edit that leaves no atoms raises it; a change in place — a label written onto no atoms — leaves a triad the person hid hidden |
-| § 1.1 — the gold is the largest force's | forces drawn beside a triad longer than any of them are drawn as they are without it |
-| § 11.6 — a broken chain is marked, never joined | under isolate, three picks with the middle one not drawn draw no arrow — the visible picks are marked |
 | § 6.6 — MolView interprets no reserved label | tagging atoms `frozen_atoms` changes what is stored and nothing about what is drawn; no code here acts on the name |
 | § 6.6 — a reserved name is announced, never refused | typing a reserved label applies it like any other label **and** tells the user it is reserved and what it does |
 | § 6.6 — a reserved label is stored, filtered and drawn like any other | it arrives in the same list, groups through the same walk, filters through the same rule and leaves in the same field; no atom carries the fact twice, and no boundary renames or moves it |
+| § 6.6 — the predefined names are offered, not typed | the kind's four, then MolView's own `interface`, then the two held labels — the kind's and the held ones coming with the structure the server hands over — appear in the label chooser and in a *By label* row before any atom carries them, in that order, once each however many sources name them, and a user's own name is offered beside them |
+| § 6.6 — what the colours say | every offered name a kind reads, and MolView's own `interface`, wears a tone by its place in the list; each held label a warning's tone of its own, `frozen_atoms`' apart from `frozen_for_spectrum`'s; a name the user invented the ordinary label's |
+| § 6.6 / § 9.3 — a reserved label is read as every label is | it arrives in the label store, reads through `getRegions()` like any label, and a read of it cannot be used to write |
+| § 6.7 — a viewer holds no file path | nothing a viewer answers, saves or restores names a file it was read from; a structure built with no file behaves exactly like one read from disk, and the only name kept is what an export gets called |
+| § 6.7 — no file route | the module reaches no file endpoint |
+| § 6.7a — the triad goes up as the window arrives empty | an edit that leaves no atoms raises it; a change in place — a label written onto no atoms — leaves a triad the person hid hidden |
+| § 6.8 — the dot is for what has not been read | opening the Cell page clears it; leaving the page does not raise it for the same notices; a new set does |
 | § 6.8 — a notice reaches the user | a load, a cell edit, or any of the seven modify ops that answers with notices shows them: a cell notice under the Cell-page row it is about, everything else at the top of the panel |
 | § 6.8 — every op is checked | each `/api/modify/*` route validates the structure it returns, because the check is in the shared return path; the op list is read from the app's route table so a new op is covered on arrival |
 | § 6.8 — a notice lives until what it describes changes | an edit that moves the box or the atoms clears the set, and an answer carrying notices replaces it; nothing is stored, saved, or survives a reload |
 | § 6.8 — a label write keeps the conditions | a water pair that states no cell, as a PySCF result does, loaded, a label written onto one atom: the viewer's notices are still the ones the load gave — *No vacuum set …* and the H/heavy ratio |
 | § 6.8 — an action's line leaves the conditions to the viewer | on the Molbuilder tab, a SMILES build of two benzenes: the build panel draws only the overlap the build found, never *No vacuum set …*; a vacuum applied, the panel draws nothing. A Load's and an add's line say only what was loaded or added; a Save's line holds none of the conditions |
-| § 11.6 — the viewer says the ruler is on | the Modify card's Cell tab reached by key, then another tab opened: the readout says *Measuring is on …* with no atom picked and no Clear, and a click on an atom row picks for the ruler, not the selection; ∡ off, the line is gone |
 | § 6.9 — a refused change throws, carrying the server's own sentence | the caller of a door the server refused receives the *text the server sent*, not a status code and not `null`; asserting it means asserting that text |
 | § 6.9 — `null` and a refusal are different answers | the cell door with nothing loaded, a read-only viewer and a wrongly-sized selection all answer `null` and say nothing; only a refusal throws — so a caller cannot mistake one for the other |
 | § 6.9 — a failed change leaves the notices alone | after a refused edit every condition that held before it still stands, because nothing is stored and nothing was cleared |
 | § 6.9 — a filter the server refuses says why | the filter panel's line says the server's reason, quoting the atom numbers as typed, the selection stays as it was, and the line goes when the row changes |
-| § 11.3 — the draft and a saved point are separate files | a change rewrites the draft and never a point already laid, so Retract returns you to a point exactly as it was laid; and the badge answers only whether work is on the sequence |
-| § 6.7 — a viewer holds no file path | nothing a viewer answers, saves or restores names a file it was read from; a structure built with no file behaves exactly like one read from disk, and the only name kept is what an export gets called |
-| § 11.2 — a read waits for a write that has not finished | "put me back where I am", asked while a save is on its way, answers about the point that save creates and returns its bytes — not the point before it; and a write that failed ends the wait too, rather than leaving the read hanging |
-| § 6.6 — the predefined names are offered, not typed | the kind's four, then MolView's own `interface`, then the two held labels — the kind's and the held ones coming with the structure the server hands over — appear in the label chooser and in a `by label` row before any atom carries them, in that order, once each however many sources name them, and a user's own name is offered beside them |
-| § 9.5 — `by label` chooses from what is defined | the value control is a chooser for that rule and a text box for the other three, and re-kinding a row swaps it |
-| § 6.6 — what the colours say | every offered name a kind reads, and MolView's own `interface`, wears a tone by its place in the list; each held label a warning's tone of its own, `frozen_atoms`' apart from `frozen_for_spectrum`'s; a name the user invented the ordinary label's |
-| § 6.6 / § 9.3 — a reserved label is read as every label is | it arrives in the label store, reads through `getRegions()` like any label, and a read of it cannot be used to write |
-| § 11.1 — an edit reaches the route it names | the operation's arguments arrive where the route reads them, and the selection lands under the key its row gives; a request the route cannot act on is refused, not answered `ok` |
-| § 11.1, § 9.4 — one mutation in flight | a second edit started while one is running is not started — it answers `null` — and only one request leaves; no change the gate guards lands meanwhile, a save still does, and an edit's answer arriving after a load is not adopted |
-| § 11.7 — one path out, whole structure | every edit sends the whole structure and adopts the whole structure returned; moving part of it is an argument, never a smaller request |
-| § 11.7 — the browser writes no coordinate document | the module contains no coordinate or sidecar writer at all; what leaves the export door is the structure, and the bytes are the server's |
-| § 6.7 — no file route | the module reaches no file endpoint |
 | § 8 — mount always resolves | a mount that cannot fit still returns `ok === false` **and** a working `dispose`; nothing rejects, nothing returns nothing |
 | § 8, § 9.9a — dispose leaves the page as the mount found it, but for the shelf | opening and closing a viewer many times leaves on the page — listeners on the window, the document or an element still on it; drawing surfaces; GL contexts — what opening and closing it once left |
-| § 9.9a — a surface taken is a new one | a viewer mounted after another was set to another ground, the other projection and a moved camera shows its own settings and a fitted camera, and holds nothing the other drew |
 | § 8.2 — the panel is not measured, it is given the same extent as its minimum | the panel's minimum height and the window's square edge come from one value; no script reads one to set the other; the panel's bottom is at or below the window's, equal when its content fits |
 | § 8.2 — the floor is the stacked minimum, not the row sum | a host narrower than the side-by-side sum still mounts, and stacks; only one narrower than the wider single piece gets the blank card and the error |
 | § 8.3 — the arrow turns, the handle does not | folding rotates the glyph only, so the handle's box keeps its shape in both layouts |
 | § 8.4 — the panel is handed one settled state, whole | every fact the panel draws arrives in one snapshot; a fact the store keeps but omits from it is the failure this guards |
 | § 8.4 — a filter row is edited one at a time | adding, retyping, re-kinding and removing a row are each their own change; nothing requires re-sending the whole set |
+| § 8.4a — a label write's flag rides its point | the point a label write lays carries `labels_modified`, so a Retract back to it gives the flag with the label |
 | § 8.5 — a control reads a fact from where it lives | the frame bar takes the frame and the count from the model and playback from the handle; no control reads a forwarded mirror of either |
 | § 8.5 — a switch and a drawing setting cost different things | turning on atom numbers re-derives frames; changing the style does not — the rail writes the first, the View menu the second, and § 9.6's question is what sorts them |
 | § 9.2 — the handle refuses appearance | there is no way through the handle to push arrows, labels, a busy state or a toggle — arrows come from the forces in the data or are not drawn at all |
@@ -4984,15 +4871,16 @@ This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 | § 9.3 — the facts a request carries are read together | after an edit, a request built from the viewer carries that edit in **every** part of what it sends — no piece can be older than another, because it all came from one read of the structure; with nothing loaded that read returns nothing rather than an empty structure |
 | § 9.3 — one read holds everything a request needs | asked of the read itself, not of the body that leaves: `getStructure()` alone carries the coordinates, the labels, the atoms held still and the cell, so no caller can be made to take a second read — the shape of the read is the guarantee, not the caller's discipline |
 | § 9.3 — a trajectory arrives whole, in one install | every frame lands in one settle: no subscriber sees a one-frame structure on the way, and point 0 holds the whole trajectory, so a Retract to the anchor does not throw it away |
-| § 10.8 — the append doors refuse what they cannot honour | appending with nothing loaded, and a frame whose atom count differs from the structure's, are each a hard error at the door; nothing is applied, and a batch is checked before any of it lands |
 | § 9.3 — a structure that cannot be written out is not written out | when the geometry and the per-atom labels disagree about how many atoms there are, the export door returns nothing rather than a corrupt structure |
 | § 9.4 — read-only freezes the core data and nothing else | every change to the structure or its metadata is a no-op **and does not throw**, while select, isolate, scrub, camera and export all work normally |
 | § 9.4 — one write into an empty viewer, and delivery stays open | a read-only viewer takes its structure once, then refuses a second; and it still receives that structure's frames and forces, so it can follow a running optimization and scrub a finished one |
 | § 9.4 — a replacement is refused by default, never impossible | a read-only viewer ignores a casual second install and takes an enforced one, so no state it can reach is a dead end — while `applyOp`, the cell door and the label door stay shut either way |
 | § 9.4 — a read-only viewer has no history | `save`, `load` and `undo` do nothing, and the timeline badge never appears |
-| § 9.5 — the selection survives an editor switch | moving between click and filter mode leaves the selection exactly as it was |
+| § 9.5 — a run from the tick box | a shift-click on a row's tick box selects the run from the last row clicked, as a shift-click on the row does |
+| § 9.5 — *By label* chooses from what is defined | the value control is a chooser for that rule and a text box for the other three, and re-kinding a row swaps it |
+| § 9.5 — the selection survives an editor switch | moving between the Atom list and the Filter page leaves the selection exactly as it was |
 | § 9.5 — a half-typed row constrains nothing | a blank row combined under *and* leaves the other rows' result intact rather than emptying it |
-| § 9.5 — by atom number crosses the numbering boundary once | a typed range like `1-4, 6` selects the atoms a user would count off on screen, at any structure size, without drifting by one — sent as typed, its numbering stated, read by the server's one reader and made indices where the rule is evaluated, not at each row |
+| § 9.5 — *By atom number* crosses the numbering boundary once | a typed range like `1-4, 6` selects the atoms a user would count off on screen, at any structure size, without drifting by one — sent as typed, its numbering stated, read by the server's one reader and made indices where the rule is evaluated, not at each row |
 | § 9.5 — a label is a change to the truth | applying a label replaces that label's previous set of atoms, and in a read-only viewer it does nothing at all |
 | § 9.5 — one selection per owner | a read-only viewer's selection changes leave an editable viewer's selection untouched |
 | § 9.6 — the camera is not kept or saved | nothing above the drawing holds where the camera is pointing — the pose report reads it at a gesture's end, for the lane — and a reload without a matching pose fits it to the structure rather than restoring an angle |
@@ -5001,12 +4889,12 @@ This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 | § 9.7 — the renderEngine answers nothing | it offers no read of the data and no read of the displayed frame |
 | § 9.8 — the drawing commands answer nothing upward | they offer the renderEngine its two self-check questions and the window's two reports, the pose and the picture, and nothing else — no coordinates, no frame read-back |
 | § 9.9 — the sealed layer faces downward only | the only questions it answers are the two self-checks of § 10.10, and the only things of the window it carries out are the pose report and the picture; coordinates and the shown frame cannot be read out of it, and moving the camera changes no answer but those two |
+| § 9.9a — a surface taken is a new one | a viewer mounted after another was set to another ground, the other projection and a moved camera shows its own settings and a fitted camera, and holds nothing the other drew |
 | § 10.1 — one render place | no control produces a picture on the side; every interaction is a data or switch write followed by one render |
 | § 10.1 — a drawing setting derives nothing | changing style, radius, background or projection re-derives no frame and reloads no movie; the picture changes and the frames do not |
 | § 10.3 — the two steps, in that order | the isolate cut runs before the overlays, and the overlays are keyed to the atoms that survived it |
 | § 10.3 — a label carries the original number | under isolate, a drawn atom's label shows where it came from, not its position in the cut-down list |
 | § 10.3 — frame *f*'s arrows come from frame *f* | arrows on a played trajectory match their own frame's forces |
-| § 6.2 — the cell is one fact with one door | every path that changes the cell goes through that door; nothing writes a part of it — the vectors, the anchor, how an axis is treated — on its own |
 | § 10.3 — cell geometry and cell visibility travel separately | turning the cell on **after** a hidden load draws the box at the structure's corner, and a cell edit while the cell is hidden still updates the anchor. The assertion is where the wireframe is drawn, not what the cell data says |
 | § 10.3 — the origin is said | with the cell shown, the chip reads *Cell origin: Automatic* for a structure stating no offset and *Cell origin: fixed* for one that states one, follows an edit that sets or clears it, and goes with **Show unit cell**, in a read-only viewer too |
 | § 10.3 — the chip takes no room in the chrome row | in a narrow window whose row wraps, the chip hangs below the row's bottom edge, at the window's right, inside its edge, and showing it leaves the row's height unchanged |
@@ -5015,35 +4903,45 @@ This table is the test plan ([`overview.md`](?doc=web/overview.md) § 1.1).
 | § 10.5 — the cost matches what changed | flipping a switch does not reload coordinates; an isolate does; the choice never consults the atom count |
 | § 10.6 — shapes move with the frames | after a swap, labels and the highlight sit on the atoms' new positions, not where frame 0 left them |
 | § 10.7 — a selection never restyles the model | a click adds or removes shapes and issues no model restyle, and its cost does not grow with atom count |
+| § 10.8 — the append doors refuse what they cannot honour | appending with nothing loaded, and a frame whose atom count differs from the structure's, are each a hard error at the door; nothing is applied, and a batch is checked before any of it lands |
 | § 10.8 — same atoms, every frame | a frame with a different atom count is a hard error, never coerced |
 | § 10.9 — nothing is lost during a rebuild | frames that arrive mid-rebuild all appear afterwards, once each; a seek and a force update keep only the last; a camera action lands after the rebuild's fit; a full load cancels what was queued and supersedes the rebuild |
 | § 10.10 — the offered frames are drawable | appending to a structure with no movie rebuilds instead of extending nothing; a short drawing heals |
 | § 10.10 — only the master copy's count is offered | the count a consumer reads never comes from the drawing |
+| § 11.1 — an edit reaches the route it names | the operation's arguments arrive where the route reads them, and the selection lands under the key its row gives; a request the route cannot act on is refused, not answered `ok` |
+| § 11.1, § 9.4 — one mutation in flight | a second edit started while one is running is not started — it answers `null` — and only one request leaves; no change the gate guards lands meanwhile, a save still does, and an edit's answer arriving after a load is not adopted |
 | § 11.1 — the count requirement is checked first | `orient` with one atom and `delete` with none answer `null` locally, with no request sent |
 | § 11.1 — an empty selection means what the table says | with nothing selected, `translate` acts on every atom, `orient` refuses, `delete` refuses and `slab` acts anyway — each read from the table rather than hand-coded per operation |
 | § 11.1 — a failed edit changes nothing | when the server refuses, the structure is exactly as it was and no history state is recorded |
+| § 11.2 — a count-changing edit's point holds the cleared selection | a Retract back to it marks no atom nobody picked |
+| § 11.2 — a load beats a read on its way | a Retract whose point is still being read when a structure is opened puts nothing back over it |
+| § 11.2 — a read waits for a write that has not finished | "put me back where I am", asked while a save is on its way, answers about the point that save creates and returns its bytes — not the point before it; and a write that failed ends the wait too, rather than leaving the read hanging |
 | § 11.2 — a saved state is a crossing like any other | a state put back comes back as the load door answers it today — the structure it held, its labels and box, with what the server owns about it (the labels it offers, its notices) as the server says them now, never as the state was written |
 | § 11.2 — state is the truth, not the view of it | restoring brings back the structure and the selection; it does not bring back the camera, the displayed frame or the switches — and the saving mechanism itself excludes nothing |
 | § 11.2 — a new structure invalidates the old one's pending writes | a save still in flight when a new structure is opened does not apply its state over the new one |
-| § 11.2 — there is no automatic write | no point is laid on a timer: the sequence grows only by anchoring a structure (an install or `clear()`), an edit and Save state, and each moves the history position once its write is handed to storage |
+| § 11.2 — there is no automatic write | no point is laid on a timer: the timeline grows only by anchoring a structure (an install or `clear()`), an edit and Save state, and each moves the history position once its write is handed to storage |
 | § 11.2 — a bracketed change writes once, at the end | a write requested mid-bracket does not land until the bracket closes, and what lands is the settled state; if a saved state was among the held writes, it is the one written |
-| § 1.1, § 11.2 — every edit lays its own point | after three edits, three Retracts step back one edit each; an operation that declares no point raises the badge, and the next Retract discards its work |
 | § 11.2 — the history is offered as calls, not as a control | a mounted viewer draws no save-state or retract button of its own, and the calls work all the same when a host wires its own |
-| § 11.2 — a Retract spends work not on the sequence first | from a point with work no point holds on top, one Retract lands **on** that point with the work discarded; a second lands on the point before it |
+| § 11.2 — a Retract spends work not on the timeline first | from a point with work not on the timeline on top, one Retract lands **on** that point with the work discarded; a second lands on the point before it |
 | § 11.2 — Save state drops what was above it | after retracting past two points and saving, stepping forward is no longer possible — the abandoned points are gone |
-| § 11.2 — `load(0)` puts back the point you are on | it restores the current point rather than the anchor, and does not move the position; on a fresh viewer it adopts the stored sequence and puts back the draft, with its position, highest point and badge (§ 11.2a) |
+| § 11.2 — `load(0)` puts back the point you are on | it restores the current point rather than the anchor, and does not move the position; on a fresh viewer it adopts the stored timeline and puts back the draft, with its position, highest point and badge (§ 11.2a) |
+| § 11.2a — no hand-rolled file handling | the module builds no download link, makes no object URL, names no filesystem API and calls no file endpoint; bytes leave through a door handed in at mount |
+| § 11.3 — the draft and a saved point are separate files | a change rewrites the draft and never a point already laid, so Retract returns you to a point exactly as it was laid; and the badge answers only whether work is on the timeline |
 | § 11.3 — only the data export is the truth, at the frames the user chose | exporting data yields **the asked-for range's** coordinates and its metadata, from the master copy — scrub to frame 40, accept the default range, and frame 40 is what the file holds, whatever isolate is doing; an image is a render and carries whatever the view was set to |
 | § 11.3 — the range decides the format, and nobody is asked twice | one frame of Data is a plain `.xyz` and a range is the same plain format with a block per frame; one frame of Image is a `.png` and a range is a movie — the file has exactly as many frames as the range, and the format is never a separate question |
 | § 11.3 — the range opens on the displayed frame | accepting the dialog unchanged exports what is on screen (§ 5.1), and a one-frame structure is never asked for a range — Image still asks its resolution |
 | § 11.3 — a structure saved to the project keeps its metadata | the `.json` goes with the `.xyz`, so every label — `frozen_atoms` among them — survives into whatever is generated from it |
-| § 11.7 — one blob, one read | an export and a cell edit send the same envelope, assembled in one place; a request built after an edit carries that edit in every part of what it sends |
-| § 11.7 — the fields are MolView's, the envelope is not | what leaves the viewer carries the labels (reserved ones included) and the cell — and does **not** carry a schema version, a content hash or a provenance stamp, because a browser-written envelope is refused by the reader that checks it first |
-| § 11.7 — a structure that survives a round trip | after an edit, the file on disk still holds what the file before it held: nothing the viewer does not model may be dropped by passing through it |
 | § 11.3 — save-to-project and download differ only in destination | both produce the same coordinate document byte for byte and the same sidecar content, differing only in the sidecar's `created_at` stamp, and neither has MolView writing a file |
 | § 11.4 — every export enters at MolView | no export decides anything below the model; a picture is rendered by the sealed layer on request, but what to export and where it goes is decided above |
-| § 6.7 — no hand-rolled file handling | the module builds no download link, makes no object URL, names no filesystem API and calls no file endpoint; bytes leave through a door handed in at mount |
 | § 11.5 — one translation, one place | every surface agrees with the shared translation; none computes its own `+1` |
+| § 11.6 — a broken chain is marked, never joined | under isolate, three picks with the middle one not drawn draw no arrow — the visible picks are marked |
+| § 11.6 — the viewer says the ruler is on | the Modify card's Cell tab reached by key, then another tab opened: the readout says *Measuring is on …* with no atom picked and no Clear, and a click on an atom row picks for the ruler, not the selection; ∡ off, the line is gone |
 | § 11.6 — measurement reads the truth, in pick order | the vertex of an angle is the atom picked second, not the middle one by number; the readout stays correct while a trajectory plays and under isolate, because it reads the master copy at the current frame |
+| § 11.7 — one path out, whole structure | every edit sends the whole structure and adopts the whole structure returned; moving part of it is an argument, never a smaller request |
+| § 11.7 — the browser writes no coordinate document | the module contains no coordinate or sidecar writer at all; what leaves the export door is the structure, and the bytes are the server's |
+| § 11.7 — one blob, one read | an export and a cell edit send the same envelope, assembled in one place; a request built after an edit carries that edit in every part of what it sends |
+| § 11.7 — the fields are MolView's, the sidecar's header is not | what leaves the viewer carries the labels (reserved ones included) and the cell — and does **not** carry a schema version, a content hash or a provenance stamp, because a browser-written header is refused by the reader that checks it first |
+| § 11.7 — a structure that survives a round trip | after an edit, the file on disk still holds what the file before it held: nothing the viewer does not model may be dropped by passing through it |
 
 ### 13.4 What makes this testable at all
 
@@ -5086,19 +4984,19 @@ what they already said, and § 15 is a map for reading the code.
 | § 9 the APIs | 5.2, 5.4 | each surface named with who it serves, so nothing grows a second way to the same fact |
 | § 9.4 read-only | 5.1, 5.2 | one rule instead of a list of disabled buttons that drifts |
 | § 9.6 the camera is not held | **5.2** | the one fact MolView cannot own without owning something that goes stale — so it owns none of it |
-| § 9.9a the drawing surfaces | **5.3, 5.6** | the library cannot be torn down, so its windows are kept where it is hidden and lent, cleared, one to each open viewer |
+| § 9.9a the drawing surfaces | **5.3, 5.6** | the library cannot be torn down, so its drawing surfaces are kept where it is hidden and lent, cleared, one to each open viewer |
 | § 10 the render pipeline | **5.1, 5.2, 5.3** | the one path from the master copy to the picture: what each switch produces, in what order, at what cost |
 | § 11 the other connections | 5.2, 5.5 | the server, the workspace, the four things that look like saving, and the one atom-numbering translation |
 | § 11.3–11.4 saving, and who decides it | **5.1, 5.2, 5.5** | four things wear the same word, and two of them are written by one call — separating those is what stops a sentence about the undo history being believed about the reopen, and separating the exports is what makes "the truth" and "a view of it" mean something at the point a user acts |
-| § 11.7 the structure on the wire | **5.2, 5.5** | one blob assembled once is how the facts that leave together stay together — and the line between the fields a viewer knows and the envelope only a writer can supply is what keeps a saved file loadable |
+| § 11.7 the structure on the wire | **5.2, 5.5** | one blob assembled once is how the facts that leave together stay together — and the line between the fields a viewer knows and the header only a writer can supply is what keeps a saved file loadable |
 | § 12 worked examples | — | the concepts above, in the order they actually happen |
 | § 13 the tests | all six | a test derived from the source cannot defend an idea |
 | § 15 the file map | — | for when you open the code |
 
 Two parts of this document earn their place by what they **exclude**: § 2 refuses
 three jobs by name, and § 11.1 keeps field-level JSON out. Boundaries are
-load-bearing — most of what has gone wrong in this module was a fact quietly
-acquiring a second home.
+load-bearing — a fact quietly acquiring a second home is how a module like this
+goes wrong.
 
 ---
 
@@ -5113,8 +5011,8 @@ below lives under `lib/molview/`.
 | `mount.js` | assembling the card, the handle, the playback timer (§ 8, § 9.2) |
 | `model.js` | the model — the master copy and the data API (§ 6, § 9.3) |
 | `model-jobs.js` | the model's helpers (§ 7.3) — load in, write out, the geometry edits, the cell edit — and the one place the server's names become this module's (§ 11.1) |
-| `stores.js` | `selection`, `view` and `measurement` (§ 9.5, § 9.6, § 11.6) |
-| `history.js` | the saved-state sequence and the write machine (§ 11.2) |
+| `stores.js` | `selection`, `view` and `measurement` (§ 9.5, § 9.6, § 11.6), and the filter's row kinds, `FILTER_ROWS` (§ 9.5) |
+| `history.js` | the timeline of saved points and the write machine (§ 11.2) |
 | `ui-context.js` | the view context — one workspace slot per viewer, `<owner>:ui`: how you were looking, kept beside the truth (§ 11.2b) |
 | `render-engine.js` | the renderEngine and the drawing commands beneath it — what to redraw, the per-frame maths (§ 9.7–9.8) |
 | `ui.js` | every control MolView draws: the rail, the frame bar, the View and Export menus, the selection panel, the measurement readout, the badge (§ 8.5) |
@@ -5124,13 +5022,3 @@ below lives under `lib/molview/`.
 
 **Deliberately not listed:** the sealed layer. No consumer names its file and
 neither does this document (§ 4).
-
----
-
-> **What is described here is what ships.** Being owned (§ 5.6) and its
-> consequences — one model per viewer, the handle as the way in rather than a
-> mirror of the model (§ 9.2), read-only as a rule about the master copy (§ 9.4)
-> — are all in the code, and so is the direction of the frame reads: the model
-> holds the displayed frame and answers `frameCount()` from the master copy's own
-> length. It does not ask the renderEngine anything, which is what lets § 6.4's
-> ordering rule stand on something.

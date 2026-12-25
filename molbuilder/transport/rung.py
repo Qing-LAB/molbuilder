@@ -272,12 +272,12 @@ def junction_record(calc):
     record yet and its description reuses a finished calculation -- its
     first prep -- the junction the finished one ran, or the frame set cited
     in its place, checked against it (`reuse.finished_junction`;
-    `engines/transport.md` § 2a.16), which prep writes here
-    (`gather.composed_for_prep`).  The one read of it, by prep, the gather
-    and the reuse decision; refused as :func:`compose_refusals` say, and
-    an extension's junction as the reuse refuses it.  The tree root is
-    resolved BEFORE the record is loaded: the reload holds a cited pair to
-    the bytes it was composed from (`compose.load_compose_record`)."""
+    `engines/transport-reuse.md`), which prep writes here
+    (`gather.composed_for_prep`).  The one read of it, by prep, the gather and
+    the reuse decision; refused as :func:`compose_refusals` say, and an
+    extension's junction as the reuse refuses it.  The tree root is resolved
+    BEFORE the record is loaded: the reload holds a cited pair to the bytes it
+    was composed from (`compose.load_compose_record`)."""
     from ..projects import find_projects_root
     base, task = calc.base, calc.task
     try:
@@ -301,9 +301,10 @@ def frames_had(calc, *, read=None) -> int:
     § 2a.9): its record's, on disk or in a prep's plan (``read``), the
     count the composition wrote with the junction it holds.  Before its
     first prep has written one: an extension's, the junction that prep will
-    take (:func:`junction_record`; § 2a.16); any other's, what its citation
-    holds (`compose.cited_frames`).  A junction that prep would refuse is
-    the prep's to say: until then the record's count answers."""
+    take (:func:`junction_record`; `engines/transport-reuse.md`); any other's,
+    what its citation holds (`compose.cited_frames`).  A junction that prep
+    would refuse is the prep's to say: until then the record's count
+    answers."""
     from ..projects import find_projects_root
     recorded = read_provenance(calc.base, read=read)
     if recorded is None:
@@ -325,7 +326,7 @@ def frames_had(calc, *, read=None) -> int:
 def _launched(calc) -> bool:
     """Whether a stage of ``calc`` was launched -- its junction then the one
     its runs ran on, never replaced (`engines/transport.md` § 1.1, *The
-    first prep*): a record missing then is refused by its state
+    composition record*): a record missing then is refused by its state
     (`gather.no_usable_record`), never taken again from elsewhere."""
     from ..jobset.ready import launched_stage
     from ..runrecord import LaunchRecordError
@@ -392,8 +393,8 @@ def rung_spec(task, stage: str, struct, config, state, point=None, *,
     laid on) and the deck naming its run's shared files the way the point
     reaches them (`engines/transport.md` § 2a.11); ``contours`` a
     transmission point's sharing with a finished calculation's point
-    (`transport.energies.Contours`, § 2a.16); ``citation`` the cited
-    junction's kind, as its record's provenance names it."""
+    (`transport.energies.Contours`, `engines/transport-reuse.md`); ``citation``
+    the cited junction's kind, as its record's provenance names it."""
     from ..jobset.engines import engine_seam
     cfg = at_point(config, point)
     # THE RUNG'S NAMES -- the one composer (`StageHome.names`): a lead's
@@ -423,9 +424,9 @@ def spec_keywords(task, state, point, base, contours, *,
     § 6.1): its electronic state, its point (the device names its run's
     shared files the way its point reaches them, § 2a.11), where the
     device keeps the leads' files, and what a transmission point computes
-    where it is not its window whole (§ 2a.16), and the cited junction's
-    kind, by which the seed says where its pseudopotentials came from
-    (§ 3.1)."""
+    where it is not its window whole (`engines/transport-reuse.md`), and the
+    cited junction's kind, by which the seed says where its pseudopotentials
+    came from (§ 3.1)."""
     return {"state": state, "point": point, "citation": citation,
             "scratch_dir": scratch_dir_of(base, engine=task.engine,
                                           calculation=task.calculation),
@@ -510,8 +511,8 @@ def transport_rung_of(calc, pset, *, seam, sweep, log, plan,
         # Whether they are fit is the settings gate's, at each deck.
         if task.reuses:
             # AN EXTENSION'S FILES ARE THE ONES ITS FINISHED RUNS READ,
-            # taken before any other source (`engines/transport.md`
-            # § 2a.16); the folder still wins.
+            # taken before any other source (`engines/transport-reuse.md`); the
+            # folder still wins.
             from .reuse import carry_pseudos
             carry_pseudos(composed.junction, base, task.reuses, plan=plan)
         from .citation_defaults import asked_of_the_person
@@ -557,9 +558,9 @@ def transport_rung_of(calc, pset, *, seam, sweep, log, plan,
 def _contours(calc, stage: str, reuse) -> Optional[dict]:
     """WHAT EACH POINT OF THIS RUNG COMPUTES where it is not its window
     whole, by the point's key (`stages.point_key`;
-    `engines/transport.md` § 2a.16): a launched rung's as its decks record
-    it -- never decided again -- else the prep's reuse decision's
-    (``reuse``), else ``None``."""
+    `engines/transport-reuse.md`): a launched rung's as its decks record it --
+    never decided again -- else the prep's reuse decision's (``reuse``), else
+    ``None``."""
     from ..jobset.materialize import ever_launched
     from .reuse import launched_contours
     job = calc.job(stage)

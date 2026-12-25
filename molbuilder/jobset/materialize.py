@@ -450,13 +450,13 @@ def open_sweep_run(calc, stage_name: str, *, plan) -> SweepRun:
         bring_files(calc, job, sources[pt], pdir, plan)
     # THE CONTAINERS THE RUN HOLDS FOR ITS PLANNED POINTS, by its kind's
     # declaration (`points.PointsOf.containers`, `execution/runs-of-
-    # points.md` § 1.1): a vibration's optical calls' (`engines/vibration.md`
-    # § 5.11, part 2) -- EACH KEEPING ITS OWN COPY of the files its points run
-    # from, its prepared folder's, by the one copy step: a point planned
-    # while the run goes, or opened again by a later launch, is filled from
-    # the run's copy, never from the stage, which a prep may have written
-    # again since (`job-request.md` § 5: a run holds its own copy of what
-    # it ran with).
+    # points.md` § 1.1): a vibration's optical calls'
+    # (`engines/vibration-siesta-run.md` § 2) -- EACH KEEPING ITS OWN COPY of
+    # the files its points run from, its prepared folder's, by the one copy
+    # step: a point planned while the run goes, or opened again by a later
+    # launch, is filled from the run's copy, never from the stage, which a prep
+    # may have written again since (`job-request.md` § 5: a run holds its own
+    # copy of what it ran with).
     for c in declared.containers(calc, stage_name):
         container = place.point(c.point.rel)
         open_container(base, container, plan)
@@ -711,10 +711,10 @@ def take_over(base, pdir, src, plan, *, restage=None,
     holds none.  ``leave``: the files this
     run's gather gave the point, which stand -- a point taken over from a
     finished calculation, matched by what this gather gives it
-    (`engines/transport.md` § 2a.16).  Each file named for the stage it now
-    lies in where ``restage``, ``(the source's names, the run's)``, says so
-    (`runfiles.RunNames.restaged`).  Into ``plan``; returns the files
-    copied, by the names their source holds them under."""
+    (`engines/transport-reuse.md`).  Each file named for the stage it now lies
+    in where ``restage``, ``(the source's names, the run's)``, says so
+    (`runfiles.RunNames.restaged`).  Into ``plan``; returns the files copied,
+    by the names their source holds them under."""
     from ..warmfiles import never_carried
     records = {runfiles.CALCDIR_FILE, runfiles.LAUNCH_RECORD_FILE,
                runfiles.CONTINUED_FROM_FILE, runfiles.COPIED_FROM_FILE,

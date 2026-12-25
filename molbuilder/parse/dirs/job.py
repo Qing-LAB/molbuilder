@@ -113,11 +113,11 @@ NEVER_STARTED = "never started"
 #: What a conclusion marker says when the job's FINISH failed -- a step the
 #: wrapper runs with the finish bundle when the engine alone leaves no
 #: result: a SIESTA vibration call's plan step before its engine and its
-#: record step after (`engines/vibration.md` § 5.11, part 3).  The wrapper
-#: writes ``rc=<N> at <date>; finish failed (<bundle> <verb>)`` and this
-#: reader reads the job as failed although the engine's output ended: the
-#: engine ended, the job did not.  Declared here, where it is read; the
-#: run script's writer imports it (`runwrap._point_block`).
+#: record step after (`engines/vibration-siesta-run.md` § 3).  The wrapper
+#: writes ``rc=<N> at <date>; finish failed (<bundle> <verb>)`` and this reader
+#: reads the job as failed although the engine's output ended: the engine
+#: ended, the job did not.  Declared here, where it is read; the run script's
+#: writer imports it (`runwrap._point_block`).
 FINISH_FAILED = "finish failed"
 #: What a conclusion marker says when the job STOPPED BEFORE ITS ENGINE because
 #: its finish cannot run on the job's python -- the check the wrapper makes

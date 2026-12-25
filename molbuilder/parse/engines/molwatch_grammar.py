@@ -49,8 +49,8 @@ CONVERGENCE = re.compile("^" + re.escape(_k.CONVERGENCE_LINE)
 #: (`trajectory_log`); absent when the run holds nothing.
 FROZEN_ATOMS = re.compile("^" + re.escape(_k.FROZEN_ATOMS_LINE) + r"\s*(.*)$")
 #: ``# atom_index_map: {…}`` -- which index the log's atoms are listed by,
-#: and both indices of each, as one JSON object (`model/overview.md`
-#: § 2.2b); written by every writer of a log's start.
+#: and both indices of each, as one JSON object (`model/atom-index.md` § 5);
+#: written by every writer of a log's start.
 ATOM_INDEX_MAP = re.compile("^" + re.escape(_k.ATOM_INDEX_MAP_LINE)
                             + r"\s*(.*)$")
 
@@ -254,8 +254,8 @@ def parse_atom_index_map_line(line: str) -> Optional[Dict[str, Any]]:
     """The atom index map a ``# atom_index_map:`` header line states, as its
     block -- or ``None`` for any other line.  A stated map that does not
     read is refused, a :class:`ValueError` saying so: never taken as a log
-    that states none (`model/overview.md` § 2.2b).  THE ONE READER of the
-    line, for the trajectory read and the atom index door alike."""
+    that states none (`model/atom-index.md` § 5).  THE ONE READER of the line,
+    for the trajectory read and the atom index door alike."""
     import json
     m = ATOM_INDEX_MAP.match(line.strip())
     if m is None:

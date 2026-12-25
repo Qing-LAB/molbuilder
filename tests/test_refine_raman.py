@@ -1,5 +1,5 @@
-"""A *Refine Raman* stage, before any engine runs (`engines/vibration.md`
-§ 5.12): what prep records and says of it, the job it is, the notes its
+"""A *Refine Raman* stage, before any engine runs (`engines/vibration-raman.md`
+§ 3): what prep records and says of it, the job it is, the notes its
 description draws, that it is no displacement sweep's stage, that a launch
 again of its run that planned nothing plans again, the table the Spectra
 page serves while it has not run, that table written by a script and read
@@ -43,7 +43,7 @@ def _co2_with(tmp_path, monkeypatch, *stages):
 
 def test_a_refine_raman_stage_is_prepared_to_take_the_first_stages_force_constants_over(
         tmp_path, monkeypatch):
-    """§ 5.12, items 2 and 3; the developer table's first rows: prep records
+    """`engines/vibration-raman.md` § 4, items 2 and 3; § 5, the developer table's first rows: prep records
     on the stage's job the phases it takes over -- the relaxation and the
     force constants -- and that it continues from `freq`; its count says
     both taken over, the force constants' SCFs counted only as a launch
@@ -68,7 +68,7 @@ def test_a_refine_raman_stage_is_prepared_to_take_the_first_stages_force_constan
 
 def test_a_refinement_launched_again_before_it_planned_plans_again(
         tmp_path, monkeypatch):
-    """`runs-of-points.md` § 1.2; § 5.12, item 2: a Refine Raman stage's run
+    """`runs-of-points.md` § 1.2; `engines/vibration-raman.md` § 4, item 2: a Refine Raman stage's run
     that took the force constants over and planned nothing -- its job
     stopped before its planning ran, or that planning failed -- is
     continued by a launch again, which takes the force constants over from
@@ -113,7 +113,7 @@ def test_a_refinement_launched_again_before_it_planned_plans_again(
 
 def test_a_later_stage_with_raman_off_takes_no_force_constants_over(
         tmp_path, monkeypatch):
-    """§ 5.12, item 2: a refinement refines Raman -- a stage whose Raman is
+    """`engines/vibration-raman.md` § 4, item 2: a refinement refines Raman -- a stage whose Raman is
     off plans no optical call, so its switch takes nothing but the
     relaxation over, as a displacement sweep's stage."""
     from molbuilder.calculation import open as open_calculation
@@ -126,7 +126,7 @@ def test_a_later_stage_with_raman_off_takes_no_force_constants_over(
 
 
 def test_each_refinement_is_a_job_of_its_own(tmp_path, monkeypatch):
-    """§ 5.12, item 2; `job-request.md` § 3.3: the default grouping puts a
+    """`engines/vibration-raman.md` § 4, item 2; `job-request.md` § 3.3: the default grouping puts a
     Refine Raman stage in no group above it, so a first stage and two
     refinements are grouped 1, 2, 3 -- each launched, read and stopped
     alone -- where two displacement-sweep stages share one job (1, 2, 2),
@@ -171,7 +171,7 @@ def test_each_refinement_is_a_job_of_its_own(tmp_path, monkeypatch):
         "what-it-may-change"])
 def test_a_refinements_description_notes_what_it_states_otherwise(
         tmp_path, monkeypatch, stages, said):
-    """§ 5.12, item 3: the description's check notes a level-of-theory
+    """`engines/vibration-raman.md` § 4, item 3: the description's check notes a level-of-theory
     or k-point setting, or a light's direction, a refinement states
     otherwise than the first stage -- the modes it takes over were not
     computed at it -- and stops nothing; one that changes only what its
@@ -192,7 +192,7 @@ def test_a_refinements_description_notes_what_it_states_otherwise(
 
 def test_the_switch_on_a_first_stage_is_said_to_take_nothing_over(
         tmp_path, monkeypatch):
-    """§ 5.12, item 3: on the first stage there is nothing before it to take
+    """`engines/vibration-raman.md` § 4, item 3: on the first stage there is nothing before it to take
     over -- said, and the stage computes its own force constants."""
     from molbuilder.calculation import open as open_calculation
     from molbuilder.engine_table import config_class
@@ -210,7 +210,7 @@ def test_the_switch_on_a_first_stage_is_said_to_take_nothing_over(
 
 
 def test_a_refinement_is_no_displacement_sweeps_stage(tmp_path, monkeypatch):
-    """§ 5.9, § 5.12: the sweep compares stages that compute their own force
+    """`engines/vibration.md` § 5.9, `engines/vibration-raman.md` § 4, item 5: the sweep compares stages that compute their own force
     constants; a refinement takes the first stage's over, so a calculation
     of a first stage and a refinement has one force-constant stage and no
     sweep."""
@@ -225,12 +225,12 @@ def test_a_refinement_is_no_displacement_sweeps_stage(tmp_path, monkeypatch):
 
 def test_the_first_stages_result_is_served_the_table_saying_the_refinement_not_run_yet(
         isolated_projects_root, web_client, tmp_path):
-    """§ 5.12, item 5; `web/spectra.md` § 3.3: the carried CO2 with a Refine
+    """`engines/vibration-raman.md` § 4, item 5; `web/spectra.md` § 3.3: the carried CO2 with a Refine
     Raman stage added through Task setup's Save, not prepared -- the load
     door, asked for the first stage's result at a laser, serves the table
     beside its view: the refinement among the stages not shown yet, in the
     sweep's words, its state said once (`displacement_sweep.row_words`,
-    § 5.9), and the Methods paragraph stating the cut the marks follow, the
+    `engines/vibration.md` § 5.9), and the Methods paragraph stating the cut the marks follow, the
     table's, each stage's width served in the view's words.  A script
     reads the same table naming the result file
     (`postprocess.raman_stages`, any file in the calculation), and its
@@ -272,7 +272,7 @@ def test_a_script_writes_the_table_and_reads_it_back(isolated_projects_root):
     """A script that writes the table across the stages and reads it back
     must get the table as composed at that moment, and writing it again
     must replace it -- or a script trusts a file that is not current
-    (`engines/vibration.md` § 5.12, part 0.1, item 7: *write it, then read
+    (`engines/vibration-raman.md` § 3.1, item 7: *write it, then read
     it*, *Writing it again is the refresh*; part 0.2, *the table as a
     file*: the composer's answer as it is served).  The carried CO2 with a
     Refine Raman stage added through Task setup's Save, not prepared: `freq`
@@ -321,7 +321,7 @@ def test_a_refinement_launched_and_not_yet_planned_shows_what_it_will_run(
     status` and `postprocess.raman_queue` miss the calls to come while the
     job waits, or list the first stage's modes for a run whose modes are its
     own (`execution/runs-of-points.md` § 2.2, `to_come`; `engines/
-    vibration.md` § 5.12, item 2: "`--cold` takes nothing"; part 0.2, *the
+    vibration-raman.md` § 4, item 2: "`--cold` takes nothing"; § 3.2, *the
     queue*).  The road's CO2 with a refinement on the stretch above
     1280 cm-1, both prepared; `freq` launched, its relaxation and force
     constants then done (the done door answering so) and the carried CO2's

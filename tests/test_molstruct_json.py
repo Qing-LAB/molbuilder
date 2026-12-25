@@ -46,7 +46,7 @@ def _toy_xyz_text(n: int = 4) -> str:
 
 def _as_listed(n: int) -> dict:
     """The atom index map a pair's writer states of a person's structure,
-    ``n`` atoms listed by user index (`model/overview.md` § 2.2b) -- in
+    ``n`` atoms listed by user index (`model/atom-index.md` § 5.3) -- in
     every pair since version 15 (`structure-molstruct.md` § 2)."""
     from molbuilder.atom_permutation import AtomIndexMap
     return AtomIndexMap.of_user_structure(n).to_dict()

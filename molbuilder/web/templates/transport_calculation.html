@@ -39,17 +39,17 @@
 
   {#- ===================== 1. The junction ===================== -#}
   <section class="card" id="junction-card">
-    {#- AN EXTENSION'S FIVE PARTS (`engines/transport.md` § 2a.16, *On the
+    {#- AN EXTENSION'S FIVE PARTS (`engines/transport-reuse.md` § 11, *On the
         page*): each card's heading while extending is its
         `data-extending`, and the prose a new calculation reads
         (`data-new-only`) is not shown -- drawn by core.js. -#}
     <h2 data-extending="1. What you are doing">1. The junction</h2>
     {#- WHAT YOU ARE DOING, in one line: a new calculation from the junction
-        cited, or EXTENDING a finished one (`engines/transport.md` § 2a.16,
+        cited, or EXTENDING a finished one (`engines/transport-reuse.md` § 11,
         *On the page*) -- drawn by core.js from the citation it holds. -#}
     <p id="transport-mode" class="hint" hidden aria-live="polite"></p>
     {#- THE WAY OUT OF AN EXTENSION, on its own row under what you are
-        doing (§ 2a.16, *On the page*, part 1). -#}
+        doing (engines/transport-reuse.md § 11, *On the page*, part 1). -#}
     <div id="transport-extend-out" class="action-row" hidden></div>
     <div id="transport-junction-intro" data-new-only>
     <p class="hint">
@@ -134,7 +134,7 @@
     </div>
     <p id="transport-junction-meta" class="hint" hidden></p>
     {#- WHAT ITS FRAMES ARE -- its count, its rows as the set stores them
-        and a per-frame table (engines/transport.md § 3.8.1), drawn by the
+        and a per-frame table (engines/transport-tab.md § 2), drawn by the
         one frame-set card (lib/frameset/card.js) from the describe door's
         `frame_set`. -#}
     <div id="transport-junction-frameset" class="frameset-card" hidden></div>
@@ -148,9 +148,10 @@
         labels.  Populated by core.js from the describe's `fix` word. -#}
     <div id="transport-junction-fix" hidden
          data-leads='{{ leads | tojson }}'></div>
-    {#- AN EXTENSION OF A FINISHED TRANSPORT CALCULATION (`engines/transport.md`
-        § 2a.16, *Extending it*): what may change and what is fixed, and the
-        way out -- drawn by core.js from the describe door's `extend`. -#}
+    {#- AN EXTENSION OF A FINISHED TRANSPORT CALCULATION
+        (`engines/transport-reuse.md` § 4, *Extending it*): what may change and
+        what is fixed, and the way out -- drawn by core.js from the describe
+        door's `extend`. -#}
     <div id="transport-extend" hidden></div>
     <span id="transport-status" class="status" role="status"
           aria-live="polite"></span>
@@ -161,7 +162,7 @@
   </section>
 
   {#- ===================== 2. Shared by every stage ==================== -#}
-  {#- THE SHARED PANEL (engines/transport.md 3.8.2): the one surface that
+  {#- THE SHARED PANEL (engines/transport-tab.md § 3): the one surface that
       edits the TEMPLATE.  Every item the catalogue marks `shared` for
       transport lands here and nowhere else; the per-rung form below never
       offers one.  Rendered by lib/transport/core.js from
@@ -236,11 +237,11 @@
       </label>
     </div>
     {#- AN EXTENSION'S VOLTAGES: the finished ones kept, and what adding one,
-        or another treatment, runs (§ 2a.16). -#}
+        or another treatment, runs (engines/transport-reuse.md). -#}
     <p id="transport-bias-reruns" class="hint" hidden></p>
     {#- VALUES TYPED FOR THE FINISHED CALCULATION BEFORE, brought back by
         the forms' note: said above the tabs they land on, with the way
-        back to its own (§ 2a.16, *On the page*). -#}
+        back to its own (engines/transport-reuse.md § 11, *On the page*). -#}
     <p id="transport-extend-restored" class="hint" hidden></p>
     <p class="hint">
       <strong>The bias is the experiment, so it is asked first — and it
@@ -274,7 +275,7 @@
          rel="noopener">transport document</a>: every parameter and what it
       writes, the three k-point grids, the four things that must agree.
     </p>
-    {#- ONE PANEL PER ENGINE (engines/transport.md 3.8.8): a tab per engine
+    {#- ONE PANEL PER ENGINE (engines/transport-tab.md § 9): a tab per engine
         molbuilder knows (`kind_table.engine_tabs`); the panel is the
         engine the calculation is described on.  An engine that runs no
         transport is a DISABLED tab, its title saying why -- nothing can be
@@ -306,8 +307,9 @@
   </section>
 
   {#- ============ An extension's part 4: fixed by it ============ -#}
-  {#- WHAT THE FINISHED CALCULATION FIXES, folded and view only (§ 2a.16,
-      *On the page*, part 4) -- drawn by core.js while extending. -#}
+  {#- WHAT THE FINISHED CALCULATION FIXES, folded and view only
+      (engines/transport-reuse.md § 11, *On the page*, part 4) -- drawn by
+      core.js while extending. -#}
   <section class="card" id="transport-fixed-card" hidden>
     <h2 id="transport-fixed-title">4. Fixed</h2>
     <div id="transport-extend-fixed-host"></div>
@@ -337,8 +339,8 @@
     </p>
     {#- THE PLAN, BEFORE ANYTHING IS WRITTEN: for an extension, what is
         copied from the finished calculation and what is computed, worked
-        out again whenever anything above changes (`engines/transport.md`
-        § 2a.16, *On the page*) -- and Describe's own answer after. -#}
+        out again whenever anything above changes (`engines/transport-reuse.md`
+        § 11, *On the page*) -- and Describe's own answer after. -#}
     <p id="transport-plan-status" class="hint" hidden
        aria-live="polite"></p>
     <pre id="transport-send-manifest" class="fdf-output fdf-output--wrap"
@@ -567,12 +569,12 @@
 {% include "_molview_scripts.html" %}
 <script src="{{ url_for('static', filename='lib/chemistry.js') }}"></script>
 <script src="{{ url_for('static', filename='lib/form-schema.js') }}"></script>
-{#- the rung strip of card 4 (engines/transport.md 3.8.2a) -- the same
+{#- the rung strip of card 4 (engines/transport-tab.md § 4) -- the same
     switcher the engine strips use -#}
 {# lib/task-handover.js names the folder and posts to
    /api/transport/describe, whose server door refuses a described folder or
    one inside the citation and writes the description; the page does NOT
-   navigate (user ruling 2026-08-29; engines/transport.md 3.8.2a) #}
+   navigate (user ruling 2026-08-29; engines/transport-tab.md § 4) #}
 <script src="{{ url_for('static', filename='lib/task-handover.js') }}"></script>
 {#- the ONE findings renderer, which card 5's panel is drawn by -#}
 <script type="module" src="{{ url_for('static', filename='lib/validation-findings-global.js') }}"></script>

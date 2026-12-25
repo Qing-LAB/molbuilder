@@ -79,9 +79,9 @@ class Step:
     top): the module never deletes.  ``"not written"`` is the projects
     tree's steps -- its pseudopotential library, its example notebooks --
     where the tree could not be written: said, never fatal
-    (`project-layout.md` § 2.6).  ``note`` carries what a person needs to
-    act on: which activation form was written, or why a preamble was not;
-    what a key was and what it is now.
+    (`execution/job-contracts.md` § 2.5).  ``note`` carries what a person
+    needs to act on: which activation form was written, or why a preamble
+    was not; what a key was and what it is now.
     """
     path: Path
     action: str
@@ -728,7 +728,8 @@ def _library_steps() -> List[Step]:
 def _examples_steps() -> List[Step]:
     """MOLBUILDER'S EXAMPLE NOTEBOOKS, the seeding's last step, into the
     projects tree the config now answers -- the one door `molbuilder
-    examples` asks (`projects.write_examples`; `project-layout.md` § 2.6).
+    examples` asks (`projects.write_examples`;
+    `execution/job-contracts.md` § 2.5).
     NEVER FATAL (`configuration.md` § 3.2): a tree that cannot be written is
     this step's own line, naming the command that writes them once it can,
     and everything seeded before it stays."""

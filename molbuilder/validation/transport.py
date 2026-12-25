@@ -137,7 +137,7 @@ def validate_transport_kind(struct: Structure, cfg, cell, *, engine: str,
                 f"when this is below {MIN_NEQ_FERMI_CUTOFF_KT:g} kT.  "
                 f"{MIN_NEQ_FERMI_CUTOFF_KT:g} kT or more runs.",
                 where="config.negf_neq_fermi_cutoff_kt"))
-    # THE TRANSMISSION WINDOW REACHES THE BIAS WINDOW (P2, `engines/
+    # THE TRANSMISSION WINDOW REACHES THE BIAS WINDOW (`engines/
     # transport.md` § 2a.10, § 6.1c): on the transmission rung alone, whose
     # deck writes the window and the voltage.  One rule for the record, this
     # gate and the description's preflight (`energies.window_short_of`):
@@ -275,7 +275,7 @@ def _window_reaches_the_bias(task, ladder, *,
                              refused=frozenset()) -> List[Issue]:
     """The transmission window reaches the largest listed voltage's bias
     window, ±(|V|/2 + 5 kT) -- the one rule `energies.window_short_of` states
-    (`engines/transport.md` § 2a.10, P2), judged here on the description as
+    (`engines/transport.md` § 2a.10), judged here on the description as
     the transmission rung resolves it, so a list that the window cannot
     serve is said where it is written: under the low-bias approximation
     the record integrates every listed voltage over the one 0 V slice, and

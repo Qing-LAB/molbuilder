@@ -95,7 +95,7 @@ except ImportError:                         # beside a job, in a bundle
     from persist import json_safe  # type: ignore[no-redef]
 
 #: THE ATOM AXIS's name -- a dimension of this name is given to the writer as
-#: its atom index map, never a count (`model/overview.md` § 2.2b, F6).
+#: its atom index map, never a count (`model/atom-index.md` § 5.2, F6).
 ATOM_AXIS = "atom"
 
 
@@ -117,10 +117,10 @@ class Var:
     variable whose VALUES are atom indices -- a subset of the atoms, the
     atom each orbital is on -- is ``atom_index=True``: they count by the
     file's atom index map, and its attribute says so
-    (`model/overview.md` § 2.2b).  A text variable whose every value is a
-    record -- a JSON list or object -- is ``json=True``: its attribute
-    ``content`` says ``json``, and the one reader hands it over as the
-    record (`model/datafiles.md` § 3a)."""
+    (`model/atom-index.md` § 5).  A text variable whose every value is a record
+    -- a JSON list or object -- is ``json=True``: its attribute ``content``
+    says ``json``, and the one reader hands it over as the record
+    (`model/datafiles.md` § 3a)."""
     name: str
     dims: Tuple[str, ...]
     kind: str
@@ -147,11 +147,11 @@ _MAP_VARS = (
     Var(FIELD_USER, (ATOM_AXIS,), "given", "1", "the atom's user index",
         "its index in the structure the user built or cited, from 0 -- the "
         "structure's own view numbers it user index + 1 "
-        "(model/overview.md 2.2b)", dtype="i4", auxiliary=True),
+        "(model/atom-index.md § 5.1)", dtype="i4", auxiliary=True),
     Var(FIELD_ENGINE, (ATOM_AXIS,), "given", "1",
         "the atom's engine index",
         "its index in the order the engine ran -- its deck's, from 0 "
-        "(model/overview.md 2.2b)", dtype="i4", auxiliary=True),
+        "(model/atom-index.md § 5.1)", dtype="i4", auxiliary=True),
 )
 
 
@@ -178,7 +178,7 @@ AXES: Dict[str, Axis] = {a.name: a for a in (
     Axis(ATOM_AXIS, "the atoms", "1",
          "the atom's index by the file's atom index map, from 0 -- which "
          "index the file is listed by is its atoms_listed_by; both indices "
-         "beside it (model/overview.md 2.2b)"),
+         "beside it (model/atom-index.md § 5.1)"),
     Axis("free_atom", "the atoms a vibration moves", "1"),
     # A MATRIX'S COLUMNS OF ITS ROWS' CONCEPT, an axis of their own, named by
     # what they are of (`model/datafiles.md` § 2a rule 1): a variable never
@@ -515,11 +515,11 @@ def write_group(group, dims: Mapping[str, Any], variables: Sequence[Var],
     fill value is said.
 
     **The atom axis is given as its atom index map**, never a count
-    (`model/overview.md` § 2.2b, F6): its fields are stated from it --
-    ``atoms_listed_by`` and ``atom_index_base`` as the group's attributes,
-    each column it knows as a variable on the axis -- and an axis given as
-    a bare number is refused, as is a map whose atom count is not the
-    axis's.  **Every axis is a row of** :data:`AXES` **with its coordinate**
+    (`model/atom-index.md` § 5.2, F6): its fields are stated from it --
+    ``atoms_listed_by`` and ``atom_index_base`` as the group's attributes, each
+    column it knows as a variable on the axis -- and an axis given as a bare
+    number is refused, as is a map whose atom count is not the axis's.  **Every
+    axis is a row of** :data:`AXES` **with its coordinate**
     (:func:`check_axes`); **every variable says what it is**
     (:func:`check_said`)."""
     if group.parent is None:
@@ -555,7 +555,7 @@ def write_group(group, dims: Mapping[str, Any], variables: Sequence[Var],
         raise ValueError(
             "the atom axis is given as its atom index map, never a count: a "
             "file says which index its atoms are listed by "
-            "(model/overview.md 2.2b)")
+            "(model/atom-index.md § 5)")
     if atoms is not None:
         stated = atoms.to_dict()
         group.setncatts({FIELD_LISTED_BY: stated[FIELD_LISTED_BY],
@@ -596,7 +596,7 @@ def write_group(group, dims: Mapping[str, Any], variables: Sequence[Var],
                       **({"flag_values": np.array([0, 1], dtype="i1"),
                           "flag_meanings": "no yes"} if var.flag else {}),
                       # ITS VALUES ARE ATOM INDICES, counting by the file's
-                      # atom index map (§ 2.2b).
+                      # atom index map (`model/atom-index.md` § 5.1).
                       **({"atom_index": np.int8(1)} if var.atom_index
                          else {}),
                       # A RECORD HELD AS TEXT says so (§ 3a).
@@ -947,7 +947,7 @@ def as_bytes(ds: "netCDF4.Dataset") -> bytes:
 
 def read_atom_index_map(group, *, source: str) -> Optional[AtomIndexMap]:
     """The atom index map ``group`` states of its atom axis
-    (`model/overview.md` § 2.2b) -- its attributes and columns, read by the
+    (`model/atom-index.md` § 5) -- its attributes and columns, read by the
     map's one reader, checked -- or ``None`` where it states none: a file
     written before the rule, which its reader answers by F3."""
     if FIELD_LISTED_BY not in group.ncattrs():
@@ -1269,9 +1269,9 @@ def read_structure_group(group, *, source: str) -> Dict[str, Any]:
 
 #: THE FORMS AN EXPORT TAKES -- a calculation's data files as they are, or
 #: their tables (:func:`as_tables`): a transport calculation's and a
-#: vibration's alike (`engines/transport.md` § 2a.12, *Export*;
-#: `engines/vibration.md` § 5.11, part 10) -- each by its name, with the words
-#: the page's button says.
+#: vibration's alike (`engines/transport-results.md` § 7, *Export*;
+#: `engines/vibration-raman.md` § 2) -- each by its name, with the words the
+#: page's button says.
 EXPORT_FORMATS = {"netcdf": "NetCDF", "csv": "CSV"}
 
 

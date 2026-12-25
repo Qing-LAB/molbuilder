@@ -42,10 +42,10 @@ class SpectraSidecarFileParser(FileParser):
     @classmethod
     def parse(cls, path: Path) -> SidecarResult:
         # THE FILE'S READER IS ITS OWNER'S (`sidecars.spectra`), imported
-        # here, not at load -- the codec pair's way (`backend-architecture.md`
-        # § 2): its module loads the result's, which loads this package (the
-        # SIESTA grammar's step order and charge partitions), so an import
-        # at load meets it half-loaded when a script imports it first.
+        # here, not at load -- the codec pair's way (`architecture.md` § 3a.3):
+        # its module loads the result's, which loads this package (the SIESTA
+        # grammar's step order and charge partitions), so an import at load
+        # meets it half-loaded when a script imports it first.
         from molbuilder.sidecars.spectra import parse_spectra_json
         results = parse_spectra_json(path)
         # Use .to_dict() (not dataclasses.asdict) so numpy ndarrays

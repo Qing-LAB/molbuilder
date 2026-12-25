@@ -871,7 +871,7 @@ def _refuse_unstorable(root: Path, path: Path) -> str:
 def _existing_by_sha(root: Path, wanted: Sequence[str]) -> Dict[str, Path]:
     """Where each of *wanted* already sits in the archive, if it does.
 
-    Serves the *Disk cost* property (§ 12): identical content is stored once, so
+    Serves the *Disk cost* property (§ 11): identical content is stored once, so
     a second save of an unchanged 2 GB binary costs a directory entry.
 
     **Bounded, not exhaustive.**  It takes the hashes it is looking for and
@@ -1041,7 +1041,7 @@ def publish_archive(root: Path, big: Sequence[Path]) -> str:
                     f"archive that would verify against its own bad checksum"
                     f".")
             # AND THIS ARCHIVE'S OWN COPIES ARE OFFERED FOR REUSE TOO
-            # (*identical content is stored once*, § 12): the index is built
+            # (*identical content is stored once*, § 11): the index is built
             # from already-PUBLISHED archives, so without this two paths
             # holding the same bytes in the SAME save would each be copied in
             # full -- a stage carrying its predecessor's 2 GB density matrix
@@ -1725,7 +1725,7 @@ class Repo:
                 # AND DO NOT COMPARE AGAINST THE ARCHIVE'S OWN COPY INSTEAD.
                 # It looks exact and free -- one `copy2` makes both, so the two
                 # mtimes agree by construction -- but identical content is
-                # stored once (§ 12), so an archive's copy carries the mtime of
+                # stored once (§ 11), so an archive's copy carries the mtime of
                 # the FIRST time those bytes were archived, whether the whole
                 # directory was reused or the one file hard-linked.  A rerun
                 # writing byte-identical output would then read unsaved

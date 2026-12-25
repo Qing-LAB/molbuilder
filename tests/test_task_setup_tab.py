@@ -166,7 +166,7 @@ def test_the_handover_names_its_calculation_as_its_save_reads_it(
 # THE PROPOSED LADDER RIDES THE HAND-OVER, numbered, made by the server's one
 # rule (`ladder.fresh_stages`, `jobset.group.fresh_groups`): a vibration's
 # one stage, whichever way the box is ticked -- on SIESTA the relaxation is
-# a phase of its run, not a stage (`engines/vibration.md` § 5.11, part 1) --
+# a phase of its run, not a stage (`engines/vibration-siesta-run.md` § 1) --
 # the ordinary one-stage start otherwise (`engines/stages.md` § 6.5).  Until
 # 2.15.3 the page derived it in JavaScript, a second copy of the rule.
 # ...AND THE COLUMNS IT STARTS WITH, by the rule `molbuilder describe`
@@ -436,7 +436,7 @@ def test_the_sweepable_list_says_which_the_machine_answers(web_client):
         assert by.get(machine) is True, f"{machine} not flagged machine-answered"
     assert by.get("use_gpu") is False, (
         "the GPU is a user decision, not something the machine answers "
-        "(engines/overview.md § 3a: the user decides the GPU)")
+        "(execution/gpu.md G2: the user decides the GPU)")
 
 
 @pytest.mark.parametrize("engine,table", [
@@ -1063,8 +1063,8 @@ class TestTheTabShowsWhatAPrepWouldResolve:
 
 
 # --------------------------------------------------------------------- #
-#  The TRANSPORT describe seam (engines/transport.md § 3.1, § 3.8)            #
-#  the slot picker's describe seam                                      #
+#  The TRANSPORT describe seam (engines/transport.md § 3.1,             #
+#  engines/transport-tab.md) -- the slot picker's describe seam         #
 # --------------------------------------------------------------------- #
 
 _T_CITE = "transport/optimization/Relax/01_only/run-0"

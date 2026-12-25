@@ -703,8 +703,8 @@ def create_app(*, config=None) -> Flask:
 
     @app.route("/transport-calculation")
     def transport_calculation_page():
-        # THE ENGINE STRIP, one tab per engine (`engines/transport.md`
-        # § 3.8.8): the first that runs transport is the panel described on.
+        # THE ENGINE STRIP, one tab per engine (`engines/transport-tab.md`
+        # § 9): the first that runs transport is the panel described on.
         from molbuilder.kind_table import engine_tabs
         from molbuilder.transport.sort import ELECTRODE_LABELS
         engines = engine_tabs("transport")

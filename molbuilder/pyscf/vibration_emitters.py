@@ -32,7 +32,7 @@ The scientific choices this module's script makes, each from its home:
     the probe's temperature (`vibration.probe_rule`, each geometry
     `vibration.displaced`) for the modes selected by
     :func:`spectra.selection.select_modes` (`engines/vibration.md` § 4.8,
-    § 6.11, part 4).
+    `engines/vibration-record.md` § 4).
 
 The emitted deck's header docstring is the Methods paragraph from
 :func:`spectra.methods.render_methods_md` (the engine-specific
@@ -355,9 +355,9 @@ def _emit_constants(cfg: "VibrationConfigView",
                    + (f" -- the range asked, {asked}, narrows nothing here"
                       if asked else ""))
     out.append(f"COMPUTE_IR                 = {bool(cfg.compute_ir)!r}")
-    # THE PROBE'S STATE AND ITS NODES (engines/vibration.md § 6.11, part 4):
-    # each selected mode is computed at the nodes of its thermal state at
-    # this temperature, by the frame rule a mode's own set is made by.
+    # THE PROBE'S STATE AND ITS NODES (engines/vibration-record.md § 4): each
+    # selected mode is computed at the nodes of its thermal state at this
+    # temperature, by the frame rule a mode's own set is made by.
     out.append(f"PROBE_TEMPERATURE_K        = {float(cfg.probe_temperature_K)!r}  "
                f"# the probe's thermal state")
     out.append(f"PROBE_NODES                = {int(cfg.probe_nodes)!r}  "
@@ -599,7 +599,7 @@ def _emit_initial_state() -> List[str]:
     # (engines/vibration.md § 6.10, part 2).
     out.append("    frozen_atom_idxs=FROZEN_ATOM_IDXS,")
     # LISTED BY USER INDEX, its engine index the same -- PySCF sorts nothing
-    # (`model/overview.md` § 2.2b, F2: a result for the user).
+    # (`model/atom-index.md` § 5.2, F2: a result for the user).
     out.append("    atom_index_map=_mb_AtomIndexMap.of_engine_record("
                "None, N_ATOMS).as_listed_by_user().to_dict(),")
     out.append("    equilibrium_scf_eh=None,")
@@ -1215,10 +1215,11 @@ def _emit_raman_block(cfg: "VibrationConfigView") -> List[str]:
 
 def _emit_es_loop() -> List[str]:
     """Per selected mode: an SCF at each node of its thermal state at the
-    probe's temperature (`engines/vibration.md` § 4.8, § 6.11, part 4), node 0
-    the equilibrium's -- the orbital window, the SCF energy and each
-    window orbital's equilibrium partner at each, a node whose SCF does not
-    converge recorded as failed while the rest go on."""
+    probe's temperature (`engines/vibration.md` § 4.8,
+    `engines/vibration-record.md` § 4), node 0 the equilibrium's -- the orbital
+    window, the SCF energy and each window orbital's equilibrium partner at
+    each, a node whose SCF does not converge recorded as failed while the rest
+    go on."""
     out: List[str] = []
     out.append("# ============================================================")
     out.append("#  Phase 4: per-mode electronic structure at the probe's nodes")
@@ -1291,7 +1292,7 @@ def _emit_es_loop() -> List[str]:
     out.append("        _at = _mb_displaced(COORDS_EQ_ANG, _pattern, float(_q[_j]))")
     out.append("        # AN SCF THAT FAILS AT A NODE -- does not converge, or stops")
     out.append("        # with an error -- is recorded as failed and said, and the other")
-    out.append("        # nodes and modes go on (engines/vibration.md § 6.11, part 4).")
+    out.append("        # nodes and modes go on (engines/vibration-record.md § 4).")
     out.append("        # THE WALL IS NO NODE'S FAILURE: past it the wall's stop (a")
     out.append("        # RuntimeError, pyscf.md 3.9) is asked again here and raised,")
     out.append("        # the run ending failed, a launch running it again.")

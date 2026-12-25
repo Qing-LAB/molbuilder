@@ -9,9 +9,9 @@
  * carries.  The hand-over door is this library's (`HANDOVER`).  EVERY DOOR
  * WRITES ON THE SERVER, every file or none, into the folder (`dest`), and
  * names what it wrote (`written`; `handover-procedure.md` § 2,
- * `transport.md` § 3.8.2a) -- molbuilder writes a structure file only
- * through the codec (`model/structure.md` § 2.4).  What differs between doors is
- * their words, which each door carries.
+ * `transport-tab.md` § 4) -- molbuilder writes a structure file only through
+ * the codec (`model/structure.md` § 2.4).  What differs between doors is their
+ * words, which each door carries.
  *
  * Classic script on the `window.molbuilder` namespace (same loading
  * pattern as lib/form-schema.js) so both a classic-script consumer
@@ -208,7 +208,7 @@
         });
         req.calculation = o.calculation;
         /* THE FOLDER every door writes into (`handover-procedure.md` § 2,
-         * transport.md § 3.8.2a); a SIESTA calculation's pseudopotentials
+         * transport-tab.md § 4); a SIESTA calculation's pseudopotentials
          * checked against it, the files already there counting
          * (`handover-procedure.md` § 2.2). */
         req.dest = dest;
@@ -232,7 +232,7 @@
 
         /* WHAT A CALCULATION THAT REUSES A FINISHED ONE WILL COPY, AND WHAT
          * RUNS -- a writing door's manifest, for the page to show
-         * (`engines/transport.md` § 2a.16); null for a new one. */
+         * (`engines/transport-reuse.md`); null for a new one. */
         if (typeof o.showManifest === "function") {
             o.showManifest(out.manifest || null);
         }

@@ -5,26 +5,31 @@
 **Companions:** [`engines/siesta.md`](?doc=engines/siesta.md) +
 [`engines/pyscf.md`](?doc=engines/pyscf.md) (what each emitter *writes* — this doc
 says what *values* to write and why); [`engines/transport.md`](?doc=engines/transport.md)
-(the device k-grid / mesh contract for TranSIESTA — where transport overrides this
-doc's general k-grid + mesh guidance); [`science/validation.md`](?doc=science/validation.md)
-(the preflight that gates a job before you spend cluster time);
+(the device's k-point grids and mesh for TranSIESTA — where transport overrides this
+doc's general k-point grid and mesh guidance); [`science/validation.md`](?doc=science/validation.md)
+(the settings gate that checks a job before you spend cluster time);
 [`engines/overview.md`](?doc=engines/overview.md) (the engines map, and the
-three cross-engine contracts).
+rules every engine shares).
 
 This is the canonical answer to **"what value should this knob carry, for what
 purpose, and why?"** — the reference the SIESTA/PySCF form-field `help` strings and
 both engines' shipped ladders point at. It covers the parameters that genuinely depend on
 what you're using the result for: optimizer algorithm, convergence thresholds, SCF
-tolerance, mesh / basis / k-grid quality, step caps. Knobs whose answer is the same
+tolerance, mesh / basis / k-point grid quality, step caps. Knobs whose answer is the same
 across all quality levels (charge auto-detect, log-file naming) are not here.
 
+> Words used across the documents are defined once: the science terms in
+> [`science/overview.md`](?doc=science/overview.md) § 8, the project's own words in
+> [`README.md`](?doc=README.md). The glosses below are this chapter's, at the depth a
+> value guide needs.
+>
 > **Vocabulary.** A **relaxation** (geometry optimization) walks the atoms downhill in
 > energy; each step needs a **SCF** (self-consistent-field) solve of the electrons at
 > the current geometry, from which the **forces** are derived. A **tier** is a named
 > quality level (screening → publishable → tight). **eV/Å** and **Ha/Bohr** are the
 > two force units the engines use (1 Ha/Bohr ≈ 51.4 eV/Å). Engine-specific keywords
-> and how they're emitted live in [`siesta.md`](?doc=engines/siesta.md) /
-> [`pyscf.md`](?doc=engines/pyscf.md); this doc is the *value* guide.
+> and how they're emitted live in [`engines/siesta.md`](?doc=engines/siesta.md) /
+> [`engines/pyscf.md`](?doc=engines/pyscf.md); this doc is the *value* guide.
 >
 > A **functional** is the DFT recipe (its exchange–correlation, **XC**, approximation)
 > that fixes the level of theory. The **Hessian** is the matrix of energy curvature
@@ -38,16 +43,16 @@ across all quality levels (charge auto-detect, log-file naming) are not here.
 
 ---
 
-## 1. The four-tier framework
+## 1. The four tiers, and the three shipped stages
 
 Every parameter here has a value at **each quality tier**. The tier names are stable
 across engines:
 
 | Tier | When to use | Result quality |
 |---|---|---|
-| **screening** | Triaging tens of candidates, debugging a workflow, checking a builder produced sane geometry. | Loose basis/SCF; geometry within ~0.05 Å, energy within ~5 kcal/mol. **Never publish.** |
-| **loose preopt** | Stage 1 of a ladder — fixing obvious geometry sins (bad bonds, eclipsed conformers) before the expensive functional sees them. | Close enough that the publishable stage won't waste cycles undoing a bad initial guess. |
-| **publishable** | The default for a paper on simple organic chemistry / single-stage surface relaxation. What Gaussian's `OPT` default gives; what reviewers expect. | Geometry to ~10⁻³ Å, energy to ~0.1 kcal/mol, forces below ~0.04 eV/Å. |
+| **screening** | Triaging tens of candidates, debugging a workflow, checking a builder produced sane geometry. | Loose basis/SCF; geometry within ~0.05 Å, energy within ~5 kcal/mol — typical orders of magnitude, not measured here *(source needed)*. **Never publish.** |
+| **loose preopt** | The first stage of a ladder — fixing obvious geometry sins (bad bonds, eclipsed conformers) before the expensive functional sees them. | Close enough that the publishable stage won't waste cycles undoing a bad initial guess. |
+| **publishable** | The default for a paper on simple organic chemistry / single-stage surface relaxation. What Gaussian's `OPT` default gives; what reviewers expect. | Forces below ~0.04 eV/Å (the tier's own threshold, § 2.3); geometry to ~10⁻³ Å and energy to ~0.1 kcal/mol — typical orders of magnitude, not measured here *(source needed)*. |
 | **tight** | Vibrational/IR analysis, transition-state search, NEB barriers to chemical accuracy — *or* production crystal/surface work (a different number; see § 2.3). | Forces at the SCF noise floor; the SCF + mesh must be equally tight. |
 
 ```mermaid
@@ -57,14 +62,26 @@ flowchart TD
     Q1 -->|no| Q2{"Single-structure geometry / energy /<br/>property for a paper?"}
     Q2 -->|yes| P["publishable<br/>(~0.04 eV/Å SIESTA,<br/>~0.023 eV/Å PySCF)"]
     Q2 -->|no| Q3{"Input to a later expensive stage<br/>(e.g. gas-phase → TranSIESTA)?"}
-    Q3 -->|yes| L["loose preopt for stage 1,<br/>publishable for the next"]
+    Q3 -->|yes| L["loose preopt for the coarse stage,<br/>publishable for the next"]
     Q3 -->|no| S["screening<br/>(is the geometry even sane?)"]
 ```
 
-Both engines ship three tiers as stage presets — `coarse` / `medium` / `tight`
-(§ 4), one vocabulary for both engines and for a calculation kind's own tiers
-(a SIESTA vibration's optical cutoff, § 4). What a new description starts
-with, and the tiers each strategy writes, is § 4.
+**A tier is a quality level; a stage is one deck of a ladder.** Three of the
+four tiers ship as stages, each under a stage name, and the rest of the
+documents call the shipped stages by those names — `coarse`, `medium`, `tight`:
+
+| Tier | Shipped stage | SIESTA (`config/siesta.py`, `SIESTA_STAGE_PRESETS`) | PySCF (`config/pyscf.py`, `PYSCF_STAGE_PRESETS`) |
+|---|---|---|---|
+| screening | — none ships it | — | — |
+| loose preopt | `coarse` | CG · force 0.05 eV/Å | `geom_gmax` 2.0×10⁻³ Ha/Bohr |
+| publishable | `medium` | Broyden · force 0.04 eV/Å | `geom_gmax` 4.5×10⁻⁴ Ha/Bohr (geomeTRIC's `GAU`) |
+| tight | `tight` | Broyden · force 0.01 eV/Å | `geom_gmax` 2.0×10⁻⁴ Ha/Bohr |
+
+Every value of each stage is § 4's table; each value's authority is its section in § 2.
+
+The stage names are one vocabulary for both engines and for a calculation kind's
+own tiers (a SIESTA vibration's optical cutoff, § 4). What a new description
+starts with, and the tiers each strategy writes, is § 4.
 
 **Three stages, and no fourth** *(the user, 2026-09-03: "retire all of
 them")*. `tight` already targets the SCF noise floor, so a stage past it would
@@ -101,17 +118,18 @@ oscillation dominates the cost — don't switch back to CG).
 **Engine keyword:**
 
 - **SIESTA** `MD.TypeOfRun` — `CG` / `Broyden` / `FIRE` (`none` = single-point, skip
-  the relaxation block; molbuilder runs no molecular dynamics). The staged ladder
-  uses CG for stage 1, Broyden for 2 + 3.
+  the relaxation block; molbuilder runs no molecular dynamics). The shipped ladder
+  uses CG for its `coarse` stage, Broyden for `medium` and `tight`.
 - **PySCF** — geomeTRIC, the one optimizer (translation-rotation-invariant internal
-  coordinates, BFGS internally); [`pyscf.md` § 3](?doc=engines/pyscf.md) says why
+  coordinates, BFGS internally); [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3 says why
   `berny` was retired.
 
 **Worked example.** On the 2026-06-23 BDT/Au(111) junction (444 atoms, organic-on-
 metal, vdW interface, `MD.MaxForceTol 0.04 eV/Å`), CG bounced between 0.087 and
 0.54 eV/Å for 20+ moves over 12 h with no monotonic trend. Broyden with
 `MD.MaxDispl 0.02 Å` converges the same system in ≤ 30 moves — the fix was the
-optimizer + step cap, not the threshold. [Johnson 1988; Bitzek 2006]
+optimizer + step cap, not the threshold. (Broyden: Johnson 1988; FIRE: Bitzek et
+al. 2006 — References.)
 
 ### 2.2 Step displacement cap
 
@@ -125,8 +143,9 @@ catches line-search over-shoot and keeps the optimizer in the basin it started i
 | publishable | **0.05 Å** | once forces ≈ 0.1 eV/Å, a 0.2 Å step routinely over-shoots (see § 2.1) |
 | tight | **0.02 Å** | smallest step that still makes progress above the SCF noise floor |
 
-For calibration, Gaussian's `OPT` defaults its step cap to 0.30 Bohr (≈ 0.16 Å) and
-`Tight` tightens it to 0.02 Bohr (≈ 0.011 Å).
+For calibration, Gaussian's `OPT` defaults its step cap (`MaxStep=30`, the initial
+trust radius) to 0.30 Bohr (≈ 0.16 Å); `Tight` tightens the convergence cutoffs, not
+the cap.
 
 - **SIESTA** `MD.MaxDispl` — **universal across CG / Broyden / FIRE** in SIESTA 5.4.2
   (`siesta/input.py` emits it for all three). 5.4.2 reads `MD.MaxCGDispl`
@@ -147,8 +166,8 @@ converges; a small-molecule "tight" at 0.01 eV/Å is too loose for vibrations:
 | System | Tight = | Why | Reference |
 |---|---|---|---|
 | **Crystal / surface / interface (≥ 50 atoms)** | **0.01 eV/Å** | the SCF noise floor grows with system size; chasing < 0.005 eV/Å is futile. The community production threshold for surface DFT. | VASP `EDIFFG = -0.01`; QE `forc_conv_thr 2e-4 Ry/Bohr` ≈ 0.005 eV/Å |
-| **Molecule (≤ 50 atoms), vib/IR/TS/NEB** | **0.001 eV/Å** | vibrational analysis needs forces below the lowest physical mode's noise; IR needs stable Hessian eigenvectors | Gaussian `OPT=Tight` / geomeTRIC `GAU_TIGHT` [Schlegel 2011] |
-| **Molecule production (≤ 50 atoms), energy + geometry** | **0.04 eV/Å (SIESTA) / ≈ 0.023 eV/Å (PySCF)** | the "publishable" tier — Gaussian's `OPT` default, what reviewers expect for non-vib papers | Gaussian-OPT default |
+| **Molecule (≤ 50 atoms), vib/IR/TS/NEB** | **0.001 eV/Å** | vibrational analysis needs forces below the lowest physical mode's noise; IR needs stable Hessian eigenvectors | Gaussian `OPT=Tight` / geomeTRIC `GAU_TIGHT` (Schlegel 2011) |
+| **Molecule production (≤ 50 atoms), energy + geometry** | **0.04 eV/Å (SIESTA) / ≈ 0.023 eV/Å (PySCF)** | the "publishable" tier — Gaussian's `OPT` default, what reviewers expect for non-vib papers | Gaussian's `OPT` default (PySCF); SIESTA's own `MD.MaxForceTol` default (SIESTA) |
 
 Full per-tier values:
 
@@ -166,11 +185,8 @@ stage's values — uses the crystal/surface number** (0.01 eV/Å ≈
 tight has to be safe on large systems. Molecule vib/IR work opts into the very-tight
 column by overriding those items on the stage in `task.json`.
 
-**Cross-engine caveat.** SIESTA checks **one** criterion (`MD.MaxForceTol`, the max
-force). PySCF/geomeTRIC checks **five, all must pass** (`geom_gmax`, `geom_grms`, `geom_dmax`,
-`geom_drms`, energy step — modelled on Gaussian's `OPT`). At the same numerical max-force
-threshold a PySCF "converged" geometry is generally tighter than a SIESTA one, so
-expect PySCF to take more iterations to declare success. [Schlegel 2011]
+**Cross-engine caveat.** SIESTA checks one criterion, PySCF five (Schlegel 2011),
+and the same tier name is a different max-force number on each engine — § 3.0.
 
 ### 2.4 The five geomeTRIC criteria (PySCF)
 
@@ -186,6 +202,11 @@ through a stage's `overrides`, and they reach geomeTRIC as `convergence_gmax` /
 | `geom_drms` | 4.8×10⁻³ | 1.2×10⁻³ | **5.0×10⁻⁴** | 4.0×10⁻⁵ | Å |
 | `geom_etol` | 1.0×10⁻⁵ | 1.0×10⁻⁶ | 1.0×10⁻⁶ | 1.0×10⁻⁶ | Hartree |
 
+`geom_dmax` and `geom_drms` are in **Å**, the gradients in Ha/Bohr — the units
+geomeTRIC reads them in (checked against its `geometric/params.py`). Past the
+very-tight column, geomeTRIC's `GAU_VERYTIGHT` preset (`gmax` 2×10⁻⁶, for reaction
+kinetics) is reached by stating the five `geom_*` items at its values on the stage.
+
 **This table is the authority for these numbers.** `PYSCF_STAGE_PRESETS`
 (`config/pyscf.py`) is the one place they are written down in code, and it is
 written down FROM here — the first three columns, tier by tier. A value in the
@@ -194,13 +215,12 @@ code that disagrees with this table is a bug in the code.
 The publishable column is geomeTRIC's `GAU` preset; the very-tight column is
 `GAU_TIGHT` — ≈ 30× tighter on every gradient and displacement criterion (the energy
 step is unchanged). All five values flow end-to-end: a stage's deck hands them to
-geomeTRIC through its one relaxation call (`pyscf.md` § 3), **and** the deck
+geomeTRIC through its one relaxation call ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3), **and** the deck
 gathers them, with its two iteration caps, into a `_CONVERGENCE_TARGETS` map
 (forces in eV/Å, energy step in eV). The stage's `.molwatch.log` header carries
 it as `# convergence.` lines, which the Results tab's trajectory inspector reads
 to draw the threshold lines — nothing the user sets is dropped before the
-plots.
-[Wang & Song 2016]
+plots. (geomeTRIC: Wang & Song 2016 — References.)
 
 ### 2.5 SCF tolerance
 
@@ -219,13 +239,19 @@ you want at the end. Publishable force ≈ 0.04 eV/Å ≈ 10⁻³ Ha/Bohr → SC
 | publishable | 1×10⁻⁴ | **1×10⁻⁹** (the `medium` stage) |
 | tight | 1×10⁻⁵ | 1×10⁻¹⁰ (the `tight` stage) |
 
+A stage using § 2.4's very-tight column keeps `mf.conv_tol` at the `tight` stage's
+1×10⁻¹⁰.
+
 **Shipped default:** the catalogue's `dm_tolerance` is **1×10⁻⁵** (the tight value) as a
 single global — SIESTA doesn't vary `DM.Tolerance` per stage, so the emitted `.fdf`
 carries 1×10⁻⁵ unless you override it. PySCF *does* vary `scf_conv_tol` per stage
 (1e-7 → 1e-9 → 1e-10). Tightening SCF on a warm-up (forces ~1 eV/Å) buys nothing — it
-starts to matter as `force ≪ 0.1 eV/Å`. [Pulay & Fogarasi 1992]
+starts to matter as `force ≪ 0.1 eV/Å`. What each engine's SCF requires to call a cycle
+converged, and how the Results tab draws each residual against its tolerance, is
+[`web/trajectory.md`](?doc=web/trajectory.md) § 3.0; PySCF's two tests,
+[`engines/pyscf.md`](?doc=engines/pyscf.md) § 7.1.
 
-### 2.6 Real-space mesh cutoff (SIESTA)
+### 2.6 Real-space grid cutoff (SIESTA `MeshCutoff`)
 
 **What it controls.** SIESTA discretises the Hartree + XC potentials on a real-space
 grid; `MeshCutoff` sets the spacing via a plane-wave-equivalent kinetic cutoff.
@@ -240,13 +266,12 @@ grid; `MeshCutoff` sets the spacing via a plane-wave-equivalent kinetic cutoff.
 **Shipped default:** the catalogue's `mesh_cutoff` is **300 Ry** — one notch below the
 350 publishable recommendation, so bump it for production organic/metal work.
 **Semicore metals go higher:** a transport junction on Au (5s5p5d valence) wants
-**400 Ry** (converge 300→500) — see [`transport.md`](?doc=engines/transport.md) § 7.
+**400 Ry** (converge 300→500) — see [`engines/transport.md`](?doc=engines/transport.md) § 7.
 The converged value depends on the basis (DZP numeric atomic orbitals — SIESTA's
 basis, § 2.8 — converge faster than long-tail ones) — test by varying ±50 Ry; the
-relative geometry should be stable within your tolerance.
-[Soler 2002]
+relative geometry should be stable within your tolerance [Soler2002].
 
-### 2.7 k-grid (SIESTA periodic systems)
+### 2.7 k-point grid (SIESTA periodic systems)
 
 **What it controls.** Brillouin-zone sampling. The count depends on cell size and
 whether the system is metallic.
@@ -254,13 +279,16 @@ whether the system is metallic.
 | System | Recipe |
 |---|---|
 | Molecule in vacuum (> 10 Å padding) | **Γ only** (`1 1 1`) — all other points are equivalent by translation |
-| Organic-on-metal junction (BDT/Au(111)) | **4×4×1** screening, **6×6×1** publishable, **8×8×1** for I–V |
+| Organic-on-metal junction (BDT on a 4×4 Au(111) surface cell, § 6) | **4×4×1** screening, **6×6×1** publishable, **8×8×1** for I–V — a wider cell needs fewer (the N_k × a rule below); a transport junction's grids are in [`engines/transport.md`](?doc=engines/transport.md) § 7 |
 | Bulk metal | **12×12×12** publishable, Monkhorst-Pack symmetry-reduced |
 | Bulk semiconductor / insulator | **6×6×6** publishable (a gap needs fewer k-points than a DOS) |
 
-Mantra: k-spacing × lattice constant ≈ 0.04 Å⁻¹ for publishable accuracy.
-(For *transport*, the device k-grid is a different contract — `kz = 1` along the open
-axis; see [`transport.md`](?doc=engines/transport.md) § 5.) [Monkhorst & Pack 1976]
+Rule of thumb for publishable accuracy: N_k × a ≈ 30–50 Å along each periodic axis
+(a k spacing 1/(N_k·a) of about 0.02–0.03 Å⁻¹, 2π not included) — 12 × 4.08 Å ≈ 49 Å
+for bulk Au, 6 × 5.43 Å ≈ 33 Å for bulk Si; a metal sits at the upper end.
+(For *transport*, the device's k-point grid is a different contract — `kz = 1` along
+the open axis: [`engines/transport.md`](?doc=engines/transport.md) § 5, I8; why, § 0.2
+there.) (Monkhorst & Pack 1976 — References.)
 
 ### 2.8 Basis set (PySCF; SIESTA uses NAOs)
 
@@ -272,7 +300,7 @@ many functions describe each valence orbital.
 | Tier | Basis | Rationale |
 |---|---|---|
 | screening / loose | `def2-SVP` | double-zeta is too small for publication — noticeably larger geometry/energy errors than triple-zeta on conjugated systems. The bare `cfg.basis` default. |
-| publishable | **`def2-TZVP`** | the modern organic-chemistry standard; ECPs (effective core potentials — a heavy atom's core electrons replaced by a potential) bundled to Rn — in the basis file, applied only when named (`ecp = 'def2-TZVP'` with `ecp_atoms`, `engines/pyscf.md` § 3) |
+| publishable | **`def2-TZVP`** | the modern organic-chemistry standard; ECPs (effective core potentials — a heavy atom's core electrons replaced by a potential) bundled to Rn — in the basis file, applied only when named (`ecp = 'def2-TZVP'` with `ecp_atoms`, [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3) |
 | tight | `def2-TZVPP` / `def2-QZVP` | energy comparisons across structures; a final single-point after a publishable geometry |
 
 **Density fitting (resolution-of-identity).** `cfg.density_fit` is **on by default**, so
@@ -281,9 +309,10 @@ integrals via a small auxiliary basis for a large SCF speedup at negligible erro
 hybrid DFT. `cfg.auxbasis` is `None` by default, so PySCF auto-picks the matching
 JK-fit set — `def2-tzvp-jkfit` for a def2-TZVP orbital basis (the **JK** set, because
 the default B3LYP is a hybrid and needs both Coulomb *and* exchange fitting); set
-`cfg.auxbasis` to override. [Weigend 2005 (orbital basis); Weigend 2008 (JK-fit auxiliary)] SIESTA's
+`cfg.auxbasis` to override. (Orbital basis: Weigend & Ahlrichs 2005; JK-fit auxiliary:
+Weigend 2008 — References.) SIESTA's
 numeric atomic-orbital basis (`PAO.BasisSize`) is a separate contract — see
-[`siesta.md`](?doc=engines/siesta.md).
+[`engines/siesta.md`](?doc=engines/siesta.md).
 
 ### 2.9 Functional + dispersion (DFT)
 
@@ -292,16 +321,17 @@ tier varies the convergence, not the level of theory.
 
 | Choice | When |
 |---|---|
-| **`b3lyp` + `dispersion="d3bj"`** (the shipped default) | organic chemistry; the most-cited combo of the decade [Becke 1993; Grimme 2010/2011] |
-| `wb97m-v` | charge-transfer character (donor-acceptor, transport junctions, π-stacks) — range-separated meta-GGA + VV10; dispersion is built in (no separate `disp`) [Mardirossian 2016] |
+| **`b3lyp` + `dispersion="d3bj"`** (the shipped default) | organic chemistry; the most-cited combo of the decade [Becke1993, Grimme2010, Grimme2011] |
+| `wb97m-v` | charge-transfer character (donor-acceptor, transport junctions, π-stacks) — range-separated meta-GGA + VV10; dispersion is built in (no separate `disp`) (Mardirossian & Head-Gordon 2016) |
 | `pbe0` | non-Becke hybrid; common in solid-state work |
 | `m06-2x` | non-covalent interactions, thermochemistry |
 | `r2scan` + `d3bj` | meta-GGA at ~B3LYP accuracy for GGA cost; emerging standard |
 
-Plain `b3lyp` **without** dispersion is no longer publishable for any molecule
-> 10 atoms — reviewers flag it. Write the exact PySCF token in code (`wb97m-v`), the
+Plain `b3lyp` **without** a dispersion correction misses van der Waals binding, and
+reviewers expect a correction such as D3(BJ) [Grimme2010, Grimme2011]; the line at
+10 atoms is a rule of thumb *(source needed)*. Write the exact PySCF token in code (`wb97m-v`), the
 conventional form in prose ("ωB97M-V"); the spelling traps are in
-[`pyscf.md`](?doc=engines/pyscf.md).
+[`engines/pyscf.md`](?doc=engines/pyscf.md).
 
 ### 2.10 Maximum iteration counts
 
@@ -341,7 +371,7 @@ ceiling to stay under, not a target to aim at.
 > **Orbitals, not atoms** *(settled 2026-08-11, user)*. The block distributes the
 > **Hamiltonian**, whose dimension is the orbital count; SIESTA's DZP basis is
 > roughly ten orbitals per atom. So the bound is **`n_orbitals_est / mpi_np`**,
-> the same estimate BENCH-MARKS records beside `n_atoms` (`job-contracts.md`
+> the same estimate BENCH-MARKS records beside `n_atoms` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md)
 > § 3.3).
 
 **A consequence worth seeing, because it is the whole reason this is not a
@@ -354,8 +384,8 @@ formula.** The ceiling moves with the **basis**, not only the hardware:
 | ceiling on **4** ranks | `200/4 = 50` → **32** | `2000/4 = 500` → **256** |
 
 Same hardware, same rank count, a tenfold difference in the answer — and
-upgrading the basis on one system moves it again. That is why § 2.11 opens with
-*match the problem scale* and why a measurement beats a default.
+upgrading the basis on one system moves it again. That is why § 2.11's guidance is
+*scale- and hardware-dependent*, and why a measurement beats a default.
 
 #### Two states, because the engine already has an "auto"
 
@@ -377,7 +407,7 @@ benchmarked 24 down to 16; a preview in the browser would need a second copy of
 the rule.
 
 **Omitting a keyword is still a real answer** — the same shape as
-`Diag.Algorithm ScaLAPACK`, which [`siesta.md § 7`](?doc=engines/siesta.md) also
+`Diag.Algorithm ScaLAPACK`, which [`engines/siesta.md`](?doc=engines/siesta.md) § 7 also
 emits as *nothing*. It is the default answer, and needs no sentinel.
 
 #### The power-of-two rule, and what it actually applies to
@@ -402,19 +432,19 @@ Three qualifiers it carries:
 > softened into advice. Asking for a GPU and being given a CPU run that reports
 > success is the silent-wrong-answer class this project refuses everywhere else.
 
-**When the GPU is on AND the diagonaliser is ELPA, SIESTA makes the
-diagonaliser's block a power of two itself.** A set value is written verbatim
-under every target (`siesta/input.py` `_parallel_facts`) and nothing in
-molbuilder rounds it; SIESTA 5.4.2 rounds `Diag.BlockSize` down under GPU ELPA
-(item 3 above), so a non-power-of-two value never moves ELPA to the CPU.
+**How it is met: when the GPU is on AND the diagonaliser is ELPA, SIESTA makes the
+diagonaliser's block a power of two itself.** molbuilder writes a set value verbatim
+under every target (`siesta/input.py` `_parallel_facts`) and rounds nothing; SIESTA
+5.4.2 rounds `Diag.BlockSize` down under GPU ELPA (item 3 above), so a
+non-power-of-two value never moves ELPA to the CPU.
 
-`use_gpu` and `mpi_np` are both answered on the **staging** surface, and both
-are the person's. `use_gpu` is an ordinary option with a real default, chosen
-on Task setup ([`task-setup.md`](?doc=web/task-setup.md) § 6.2, user ruling
+`use_gpu` and `mpi_np` are both answered on the run card (the catalogue's
+`staging` group, never drawn on a parameter form), and both are the person's. `use_gpu` is an ordinary option with a real default, chosen
+on Task setup ([`web/task-setup.md`](?doc=web/task-setup.md) § 6.2, user ruling
 2026-08-16). `mpi_np` is stated on the run card or with `prep --np`, and
 refused at prep when stated nowhere. Nothing derives either from the machine.
 The launch counts and the memory cap carry one catalogue flag, `allocation`
-([`template.md`](?doc=engines/template.md) § 6.4 lists them).
+([`engines/template.md`](?doc=engines/template.md) § 6.4 lists them).
 
 | where | what happens to `BlockSize` |
 |---|---|
@@ -433,7 +463,7 @@ the interconnect and the node's memory layout at once. So `BlockSize` joins the
 benchmark's swept axes — `bench-result.json`'s `choice` carries the measured
 value alongside the rank and GPU counts, and, like them, it reaches a run when
 the person writes it into `job-request.json`'s `execution` block, where `prep` reads
-it ([`job-system.md § 7`](?doc=execution/job-system.md)).
+it ([`execution/job-system.md`](?doc=execution/job-system.md) § 7).
 
 > **This is the same trade as the rest of this document, one level down.** A tier
 > table tells you what value to *start* from; a measurement tells you what value
@@ -444,8 +474,8 @@ it ([`job-system.md § 7`](?doc=execution/job-system.md)).
 
 *(Sources: the code paths, the manuals shipped inside this machine's own
 `molbuilder-siesta-gpu` build, and the literature.  The launch mechanics
-live in [`running-a-job.md § 3.3`](?doc=execution/running-a-job.md); the
-declaration rule in [`generator.md § 4.3a`](?doc=execution/generator.md);
+live in [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.3; the
+declaration rule in [`execution/generator.md`](?doc=execution/generator.md) § 4.3a;
 this section is the* **why**, *so a benchmark matrix is designed rather
 than guessed.  Vocabulary used below, once: an MPI* **rank** *is one
 process of the parallel calculation; the* **deck** *is the engine input
@@ -459,7 +489,7 @@ problem at the heart of each SCF iteration, and only through the ELPA
 solver (with an ELPA `diag_algorithm` the deck writes `Diag.Algorithm` +
 `Diag.ELPA.GPU`; with ScaLAPACK it writes no `Diag.*` line and the GPU has no
 solve to run — the run is still prepared as asked,
-[`siesta.md`](?doc=engines/siesta.md) § 7). Everything else — building
+[`engines/siesta.md`](?doc=engines/siesta.md) § 7). Everything else — building
 the Hamiltonian and overlap matrices on the real-space grid, updating the
 density, computing forces — stays on the CPU ranks. So a "GPU run" is
 really a CPU parallel run whose most expensive step (the O(N³)
@@ -494,22 +524,16 @@ user, 2026-08-21): G is never derived from the rank count.
 
 — CPU trials at 32 and 64 total ranks; GPU trials at exactly 1, 2 and 4
 devices; each solver crossing every cell — a trial per cell and solver, each
-input file carrying its one solver. `mpi_np` is
-always the TOTAL rank count, N. The rules around `gpu_count` are
-refusals and fits said, never silent repairs: a device count past what the record says a node carries is
-**kept**, its fit saying so, the scheduler deciding
-([`execution/scheduler.md`](?doc=execution/scheduler.md) R6); a
-`(mpi_np, gpu_count)` pair that does not split into equal shares is **a
-trial like any other**, its split said at prep — 32 ranks on 3 GPUs, two
-devices carrying one rank more — the sentence a run's prep says
-(`ask.gpu_share_notes`); ELPA's advice below, equal shares, is about speed,
-which is what a benchmark measures, never a reason to refuse a cell; `gpu_count` on a bench whose `use_gpu` resolves to false
-**refuses** rather than being silently ignored; and a GPU benchmark with
-`gpu_count` absent **refuses**, naming it. What a node of a queue holds comes
-from `environment.json`: the hardware record probed where the GPUs are, or —
-behind a login node that has none — the partition's GPU inventory
-(`gpu: {"a100": 4}`) that `jobset probe` reads from the scheduler and stores on
-the domain row.
+input file carrying its one solver. `mpi_np` is always the TOTAL rank count, N.
+What prep does with each cell — kept with its fit said, an uneven split over the
+devices said, a `gpu_count` on a CPU benchmark refused, a GPU benchmark without one
+refused — is [`execution/generator.md`](?doc=execution/generator.md) § 4.3a (*The
+grid*, *Fit on the one queue*); ELPA's equal-shares advice below is about speed,
+which a benchmark measures, never a reason to refuse a cell. What a node of a queue
+holds is the machine record's — the hardware probed where the GPUs are, or, behind a
+login node with no GPU, the partition's GPU inventory (`gpu: {"a100": 4}`) that
+`jobset probe` stores on the queue's row
+([`execution/scheduler.md`](?doc=execution/scheduler.md) § 4).
 
 **The whole picture, one diagram:**
 
@@ -537,9 +561,9 @@ flowchart TD
     GPU -->|"each cell's fit on the queue said;<br/>a cell kept whatever it says"| GPU
     CPU --> TRIALS["× the value settings = the trials,<br/>each input file carrying its own values"]
     GPU --> TRIALS
-    TRIALS --> SHELF["submit: trials with the SAME resource ask<br/>share one scheduler job sized to fit them<br/>exactly — independent jobs, biggest first,<br/>CPU jobs hold no GPU"]
+    TRIALS --> SHELF["submit: trials with the SAME resource ask<br/>share one scheduler job sized to fit them<br/>exactly — independent jobs, CPU side then GPU side,<br/>each widest first; CPU jobs hold no GPU"]
     SHELF --> SUMM["summarize — run it any time:<br/>finished trials ranked, unfinished named,<br/>winner's ranks/cores/devices/values<br/>→ PRINTED for you to READ"]
-    SUMM --> RUN["prep task + launch task:<br/>the file fills in whatever your flags<br/>don't state; at launch the wrapper uses<br/>the devices actually granted"]
+    SUMM --> RUN["prep task + launch task:<br/>the file fills in whatever your flags<br/>don't state; at launch the run script uses<br/>the devices actually granted"]
 ```
 
 **How many ranks should share one GPU — what the sources say.** ELPA's
@@ -549,16 +573,18 @@ same number of ranks** (on a 34-core, 3-GPU node use 33 ranks — 11 per
 device — never 34); more than one rank per GPU is "the very common
 situation"; and when ranks share a device, run **MPS** — NVIDIA's
 Multi-Process Service, the mechanism that lets several processes compute
-on one GPU *concurrently* instead of taking turns — which the guide says
+on one GPU *concurrently*, through the GPU's **Hyper-Q** hardware queues,
+instead of taking turns — which the guide says
 improves performance "quite dramatically" (started once per node; the
-molbuilder wrapper starts and stops a per-job MPS automatically).  This
-sharing regime is the measured territory of the ELPA2 GPU paper
-(`references.bib: Yu2021` — Yu et al., *Comput. Phys. Commun.* **262**,
-107808, 2021), and MPS admits at most **48 processes per device** on the
-A100's generation (`references.bib: NvidiaMPS`). **This stack's ELPA is
-built without NCCL** (checked in its build log), which is why about 4 ranks
-per GPU with MPS is the point to state on the run card for this kind of build
-— the wrapper has no default of its own (`execution/architecture.md` § 5.2);
+run script starts and stops a per-job MPS itself — when, and how to turn it
+off, is [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.3).  This
+sharing regime is the measured territory of the ELPA2 GPU paper [Yu2021], and
+MPS admits at most **48 processes per device** on the A100's generation
+[NvidiaMPS]. **This stack's ELPA is built without NCCL** (checked in its build
+log), so without MPS the ranks sharing a GPU serialise on its driver context —
+which is why about 4 ranks per GPU with MPS is the point to state on the run
+card for this kind of build — the run script has no default of its own
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2);
 what NCCL is and when it would change this is answered at the end of this
 section.
 
@@ -574,24 +600,24 @@ line on the device. **Threads are not required for GPU sharing** — one
 core per rank is a complete layout; giving each rank more cores (C > 1)
 helps only the CPU phases of the step, and only as far as this SIESTA
 build's OpenMP threading actually scales. **How many threads a rank gets
-is yours to state**, on the run card or at prep, on CPU and GPU alike: prep
-refuses a run whose threads are not stated, and nothing fills one in — not a
-thread per rank, not the node's spare cores (`placement.launch_refusal`;
-`execution/architecture.md` § 5.2). The math libraries are pinned to one
-thread in every mode, so the threads you state can never oversubscribe the
-cores. On mainline SIESTA one thread a rank and more ranks is usually the
-faster layout; a measurement tells — declare `omp_threads` as an axis, and
-the winning C is reported for you to write into `execution`.  One
+is yours to state**, on the run card or at prep, on CPU and GPU alike — nothing
+fills it in ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2). The
+math libraries are pinned to one thread in every mode, so the threads you state can
+never oversubscribe the cores. On mainline SIESTA one thread a rank and more ranks
+is usually the faster layout; a measurement tells — declare `omp_threads` as an
+axis, and the winning C is reported for you to write into `execution`.  One
 declaration measures the full-node layouts: `mpi_np: [24, 48]` ×
 `omp_threads: [1, 2]` × `gpu_count: [1, 2, 4]` enumerates each rank count
 over one, two and four GPUs — `G4N48`, `G2N48`, `G1N48` (48 ranks on one
-device, at the MPS ceiling) among them — with one and two threads each, every cell declared
-and kept with its fit (a 48-rank, two-thread cell on a 48-core GPU node is
-said to fit no node there) — and the verdict, not the ceiling, picks.
+device, at the MPS ceiling) among them — with one and two threads each; every
+cell is kept with its fit said (a 48-rank, two-thread cell on a 48-core GPU node
+fits no node there; [`execution/generator.md`](?doc=execution/generator.md) § 4.3a) —
+and the verdict, not the ceiling, picks.
 
 **Memory on the card is usually not the limit.** A ~440-heavy-atom
 junction with a DZP basis is roughly a 6–7 thousand orbital problem; one
-dense double-precision matrix of that size is ~0.4–0.8 GB, so even
+dense real double-precision matrix of that size is ~0.3–0.4 GB (complex:
+~0.6–0.8 GB), so even
 several ranks' working copies sit far below an 80 GB A100. What fills up
 first is the GPU's compute capacity and the CPU↔GPU data transfers — and
 *where* that happens depends on the hardware and the problem size, which
@@ -606,7 +632,7 @@ in what `summarize` prints, for you to write into `execution` — where
 a device count is stated as `gpu_count`, or at prep with `--gpus`. **(2)** A GPU run states its device count —
 `gpu_count` on its run card, or `--gpus` at its prep — and one that states
 none is refused at prep: there is no default
-([`execution/gpu.md`](?doc=execution/gpu.md) G5). **(3)** At launch, the wrapper
+([`execution/gpu.md`](?doc=execution/gpu.md) G5). **(3)** At launch, the run script
 counts the devices the scheduler actually granted, spreads the ranks over
 the devices as evenly as they divide, pins each rank's memory to the socket that owns
 its GPU, and starts MPS when ranks outnumber devices — so the run adapts
@@ -617,13 +643,13 @@ to the real allocation whatever the paperwork said.
 A trial costs its setup time plus 3 capped SCF iterations, and is killed if
 it exceeds the per-trial time bound — but **only when you state one**
 (`--trial-timeout`). Unstated, no per-trial bound exists. Nothing is derived
-(`submission.md` S2), so no trial is killed by a bound nobody stated. The
+([`execution/submission.md`](?doc=execution/submission.md) S2), so no trial is killed by a bound nobody stated. The
 rules below are each an economy: how to get the answer —
 which configuration to run at — for the least machine time.
 
 - **Warm-up is already excluded *inside* one run — never pay for a second
   run to skip it.** The timing keeps only the later iteration-to-iteration
-  intervals ([`job-system.md § 7`](?doc=execution/job-system.md)), so
+  intervals ([`model/parse.md`](?doc=model/parse.md) § 5c), so
   program start-up, grid initialisation and the first iteration's one-time
   work never enter s/iter. Running each trial twice and keeping the second
   would double the cost and measure a *different* calculation — a run
@@ -656,7 +682,7 @@ which configuration to run at — for the least machine time.
   nobody plans to run.
 - **Cut the cross product, keep the coverage.** Every value setting you
   declare with several points multiplies the whole grid
-  ([`generator.md § 4.3a`](?doc=execution/generator.md)), so:
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a), so:
   (a) leave `block_size` undeclared first — § 2.11's automatic pick
   adapts it to each trial's rank count, and the axis is worth declaring
   only when the verdict is close; (b) **stage the rounds**: round 1
@@ -670,59 +696,36 @@ which configuration to run at — for the least machine time.
   shape under each value, which is precisely the comparison wanted;
   (c) when one side's extra trials are the cost, bench one side at a time
   (`use_gpu` with a single point per round).
-- **Nothing idles inside a submitted job** *(user, 2026-08-21: "lighter
-  tasks scheduled for heavy resource idling for hours is not a good use
-  of cpu time")*. Trials that ask for exactly the same resources — the
-  same ranks, cores and devices; call that shared ask a **shelf** — ride
-  ONE scheduler job together, sized to fit them exactly. So a 32-rank
-  trial never sits inside a 128-core allocation idling 96 cores, and a
-  1-GPU trial never holds a 4-GPU grant. The value settings are what
-  make shelves well-populated — every solver × block-size combination
-  shares its shape's shelf — which is what keeps the number of queue
-  submissions at the number of shelves, not the number of trials.
+- **Nothing idles inside a submitted job**: trials with exactly the same
+  ask — the same ranks, cores and devices — share one job sized to fit them,
+  a **shelf**, and every value setting rides its shape's shelf, so a wide value
+  axis costs trials, not queue submissions
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a, *The shelves*).
 - **Declare the ladder, stop when the trend is clear** *(user,
   2026-08-21: "if we know that the performance downgrades dramatically
-  in the middle, we already know the answer")*. The shelves submit
-  **biggest ask first** — they are independent scheduler jobs with no
-  ordering dependency, so this costs nothing and starts the
-  longest queue wait ticking earliest, overlapping it with the smaller
-  shelves' runs (short small jobs slot into scheduler gaps quickly). A
-  four-device job waiting in the queue therefore delays **nothing**, and
-  a verdict need not wait for it. Watch `bench-group*.log` (each trial's
-  start, finish, exit code and duration, live) or run `summarize bench`
-  at any moment — **it is safe and honest while the bench runs**:
-  finished trials are ranked, unfinished ones are listed with their own
-  state — queued, running, failed, not run — never a failure of the set,
-  and the coverage
-  line states how partial the verdict is; a later summarize refreshes
-  the record over the fuller evidence (and rewrites its report from it). When the curve has clearly bent, `scancel` the
-  remaining jobs — or skip the formal verdict entirely and set the run
-  parameters yourself: explicit flags outrank everything, and the record
-  keeps whatever completed. The declared matrix is an *upper bound* on
-  cost, not a commitment. One honest caveat: submission marks every
-  included trial as launched, and a trial is launched once. `launch bench`
-  passes over it, and refuses it when you name it. To measure it again, go
-  back to the state saved before the benchmark's prep and prepare it anew
-  ([`project-layout.md`](?doc=execution/project-layout.md) § 1.5a).
+  in the middle, we already know the answer")*. The shelves go CPU side
+  first, then GPU side, each side widest first, each its own job with no
+  ordering between them
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.3a, *The shelves*), so
+  the expensive measurements land first and a verdict need not wait for a device
+  job still queued. Watch `launch/bench-group*.log` (each trial's start, finish,
+  exit code and duration, live) or run `summarize bench` at any moment — **it is
+  safe and honest while the bench runs**: finished trials are ranked, unfinished
+  ones listed in their own state — queued, running, failed, not run — never a
+  failure of the set, and a coverage line says how partial the verdict is
+  (§ 4.3a there, *The summary*). When the curve has clearly bent, `scancel` the
+  remaining jobs — or skip the verdict and set the run parameters yourself:
+  explicit flags outrank everything, and the record keeps whatever completed. The
+  declared matrix is an *upper bound* on cost, not a commitment; a trial sent is
+  not sent again (§ 4.3a there, *A trial is launched once*).
 
-**The record keeps what was asked AND what actually ran** *(user
-question, 2026-08-21)*. Values you never typed are not lost: every
-trial's rendered input file (kept forever in its `bench-…/` directory)
-holds each value molbuilder set, whether you stated it or prep derived
-it — and `bench-result.json` records, per trial, the *asked* side (the
-requested ranks/cores/devices, the declared values, the input file's
-eigensolver and requested BlockSize) **beside the *ran* side, read back
-from the run's own output**: the rank count SIESTA itself reported, the
-thread count the wrapper exported, **the block size SIESTA settled on** —
-recovered even when the input file carried no `BlockSize` line at all
-(§ 2.11's *automatic* state) — the eigensolver actually used, and ELPA's
-GPU marker. Where the two sides disagree on ranks, threads or solver, the
-trial is flagged and **barred from winning** — a trial that quietly fell
-back from the GPU must not be ranked as a GPU number. The block size is
-deliberately recorded but *not* treated as a disagreement, because SIESTA
-shrinking it to fit the rank count, and rounding it to a power of
-two under GPU ELPA, are documented behaviour of the engine — adaptation, not a lie
-(`bench/result.py::parse_effective_run` / `compare_asked_to_ran`).
+**The record keeps what was asked and what actually ran** *(user question,
+2026-08-21)*: every trial's rendered deck stays in its `bench-…/` folder, and a
+trial whose ranks, threads or eigensolver, read back from its own output, differ
+from what it asked — one that quietly fell back from the GPU — is barred from
+winning; the block size SIESTA settled on is recorded, even where § 2.11's
+*automatic* state wrote no `BlockSize`, and never counted as a difference
+([`execution/generator.md`](?doc=execution/generator.md) § 4.3a, *The summary*).
 
 **Would `WITH_NVIDIA_NCCL` help?** *(user question, 2026-08-21; read from
 the stack's own source, ELPA 2023.11.001.)* **What it does, plainly**:
@@ -755,15 +758,17 @@ flowchart TD
     Q2 -->|"PHB / PXB / SYS<br/>(the GPUs talk over PCIe)"| STOP2["Gains are modest over PCIe —<br/>probably not worth a rebuild."]
     Q2 -->|"NV#<br/>(NVLink — direct GPU wiring)"| Q3{"module spider nccl<br/>— a NCCL matching the<br/>CUDA toolkit available?"}
     Q3 -->|"no"| STOP3["Nothing to build against<br/>without installing it — an<br/>environment change, the user's call."]
-    Q3 -->|"yes"| GO["Rebuild molbuilder-siesta-gpu with<br/>--enable-gpu-ccl=nccl as an EXPERIMENT<br/>(user-approved environment change), then<br/>bench it as its own round — its numbers<br/>are its build's (generator.md § 4.3a)."]
+    Q3 -->|"yes"| GO["Rebuild molbuilder-siesta-gpu with<br/>--enable-gpu-ccl=nccl as an EXPERIMENT<br/>(user-approved environment change), then<br/>bench it as its own round — its numbers<br/>are its build's (the rule below)."]
 ```
 
-**One last rule, stated once more**
-([`generator.md § 4.3a`](?doc=execution/generator.md)): CPU numbers carry
-across partitions built from the same silicon; GPU numbers belong to the
-build that produced them; and the verdict is a *report*
-(what `summarize` prints) — the trade between *fastest* and *soonest
-scheduled* stays yours, and stays unmade until you write it down.
+**What crosses, and what stays yours.** Which part of a verdict carries to
+another queue — the winning shape and mechanism, where the node is the same kind;
+never a trial's measurements — is
+[`execution/generator.md`](?doc=execution/generator.md) § 4.4a; on the GPU one more
+condition holds: GPU numbers belong to the build that produced them. Nothing
+applies the verdict: the report `summarize` prints is yours to copy, and the trade
+between *fastest* and *soonest scheduled* stays unmade until you write it down
+(§ 4.4 there).
 
 ---
 
@@ -773,31 +778,35 @@ scheduled* stays yours, and stays unmade until you write it down.
 
 *§ 3.1 below is a keyword map; this is the tier map.*
 
-**The same tier name means a different force threshold on each engine.** At
-1 Ha/Bohr = 51.42 eV/Å:
+**The same tier name means a different force threshold on each engine**
+*(measured 2026-08-11)*. At 1 Ha/Bohr = 51.42 eV/Å:
 
-| tier | SIESTA `MD.MaxForceTol` | PySCF `gmax` | …in eV/Å | which is tighter on max force |
+| tier (stage) | SIESTA `MD.MaxForceTol` | PySCF `gmax` | …in eV/Å | which is tighter on max force |
 |---|---|---|---|---|
-| **loose preopt** | 0.05 eV/Å | 2.0×10⁻³ Ha/Bohr | **0.103** | **SIESTA, by 2×** |
-| **publishable** | 0.04 eV/Å | 4.5×10⁻⁴ | **0.023** | **PySCF, by 1.7×** |
-| **tight** (crystal/surface) | 0.01 eV/Å | 2.0×10⁻⁴ | **0.0103** | *they coincide* |
-| **very-tight** (molecule vib) | — | 1.5×10⁻⁵ | **0.0008** | PySCF only |
+| **loose preopt** (`coarse`) | 0.05 eV/Å | 2.0×10⁻³ Ha/Bohr | **0.103** | **SIESTA, by 2×** |
+| **publishable** (`medium`) | 0.04 eV/Å | 4.5×10⁻⁴ | **0.023** | **PySCF, by 1.7×** |
+| **tight** (`tight`; crystal/surface) | 0.01 eV/Å | 2.0×10⁻⁴ | **0.0103** | *they coincide* |
+| **very-tight** (molecule vib, opt-in) | — | 1.5×10⁻⁵ | **0.0008** | PySCF only |
 
 **Read the last column downward: the two engines cross over.** PySCF's *loose*
 stage is twice as permissive as SIESTA's on max force, its *publishable* stage is
 nearly twice as strict, and at *tight* they land on the same number to 3%. That
 is not sloppiness in either ladder — each tier was set from its own engine's
-conventions (Gaussian's `OPT` defaults for PySCF, crystal-relaxation practice for
-SIESTA) and they simply do not scale together.
+conventions (Gaussian's `OPT` defaults for PySCF; for SIESTA, its own
+`MD.MaxForceTol` default at publishable and crystal-relaxation practice at tight)
+and they simply do not scale together.
 
 > **So "PySCF is stricter at the same tier" is true overall and false at loose,
 > and the difference matters.** It is stricter because geomeTRIC demands **all
-> five** criteria — max and rms gradient, max and rms step, and the energy change
-> — while SIESTA checks **max force alone** (§ 3.1's *not checked* rows). At
-> *publishable* and *tight* it is stricter on that one criterion too. **At
-> *loose* it is not**, and a PySCF stage-1 geometry is correspondingly rougher
-> than a SIESTA stage-1 one. That is fine — a warm-up is meant to be rough — but
-> it is the wrong thing to assume when comparing the two.
+> five** criteria — max and rms gradient (`geom_gmax`, `geom_grms`), max and rms
+> step (`geom_dmax`, `geom_drms`), and the energy change (`geom_etol`), the
+> convention of Gaussian's `OPT` (Schlegel 2011) — while SIESTA checks **max
+> force alone** (§ 3.1's *not checked* rows); so at the same max-force number a
+> PySCF run takes more steps to declare success. At *publishable* and *tight* it
+> is stricter on that one criterion too. **At *loose* it is not**, and a PySCF
+> `coarse` geometry is correspondingly rougher than a SIESTA `coarse` one. That is
+> fine — a warm-up is meant to be rough — but it is the wrong thing to assume when
+> comparing the two.
 
 **What this means when you port a calculation.** Matching tier *names* across
 engines does not match the physics; matching the number does. If you need a
@@ -822,7 +831,7 @@ For users who know one engine and want the other's equivalent.
 | Max SCF cycles | `MaxSCFIterations` | `mf.max_cycle` | integer |
 | Discretisation | `MeshCutoff` (Ry) | *(basis-determined)* | Ry / — |
 | Basis | NAO via `PAO.BasisSize` (default DZP) | `cfg.basis` (Gaussian, default def2-SVP) | string |
-| k-grid | `kgrid_Monkhorst_Pack` | *(gas-phase only)* | tuple |
+| k-point grid | `kgrid_Monkhorst_Pack` | *(gas-phase only)* | tuple |
 
 ---
 
@@ -832,7 +841,8 @@ Both engines ship three tiers as stage presets. A description starts as one
 stage, `coarse`, carrying no overrides — it runs the template's own values, not
 the coarse tier's. `--stage-strategy` names the tiers it
 is written with (`publishable`: coarse + medium; `vib-quality`: all three;
-`loose-only`: coarse), and Task setup's presets add a tier later. No stage is
+`loose-only`: coarse — the one table both engines read,
+`config/stages.py::STAGE_STRATEGY_PRESETS`), and Task setup's presets add a tier later. No stage is
 switched off.
 
 **One rule builds it for every engine** (`jobset/ladder.py::engine_ladder(
@@ -842,9 +852,9 @@ engine, strategy)`): one `task.Stage` per tier of the engine's stage presets
 PYSCF_STAGE_PRESETS`) — that tier's values as its `overrides`, the tiers the
 strategy runs. The presets are the **one** place the values enter, so nothing
 can drift from them. The stage names are `coarse` / `medium` /
-`tight` on both engines. The ladder is declared in `task.json` and executes
-the same way on both — N decks, N jobs
-([`stages.md § 1.1a`](?doc=engines/stages.md)).
+`tight` on both engines (`config/stages.py::STAGE_NAMES`; § 1's table). The ladder is declared in `task.json`;
+one deck per stage; which stages share a job:
+[`execution/job-request.md`](?doc=execution/job-request.md) § 3.3.
 
 **A calculation kind grades what its science grades.** These tiers grade a
 relaxation; a kind that measures at a relaxed geometry has other settings to
@@ -854,7 +864,7 @@ grade, and its pair in the kind table carries its own tiers
 cutoff, 5 / 10 / 20 eV, and carry no relaxation setting — its relaxation is
 this table's tight tier whichever of its own tiers a stage takes, the kind's
 recommendation (§ 2.3;
-[`vibration.md`](?doc=engines/vibration.md) § 3.1). **The tiers a
+[`engines/vibration.md`](?doc=engines/vibration.md) § 3.1). **The tiers a
 calculation is offered come through one door**,
 `jobset/ladder.py::tiers_of(kind, engine)`: the pair's own; none for a pair
 with a ladder of its own and no tiers of its own (a PySCF vibration, a
@@ -863,26 +873,32 @@ stage table's starting columns ask it
 ([`web/task-setup.md`](?doc=web/task-setup.md) § 5, § 9), so an optimization
 is offered these tiers and a vibration never a relaxation's coarse tier.
 
-> **No ladder carries a policy between stages: the next stage runs only when a
-> person launches it.** What a stage does at its step budget is its own: a
-> SIESTA stage stops; a PySCF stage follows its `on_nonconvergence` (`halt` by
-> default). A stage that exhausts its budget leaves its geometry behind; the next stage
-> exists only because somebody looked at that result and prepared it. That is
-> the judgement the policy was trying to encode, made where the evidence is.
+> **No ladder carries a policy between stages, on either engine: the next stage
+> runs when a person launches it.** Running out of steps means the same thing in
+> both: the stage stops, and you decide — a SIESTA stage stops; a PySCF stage
+> follows its `on_nonconvergence` (`halt` by default). A stage that exhausts its
+> budget leaves its geometry behind, and the next stage runs on it because
+> somebody looked at that result and launched it — or named both groups at one
+> launch, a sequence of groups, which is that judgement made in advance: inside
+> the one job each later group is launched when the one before has finished, and
+> a run that does not finish ends the job there
+> ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of
+> groups*). That is the judgement a policy would try to encode, made where the
+> evidence is.
 >
-> A SIESTA ladder emits no edges
-> ([`project-layout.md`](?doc=execution/project-layout.md) § 1.6), so no field
-> decides one. **`on_nonconvergence` is a PySCF field of one deck**: what
-> THIS stage does when geomeTRIC reports its criteria unmet at the step budget —
-> stop, re-enter from the geometry reached, or take it. That is a property of one
-> deck, not of an edge between two, and it is
-> [`pyscf.md § 3`](?doc=engines/pyscf.md)'s to describe.
+> Nothing links one stage to the next by itself — no scheduler dependency, no
+> queued follow-on ([`execution/project-layout.md`](?doc=execution/project-layout.md)
+> § 1.6) — so no field decides what happens between them. **`on_nonconvergence`
+> is a PySCF field of one deck**: what THIS stage does when geomeTRIC reports its
+> criteria unmet at the step budget — stop, re-enter from the geometry reached, or
+> take it. That is a property of one deck, not of a link between two, and it is
+> [`engines/pyscf.md`](?doc=engines/pyscf.md) § 3's to describe.
 
 | Stage (tier) | SIESTA | PySCF |
 |---|---|---|
-| **stage 1** (loose preopt) | CG · 600 steps · force 0.05 eV/Å · Δx 0.20 Å | `geometric` · 50 steps · `gmax` 2×10⁻³ · `conv_tol` 1×10⁻⁷ |
-| **stage 2** (publishable) | Broyden · 200 · 0.04 eV/Å · 0.05 Å | `geometric` · 200 · `gmax` 4.5×10⁻⁴ · `conv_tol` 1×10⁻⁹ |
-| **stage 3** (tight) | Broyden · 100 · 0.01 eV/Å · 0.02 Å | `geometric` · 100 · `gmax` 2×10⁻⁴ · `conv_tol` 1×10⁻¹⁰ |
+| **`coarse`** (loose preopt) | CG · 600 steps · force 0.05 eV/Å · Δx 0.20 Å | `geometric` · 50 steps · `gmax` 2×10⁻³ · `conv_tol` 1×10⁻⁷ |
+| **`medium`** (publishable) | Broyden · 200 · 0.04 eV/Å · 0.05 Å | `geometric` · 200 · `gmax` 4.5×10⁻⁴ · `conv_tol` 1×10⁻⁹ |
+| **`tight`** (tight) | Broyden · 100 · 0.01 eV/Å · 0.02 Å | `geometric` · 100 · `gmax` 2×10⁻⁴ · `conv_tol` 1×10⁻¹⁰ |
 
 > **These numbers restate the sections that own them, and each engine's
 > authority is a different section.** SIESTA's force tolerance is § 2.3's
@@ -897,30 +913,25 @@ is offered these tiers and a vibration never a relaxation's coarse tier.
 > `tests/data/the_deck.toml`, their numbers copied from those tables. The rest
 > — this table, and § 2.10's step budgets — are read by people only.
 
-**The geometry flows from each stage to the next, and the optimizer history is
-reset at the boundary (§ 5). Both engines flow it the same way: a stage ends, a
-person looks at it, and the next stage's launch takes the newest finished run of
+**The geometry flows from each stage to the next; the optimizer's history does
+not cross a change of optimizer, and geomeTRIC's never crosses (§ 5). Both engines flow it the
+same way: a stage ends, a person looks at it (or named the next group with it at
+one launch, above), and the next stage's launch takes the newest finished run of
 the stage before it, or the run named with `--from`.**
 
 ```mermaid
 flowchart LR
-    S1["stage 1 · loose"] --> L1{{"you look at it"}}
-    L1 -->|"launch task … --from &lt;attempt&gt;<br/>copies the geometry + density"| S2["stage 2 · publishable"]
-    S2 --> L2{{"you look at it"}} -->|"launch task …"| S3["stage 3 · tight"]
+    S1["coarse · loose preopt"] --> L1{{"you look at it"}}
+    L1 -->|"launch task … --from &lt;run&gt;<br/>copies the geometry + density"| S2["medium · publishable"]
+    S2 --> L2{{"you look at it"}} -->|"launch task …"| S3["tight · tight"]
 ```
 
 What each engine copies at that boundary is its own vocabulary and the only thing
 that differs: SIESTA's `.XV` and `.DM`, PySCF's `<JOB>_optimized.xyz` and
-`<JOB>.chk` ([`job-contracts.md § 4.2a`](?doc=execution/job-contracts.md)).
+`<JOB>.chk` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a).
 
-Both ladders are N decks and N jobs
-([`stages.md`](?doc=engines/stages.md) § 1.1a); what a PySCF stage does at its
-step budget is that deck's `on_nonconvergence`
-([`pyscf.md`](?doc=engines/pyscf.md) § 3).
-
-What the values look like emitted. **Both engines emit one deck per stage**
-([`stages.md` § 1.1a](?doc=engines/stages.md)), so what follows is the `medium`
-stage of each — the same tier, in each engine's own syntax:
+What the values look like emitted — the `medium` stage of each engine, the
+same tier in each engine's own syntax:
 
 ```python
 # PySCF: <label>_02_medium.py -- this stage's targets, each a named constant
@@ -945,7 +956,7 @@ mol_eq, _GEOM_CONVERGED = _mb_relax(
 ```
 
 ```fdf
-# SIESTA: the stage-2 (publishable) MD block
+# SIESTA: the medium stage's (publishable) MD block
 MD.TypeOfRun      Broyden
 MD.Steps     200
 MD.MaxForceTol    0.04 eV/Ang
@@ -962,17 +973,24 @@ own is ScaLAPACK); PySCF `mf.max_cycle` 100, `def2-SVP`, `B3LYP`+`d3bj`,
 
 ## 5. Restart / continuation
 
-| Scenario | SIESTA | PySCF |
-|---|---|---|
-| Resume from the last accepted step | `MD.UseSaveCG .true.` + `MD.UseSaveXV .true.` (keep CG history + geometry; `MD.UseSaveCG` is CG-only) | the geometry each step reached, kept in `_optimized.xyz` (written after every geomeTRIC step, as SIESTA's `.XV`), and `<JOB>.chk`, which a continuing stage reads (geometry and density) — so a stage stopped short, halted or killed, continues from where it got to; geomeTRIC's own step history starts afresh (`pyscf.md` § 3) |
-| Restart with the geometry but reset optimizer history | not a setting: `restart` writes the group with one answer; a stage that is not CG reads no `.CG` (row 3) | a continuing stage already does this — geomeTRIC's step history always starts afresh; `--cold` copies nothing, the geometry included |
-| Switch optimizer at a stage boundary | Broyden and FIRE keep no history file; the deck writes `MD.UseSaveCG` for a CG stage only, so the old `.CG` is not read | not applicable — geomeTRIC is the one optimizer |
+What a continuing stage takes, per engine — SIESTA's `.XV`, `.DM` and `.CG`, PySCF's
+`<JOB>.chk` and `<JOB>_optimized.xyz` — is
+[`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.3.4; the one
+field that sets the engine's restart keywords (`MD.UseSaveCG`, `MD.UseSaveXV`, …),
+[`execution/run-identity.md`](?doc=execution/run-identity.md) § 4; which files carry
+and when, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 4.2a. The
+tuning question is the optimizer's history:
 
-**Why keep CG history on a resume but reset on a tier switch.** CG's conjugate basis
-builds up over moves; discarding it wastes ~5–10 moves of warm-up. But when you
-tighten `MD.MaxDispl` or switch CG → Broyden, the old basis is *poisoned* by the
-over-shoot pattern that triggered the switch — keeping it re-creates the same
-oscillation.
+**Why keep CG history on a resume but not across a change of optimizer.** CG's
+conjugate basis builds up over moves; discarding it wastes ~5–10 moves of warm-up.
+But when the optimizer changes — CG → Broyden, as the shipped ladder does from its
+`coarse` stage to its `medium` (`config/siesta.py`, `SIESTA_STAGE_PRESETS`) — the CG
+basis means nothing to the new optimizer, and the `.CG` is withheld
+(`siesta/warm-files.toml`: `requires_same = "optimizer"`); Broyden and FIRE keep no
+history file. A CG stage that only tightens `MD.MaxDispl` carries it. PySCF's
+geomeTRIC keeps no step history across stages at all: each stage's starts afresh
+from the geometry and density it is handed
+([`engines/pyscf.md`](?doc=engines/pyscf.md) § 3).
 
 ---
 
@@ -984,13 +1002,18 @@ Walking the 2026-06-23 case through the framework:
 |---|---|---|
 | Target use? | Transport (NEGF — the electron-transport method — on a relaxed geometry) | **publishable** tier for the relax (the NEGF is its own quality axis) |
 | Material class? | organic-on-metal interface, vdW | **Broyden**, not CG (§ 2.1) |
-| Cell? | 4×4×1 surface supercell | 6×6×1 k-grid (§ 2.7) |
+| Cell? | 4×4×1 surface supercell | 6×6×1 k-point grid (§ 2.7) |
 | Current state? | CG oscillating 0.09–0.5 eV/Å for 20+ moves | the *optimizer + step cap* are wrong, not the threshold |
-| Stage-2 `.fdf` | `MD.TypeOfRun Broyden`, `MD.MaxDispl 0.02`, `MD.MaxForceTol 0.04`, `DM.Tolerance 1e-4`, `MeshCutoff 350 Ry` | publishable tier, **but the step cap is tightened to 0.02 Å** (the § 2.1 fix that kills the CG oscillation — the rest is the publishable column) |
+| `medium` stage `.fdf` | `MD.TypeOfRun Broyden`, `MD.MaxDispl 0.02`, `MD.MaxForceTol 0.04`, `DM.Tolerance 1e-4`, `MeshCutoff 350 Ry` | publishable tier, **but the step cap is tightened to 0.02 Å** (the § 2.1 fix that kills the CG oscillation — the rest is the publishable column) |
 
 ---
 
 ## References
+
+Works with an entry in `docs/science/references.bib` (the References index reads it,
+[`web/tabs.md`](?doc=web/tabs.md) § 5.6) are
+cited by key in the text (`[Soler2002]`); the others are cited by author and year,
+and their full reference is here.
 
 - **CG** — Hestenes & Stiefel, *J. Res. NBS* **49**, 409 (1952); Polak & Ribière, *Rev.
   Fr. Inf. Rech. Opér.* **3**, 35 (1969).
@@ -1001,27 +1024,27 @@ Walking the 2026-06-23 case through the framework:
 - **geomeTRIC** (translation-rotation internal coordinates) — Wang & Song, *J. Chem.
   Phys.* **144**, 214108 (2016).
 - **Redundant internal coordinates** — Pulay & Fogarasi, *J. Chem. Phys.* **96**, 2856 (1992).
-- **SIESTA method** (PAO basis, `MeshCutoff`) — Soler et al., *J. Phys.: Condens.
+- **SIESTA method** (PAO basis, `MeshCutoff`) — [Soler2002]: Soler et al., *J. Phys.: Condens.
   Matter* **14**, 2745 (2002).
-- **k-grid sampling** — Monkhorst & Pack, *Phys. Rev. B* **13**, 5188 (1976).
+- **k-point grid sampling** — Monkhorst & Pack, *Phys. Rev. B* **13**, 5188 (1976).
 - **def2 basis family** — Weigend & Ahlrichs, *Phys. Chem. Chem. Phys.* **7**, 3297 (2005).
 - **def2-universal-JK-fit auxiliary** (the hybrid-DFT auto-pick) — Weigend, *J. Comput.
   Chem.* **29**, 167 (2008). (The Coulomb-only *J-fit* set is Weigend, *PCCP* **8**, 1057, 2006.)
-- **B3LYP** — Becke, *J. Chem. Phys.* **98**, 5648 (1993). **D3(BJ) dispersion** —
-  Grimme et al., *J. Chem. Phys.* **132**, 154104 (2010); *J. Comput. Chem.* **32**, 1456 (2011).
+- **B3LYP** — [Becke1993]: Becke, *J. Chem. Phys.* **98**, 5648 (1993). **D3(BJ) dispersion** —
+  [Grimme2010, Grimme2011]: Grimme et al., *J. Chem. Phys.* **132**, 154104 (2010); *J. Comput. Chem.* **32**, 1456 (2011).
 - **ωB97M-V** — Mardirossian & Head-Gordon, *J. Chem. Phys.* **144**, 214110 (2016).
 - **PBE0** — Adamo & Barone, *J. Chem. Phys.* **110**, 6158 (1999). **M06-2X** — Zhao &
   Truhlar, *Theor. Chem. Acc.* **120**, 215 (2008). **r²SCAN** — Furness et al., *J.
   Phys. Chem. Lett.* **11**, 8208 (2020).
-- **Surface-DFT force convention** (`EDIFFG = -0.01`) — VASP documentation; Hammer &
-  Nørskov, *Adv. Catal.* **45**, 71 (2000).
-- **PySCF** — Sun et al., *J. Chem. Phys.* **153**, 024109 (2020).
-- **ELPA2 GPU port** (the multi-rank-per-GPU + MPS regime § 2.12 samples) — Yu
-  et al., *Comput. Phys. Commun.* **262**, 107808 (2021).
-  (`science/references.bib: Yu2021` carries the full entry.)
+- **Surface-DFT force convention** (`EDIFFG = -0.01`) — VASP's documentation of
+  the `EDIFFG` tag; the value is a common setting in VASP surface work, cited in
+  § 2.3 as a convention *(source needed: the page)*.
+- **PySCF** — [Sun2020]: Sun et al., *J. Chem. Phys.* **153**, 024109 (2020).
+- **ELPA2 GPU port** (the multi-rank-per-GPU + MPS regime § 2.12 samples) —
+  [Yu2021]: Yu et al., *Comput. Phys. Commun.* **262**, 107808 (2021).
 - **NVIDIA MPS** (concurrent kernel execution for ranks sharing a device; the
-  48-client ceiling) — NVIDIA, *CUDA Multi-Process Service: Overview*.
-  (`science/references.bib: NvidiaMPS`.)  The equal-ranks-per-GPU and
+  48-client ceiling) — [NvidiaMPS]: NVIDIA, *CUDA Multi-Process Service: Overview*.
+  The equal-ranks-per-GPU and
   daemon-once-per-node rules are ELPA's own, in the
   `documentation/PERFORMANCE_TUNING.md` of the ELPA source tree shipped
   inside the `molbuilder-siesta-gpu` build.

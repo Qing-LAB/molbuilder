@@ -157,7 +157,7 @@ def _ran_again(stage):
 #: script, the command, the Results tab -- the path named, from the
 #: calculation's folder, the run whose result it holds -- a path inside a
 #: run, that run; the calculation's folder or its stage's, the newest
-#: (`model/datafiles.md` § 5a; `engines/vibration.md` § 5.11, part 10) --
+#: (`model/datafiles.md` § 5a; `engines/vibration-raman.md` § 2) --
 #: and the sentence saying which run it read, first among what it says,
 #: wherever the path named is not the run's own folder or its result
 #: (`None`): the user, 2026-12-02, "it has to be explicit".
@@ -191,7 +191,7 @@ _WHICH_RUN = {
 @pytest.mark.parametrize("row", list(_WHICH_RUN))
 def test_a_path_inside_a_run_exports_that_run(row, co2, tmp_path,
                                               web_client):
-    """`model/datafiles.md` § 5a, `engines/vibration.md` § 5.11, part 10 (the
+    """`model/datafiles.md` § 5a, `engines/vibration-raman.md` § 2 (the
     user, 2026-12-01: "The run the path names"): on a calculation whose
     stage ran twice, a path inside a run -- its result, its folder, a file
     of one of its calls -- exports that run, at a script and at the Results
@@ -261,7 +261,7 @@ _NO_RESULT = {
 @pytest.mark.parametrize("row", list(_NO_RESULT))
 def test_a_run_read_with_no_result_is_refused_never_another_exported(
         row, co2, tmp_path, web_client):
-    """`engines/vibration.md` § 5.11, part 10: a run read that holds no
+    """`engines/vibration-raman.md` § 2: a run read that holds no
     result -- the run named, its stage's newest holding one; or the newest,
     a run a refused launch opened, read for the calculation's folder or its
     stage's -- is refused, naming the run and its state, at a script and at
@@ -316,7 +316,7 @@ _READ_THEN_REFUSED = {
 @pytest.mark.parametrize("row", list(_READ_THEN_REFUSED))
 def test_a_refusal_after_a_folder_was_read_as_a_run_names_that_run(
         row, co2, tmp_path, web_client):
-    """`engines/vibration.md` § 5.11, part 10 (the user, 2026-12-02: a
+    """`engines/vibration-raman.md` § 2 (the user, 2026-12-02: a
     refusal after a folder's resolution names the run too): what the run
     read refuses -- its Raman view asked at a laser that is no positive
     number -- is said with which run was read first, at a script, the
@@ -352,7 +352,7 @@ def test_a_refusal_after_a_folder_was_read_as_a_run_names_that_run(
 
 
 def test_a_sweeps_run_is_exported_by_naming_it(co2, tmp_path, web_client):
-    """`model/datafiles.md` § 5a, `engines/vibration.md` § 5.11, part 10: a
+    """`model/datafiles.md` § 5a, `engines/vibration-raman.md` § 2: a
     displacement sweep -- a second stage added through Task setup's Save,
     each a run of its own -- exports from a script the run a path
     names, that stage's result.  Named by its calculation's folder -- by a
@@ -427,7 +427,7 @@ def test_a_sweeps_run_is_exported_by_naming_it(co2, tmp_path, web_client):
 
 def test_what_an_export_holds_without_is_a_sentence_each_named_by_its_door(
         co2, tmp_path):
-    """`model/datafiles.md` § 5a, `engines/vibration.md` § 5.11, part 10:
+    """`model/datafiles.md` § 5a, `engines/vibration-raman.md` § 2:
     with no laser named, the export holds the data files and says the Raman
     view is not in it, and that it has no steps file -- two sentences, which
     the command prints a note line each; the laser each names as its door's
@@ -622,8 +622,8 @@ def test_an_export_is_refused_by_name_at_either_door(
     """`model/datafiles.md` § 5a: the one road refuses, nothing written, a
     folder inside the calculation, a folder its name is in already, a file
     where the folder goes -- saying nothing was written -- a width or share
-    with no laser and a laser that is not one (`engines/vibration.md`
-    § 5.11, part 10: a share named of a result whose Raman no laser serves,
+    with no laser and a laser that is not one (`engines/vibration-raman.md`
+    § 2: a share named of a result whose Raman no laser serves,
     the PySCF methanol's, sends the person to where its marks at another
     share are asked -- the Results tab's box, by the words the page as
     served labels it with), an ask of another kind's export, and -- a

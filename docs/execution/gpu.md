@@ -8,9 +8,9 @@ read (§ 1.3); the rules G1 – G11, the engine libraries' own GPU limits among
 them; and the one walk from the tick-box to the running job (§ 3).
 **Read with:** [`engines/siesta.md`](?doc=engines/siesta.md) § 7 — the two
 orthogonal SIESTA decisions and what each emits ·
-[`scheduler.md`](?doc=execution/scheduler.md) — what a queue offers, the fit,
-the header · [`job-request.md`](?doc=execution/job-request.md) § 3.2 — the run
-card · [`running-a-job.md`](?doc=execution/running-a-job.md) § 3.3 — the run
+[`execution/scheduler.md`](?doc=execution/scheduler.md) — what a queue offers, the fit,
+the header · [`execution/job-request.md`](?doc=execution/job-request.md) § 3.2 — the run
+card · [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.3 — the run
 script's GPU mode · [`engines/template.md`](?doc=engines/template.md) § 6.1 —
 `read_by` · [`web/task-setup.md`](?doc=web/task-setup.md) § 6.2 — the ruling
 that makes this a person's choice
@@ -38,7 +38,7 @@ for a calculation
 ([`engines/tuning.md`](?doc=engines/tuning.md) § 2.12), how the
 `molbuilder-siesta-gpu` environment is built
 ([`ops/env-framework.md`](?doc=ops/env-framework.md)), or whether a request fits
-a queue ([`scheduler.md`](?doc=execution/scheduler.md) § 3).
+a queue ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 3).
 
 ## 1. Whose business each GPU question is
 
@@ -49,17 +49,17 @@ accurate/accommodating" — "and which part is none of your business".)*
 
 | question | answered by | what molbuilder does with it |
 |---|---|---|
-| **Does this run use a GPU?** | the person — `use_gpu` on the run card, over the catalogue's default `false` ([`job-request.md`](?doc=execution/job-request.md) § 4); an axis of a bench | renders each engine's keyword, takes SIESTA to its GPU build, asks the scheduler for GPUs; not said, none is asked for |
+| **Does this run use a GPU?** | the person — `use_gpu` on the run card, over the catalogue's default `false` ([`execution/job-request.md`](?doc=execution/job-request.md) § 4); an axis of a bench | renders each engine's keyword, takes SIESTA to its GPU build, asks the scheduler for GPUs; not said, none is asked for |
 | **How many GPUs?** | the person — `gpu_count` on the run card, either engine, or `prep --gpus N` | asks `--gres=gpu:N`; no default, and no count without the GPU (G5); the counts a bench tries are § 3.1's |
-| **Which queue may take it?** | the person — the queue the job names; the target's scheduler decides | the job is placed there and its fit printed — the nodes carrying at least N GPUs that also hold its cores and memory; never refused for it ([`scheduler.md`](?doc=execution/scheduler.md) R2a, R6) |
+| **Which queue may take it?** | the person — the queue the job names; the target's scheduler decides | the job is placed there and its fit printed — the nodes carrying at least N GPUs that also hold its cores and memory; never refused for it ([`execution/scheduler.md`](?doc=execution/scheduler.md) R2a, R6) |
 | **Where is GPU work submitted?** | the job — the queue it names | that queue, as for any job; nothing on the record sends GPU work elsewhere |
-| **Which stages take the calculation's GPU?** | the catalogue — the stages whose role reads `use_gpu` | a calculation-wide `use_gpu` and `gpu_count` reach only those stages — never a transport ladder's transmission, whose `tbtrans` has no GPU path ([`job-request.md`](?doc=execution/job-request.md) § 3.2) |
+| **Which stages take the calculation's GPU?** | the catalogue — the stages whose role reads `use_gpu` | a calculation-wide `use_gpu` and `gpu_count` reach only those stages — never a transport ladder's transmission, whose `tbtrans` has no GPU path ([`execution/job-request.md`](?doc=execution/job-request.md) § 3.2) |
 | **Are the job's cores bound to its GPUs?** | molbuilder: yes — the person may turn it off, `"gpu_binding": false` in `allocation` | sends `--gres-flags=enforce-binding` with every GPU ask, unless turned off (G9) |
-| **How do the ranks share the GPUs?** | the run script, at run time | spreads the ranks over the GPUs the job was given, starts MPS when ranks outnumber GPUs and says so ([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.3); a rank away from its GPU is warned of (G10) |
+| **How do the ranks share the GPUs?** | the run script, at run time | spreads the ranks over the GPUs the job was given, starts MPS when ranks outnumber GPUs and says so ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.3); a rank away from its GPU is warned of (G10) |
 | **Can the deck run on a GPU there?** | the target's record — which environments exist | SIESTA: said at prep when the record's environments do not include the GPU build, the job prepared; PySCF: checked at run start (G6, G8) |
 
 The rank and thread counts of a GPU job are the stated ones, as for any job
-([`architecture.md`](?doc=execution/architecture.md) § 5.2).
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2).
 
 **Every fact comes from the target's own record.** A target is known only
 through its `environment.json`, written by `jobset probe` on that machine — this
@@ -70,11 +70,11 @@ this machine included ([`configuration.md`](?doc=configuration.md) § 5, M-1,
 M-3).
 
 **What a record says is taken as it says it.** The GPUs of a queue are read from
-the probe's `{"a100": 4}` ([`scheduler.md`](?doc=execution/scheduler.md) § 4,
-*Device*); any card name, MIG slices included, counts as GPUs; a record whose
+the probe's `{"a100": 4}` ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 4,
+*Device*); any card name, MIG slices (NVIDIA's *Multi-Instance GPU* — one card split into isolated slices) included, counts as GPUs; a record whose
 probe ran on a login node that sees none gives the count from its queues; and a
 queue whose `gpu` column marks GPUs without saying how many is never refused on
-the number (R3: silence never bars).
+the number ([`execution/scheduler.md`](?doc=execution/scheduler.md) R3: a limit the record does not state is not counted).
 
 ### 1.2 The machine's — never asked, compared, chosen or configured
 
@@ -82,12 +82,12 @@ the number (R3: silence never bars).
   record keeps the card the probe saw (`jobset machines` shows it) and nothing
   decides by it; the card a job LANDED on is recorded in the `[MACHINE]` line of
   its monitor's log (`.monitor.log`), to compare runs by the hardware they ran on
-  ([`scheduler.md`](?doc=execution/scheduler.md) R11, R12) — measured, never
+  ([`execution/scheduler.md`](?doc=execution/scheduler.md) R11, R12) — measured, never
   asked for.
 - **Whether the GPU is there and works when the job lands** — drivers, CUDA, the
   card's memory, whether the calculation fits on it. The target's scheduler and
   the job itself answer that: the fit owns only what the scheduler decides
-  ([`scheduler.md`](?doc=execution/scheduler.md) § 0).
+  ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 0).
 - **Which node the scheduler picks, and whether it can enforce the binding.**
   `enforce-binding` asks; a scheduler that does not know which cores sit near
   which GPU cannot honour it.
@@ -97,16 +97,20 @@ the number (R3: silence never bars).
 name ([`configuration.md`](?doc=configuration.md) § 4): a GPU job's card, queue
 and memory are its own, its memory asked exactly as a CPU job's, and nothing
 molbuilder writes asks for a whole node (the directive exists in the kind's
-language, [`scheduler.md`](?doc=execution/scheduler.md) § 6a).
+language, [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a).
 
 ### 1.3 The vocabulary — every GPU name, and who answers it
 
+The GPU's own names. Every other word the documents use in a set sense is in
+the word index, [`README.md`](?doc=README.md), *Words this repository uses in a
+specific way*; science terms, [`science/overview.md`](?doc=science/overview.md) § 8.
+
 | name | answered by | lives in | decides |
 |---|---|---|---|
-| **`use_gpu`** | **the person** | catalogue · `staging` · `read_by=[wrapper]` | run the solve on a GPU or not |
+| **`use_gpu`** | **the person** | catalogue (form group `staging` — answered on the run card, never drawn on a parameter form; [`web/form-schema.md`](?doc=web/form-schema.md) § 1a, *What each group means*) · `read_by=[wrapper]` | run the solve on a GPU or not |
 | `diag_algorithm` | **the person** | catalogue · `staging` · SIESTA only | the eigensolver — **and nothing else** |
-| `gpu_count` | **the person** | catalogue (machine-answered) · `staging` · both engines; stated on the run card (`execution`) or `--gpus` | how many GPUs a run or a trial **asks** for — no default (G5); read by the stages that read `use_gpu` |
-| `gres` | **derived at prep** | `Resources` | the GPU ask, `gpu:<n>` — a count, which the header's GPU directive takes in the target's kind's words ([`scheduler.md`](?doc=execution/scheduler.md) § 6a) |
+| `gpu_count` | **the person** | catalogue (a launch-shape item, `allocation = true`) · `staging` · both engines; stated on the run card (`execution`) or `--gpus` | how many GPUs a run or a trial **asks** for — no default (G5); read by the stages that read `use_gpu` |
+| `gres` | **derived at prep** | `Resources` | the GPU ask, `gpu:<n>` — a count, which the header's GPU directive takes in the target's kind's words ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a) |
 | `gpu_binding` | **the person**, to turn it off | `job-request.json` · `allocation` → `Resources` | whether the ask carries `--gres-flags=enforce-binding` (G9) |
 | `Diag.ELPA.GPU` | *(rendered)* | the SIESTA deck | the keyword `use_gpu` becomes |
 | `gpu4pyscf` / `to_gpu()` | *(rendered)* | the PySCF deck: `_mb_to_gpu(mf)`, imported from its bundle (`runtime_info.to_gpu`) | the same, for PySCF |
@@ -124,16 +128,16 @@ language, [`scheduler.md`](?doc=execution/scheduler.md) § 6a).
 
 **G1 — One question, one item.** *"Does this run want a GPU?"* is one question
 with one answer, named `use_gpu`, for every engine (`kind = "deck"`,
-[`template.md`](?doc=engines/template.md) § 6.3). The item carries the answer;
+[`engines/template.md`](?doc=engines/template.md) § 6.3). The item carries the answer;
 each engine's writer renders its own keyword — SIESTA's `Diag.ELPA.GPU` behind
 its ELPA gate, PySCF's backend selection — and the item never learns either
 spelling.
 
 **G2 — The person answers it, and nothing derives it from the machine.**
 `use_gpu` is an ordinary explicit option with a real default (`false`). It is
-**not** among the catalogue's machine-answered items — those the item's
+**not** among the catalogue's launch-shape items — those the item's
 `allocation = true` flag marks (not the `allocation` block of `job-request.json`),
-listed in [`template.md`](?doc=engines/template.md) § 6.4 and read through one door. *A document that calls `use_gpu` a machine fact is wrong,
+listed in [`engines/template.md`](?doc=engines/template.md) § 6.4 and read through one door. *A document that calls `use_gpu` a machine fact is wrong,
 not shorthand.*
 
 **G3 — The solver is not the accelerator.** `diag_algorithm` chooses the
@@ -151,7 +155,7 @@ are two rows on the run card, each its own question.
 `gpu_count`; a record states each machine's `gpu`. The fit counts the nodes of
 the queue the job names that carry at least the number asked, and says so; the
 job is placed there whatever the count, and the scheduler decides
-([`scheduler.md`](?doc=execution/scheduler.md) R2a, R6). Neither may be read as
+([`execution/scheduler.md`](?doc=execution/scheduler.md) R2a, R6). Neither may be read as
 the other.
 
 **G5 — No default for the count, and no count without the GPU.** A run that uses
@@ -160,7 +164,7 @@ and a run that does not use one states none: either disagreement is refused at
 prep, before anything is written, saying where each half is stated *(the user,
 2026-10-01: "there is no default. all resources are explicit")*. The two halves
 are one answer, the job's **GPU request** (`jobset.model.gpu_request`,
-[`architecture.md`](?doc=execution/architecture.md) § 3.2), and every reader asks
+[`execution/architecture.md`](?doc=execution/architecture.md) § 3.2), and every reader asks
 it:
 
 - the header and the run script;
@@ -211,7 +215,7 @@ per-rank NUMA pin relies on. It never makes a submission fail; it can delay the
 start while such cores free up. `"gpu_binding": false` in `job-request.json`'s
 `allocation` turns it off for the whole calculation — its benchmark and its runs
 alike, so a benchmark measures the layout the run will use
-([`job-request.md`](?doc=execution/job-request.md) § 3.1). *(The user,
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.1). *(The user,
 2026-10-01: "some task never needs this and some task may benefit, i believe sol
 never guarantees this anyway".)*
 
@@ -219,7 +223,7 @@ never guarantees this anyway".)*
 run script gives each rank its GPU — off a scheduler OpenMPI binds each rank to
 cores of its own, the ranks spread over the sockets; under a scheduler the ranks
 run inside the cores it gave the job
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.3). A rank whose cores
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.3). A rank whose cores
 lie on another socket than its GPU pays in traffic: the run's log says so and the
 run goes on *(the user, 2026-10-17)*.
 
@@ -227,7 +231,7 @@ run goes on *(the user, 2026-10-17)*.
 refused** *(the user, 2026-10-21: "the user should be aware of it … a hint and
 information is enough")*. `use_gpu` is a run setting — the same calculation,
 within the tolerances it converges to
-([`job-request.md`](?doc=execution/job-request.md) § 2) — under a condition each
+([`execution/job-request.md`](?doc=execution/job-request.md) § 2) — under a condition each
 engine's GPU path keeps:
 
 - **SIESTA** runs the deck in its GPU-built environment, `molbuilder-siesta-gpu`:
@@ -244,7 +248,7 @@ engine's GPU path keeps:
 
 Choosing the GPU knowing that is the person's. The run card's GPU switch says it
 beside the switch for a PySCF calculation
-([`task-setup.md`](?doc=web/task-setup.md) § 6.2), and prep says it among each
+([`web/task-setup.md`](?doc=web/task-setup.md) § 6.2), and prep says it among each
 deck's own findings — the PySCF settings gate's, a `warn`, never an `error` — for
 a run on the GPU whose reference is unrestricted or that carries a solvent model.
 The solver a SIESTA run is given is not one of these: it and the GPU are two of
@@ -268,7 +272,7 @@ flowchart TB
     end
 
     WANT --> Q1{"use_gpu?"}
-    Q1 -->|false| CPU["deck: Diag.ELPA.GPU <b>.false.</b><br/><i>explicit — G6</i><br/>env → molbuilder-siesta"]
+    Q1 -->|false| CPU["SIESTA, ELPA solver: Diag.ELPA.GPU <b>.false.</b>, <i>explicit (G6)</i>;<br/>ScaLAPACK: no Diag.* line<br/>env → the engine's environment"]
     Q1 -->|true| Q2{"engine?"}
 
     Q2 -->|SIESTA| Q3{"diag_algorithm<br/>is ELPA?"}
@@ -286,7 +290,7 @@ flowchart TB
     TOPO -.->|"GPUs per node, a machine with no queue"| RT
     RT --> REQ["<b>Request</b> gpus = gpu_count<br/><i>gres gpu:N — no card</i>"]
 
-    REQ --> FIT["<b>the fit</b> — the queue the job names:<br/>its nodes carrying ≥ gpus that hold it,<br/>of how many; printed, never a refusal<br/><i>(scheduler.md R2a, R6)</i>"]
+    REQ --> FIT["<b>the fit</b> — the queue the job names:<br/>its nodes carrying ≥ gpus that hold it,<br/>of how many; printed, never a refusal<br/><i>(execution/scheduler.md R2a, R6)</i>"]
     DEV -.-> FIT
     FIT --> PLACE["placement — one decision"]
     PLACE --> OUT["#SBATCH header, at prep<br/><i>the one rendering; launch sends it</i>"]
@@ -306,17 +310,14 @@ counts, and the flag rides each point as an ordinary coordinate, so a trial's
 deck and its family agree by construction. Trials are shelved by their exact
 resource ask, so **a CPU trial never holds a device**.
 
-**The device counts a GPU family tries** — the grid is
-[`generator.md`](?doc=execution/generator.md) § 4.3a's (*The grid*):
-
-exactly the counts `gpu_count` states, every `(mpi_np, G)` pair a cell; a GPU
-benchmark that states none is refused, naming it.
-
-With **one point** it is the trials' value, applied at prep as a pin for the
-bench's trials, over the calculation's run card; the run's GPU choice is its run
-card's ([`job-request.md`](?doc=execution/job-request.md) § 3.4). The grid itself
-is [`generator.md`](?doc=execution/generator.md) § 4.3a's; it is drawn here only
-because the walk is the same.
+**The device counts a GPU family tries** are exactly the counts `gpu_count`
+states, every `(mpi_np, G)` pair a cell; a GPU benchmark that states none is
+refused, naming it. With **one point** it is the trials' value, applied at prep
+as a pin for the bench's trials, over the calculation's run card; the run's own
+GPU choice is its run card's
+([`execution/job-request.md`](?doc=execution/job-request.md) § 3.4). The grid is
+[`execution/generator.md`](?doc=execution/generator.md) § 4.3a's (*The grid*); it
+is drawn here only because the walk is the same.
 
 ### 3.2 One calculation, through the walk
 
@@ -328,10 +329,10 @@ A SIESTA stage whose run card states `use_gpu: true`, `gpu_count: 1`,
 | the run card (`job-request.json`, `execution`) | `use_gpu` and `gpu_count` — one GPU request | G1, G2, G5 |
 | the deck, at prep | `Diag.ELPA.GPU .true.` behind the ELPA gate | G1, G6 |
 | the environment, at prep | the run script enters `molbuilder-siesta-gpu`, because the job's GPU request uses a GPU; said in prep's notes when the record lists none | G3, G6, G8, G11 |
-| the placement, at prep | fit on the named queue's nodes carrying at least one GPU that hold 4 ranks and the memory | G4, R2a |
+| the placement, at prep | fit on the named queue's nodes carrying at least one GPU that hold 4 ranks and the memory | G4, [`execution/scheduler.md`](?doc=execution/scheduler.md) R2a |
 | the header, at prep | `--gres=gpu:1 --gres-flags=enforce-binding` | G9 |
 | the run, at run time | four ranks over the one GPU the job was given, MPS started because ranks outnumber GPUs | § 1.1, G10 |
-| the monitor's log (`.monitor.log`) | its `[MACHINE]` line: the card the job landed on | § 1.2, R12 |
+| the monitor's log (`.monitor.log`) | its `[MACHINE]` line: the card the job landed on | § 1.2, [`execution/scheduler.md`](?doc=execution/scheduler.md) R12 |
 
 ---
 
@@ -345,9 +346,9 @@ words; what is produced (the header, the line a launch sends, the deck, the run
 script, a benchmark's trials). What a run does with the GPUs it is given is read
 where the GPUs are, with the engine: `tests/test_siesta_on_the_gpu_e2e.py` and
 PySCF's GPU run in `tests/test_pyscf_relaxation_outcome_e2e.py`, skipped where no
-GPU is visible ([`testing.md`](?doc=process/testing.md) § 0). A rule here changes;
+GPU is visible ([`process/testing.md`](?doc=process/testing.md) § 0). A rule here changes;
 its rows change, and a row reaches an internal step through the road
-([`testing.md`](?doc=process/testing.md) § 6). The page's half — that the queue
+([`process/testing.md`](?doc=process/testing.md) § 6). The page's half — that the queue
 card's box writes `allocation.gpu_binding` — is one browser test,
 `test_task_setup_prep_e2e.py::test_the_gpu_binding_box_writes_the_switch`.
 
@@ -355,7 +356,7 @@ card's box writes `allocation.gpu_binding` — is one browser test,
 
 | test | the rule |
 |---|---|
-| `test_gpu_answerers.py` — the machine-answered set is read from the catalogue and `use_gpu` is not in it | **G2.** The one door, so a document cannot disagree with the data |
+| `test_gpu_answerers.py` — the launch-shape set (`allocation = true`) is read from the catalogue and `use_gpu` is not in it | **G2.** The one door, so a document cannot disagree with the data |
 | two pairs of rows of the table, each pair differing only in `diag_algorithm` (one-stage and two-stage ELPA on the GPU, ELPA and ScaLAPACK on the CPU) and asking the same queue, GPUs and environment | **G3** |
 | a GPU job is fit on the nodes of its queue that carry the GPUs it asks, whatever their card — prepared as asked on a queue that lists none, or past the most a node carries, its fit saying so — rows of the table, and the fit's own (`tests/data/the_fit.toml`) | **G4** |
 | a GPU run with no count, and a count for a run that does not use the GPU — by the run card or `--gpus`, either engine — refused at prep before anything is written, naming where to write it — rows of the table; the Task setup card shows each refusal on its devices row (`test_bench_grid_card.py`, API-level) | **G5** |
@@ -367,5 +368,5 @@ card's box writes `allocation.gpu_binding` — is one browser test,
 
 That every name in § 1's table resolves to exactly one answerer is this
 document's own integrity, held by review: a new GPU name arrives with its row or
-it does not arrive ([`testing.md`](?doc=process/testing.md) § 3a: a test asks what
+it does not arrive ([`process/testing.md`](?doc=process/testing.md) § 3a: a test asks what
 ships, never the document; a document's claims are review's).

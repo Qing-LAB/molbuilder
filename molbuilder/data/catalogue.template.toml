@@ -503,10 +503,10 @@ value = "CG"
 default = "CG"
 engine_default = { value = "CG", source = "SIESTA 5.4.2 read_options.F90:1281: dyntyp = fdf_get('MD.TypeOfRun', 'cg') -- compat-pre-v4-dynamics unset" }
 recommended = { vibration = "Broyden" }
-# a vibration's `relax` stage relaxes: no relaxation is not one
+# a vibration's `relax` call relaxes: no relaxation is not one
 offered = { vibration = ["CG", "Broyden", "FIRE"] }
 not_offered = [
-    { on = "vibration", values = ["none"], why = "none relaxes nothing: relax_type names the relaxer a vibration's relax stage uses, and whether that stage runs at all is already_relaxed's to say" },
+    { on = "vibration", values = ["none"], why = "none relaxes nothing: relax_type names the relaxer a vibration's relax call uses, and whether that call runs at all is already_relaxed's to say" },
 ]
 result = { vibration = "modes" }
 group = "stage"
@@ -828,7 +828,7 @@ Write the Hamiltonian and overlap matrices to <label>.HSX at the end of each SCF
 
 On by default, matching SIESTA's own.  Without it a finished relaxation has no .HSX, so bands or DOS afterwards mean re-running the SCF.  The cost of having it is disk; the cost of not having it is a repeat run.
 
-DEVIATION, a vibration only: off.  Nothing reads a vibration's .HSX, and each call writes one: the force-constant run's holds the last geometry it nudged (SIESTA writes it again after every step, final_H_f_stress.F), each Raman call's a structure pushed along one mode -- 53 MB a call on a 312-atom gold junction, 6.4 GB over its 121 Raman calls, copied again by a warm relaunch.  Turn it on for the relaxed structure's bands or DOS from the relax call's.
+DEVIATION, a vibration only: off.  Nothing reads a vibration's .HSX, and each call writes one: the force-constant run's holds the last geometry it nudged (SIESTA writes it again after every step, final_H_f_stress.F), each optical call's a structure pushed along one mode -- 53 MB a call on a 312-atom gold junction, 6.4 GB over its 121 optical calls, copied again by a warm relaunch.  Turn it on for the relaxed structure's bands or DOS from the relax call's.
 """
 
 [item.write_molwatch_log]
@@ -2339,7 +2339,7 @@ What this deck does when geomeTRIC reports its 5 criteria unmet at max_steps -- 
   continue -- re-enter from the geometry reached, up to geom_continue_retries more batches of max_steps; still short, stop as halt does.
   halt     -- stop the run before the relaxed geometry is written, rather than hand on a geometry nobody accepted.
 Every step's SCF must converge under all three: a gradient from an unconverged SCF is not a force, so an SCF that fails at a step stops the run whatever this says.
-This is THIS stage's answer: a ladder is N decks and N jobs, so each deck carries its own policy and none of them can see the others.
+This is THIS stage's answer: a ladder is one deck per stage, so each deck carries its own policy and none of them can see the others.
 """
 
 [item.geom_continue_retries]
@@ -3108,7 +3108,7 @@ In the electrode plane (x, y) the leads use the shared k-point grid on the share
   Example: 100, the default -- the manual's ("If in doubt, use 100 k-points along the semi-infinite direction"), warned below 50 ("at least >50 should easily be reachable").  It is cheap: only the two lead runs grow with it.  To check it, run the leads again at a higher count and compare each lead's Fermi level with its own at the lower count -- the Results tab sets the two leads beside each other, which says nothing of the count.
 """
 
-# ---- The vibration's optical phase on SIESTA (engines/vibration.md § 5.11, part 9) ----
+# ---- The vibration's optical phase on SIESTA (engines/vibration-siesta-run.md § 9) ----
 # SIESTA's optical calculation (Src/optical.F, 5.4.2): eps2(w) by first-order
 # perturbation over independent Kohn-Sham states, at a single point.  Each
 # item is read against the manual, 6.20 'Optical properties'; the switch
@@ -3251,7 +3251,7 @@ How many bands, counted from the lowest, enter the optical sum.  Left unset ever
 """
 
 # ---- The Raman step: how far each optical call pushes along its mode ----
-# molbuilder's own (engines/vibration.md § 5.11, part 9; the user, 2026-11-22
+# molbuilder's own (engines/vibration-raman.md § 1; the user, 2026-11-22
 # and 2026-11-29; the default half of each mode's zero-point amplitude, the
 # user, 2026-12-07): the force-constant deck's `vibration` block states it (v7),
 # and that call's record step reads it as it plans the optical calls.  The

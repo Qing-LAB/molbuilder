@@ -7,8 +7,9 @@ USED-BY the parsers, the emitters, the transport composer — anywhere a
 TRAVELS in all three bundles beside a job -- the monitor's
         (`runwrap.members`: the molwatch grammar converts a
         residual with it), a SIESTA finish's and a PySCF script's -- so it
-        stays stdlib-only (`configuration.md` § 2.3's rule, *its bundle's
-        packages AND travels*: the monitor's, the standard library alone)
+        stays stdlib-only (`execution/architecture.md` § 3.3's rule, *its
+        bundle's packages AND travels*: the monitor's, the standard library
+        alone)
 
 WHY THIS EXISTS.  A constant spelled at each call site drifts.  Left to
 itself the Bohr radius separates into **three values across eight sites**,
@@ -135,11 +136,11 @@ AMU_KG: float = 1.66053906660e-27
 
 #: A HARMONIC MODE'S FORCE CONSTANT per amu of reduced mass and per cm⁻² of
 #: wavenumber, in mdyn/Å: ``k = μ ω²`` as Gaussian prints it beside every
-#: frequency (`engines/vibration.md` § 6.11, part 3).  DERIVED, not typed: the
-#: atomic unit of force constant, one hartree per bohr squared, in mdyn/Å
-#: (1 mdyn/Å = 100 N/m), times the electron masses in an amu over the
-#: wavenumbers in a hartree squared -- the same three constants the
-#: frequencies are converted by.  ≈ 5.8918e-7.
+#: frequency (`engines/vibration-record.md` § 3).  DERIVED, not typed: the
+#: atomic unit of force constant, one hartree per bohr squared, in mdyn/Å (1
+#: mdyn/Å = 100 N/m), times the electron masses in an amu over the wavenumbers
+#: in a hartree squared -- the same three constants the frequencies are
+#: converted by.  ≈ 5.8918e-7.
 FORCE_CONSTANT_MDYN_ANG_PER_AMU_CM2: float = (
     HARTREE_EV * ELEMENTARY_CHARGE_C / (BOHR_ANGSTROM * 1e-10) ** 2 / 100.0
     * AMU_ELECTRON_MASS / HARTREE_CM1 ** 2)

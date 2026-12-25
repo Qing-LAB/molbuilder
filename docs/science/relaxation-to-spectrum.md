@@ -2,13 +2,13 @@
 
 **Role:** science reference
 **Domain:** science
-**Companions:** [`normal-modes.md`](?doc=science/normal-modes.md) (the partial
+**Companions:** [`science/normal-modes.md`](?doc=science/normal-modes.md) (the partial
 Hessian, the count of modes, the constrained minimum);
 [`engines/vibration.md`](?doc=engines/vibration.md) (§ 2.2 *Structure is
 already relaxed* and the relaxation record, § 2.3a the two held labels, § 5
-the SIESTA route); [`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+the SIESTA route); [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 (the optical calls and their cost);
-[`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) and
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) and
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) (the
 frames); [`engines/transport.md`](?doc=engines/transport.md) (§ 2a.9, § 3.1:
 the frame set, and the settings a transport calculation takes from it).
@@ -42,7 +42,8 @@ starting point")*.
 >   coordinates, at rest under A (0.0047 eV/Å), showed 0.38 eV/Å under B
 >   on the measured junction, at the gold–sulfur contacts (§ 4).
 > - **What that force does.** Nothing to the force constants: they are B's
->   curvature at the carried geometry, not at B's own rest. How much each
+>   curvature at the carried geometry (the relaxed coordinates, passed on
+>   unmoved), not at B's own rest. How much each
 >   mode's frequency changes over the step to that rest, estimated along its
 >   stiff part: every mode above 150 cm⁻¹ but one by −3.9 % to +1.6 %, one
 >   contact mode by −11 %: overall, the lower a mode's wavenumber, the
@@ -99,7 +100,7 @@ question is a periodic cell's: a slab, a junction, a wire.
 flowchart TB
     subgraph SA["settings A — the relaxation's model"]
         direction TB
-        B0["<b>the junction, built once</b><br/>electrode blocks: <code>frozen_atoms</code><br/>gold beyond the contact atoms: <code>frozen_for_spectrum</code><br/>(vibration.md § 2.3a)"]
+        B0["<b>the junction, built once</b><br/>electrode blocks: <code>frozen_atoms</code><br/>gold beyond the contact atoms: <code>frozen_for_spectrum</code><br/>(engines/vibration.md § 2.3a)"]
         R0["<b>the optimization</b>, SIESTA, under A<br/>holds <code>frozen_atoms</code> alone; every free atom<br/>moved until its force is below the tolerance"]
         P0["<b>the structure pair</b>, saved from Results<br/>the geometry · both labels ·<br/><code>info.relaxation</code> (run, tolerance, largest force,<br/>atoms held, fingerprint) · <code>info.calculation</code> = A"]
         B0 --> R0 --> P0
@@ -147,7 +148,7 @@ Holding atoms takes the vibration over the **free–free block** $H_{AA}$ of the
 whole system's Hessian ($A$ there the free atoms — a subscript, not settings
 A) — every held atom present in the energy, its nucleus
 fixed — the partial Hessian of Head, Li & Jensen and Besley [Head1997,
-LiJensen2002, Besley2008] ([`normal-modes.md`](?doc=science/normal-modes.md)
+LiJensen2002, Besley2008] ([`science/normal-modes.md`](?doc=science/normal-modes.md)
 § 4b.1, § 4b.4). On SIESTA the block is taken by finite differences: one
 unmoved step, then a nudge of $\pm\delta$ along each free coordinate,
 
@@ -161,7 +162,7 @@ proportion of evaluations it removes, and nothing on the size of each.
 
 On the measured gold–BDT–gold junction — 312 atoms; free, the 12 of BDT and
 the four gold atoms at each contact; 292 held; 5,824 orbitals in every SCF
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 3.4):
 
 | | free atoms | SCFs, $1 + 6N_{\mathrm{free}}$ | modes, at most $3N_{\mathrm{free}}$ |
@@ -170,18 +171,18 @@ the four gold atoms at each contact; 292 held; 5,824 orbitals in every SCF
 | nothing held | 312 | 1,873 | 936 |
 
 The run took its 121 steps in 3.3 h on 64 ranks
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 5.1). Nothing held would be 15.5 times as many steps of the same size — a
 count, not a timing.
 
 **What holding does not shrink.** Every SCF is the whole cell's: the held
 gold's electrons are in the density, the bonding and the screening of every
-step ([`normal-modes.md`](?doc=science/normal-modes.md) § 4b.4). The optical
+step ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.4). The optical
 calls Raman asks for are $1 + 2N$ for $N$ modes
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1, *Compute Raman
 intensities*), so holding caps how many there are; each one still solves
 every electron of the cell
-([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 3.4).
 
 ### 2.2 What holding costs the answer
@@ -191,20 +192,20 @@ meets the leftover force of § 4 on the same few modes.
 
 1. **The clamped neighbours stiffen the contact modes.** A held atom feels
    the motion it is not allowed to answer, $F_F = -H_{FA}\,u_A$
-   ([`normal-modes.md`](?doc=science/normal-modes.md) § 4b.4); the free
+   ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.4); the free
    atoms beside it move against a wall that a real electrode would not be
-   ([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+   ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
    § 5.7.8).
 2. **The soft modes are the held model's.** The molecule's rocking and
    sliding against the electrodes are set by where the held region ends
-   ([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+   ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
    § 2c.5).
 3. **The check is to grow the free region** — the molecule; then one gold
    layer more; then two — and compare the modes
-   ([`normal-modes.md`](?doc=science/normal-modes.md) § 4b.6, step F). Each
+   ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.6, step F). Each
    model is a structure with another held set, sent along the same road;
    matching a mode across the runs is the person's
-   ([`normal-modes.md`](?doc=science/normal-modes.md) § 4b.9).
+   ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.9).
 
 **Both effects land where § 4's force does: at the contacts.** A contact
 mode's frequency carries the held model's error and the settings' error at
@@ -218,7 +219,8 @@ once, and nothing here separates the two.
 
 A relaxation that holds atoms ends at a **constrained minimum**: the free
 atoms feel no force, the held atoms generally do — they carry the constraint
-([`normal-modes.md`](?doc=science/normal-modes.md) § 4, § 4b.4, R5):
+([`science/normal-modes.md`](?doc=science/normal-modes.md) § 4, § 4b.4, rule R5,
+stationarity asked of the free atoms only):
 
 $$
 \nabla_{\!A} E = 0 , \qquad \nabla_{\!F} E \neq 0 \text{ allowed} ,
@@ -228,7 +230,7 @@ $A$ the free atoms, $F$ the held — subscripts, not settings A or a force. So *
 atoms, judged on them alone, and the largest force a record keeps is the
 largest over its run's free atoms. At such a point the whole-body motions
 that survive the hold are exact zero modes; off it they take on a frequency
-among the real vibrations ([`normal-modes.md`](?doc=science/normal-modes.md)
+among the real vibrations ([`science/normal-modes.md`](?doc=science/normal-modes.md)
 § 4, measured on BDT in § 4.1). A junction whose deep gold is held keeps no
 whole-body motion at all (§ 3.1a there), so for it the risk off the minimum
 is not a spurious turn but where the curvature is taken (§ 5).
@@ -245,13 +247,13 @@ structure is built ([`engines/vibration.md`](?doc=engines/vibration.md)
 | the gold beyond the contact atoms | `frozen_for_spectrum` | free, and balanced | held | in the device, unmoved in every frame |
 | the molecule and the few surface gold atoms at each contact | — | free | free: the modes | moved by the frames |
 
-Let $\mathcal F_r$ be the relaxation's free atoms and
-$\mathcal F_v \subseteq \mathcal F_r$ the vibration's. Under the same
-settings,
+Let $A_r$ be the relaxation's free atoms and
+$A_v \subseteq A_r$ the vibration's — the free atoms $A$ of § 3.1, each
+run's own. Under the same settings,
 
 $$
-\max_{i \in \mathcal F_v,\,\alpha} \lvert F_{i\alpha} \rvert
-\;\le\; \max_{i \in \mathcal F_r,\,\alpha} \lvert F_{i\alpha} \rvert
+\max_{i \in A_v,\,\alpha} \lvert F_{i\alpha} \rvert
+\;\le\; \max_{i \in A_r,\,\alpha} \lvert F_{i\alpha} \rvert
 \;\le\; f_{\mathrm{tol}} ,
 $$
 
@@ -409,13 +411,9 @@ On the measured junction:
 - **Overall**, the lower a mode's wavenumber, the larger its relative error:
   a curvature error weighs on a frequency as $1/\omega^2$, and a leftover
   force is one a stiff mode's restoring force dwarfs and a soft mode's does
-  not ([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
-  § 2c.5). Here it shows in the contact mode, about a tenth, and in the
-  softest two, past the curvature itself; the C–H stretches move by +1.3 to
-  +1.6 %, the ring stretches by under 1 %, and the other modes below
-  150 cm⁻¹ by 0.6 cm⁻¹ in the median, over a step that leaves out the
-  motion along them. In cm⁻¹ the C–H stretches, +40 to +48 cm⁻¹, move more
-  than the contact mode, 36 cm⁻¹.
+  not ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+  § 2c.5). In cm⁻¹ the order differs: the C–H stretches, +40 to
+  +48 cm⁻¹, move more than the contact mode, 36 cm⁻¹.
 - **What this is.** An estimate, not a run: first order in the step, the
   step's stiff part alone, the terms with three different indices missing.
   And it compares two points under B — the carried geometry and B's own
@@ -518,7 +516,7 @@ every orbital. From 1×1×1 at 300 Ry to 5×5×1 at 400 Ry: 13 complex
 diagonalisations where there was one real one (15 at offset ½), about 1.5
 times the grid points, and longer orbitals. How these combine on a given
 cell is the run's own timer's to say
-([`normal-modes.md`](?doc=science/normal-modes.md) R8: a cost claim is read
+([`science/normal-modes.md`](?doc=science/normal-modes.md) R8: a cost claim is read
 from the code; a timing checks it).
 
 ### 6.2 The three k-point settings a SIESTA vibration carries
@@ -527,7 +525,7 @@ from the code; a timing checks it).
 |---|---|---|---|
 | **k-point grid** (`kgrid`) | the model's sampling: the density, the energy, the forces | every SCF of the stage: the `relax` call when it runs, every nudge of the force-constant call, the SCF of each optical call | 1×1×1 |
 | **k-point grid offset** (`kgrid_displacement`) | where that grid sits: 0 keeps Γ in it, ½ moves every point half a spacing | the same SCFs — the same model | 0, 0, 0 |
-| **Optical k-point grid** (`optical_mesh`, advanced, with *Compute Raman intensities*) | not an SCF grid: where the optical transitions are summed once each optical call's SCF has converged | the optical sum alone | the k-point grid's counts, Γ-centred ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9) |
+| **Optical k-point grid** (`optical_mesh`, advanced, with *Compute Raman intensities*) | not an SCF grid: where the optical transitions are summed once each optical call's SCF has converged | the optical sum alone | the k-point grid's counts, Γ-centred ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 9) |
 
 **The offset** is chosen as the catalogue's help on *k-point grid offset*
 says, the reasons for a junction in
@@ -537,8 +535,8 @@ grid.
 
 **One stage, one model.** Every phase of a stage computes with the same SCF
 grid and offset; of the k-point settings, a *Refine Raman* stage may change
-the optical grid alone ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11, part 1; § 5.12, part 1, item 3).
+the optical grid alone ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+§ 1; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 3).
 
 **What the record compares.** The k-point grid *as this calculation's deck
 will write it*, beside the other settings of the model
@@ -550,20 +548,21 @@ never the optical one.
 - **It changes no force and no mode.** SIESTA sums the transitions on the
   optical grid after the SCF has converged: the density, the forces, the
   force constants and the modes are the SCF grid's
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9).
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 9).
   Nothing about the relaxation asks for any value of it.
 - **It costs each optical call alone.** The call diagonalises the
   Hamiltonian at every point of its own grid and couples each occupied state
   with each empty one up to the cutoff; on the junction, about two hours a
-  call
-  ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
-  § 5.1). Its grid is laid out by `Src/kgrid.F`, the same half-space without
+  call on its Raman run, whose cutoff and ranks are not recorded
+  ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+  § 5.1, § 0.3); at the default 20 eV, the 2026-12-05 run's point takes
+  about 3.4 h on 16 ranks (§ 3.1b there). Its grid is laid out by `Src/kgrid.F`, the same half-space without
   the trim (`Src/optical.F`): 15 points for 5×5×1, where Γ is one.
 - **Beside a metal it can matter a great deal — shown at the route's
   limit.** On a hydrogen chain whose two free atoms are links of the metal
   itself, the polarizability changed by orders of magnitude, and at 633 nm
   in sign, between an optical grid of Γ and 1×1×8 with the SCF unchanged
-  ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+  ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
   § 7): the route's limit, not a junction's number. A Raman derivative
   converges far more slowly with the grid than the dielectric function
   itself [Gillet2013], a metal's optics needs dense grids [Prandini2019],
@@ -572,9 +571,9 @@ never the optical one.
 - **How it is set.** Unset first — the SCF grid's counts, the nearest to the
   SCF it reads (§ 6.2). Then refined, and kept where the ratios
   between modes hold [Gillet2013]
-  ([`vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+  ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
   § 3.4, § 6); a *Refine Raman* stage refines chosen modes without new force
-  constants ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12).
+  constants ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3).
 
 ### 6.4 The transport's own grids
 
@@ -654,7 +653,7 @@ not measured (§ 5.4). On a junction like the measured one, read:
   changing over § 5.2's step overall the more the lower their wavenumber
   (§ 5.3); against A's, like the frequencies, not measured;
 - the soft modes as the held model's in any case
-  ([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+  ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
   § 2c.5).
 
 These numbers are one junction's. Another junction under another B shows its
@@ -703,10 +702,10 @@ by frame 0's record, the transport's model to B's.
 ### 8.2 What B reaches: the frames' directions and spreads, and the average
 
 A frame is $\mathbf R_f = \mathbf R_0 + \sum_k Q_{k,f}\,\mathbf L_k$
-([`normal-modes.md`](?doc=science/normal-modes.md) § 4b.6, step G): the
+([`science/normal-modes.md`](?doc=science/normal-modes.md) § 4b.6, step G): the
 patterns $\mathbf L_k$ set its directions, and each mode's coordinate
 $Q_k$ is drawn from that mode's state, in units of its zero-point amplitude
-([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.1).
+([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.1).
 For a mode in equilibrium at temperature $T$ the spread is
 
 $$
@@ -716,7 +715,7 @@ Q_{\mathrm{zp}} = \sqrt{\frac{\hbar}{2\omega}} ,
 \qquad [\mathrm{amu}^{1/2}\,\text{Å}]
 $$
 
-([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2).
+([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2).
 How a frequency error carries into it: with $x = \hbar\omega/2k_BT$,
 
 $$
@@ -773,13 +772,13 @@ more the lower its wavenumber (§ 5.3); against A's, not measured (§ 5.4).
 The soft modes pass a frequency error whole into their spread, and their
 frequency is the held model's in either case: which to include is the
 person's
-([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
+([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md)
 § 2c.5).
 
 **On to the transport's average.** How a spread reaches the average
 transmission depends on how steeply $T$ changes along the mode. In the model
 of one contact bond of
-[`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 4.3,
+[`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 4.3,
 $T(Q) = T_0\,e^{-aQ}$ ($a$ in $\mathrm{amu}^{-1/2}\,\text{Å}^{-1}$), the average over the mode's
 state is $\langle T\rangle/T_0 = e^{a^2\sigma^2/2}$. At that section's
 $a\sigma = 0.6$, a spread ×1.105 or ×0.917 moves $\langle T\rangle$ by
@@ -809,7 +808,7 @@ spread's ratio from the table above.
 | the k-points computed per grid; Γ real, the rest complex | **read from the code** (`find_kgrid.F`, `kgrid.F`, `kpoint_scf.F90`, `diagg.F`, `diagk.F`), the count checked on SIESTA's own reference output ([`engines/transport.md`](?doc=engines/transport.md) § 0.3) | § 6.1, § 6.3 |
 | the time of a vibration at A's model | **not measured** — a benchmark measures it | § 7.1 |
 | how a frequency change moves the frames' spread | **derived**, the closed form checked against molbuilder's oscillator | § 8.2 |
-| how a spread change moves the average transmission | **derived** in one contact bond's model ([`vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 4.3); a junction's own steepness not known | § 8.2 |
+| how a spread change moves the average transmission | **derived** in one contact bond's model ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 4.3); a junction's own steepness not known | § 8.2 |
 | the optical grid's convergence at a junction | **not measured**; slow in published work | § 6.3 |
 
 ---
@@ -829,6 +828,11 @@ These runs are open work, kept in [`plans/plan.md`](?doc=plans/plan.md)
 ---
 
 ## 11. Words used here
+
+Words shared across the documents are in the README's *Words this repository
+uses in a specific way* and the science glossary,
+[`science/overview.md`](?doc=science/overview.md) § 8; this list keeps the
+chapter's own.
 
 - **settings, the model** — what an SCF computes with, beside the geometry:
   the k-point grid and its offset, the real-space grid cutoff, the basis and
@@ -851,7 +855,7 @@ These runs are open work, kept in [`plans/plan.md`](?doc=plans/plan.md)
 Cited by key; entries live in `references.bib`.
 
 - [Head1997], [LiJensen2002], [Besley2008] — the partial Hessian
-  ([`normal-modes.md`](?doc=science/normal-modes.md) § 11).
+  ([`science/normal-modes.md`](?doc=science/normal-modes.md) § 11).
 - [Gillet2013] — a Raman derivative's slow convergence with the k-point grid;
   the ratios between modes as the check.
 - [Prandini2019] — a metal's optics needs dense grids.

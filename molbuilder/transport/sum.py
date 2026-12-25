@@ -1,7 +1,7 @@
 """WHAT ``summarize task`` ADDS UP FOR A TRANSPORT CALCULATION -- its
 transmission points read into the calculation's record and data file,
-current against voltage (`engines/transport.md` § 2a.12): the summary the
-kind table names for the pair (``sum``, `execution/architecture.md` § 3.3).
+current against voltage (`engines/transport-results.md`): the summary the kind
+table names for the pair (``sum``, `execution/architecture.md` § 3.3).
 
 MODULE  transport.sum (floor 6, the kind's summary `jobset.summarize`
         adds up): the points, the record and the data file are the

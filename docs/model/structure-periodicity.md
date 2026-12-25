@@ -2,10 +2,10 @@
 
 **Role:** contract
 **Domain:** model
-**Sub-document of:** [`structure.md`](?doc=model/structure.md) (its master — these are
-`Structure` fields). **Companions:** `structure-molstruct.md` (how they persist
-in `.molstruct.json`), `engines/siesta.md` (the **k-grid** DFT sampling
-parameter, which is a `SiestaConfig` knob — **not** a periodicity field; see
+**Sub-document of:** [`model/structure.md`](?doc=model/structure.md) (its master — these are
+`Structure` fields). **Companions:** [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) (how they persist
+in `.molstruct.json`), [`engines/siesta.md`](?doc=engines/siesta.md) (the **k-point grid**, a DFT sampling
+parameter on `SiestaConfig` — **not** a periodicity field; see
 the note below).
 
 Periodicity describes **how the box around a structure behaves per axis** —
@@ -16,15 +16,14 @@ the source of truth for how the cell is **resolved, gated, persisted, and
 edited**. The MolView viewer, the SIESTA emitter, and the transport flow all
 **read** it; none of them re-derive it.
 
-> **k-grid is NOT here.** The Monkhorst–Pack **k-point
+> **The k-point grid is NOT here.** The Monkhorst–Pack **k-point
 > grid** is a DFT *sampling* knob on `SiestaConfig` (`config/siesta.py`), not a
 > structure property. `Structure` has no `kgrid` field (`structure.py`:
 > *"a reciprocal-space SAMPLING knob, a CALCULATION parameter that lives on
-> SiestaConfig, not the geometry"*), and the sidecar **schema v5
-> dropped** the `kgrid` key (a pre-v5 file is refused on load,
-> `structure-molstruct.md`'s version history). Its documentation lives in
-> `engines/siesta.md` § 6.1. What periodicity *does* own is **each axis's
-> kind**, which decides that axis's role in a stage's k-point mesh — sampled,
+> SiestaConfig, not the geometry"*); a pair that still holds `kgrid` has it
+> said in a note and not read ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2). Its documentation lives in
+> [`engines/siesta.md`](?doc=engines/siesta.md) § 6.1. What periodicity *does* own is **each axis's
+> kind**, which decides that axis's role in a stage's k-point grid — sampled,
 > Γ, open or a lead's own — but the sampling *count* is a calculation
 > parameter.
 
@@ -48,38 +47,11 @@ file.
 
 `cell`, `engine_offset`, `offset_by`, `axis_kind` and `vacuum` all live on `Structure`
 (`structure.py`) and serialize through the one metadata codec
-(`metadata_to_dict`/`apply_metadata_dict`, see `structure.md § 2.2`).
+(`metadata_to_dict`/`apply_metadata_dict`, see [`model/structure.md`](?doc=model/structure.md) § 2.2).
 
 > **`cell_origin` is a retired key** (sidecar v10): no writer emits it, and a
-> pair that holds one has it said and not read (`structure-molstruct.md` § 2).
+> pair that holds one has it said and not read ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2).
 > Placement is `engine_offset`'s (§ 6.0).
-
-### 2.0a One periodicity field, and a boolean accessor *(user, 2026-09-22)*
-
-**`axis_kind` is the only periodicity state a `Structure` holds.** It holds
-no boolean beside it: the mapping is onto, not one-to-one — `periodic` and
-`transport` both give `True` — so a boolean cannot hold the distinction every
-consumer branches on, and a second field would be a duplicate to keep in step.
-
-**The boolean survives as `Structure.pbc()`** — a method, not a property, so
-the parens say it is computed and a stale reader fails on subscript rather
-than silently taking a truthy bound method. It exists for the one format
-outside this project that requires booleans and has nothing richer:
-
-  * ASE — `Atoms(pbc=…)` (`to_ase`), with the box and the atoms placed in it as the engine places them (`cell.engine_offset`).
-
-**Nothing inside molbuilder calls it.** Code that needs to know how an axis
-is treated asks `axis_kind`, which says which of the three it is. Reading the
-boolean instead would label a `transport` axis `periodic`.
-
-**On disk:** a sidecar carries `axis_kind` and no `pbc`: `pbc` is a retired
-key. A pair that states its axis kinds and holds one has it said and not
-read; one that states none — written before them, its `axis_kind` absent or
-`null` — has it read as its axis kinds, one to one (periodic where it
-repeats, isolated where not), as molbuilder read it from 2026-07-04 to
-2026-09-22, said
-([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2;
-[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 ---
 
@@ -91,7 +63,7 @@ Every consumer branches on this one field.
 |---|---|---|---|---|---|---|
 | **periodic** | commensurate lattice (construction / import) | 0 | **yes** (a `SiestaConfig` knob) | yes | `True` | k-sampled |
 | **isolated** | `bbox[i] + 2·vacuum[i]` (§ 3) | **the only kind it applies to** — unset ⇒ 3 Å default, else exactly what you set | Γ — above 1 is warned, never refused | no | `False` | Γ box |
-| **transport** (semi-infinite) | **the captured device extent**; the person sets `c` = span + one interlayer spacing on the Cell page (`science/junction-cell.md` § 6) | **0** | on a transport calculation, one point on the seed, the device and the transmission and a lead's own count on a lead; in any other calculation sampled like `periodic` | no | `True` | Γ + electrode self-energy |
+| **transport** (semi-infinite) | with no cell stated, **the atoms' span**, no vacuum — so the device meets its own image (§ 4); a transport calculation needs the cell stated: `c` = span + one interlayer spacing, set on the Modify card's Cell tab (the box's editor, § 7; [`science/junction-cell.md`](?doc=science/junction-cell.md) § 6.1) | **0** | on a transport calculation, one point on the seed, the device and the transmission and a lead's own count on a lead; in any other calculation sampled like `periodic` | no | `True` | Γ + electrode self-energy |
 
 > **Two physics points the enum encodes** (that a boolean `pbc` could not):
 > - **A `transport` axis is a periodic box that is Γ-sampled where the leads
@@ -102,9 +74,9 @@ Every consumer branches on this one field.
 >   `axis_kind = transport` says it exactly. *(Relaxing a junction is an
 >   ordinary periodic run, and samples it like a periodic axis.)*
 > - **Only a `periodic` axis is tileable.** `isolated` derives `pbc = False`.
->   Each axis's kind decides its role in a stage's k-point mesh
+>   Each axis's kind decides its role in a stage's k-point grid
 >   ([`engines/siesta.md`](?doc=engines/siesta.md) § 6.1, `kmesh.py`) — the
->   count itself is a calculation parameter (see the k-grid note at the top).
+>   count itself is a calculation parameter (see the k-point grid note at the top).
 
 **Which axis an image belongs to decides whether it is a defect.** The kind
 answers one question that recurs all over the stack: *is what sits in the
@@ -144,18 +116,47 @@ The consumers that follow from that one rule:
   is measured per axis, by the image-distance check above and
   `cell.vacuum_thin`.
 
-**The one image rule** the image-distance check, a vibration's bonds and
-`cell.measure_fcc` share: the lattice translations of the neighbour shell
-along the axes that may be stepped, `cell.image_shifts(cell, axes)`, the
-identity included — the image-distance check steps them without the
-identity, `measure_fcc` all 27 — and the nearest image of a separation
-along those axes, `cell.nearest_image(vectors, cell, axes)`: its fractional
-parts along them wrapped, then the shortest over the shell, exact on a
-skewed cell — taken a block of separations at a time, so the shell never
-multiplies the memory a large structure's pairs take (a vibration's bonds
-are found each time its result is opened: a 600-atom cell's in tens of
-MB, never the hundreds the whole shell at once would hold). Which axes a
-caller steps is the table above's answer.
+**The one image rule**, shared by the image-distance check, a vibration's
+bonds and `cell.measure_fcc`, is two calls:
+
+* **The shell** — `cell.image_shifts(cell, axes)`: the lattice translations
+  of the neighbour shell along the axes that may be stepped, the identity
+  included. The image-distance check steps them without the identity;
+  `measure_fcc` takes all 27.
+* **The nearest image** — `cell.nearest_image(vectors, cell, axes)`: a
+  separation's fractional parts along those axes wrapped, then the shortest
+  over the shell; exact on a skewed cell.
+
+It works a block of separations at a time, so the shell never multiplies the
+memory a large structure's pairs take: a vibration's bonds are found each time
+its result is opened, a 600-atom cell's in tens of MB, never the hundreds the
+whole shell at once would hold. Which axes a caller steps is the table
+above's answer.
+
+### 2.0a One periodicity field, and a boolean accessor *(user, 2026-09-22)*
+
+**`axis_kind` is the only periodicity state a `Structure` holds.** It holds
+no boolean beside it: the mapping is onto, not one-to-one — `periodic` and
+`transport` both give `True` — so a boolean cannot hold the distinction every
+consumer branches on, and a second field would be a duplicate to keep in step.
+
+**The boolean survives as `Structure.pbc()`** — a method, not a property, so
+the parens say it is computed and a stale reader fails on subscript rather
+than silently taking a truthy bound method. It exists for the one format
+outside this project that requires booleans and has nothing richer:
+
+  * ASE — `Atoms(pbc=…)` (`to_ase`), with the box and the atoms placed in it as the engine places them (`cell.engine_offset`).
+
+**Nothing inside molbuilder calls it.** Code that needs to know how an axis
+is treated asks `axis_kind`, which says which of the three it is. Reading the
+boolean instead would label a `transport` axis `periodic`.
+
+**On disk:** a sidecar carries `axis_kind` and no `pbc`, a retired key. A
+pair that still holds one is read by
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b's
+`pbc` row: said and not read beside stated axis kinds; where it states none,
+read as its axis kinds, one to one, as molbuilder read it from 2026-07-04 to
+2026-09-22.
 
 ### 2.1 What the engine computes with — the structure's kinds, or a cluster's
 
@@ -166,14 +167,14 @@ free space — PySCF's `gto.M`, its record in the engine table saying `computes_
 isolated on all three axes whatever the structure's, and no cell. **One door
 answers it, `cell.engine_axis_kinds(engine, struct)`, and every question about
 the calculation that two engines would answer differently asks it** rather than
-the structure's own field (an engine's own readers — SIESTA's k-point mesh and
+the structure's own field (an engine's own readers — SIESTA's k-point grid and
 its vacuum advice — read the structure's kinds, which are the axes SIESTA
 computes on):
 
 | the question | asked by |
 |---|---|
 | is the system finite — does the electron count's parity bind, may a moment float ([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md) § 2a) | the electronic state |
-| is it a molecule — every axis it is computed on isolated: `cell.computes_a_molecule(engine, struct)`, this door's answer in one word | the electronic state's *finite*, a vibration result's modes computed with no box (`spectra.results.computed_on`), and the Raman's lower cuts, read against a molecule's HOMO–LUMO gap ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12) |
+| is it a molecule — every axis it is computed on isolated: `cell.computes_a_molecule(engine, struct)`, this door's answer in one word | the electronic state's *finite*, a vibration result's modes computed with no box (`spectra.results.computed_on`), and the Raman's lower cuts, read against a molecule's HOMO–LUMO gap ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 6) |
 | which whole-body motions a vibration removes, so how many modes it reports ([`engines/vibration.md`](?doc=engines/vibration.md) R7) | the deck, the Methods count and the settings check's note — one count: on PySCF, the vibration deck's view (`axis_kind`) |
 | does a polar molecule sit in a box of vacuum whose images shift its energy | SIESTA's dipole advisory — the electronic state's *finite*, the row above, never the k-point count: a crystal or a junction sampled at Γ alone carries its images by design |
 | does the box's advice apply — its vacuum, its images, its faces (§ 6.1a, table B) | the settings gate, for an engine that computes in a cell (`cell.box_findings_for`) |
@@ -194,7 +195,7 @@ advisory")*, and a free-space engine hears none of it.
 
 ---
 
-## 3. `bbox` is min/max only — used ONLY on an `isolated` axis
+## 3. `bbox` is min/max only — never a lattice
 
 `bbox[i] = max_i(positions) − min_i(positions)` — the extent of the atoms. It
 carries **no crystal information** and is **categorically not a lattice**:
@@ -212,10 +213,13 @@ carries **no crystal information** and is **categorically not a lattice**:
 So **`bbox + 2·vacuum` is the derivation for `isolated` axes only** (vacuum on
 *each* side of the atoms). `periodic` axes use the commensurate lattice
 (construction/import — never detected from raw coordinates, which is
-ill-posed); `transport` axes use the captured device extent, and the person
-sets `c` = span **plus one interlayer spacing** on the Cell page
-(`science/junction-cell.md` § 6: the bare extent collides with its own image),
-never bbox.
+ill-posed). A `transport` axis with no cell stated is the bare `bbox`, no
+vacuum: the device length is matched to the structure, because padding a
+transport axis would insert vacuum into the lead. That extent collides with
+its own image, so a transport
+calculation needs the cell stated: the person sets `c` = span **plus one
+interlayer spacing** on the Modify card's Cell tab
+([`science/junction-cell.md`](?doc=science/junction-cell.md) § 6.1).
 
 ---
 
@@ -223,7 +227,7 @@ never bbox.
 
 The one resolver (`Structure.resolve_cell()`) computes the
 effective cell. **An explicit cell always wins** — the customization escape
-hatch (§ 8), and the path a `transport` axis always takes.
+hatch (§ 8), and the path every transport calculation takes (table A, § 6.1a).
 
 ```
 resolve_cell(structure) -> 3x3 | None
@@ -234,9 +238,9 @@ resolve_cell(structure) -> 3x3 | None
         periodic  -> commensurate lattice vector (construction/import;
                      ERROR if unknown -- we do NOT bbox a periodic axis)
         isolated  -> bbox[i] + 2*vacuum[i]      (vacuum >= 0, each side)
-        transport -> the captured device extent; the person sets
-                     c = span + one interlayer spacing (in practice
-                     branch 1; never derived here, vacuum = 0)
+        transport -> bbox[i], no vacuum (the bare span meets its own
+                     image: a transport calculation states the cell,
+                     branch 1 -- c = span + one interlayer spacing)
 ```
 
 > **Scope of the per-axis form.** Branch 2 assumes the cell is
@@ -266,21 +270,21 @@ picking a different setter. **For `cell` and `box_corner` the payload is
 required even when it is `null`** — a dropped key must not be
 indistinguishable from an explicit "clear this".
 
-**`block` sets the whole cell and checks once,** and it exists because the
-field-at-a-time ops could not express a change to two of them. The cell is one
+**`block` sets the whole cell and checks once,** because the
+field-at-a-time ops cannot express a change to two of them. The cell is one
 fact that travels together ([`web/molview.md`](?doc=web/molview.md) § 6.2); sending two requests
 is not atomic, and the second can be refused after the first has landed —
 leaving a box nobody asked for. Worse, two of the transitions are unreachable
 in *either* order: an axis cannot become `periodic` until an explicit `cell` is
 stored, and that cell cannot be cleared while an axis is `periodic`. So
-"become a periodic crystal" and "go back to a derived box" were journeys
+"become a periodic crystal" and "go back to a derived box" would be journeys
 through a state the gate refuses.
 
 `block` takes all four keys, builds the result, and runs the one checker on
 *that* — so the intermediate states never exist and the same rules are enforced
 on what the user actually described. It rejects an unknown key rather than
-ignoring it: a partial block is exactly what it replaced. It is what the Modify
-tab's Cell panel sends, from its **Derived / Explicit** switch (2026-09-07) —
+ignoring it: a partial block would bring back the half-change it exists to prevent. It is what the Modify
+card's Cell tab (on the Molbuilder tab) sends, from its **Derived / Explicit** switch (2026-09-07) —
 `cell: null` **is** the derived regime, so the switch is a reading of the
 structure and not a fifth field to keep in step with it.
 
@@ -304,13 +308,13 @@ masquerade as a user-chosen lattice and defeat the override hatch).
 
 | Concern | Home | Behavior |
 |---|---|---|
-| The fields + invariants | `structure.py` `__post_init__` | validate `cell`/`engine_offset`/`axis_kind`/`vacuum` (there is nothing to reconcile since `pbc` stopped being a second field — § 2.0a) |
+| The fields + invariants | `structure.py` `__post_init__` | validate `cell`/`engine_offset`/`axis_kind`/`vacuum` (`pbc` is not a field, so there is nothing to reconcile — § 2.0a) |
 | `resolve_cell()` | `structure.py` | § 4 — explicit wins, else per-axis |
 | `engine_offset()` / `to_engine()` | `cell.py` | § 6.0 — where the atoms sit: the offset the structure states, else the rule's centring; the coordinates every engine gets |
 | **Capture at construction** | `modify.py` — `add_slab`, through `_finish_slab` | sets `Structure.cell` (in-plane lattice + the z length below) **and** `axis_kind=(periodic,periodic,transport)` (`_finish_slab`) |
-| **The captured z length** | `modify.py` (inside `_finish_slab`) | **the atoms' z extent, verbatim**: `c` is measured and set on the Cell page — span plus one layer spacing — never invented by the builder ([`science/junction-cell.md`](?doc=science/junction-cell.md) § 6) |
-| Emit | `siesta/input.py::spec_for` (and every other deck's spec), rendered by `script_emit.render_deck` | emits `LatticeVectors` from the resolved cell and the coordinates `cell.to_engine` places — the design plus `engine_offset`; `script_emit.render_deck` refuses a computed frame the rule did not place (§ 6.0, check 3) and writes the ENGINE-OFFSET record |
-| Transport | `transport/compose.py` | the citation's cell — a cited run's, its last geometry step's as the run door reads it (`runs.view_of`), a cited pair's, its sidecar's (`engines/transport.md` § 3.1); a citation whose cell is missing or unusable is refused at the citation door, naming the cited file |
+| **The captured z length** | `modify.py` (inside `_finish_slab`) | **the atoms' z extent, verbatim**: `c` is measured and set on the Modify card's Cell tab — span plus one layer spacing — never invented by the builder ([`science/junction-cell.md`](?doc=science/junction-cell.md) § 6) |
+| Emit | `siesta/input.py::spec_for` (and every other deck's spec), rendered by `script_emit.render_deck` | emits `LatticeVectors` from the resolved cell and the coordinates `cell.to_engine` places — the design plus `engine_offset`; `script_emit.render_deck` refuses a computed frame the rule did not place (§ 6.0, check 3) and writes the deck's ENGINE-OFFSET block ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1) |
+| Transport | `transport/compose.py` | the citation's cell — a cited run's, its last geometry step's as the run door reads it (`runs.view_of`), a cited pair's, its sidecar's ([`engines/transport.md`](?doc=engines/transport.md) § 3.1); a citation whose cell is missing or unusable is refused at the citation door, naming the cited file |
 
 Every emitter asks `cell.to_engine`; the electrode builder states no origin.
 
@@ -333,8 +337,7 @@ no one is allowed to act on.)
 
 ## 6.0 The engine offset — ONE placement rule, for every engine *(user, 2026-09-25)*
 
-*(Decided with the user 2026-09-25.)* `to_ase` carries the offset; `to_pyscf`
-states no box, so it needs none.
+### 6.0a The rule and its invariant
 
 > **The rule.** Every engine receives the design coordinates plus
 > **`engine_offset`**, with the cell's corner at `(0,0,0)`. `engine_offset` is
@@ -367,6 +370,8 @@ intention"; "in this way, we don't have to have special logic to treat
 isolated, periodic, transport axis_info differently"; "engine neutral too, so
 that this can be translated between different engines, explicitly".)*
 
+### 6.0b Why one rule, why centring, why fractional — the worked junction
+
 **Why one rule.** A corner each reader derives by its own per-axis rule gives
 one structure two boxes — the deck's and the viewer's — and a flush face the
 engine refuses. With the offset computed by one rule and recorded where it was
@@ -380,26 +385,29 @@ the engines require is CONTAINMENT: every atom inside the cell. TranSIESTA says
 so in its own words — *"Device atomic coordinates are not inside unit-cell.
 This is a requirement for bias calculations as the Poisson equation cannot be
 correctly handled due to inconsistencies with the grid and atomic coordinates"*,
-and *"Electrode: L lies outside the unit-cell"*, which stopped the 2026-09-25
-device before its SCF. Where inside the atoms sit is not physics: along a
+and *"Electrode: L lies outside the unit-cell"* (both TranSIESTA's stops,
+`m_ts_options.F90`), which stopped the 2026-09-25 device before its SCF. Where inside the atoms sit is not physics: along a
 periodic axis a rigid shift changes nothing but SIESTA's meV-level egg-box
 ripple, and a junction's physics is its cell length `c` — span plus one
 layer spacing, so the two electrodes' outer layers meet across the boundary as
-bulk does (`science/junction-cell.md` § 6.1) — not how that one gap is split
+bulk does ([`science/junction-cell.md`](?doc=science/junction-cell.md) § 6.1) — not how that one gap is split
 between the two faces. Centring is chosen because it puts every atom as far
 from every face as the cell allows, so no rounding error can carry one out: the
 2026-09-25 refusal was a flush electrode, zero margin, pushed 1.6e-5 Å outside by
 a corner stored to three decimals. And it is the placement TranSIESTA's own
-recipe gives (`AtomicCoordinatesOrigin 0 0 1.1773`: half its 2.3545 Å
-*"Electrode inter-layer distance"*).
+recipe gives: with the electrode stop it prints a shift to set as
+`%block AtomicCoordinatesOrigin` — the offset to the origin plus half the
+electrode's inter-layer distance (`m_ts_options.F90`) — which on that device
+was `0 0 1.1773`, half the 2.3545 Å it prints as *"Electrode inter-layer
+distance (semi-inf)"* (`ts_electrode.F90`).
 
 | | |
 |---|---|
 | **design coordinates** | the `.xyz`: the author's intent. No engine step rewrites them |
 | **engine coordinates** | design + `engine_offset`, the cell at `(0,0,0)` — what SIESTA, TranSIESTA and PySCF are all handed |
 | **where a viewer draws the box** | at `−engine_offset` **of the coordinates on screen**: for design coordinates, the structure's offset negated — the computed one, or the origin the person assigned; for engine coordinates, `(0,0,0)`. The viewer draws the coordinates it is given and moves no atom *(user, 2026-09-25: "the 3d viewer should just follow what coordinate is in the structure, and draw the cell box with the offset in mind (start from -offset). i don't believe the 3d viewer should do the job of translation")* |
-| **coordinates that came from an engine** | `engine_offset = 0`, **stated by the engine** and recorded as the engine's (`offset_by`): they are the engine's own frame, drawn verbatim (§ 6.1 clause 5) — the one rule, `Structure.in_engine_box(cell, axis_kind)` ([`model/structure.md`](?doc=model/structure.md) § 0.1), and kept in every calculation and at every step, as an origin the person assigned is (*Every stated origin is kept*, below): a ladder's next stage, a vibration's force-constant call after its `relax` call, a new calculation made from them, each continues the geometry in the frame it was computed in (`engines/vibration.md` § 5.11, part 3) |
-| **a structure saved from an engine's output** | carries the engine's coordinates **with the engine's origin**, `(0,0,0)`, set together and recorded as the engine's — so the saved pair draws its box where the engine had it, and a new calculation made from it keeps that frame (below). *Automatic* on the Cell page centres the pair itself |
+| **coordinates that came from an engine** | `engine_offset = 0`, **stated by the engine** and recorded as the engine's (`offset_by`): they are the engine's own frame, drawn verbatim (§ 6.1 clause 5) — the one rule, `Structure.in_engine_box(cell, axis_kind)` ([`model/structure.md`](?doc=model/structure.md) § 0.1), and kept in every calculation and at every step, as an origin the person assigned is (*Every stated origin is kept*, below): a ladder's next stage, a vibration's force-constant call after its `relax` call, a new calculation made from them, each continues the geometry in the frame it was computed in ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3) |
+| **a structure saved from an engine's output** | carries the engine's coordinates **with the engine's origin**, `(0,0,0)`, set together and recorded as the engine's — so the saved pair draws its box where the engine had it, and a new calculation made from it keeps that frame (below). *Automatic* on the Modify card's Cell tab centres the pair itself |
 
 **Why fractional, and why never re-wrapped** — both measured on the junction
 that surfaced this, a gold–BDT slab:
@@ -414,11 +422,11 @@ that surfaced this, a gold–BDT slab:
   between the gold and the sulfur. Translating the atoms as authored keeps the
   device whole.
 
-* **Frozen atoms move with the rest** *(user, 2026-09-25)*. Frozen is a
-  constraint on the CALCULATION: the engine holds a frozen atom where it sits
-  in the unit cell while the others move (the deck names it by index). It says
+* **Held atoms move with the rest** *(user, 2026-09-25)*. Holding an atom is
+  a constraint on the CALCULATION: the engine holds it where it sits in the
+  unit cell while the others move (the deck names it by index). It says
   nothing about where a structure sits while it is built, so the offset places
-  a frozen atom exactly as it places every other.
+  a held atom exactly as it places every other.
 
 On that junction the rule gives `engine_offset = [6.3684, 3.746, 18.5325]` Å.
 The engine then sees z = 1.1775 … 35.8875 in `c = 37.065`, with equal fractional
@@ -426,10 +434,12 @@ margins on every axis (a 0.0555 / 0.0555, b 0.0555 / 0.0555, c 0.0318 / 0.0318)
 — the z half-gap TranSIESTA's own recipe gives (1.1773) — and the offset
 recomputed on those engine coordinates is `[0, 0, 0]`.
 
+### 6.0c A stated offset — the person's origin, an engine's own
+
 **A stated offset — an origin the person assigns, and an engine's own.** The
 rule is the default, not a cage. A structure may STATE its offset instead, and
 two things state one; the structure records which, as `offset_by` — `person`
-or `engine` — beside the offset (`model/structure-molstruct.md` v12).
+or `engine` — beside the offset ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 2, v12).
 
 * **An origin the person assigns** *(user, 2026-09-25: "we should add one that
   can allow user to explicitly assign the origin of the cell box as the user
@@ -437,17 +447,18 @@ or `engine` — beside the offset (`model/structure-molstruct.md` v12).
   just write the -origin to the frame_offset such that the next treatment of
   the file will force the 0,0,0 to be the user specified position")*.
   Assigning origin `P` stores `engine_offset = −P` with the structure. The
-  Cell page sets it — three numbers, or one picked atom — and *Automatic*
+  Modify card's Cell tab sets it — three numbers, or one picked atom — and *Automatic*
   clears it; on a typed cell only, because a box sized from the vacuum has a
   per-side gap (§ 4) that an off-centre box would make false, and when the box
   returns to a derived one (§ 6.2: the single-field `vacuum` / `axis_kind`
-  ops, or the Cell page's switch to *Derived*)
+  ops, or the Cell tab's switch to *Derived*)
   the assignment goes with the typed cell. It is the person's, so edits keep
   it: an atom it then leaves outside the box along a non-periodic lattice
-  vector, or past a face along a periodic one, is named on the Cell page and
+  vector, or past a face along a periodic one, is named on the Cell page
+  (MolView's display of the box, § 7) and
   in the report of every deck whose engine computes in the cell (§ 2.1), the
   sentence saying the cell's origin is fixed and every calculation keeps it
-  (*Every stated origin is kept*), and the edit and the deck stand (check 1). On the Modify Cell op-tab the same
+  (*Every stated origin is kept*), and the edit and the deck stand (check 1). On the Modify card's Cell tab the same
   sentence stands in the box's check, with *Centre the atoms* (§ 7)
   *(the user, 2026-12-09: "i set a manual origin when i selected the corner
   atom … i did not see the warning and i thought the run would correct it")*.
@@ -459,7 +470,7 @@ or `engine` — beside the offset (`model/structure-molstruct.md` v12).
   a run's output, and
   every read of an engine's own structure file — SIESTA's `<label>.xyz` and
   `<label>.XV`, written with no sidecar, take their run's frame from what that
-  run declared, `declared(run)` (`execution/architecture.md` § 3.2): the codec
+  run declared, `declared(run)` ([`execution/architecture.md`](?doc=execution/architecture.md) § 3.2): the codec
   (`StructureCodec.load`), the Results tab's trajectory door and `xv2xyz
   --from-run`, which also takes the run's labels and held atoms from it — its
   own deck's records, never a sidecar looked for beside the file.
@@ -473,25 +484,27 @@ interference")*. A structure that states its offset — a fixed origin,
 whoever fixed it — keeps it in every calculation it enters and at
 every step of a chain: prep reads the calculation's structure as it was
 written (`rung.structure_for`), a transport junction is composed from its
-citation as cited, and no door re-centres an atom. The origin is decided where
-the structure is saved: what it leaves outside the box or past a face is said
-in the outcome of every door that writes a structure for a person — the
-Molbuilder save, the export, a run's result handed to a new calculation
-(`_shared.for_writing`) — in the Cell op-tab's box check, with
-*Centre the atoms* (§ 7), where the person centres it or keeps it, and in the
-Molbuilder save's reminder before it writes
-([`web/tabs.md`](?doc=web/tabs.md) § 6). Wherever the
-structure then reaches a calculation, the same finding stands in that step's
-report — every deck whose engine computes in the cell, and prep's notes
-(check 1) — so a step it affects is warned at that step: an atom outside along
-a transport axis is where TranSIESTA stops, said before the run is paid for.
-Nothing between the save and the run moves an atom, so each step computes the
-coordinates the person saw: a run's output keeps the frame its geometry was
-computed in, and a relaxed geometry stays on the grid it was found on
-(*Why centring*, above).
+citation as cited, and no door re-centres an atom. What the origin leaves
+outside the box or past a face is said:
+
+* **at the save, where the origin is decided** — in the outcome of every door
+  that writes a structure for a person (the Molbuilder save, the export, a
+  run's result handed to a new calculation: `_shared.for_writing`); in the
+  Cell tab's box check, with *Centre the atoms* (§ 7), where the person
+  centres it or keeps it; and in the Molbuilder save's reminder before it
+  writes ([`web/tabs.md`](?doc=web/tabs.md) § 6);
+* **at each step it then reaches** — the same finding in that step's report:
+  every deck whose engine computes in the cell, and prep's notes (check 1).
+  An atom outside along a transport axis is where TranSIESTA stops, said
+  before the run is paid for.
+
+Why: nothing between the save and the run moves an atom, so each step
+computes the coordinates the person saw — a run's output keeps the frame its
+geometry was computed in, and a relaxed geometry stays on the grid it was
+found on (*Why centring*, above).
 
 The engine gets the coordinates plus the stated offset, the cell at
-`(0,0,0)`, and the deck's record says the offset was stated. An operation that
+`(0,0,0)`, and the deck's ENGINE-OFFSET block says the offset was stated. An operation that
 reframes the coordinates restates the offset with them. **Moving atoms only
 moves atoms** *(user, 2026-09-25: "leave the cell alone, moving atoms only
 moves atoms")*: a translation, rotation or orientation — of some atoms or all —
@@ -507,6 +520,13 @@ the append says so.
 The stated offset is the person's choice with no deriving behind it: when it
 is absent, the rule answers.
 
+**The origin is a label on the coordinates beside it** *(user, 2026-09-21)*:
+an operation that reframes the coordinates restates the offset in the same
+breath — a cell is a shape and survives a change of frame; an origin is a
+position and does not.
+
+### 6.0d The name — `engine_offset` and `applied_offset`
+
 **The name.** `engine_offset` — *how far these coordinates are from the ones the
 engine gets*, so `0` reads as *these are engine coordinates* — a
 *displacement of the atoms*, where a corner names a position of the box.
@@ -514,10 +534,12 @@ engine gets*, so `0` reads as *these are engine coordinates* — a
 be written without ambiguity: `engine_offset(struct)` is a structure's OWN
 offset — computed by the rule, or stated; nonzero for design coordinates,
 zero at the hand-off — and
-`applied_offset` is the correction a frame or a deck's record states was added.
+`applied_offset` is the correction a frame or a deck's ENGINE-OFFSET block states was added.
 `design + applied_offset == deck coordinates`, and `engine_offset` of those is
-zero. One name for both invited a reader to add a deck's recorded correction to
-coordinates that already include it.
+zero. One name for both would invite a reader to add a deck's recorded
+correction to coordinates that already include it.
+
+### 6.0e The operations
 
 **The operations — one module, and nothing else translates.**
 `molbuilder/cell.py` is *"the ONE place a box is worked out, and the ONE place
@@ -526,59 +548,57 @@ it is judged"*, and the one place atoms are placed: every emitter takes
 
 | operation | answers | its only callers |
 |---|---|---|
-| `engine_offset(struct)` | the rule: the offset the structure states when it states one, else the centring | `to_engine`, `resolve`, `Structure.to_wire`, `Structure.frame_at` (a later frame of a set states frame 0's, below), `Structure.to_ase` (the atoms where the engine puts them in the box ASE is given) |
+| `engine_offset(struct)` | the rule: the offset the structure states when it states one, else the centring | `to_engine`, `resolve`, `Structure.to_wire`, `Structure.frame_at` (a later frame of a set states frame 0's, below), `Structure.to_ase` (the atoms where the engine puts them in the box ASE is given); `to_pyscf` states no box and takes none |
 | `to_engine(struct) → EngineFrame` | the cell, the engine coordinates, the offset, and whether it was stated; a box the atoms cannot be placed in — a singular lattice, a periodic axis with no lattice — refused with the one checker's finding | every emitter — the SIESTA deck (its box too: the deck works out no box of its own), the TranSIESTA stages, the PySCF script, the molwatch log's step 0, the validators' subject |
 | every door that builds a structure from an engine's output | states `engine_offset = 0` on it, set together with the coordinates and recorded as the engine's (`offset_by = engine`), by the one rule `Structure.in_engine_box(cell, axis_kind)` | the `.XV` reader, a run's view (`runs.RunView.onto`, the box its deck recorded read by `runs.Declared.engine_box`: the transport citation, the Results door, `xv2xyz`), PySCF's own pairs, the vibration `freq` stage and the SIESTA vibration's finish, the SIESTA validators' subject |
 | `Structure.to_wire` | `box_corner = −engine_offset`, the one place a viewer's corner is worked out | every payload that tells a viewer where to draw |
 | `require_placed(frame)` | refuses coordinates that were not placed: a computed frame whose atoms are not centred | the deck renderer, before it writes a line |
-| the periodicity door's `box_corner` op | assigns the box's origin on a typed cell (`offset_by = person`), or clears it back to the rule | the Cell page |
+| the periodicity door's `box_corner` op | assigns the box's origin on a typed cell (`offset_by = person`), or clears it back to the rule | the Modify card's Cell tab |
 | `resolve(struct) → ResolvedCell` | the box and its judgement; per lattice vector, the room at each face (`clearances`) and the length the atoms leave empty (`empty_span`, the two together, never below 0) — the one measurement of the room along a vector | the periodicity gate, the validators, the transport citation and the Raman data file (`has_volume`); `empty_span`: the k-point grid's hint (`kmesh.check`) and the transport deck's boundary comment |
 
-**The record — engine-neutral, beside the coordinates it labels.** Every deck
-molbuilder writes (SIESTA `.fdf`, PySCF `.py`) carries a `molbuilder
-engine-offset` block: the cell, the correction applied (`applied_offset`),
+### 6.0f The deck's ENGINE-OFFSET block
+
+**The block — engine-neutral, beside the coordinates it labels.** Every deck
+molbuilder writes (SIESTA `.fdf`, PySCF `.py`) carries an ENGINE-OFFSET
+block (`molbuilder engine-offset`; its place among a deck's reserved blocks:
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1): the cell, the correction applied (`applied_offset`),
 whether it was stated or computed, and the axis kinds, in neutral terms, to 8
 decimals (PySCF writes its coordinates to 8, SIESTA and the transport stages to
-10: the record is inside every tolerance either way). It is what a reader
+10: the block is inside every tolerance either way). It is what a reader
 of a run asks, so the Results tab reads the axis kinds from the run's own deck
 (`runs.declared`). **The Results tab shows those axis kinds** — the
 structure's, as the deck was written — rather than the engine's own treatment
 *(user, 2026-09-25: "we should show the axis_info as in structure. siesta is
 always periodic, true, but the isolate axis get our additional gate of vacuum
-surrounding them and that shows in the cell box too")*. It is a **sibling** of the `atom-metadata` block, not a
+surrounding them and that shows in the cell box too")*. It is a **sibling** of the ATOM-METADATA block
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4), not a
 key inside it: that block is the sidecar's shape — the structure's atoms,
 labels and order record — and this one a fact about the emission; every deck
 writes both. One writer and one reader, beside
 that block's.
 
-**The checks.**
+### 6.0g The checks
 
-1. **The atoms fit** — their fractional span is `< 1` along every
-   NON-periodic lattice vector. When it is not, no offset can put them inside:
-   said, naming the axis (`cell.unfittable`), on the Cell page and in the
-   report of every deck whose engine computes in the cell (§ 2.1), and the
-   box stands — along that axis the molecule meets its
-   own periodic image, which SIESTA computes as set; along a transport axis
-   TranSIESTA's own stop is said before the run (check 2) *(the user, 2026-11-02; 2026-12-04: "they're all
-   advisory")*. Along a periodic vector a wider
-   span is legal: the atoms beyond the cell are images the engine wraps — and
-   requiring containment there would make real crystals unopenable. Since the correction is applied everywhere, an atom left beyond
-   a periodic face is **warned, never refused** *(user, 2026-09-25: "we should
-   now give warning/error when atoms are outside boundary for all cases, now
-   that the correction of origin is applied universally at the output of the
-   engine")*: a molecular crystal written with whole molecules is the legal
-   case, and the warning says the engine will wrap it. The placement rule itself stays blind to the axis kind; only
-   this check reads it. With a stated origin the question is where the atoms are,
-   not their span: an atom outside the box along a non-periodic lattice
-   vector is named (`cell.atoms_outside`), and one past a face along a
-   periodic one the atoms would fit along too
-   (`cell.origin_past_periodic_face` — the rule centres a span that fits, so
-   only an origin puts an atom past there, in whatever frame the coordinates
-   are; a span longer than the cell is the crystal's, `cell.beyond_periodic_face`),
-   on the
-   Cell page, in the Modify Cell op-tab's box check (§ 7) and in the
-   report of every deck whose engine computes in the cell, and the edit and
-   the deck stand (*A stated offset*).
+1. **The atoms fit — every case is said; the box and the deck stand** *(the
+   user, 2026-11-02; 2026-12-04: "they're all advisory")*. The placement rule
+   itself stays blind to the axis kind; only this check reads it.
+
+   | case | finding | what it means |
+   |---|---|---|
+   | the atoms' fractional span is `≥ 1` along a NON-periodic lattice vector — no offset can put them inside | `cell.unfittable`, naming the axis | along that axis the molecule meets its own periodic image, which SIESTA computes as set; along a transport axis TranSIESTA's own stop is said before the run (check 2) |
+   | the span is longer than the cell along a PERIODIC vector | `cell.beyond_periodic_face` | legal: the atoms beyond the cell are images the engine wraps — a molecular crystal written with whole molecules — and requiring containment there would make real crystals unopenable; the warning says the engine will wrap it |
+   | a stated origin leaves an atom outside the box along a non-periodic vector | `cell.atoms_outside` | with a stated origin the question is where the atoms are, not their span |
+   | a stated origin puts an atom past a face along a periodic vector the atoms would fit along | `cell.origin_past_periodic_face` | the rule centres a span that fits, so only an origin puts an atom there, in whatever frame the coordinates are |
+
+   Each is said on the Cell page and in the report of every deck whose engine
+   computes in the cell (§ 2.1) — the two stated-origin cases in the box check
+   of the Modify card's Cell tab too (§ 7) — and the edit and the deck stand
+   (*A stated offset*). Since the correction is applied everywhere, an atom
+   left beyond a periodic face is **warned, never refused** *(user,
+   2026-09-25: "we should now give warning/error when atoms are outside
+   boundary for all cases, now that the correction of origin is applied
+   universally at the output of the engine")*.
+
    Outside is measured as a distance, 1e-6 Å past a face, never a fraction:
    TranSIESTA stopped on an atom 1.6e-5 Å outside, and a fractional 1e-6 is
    3.7e-5 Å on a 37 Å cell.
@@ -586,18 +606,11 @@ that block's.
    cell are TranSIESTA's own stop, above: it stops on a lead atom outside,
    and on a device atom under a bias, while a buffer atom may lie anywhere
    (`m_ts_options.F90`); said before the run (check 1), the deck written as
-   set. The room the cell leaves at the transport boundary
-   is one layer spacing `d` of the lead — the leads continue through that
-   boundary into the periodic image — so, centred, each face holds `d/2`, the
-   placement TranSIESTA's recipe gives. A room above `1.5 d` is vacuum (the lead
-   is a surface) and one below `d / 1.5` a collision (the two leads' end layers
-   meet through the image); both are **warned** at every transport stage, and
-   the collision at a labelled junction's relaxation too — never a stop *(the
-   user, 2026-11-18)* — I12,
-   [`engines/transport.md`](?doc=engines/transport.md) § 6.1c
-   (`validation/sidecar.py` `check_junction_boundary`; the factor is
-   `cell.SEAM_VACUUM_FACTOR`). The spacing is the lead's own, measured from the
-   lead's atoms (TD3).
+   set. The room the cell leaves at the transport boundary — one layer
+   spacing of the lead — is warned of above 1.5 spacings (vacuum) and below
+   1/1.5 of a spacing (a collision), never stopped: transport invariant I12
+   ([`engines/transport.md`](?doc=engines/transport.md) § 5, measured as
+   § 6.1c there says).
 
 3. **Placed at the hand-off** — the deck renderer (`script_emit.render_deck`)
    runs `cell.require_placed` on the frame every spec carries, and a spec that
@@ -611,28 +624,18 @@ that block's.
    origin to be 0,0,0 and all atoms are within cell boundary after that
    correction/check")*.
 
+### 6.0h A frame set gets one offset
+
 **A frame set gets one offset** *(`Structure.frame_at`,
-`model/structure.md` § 2.2e)*. The cell is a fact the frames share, and a
+[`model/structure.md`](?doc=model/structure.md) § 2.2e)*. The cell is a fact the frames share, and a
 transport frame set promises identical electrode atoms besides
-(`engines/transport.md` § 2a.9). The offset is computed from frame 0 and
+([`engines/transport.md`](?doc=engines/transport.md) § 2a.9). The offset is computed from frame 0 and
 applied to every frame — frames 1…N state frame 0's offset, and where the
 rule computed it the frame taken out says whose it is, `offset_by: "engine"`,
 as a run's box does — so
 no electrode atom moves between frames in the engine's coordinates either. A set that states
 no cell shares no box: each frame's is derived from its own atoms (§ 4), while
 it still takes frame 0's offset.
-
-**The origin is a label on the coordinates beside it** *(user, 2026-09-21)*:
-an operation that reframes the coordinates restates the offset in the same
-breath — a cell is a shape and survives a change of frame; an origin is a
-position and does not.
-
-**"Use default" is invalid for a `periodic`/`transport` axis.** Clearing the
-explicit cell falls back to `resolve_cell()`, which **raises** on a `periodic`
-axis (you cannot derive a commensurate lattice from a bounding box). So the
-Cell page's "Use default" is disabled whenever any axis is `periodic` or
-`transport`. Likewise **vacuum is N/A for an explicit cell** (it only grows a
-derived isolated axis), so the vacuum control reads "not applicable".
 
 ---
 
@@ -646,8 +649,8 @@ to these or is a bug:
    user-explicit* `cell` / `engine_offset`) are the single source of truth.
    `resolved_cell` / `box_corner` / wire fields / UI displays /
    engine inputs are **computed views** and are never written back into the
-   truth. (A resolved cell materialised into `cell` with the origin dropped —
-   the 2026-07 hemeC corruption — is the violation this clause forbids.)
+   truth. (A resolved cell materialised into `cell` with the origin dropped
+   is the violation this clause forbids.)
 2. **One gate — one implementation, not one location.** One checker,
    `cell.check` (through `cell.resolve_and_check`), and one raising gate over
    it, `validate_periodicity`. The structure-returning exit
@@ -656,7 +659,9 @@ to these or is a bug:
    (`validation.structure_findings`), and the cell door
    (`apply_edit`) refuses on its errors; the doors that write or emit — the
    save, the export and the hand-over (`_shared.for_writing`),
-   the emit path (`periodicity_checked_for_emit`) — run the gate. The codec's
+   the emit path (`periodicity_checked_for_emit`) — run the gate (at the
+   hand-over to Task setup it is *the cell gate*,
+   [`web/handover-procedure.md`](?doc=web/handover-procedure.md) § 2.1). The codec's
    read runs neither (§ 8.2). § 8.1 lists them.
    The UI edits truth and renders views; emitters translate. **Nothing
    corrects state** — not even the gate (clause 1).
@@ -674,43 +679,67 @@ to these or is a bug:
    | explicit `cell` | the rule centres the atoms (§ 6.0); nothing stored; vacuum **reference-only**; `cell.unfittable` if they cannot fit |
    | explicit `cell` + an assigned origin | the person's, kept verbatim; vacuum reference-only; atoms it leaves outside or past a face are warned (§ 6.0, check 1), never moved |
 
-   **The default vacuum gap.** Vacuum has **three** states, not two,
-   and the third is what makes the rule sayable: `None` means *"I never chose
-   one"*, distinct from a chosen zero.
+   **No stated offset means the rule places the box** (§ 6.0): the placement
+   lives in one place, `cell.engine_offset`, and the gate **validates and
+   reports**; it writes nothing, so a save and a reload never change what was
+   shown. `tests/test_periodicity_gate.py::TestTheStateTable::
+   test_a_typed_cell_with_no_assigned_origin_stores_nothing_and_wraps_the_atoms`
+   pins it.
 
-   * **A vacuum is set** → it is used **verbatim**, on every axis, however
-     small. You dictate what you want; a thin gap is *warned about*
-     (`cell.vacuum_thin`) and **never overridden**.
-   * **Nothing is set** → every **isolated** axis gets **3 Å per side**, so a flat or
-     linear molecule cannot make a zero-volume cell SIESTA would refuse to run. It is a
-     default **gap**, not a floor on the box length: 3 Å of empty space is 3 Å
-     whether the molecule is 2 Å across or 200 Å, so a large molecule gets it
-     too.
+   **Errors vs notices.** `ValueError` (HTTP 400 at the door) is raised only
+   for a state that cannot be represented, or a value just typed on one of
+   table B's two error rows; everything else is a notice — the gate reports,
+   the user decides (§ 8.2, *The two verdicts*).
 
-   Three properties make it safe:
+5. **Engine frames are one-way with provenance.** Emission places the
+   truth in the engine's frame (§ 6.0: the cell at `(0,0,0)`, the atoms moved
+   by `engine_offset`) through one door, and each deck's ENGINE-OFFSET block
+   states the offset applied. There is **no automatic inverse**: run artifacts
+   (trajectories, forces, restarts) stay in the engine frame, and the
+   Results-tab viewer displays that frame verbatim, stating the engine's origin
+   (offset 0) — a second, read-only truth (the record of what the engine
+   computed), fed by the parser, never by the pair. A structure made from them
+   carries that stated 0 back into the authoring workflow, and *Automatic* on
+   the Modify card's Cell tab returns it to the rule.
+6. **UI reads views, edits truth** — the § 7 split, plus: a gate notice is shown as
+   [`science/validation.md`](?doc=science/validation.md) R2a and
+   [`web/molview.md`](?doc=web/molview.md) § 6.8 say.
 
-   * It is a **resolved value**, never written back (clause 1):
-     `Structure.effective_vacuum()` supplies it, `struct.vacuum` keeps exactly
-     what the user typed — or `None` — and the wire carries both (`vacuum` +
-     `resolved_vacuum`).
-   * It is **never silent**: `validate_periodicity` emits an `info` notice on
-     **every hand-over** naming the axes, the gap, and the resulting image
-     distance.
-   * The rule centres the atoms in the box this sizes (§ 6.0), so the axis
-     grows symmetrically and the molecule stays centred.
+**The default vacuum gap** (clause 4's state table, its *no `cell`* row).
+Vacuum has **three** states, not two, and the third is what makes the rule
+sayable: `None` means *"I never chose
+one"*, distinct from a chosen zero.
 
-   It is a **starting** gap, not a claim of physical adequacy — see the
-   thresholds in § 6.1a. Vacuum is meaningless on a periodic axis (the lattice
-   sets the length) and on a transport axis (the device length is matched), so
-   neither gets a default.
+* **A vacuum is set** → it is used **verbatim**, on every axis, however
+  small. You dictate what you want; a thin gap is *warned about*
+  (`cell.vacuum_thin`) and **never overridden**.
+* **Nothing is set** → every **isolated** axis gets **3 Å per side**, so a flat or
+  linear molecule cannot make a zero-volume cell SIESTA would refuse to run. It is a
+  default **gap**, not a minimum box length: 3 Å of empty space is 3 Å
+  whether the molecule is 2 Å across or 200 Å, so a large molecule gets it
+  too — a minimum length would raise a typed value and leave a large molecule
+  with no gap.
 
-   A default gap, not a floor on the box: a floor raises a typed value and
-   leaves a large molecule with no gap — *a minimum box length is not a
-   vacuum.*
+Three properties make it safe:
+
+* It is a **resolved value**, never written back (clause 1):
+  `Structure.effective_vacuum()` supplies it, `struct.vacuum` keeps exactly
+  what the user typed — or `None` — and the wire carries both (`vacuum` +
+  `resolved_vacuum`).
+* It is **never silent**: `validate_periodicity` emits an `info` notice on
+  **every hand-over** naming the axes, the gap, and the resulting image
+  distance.
+* The rule centres the atoms in the box this sizes (§ 6.0), so the axis
+  grows symmetrically and the molecule stays centred.
+
+It is a **starting** gap, not a claim of physical adequacy — see the
+thresholds in § 6.1a. Vacuum is meaningless on a periodic axis (the lattice
+sets the length) and on a transport axis (its length is the device's — the
+cell stated for it, or the atoms' span), so neither gets a default.
 
 ## 6.1a The decision matrices — how the box is made, and what is said about it
 
-Two questions, two tables. Everything on the Cell page is one or the other.
+Two questions, two tables. Everything the Modify card's Cell tab sets or says is one or the other.
 
 **A. What sets the box, per axis.** Read left to right; the first row that
 matches wins. `extent` is the structure's bounding-box length along that axis.
@@ -720,13 +749,13 @@ matches wins. `extent` is the structure's bounding-box length along that axis.
 | **yes** | any | *ignored* | **the row you typed** | **manual** |
 | no | `isolated` | yes (`v`) | `extent + 2v` | derived |
 | no | `isolated` | **no** | `extent + 2 × 3 Å` | derived |
-| no | `transport` | *never applies* | `extent` | derived |
+| no | `transport` | *never applies* | `extent` — the device meets its own image; a transport *calculation* refuses a structure that states no cell ([`engines/transport.md`](?doc=engines/transport.md) § 2a.9, I14) | derived |
 | no | `periodic` | *never applies* | **refused** the moment the box is resolved — a periodic axis needs a real lattice, never a bounding box | — |
 
 The one line to carry away: **an explicit cell demotes vacuum to
 reference-only.** The single-field `vacuum` and `axis_kind` ops therefore
 *reset to derived* — they clear the cell you typed, and their receipt says so
-(§ 6.2). The Cell page sends neither: its switch to *Derived* is that choice,
+(§ 6.2). The Cell tab sends neither: its switch to *Derived* is that choice,
 made on screen before the one Apply.
 
 Two traps worth stating outright:
@@ -748,16 +777,25 @@ kept verbatim and warned about if it leaves atoms outside or past a face
 (§ 6.0, check 1), or an engine's own 0.
 
 **B. What is checked, and who hears it.** The verdict depends on **who is
-asking** — generating a script refuses a box it cannot compute in; loading or
-modifying one reports it, so you can investigate and fix it (§ 8.2).
+asking** (§ 8.2, *The two verdicts*).
 
 **Every row has a `where`, and it is the stable id.** Nothing keys on the
 wording — notices carry the id on the wire exactly as `Issue` does, so a
 reworded message never breaks a consumer and a *deleted* check always does.
 
+**Notices are part of the contract, not decoration.** Every notice is the
+wire row [`web/web-api.md`](?doc=web/web-api.md) § 1 defines, the gate's own
+verdicts marked as conditions ([`web/molview.md`](?doc=web/molview.md) § 6.8).
+`where` is the id because the conditions come from `cell.check` and a finding
+must be identifiable without reading its prose; `about` is the subject, which
+decides where it is shown. A notice carries no key marking a correction: the
+gate corrects nothing. Callers surface notices; they never parse the message
+text.
+
 The first nine come from the one checker, `cell.check` (`molbuilder/cell.py`),
-and reach **both** surfaces. The last three are engine-specific and
-live with the engine that knows them.
+and reach **both** surfaces. The last four come from the validators: two from
+the geometry's (`validation/geometry.py`), and two engine-specific, living with
+the engine that knows them (`validation/siesta.py`, `validation/pyscf.py`).
 
 | What is true | `where` | Load / modify | Generate |
 |---|---|---|---|
@@ -772,6 +810,7 @@ live with the engine that knows them.
 | A `periodic` axis with no lattice | `cell.unresolvable` | `warn` | **error — no script** |
 | Vacuum below the advisory threshold (below) | `cell.vacuum_thin` | `warn` | `warn` |
 | Measured image distance under 6 Å | `cell.image_distance` | `warn` | `warn` |
+| Cell volume under 3 × the atoms' bounding volume, on a box vacuum on all three axes (§ 2) | `cell.volume` | `warn` | `warn` |
 | A repeating axis into a **gas-phase** PySCF script | `cell.periodic_in_gas_phase` | `warn` | `warn` |
 
 **The advice rows are asked of an engine that computes in a cell** (§ 2.1,
@@ -799,21 +838,12 @@ refuses; a loading or modifying door reports the same finding as a warning so
 the structure still opens and can be fixed. Nothing is softened — it is the
 same finding answered to a different question.
 
-**And a value you have just typed is refused outright** (HTTP 400), on the two
-error rows, because the Cell page's whole subject is that value and a good one
-entered straight after is accepted (§ 8.2). So a `0` vacuum on a flat axis is
-rejected at the keystroke, while a *file* holding that state opens and reports
-`cell.no_volume`.
-
-A `400` is for a state that **cannot be represented at all**, or for a value you
-have *just typed* into the field whose whole subject is that value — immediate
-feedback, and a good value entered straight after is accepted (§ 8.2). Everything
-else is a finding that travels to the user and leaves the decision with them.
-
-That is why the same zero-volume box appears twice above. Typing a `0` vacuum on
-a flat axis is refused *at the keystroke*; a **file** that already holds that
-state still opens, and is reported, because a load that refused would leave a
-broken box unopenable and therefore unfixable.
+**A value you have just typed** on one of the two error rows is refused
+outright (HTTP 400), because the field's whole subject is that value and a good
+one entered next is accepted; a *file* holding the same state opens and reports
+`cell.no_volume`, since a load that refused would leave it unfixable. A 400 is
+kept for that, and for a state that cannot be represented at all (§ 8.2, *The
+two verdicts*).
 
 **The two thin-gap checks, in one currency.** They look like duplicates and are
 not — they measure a *setting* and a *result*, and the bridge is one line of
@@ -846,59 +876,21 @@ reference-only there, so reporting it would be a number that never reaches the
 calculation — a molecule in a hand-typed 30 Å box would be told its vacuum is
 thin. On a typed box `cell.image_distance` is the check that means anything.
 
-   **No stated offset means the rule places the box** (§ 6.0): the placement
-   lives in one place, `cell.engine_offset`, and the gate **validates and
-   reports**; it writes nothing, so a save and a reload never change what was
-   shown. `tests/test_periodicity_gate.py::TestTheStateTable::
-   test_a_typed_cell_with_no_assigned_origin_stores_nothing_and_wraps_the_atoms`
-   pins it.
-
-   **Notices are part of the contract, not decoration.** Every notice is
-   the wire row [`web/web-api.md`](?doc=web/web-api.md) § 1 defines, the
-   gate's own verdicts marked as conditions
-   ([`web/molview.md`](?doc=web/molview.md) § 6.8).
-   `where` is the stable id (the same one `Issue` carries), because the
-   conditions come from `cell.check` and a finding must be identifiable without
-   reading its prose; `about` is the subject, which decides where it is shown.
-   A notice carries no key marking a correction: the gate corrects nothing.
-   Callers surface notices; they never parse the message text.
-
-   **Errors vs notices.** `ValueError` (HTTP 400 at the door) is raised only for
-   states that cannot be represented: a box with no volume (§ 6.1a), a
-   periodic axis with no explicit cell, and malformed
-   payloads. Everything else — a mirrored cell, a cell shorter than the atoms,
-   a box that does not contain its atoms under a user-owned origin among it —
-   is a notice: the gate reports, the user decides.
-
-5. **Engine frames are one-way with provenance.** Emission places the
-   truth in the engine's frame (§ 6.0: the cell at `(0,0,0)`, the atoms moved
-   by `engine_offset`) through one door, and each deck's `engine-offset` record
-   states the offset applied. There is **no automatic inverse**: run artifacts
-   (trajectories, forces, restarts) stay in the engine frame, and the
-   Results-tab viewer displays that frame verbatim, stating the engine's origin
-   (offset 0) — a second, read-only truth (the record of what the engine
-   computed), fed by the parser, never by the pair. A structure made from them
-   carries that stated 0 back into the authoring workflow, and *Automatic* on
-   the Cell page returns it to the rule.
-6. **UI reads views, edits truth** — the § 7 split, plus: a gate notice is shown as
-   [`science/validation.md`](?doc=science/validation.md) R2a and
-   [`web/molview.md`](?doc=web/molview.md) § 6.8 say.
-
-## 6.2 The unified periodicity door (v3 — the regime model)
+## 6.2 The unified periodicity door — the regime model
 
 **Python owns every metadata change; the JS only calls.** One endpoint —
 `POST /api/structure/periodicity`, body `{structure, op, payload}` — serves every
-Cell-page button; one module (`molbuilder/periodicity_gate.py`) owns
+button of the Modify card's Cell tab; one module (`molbuilder/periodicity_gate.py`) owns
 `apply_edit(struct, op, payload) → (struct′, notices)`, which refuses an edit
 whose result the one checker, `cell.check`, calls an error, and writes the box
 through the structure's derive door, `Structure.replace` — one write per edit,
 checked by the one validator; never a field by hand, never the validator called
 from outside the module ([`model/structure.md`](?doc=model/structure.md) § 0.1). Uniform response:
-the structure in the one shape every door answers with (`web/web-api.md` § 1)
+the structure in the one shape every door answers with ([`web/web-api.md`](?doc=web/web-api.md) § 1)
 — its box in its `metadata`, the box resolved beside it (`resolved_box`), its
 `info` — and `notices[]`; the client reads it through the one translator a
 load's answer goes through and renders the views; it never computes. `molbuilder describe --vacuum` is the `vacuum` op through the
-same door: it prints the receipt and refuses where the Cell page refuses.
+same door: it prints the receipt and refuses where the Cell tab refuses.
 
 **Two regimes, explicit transitions.** In the **derived** regime,
 `{structure size, vacuum, axis_kind} ⇒ {cell, origin}` are computed views.
@@ -907,16 +899,16 @@ reference-only, and the atoms are centred in it unless the person assigns the
 box's origin (§ 6.0). Editing an **upstream** parameter never
 silently contradicts downstream state — it resets it, loudly:
 
-| op | Contract behaviour (v3) |
+| op | Contract behaviour |
 |---|---|
-| `vacuum` | **Resets to derived** (explicit cell + assigned origin cleared; the boundary moves, and the receipt says so — the Cell page reaches this only through its *Derived* switch and the `block` op). Refused while an axis is periodic (a bbox is not a lattice — make the axis isolated first or edit the cell). |
+| `vacuum` | **Resets to derived** (explicit cell + assigned origin cleared; the boundary moves, and the receipt says so — the Cell tab reaches this only through its *Derived* switch and the `block` op). Refused while an axis is periodic (a bbox is not a lattice — make the axis isolated first or edit the cell). |
 | `axis_kind` | Same reset-to-derived when the new kinds are non-periodic. Switching **to** periodic keeps an existing explicit cell (respected) or is refused when there is none. |
 | `cell` | Explicit: **keeps an assigned origin** (containment-warned); with none, the rule centres the atoms and nothing is stored. `null` = back to derived, and an assigned origin goes with the cell (refused on a periodic axis). |
 | `box_corner` | Assigns the box's origin at the corner typed or picked — stored as `engine_offset = −corner` — **on a typed cell only**. Kept as typed; an atom it leaves outside or past a face is warned (§ 6.0, check 1). `null` = **Automatic**: the offset is cleared and the rule centres the atoms again. |
 
 Coordinate rewrites are not a periodicity edit: emission places the atoms
 where the engine gets them and records the offset (§ 6.0), so nothing on the
-Cell page moves atoms.
+Cell tab moves atoms.
 
 **Frame ownership by tab.** Only the Molbuilder tab edits the pair. Every
 viewer draws the coordinates of the structure it shows — the design
@@ -925,11 +917,11 @@ box at `−engine_offset`; none computes an engine-shifted copy.
 
 ## 7. Frontend surface (JS / user) — display vs edit
 
-> **The Cell page's origin is § 6.0's** *(decided 2026-09-25, D1)*: the origin
-> group sets the offset the structure STATES — three numbers, or one picked
-> atom, on a typed cell only — and blank, or *Automatic*, is the rule. The page
-> shows where the box is drawn, the server's `box_corner`; nothing in the
-> browser works a corner out.
+> **The Cell tab's origin is § 6.0's** *(decided 2026-09-25)*: the Modify
+> card's origin group sets the offset the structure STATES — three numbers, or
+> one picked atom, on a typed cell only — and blank, or *Automatic*, is the
+> rule. MolView's Cell page shows where the box is drawn, the server's
+> `box_corner`; nothing in the browser works a corner out.
 
 Two coupled views of one `(cell, engine_offset, axis_kind, vacuum)`, with a
 strict split between showing and writing.
@@ -953,8 +945,8 @@ strict split between showing and writing.
 >   invalidation is the stale-box bug: the Cell page shows one box while the
 >   3D box draws a copy nothing refreshed.
 
-**Display (read-only) — the MolView "Cell" page.** The MolView panel has two
-switchable pages `[ Selection | Cell ]`. The Cell page is **display-only**: it
+**Display (read-only) — the MolView "Cell" page.** The MolView panel has three
+switchable pages, Selection, Cell and Metadata ([`web/molview.md`](?doc=web/molview.md) § 8.1). The Cell page is **display-only**: it
 shows the regime (a typed cell, or a box derived from the atoms), vacuum, the
 unit cell as a 3×3 matrix (non-orthogonal-ready), where the box is drawn — the
 server's `box_corner` — and `axis_kind` per axis. Each field pairs what the
@@ -962,14 +954,20 @@ structure itself says (`getUnitCell`, `getUnitCellOrigin`, `getAxisKind`,
 `getVacuum`: null where it says nothing) with the box as it will be used
 (`getUnitCellInfo`), so the page tags a value "(default)" exactly when the raw
 read is null -- the origin excepted, whose row says *(Automatic)* or *(fixed)*
-(`molview.md`, the Cell page's rows). **MolView never writes**; it mirrors the in-memory data, and the
-findings the gate returns are drawn under its Cell rows (`molview.md` § 6.8).
+([`web/molview.md`](?doc=web/molview.md), the Cell page's rows). **MolView never writes**; it mirrors the in-memory data, and the
+findings the gate returns are drawn under its Cell rows ([`web/molview.md`](?doc=web/molview.md) § 6.8).
 
-**Edit (write) — the Modify "Cell" op-tab** (`modify/periodicity.js`). Editing
+**Edit (write) — the Modify card's Cell tab** (`modify/periodicity.js`). Editing
 lives in Modify, not MolView. A switch at the top chooses the regime —
 *Derived from the atoms* or *An explicit cell I set* — and the panel shows only
 the fields that regime uses: the vacuum under a derived box, the unit cell and
-the origin under a typed one. Editing STAGES; nothing reaches the structure
+the origin under a typed one. **A box derived from the atoms is refused on a
+periodic axis**: Apply with *Derived from the atoms* while an axis is periodic
+is refused in one sentence, *a periodic axis needs an explicit cell — a derived
+bounding box is not a lattice* (`periodicity_gate._apply_block`,
+`PERIODIC_NEEDS_A_CELL`), and the note under *An explicit cell I set* says a
+periodic axis needs that regime. A transport axis under a derived box is sized
+from the atoms' span (§ 6.1a, table A). Editing STAGES; nothing reaches the structure
 until **one Apply** sends the whole cell as the gate's `block` op (§ 4.1)
 through `molview.data.commitPeriodicityOp` — one POST to the unified door
 (§ 6.2), whose returned truth the client adopts verbatim (Python owns the
@@ -1017,8 +1015,13 @@ subtraction on coordinates the browser already holds.
 | Gesture | Needs | Writes into |
 |---|---|---|
 | **Use picked atoms** beside the axis chooser | the first **two** atoms picked with the ruler | that row of the 3×3, as `second − first` |
-| **Set length** beside it | a row with a direction | the same row, rescaled to the stated length — the spacing between periodic images, set without touching the direction |
+| **Set** beside *Length* | a row with a direction | the same row, rescaled to the stated length — the spacing between periodic images, set without touching the direction |
+| **Add** beside the axis chooser | a length in Å | that row, lengthened by it, its direction kept — the result said before it is pressed |
 | **Use picked atom** beside the origin boxes | the first atom picked with the ruler | the three origin boxes, as that atom's position |
+
+Under them a line says how far the whole structure reaches along the chosen
+axis — a reference number nothing applies; how it is measured is
+[`science/junction-cell.md`](?doc=science/junction-cell.md) § 6.1, step 2.
 
 **The order of the two atoms is the answer, not a detail.** The axis runs from
 the atom picked *first* to the atom picked *second*, so picking the same pair the
@@ -1029,28 +1032,27 @@ cell, which `cell.left_handed`'s note names (below), and the reason the pick ord
 selection and this function overlapping seems functionally wrong")*. The
 ruler's track is ordered by construction, where a selection is a set, so the
 order that decides an axis's sign is there to read; the ruler holds up to three
-picks and the gestures take what they need from the front. Opening the Cell
-page turns measuring on (`molview.md` § 11.6), so a click there picks. The
+picks and the gestures take what they need from the front. Reaching the Cell
+tab turns measuring on ([`web/molview.md`](?doc=web/molview.md) § 11.6), so a click there picks. The
 buttons say so, *Use picked atoms* and *Use picked atom*. Picking three atom
 pairs makes a mirrored cell about half the time; the cell is applied as
 picked, and the one checker's `cell.left_handed` note, under the Cell rows,
-says it with its way out — the page judges nothing of the box itself.
+says it with its way out — the tab judges nothing of the box itself.
 
 ---
 
 ## 8. Persistence + the data-flow loop
 
 `cell`, `engine_offset` with its `offset_by`, `axis_kind`, and `vacuum`
-persist in the `.molstruct.json` sidecar (`pbc` is not written at all — § 2.0a; the envelope + schema are in
-`structure-molstruct.md`). **Schema v5 dropped the `kgrid` key** — periodicity
-carries no sampling parameter. Periodicity flows one way, read at each stage:
+persist in the `.molstruct.json` sidecar (`pbc` is not written at all — § 2.0a; the file's header and versions are in
+[`model/structure-molstruct.md`](?doc=model/structure-molstruct.md) § 1–2). Periodicity flows one way, read at each stage:
 
 ```mermaid
 flowchart TB
     DS[".xyz + .molstruct.json<br/>(cell / engine_offset / axis_kind / vacuum)"]
     GATE{{"cell.check (ok_structure_response)<br/>CHECKS, never corrects"}}
     MV["MolView: cell wireframe + box at the server's box_corner"]
-    FDF["fdf generator: LatticeVectors (from resolved cell),<br/>atoms placed by cell.to_engine (+ ENGINE-OFFSET record)"]
+    FDF["fdf generator: LatticeVectors (from resolved cell),<br/>atoms placed by cell.to_engine (+ ENGINE-OFFSET block)"]
     TR["transport: reads the cited Structure.cell + axis_kind"]
     OUT[".fdf → run → SIESTA .out/.XV (cell)"]
     PARSE["parse/ → StructureResult.cell → back into a dataset"]
@@ -1071,11 +1073,11 @@ checks nothing.** The checks are server-side only:
 |---|---|---|---|
 | 1 | `StructureCodec.load` | reading the pair from disk | **nothing — reading does not judge** (§ 8.2): raising would make a file with an unusable box unopenable and so unfixable. The structure it produces is checked at seam 2, on the way out, where the answer can carry the verdict |
 | 2 | `_shared.ok_structure_response` | **every structure the server sends the browser**: `/api/build/load`, `/api/build/molecule`, and the seven `/api/modify/*` ops | notices ride out with the structure |
-| 3 | `/api/structure/periodicity` — what arrived | a Cell-page edit arrives | **not checked** — this is the page a bad box is repaired on, and refusing what arrived would leave it unfixable |
+| 3 | `/api/structure/periodicity` — what arrived | an edit from the Modify card's Cell tab arrives | **not checked** — this is the page a bad box is repaired on, and refusing what arrived would leave it unfixable |
 | 4 | `apply_edit` — the result | once, at the edit's exit, whatever the op | an error **refuses** the edit (400), in the checker's sentence — after *this edit would clear the cell the structure states* where it would |
 | 5 | `/api/structure/periodicity` — the answer | the edit has been applied | the box's conditions **returned** through seam 2 — these describe the box the user now has |
 | 6 | `_shared.for_writing` — the save (`build._write_structure`), the export, the hand-over | a structure written for a person | an error refuses (400); notices returned |
-| 7 | `_shared.periodicity_checked_for_emit` | a tab emits a job | the checked structure is what the emitter uses; its notices are dropped, and nothing on that path carries them (`molview.md` § 6.8) |
+| 7 | `_shared.periodicity_checked_for_emit` | a tab emits a job | the checked structure is what the emitter uses; its notices are dropped, and nothing on that path carries them ([`web/molview.md`](?doc=web/molview.md) § 6.8) |
 
 **Seam 2 is why "always checked" is not a rule anyone has to remember.** It is
 the single return path of every structure-returning route, so the check is in the
@@ -1084,24 +1086,77 @@ checked and had nothing to say.
 
 **The 3 → 4 → 5 order is the whole reason a corrected box reports as corrected.**
 The check that reaches the user runs on the *result*, after the edit — not on the
-request that asked for it. Reporting seam 2 instead told a user who had just
-fixed their box that it was still broken.
+request that asked for it. Reporting what arrived instead would tell a user who
+has just fixed their box that it is still broken.
+
+**Every edit follows one procedure, and the check is on its result.** An edit
+is checked like a load: whatever the op — an atom moved outside the box, the
+atom holding a clearance deleted, the structure translated — its answer
+carries what is now true of the box. MolView sends and adopts; the server does
+everything between:
+
+```
+gather   the master copy + the current frame's coordinates + the selection   (MolView)
+rebuild  the server reconstructs the Structure from the body
+apply    the op transforms it                         -> receipts
+settle   explicit cell -> kept verbatim
+         derived  cell -> recomputed from the new positions, at read time
+check    validate the RESULT                          -> conditions
+answer   one envelope: the new structure + both sets
+adopt    one settle: master copy, history, selection, notices — together   (MolView)
+```
+
+- **`settle` needs no code.** `resolve_cell` (§ 4) rebuilds a derived cell on
+  every read, so it follows the atoms by construction; an explicit cell is
+  returned untouched — which is precisely the case where atoms can end up
+  outside it, and precisely what `check` reports (`ok_structure_response`'s
+  docstring says so).
+- **The check is in the return path, not in the ops** (seam 2): an op cannot
+  answer without passing it. Pinned by `TestEveryOpIsChecked`
+  (`tests/test_periodicity_gate.py`): each op is handed a structure already
+  outside its typed box and must say so, and the op list is read from the app's
+  own route table, so an op added later fails the test until it is covered.
+- **The data and its verdict land in one settle** on the browser's side — why,
+  [`web/molview.md`](?doc=web/molview.md) § 6.8.
+
+**A cell edit's conditions describe the box it made**, because a surface that
+sometimes shows a false warning is a surface people learn to ignore. The
+periodicity door does not check what arrived (seam 3); it applies the edit and
+answers through the same return path (`api_periodicity`,
+`web/blueprints/build.py`):
+
+```
+new_struct, receipts = apply_edit(struct, op, payload)   # what the edit DID; a box nothing can be done with is refused here
+seam = box_seam_notices(new_struct)                      # what the boundary does to the crystal
+ok_structure_response(new_struct, before=struct, extra={"notices": receipts}, found=seam)
+    # receipts (a first outdated record's among them), then cell.check on the
+    # result, then the seam, then the geometry's advice
+```
+
+**Receipts first, then conditions** — what you did, then what holds (the row
+order, [`web/web-api.md`](?doc=web/web-api.md) § 4's `/api/structure/periodicity`
+row). `apply_edit` does not report containment itself: that is a condition,
+answered once, by the check — saying it in both places would put the same fact
+in one answer twice, in two wordings. Pinned by
+`test_a_fixed_box_is_not_still_reported_as_broken` and
+`test_a_condition_is_reported_once_not_twice` (`tests/test_periodicity_gate.py`).
 
 ### 8.2 One way in, and two verdicts — the contract (decided 2026-08-03)
 
 **Every structure enters the same way, whatever door it knocks on.** Three things
-can carry a box — the `.molstruct.json` sidecar on disk, the labels package
-recovered from a run's input script, and the metadata inside a structure
-envelope — and before this was written down,
-which one you used decided whether the box was checked at all.
+can carry a box — the `.molstruct.json` sidecar on disk, the deck's
+ATOM-METADATA block ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.4) recovered from a run's
+input script, and the metadata inside a structure envelope (the wire dict,
+[`model/structure.md`](?doc=model/structure.md) § 2.1) — and which one
+carried it never decides whether the box is checked.
 
 **The sequence, in this order, with no step optional:**
 
 | # | Step | Rule |
 |---|---|---|
 | 1 | **Get the geometry** | from exactly ONE source: a file path, raw text, or a structure envelope. A request carrying two is a caller mistake and is refused — never silently resolved by precedence |
-| 2 | **Apply the facts that travelled with it** | at most ONE metadata document — a sidecar *or* a trusted labels package, never both. Applying is whole-replace, so a second document does not merge with the first, it erases it |
-| 3 | **Check once, at the end, on the structure** | never on the field the box arrived in. This is what makes the route irrelevant: whichever of the four carried it, the same check sees the same assembled structure |
+| 2 | **Apply the facts that travelled with it** | at most ONE metadata document — a sidecar *or* a deck's ATOM-METADATA block, never both. Applying is whole-replace, so a second document does not merge with the first, it erases it |
+| 3 | **Check once, at the end, on the structure** | never on the field the box arrived in. This is what makes the route irrelevant: whichever of the three carried it, the same check sees the same assembled structure |
 | 4 | **Answer** | refuse or report — see below |
 
 Step 3 is the load-bearing one. A check attached to a *field* only guards the
@@ -1117,13 +1172,23 @@ through and not who stated it:
 | The request is… | A bad box | Why |
 |---|---|---|
 | **generating something you would run** — a SIESTA `.fdf`, a PySCF script, a transport or spectra job, an exported document | **refused**, HTTP 400, with the reason | these parameters have to be right. There is nothing to gain from emitting a calculation whose box is impossible; it would only fail later, further from the cause |
-| **loading or modifying a structure** — opening a file, restoring a tab, any of the seven edit ops | **reported**, with the structure, as a warning | the user needs to see the problem to fix it. A load that refused would leave a structure with a bad box unopenable, and so unfixable — you could not get it on screen to correct it. Fix it on the Cell page, and it is checked again |
+| **loading or modifying a structure** — opening a file, restoring a tab, any of the seven edit ops | **reported**, with the structure, as a warning | the user needs to see the problem to fix it. A load that refused would leave a structure with a bad box unopenable, and so unfixable — you could not get it on screen to correct it. Fix it on the Modify card's Cell tab, and it is checked again |
 
-The one sub-case worth naming: **the Cell page itself refuses the value you
-type.** It is a modifying door, but its whole subject is that value, so the
-refusal is immediate feedback on what was just typed rather than a block on
-getting work done — and a good value entered right after is accepted. You are
-never stuck.
+The one sub-case worth naming: **the Modify card's Cell tab itself refuses the
+value you type**, on table B's two error rows (`cell.no_volume`,
+`cell.unresolvable`). It is a modifying door, but its whole subject is that
+value, so the refusal is immediate feedback on what was just typed rather than
+a block on getting work done — and a good value entered right after is
+accepted. You are never stuck. So a `0` vacuum on a flat axis is rejected at
+the keystroke, while a *file* holding that state opens and reports
+`cell.no_volume`.
+
+**At the periodicity door, then, `ValueError` (HTTP 400) is raised only** for
+that typed value and for a state that cannot be represented at all: a box with
+no volume (§ 6.1a), a periodic axis with no explicit cell, a malformed
+payload. Everything else — a mirrored cell, a cell shorter than the atoms,
+atoms an origin the person assigned leaves outside the box — is a notice: the
+gate reports, the user decides.
 
 In code the split is two seams, and neither applies anything — the box rides
 in with the structure, in the envelope or the pair:
@@ -1136,11 +1201,11 @@ in with the structure, in the envelope or the pair:
 
 #### Reading does not judge (and why that is safe)
 
-**A file whose sidecar holds an unusable box opens**: the Cell page is the one
+**A file whose sidecar holds an unusable box opens**: the Modify card's Cell tab is the one
 place a box can be corrected, and it cannot be reached without the structure
 on screen.
 
-**Nothing is left unguarded by that change**, and this was measured rather than
+**Nothing is left unguarded by it**, and this was measured rather than
 assumed. What must never happen is a *calculation* built on an impossible box,
 and that is refused at every door that would act on one:
 
@@ -1153,7 +1218,7 @@ and that is refused at every door that would act on one:
 So the CLI is protected too, by the validator rather than by the reader: a
 box with no volume is an error-severity finding, and `report()` raises on any
 error. That is the project's ordinary rule — *block only what is physically
-impossible* — doing exactly the job it exists for, and it needed no change.
+impossible* — doing exactly the job it exists for.
 
 #### The report has to arrive
 
@@ -1162,7 +1227,7 @@ sentence the server wrote is carried to the screen **unchanged**: these messages
 carry numbers — determinants, per-axis clearances — that only the server
 computed, and rewording would put a second author on a sentence one of them can
 write. MolView draws it in the viewer's own panel, marked as a warning
-(`molview.md` § 6.8: a cell notice goes under the Cell rows, everything else
+([`web/molview.md`](?doc=web/molview.md) § 6.8: a cell notice goes under the Cell rows, everything else
 above the atom list).
 
 **Loading a structure:**
@@ -1182,7 +1247,7 @@ sequenceDiagram
     D->>G: check what is about to be sent (seam 2)
     G-->>D: the same structure, plus notices
     D-->>M: structure + notices, in one answer
-    M->>M: draw, and show the notices (molview.md § 6.8)
+    M->>M: draw, and show the notices (web/molview.md § 6.8)
 ```
 
 **Editing the cell:**
@@ -1210,7 +1275,7 @@ sequenceDiagram
 are applied to the structure *before* the gate sees it (step 3 above), so the
 gate always checks an assembled structure rather than a half-built one. A
 sidecar whose labels name atoms that do not exist is refused earlier, by the
-sidecar reader (`structure-molstruct.md`); the gate's subject is the box.
+sidecar reader ([`model/structure-molstruct.md`](?doc=model/structure-molstruct.md)); the gate's subject is the box.
 
 **When does it take effect? It does not.** The gate changes nothing — clause 1 —
 so "takes effect" is the wrong question for it. What takes effect is what the
@@ -1221,11 +1286,3 @@ Downstream read points (host-side via `parse/`): a `.xyz` reads its
 `.molstruct.json` sidecar; a SIESTA `.out`/`.XV` gets its cell from
 `parse/` → `StructureResult.cell`; a `.fdf` from `parse/` (its `LatticeVectors`
 block). The MolView module never parses — the host supplies the resolved cell.
-
----
-
-## 9. Not a periodicity concern
-
-The k-point mesh lives in [`engines/siesta.md`](?doc=engines/siesta.md) § 6.1
-(`kmesh.py`); the reciprocal-grid deep-dive is archived at
-`archive/old_docs/protocols/structure-periodicity.md`.

@@ -241,10 +241,10 @@ class Run:
         ``run-<n>/``, the stage's folder; a bias point's
         ``run-<n>/f001/v0/``, the stage's ``f001/v0/``; a call the job
         plans, ``run-<n>/optical/f003/``, its phase's ``optical/``
-        (`engines/vibration.md` § 5.11, part 2) -- each composed by the folder
-        door (`calcdirs.RunPlace`, `execution/runs-of-points.md` § 2.4),
-        no declaration walked; a benchmark trial's deck is rendered into its
-        run, ``run-0``, so its run's own folder is it."""
+        (`engines/vibration-siesta-run.md` § 2) -- each composed by the folder
+        door (`calcdirs.RunPlace`, `execution/runs-of-points.md` § 2.4), no
+        declaration walked; a benchmark trial's deck is rendered into its run,
+        ``run-0``, so its run's own folder is it."""
         if self.trial:
             return self.folder
         at = self.place.where
@@ -279,10 +279,10 @@ class Run:
         wrote (:attr:`_stage_deck`, `deck_record.same_calculation`).  The
         stage's deck is read with the files beside THIS run's deck: what a
         deck reads from a file beside it -- a call's coordinates, which its
-        job writes by design (`engines/vibration.md` § 5.11, parts 1 and 4) --
+        job writes by design (`engines/vibration-siesta-run.md` § 1 and § 4) --
         is the run's, so only what prep fixes is compared.  ``None`` with
-        nothing to compare: no deck, none prep wrote, or the run's deck is
-        that one file (a benchmark trial's)."""
+        nothing to compare: no deck, none prep wrote, or the run's deck is that
+        one file (a benchmark trial's)."""
         deck, prepared = self.deck, self._stage_deck
         if (deck is None or prepared is None or not prepared.is_file()
                 or prepared.resolve() == deck.resolve()):
@@ -301,7 +301,8 @@ class Run:
 
     @property
     def report(self) -> Optional[Path]:
-        """What the generator checked before it wrote this run's deck -- the
+        """Both gates' findings on this run's deck -- validate's on the
+        settings, before prep wrote it, and check's on its text, after -- the
         `.validation.txt` prep writes beside it, in :attr:`prepared`
         (`runfiles.WRITTEN`) -- or ``None``: also when prep has written
         another calculation's deck there since this run's (a re-prep,
@@ -367,11 +368,11 @@ def on_label_at(folder, role: str) -> Optional[Path]:
     """THE FILE IN ``role`` NAMED ON THE LABEL ALONE, in ``folder`` -- a
     run's own folder (:func:`run_of`, `Run.on_label`), or the root of a run
     of points (a container at a stage's attempt, `calcdirs.where`), where
-    the run's own steps write its result (`engines/vibration.md` § 5.11,
-    part 2: the spectrum at the run's root); ``None`` for a folder that is
+    the run's own steps write its result (`engines/vibration-siesta-run.md`
+    § 2: the spectrum at the run's root); ``None`` for a folder that is
     neither, or one that holds no such file -- the first by name, as
-    :meth:`Run.file`.  The one door a reader of a stage's result takes,
-    whether it runs once or per point."""
+    :meth:`Run.file`.  The one door a reader of a stage's result takes, whether
+    it runs once or per point."""
     folder = Path(folder)
     run = run_of(folder)
     if run is not None:
@@ -391,10 +392,10 @@ def on_label_at(folder, role: str) -> Optional[Path]:
 
 class OrderUnstated(ValueError):
     """A RUN WHOSE ORDER NOTHING STATES, refused by a door that builds from
-    it (`model/overview.md` § 2.2a, I9): its deck's atom-metadata block was
+    it (`model/atom-index.md` § 4.2, I9): its deck's atom-metadata block was
     written before the order record, for a kind that reorders.  The message is
-    :attr:`Declared.order_unstated`'s sentence; a door that only shows the
-    run says that sentence instead, a notice
+    :attr:`Declared.order_unstated`'s sentence; a door that only shows the run
+    says that sentence instead, a notice
     (`workingcopy_structure.ORDER_UNSTATED`)."""
 
 
@@ -441,10 +442,10 @@ class Declared:
 
     @property
     def atom_order(self):
-        """THE RUN'S ORDER RECORD (`model/overview.md` § 2.2a, I5): its
-        deck's, read through the structure module (``structure.
-        order_record_in``) -- ``None`` for a run in the user order, or a deck
-        that states none."""
+        """THE RUN'S ORDER RECORD (`model/atom-index.md` § 4.2, I5): its
+        deck's, read through the structure module
+        (``structure.order_record_in``) -- ``None`` for a run in the user
+        order, or a deck that states none."""
         from molbuilder.structure import order_record_in
         return order_record_in(self.atom_metadata)
 
@@ -484,12 +485,12 @@ def declared_of_deck(deck: Optional[Path], task, stage: Optional[str], *,
     """WHAT A DECK OF ``task``'s DECLARES ABOUT ITS ATOMS, for ``stage``
     (``None`` at the calculation's root) -- a run's (:func:`declared`), a
     stage's prepared deck, the cited deck at a transport calculation's root
-    (`model/overview.md` § 2.2b), whose ``kind`` -- a relaxation's -- is the
-    one its order is judged by.  No deck, or one that carries neither
-    record, declares nothing; a deck that does not read, or a block it
-    carries that cannot be read, is refused,
-    :class:`deck_record.DeckRecordUnreadable` naming the deck -- read as
-    one that declares nothing, a sorted run would be shown unmarked."""
+    (`model/atom-index.md` § 5), whose ``kind`` -- a relaxation's -- is the one
+    its order is judged by.  No deck, or one that carries neither record,
+    declares nothing; a deck that does not read, or a block it carries that
+    cannot be read, is refused, :class:`deck_record.DeckRecordUnreadable`
+    naming the deck -- read as one that declares nothing, a sorted run would be
+    shown unmarked."""
     from molbuilder.deck_record import DeckRecordUnreadable
     if deck is None:
         return Declared()
@@ -534,24 +535,23 @@ def declared_of_deck(deck: Optional[Path], task, stage: Optional[str], *,
 
 
 def atom_index_map_of(run: Run):
-    """THE ATOM INDEX MAP OF A RUN'S FILES (`model/overview.md` § 2.2b, F2,
-    F3) -- every file of ``run`` that states none, an engine's and an older
-    one of molbuilder's, is listed by engine index and answered here, from
-    its deck (I5): both columns from the deck's order record, the identity
-    where it states none; the engine column alone for a deck of a structure
-    of its own (`kind_table.own_structure` -- an electrode cell).
-    A deck written before the order was recorded is refused by name (I9);
-    one that states no atom count names it, and a run that keeps no deck
-    says so."""
+    """THE ATOM INDEX MAP OF A RUN'S FILES (`model/atom-index.md` § 5.2, F2,
+    F3) -- every file of ``run`` that states none, an engine's and an older one
+    of molbuilder's, is listed by engine index and answered here, from its deck
+    (I5): both columns from the deck's order record, the identity where it
+    states none; the engine column alone for a deck of a structure of its own
+    (`kind_table.own_structure` -- an electrode cell).  A deck written before
+    the order was recorded is refused by name (I9); one that states no atom
+    count names it, and a run that keeps no deck says so."""
     return deck_atom_index_map(declared(run), run.place.task, run.stage)
 
 
 def deck_atom_index_map(said: Declared, task, stage: Optional[str]):
-    """THE ATOM INDEX MAP A DECK STATES (`model/overview.md` § 2.2b, F2,
-    F3) -- what ``said`` (:func:`declared_of_deck`) holds, for ``task``'s
-    ``stage``: both columns from its order record, the identity where it
-    states none; the engine column alone for a stage of a structure of its
-    own.  Its run's files, and the deck itself wherever it lies."""
+    """THE ATOM INDEX MAP A DECK STATES (`model/atom-index.md` § 5.2, F2, F3)
+    -- what ``said`` (:func:`declared_of_deck`) holds, for ``task``'s
+    ``stage``: both columns from its order record, the identity where it states
+    none; the engine column alone for a stage of a structure of its own.  Its
+    run's files, and the deck itself wherever it lies."""
     from molbuilder.structure import atom_count_in
     said = said.require_order()
     record = said.atom_order
@@ -575,14 +575,14 @@ def deck_atom_index_map(said: Declared, task, stage: Optional[str]):
 
 def stage_atom_map(n_atoms: int, atom_order, calculation: str,
                    stage: Optional[str]):
-    """THE ATOM INDEX MAP OF A STAGE'S FILES (`model/overview.md` § 2.2b,
-    F2) -- the one rule, for ``n_atoms`` atoms whose order record is
+    """THE ATOM INDEX MAP OF A STAGE'S FILES (`model/atom-index.md` § 5.2, F2)
+    -- the one rule, for ``n_atoms`` atoms whose order record is
     ``atom_order``, in a ``stage`` of a ``calculation``: listed by engine
-    index, both columns from the order record, the identity where it is
-    none; the engine column alone for a stage of a structure of its own
-    (`kind_table.own_structure` -- an electrode cell).  What prep writes
-    from the structure, what a deck states (:func:`deck_atom_index_map`),
-    and what a composed junction's files are held to."""
+    index, both columns from the order record, the identity where it is none;
+    the engine column alone for a stage of a structure of its own
+    (`kind_table.own_structure` -- an electrode cell).  What prep writes from
+    the structure, what a deck states (:func:`deck_atom_index_map`), and what a
+    composed junction's files are held to."""
     from molbuilder.atom_permutation import AtomIndexMap
     from molbuilder.kind_table import own_structure
     own = own_structure(calculation, stage)
@@ -642,10 +642,10 @@ class RunView:
         the engine had, through the structure's own door
         (``Structure.in_engine_box``), when the run states a cell; the labels
         and the rest of its deck's ATOM-METADATA block,
-        the order record among them (`model/overview.md` § 2.2a, I5); the
-        ``info`` record; and, for a run whose deck states no order (I9),
-        the view's mark (``Structure.order_unstated``), so a file written
-        from it says so (§ 2.2b, F4)."""
+        the order record among them (`model/atom-index.md` § 4.2, I5); the
+        ``info`` record; and, for a run whose deck states no order (I9), the
+        view's mark (``Structure.order_unstated``), so a file written from it
+        says so (`model/atom-index.md` § 5.2, F4)."""
         box = self.engine_box
         # The axis kinds the deck recorded, else the cell's own default.
         struct = (struct.in_engine_box(box.cell, box.axis_kind)
@@ -809,14 +809,14 @@ class RunSteps:
 def steps_of(run: Run, output, *, traj: Any = None,
              said: Optional["Declared"] = None) -> RunSteps:
     """THE ONE READ OF A RUN'S GEOMETRY BY A DOOR THAT BUILDS FROM IT
-    (`model/overview.md` § 2.2a, I3-I5, I9): ``output``, the run's file the
+    (`model/atom-index.md` § 4.2, I3-I5, I9): ``output``, the run's file the
     door chose, parsed by the registry; its first and last geometry steps
-    through the run's view (:func:`view_of` -- its deck's labels, order
-    record and box, the output's own lattice); each crossed back to the user
-    order (``Structure.restored``).  Asked by the force-constant prep
-    (`relax`'s geometry and its relaxation record), the transport citation
-    (the relaxed junction and where it started) and :func:`_steps_table`.
-    Raises :class:`RunStepsError` for an output with no geometry to give,
+    through the run's view (:func:`view_of` -- its deck's labels, order record
+    and box, the output's own lattice); each crossed back to the user order
+    (``Structure.restored``).  Asked by the force-constant prep (`relax`'s
+    geometry and its relaxation record), the transport citation (the relaxed
+    junction and where it started) and :func:`_steps_table`.  Raises
+    :class:`RunStepsError` for an output with no geometry to give,
     :class:`OrderUnstated` for a run whose order nothing states, and
     `deck_record.DeckRecordUnreadable` for a deck block that cannot be read
     (:func:`declared`).  ``traj`` its parse and ``said`` what the deck
@@ -921,14 +921,14 @@ _NOT_A_STEP = (("in_progress",
 
 
 def _steps_table(run: Run, output, join=None) -> StepsTable:
-    """THE STEPS ``run`` FINISHED, IN THE USER ORDER (`model/overview.md`
-    § 2.2b): every finished step of ``output``, a file the run writes its steps
+    """THE STEPS ``run`` FINISHED, IN THE USER ORDER (`model/atom-index.md`
+    § 5): every finished step of ``output``, a file the run writes its steps
     into (`runfiles.run_output_roles`), each row crossed by the run's one map
     (:func:`deck_atom_index_map`), and the first and last geometry by
     :func:`steps_of`.  ``join``, where the asker passes it, is the view that
     reads a point's steps across the runs they are read across
-    (`jobset.runstatus.point_steps`, a floor above this one): ``(output,
-    traj) -> (traj, said)``, its sentence added to ``said``.  Raises what
+    (`jobset.runstatus.point_steps`, a floor above this one): ``(output, traj)
+    -> (traj, said)``, its sentence added to ``said``.  Raises what
     :func:`steps_of` raises, and :class:`RunStepsError` for a file with no
     finished step or a step that does not hold the deck's atoms."""
     import numpy as np
@@ -1096,13 +1096,14 @@ def _saved_pair_row(path) -> Optional["tuple[str, str]"]:
 def catalogue_row(path) -> Optional[_rf.Artifact]:
     """THE CATALOGUE ROW A FILE'S ATOMS ARE READ BY -- which index it lists
     them by, and which numbering its own text counts them by (`atom_index`,
-    `workingcopy_structure`; `model/overview.md` § 2.2b).  In a folder a
+    `workingcopy_structure`; `model/atom-index.md` § 5).  In a folder a
     calculation's description names, the file read back with the label its
-    files are named on (`runfiles.row_for`, as :func:`about` reads it);
-    where no label is known -- a folder no calculation claims, or one whose
+    files are named on (`runfiles.row_for`, as :func:`about` reads it); where
+    no label is known -- a folder no calculation claims, or one whose
     description does not read -- by its name alone
-    (`runfiles.row_without_label`).  Not :func:`about`'s question -- whether molbuilder
-    wrote the file -- which a folder no calculation claims answers no."""
+    (`runfiles.row_without_label`).  Not :func:`about`'s question -- whether
+    molbuilder wrote the file -- which a folder no calculation claims answers
+    no."""
     p = Path(path)
     label = _label_of(p, place_of(p.parent))
     return _rf.row_for(p, label) if label else _rf.row_without_label(p)
@@ -1471,7 +1472,7 @@ def standing_of(launch, base) -> Optional[Dict[str, Any]]:
 
 
 # --------------------------------------------------------------------- #
-#  A folder, as a viewer asks about it -- the directory door            #
+#  A folder, as a viewer asks about it -- the folder answer             #
 # --------------------------------------------------------------------- #
 
 def _row_about(path: Path, label: Optional[str], *,
@@ -1625,14 +1626,14 @@ def _container_product(folder: Path, place: Place, label: str,
     """What a CONTAINER opens (`web/results.md` § 0.1).  The root of a kind
     whose root opens its description (the kind table's ``root_opens`` -- a
     transport calculation's) opens ``task.json`` -- the report is composed
-    on read from the folder (`engines/transport.md` § 2a.12), and the
+    on read from the folder (`engines/transport-results.md`), and the
     description is the file that makes it one (`task_reader`);
-    ``<label>.transport.json`` is `summarize task`'s copy for the command
-    line.  A benchmark's folder opens its sweep's ``job-set.json``, the
-    bench summary's handle -- the registry claims a job set only as a
-    sweep's (`jobset.sweep_reader`), so a ladder's is never opened.  Any
-    other container: the first result role the calculation produces that is
-    present (`_openable`)."""
+    ``<label>.transport.json`` is `summarize task`'s copy for the command line.
+    A benchmark's folder opens its sweep's ``job-set.json``, the bench
+    summary's handle -- the registry claims a job set only as a sweep's
+    (`jobset.sweep_reader`), so a ladder's is never opened.  Any other
+    container: the first result role the calculation produces that is present
+    (`_openable`)."""
     from molbuilder.kind_table import ROOT_OPENS, kind
     from molbuilder.parse.dirs.rundir import claimed
     rec = kind(place.task.calculation)
@@ -1701,7 +1702,7 @@ def file_row(entry, place: Optional[Place] = None) -> Dict[str, Any]:
 
 
 def folder_answer(directory) -> Dict[str, Any]:
-    """WHAT A FOLDER IS AND HOLDS, for a viewer -- the directory door the
+    """WHAT A FOLDER IS AND HOLDS, for a viewer -- the folder answer the
     Results tab serves (`/api/results/dir`; `model/parse.md` § 5.0,
     `web/results.md` § 2.3): ``place``, ``engine`` (with its words and
     the calculation's noun, ``engine_words`` and ``noun``), ``openable``,
@@ -1752,9 +1753,9 @@ def folder_answer(directory) -> Dict[str, Any]:
                 record = record_of(run, status=st)
         elif place.role == calcdirs.SHARED:
             # THE ENERGIES A TRANSMISSION POINT SHARES with a finished
-            # calculation's point (`engines/transport.md` § 2a.16): read with
-            # the point they lie in, whose report it opens, and named by
-            # what it is a copy of.
+            # calculation's point (`engines/transport-reuse.md`): read with the
+            # point they lie in, whose report it opens, and named by what it is
+            # a copy of.
             from molbuilder.runrecord import LaunchRecordError, read_copied_from
             try:
                 said = read_copied_from(d)

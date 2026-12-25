@@ -2,7 +2,7 @@
 
 **Role:** contract
 **Domain:** web
-**Companions:** [`web-api.md`](?doc=web/web-api.md) § 2 — the CSP that
+**Companions:** [`web/web-api.md`](?doc=web/web-api.md) § 2 — the CSP that
 decides what markup may inline (§ 7 here). Every web module ships its own
 stylesheet under the rules below; this doc is the cross-cutting layer, not any
 one module.
@@ -15,31 +15,43 @@ screen sizes. This doc is those rules.
 
 ## 1. The five stylesheet layers
 
-Stylesheets load in a fixed order, lowest layer first, and **each layer owns a
-distinct thing**. What must come first on every app page is loaded by one
-partial, `templates/_page_head.html`, which a page's head includes right after
-its title: the tokens, the shell, and two components every page has — the one
-dialog and the page links' sheet, which name only their own classes, so they
-sit with the shell ahead of `form-components.css` — then the command a person
-types, a `molbuilder-typed` meta the runtime's `typed` reads
-([`runtime.md`](?doc=web/runtime.md) § 3), the runtime and the status writer —
-and the app's icon, `lib/icon.svg`, declared once there, so a browser that
-takes a declared icon asks the server for no `/favicon.ico`, which it does not
-have; the sign-in page and MolView's demo page, which stand outside the app
-and do not include that partial, declare the same file *(the person,
-2026-12-23)*. A page
-adds its own sheets and scripts after it; the rest every page uses (the
-element builder, the page's kept values, the tab strip, the one list, the
-server's reader, the path door, the notifications, the one confirm) the shared
-header loads (`_app_header.html`). MolView's demo page stands alone, outside
-the app, and lists its own.
+**Each layer owns a distinct thing**, and one partial loads first:
+`templates/_page_head.html`, which a page's head includes right after its title.
+It loads, in order:
+
+1. the tokens (`lib/tokens.css`);
+2. the shell (`lib/page-shell.css`);
+3. two components every page has — the one dialog's sheet and the page links'
+   sheet, which name only their own classes, so they sit with the shell ahead of
+   `form-components.css`;
+4. the command a person types — a `molbuilder-typed` meta the runtime's `typed`
+   reads ([`web/runtime.md`](?doc=web/runtime.md) § 3);
+5. the runtime and the status writer.
+
+It also declares the app's icon, `lib/icon.svg`, so a browser that takes a
+declared icon asks the server for no `/favicon.ico`, which it does not have.
+The sign-in page and MolView's demo page, which stand outside the app and do
+not include that partial, declare the same file *(the person, 2026-12-23)*.
+
+The rest every page uses — the element builder, the page's kept values, the tab
+strip, the one list, the server's reader, the path door, the notifications, the
+one confirm — the shared header loads (`_app_header.html`). MolView's demo page
+stands alone, outside the app, and lists its own.
+
+**A page adds its own sheets and scripts after these, and the order of its own
+sheets decides nothing: no two of them style one selector.** The only selectors
+two sheets on one page share are the shell's (`body`, `.app-header` and its
+tagline, `.status`), which a tab's own sheet sets again for where the element
+sits — a padding, a margin (§ 5) — and that setting holds because the shell
+loaded first. The diagram below is the layers, each building on the one beneath
+it, not a load order.
 
 ```mermaid
 flowchart TD
   T["lib/tokens.css<br/>every color, space, size — as var(--…)"]
   PS["lib/page-shell.css<br/>body · .app-header · .card · form controls<br/>button and its .primary / .danger · .status severity<br/><b>.issues-panel — the finding row</b><br/>the app shell · .dock-panel · .card-row"]
   FC["lib/form-components.css<br/>.app-grid · .hint · viewer chrome<br/>a finding beside its .schema-field"]
-  M["module sheets<br/>projects-sidebar · fused-layout · selection-panel · form-schema · the 3D embed"]
+  M["component sheets<br/>each component's own: the projects sidebar's · MolView's · the form renderer's · the presenters' · …"]
   P["the tab's own sheet<br/>composition only: max-width, per-instance values"]
   T --> PS --> FC --> M --> P
 ```
@@ -49,7 +61,7 @@ flowchart TD
 | `lib/tokens.css` | **only** the design tokens — every color, spacing, size, and type value (§ 2). Nothing else. |
 | `lib/page-shell.css` | the shell (`body`, `.app-header` — the banner, a class, because a bare `header` selector would dress every `<header>` on the page — `main`), the generic form controls and the button's two variants (`.primary`, `.danger` — a dialog opens on every page, and its answer wears one, § 11), `.card`, the `.status` message severities, **the finding row (`.issues-panel`, `.issue-item[data-severity]`)** — one renderer for every surface needs one stylesheet on every surface, and `/results` loads no form sheet but mounts MolView, which draws notices through that renderer — the app-shell + sidebar dock geometry, `.card-row`, the spinner, **the toggle button** (`.toggle-button`, a button that stays pressed — `aria-pressed`) and **the number table** (`.num-table`, numbers in columns — the transport report's tables, the frame-set card on the Transport tab, Task setup and the Results tab) *(2026-10-10)*. |
 | `lib/form-components.css` | the **shared form-page widgets** — the form grid, hints, the viewer chrome, the engine strip (`.tabs` / `.tab-btn` / `.tab-panel`, whose behaviour is `lib/tab-strip.js`), the two-column page and its travelling rail (`.page-cols` / `.page-main` / `.page-aside`, Task setup's and the Transport tab's — `--page-aside-w`), and the one findings rule only a form can use (a finding sitting beside its `.schema-field` control). |
-| `lib/<module>/*.css` | one self-contained component each (the projects sidebar, the fused MolView card, the selection panel, the form renderer, the embed), class-prefixed so they don't collide. |
+| `lib/<module>/*.css`, `lib/<component>.css` | each component's own sheet (the projects sidebar's, MolView's `lib/molview/molview.css`, the form renderer's `lib/form-schema.css`, the presenters' `lib/inspectors/*.css`, …), class-prefixed so they don't collide. |
 | `<tab>/style.css` | **composition only** — arranging a page: max-width, centering, per-instance token values. |
 
 **The one rule to remember: a widget used on more than one page lives in a
@@ -75,6 +87,28 @@ A page that needs a module to look different asks the module for a token or an
 option. It does not reach in — the same answer a tab gets when it wants the
 viewer to behave differently.
 
+**A sealed module's own sheet** — the rules every sealed module's stylesheet
+keeps (VibrationView's, [`web/vibrationview.md`](?doc=web/vibrationview.md) § 13;
+SpectrumChart's, [`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 11):
+
+- **its own class prefix** — no class of the page's, and no page class its;
+- **its values once, in one block on its root** (the sealed palette § 2 allows);
+- **nothing inherited**: delete every page sheet and it still looks right — the
+  host provides one thing, an element;
+- **the module links its own sheet at mount**, once; no template names it;
+- **`mount` waits for it**, because the seal reads colours from it and a
+  `<link>` loads asynchronously; no value is written a second time in the code
+  to stand in for a token, so a sheet that never answers leaves those values to
+  the drawing library;
+- **a real `.css` file**, so the CSS audits read it.
+
+A page sheet reaching at a sealed module's class is a finding for review
+([`process/code-audit.md`](?doc=process/code-audit.md) § 1c). **MolView departs
+from the third and fourth rules**: `molview.css` is linked by the six templates
+that mount it (`index`, `modify`, `spectra`, `results`,
+`transport_calculation`, `molview_demo`), so a page that omits the `<link>`
+draws it unstyled with no error.
+
 ## 2. Design tokens — the one palette file
 
 `lib/tokens.css` names every color, spacing, size, and type value once, in a
@@ -88,7 +122,7 @@ Two naming tiers:
   `--bg-card`, …), text (`--text-primary/-secondary/-muted`), the accent
   (`--accent`), the severities (`--success`, `--error`, `--warning`), the chart
   series palette (`--series-1…5`, a chart's n-th curve the n-th colour —
-  [`results.md`](?doc=web/results.md) § 2.5), and the
+  [`web/results.md`](?doc=web/results.md) § 1.3), and the
   layout/spacing/type scales (`--radius`, `--space-xs…xl`,
   `--text-2xs…xl`).
 - **Module-private (prefixed)** — a module's own tokens, kept out of the shared
@@ -96,7 +130,7 @@ Two naming tiers:
   These live in the same one file, promoted out of scattered per-file blocks —
   the Documents reader's two reading themes too (`--dr-light-*`,
   `--dr-dark-*`; its sheet only points its `--dr-*` names at one set or the
-  other, *2.70.1*).
+  other).
 
 > **`:root` is not component-scoped, and that is why there is no exception.**
 > A `:root` block matches the document wherever its sheet is loaded, so a
@@ -106,7 +140,13 @@ Two naming tiers:
 > prefixed or not**. A name a component sets on its own element is not a
 > token: a per-instance size or weight (a card's basis, a chart's height), or
 > a name pointed at a token (the Documents reader's `--dr-*` at its light or
-> dark set) — never a colour written there. The rule is held by review.
+> dark set) — never a colour written there, but in one kind of module: a
+> sealed module that takes no palette from its host declares its own on its
+> root, raw colours included (`--vibview-*` on `.vibview-window`,
+> `--spectrumchart-*` on `.spectrumchart`;
+> [`web/vibrationview.md`](?doc=web/vibrationview.md) § 13,
+> [`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 11). The rule is held by
+> review.
 
 **The embed-safety pattern.** The one component meant to be dropped into a
 foreign host — the 3D viewer, in its sealed sheet (`molview.css`) — writes
@@ -121,7 +161,7 @@ gradient, and a couple of lightened text tints on dark severity rows.
 Most of them sit in `molview.css` — a WebGL scene's palette is its own, not
 the page's. One more is data, not
 palette: a colour the data carries, painted inline — a run report's state colour
-on its card's bar (`this-machine.md` § 4.1), a MolView background swatch in the
+on its card's bar ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.1), a MolView background swatch in the
 colour it sets. And the app's icon (`lib/icon.svg`, § 1) writes its colours as
 they are: an image the browser draws apart from the page, where no token
 reaches. Outside those documented exceptions, a component never writes a
@@ -150,33 +190,32 @@ hits a magic width. Three mechanisms carry most of it:
   media query, and a viewport query cannot see a block that is only ~318 px wide
   *because* it sits in a card in a column beside a sidebar. At a 1024 px
   viewport the three-column layout stayed in force where it did not fit and the
-  row overflowed its container by 10 px. No test measures it now: the layout
-test opens each tab empty, where that card is hidden (owed, 2.67.13: Task setup
-measured with a folder open).
+  row overflowed its container by 10 px.
   **If a block's width is set by its container rather than the window, a media
   query is the wrong instrument**, and a `minmax(0, 1fr)` floor does not save it
   (measured: it does not).
 
-There are still a handful of real screen-width breakpoints for the things that
-genuinely depend on the whole viewport: **786px** (at and above, the projects
-sidebar docks in-flow; below, it becomes a slide-in **drawer**) — and that
-number is *derived*, not chosen: sidebar `18rem` + the shell's insets + the
-widest embed's own declared floor (`--molviewer-size-card-min-width`). A
-smaller number would dock the sidebar and leave less room than the content
-declares it needs, and the viewer card, refusing to shrink past its floor,
-would overflow its host by the shortfall. A media query
-cannot read a custom property, so the literal stays; the arithmetic lives
-beside it in `page-shell.css`, and the narrow side of it (`max-width:
-785px`) is also where a few pages trim their own padding. Also **960px**
-(form-components' two-column page, `.page-cols`, stacks its rail), **720px**
-(Task setup's rows and the Documents tab), **768px** (markdown), **480px**
-(the load monitor and MolView) and **40rem** (form-schema's recommended-value
-rows, Task setup's fit row, This machine's rows). A pair of figures in a panel
-stacks by a `min()` grid floor, never by the window's width. All animation
-honors `prefers-reduced-motion`.
+There are still a handful of real screen-width breakpoints, for the things that
+genuinely depend on the whole viewport:
 
-Task setup's two breakpoints — a row inside a card in a column beside the
-sidebar — are the `.ts-asks` case above, and want a container query.
+| width | what changes |
+|---|---|
+| **786 px** and above / below | the projects sidebar docks in-flow / becomes a slide-in **drawer** |
+| **≤ 785 px** | a few pages trim their own padding |
+| **960 px** | form-components' two-column page, `.page-cols`, stacks its rail |
+| **720 px** | Task setup's rows and the Documents tab |
+| **480 px** | the load monitor and MolView |
+| **40rem** | form-schema's recommended-value rows, Task setup's fit row, This machine's rows |
+
+**786 px is *derived*, not chosen**: sidebar `18rem` + the shell's insets + the
+widest embed's own declared floor (`--molviewer-size-card-min-width`). A smaller
+number would dock the sidebar and leave less room than the content declares it
+needs, and the viewer card, refusing to shrink past its floor, would overflow
+its host by the shortfall. A media query cannot read a custom property, so the
+literal stays; the arithmetic lives beside it in `page-shell.css`.
+
+A pair of figures in a panel stacks by a `min()` grid floor, never by the
+window's width. All animation honors `prefers-reduced-motion`.
 
 ### 3.1 The app shell — who scrolls, and what a tab has to say to get it
 
@@ -261,7 +300,7 @@ own `[hidden]` guard (§ 6).
   card that folds (Task setup's), a `.fold` inside a card is a segment of it
   (the file groups of Task setup's *What this calculation writes*), and the
   parameter forms' foldable cards are `.fold` too
-  ([`form-schema.md`](?doc=web/form-schema.md) § 1.3). Which start folded is
+  ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.3). Which start folded is
   the page's rule; the component decides nothing. Cards of which one is open
   at a time share a `name` — the browser's own exclusive `<details>` group —
   rather than a script that closes the others.
@@ -322,12 +361,7 @@ own `[hidden]` guard (§ 6).
   being typed in glows (`--focus-ring`, the shell's input rule, which no field
   adds a ring to); the ring a control draws when the keys reach it is
   `--focus-outline`, its offset its own. One ring keeps a colour of its own: the projects sidebar's edge tab,
-  drawn in the accent, where an accent ring would not show. *Not yet one look
-  for every control:* the sidebar's rows and its create buttons glow, its
-  drawer toggle and the load monitor's toggle change their ground and draw no
-  ring, and a plain button, the engine strip's tabs and the page links take
-  the browser's own ring — which look each control wears is a look still to
-  settle.
+  drawn in the accent, where an accent ring would not show.
 - **Rhythm** — spacing, type sizes, and radii all come from the `--space-*` /
   `--text-*` / `--radius*` scales. **Spacing is a 4px grid**: every step is
   a whole number of 4px units, so any two spacings are commensurable and a
@@ -341,52 +375,60 @@ own `[hidden]` guard (§ 6).
 
 ### 4.1 Named, and reachable without a mouse
 
-Every control has an **accessible name** — the text inside it, a `<label>`,
-or an `aria-label` when the visible text is a glyph (`×`) or a placeholder;
-a `title` is a tooltip, not a name. Every action a click performs has a
-**keyboard path**: a control is a `<button>`, a link or an input, never a
-`div` or a table row with a click handler alone. A tab strip follows the
-ARIA tabs pattern — `role="tablist"` / `tab` / `tabpanel`, each tab with an
-`id` and `aria-controls`, the panel `aria-labelledby` its tab, one tab stop
-with the arrow keys moving the selection (page-shell's markup contract) — and
-it is **one implementation**, `lib/tab-strip.js`, loaded once by the shared
-header, which mounts every strip in the app: a page names its tabs
-(`data-tab`) and says what it does when one is chosen; the strip keeps
-`aria-selected`, the tab stop, the keys and the ids, and each strip's sheet
-keys its look on `[aria-selected="true"]`. A strip inside a module that is disposed
-registers its listeners through its owner's listener scope (`listeners`, the
-inspector's `inspectorLifecycle.listeners()`), so the owner's dispose removes
-them with its own. A link that goes to another page is not
-a tab: the app's page links are a `nav` whose current page is
-`aria-current="page"`. MolView's panel switch is a radio group, which the
-browser already gives one tab stop and the arrow keys. A
+**Names and keyboard paths.** Every control has an **accessible name** — the
+text inside it, a `<label>`, or an `aria-label` when the visible text is a glyph
+(`×`) or a placeholder; a `title` is a tooltip, not a name. Every action a click
+performs has a **keyboard path**: a control is a `<button>`, a link or an
+input, never a `div` or a table row with a click handler alone. **A control
+that reads as the text it stands for** — a column's name that sorts, a folder's
+arrow — **is `button.plain`**, the page shell's: it looks as its text does,
+hovered too, and the focus ring says the keys are on it. A control that holds a
+state says so with `aria-pressed`. A control without a name is lost to a screen
+reader and to the browser driver alike.
+
+**Tab strips — `lib/tab-strip.js`.** A tab strip follows the ARIA tabs pattern
+— `role="tablist"` / `tab` / `tabpanel`, each tab with an `id` and
+`aria-controls`, the panel `aria-labelledby` its tab, one tab stop with the
+arrow keys moving the selection (page-shell's markup contract) — and it is
+**one implementation**, loaded once by the shared header, which mounts every
+strip in the app: a page names its tabs (`data-tab`) and says what it does when
+one is chosen; the strip keeps `aria-selected`, the tab stop, the keys and the
+ids, and each strip's sheet keys its look on `[aria-selected="true"]`. A strip
+inside a module that is disposed registers its listeners through its owner's
+listener scope (`listeners`, the inspector's
+`inspectorLifecycle.listeners()`), so the owner's dispose removes them with its
+own. A link that goes to another page is not a tab: the app's page links are a
+`nav` whose current page is `aria-current="page"`. MolView's panel switch is a
+radio group, which the browser already gives one tab stop and the arrow keys. A
 tree's rows are focusable `treeitem`s carrying `aria-expanded` and
-`aria-selected`, Enter picking, the arrows moving and opening. **A list of
-choices is one tab stop, and one implementation**, `lib/one-stop-list.js`,
-loaded once by the shared header: the item chosen holds the stop, else the
-first, and the stop follows the keys; the arrows and Home / End move it,
-passing over an item not shown (hidden, or out of view under a filter); Enter
-does what a click on the item does, the page's own click handler run by both,
-and a key pressed on a control inside an item is that control's. A control
-inside an item — a row's menu button, a state's *Restore* — is a stop only
-while its item holds the list's, so Tab from the item reaches it and the list
-costs one stop. **A list drawn again under the keys keeps them** — on the item
-now carrying the id theirs had, and where they were on a control inside it (a
-weight being typed in a modes row), on the control there carrying that
-control's id, its text's cursor where it was; else on the stop — so a list redrawn while a
-run is followed, or a folder opened by Enter, never leaves them on the page's
-body. The projects sidebar's rows are such a list — a `listbox` of `option`s,
-Enter opening a folder or selecting a file, and Enter on the selected file
-committing it, as the second click of a double-click does *(2026-10-13)* — and
-so are the spectrum's modes, Enter showing a mode, and the run history's saved
-states — each state's words a button that opens and closes its actions
-(`aria-expanded`), the buttons the list's items. A list drawn again with no item holds no
-stop, and leaves the keys where they were. **A
-control that reads as the text it stands for** — a column's name that sorts, a
-folder's arrow — **is `button.plain`**, the page shell's: it looks as its text
-does, hovered too, and the focus ring says the keys are on it. A control that
-holds a state says so with `aria-pressed`. A control without a name is lost
-to a screen reader and to the browser driver alike.
+`aria-selected`, Enter picking, the arrows moving and opening.
+
+**Lists — one tab stop, `lib/one-stop-list.js`.** A list of choices is one tab
+stop, and one implementation, loaded once by the shared header:
+
+- the item chosen holds the stop, else the first, and the stop follows the keys;
+- the arrows and Home / End move it, passing over an item not shown (hidden, or
+  out of view under a filter);
+- Enter does what a click on the item does, the page's own click handler run by
+  both, and a key pressed on a control inside an item is that control's;
+- a control inside an item — a row's menu button, a state's *Restore* — is a
+  stop only while its item holds the list's, so Tab from the item reaches it and
+  the list costs one stop;
+- **a list drawn again under the keys keeps them** — on the item now carrying
+  the id theirs had, and where they were on a control inside it (a weight being
+  typed in a modes row), on the control there carrying that control's id, its
+  text's cursor where it was; else on the stop — so a list redrawn while a run
+  is followed, or a folder opened by Enter, never leaves them on the page's
+  body;
+- a list drawn again with no item holds no stop, and leaves the keys where they
+  were.
+
+The projects sidebar's rows are such a list — a `listbox` of `option`s, Enter
+opening a folder or selecting a file, and Enter on the selected file committing
+it, as the second click of a double-click does *(2026-10-13)* — and so are the
+spectrum's modes, Enter showing a mode, and the run history's saved states —
+each state's words a button that opens and closes its actions
+(`aria-expanded`), the buttons the list's items.
 
 ## 5. Why an error looks the same on every tab
 
@@ -395,38 +437,20 @@ A validation error uses `class="status error"`. Only `lib/page-shell.css` define
 so the same red (`--error`) appears whether the message is on the Structure
 optimization tab's form, the Molbuilder tab's action row, the Spectrum or the
 Transport tab. A page
-sheet may nudge *where* the status sits (Modify right-aligns it) but never
+sheet may nudge *where* the status sits (the Molbuilder tab right-aligns it) but never
 re-picks the color. Change `--error` once in `tokens.css` and every error on
 every tab moves together. That is the whole contract in one example: **one
 owner, one token, consistent everywhere.**
 
-**A message with a layout of its own takes the same look.** A Task setup note,
-a prep answer, the Transport plan line, the benchmark foot's failed look, the
-file preview's line, Modify's timeline status — and This machine's
-channel test, Task setup's unsaved flag, Modify's warning hints and its
-selection layer's failure, Task setup's *already here* on a file, the
-recommended-values panel's summary, the Results readout when it warns, the
-dialog's refusal, the folder picker's failed listing, an inspector that
-failed, the Run panel's finding and its *differs* tag, the PDOS line, the load
-monitor's GPU notice, the benchmark's mismatch head, the projects sidebar's
-error lines: each keeps its own classes
-and takes the severity as `tone <kind>`, set through `status.tone(el, kind)`
-(`lib/status.js`), or written in the markup when the line is never anything
-else, or — in MolView, which takes no global — set by the viewer on its own
-line ([`molview.md`](?doc=web/molview.md) § 6.8), and styled beside `.status.<kind>` in `page-shell.css` — so a page keeps
-no severity vocabulary of its own. A box whose words take the tone draws its
-edge in `currentColor`, the tone's. A box whose words stay plain and only its
-edge carries the severity — a notification's stripe, the trajectory's parse
-warnings (their box, and each warning's place in it), the one-time secret on
-This machine, a row the Run panel marks, Task setup's save bar while unsaved,
-the benchmark's mismatch box, the recommended-values panel — keeps that edge
-on the severity token the tone itself reads: an edge is not a message. A
-component's state mark is the component's own vocabulary, on the same tokens:
-a run-state chip, a run's state stripe, a field that will not read, a winning
-trial, the load monitor's fault marker. A save's
-or a load's line that carries the server's notices takes the tone
-of the most severe of them, by the one composer
-(`validationFindings.outcome`, [`science/validation.md`](?doc=science/validation.md) R2a).
+**A message with a layout of its own takes the same look**, and so a page keeps
+no severity vocabulary of its own:
+
+| what | how it takes the severity | examples |
+|---|---|---|
+| **a message line** with its own classes | `tone <kind>`, set through `status.tone(el, kind)` (`lib/status.js`), or written in the markup when the line is never anything else, or — in MolView, which takes no global — set by the viewer on its own line ([`web/molview.md`](?doc=web/molview.md) § 6.8); styled beside `.status.<kind>` in `page-shell.css`. A box whose words take the tone draws its edge in `currentColor`, the tone's | a Task setup note, a prep answer, the Transport plan line, the benchmark foot's failed look, the file preview's line, the Molbuilder tab's timeline status, This machine's channel test, Task setup's unsaved flag, the Molbuilder tab's warning hints and its selection layer's failure, Task setup's *already here* on a file, the recommended-values panel's summary, the Results readout when it warns, the dialog's refusal, the folder picker's failed listing, an inspector that failed, the Run panel's finding and its *differs* tag, the PDOS line, the load monitor's GPU notice, the benchmark's mismatch head, the projects sidebar's error lines |
+| **a box whose edge alone carries it**, its words plain | the edge on the severity token the tone itself reads: an edge is not a message | a notification's stripe, the trajectory's parse warnings (their box, and each warning's place in it), the one-time secret on This machine, a row the Run panel marks, Task setup's save bar while unsaved, the benchmark's mismatch box, the recommended-values panel |
+| **a component's state mark** | the component's own vocabulary, on the same tokens | a run-state chip, a run's state stripe, a field that will not read, a winning trial, the load monitor's fault marker |
+| **a save's or a load's line** that carries the server's notices | the tone of the most severe of them, by the one composer (`validationFindings.outcome`, [`science/validation.md`](?doc=science/validation.md) R2a) | — |
 
 **That line is sharper than *"is this selector duplicated?"*, and the
 difference matters.** Four sheets declare `.status` and three of them are
@@ -452,19 +476,21 @@ page's residual panel, and **nothing is dropped**.
 
 The full producer-to-panel contract — where the facts come from, how the finding
 travels, and what the UI must do with it — is
-[`science/validation.md` § 4.1](?doc=science/validation.md).
+[`science/validation.md`](?doc=science/validation.md) § 4.1.
 
 > **And a NOTICE is a finding** *(2026-09-11)*. The `notices` array beside `ok`
-> is the same row ([`web-api.md`](?doc=web/web-api.md) § 1) under a different word, so it is
+> is the same row ([`web/web-api.md`](?doc=web/web-api.md) § 1) under a different word, so it is
 > drawn by the same module — including inside MolView, which reaches down to it
 > by `import` rather than carrying a renderer of its own. **A module with its
 > own design system composes, it does not re-implement**: MolView's sheet sets
 > the row's type scale for its dense panel (`.molviewer-notices.issues-panel
 > .issue-item`) and owns nothing about the severity, which is § 5's rule one
-> layer up. "One renderer" is held by
-> review ([`code-audit.md`](?doc=process/code-audit.md) § 1c), and each
+> layer up — so a severity is drawn one way everywhere, an error never in the
+> tone of a remark. "One renderer" is held by
+> review ([`process/code-audit.md`](?doc=process/code-audit.md) § 1c; the rule,
+> [`science/validation.md`](?doc=science/validation.md) § 4.1 R2a), and each
 > page that shows findings is asked to draw every one its check returned
-> ([`validation.md`](?doc=science/validation.md) § 4.1 R2).
+> ([`science/validation.md`](?doc=science/validation.md) § 4.1 R2).
 
 ## 6. The `[hidden]` gotcha
 
@@ -482,7 +508,7 @@ explaining why.
 ## 7. What may be inline — the CSP boundary
 
 The security policy (owned by the server — see
-[`web-api.md`](?doc=web/web-api.md) § 2) draws a sharp line:
+[`web/web-api.md`](?doc=web/web-api.md) § 2) draws a sharp line:
 
 - **Inline `style=` is allowed** — the 3D embed and some inspector cards set a
   small amount of inline style (a viewer height, say). The risk is small (a CSS
@@ -522,7 +548,7 @@ below gives one, and two of them would delete live styling.
 
 ```js
 { class: "workflow-group workflow-group--" + meta.card }   // form-schema.js
-el("div", "schema-field-" + f.kind)                   // form-schema.js
+class: "schema-field schema-field-" + f.kind,          // form-schema.js
 ```
 
 `.workflow-group--stage` appears in no JS file and is live on the parameter
@@ -534,8 +560,8 @@ only ever say *"no literal reference"*, which is not the question asked.
 **Trap 2 — one page, one state.** Most rules match nothing most of the time.
 `form-components.css` reports 42 of its 55 selectors unmatched on
 `/molbuilder` — because the parameter forms live on other pages. Dialogs are
-closed, panels are collapsed, and error rules (`.structure-error`,
-`.source-body-error`) match only when something has *failed*, which no page
+closed, panels are collapsed, and error rules (`.structure-error`) match only
+when something has *failed*, which no page
 walk reaches by accident.
 
 **Trap 3 — `querySelectorAll` cannot evaluate everything.** `::backdrop`,
@@ -581,14 +607,14 @@ before concluding anything.
 | `.workflow-group--stage` | **live** | composed from the card key (`card`); every form that draws the `stage` card carries it |
 | `.mb-dialog-title`, `.mb-dialog-field` | **live** *(2026-10-13)* | `lib/dialog.js`'s parts (`dialogTitle`, `dialogField`) build every dialog of the one component (§ 11), and the one confirm wears the title. |
 | `.mb-dialog::backdrop` | **live** | Trap 3 — not selectable, matches on every modal |
-| `.inspector-section{,-header,-hint}`, `.fdf-actions`, `.fdf-output`, `.disabled-tip`, `.structure-error`, `.source-body-error` | **no builder found — deliberately NOT deleted** | no literal reference and no composition prefix, but never observed in their own state either |
+| `.inspector-section{,-header,-hint}`, `.structure-error` | **no builder found — deliberately NOT deleted** | no literal reference and no composition prefix, but never observed in their own state either |
 
 ## 9. Checklist for changing the UI
 
 - A new **color / size / spacing** value → add it to `tokens.css`; reference it
   with `var(--…)`. No raw palette `#hex` (a `var(--token, #fallback)` in the 3D
-  viewer's sealed sheet, or a tagged `/* exempt: */` scene/decorative color,
-  are the only literals).
+  viewer's sealed sheet, a sealed module's own palette on its root (§ 2), or a
+  tagged `/* exempt: */` scene/decorative color, are the only literals).
 - A widget used on **more than one page** → a shared sheet (page-shell or
   form-components), not a page sheet. One owner.
 - A page's own sheet → **arrangement only** (max-width, per-instance values).
@@ -656,7 +682,7 @@ While claimed, a full-window cover shows the reason, a spinner, and — when
 the operation can be cancelled — a **Cancel** button. **An operation says
 how it is going on the cover** — `pageBusy.say(words)` rewrites the cover's
 words while it is up, as Task setup's Preview and Prep count their seconds
-([`task-setup.md`](?doc=web/task-setup.md) § 11.2) — since nothing under the
+([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) — since nothing under the
 cover can be read.  The whole window is
 covered, so *everything* — tabs, sidebar, forms — is blocked by
 construction; nothing is wired per-control.  **The keyboard is fenced
@@ -711,13 +737,13 @@ how a step joins the operation already holding it.
 Periodic or automatic work (the GPU sampler, status polling) never
 claims: there is no click to block, and freezing the page on a timer
 would be the bug.  That class is protected server-side instead
-(subprocess + timeout — the 2026-08-28 GPU fence).
+(a child process with a time limit, as the GPU readings are —
+[`web/results.md`](?doc=web/results.md) § 6.3).
 
 **Programmatic races.**  The cover blocks clicks, not code.  The
 selection's own setter (`projects` `setShared`, `lib/projects/state.js`)
-refuses while the fence is claimed, and so does `projects.navigateTo`,
-which no page calls today — a future module that moves shared state from
-code goes through them and is refused the same way.
+refuses while the fence is claimed, so code that moves the shared selection
+goes through it and is refused the same way.
 
 **The honest limit.**  The fence protects this window against its own
 user.  A second browser tab, or another user of a shared server, still
@@ -743,7 +769,7 @@ change (`onInput(values, {setHint, setNote, show})`) and may rewrite either,
 and one whose fields follow a choice shows or hides a field (`show(name,
 on)`; a field `hidden` starts hidden, read all the same) — the *Write frame
 set…* dialog, each state's fields shown for it and its note what the state
-in the fields means for the mode (`web/spectra.md` § 4.3). A dialog that
+in the fields means for the mode ([`web/spectra.md`](?doc=web/spectra.md) § 4.3). A dialog that
 grows as the person works in it — a note following its fields, the tree
 picker's line under its tree — is anchored at its top
 (`.mb-dialog-follows`), and a note that follows its fields never shrinks
@@ -760,7 +786,7 @@ whoever asks — a title and its paragraphs in the caller's words, **Cancel**
 first and holding the focus, so Enter, or the key that closes it, keeps what
 you had, and the costly answer last, marked `.danger`. A question that
 discards work says which work, in its own words — the Molbuilder tab's
-Retract ([`tabs.md`](?doc=web/tabs.md) § 2) — so no wording is shared across two meanings *(the person,
+Retract ([`web/tabs.md`](?doc=web/tabs.md) § 2) — so no wording is shared across two meanings *(the person,
 2026-12-24)*; `tests/test_structure_warning_modal_js.py` pins the shape. It
 is built on the component, so it keeps its rules: one dialog at a time, a
 dialog opened over it answering it no, and Esc or a click off it answering
@@ -780,9 +806,9 @@ dialog blocks the whole page and the browser's automation with it, takes no
 part of the page's look, and stands outside the page fence's keyboard rule
 (§ 10). A question is a dialog; what an action *says* afterwards — a refusal,
 a failure, an archive that came out incomplete — is a notification
-(`notify.show`, [`notifications.md`](?doc=web/notifications.md)) or the page's
+(`notify.show`, [`web/notifications.md`](?doc=web/notifications.md)) or the page's
 own status line. MolView's hosts already held this for a clear
-([`molview.md`](?doc=web/molview.md) § 6.7a).
+([`web/molview.md`](?doc=web/molview.md) § 6.7a).
 
 ## 12. A server's answer — one reader
 
@@ -806,18 +832,22 @@ const a = await ask(url, { method, body, signal, as, ownSaid });
 **What the server read is shown once a page.** Every answer may carry the
 notes of what the server read — a file of another version, a key not read, a
 value read in today's meaning — in `X-Molbuilder-Said`, a JSON list
-([`web-api.md`](?doc=web/web-api.md) § 1;
-[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): the
-reader puts them on the answer as `said`, and shows each in the page's
-notifications ([`notifications.md`](?doc=web/notifications.md)), once a
-page — an answer asked again, a poll, says nothing it has said — and one the
-person has cleared there never again in this browser
-([`notifications.md`](?doc=web/notifications.md) § 3), said on its page all
-the same, not shown — unless the
-caller passes `ownSaid` (the Export bar, whose line each answer
-replaces), when it is handed, unshown, the notes no answer before it on the page
-gave — its own sentences every time it asks — which the notifications then
-never show; an answer that does not read carries them too.
+([`web/web-api.md`](?doc=web/web-api.md) § 1;
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b). The
+reader puts them on the answer as `said`, and:
+
+- **once a page** — it shows each in the page's notification bar
+  ([`web/notifications.md`](?doc=web/notifications.md)): an answer asked again,
+  or a poll, says nothing it has already said;
+- **a note the person cleared** is not shown again in this browser
+  ([`web/notifications.md`](?doc=web/notifications.md) § 3), but it still counts
+  as said on its page;
+- **`ownSaid`** — a caller that passes it (the Export bar, whose line each answer
+  replaces) is handed, unshown, the notes no answer before it on the page gave —
+  its own sentences every time it asks — which the notification bar then never
+  shows; because a cleared note still counts as said, the Export bar's line is as
+  it would be had the bar shown it;
+- **an answer that does not read** carries them too.
 
 | the server's answer | `ask` returns | `error`, said as it is |
 |---|---|---|
@@ -829,13 +859,13 @@ never show; an answer that does not read carries them too.
 | **signed out** — a `401` carrying `login_url`, or an answer the gate sent to the sign-in page | `{ok: false, signedOut: true}` | *"you are signed out"* |
 
 **A module built on the reader answers in its own documented shape** — the
-files layer's `{ok, …fields}` ([`projects.md`](?doc=web/projects.md) § 5), a
+files layer's `{ok, …fields}` ([`web/projects.md`](?doc=web/projects.md) § 5), a
 door's result such as the structure save's `{ok, path, notices}` — and asks
 its routes from one place; **a page that asks a route itself reads the
 reader's `{ok, body}` and reshapes nothing**.
 
 **Being signed out is said once, for the whole page**, by the reader: one
-notification ([`notifications.md`](?doc=web/notifications.md)), *"You are
+notification ([`web/notifications.md`](?doc=web/notifications.md)), *"You are
 signed out. What this page holds is kept: sign in in the new tab, then carry
 on here"*, its **Sign in** link the page itself opened in a new tab — a page
 request the gate sends through sign-in and back to the page

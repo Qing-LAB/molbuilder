@@ -54,10 +54,10 @@ So every response from every route here is built to be safe to look at:
 
 | | what the page can show |
 |---|---|
-| a stored **key** | that it is *there*, never what it is |
+| a stored **key** | never — not even whether one is stored (§ 3); the route's answer carries `has_key`, never the key |
 | **any** address | **masked to host + last few characters** — enough to tell two apart, nowhere near enough to use |
 | a **newly issued** key | once, at the moment it is issued, and never again |
-| a refused save, a failed **Test** | the fault — the address rule's, or what failed — **never the address**, which an error's own text would quote (`run-reports.md` § 3) |
+| a refused save, a failed **Test** | the fault — the address rule's, or what failed — **never the address**, which an error's own text would quote ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 3) |
 
 The masking rule is not caution for its own sake: *"an address, not a
 secret"* is true of a listener's URL and false of a Slack webhook, whose
@@ -75,14 +75,14 @@ better evidence than reading it.
 Issuing a secret and displaying a stored one are different acts. Only the
 second one can never happen: a key that is never shown at the moment it is made
 cannot reach the machine it is for, which is why `notify-token` prints it too
-(`run-reports.md` § 4.3).
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.3).
 
 ---
 
 ## 3. Channels
 
 A **channel** is a name the person chose and what it resolves to. The file is
-`<config dir>/secrets/notify`, mode `0600`, and `run-reports.md` § 3 owns its
+`<config dir>/secrets/notify`, mode `0600`, and [`execution/run-reports.md`](?doc=execution/run-reports.md) § 3 owns its
 format. A file looser than `0600` is said on the file's line in the doctor's
 own sentence, with its `chmod` (`placement.notify_channels_finding`,
 [`configuration.md`](?doc=configuration.md) § 2.1b); a tighter one
@@ -93,9 +93,9 @@ last test went. The actions are **Add**, **Test**, **Remove**.
 
 *Whether a key is stored* is not shown. The kind is the one ticked when the
 channel was saved, else read from its address's host (`monitor.channel_kind`,
-[`run-reports.md`](?doc=execution/run-reports.md) § 4.1b), and a key plays no
+[`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.1b), and a key plays no
 part in it: a listener added with no key is listed as a listener, and its
-reports go unsigned (a later save with the box empty keeps a key stored, § 3).
+reports go unsigned (a later save with the box empty keeps a stored key — *Saving changes one channel*, below).
 
 **Two kinds, and the page asks which**, because the two are authorized
 differently and a person cannot be expected to infer it from a URL:
@@ -111,30 +111,13 @@ first kind would have saved it as a webhook — every report then unsigned, and
 refused. Another kind can still be ticked after the name. The key is issued to
 the name typed in *Issue to* (§ 4).
 
-**Saving merges, twice over** (`run-reports.md` § 3.1). Saving one channel
-leaves the others exactly as they were, and within a channel the fields this
-page manages go over whatever is already stored — so the empty key box means
-*unchanged*, and a `headers` block this page has no input for survives an edit
-to the address. Removing a channel is **Remove**; it is never a side effect of
-a save.
-
-**One thing a save does clear**, and it is the previous format rather than
-anything anyone put there: a single-destination file's top-level `url`, `key`
-and `headers`. Once the file has a `channels` map those three are read by
-nothing, so leaving them leaves a live credential in a file whose whole purpose
-is holding one deliberately — and it would make this page's own message,
-the monitor's (`monitor.channels_shape_problem`: *re-save it on the This
-machine tab*), false. Keyed by name, not
-by *"anything that is not `channels`"*, so the merge rule above still holds for
-a field added later.
-
-**An address is saved only if the monitor would send to it** — the monitor's
-own rule (`run-reports.md` § 3, `monitor.address_refusal`): a web address with
-no space or control character, `https://` — or `http://` for a molbuilder
-listener on a host you trust — and `https://` only for Slack and Discord, whose
-address is the credential. A refusal names the fault and never quotes the
-address. A channel already in the file that fails the rule is listed, marked as
-one the monitor skips, with its fault.
+**Saving changes one channel** and leaves the rest of the file as it was — the
+empty key box means *unchanged*, and a `headers` block this page has no input
+for survives an edit to the address; **Remove** is the only way a channel goes;
+an address the monitor would not send to is refused, naming the fault and never
+the address. A channel already in the file that fails the rule is listed, marked
+as one the monitor skips, with its fault. Each rule, what else a save clears, and
+why: [`execution/run-reports.md`](?doc=execution/run-reports.md) § 3, § 3.1.
 
 **Test is the part worth the most.** A channel is only known to work when a
 report arrives, and this is the only check that exercises the file, the
@@ -151,12 +134,12 @@ page writes `<config dir>/secrets/notify` on this box.
 
 The page writes the file whatever `launch.mode` says: that setting chooses
 how a job starts on this machine
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 5.4), not where the
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.4), not where the
 jobs run.
 
 **The cross-machine case is real, and it is not this page's to solve.** A
-bundle is prepared here and copied to the machine that runs it
-([`preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
+calculation is prepared here and copied to the machine that runs it
+([`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
 § 1), and the monitor beside the job reads its channels *there*. Getting a
 secret to that machine is **the user's job, by design** — and the generated
 run script assumes it happened, carrying **no cleartext secret**, because
@@ -183,7 +166,7 @@ section shows whether this server is receiving run reports at all: the route
 segment, who holds a key, and one action — **Issue a key**.
 
 It is the same act as `molbuilder notify-token` and it writes the same file, so
-`run-reports.md` § 4.3 and § 4.4 govern it unchanged. In particular:
+[`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.3 and § 4.4 govern it unchanged. In particular:
 
 - **the key file is the switch** — the listener is registered because that file
   exists and carries a route, not because a setting says so;
@@ -192,23 +175,22 @@ It is the same act as `molbuilder notify-token` and it writes the same file, so
 - **rotation is an act, never a side effect.** `serve` reads these values and
   never mints them.
 
-**Whose file is it?** `config_dir()` belongs to the OS account the server runs
-as; a molbuilder login is a person. molbuilder does not manage that mapping and
-does not try to — `access-control.md` § 8 rule 3 applied to the filesystem.
+The file belongs to the OS account the server runs as, never to a molbuilder
+login: [`execution/run-reports.md`](?doc=execution/run-reports.md) § 3.1, *Whose file is it?*
 
 ### 4.1 What arrived — the reports received
 
-The listener appends and never reads (`run-reports.md` § 4); reading is a
+The listener appends and never reads ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4); reading is a
 signed-in browser's job, and this is where. Under the listener's state the tab
 lists **every report this server keeps**, whoever's key sent it — each
 person's file and the older ones rotated beside it (`<user>.jsonl.1` to `.5`,
-`run-reports.md` § 4.1a) — newest first: the name its key was issued to, the
+[`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.1a) — newest first: the name its key was issued to, the
 time it was sent, the calculation and its job, the machine it ran on and the
 event, each opening to the **same card Slack and Discord got**, its summary
 line among it (the one picture, `monitor.card`, in the page's own spelling: title,
 headline, the field grid, the state's colour). The card is laid out for the
 `web` receiver — the field order, whether the grid is three abreast — by the
-layout file (`run-reports.md` § 4.1c). **The filter is the one narrowing** —
+layout file ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.1c). **The filter is the one narrowing** —
 by calculation, machine, event or the name the key was issued to; the server
 narrows nothing before it *(the user, 2026-12-05: "since you already have the
 filter, why ... filter before the filter")*; while the tab is open the list follows
@@ -222,7 +204,7 @@ folder here: the tab links it to nothing.
 ### 4.2 Cleaning up — removing old reports
 
 *(The user, 2026-12-05: "Can we have a clean up button to remove old
-record?")* Under the reports, an admin ([`access-control.md`](?doc=ops/access-control.md)
+record?")* Under the reports, an admin ([`ops/access-control.md`](?doc=ops/access-control.md)
 § 5) sees **Clean up**, beside a box of days, 30 to start. The first click
 says how many reports were sent more than that many days ago — *"Click again
 to remove 41 reports sent more than 30 days ago — they cannot be brought
@@ -242,7 +224,7 @@ not a judgement of a line.
 | the count | `POST /api/notify/reports/clean` with `{days, dry: true}` | `{ok, count}` — the reports whose time is before *now − days* (`sent_at`, else the listener's own `received_at`), counted by the same function that removes them; nothing written. A line is a report by the reader's one rule (`parse/instruments/reports.report_of`), so the count is of what the list shows |
 | the removal | the same route with `{days}` | `{ok, removed}`; a non-admin is refused with the one 403 (`admin.not_an_admin`); `days` a whole number, 0 or more — 0 removes every report |
 | the files | `notify.remove_reports_before(cutoff, dry)` | each file `notify.reports_files` names — every person's and the older ones rotated beside it — rewritten in place, keeping every line not older than the cutoff and every line that does not read; a rotated file left with nothing is deleted, a person's own file emptied and kept, since the listener writes to it. Every file is rewritten **holding its person's writer's lock** (the rotating handler `notify._logger_for` keeps, made if no report has come since the server started), so a report arriving meanwhile waits and lands after, never lost to the rewrite; the writer's file stays open in append mode, so it writes at the new end |
-| the page | `this-machine/page.js`, `cleanReports` | a control that arms on its first click and acts on its second ([`ui-contract.md`](?doc=web/ui-contract.md) § 11), as a channel's **Remove**: the first click asks the count and arms for those days — a count of none arms nothing — the second removes, then the list is read again. **Anything else disarms it** (`disarmClean`): any other click or typing on the tab — a click and an input listener on the document, in the capture phase, so they see it before the control acts — a channel's save or a key issued by the keyboard, and a refusal; and the clean-up disarms a channel's pending Remove, its sentence with it. A count answered after the days were changed is dropped |
+| the page | `this-machine/page.js`, `cleanReports` | a control that arms on its first click and acts on its second ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11), as a channel's **Remove**: the first click asks the count and arms for those days — a count of none arms nothing — the second removes, then the list is read again. **Anything else disarms it** (`disarmClean`): any other click or typing on the tab — a click and an input listener on the document, in the capture phase, so they see it before the control acts — a channel's save or a key issued by the keyboard, and a refusal; and the clean-up disarms a channel's pending Remove, its sentence with it. A count answered after the days were changed is dropped |
 
 ---
 
@@ -251,7 +233,7 @@ not a judgement of a line.
 - **It does not read a calculation** and does not care whether one is open.
   Nothing here is scoped to a project.
 - **It does not decide anything about a run.** A channel is where a message
-  goes; the monitor's boundary (`run-reports.md` § 5) is unchanged — it
+  goes; the monitor's boundary ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 5) is unchanged — it
   observes and notifies, and never mutates the calculation.
 - **It does not manage people.** There is no user list, no roles, and no
   mapping between a molbuilder login and an OS account.

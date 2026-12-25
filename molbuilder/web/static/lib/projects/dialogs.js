@@ -60,7 +60,7 @@ export async function chooseName(opts) {
 
 /**
  * Which frame of a file holding several (`web/tabs.md` § 2): counted from
- * 1, as the frame bar counts (`model/structure.md` § 2.2e).  Resolves to the
+ * 1, as the frame bar counts (`model/atom-index.md` § 1, *Frames*).  Resolves to the
  * frame NUMBER (1 … count), or null.
  *
  * @param {object} opts

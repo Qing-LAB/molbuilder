@@ -127,14 +127,9 @@ export function createHistory(handed) {
             /* SENT WITHOUT WAITING (workspace.md § 2), so a slow disk never
              * stalls an edit.
              *
-             * A ROUTINE WRITE SENDS NO POINT, and that is still two rules
-             * rather than one: every change refreshes what would be lost, and
-             * a change that DECLARED itself worth coming back to also lays a
-             * point down.  Which changes those are is the caller's to say --
-             * `checkpoint` on the operation's row, or the gate's own answer --
-             * and since 2026-09-07 every edit says yes.  The machinery keeps
-             * both paths because the declaration is a per-operation fact, not
-             * a global setting. */
+             * A DRAFT WRITE LAYS NO POINT: a save -- every edit's, and Save
+             * state -- writes its point and then the draft; a move along the
+             * sequence (`load`) rewrites the draft alone. */
             /* A MILESTONE AND A DRAFT GO TO DIFFERENT FILES.
              *
              * `save` writes a numbered point you can come back to. An edit writes
@@ -181,7 +176,7 @@ export function createHistory(handed) {
             /* ── AND THE DRAFT RECORDS WHERE THAT LEFT YOU (§ 11.2a) ───────
              *
              * Written AFTER the position settles, and after a save as well as
-             * after an edit, because a save MOVES where you are standing. Write
+             * after a move, because a save MOVES where you are standing. Write
              * it before and the file says point 3 while the user is on point 4;
              * reopen, and Retract goes somewhere they never were.
              *
@@ -315,7 +310,7 @@ export function createHistory(handed) {
         }
 
         /* THE POSITION COMES BACK WITH THE WORK, or the sequence is taken up
-         * standing in the wrong place. A draft that states none -- an edit's
+         * standing in the wrong place. A draft that states none -- a move's
          * draft written, the write that adds where it left you refused -- is
          * read as 0: it is where a sequence starts, so the worst case is a
          * Retract that finds nothing rather than one that lands somewhere the
@@ -382,34 +377,6 @@ export function createHistory(handed) {
             anchored = true;
             setBadge(false);
             return request(0, true);
-        },
-
-        /* ── An edit happened ───────────────────────────────────────────── */
-        //
-        // "Every edit lays down a point of its own" (§ 1.1, § 11.2) — and the
-        // point is not laid HERE: an operation that declares `checkpoint` in
-        // `OPERATIONS` asks for it with `save(1)` when it lands.
-        //
-        /* NO POINT is laid down on a timer: the sequence grows from opening a
-         * structure, an edit that lays its point, an explicit save, and a load.
-         *
-         * THE DRAFT IS A DIFFERENT WRITE, and it follows every change
-         * (§ 11.3). An edit changes what would be lost if the tab closed, so an
-         * edit refreshes it — `request` with `isSave` false, which rewrites the
-         * tag's draft (`persistDraft`) and lays down no point.
-         *
-         * Persistence is about the accident, the timeline about going back: the
-         * draft keeps work no point holds over a reload, the points are what a
-         * Retract steps back to.
-         *
-         * It goes through the same machine as any other write, so an edit landing
-         * mid-bracket is held exactly like a save would be — the halfway
-         * structure a bracket exists to keep out of storage is the same halfway
-         * structure either way. */
-        edited() {
-            if (!anchored) return;
-            setBadge(true);
-            return request(position, false);
         },
 
         /* ── save(step) (§ 11.2's table) ────────────────────────────────── */

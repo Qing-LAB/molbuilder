@@ -1,7 +1,7 @@
 """Validation across a ladder — the members, and the sequence.
 
 **Module:** L2 (`docs/architecture.md`). Imports ``issues`` and ``identity``, and ``template`` at call time; called by producers and
-by the web Build path. Imported by nothing below it.
+by the web Structure optimization path. Imported by nothing below it.
 
 **Contract:** [`engines/stages.md`](?doc=engines/stages.md) § 4 — R2 (*a stage
 is validated as a resolved **whole**, never as a diff*) and R3 (*the sequence is
@@ -72,7 +72,7 @@ def check_ladder_does_not_loosen(
     and an optimization, whose rungs have no roles, is compared whole.
 
     Severity is ``warn``, never ``error``, and that follows the rule
-    `validation.md § 4.1` already states: *adequacy is advisory,
+    `science/overview.md` § 4 already states: *adequacy is advisory,
     representability is blocking*. A loosening ladder runs perfectly well; what
     is in question is whether it is what the user meant. Deliberately loosening
     is even legitimate — a cheap wide scan after an expensive refinement — so

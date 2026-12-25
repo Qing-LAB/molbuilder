@@ -2,7 +2,7 @@
 nearly the symmetric pair: the road's CO2 (`support.road.CO2`, the carbon
 held) at `MeshCutoff` 500 Ry, with Raman for all four modes, launched
 twice: under the force-constant displacement, and under half of each mode's
-zero-point amplitude (`engines/vibration.md` § 5.11, parts 9, 10 and 13; the
+zero-point amplitude (`engines/vibration-raman.md` § 1, § 2 and § 6.1; the
 user, 2026-11-22 and 2026-11-29).  What these two runs measured -- the
 strengths, the pushes, the mixed share and the curve's term -- is the method's
 (`science/vibrational-optical-response.md` § 3.2b, § 7); the tests hold
@@ -137,8 +137,8 @@ def _mixed_share(result, by):
 
 def test_co2s_centre_of_inversion_leaves_one_raman_active_mode(
         by_the_force_constant_step):
-    """THE VERDICT ON A REAL SIESTA CO2 (`engines/vibration.md` § 5.11,
-    parts 10 and 13, § 6.6; `science/vibrational-optical-response.md`
+    """THE VERDICT ON A REAL SIESTA CO2 (`engines/vibration-raman.md` § 2
+    and § 6.1, `engines/vibration.md` § 6.6; `science/vibrational-optical-response.md`
     § 3.2b): the strengths at 633 nm along z of all four modes -- the
     symmetric stretch a band, both bends at rounding, the
     antisymmetric stretch its mixing's square of the band
@@ -175,8 +175,8 @@ def test_co2s_centre_of_inversion_leaves_one_raman_active_mode(
 
 def test_half_the_zero_point_amplitude_keeps_the_band_and_the_verdict(
         by_the_force_constant_step, by_half_the_zero_point_amplitude):
-    """THE STEP TAKEN AS STATED (`engines/vibration.md` § 5.11, parts 3
-    and 13): under half of each mode's zero-point amplitude each mode's frames
+    """THE STEP TAKEN AS STATED (`engines/vibration-siesta-run.md` § 3
+    and `engines/vibration-raman.md` § 6.1): under half of each mode's zero-point amplitude each mode's frames
     are the result's geometry moved by dQ = Q_zp / 2 at the mode's own
     frequency, the result states the rule and its fraction and no one step of a
     difference; the symmetric stretch reads the same

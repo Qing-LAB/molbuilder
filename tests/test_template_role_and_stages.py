@@ -52,7 +52,7 @@ class TestRole:
         """Both directions, so neither drift is silent.
 
         `engines/transport.md` § 2a.13 lists what the stage's role fixes,
-        and `engines/template.md` § 5 the two output switches every SIESTA
+        and `engines/template.md` § 6.4 the two output switches every SIESTA
         kind fixes.  A row that quietly gains `role`
         disappears from every surface with no other symptom; one that loses
         it starts offering a choice with one correct answer.
@@ -159,7 +159,7 @@ class TestStages:
         # THE LEADS' BULK TREATMENT IS NO RUNG'S ALONE (2026-09-29): tbtrans
         # takes it as the default of its own, so it is one shared value the
         # device and the transmission both write (`transport.md` § 6.1b) --
-        # and only they: `shared` with `stages` (TD11, `template.md` § 5).
+        # and only they: `shared` with `stages` (`engines/template.md` § 6.4).
         assert {r for r, names in owned.items()
                 if "electrodes_bulk" in names} == {"device", "transmission"}
         assert "transport" in T.one(cat, "electrodes_bulk",

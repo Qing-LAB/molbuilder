@@ -20,10 +20,10 @@
  * `formula` is here beside `mount` because a caller can want it with no viewer
  * at all — a list of elements is enough (§ 4).  So are `toDisplay` and
  * `fromDisplay`, the browser's ONE translation between an index and the number
- * a person reads (§ 11.5; model/overview.md § 2), for a page that shows or asks
- * one outside a viewer — the Modify tab's frame picker and anchor text.  And
- * `geometryOf`, the translator's read of a structure as the server states it
- * (its elements and frame-0 positions), for a page that draws atoms with no
+ * a person reads (§ 11.5; model/atom-index.md § 1), for a page that shows or
+ * asks one outside a viewer — the Modify tab's frame picker and anchor text.
+ * And `geometryOf`, the translator's read of a structure as the server states
+ * it (its elements and frame-0 positions), for a page that draws atoms with no
  * viewer of its own — the Results tab's vibration view — so no page names a
  * field of the server's structure (model/structure.md § 0.1).
  */

@@ -1,4 +1,4 @@
-/* The frame-set card (lib/frameset/card.js; engines/transport.md § 3.8.1).
+/* The frame-set card (lib/frameset/card.js; engines/transport-tab.md § 2).
    Tokens only. */
 .frameset-card[hidden] { display: none; }
 

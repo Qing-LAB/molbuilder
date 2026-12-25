@@ -282,7 +282,7 @@ def _each_stage(judged: Optional[Mapping[str, Any]], words) -> Optional[str]:
     ``"freq: …; refine: …"`` -- where the column shown is the table across
     the stages (`spectra.raman_stages`) and its stages say it differently; a
     *Refine Raman* stage may set its own Raman step and Optical resolution
-    (`engines/vibration.md` § 5.12, item 3).  ``None`` where one wording
+    (`engines/vibration-raman.md` § 4, item 3).  ``None`` where one wording
     holds for every stage, or no table is shown."""
     from .raman_stages import merged_with_view
     said = [(s["stage"], words(s))
@@ -295,17 +295,17 @@ def _each_stage(judged: Optional[Mapping[str, Any]], words) -> Optional[str]:
 def raman_view_sentence(view: Mapping[str, Any],
                         judged: Optional[Mapping[str, Any]] = None) -> str:
     """The sentence naming the Raman a page shows of a SIESTA result
-    (`engines/vibration.md` § 5.11, part 10): the route, the light's direction,
-    the step each mode was pushed by, the laser, the width, that the
-    dielectric function is of independent states with no local field
-    (`science/vibrational-optical-response.md` § 3.3), and the cut each
-    mode's verdict took with the widest gap beside it (§ 3.2b), in the
-    words of the column shown -- ``judged``, where it was judged apart from
-    ``view`` (the table across the stages, `spectra.raman_stages`; § 5.12,
-    item 5), else ``view`` itself -- or, with no real mode's strength to
-    draw a cut from, that no verdict is taken.  Where that table's stages
-    were pushed by different steps or broadened to different widths, each
-    stage's is named (:func:`_each_stage`)."""
+    (`engines/vibration-raman.md` § 2): the route, the light's direction, the
+    step each mode was pushed by, the laser, the width, that the dielectric
+    function is of independent states with no local field
+    (`science/vibrational-optical-response.md` § 3.3), and the cut each mode's
+    verdict took with the widest gap beside it (§ 3.2b), in the words of the
+    column shown -- ``judged``, where it was judged apart from ``view`` (the
+    table across the stages, `spectra.raman_stages`;
+    `engines/vibration-raman.md` § 4, item 5), else ``view`` itself -- or, with
+    no real mode's strength to draw a cut from, that no verdict is taken.
+    Where that table's stages were pushed by different steps or broadened to
+    different widths, each stage's is named (:func:`_each_stage`)."""
     from .raman import width_words
     cut = (judged or view)["cut"]
     steps = _each_stage(judged, lambda s: s["step_words"])
@@ -342,16 +342,16 @@ def siesta_raman_sentence(raman_route: str, raman=None, *,
                           left_out: Sequence[int] = (),
                           none_on: bool = False) -> str:
     """The Methods paragraph's Raman sentence on SIESTA's route, by the
-    route the run took and what it asked (`engines/vibration.md` § 5.11,
-    part 10; § 5.12, part 0): its optical calls computed -- the strengths
-    derived on request at a laser along each mode computed, the step they
-    were pushed by, naming ``imaginary_modes``, the modes computed its rule
-    could not take (`vibration.modes_the_step_could_not_take`), and the
+    route the run took and what it asked (`engines/vibration-raman.md` § 2;
+    `engines/vibration-raman.md` § 3): its optical calls computed -- the
+    strengths derived on request at a laser along each mode computed, the step
+    they were pushed by, naming ``imaginary_modes``, the modes computed its
+    rule could not take (`vibration.modes_the_step_could_not_take`), and the
     modes ``left_out``, their weight 0, as a message names modes
-    (`vibration.modes_words`); ``none_on``, Raman asked and no mode on --
-    every mode's weight 0 -- so no optical calculation ran; Raman asked
-    (``raman``, the deck's `vibration` block's) over a range that kept no
-    mode, a run planned before every mode was; or none asked."""
+    (`vibration.modes_words`); ``none_on``, Raman asked and no mode on -- every
+    mode's weight 0 -- so no optical calculation ran; Raman asked (``raman``,
+    the deck's `vibration` block's) over a range that kept no mode, a run
+    planned before every mode was; or none asked."""
     if raman_route == ROUTE_OPTICAL:
         step = raman_step_words(
             str(raman["step_rule"]),
@@ -557,9 +557,9 @@ _COUNT_WORDS = {3: "three", 5: "five", 7: "seven"}
 def _paragraph_electronic_structure(cfg: "VibrationConfigView", *,
                                     struct: Optional[Structure]) -> str:
     """The probe's paragraph: per-mode SCFs at the nodes of each mode's
-    thermal state (`engines/vibration.md` § 4.8, § 6.11, part 4) -- written
-    where a probe is asked (``cfg.es_mode_selection`` other than
-    ``skip``)."""
+    thermal state (`engines/vibration.md` § 4.8, `engines/vibration-record.md`
+    § 4) -- written where a probe is asked (``cfg.es_mode_selection`` other
+    than ``skip``)."""
     nodes = int(cfg.probe_nodes)
     temperature = float(cfg.probe_temperature_K)
     n_below = cfg.es_n_homo_below

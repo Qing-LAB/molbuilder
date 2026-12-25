@@ -9,10 +9,10 @@ launched stage may change; when two decks are the same calculation; who writes
 and reads the record; and a record of another version.
 **Read with:** [`engines/stages.md`](?doc=engines/stages.md) § 6 — the
 description · [`engines/template.md`](?doc=engines/template.md) — every
-parameter · [`architecture.md`](?doc=execution/architecture.md) § 5.2 — a launch
-value stated, or refused at prep · [`job-system.md`](?doc=execution/job-system.md)
-— prep and launch · [`scheduler.md`](?doc=execution/scheduler.md) — the queue,
-the fit, the header · [`gpu.md`](?doc=execution/gpu.md) — the GPU decision ·
+parameter · [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2 — a launch
+value stated, or refused at prep · [`execution/job-system.md`](?doc=execution/job-system.md)
+— prep and launch · [`execution/scheduler.md`](?doc=execution/scheduler.md) — the queue,
+the fit, the header · [`execution/gpu.md`](?doc=execution/gpu.md) — the GPU decision ·
 [`web/task-setup.md`](?doc=web/task-setup.md) — the cards that write it
 
 ## The short version
@@ -54,8 +54,8 @@ mixing you already have between science request vs job request".)*
 
 - **The description holds** the structure or the junction it cites, the kind,
   the stages and what each varies, the bias points, every parameter's value
-  ([`stages.md`](?doc=engines/stages.md) § 6,
-  [`template.md`](?doc=engines/template.md)). Its `shape` names the one layout,
+  ([`engines/stages.md`](?doc=engines/stages.md) § 6,
+  [`engines/template.md`](?doc=engines/template.md)). Its `shape` names the one layout,
   `hierarchical`, which no request changes.
 - **The job request holds** the queue, the time limit and the memory; each run's
   ranks, cores, GPUs and run settings; which stages share one job; what a
@@ -88,7 +88,7 @@ more memory without going back past its runs (§ 5).
 
 **The catalogue's `execution` category is the run settings**: what changes how
 fast and where a calculation runs, and never its answer
-([`template.md`](?doc=engines/template.md) § 6.2). *Never its answer* means
+([`engines/template.md`](?doc=engines/template.md) § 6.2). *Never its answer* means
 within the description's own tolerances, not bit for bit: a run setting moves
 the order of floating-point sums and how many processors share the data, and
 an iterative solve turns that into differences inside the tolerances it
@@ -96,30 +96,32 @@ converges to. They are of two kinds:
 
 | kind | the items | stated nowhere |
 |---|---|---|
-| **the launch shape and the memory cap** — the catalogue's machine-answered items (its `allocation = true` flag, not the `allocation` block of § 3.1) | [`template.md`](?doc=engines/template.md) § 6.4 lists them | see [`architecture.md`](?doc=execution/architecture.md) § 5.2 |
+| **the launch shape and the memory cap** — the catalogue's launch-shape items (its `allocation = true` flag, not the `allocation` block of § 3.1) | [`engines/template.md`](?doc=engines/template.md) § 6.4 lists them | see [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2 |
 | **the speed settings** | `use_gpu`, `diag_algorithm`, `block_size`, `parallel_over_k`, `ts_solution_method`, `ts_elecs_out_of_core`, `wall_slack` | the catalogue's default (§ 4) |
 
 What is refused at prep when a launch value is stated nowhere, and what a
-missing value means, is one ladder:
-[`architecture.md`](?doc=execution/architecture.md) § 5.2.
+missing value means, is one value ladder:
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2.
 
 **A run setting lives in the job request and nowhere else.**
 
-- The catalogue declares it; no template carries it, valueless or not. A
-  template holding one is refused by its door, saying it belongs on a run
-  card ([`template.md`](?doc=engines/template.md) § 2: *a home that must stay
+- The catalogue declares it; no template carries it, valueless or not, and
+  no door writes one there. A template written before 2.28.0 that holds one
+  is read without it — each said with its value, never read, never refused;
+  the run takes its run card's
+  ([`engines/template.md`](?doc=engines/template.md) § 2: *a home that must stay
   empty is removed, never policed*).
 - A stage's `overrides` never names one
-  ([`stages.md`](?doc=engines/stages.md) § 6.2).
+  ([`engines/stages.md`](?doc=engines/stages.md) § 6.2).
 - **Its default is the catalogue's `default`**, a kind's `recommended` first —
   the one answer `template.default_of` gives every reader
-  ([`template.md`](?doc=engines/template.md) § 5.4). A run setting states no
+  ([`engines/template.md`](?doc=engines/template.md) § 5.4). A run setting states no
   `value` in the catalogue, since no template starts from one.
 - Every run setting is in the catalogue's `staging` group, which the parameter
   tabs do not offer and Task setup's run card shows
-  ([`stages.md`](?doc=engines/stages.md) § 1.3;
-  [`task-setup.md`](?doc=web/task-setup.md) § 6.1), so the hand-over and
-  `molbuilder describe` write a template with none.
+  ([`engines/stages.md`](?doc=engines/stages.md) § 1.3;
+  [`web/task-setup.md`](?doc=web/task-setup.md) § 6.1), so a tab's hand-over to
+  Task setup and `molbuilder describe` write a template with none.
 
 **Each holds under a condition the rest of molbuilder keeps:**
 
@@ -133,7 +135,7 @@ missing value means, is one ladder:
   points, never its Hamiltonian.
 - **`use_gpu`** — the GPU path is the same calculation within each engine
   library's own limits, which are said and never refused: SIESTA's GPU build
-  and PySCF's gpu4pyscf ([`gpu.md`](?doc=execution/gpu.md) G11).
+  and PySCF's gpu4pyscf ([`execution/gpu.md`](?doc=execution/gpu.md) G11).
 
 **What is not a run setting:**
 
@@ -150,24 +152,25 @@ missing value means, is one ladder:
   up to 0.1 kcal/mol): category `method`.
 - **`restart`** — whether a stage starts from what the stage before it left is
   what the ladder computes: a stage's own science, set as its override
-  ([`stages.md`](?doc=engines/stages.md) § 2), category `procedure`. Which
+  ([`engines/stages.md`](?doc=engines/stages.md) § 2), category `procedure`. Which
   stages may share a job is read from it (§ 3.3).
 
 **A stop that launching again resumes is the run's**: the time limit and its slack
-([`running-a-job.md`](?doc=execution/running-a-job.md) § 3.6). A run is one
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6). A run is one
 start, and to continue is to launch again
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so no run
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1), so no run
 card counts starts: a run card stating `continue_retries` has it said with
 its value and not read, told the item is retired (the item history,
-[`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+[`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 
 **A run setting the deck writes stays in the deck.** A SIESTA deck writes
 `Diag.Algorithm`, `BlockSize`, `Diag.ParallelOverK`, `Diag.ELPA.GPU`,
 `TS.SolutionMethod` and `TS.Elecs.Out-of-core`; a PySCF script states its run
 settings — `THREADS`, `USE_GPU`, `GPU_COUNT`, `MAX_MEMORY_MB`, `WALL_SLACK` — in
 its run-settings block at its head, and every other line reads them there by
-name, its effective-parameters table included
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.1). So a deck is the
+name, its `effective-parameters` block included
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1; the block,
+[`model/parse.md`](?doc=model/parse.md) § 5d.3a). So a deck is the
 whole record of what its run computed, and with what; which of its lines are
 the calculation is § 6's.
 
@@ -200,7 +203,7 @@ the calculation is § 6's.
 ```
 
 - **`schema` is `molbuilder/job-request@1`**, checked by name, every version
-  read by key (§ 8; [`job-contracts.md`](?doc=execution/job-contracts.md)
+  read by key (§ 8; [`execution/job-contracts.md`](?doc=execution/job-contracts.md)
   § 6.1b); **`written_by`** the molbuilder release that wrote it — one
   written before 2.108.0 states none.
 - **`stages` holds every stage the description holds, by its name, and no
@@ -217,7 +220,7 @@ the calculation is § 6's.
   calculation-wide card, no benchmark plan, no reports.
 - **It names no machine.** A queue's name is the person's ask, true of this
   calculation wherever the folder is opened; the target's record checks it at
-  prep ([`scheduler.md`](?doc=execution/scheduler.md) R8). What a machine
+  prep ([`execution/scheduler.md`](?doc=execution/scheduler.md) R8). What a machine
   *found* — a benchmark's verdict — is never written here (§ 3.4).
 
 ### 3.1 `allocation` — what this calculation asks the scheduler for
@@ -233,13 +236,13 @@ Four optional fields; absent means **unstated**:
 | `domain` | which **queue** — the answer `--domain` gives |
 | `time` | the **time limit** |
 | `mem` | the **memory ask** |
-| `gpu_binding` | whether a GPU ask carries `--gres-flags=enforce-binding`; unstated, it does ([`gpu.md`](?doc=execution/gpu.md) G9) |
+| `gpu_binding` | whether a GPU ask carries `--gres-flags=enforce-binding`; unstated, it does ([`execution/gpu.md`](?doc=execution/gpu.md) G9) |
 
 **It is the production run's, and every blank's.** The benchmark may state its
 own queue and time limit (`bench_allocation`, § 3.4a), and a stage's run its own
 (its run card, § 3.2a); each it leaves blank is this one's. Where each is
 stated besides — a run card, the benchmark's own, a prep flag — and what prep
-does when it is stated nowhere: [`architecture.md`](?doc=execution/architecture.md)
+does when it is stated nowhere: [`execution/architecture.md`](?doc=execution/architecture.md)
 § 5.2.
 
 **Why it is here and not in `bench`.** The file records what a person
@@ -267,7 +270,7 @@ is opened on another; refusing a queue this machine never heard of would refuse
 a file that is correct where it is going. A spelling is machine-independent and
 is settled at the door; a queue name is checked against the target's record at
 prep, where the machine is known
-([`scheduler.md`](?doc=execution/scheduler.md) § 5).
+([`execution/scheduler.md`](?doc=execution/scheduler.md) § 5).
 
 **A prep flag wins field by field.** `--mem 64G` overrides the memory and
 leaves the queue and the time limit standing. Whole-object precedence would let an
@@ -308,12 +311,23 @@ read decides the word the figure is said with:
 
 **The bound — a finished run that held X at N ranks needs at most
 X · max(1, M/N) at M ranks.** An engine that gives every rank its own copy of
-the matrices — TBtrans, and TranSIESTA's solver, which deals the energy points
-out among the ranks — holds about M/N times as much at M; one that divides its
+the matrices holds about M/N times as much at M; one that divides its
 matrices among the ranks holds less a rank as ranks grow; with fewer ranks than
 measured neither holds more than it did. So one rule bounds both, scaling up and
 never down. Threads are not modelled. A PySCF run's figure is what it held,
-never scaled; its own cap (`max_memory_mb`) is what it was let hold.
+never scaled; its own cap (`max_memory_mb`) is what it was let hold. With no
+rank count stated — a card that states none yet — the line says what the run
+held, at its own ranks, and scales nothing.
+
+- **TBtrans gives every rank its own copy** — our own measurement, 2026-10-20,
+  on the transmission of the `lowbias_local` junction at 16 ranks: TBtrans's
+  own `[memory]` lines (electrode 94 MB, H and S 103 MB, LHS inversion
+  403 MB, RHS 97 MB, as TBtrans names them) come to 0.70 GB a rank, each rank's
+  resident memory read 0.75–0.80 GB, and the monitor's peak was 12.31 GB,
+  0.77 GB a rank — so its need grows with the ranks, not with the k-points or
+  the energies, which it divides among them.
+- **TranSIESTA's solver, which deals the energy points out among the ranks,
+  is taken to do the same** *(source needed)*.
 
 **Which runs count:**
 
@@ -345,7 +359,7 @@ is the host's memory: a GPU's own is not in it.
 request or a refusal:
 
 - **Task setup** — under the memory field of the queue card, the largest need
-  and its stage ([`task-setup.md`](?doc=web/task-setup.md) § 6.1); each stage's
+  and its stage ([`web/task-setup.md`](?doc=web/task-setup.md) § 6.1a); each stage's
   line in *What a prep will write, per stage* (§ 7.1 there); prep's answer in
   the Preview (§ 11.1 there). The page asks it in a request of its own once the
   plan has painted, again when the folder or a rank count changes — never on
@@ -353,7 +367,7 @@ request or a refusal:
 - **prep** — each stage's answer carries its line (`need`), printed after its
   placement and fit, or, on a machine with no queue, after the line stating
   where its values came from; a group's beside the group's fit, a sequence's
-  beside its own ([`job-system.md`](?doc=execution/job-system.md) § 5.0, *What
+  beside its own ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0, *What
   prep answers*). A
   benchmark's prep shows none: what its trials held is `summarize bench`'s to
   report.
@@ -394,7 +408,7 @@ and thread count:
 
 **A calculation-wide value reaches the stages that read it** — the item's
 `stages`, by role, asked of `template.reads`
-([`template.md`](?doc=engines/template.md) § 6.4). A transport ladder's
+([`engines/template.md`](?doc=engines/template.md) § 6.4). A transport ladder's
 transmission takes no `use_gpu` or `gpu_count`, its `tbtrans` having no GPU
 path, while the seed, the leads and the device take them. A stage's own block
 naming an item it does not read is refused; so is the calculation's naming one
@@ -405,18 +419,18 @@ items (§ 3.2a), reach every stage.
 calculation's or the stage's — and in no other record: not the template (§ 2),
 not a stage column of the description, not a `bench` row, which sets only the
 trials (§ 3.4). Every reader — the deck, the scheduler's device ask, the
-run script, the Task setup cards — takes the one answer the ladder gives
-([`architecture.md`](?doc=execution/architecture.md) § 5.2): the stage's card
+run script, the Task setup cards — takes the one answer the value ladder gives
+([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2): the stage's card
 over the calculation's over the catalogue's default (§ 4). A benchmark's trial
 takes no stage's card (§ 3.4).
 
 **Every value on a card is its item's to judge and spell**: a catalogue item's
 by the setting door — its type, its choices, its limits, and whether a run card
 may hold it at all (`template.accepts`, `template.spell`,
-[`template.md`](?doc=engines/template.md) § 5.4) — and a card's `time` and
+[`engines/template.md`](?doc=engines/template.md) § 5.4) — and a card's `time` and
 `domain` by this reader (§ 3.2a). So `"mpi_np": "8"`, `"use_gpu": "yes"` and
 `"diag_algorithm": "elpa"` are refused where the job request is read — at Task
-setup's Save and at prep's preflight — in the item's words.
+setup's Save and in the description's preflight at prep — in the item's words.
 
 **`null` on a card is *unset*.** For an item whose unset is an answer — the
 catalogue's `optional`: the launch shape, `block_size`, `parallel_over_k` — a
@@ -427,12 +441,12 @@ item `null` is refused, naming the key: a speed setting with a default is
 stated or left out.
 
 **Which names may appear**: the catalogue's `execution` items — the
-membership `bench` uses — plus `time` and `domain` (§ 3.2a). A machine-answered
-item becomes the launch shape; anything else is a run setting laid over the
-catalogue's default. The launch shape is a direct map of the block's machine
-items onto the run's request (`resolve.declared_run_shape`), never the
+membership `bench` uses — plus `time` and `domain` (§ 3.2a). A launch-shape
+item (`allocation = true`) becomes the launch shape; anything else is a run
+setting laid over the catalogue's default. The launch shape is a direct map of
+the block's launch-shape items onto the run's request (`resolve.declared_run_shape`), never the
 benchmark's grid enumerator, and that request is placed on its queue at prep,
-its fit said ([`scheduler.md`](?doc=execution/scheduler.md) R6).
+its fit said ([`execution/scheduler.md`](?doc=execution/scheduler.md) R6).
 
 **Why not `allocation`.** That block is what the calculation asks the
 **scheduler** for — the queue, the time limit, the memory, the GPU binding (§ 3.1).
@@ -466,8 +480,8 @@ prep run so easy to see and confirm")*:
 
 **`allocation` is the calculation's ask; `bench_allocation` the benchmark's
 own; `execution` a stage's run's own.** A card's `time` and `domain` lie over the allocation's, a prep
-flag over both; the ladder, and what is refused when neither is stated, is
-[`architecture.md`](?doc=execution/architecture.md) § 5.2.
+flag over both; the value ladder, and what is refused when neither is stated, is
+[`execution/architecture.md`](?doc=execution/architecture.md) § 5.2.
 
 **Spelled as the allocation's are.** A card's `time` is read through the same
 door (`scheduler/quantities.canonical_time`) and held in SLURM's spelling —
@@ -476,7 +490,8 @@ refused, naming the card. A card's `domain` is a queue's name, judged at prep
 against the target's record.
 
 **`mem` is deliberately not among them.** The line is *does this differ between
-the two lanes*, and memory does not: a trial and a run compute the same system
+the two lanes* — a benchmark's trials and a stage's run — and memory does
+not: a trial and a run compute the same system
 with the same basis. A time limit differs because a trial's step count is cut; a queue
 differs because short and long work belong in different ones.
 
@@ -492,7 +507,7 @@ that swept its own time limit would be measuring the queue.
 one job.** The stages with one number are one job: prepared together, launched
 together, walked in the ladder's order inside one job — each member in its own
 run with its own records, one that fails not stopping the others
-([`project-layout.md`](?doc=execution/project-layout.md) § 1.6.6). Stages that no
+([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.6). Stages that no
 judgement stands between — a transport ladder's seed and its two leads, each
 starting from the structure — wait in the queue once instead of once each.
 
@@ -500,9 +515,9 @@ starting from the structure — wait in the queue once instead of once each.
 a **sequence**: `prep task --group 1 --group 2 --one-job` writes the sequence's
 one header, and `launch task --group 1 --group 2` sends it; inside the job each
 later group is launched when the one before has finished, taking what it builds
-on then ([`job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of
+on then ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of
 groups*). Each group's first launch saves the folder's state first, inside the
-job too ([`checkpointing.md`](?doc=execution/checkpointing.md) § 9).
+job too ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9).
 
 ```mermaid
 flowchart LR
@@ -537,8 +552,8 @@ a stage above shifts the numbers below it, and that is no change to any job.
 above wherever that is allowed — the stage builds on none of that group, its
 kind makes neither it nor a member of that group a job of its own (the kind
 table's `own_job`: a SIESTA vibration's *Refine Raman* stage, launched, read
-and stopped alone, [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.12), and its run card
+and stopped alone, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+§ 4, item 2), and its run card
 states what theirs do on what a job shares (`group.may_join`):
 
 | ladder | groups |
@@ -546,14 +561,14 @@ states what theirs do on what a job shares (`group.may_join`):
 | transport: seed, electrode_L, electrode_R, device, transmission | 1 1 1 2 3 |
 | optimization: coarse, medium, tight | 1 2 3 |
 | SIESTA displacement sweep — each later stage builds on the first ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) | 1 2 2 |
-| SIESTA vibration and two *Refine Raman* stages — each a job of its own (§ 5.12 there) | 1 2 3 |
+| SIESTA vibration and two *Refine Raman* stages — each a job of its own ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 2) | 1 2 3 |
 | stages set `restart: clean`, building on nothing | 1 1 1 |
 
 **What a group's members share — one job's request** (`group.envelope`):
 
 | | in a group |
 |---|---|
-| queue | one — each member's placement on the same domain |
+| queue | one — each member placed on the same queue |
 | ranks, cores per rank, the GPUs asked (none, 0 — `model.gpu_request`), GPU binding | the same for every member |
 | time limit | the sum of the members' time limits — they run one after another |
 | memory | the largest of the members' asks (`0`, the whole node's, if any states it) |
@@ -562,17 +577,17 @@ states what theirs do on what a job shares (`group.may_join`):
 Each member's run card states the same values for those, which Task setup's
 group card writes into every member at once. Members that cannot share one
 job's request are refused at prep, naming the member and each value that
-differs (`job-system.md` R-P13). A sequence's one request is composed differently — the
+differs ([`execution/job-system.md`](?doc=execution/job-system.md) R-P13). A sequence's one request is composed differently — the
 largest any group asks, the time limits summed — and is
-[`job-system.md`](?doc=execution/job-system.md) § 6.0's.
+[`execution/job-system.md`](?doc=execution/job-system.md) § 6.0's.
 
 **A stage never shares a group with a stage it builds on** — its continuation,
 a transport stage's upstream — because a job runs its members one after another
 with nothing handed between them. Whether a stage builds on another is the
-description's to say (its `restart`, [`stages.md`](?doc=engines/stages.md) § 2;
+description's to say (its `restart`, [`engines/stages.md`](?doc=engines/stages.md) § 2;
 a linked kind's inputs), and the check reads it there. The check,
 `group.check_groups`, is the description's preflight's — an error at every prep
-([`job-system.md`](?doc=execution/job-system.md) § 5.0) and at Task setup's
+([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0) and at Task setup's
 Save — and its refusal names the way out:
 
 ```text
@@ -597,8 +612,9 @@ formed again by its prep.** Groups and prepared jobs are matched by membership
   it — named while every member's row is still there;
 - **a launched stage's row stays, and its job's header**: its runs are read
   through them. A launched group's members are fixed — putting a stage into it
-  or taking one out is refused, naming the way back (`job-system.md` R-P5;
-  § 5); a job holding a stage removed is launched whole by nothing (R-L7).
+  or taking one out is refused, naming the way back ([`execution/job-system.md`](?doc=execution/job-system.md) R-P5;
+  § 5); a job holding a stage removed is launched whole by nothing
+  ([`execution/job-system.md`](?doc=execution/job-system.md) R-L7).
 
 **A first launch sends a group whole**; launched again, a stage goes alone or
 with its group, as you name it. Every group may be prepared at once; a stage
@@ -621,49 +637,49 @@ chosen in a browser. But *which of them are worth measuring, and over what
 points* is a decision about this calculation, made by the person who set it up
 — so it belongs in the job request, beside the run it measures for. How prep
 turns it into trials, shelves and a summary is
-[`generator.md`](?doc=execution/generator.md) § 4.3a; this section is the key.
+[`execution/generator.md`](?doc=execution/generator.md) § 4.3a; this section is the key.
 
 > **The job request records what the person asked — points to try, or a value
 > they chose. It never records what a machine found.**
 
-- **A machine-answered entry is a plan, at any length.** `mpi_np: [8]` is
+- **A launch-shape entry is a plan, at any length.** `mpi_np: [8]` is
   *measure eight* — one trial, never the run's value. What the run uses is
   `execution` (§ 3.2); a grid and a decision coexist, because narrowing a row to
   state the run would destroy the plan to measure.
-- **One point on a non-machine entry is the trials' value, and only theirs**
+- **One point on any other entry is the trials' value, and only theirs**
   *(user rule, 2026-08-20; "trials only")*: `use_gpu: [true]` is applied at prep
   to the bench's trials. The run reads its own card — a pin on it would be a
   second home for the run's value.
 - **What a trial takes for a setting the bench does not declare** is the
-  trial's ladder — never a stage's own card, which is that stage's run
-  ([`architecture.md`](?doc=execution/architecture.md) § 5.2).
+  trial's value ladder — never a stage's own card, which is that stage's run
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2).
 - **What may be swept is the `execution` category**
-  ([`template.md`](?doc=engines/template.md) § 6.2, *"knobs that change speed and
+  ([`engines/template.md`](?doc=engines/template.md) § 6.2, *"knobs that change speed and
   not the answer"*): sweeping anything else would measure a different
   calculation at each point. Of the machine's answers, only the grid's axes —
   ranks, cores per rank, devices — are rows; a memory cap is none. A row
   outside that is refused where the job request is written, by the setting door
-  (`template.home_of`, [`template.md`](?doc=engines/template.md) § 5.4), never
+  (`template.home_of`, [`engines/template.md`](?doc=engines/template.md) § 5.4), never
   first at `prep bench`; a point is a value to try, never `null`.
 - **The verdict goes elsewhere.** The trials run on the target; `jobset
   summarize bench` writes `bench-result.json`
-  ([`generator.md`](?doc=execution/generator.md) § 4.4b) and prints it as a
+  ([`execution/generator.md`](?doc=execution/generator.md) § 4.4b) and prints it as a
   report, and no code reads it. Two files, two jobs:
   the job request says what to ask, the result says what the machine said.
 
 **A field may appear here that may never appear in the template.** `mpi_np` as
 a point to try is a question; as an item value it would be an assertion about a
 machine the template has not met — and no template carries `mpi_np` at all
-([`template.md`](?doc=engines/template.md) § 7, `template_file.of`).
+([`engines/template.md`](?doc=engines/template.md) § 7, `template_file.of`).
 
 **Which calculations it serves: a SIESTA optimization's or vibration's stage.**
 A trial is a measurement because of the pin set laid over every point — SIESTA
 keywords that cap the SCF, stop relaxation and force a cold start
-([`generator.md`](?doc=execution/generator.md) § 4.2). A PySCF script reads none
+([`execution/generator.md`](?doc=execution/generator.md) § 4.2). A PySCF script reads none
 of them, so `prep bench` refuses another engine by name, before any trial is
 rendered, pointing at the engine's own scaling guidance
-([`tuning.md`](?doc=engines/tuning.md)); a transport calculation's `prep bench`
-is refused too ([`task-setup.md`](?doc=web/task-setup.md) § 11.1). Extending the
+([`engines/tuning.md`](?doc=engines/tuning.md)); a transport calculation's `prep bench`
+is refused too ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.1). Extending the
 lane to another engine means giving that engine its own pin set, not relaxing
 the check.
 
@@ -681,7 +697,7 @@ different from the main queue for actual calculation.")*
 
 On ASU Sol this measures on `htc` — four hours at most, jobs started soon — for
 an hour, and runs on `public`, up to seven days
-([`asu-sol.md`](?doc=execution/asu-sol.md) § 3).
+([`execution/asu-sol.md`](?doc=execution/asu-sol.md) § 3).
 
 - **Two optional fields, the run card's two lane asks** (§ 3.2a): `domain`, the
   queue the benchmark's job is sent to, and `time`, its time limit. Each left out
@@ -690,15 +706,15 @@ an hour, and runs on `public`, up to seven days
   before 2.112.0, which holds none, does.
 - **Memory and the GPU binding stay `allocation`'s**: the memory a job holds does
   not differ between the lanes (§ 3.2a), and a benchmark measures the layout the
-  run will use ([`gpu.md`](?doc=execution/gpu.md) G9). Another key here is said to
+  run will use ([`execution/gpu.md`](?doc=execution/gpu.md) G9). Another key here is said to
   a reader and refused to an acting verb, naming `allocation`
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
+  ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b).
 - **Spelled as `allocation`'s are**: `time` through `quantities.canonical_time`,
   held in SLURM's spelling; `domain` judged at prep against the target's record;
   an empty object refused, as `allocation`'s is.
-- **The ladder**: a trial's queue and time limit are `prep bench`'s flag, else
+- **The value ladder**: a trial's queue and time limit are `prep bench`'s flag, else
   this block's, else `allocation`'s
-  ([`architecture.md`](?doc=execution/architecture.md) § 5.2). A stage's run
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 5.2). A stage's run
   never reads it.
 - **Task setup writes it** from the *What to measure* card's two rows
   ([`web/task-setup.md`](?doc=web/task-setup.md) § 6.2c).
@@ -708,7 +724,7 @@ an hour, and runs on `public`, up to seven days
 `notify` is the calculation's reporting **policy**: when to speak, to which of
 the running machine's channels — by name — and which fields a chat card shows.
 It travels with the calculation; what a channel name resolves to never does
-([`run-reports.md`](?doc=execution/run-reports.md) § 1).
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 1).
 
 ```json
 "notify": {"on_scf_converged": true, "every_hours": 6,
@@ -720,7 +736,7 @@ It travels with the calculation; what a channel name resolves to never does
 | `on_scf_converged` | boolean | — | `false` |
 | `every_hours` | number of hours | `null` is **never** | — |
 | `channels` | list of channel names | `["*"]` — every channel the running machine has | `[]` — reports off for this calculation |
-| `report` | list of report field names | `["*"]` — every field the run states, of those the receiver's layout shows for the event ([`run-reports.md`](?doc=execution/run-reports.md) § 4.1c) | `[]` — the name, the state and the summary line, no field grid |
+| `report` | list of report field names | `["*"]` — every field the run states, of those the receiver's layout shows for the event ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.1c) | `[]` — the name, the state and the summary line, no field grid |
 
 **Refused at Save, by name:**
 
@@ -735,15 +751,12 @@ It travels with the calculation; what a channel name resolves to never does
 - **`notify` present but empty** — absent and empty would be two spellings of
   one state.
 
-**No `notify` block is no notification**: no channel hears anything, the start
-and the end included. The events every run says — `start`, `wall_near`,
-`finish`, and a run of points' `milestone` and `part_failed` — are said and
-recorded with the run whether or not there is a block, so they are not keys; the
-block decides only which channels hear them, and whether `scf_converged` and
-`periodic` are said at all. What each
-occasion is and what every message carries are
-[`run-reports.md`](?doc=execution/run-reports.md) § 2 and § 4.1a; which channels
-a list selects is § 3.0 there. **`["*"]` and `[]` are two states** for
+**No `notify` block is no notification**: no channel hears anything; which
+events every run still says and records is
+[`execution/run-reports.md`](?doc=execution/run-reports.md) § 2. The block decides
+only which channels hear them, and whether `scf_converged` and `periodic` are
+said at all. What every message carries is § 4.1a there; which channels a list
+selects is § 3.0 there. **`["*"]` and `[]` are two states** for
 `channels` and `report`: a person who unticked every box asked for something
 different from one who kept *every*.
 
@@ -753,7 +766,7 @@ card's title, first. So `report` is *what else*: it can be empty, and it can
 never remove the name.
 
 **A field is offered for what the run can state.** The fields, their units and
-which runs state each are [`run-reports.md`](?doc=execution/run-reports.md)
+which runs state each are [`execution/run-reports.md`](?doc=execution/run-reports.md)
 § 4.1a's table, read from one declaration, `molbuilder/report_fields.py`, which
 the job request, the run script, the monitor, the listener and the Task setup card
 all read. A field's name is the report's own wire name, so what you tick, what
@@ -763,8 +776,8 @@ floor**: asking for `energy` on a run that has not printed one yields no
 
 **It is fixed at `prep`, not read at run time.** The run script bakes the whole
 block into the monitor's command line
-([`run-reports.md`](?doc=execution/run-reports.md) § 2.6), carried there on
-`jobset.model.Resources` ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.2),
+([`execution/run-reports.md`](?doc=execution/run-reports.md) § 2.6), carried there on
+`jobset.model.Resources` ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.2),
 so what a running job reports cannot change because `job-request.json` was
 edited while it sat in the queue.
 
@@ -772,39 +785,29 @@ edited while it sat in the queue.
 
 **For each speed setting a stage reads, a run takes the stage's card, else the
 calculation's, else the catalogue's default** — `template.default_of`, the one
-default every reader asks ([`template.md`](?doc=engines/template.md) § 5.4),
+default every reader asks ([`engines/template.md`](?doc=engines/template.md) § 5.4),
 which `resolve` lays over whatever the engine's config class held. For an item
 the catalogue gives no default (`block_size`, `parallel_over_k`), its not-set
 line says what happens: no keyword written, the engine's own, or worked out
 (`parallel_over_k`, from the k-point grid and the solver;
-[`template.md`](?doc=engines/template.md) § 6.6, obligation 4). Each is written
+[`engines/template.md`](?doc=engines/template.md) § 6.6, obligation 4). Each is written
 into the deck, the run script or the header as any value is.
 
 **Why a default, and no refusal.** A speed setting changes how fast a run goes,
 never its answer, and the catalogue states each default with its reason
-([`template.md`](?doc=engines/template.md) § 5.2). A rank count has no such
+([`engines/template.md`](?doc=engines/template.md) § 5.2). A rank count has no such
 default: it is the machine's, and nothing but the person can say how much of
 the machine a run takes — the launch shape, a queue's time limit, memory and queue
-stay stated or refused ([`architecture.md`](?doc=execution/architecture.md)
+stay stated or refused ([`execution/architecture.md`](?doc=execution/architecture.md)
 § 5.2).
 
-**Where each value came from is recorded in one vocabulary** — `template.SAID`
-([`template.md`](?doc=engines/template.md) § 5.4):
-
-| source | the words |
-|---|---|
-| the job request | *the stage's run card*, *the calculation's run card*, *the run card* (the launch shape as prep's fold records it), *the benchmark's own (What to measure)* (a benchmark's queue and time limit, § 3.4a), *the job request's allocation* |
-| a flag | *a prep flag* |
-| the catalogue | *the catalogue's default · not chosen* |
-| the description | *this stage's override*, *the template · …*, *the stage's role* |
-| a benchmark | *a pin*, *a sweep point* |
-
-They are written in the deck's PROVENANCE `parameters:` rows for what the deck
-renders, and in the pipeline log for every run setting, the run script's own
-(`wall_slack`) included
-([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.2;
-[`template.md`](?doc=engines/template.md) § 6.6, obligations 4 and 5). Task
-setup's run card shows each default in its place before anyone fills it.
+**Where each value came from is recorded in one vocabulary**, `template.SAID` —
+for this file's keys *the stage's run card*, *the calculation's run card*, *the
+run card* (the launch shape as prep records it, `prep_inputs.fold_allocation`),
+*the benchmark's own (What to measure)* (§ 3.4a) and *the job request's
+allocation*; the whole list, by source and in decision order, and every record
+that writes it, are [`engines/template.md`](?doc=engines/template.md) § 5.4.
+Task setup's run card shows each default in its place before anyone fills it.
 
 ## 5. A launched stage's request may change
 
@@ -816,21 +819,18 @@ setup's run card shows each default in its place before anyone fills it.
   next launch opens the next one.
 - **The same calculation, or refused.** Each launched member's deck must be the
   same calculation as the deck its newest launched run ran (§ 6), else the prep
-  is refused, naming each difference and every way to compute it as described
-  ([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*):
-  another stage with these values, where the kind's stages are not fixed; an
-  extension, for more voltages of a transport calculation; or the
-  group started from the beginning from the state saved before its first
-  launch, its description going back with it
-  ([`checkpointing.md`](?doc=execution/checkpointing.md) § 5). A change of the
+  is refused, naming each difference and the ways on
+  ([`execution/job-system.md`](?doc=execution/job-system.md), *Changed since prepared*,
+  *The way on*; going back to a saved state,
+  [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5). A change of the
   job request passes; so does an edit of the description that leaves what the
   engine computes unchanged — the test is the engine's input, never which file
   was edited.
 - **Its runs are untouched.** Each holds its own copy of the deck and scripts it
-  ran with ([`project-layout.md`](?doc=execution/project-layout.md) § 1.5) — a
+  ran with ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.5) — a
   run of points its points' too, those its job plans while it goes among them
   (a SIESTA vibration's optical calls, from its `optical/` container,
-  [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 2). The
+  [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 2). The
   next launch opens the next run with the new files, and that run's launch
   record says what it was sent with (`placed_on`, `command`): status shows a
   stage's row, which is what its next launch sends, and each run's own request
@@ -843,8 +843,8 @@ setup's run card shows each default in its place before anyone fills it.
   the release that prepared that run and this one, and prepared as asked: its next launch runs
   this release's code *(the user, 2026-11-21: "Say it, prep anyway")*.
 - **The members of a launched group stay fixed.** A stage put into it or taken
-  out takes the way back (`job-system.md` R-P5; a job holding a stage removed,
-  R-L7). What may be done to a
+  out takes the way back ([`execution/job-system.md`](?doc=execution/job-system.md) R-P5; a job holding a stage removed,
+  R-L7 there). What may be done to a
   group now is one answer, `ready.GroupAnswer` — prep's offer and refusals, the
   launch's, `status`'s next step and Task setup's boxes all read it — and every
   way on is one composer's (`ready.way_back`).
@@ -852,13 +852,13 @@ setup's run card shows each default in its place before anyone fills it.
   reaches a run when its group is prepared again; until then `status` and
   Task setup say the group is *changed since prepared*, each value that
   differs, and a launch sends it as it was prepared, the change said beside it
-  ([`job-system.md`](?doc=execution/job-system.md), *Changed since prepared*). In a sequence
+  ([`execution/job-system.md`](?doc=execution/job-system.md), *Changed since prepared*). In a sequence
   (`--one-job`), a launched group is read as its last prep wrote it
-  ([`job-system.md`](?doc=execution/job-system.md) § 5.0).
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0).
 
 So a run out of memory or past its time limit goes on with a bigger request: change the
 job request, prepare the group again, launch the stage again — warm, from where
-its last run reached ([`job-system.md`](?doc=execution/job-system.md) § 5.4).
+its last run reached ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.4).
 
 ## 6. The same calculation — one door, each engine's reading
 
@@ -867,9 +867,9 @@ from both, the run settings aside.** One door,
 `deck_record.same_calculation(engine, a, b)` → every difference, by name — none
 when they are the same. It sits with the grammar of a deck's blocks, below every
 reader that asks it (floor 1,
-[`architecture.md`](?doc=execution/architecture.md) § 2.1), and imports no
+[`execution/architecture.md`](?doc=execution/architecture.md) § 2.1), and imports no
 engine: each engine's reading is that engine's own module, the part its engine
-record names (`same_calculation`, [`architecture.md`](?doc=execution/architecture.md)
+record names (`same_calculation`, [`execution/architecture.md`](?doc=execution/architecture.md)
 § 3.3), which the door resolves:
 
 - **SIESTA** — `siesta.engine_input`: both decks read as SIESTA reads them
@@ -884,36 +884,47 @@ record names (`same_calculation`, [`architecture.md`](?doc=execution/architectur
   *(the user, 2026-11-15: "Compare the record too")*. **And `FC.First`
   aside**, the atom a force-constant run starts at: launch writes it into a
   run's copy of the deck where it continues a force-constant call
-  ([`architecture.md`](?doc=execution/architecture.md) § 2.2), and a
+  ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.2), and a
   continued run computes the same force constants as the one before it
-  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 6) —
+  ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) —
   so the run record's `current` and the check report read that run's deck
   as the stage's.
 - **PySCF** — `pyscf.script_input`: the script's statements as Python reads
-  them — its comments, its layout and how a value is spelled saying nothing of
-  what it computes — with its run-settings block and molbuilder's stamps aside
-  — when it was written and by which release (`deck_record.without_stamps`)
-  ([`job-contracts.md`](?doc=execution/job-contracts.md) § 3.1, § 3.2) — and
-  what it only reports aside *(the user, 2026-11-12: "ignore the report-only
-  text")*: a statement filling one of the names it reports under
-  (`pyscf.script_input.REPORTS` — its parameters record,
-  [`model/parse.md`](?doc=model/parse.md) § 5d.3a, its runtime facts, the
-  convergence targets its progress log shows, a vibration's settings copy,
-  Methods text, bibliography and result-record version, and its words: each
-  message it records in its result, hands a call or writes on a saved
-  geometry, put there where it is composed and read from there where it is
-  used), and a call handed one of the words by a keyword
-  (`k=_MB_WORDS[...]`) compared without that keyword — the progress log's
-  engine and writer among them ([`engines/pyscf.md`](?doc=engines/pyscf.md)
-  § 4) — a message it prints,
-  a string standing alone (its docstrings), and the message a `raise` carries,
-  the raise itself compared — none of which PySCF's computation reads, another
-  release free to word or record them otherwise, and every value that changes
-  what PySCF computes stated by statements that are compared; a script that
-  does not read as Python is compared line by line as written, its comment
-  lines aside — and its structure line (`pyscf.script_input.SIDECAR_NAME`) compared by what it holds — a field
-  the structure reader retires and the record's version number set aside, since
-  neither says what PySCF computes *(the user, 2026-11-03: "Compare by meaning")*.
+  them. None of what is set aside below is read by PySCF's computation, and
+  another release is free to word or record it otherwise; every value that
+  changes what PySCF computes is stated by a statement that is compared.
+
+  **Set aside:**
+  - comments, the layout and how a value is spelled — they say nothing of what
+    it computes;
+  - its run-settings block
+    ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.1);
+  - molbuilder's stamps — when it was written and by which release
+    (`deck_record.without_stamps`;
+    [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 3.2);
+  - what it only reports *(the user, 2026-11-12: "ignore the report-only
+    text")*: every statement filling one of the names it reports under
+    (`pyscf.script_input.REPORTS`) — its parameters record
+    ([`model/parse.md`](?doc=model/parse.md) § 5d.3a), its runtime facts, the
+    convergence targets its progress log shows, a vibration's settings copy,
+    Methods text, bibliography and result-record version, and its words: each
+    message it records in its result, hands a call or writes on a saved
+    geometry, put there where it is composed and read from there where it is
+    used;
+  - a call handed one of those words by a keyword (`k=_MB_WORDS[...]`), which
+    is compared without that keyword — the progress log's engine and writer
+    among them ([`engines/pyscf.md`](?doc=engines/pyscf.md) § 4);
+  - a message it prints, and a string standing alone (its docstrings);
+  - the message a `raise` carries — the raise itself is compared;
+  - in its structure line, a field the structure reader retires and the
+    record's version number, since neither says what PySCF computes.
+
+  **Compared:**
+  - every statement that sets what PySCF computes;
+  - a script that does not read as Python, line by line as written, its
+    comment lines, run settings and stamps aside;
+  - its structure line (`pyscf.script_input.SIDECAR_NAME`), by what it holds
+    *(the user, 2026-11-03: "Compare by meaning")*.
 
 **Asked by:**
 
@@ -924,23 +935,23 @@ record names (`same_calculation`, [`architecture.md`](?doc=execution/architectur
 - a transport calculation that reuses a finished one — whether a finished point
   is the same calculation as the deck this calculation renders for that point
   now, before its energies are shared
-  ([`engines/transport.md`](?doc=engines/transport.md) § 2a.16);
+  ([`engines/transport-reuse.md`](?doc=engines/transport-reuse.md) § 8);
 - the run record's `current` and the run door's `Run.report` — whether the
   stage's deck, and the check written beside it, are still the calculation the
   run ran ([`model/parse.md`](?doc=model/parse.md) § 5d).
 
 **Not asked of what a launch sends**: a stage's own files go as prep wrote them
-([`job-system.md`](?doc=execution/job-system.md) § 6.0). A deck's comments —
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0). A deck's comments —
 PROVENANCE's `resolved-defaults`, BENCH-MARKS' rank count — record what it was
 rendered with, and nothing reads them as a launch: prep writes a deck and its
-launch together, once ([`architecture.md`](?doc=execution/architecture.md) A3)
+launch together, once ([`execution/architecture.md`](?doc=execution/architecture.md) A3)
 — but for the one line launch writes into a run's copy of a deck, a
 continued force-constant call's first atom
-([`architecture.md`](?doc=execution/architecture.md) § 2.2).
+([`execution/architecture.md`](?doc=execution/architecture.md) § 2.2).
 What `jobset/agreement` checks at a launch is a benchmark trial's cold start
-(`check_trial_starts_cold`, `job-system.md` R-L29), read from the deck's own
+(`check_trial_starts_cold`, [`execution/job-system.md`](?doc=execution/job-system.md) R-L29), read from the deck's own
 restart keywords by the one reader of a deck's restart group, which the run
-script's Mode line reads through too (`script_emit.restart_group`, the engine
+script's MODE line reads through too (`script_emit.restart_group`, the engine
 handed in).
 
 ## 7. Who writes it, and who reads it
@@ -969,17 +980,19 @@ may edit either file; a reader refuses what does not read, naming the file.
   never this file.
 - **launch decides nothing by it**: it sends what prep wrote, `--time` restating a
   submitted job's time limit for that launch
-  ([`job-system.md`](?doc=execution/job-system.md) § 6.0) — the groups too,
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0) — the groups too,
   each the job prep formed, by the number and members its rows record
-  (`job-system.md` § 3). The job request grouping its stages otherwise since is
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 3). The job request grouping its stages otherwise since is
   said beside the launch, never a refusal, and a group number prep formed no
   job of is refused naming the job request's group of that number and where
-  its members were prepared (R-L10); a job request that does not read is said
+  its members were prepared ([`execution/job-system.md`](?doc=execution/job-system.md)
+  R-L10); a job request that does not read is said
   as why nothing was compared (`Calculation.unread`).
 - **status, summarize, the transport gather and the continuation door** take it
-  from the calculation their verb opened (`Calculation.request`, A16) —
+  from the calculation their verb opened (`Calculation.request`,
+  [`execution/architecture.md`](?doc=execution/architecture.md) A16) —
   `status` to compare a prepared stage with it and to group the stages not
-  prepared, a prepared stage's group its row's (`job-system.md` § 3);
+  prepared, a prepared stage's group its row's ([`execution/job-system.md`](?doc=execution/job-system.md) § 3);
   the Task setup cards read it through the same door.
 - **Task setup works on both as edited**: its prep plan reads the job request as
   the page holds it — the page sends it, read by the one reader — and its bench
@@ -990,21 +1003,21 @@ may edit either file; a reader refuses what does not read, naming the file.
 
 **A calculation's folder holds both records.** A description with no job
 request beside it is opened by a door that reads, the record said missing
-(`calculation.open`), and refused by prep (`job-system.md` R-P1), naming the
+(`calculation.open`), and refused by prep ([`execution/job-system.md`](?doc=execution/job-system.md) R-P1), naming the
 file and Task setup's Save, which writes both.
 
 **The doors** — `molbuilder/job_request.py`, floor 2 beside the description
-([`architecture.md`](?doc=execution/architecture.md) § 2.1); its file name is the
+([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1); its file name is the
 catalogue's (`runfiles.WRITTEN`):
 
 | door | answers |
 |---|---|
-| `of(folder, description)` | the `JobRequest`, or `None` when there is none — checked against the description the caller holds (A16) |
+| `of(folder, description)` | the `JobRequest`, or `None` when there is none — checked against the description the caller holds ([`execution/architecture.md`](?doc=execution/architecture.md) A16) |
 | `from_text(text, description)` | the same reading of a body Task setup sends |
 | `write(folder, request)` | the record, whole |
 | `JobRequest.run_condition(stage)` | a stage's card laid over the calculation's, for the items the stage reads (§ 3.2) — the one run-card door |
 | `JobRequest.group_of(stage)` | the stage's group (§ 3.3) |
-| `JobRequest.bench_lane()` | the benchmark's own queue and time limit as stated, each left blank absent — what a benchmark's fold lays over the allocation (§ 3.4a) |
+| `JobRequest.bench_lane()` | the benchmark's own queue and time limit as stated, each left blank absent — what a benchmark lays over the allocation (`prep_inputs.fold_allocation`, § 3.4a) |
 
 **Two checks, two moments:**
 
@@ -1012,18 +1025,19 @@ catalogue's (`runfiles.WRITTEN`):
   beside it — the schema, the stage names, the groups' order, each card's one
   value and each benchmark row's list of points, the allocation's and the benchmark's own spellings, the
   reports, and a card's `time` and `domain` (§ 3.2a);
-- **the preflight** checks what needs the vocabulary or the ladder — through the
+- **the description's preflight** (prep's checkpoint 3, and Task setup's Save)
+  checks what needs the vocabulary or the value ladder — through the
   setting door, each value on a card or a benchmark row one its item takes in
   that home: a run setting the stage reads, of its type, `null` only where its
   unset is an answer, among the choices the kind offers, within its limits
   (`template.accepts`,
-  [`template.md`](?doc=engines/template.md) § 5.4); and no stage sharing a job
+  [`engines/template.md`](?doc=engines/template.md) § 5.4); and no stage sharing a job
   with one it builds on (`group.check_groups`, § 3.3).
 
 ## 8. A record of another version — read by key
 
 A calculation's records of any version are read key by key, the version a
-note ([`job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): what
+note ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b): what
 changed meaning is read by its row there, and what an older record does not
 state is said missing. Where a verb acts, it needs the keys it uses:
 
@@ -1032,25 +1046,19 @@ state is said missing. Where a verb acts, it needs the keys it uses:
   and reports are said and not read in the description — a run card's
   `restart` and `density_fit` read as the overrides of the stages that read
   them, one no stage reads said — and read, at
-  their place then, into the job request Task setup proposes, as 2.100.0's
-  migration read them (`job_request.before_its_own`): each stage's group and
+  their place then, into the job request Task setup proposes
+  (`job_request.before_its_own`): each stage's group and
   run card, the calculation's card, allocation, benchmark and reports, and,
   on the calculation's card where it states none, each run setting its
   template holds that the person chose (one recorded as the catalogue's
-  default, at today's default, left out: a run takes it there still). Prep
-  refuses the calculation, naming Task setup's Save, until Save writes it
-  (R-P1); the person sees what was carried on the cards first;
-- **a plan written before @2 (2.101.0)** states none of what launch sends —
-  each job's group, what it continues from, what travels beside its deck, a
-  transport stage's points: status and prep read it, the keys said missing,
-  and an older plan's job keys read as 2.100.0's migration read them (its
-  members, which before 2.7.0 it listed as its `group`; its program, which
-  before 2.27.0 its resources held; a scratch folder, phases, members,
-  program it left out, none — `job-contracts.md` § 6.1b's table); launch
-  refuses such a plan, *prepare it again*. A prep of another group keeps an
-  older job's row as it was (`beside_deck` `null`), and launch refuses to
-  launch it, *prepare it again*; a plan that does not read at all is left
-  out by every door but launch, and prep writes it again;
+  default, at today's default, left out: a run takes it there still;
+  `template.run_settings_chosen`). Prep refuses the calculation, naming Task
+  setup's Save, until Save writes it
+  ([`execution/job-system.md`](?doc=execution/job-system.md) R-P1); the person sees
+  what was carried on the cards first;
+- **a plan an older molbuilder wrote**:
+  [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b (*Refused at
+  acting*);
 - **a run setting a release retired** on a run card is said and not read
   (the item history, `data/item_history.toml`), and refused at prep only at
   a value that decided the run.
@@ -1061,20 +1069,20 @@ that writes it — Task setup's Save, prep.
 ## 9. Describing is not a job verb — `molbuilder describe`
 
 **`molbuilder describe` writes the description, its job request and its data
-files**, with its flags ([`job-system.md`](?doc=execution/job-system.md) § 5.1).
+files**, with its flags ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.1).
 **`molbuilder jobset` prepares, launches, observes and summarizes**,
 and has no verb that describes. The next step describe prints is prep's line
 (`jobset.commands`).
 
 ## 10. What this contract does not own
 
-- **The ladders a launch value is fixed by**, and what is refused when it is
-  stated nowhere — [`architecture.md`](?doc=execution/architecture.md) § 5.2.
+- **The value ladder a launch value is fixed by**, and what is refused when it is
+  stated nowhere — [`execution/architecture.md`](?doc=execution/architecture.md) § 5.2.
 - **The queue's record, a request's placement, its fit and its header** —
-  [`scheduler.md`](?doc=execution/scheduler.md).
-- **What prep and launch do with it** — [`job-system.md`](?doc=execution/job-system.md).
+  [`execution/scheduler.md`](?doc=execution/scheduler.md).
+- **What prep and launch do with it** — [`execution/job-system.md`](?doc=execution/job-system.md).
 - **The benchmark: its grid, shelves, pins and winner** —
-  [`generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4b.
+  [`execution/generator.md`](?doc=execution/generator.md) § 4.3a, § 4.4b.
 - **The cards that write it** — [`web/task-setup.md`](?doc=web/task-setup.md).
 - **The description** — [`engines/stages.md`](?doc=engines/stages.md) § 6 and
   [`engines/template.md`](?doc=engines/template.md).

@@ -736,6 +736,8 @@
   doi     = {10.1103/PhysRevB.65.165401}
   % TranSIESTA: the NEGF density, the contour, the bias; the leads'
   % self-energies from separate bulk calculations by the recursion method.
+  % Cited for TranSIESTA in science/validation.md § 2.1 and the science
+  % glossary, science/overview.md § 8.
 }
 % @verified 2026-10-13 Crossref
 
@@ -1244,7 +1246,9 @@
   year    = {2003},
   doi     = {10.1016/S0927-0256(02)00439-1}
   % The Au-BDT-Au geometry and the Au electrodes' mesh
-  % (engines/transport.md 9).
+  % (engines/transport.md 9); the MPSH, the molecular projected
+  % self-consistent Hamiltonian: vibrational-averaging.md § 5.7.2 and the
+  % science glossary (science/overview.md § 8).
 }
 % @verified 2026-10-27 Crossref
 
@@ -1450,18 +1454,6 @@
   % Checked against Crossref 2026-10-28.  Dipole derivatives: charge flux largely cancelled by atomic dipole flux.
 }
 
-@article{VesterOlsen2024,
-  author  = {Vester, Jonas and Olsen, Jógvan Magnus Haugaard},
-  title   = {Assessing the Partial Hessian Approximation in QM/MM-Based Vibrational Analysis},
-  journal = {Journal of Chemical Theory and Computation},
-  volume  = {20},
-  number  = {21},
-  pages   = {9533--9546},
-  year    = {2024},
-  doi     = {10.1021/acs.jctc.4c00882}
-  % Checked against Crossref 2026-10-28.  Partial Hessian errors largest for low-frequency modes.
-}
-
 @incollection{RestaVanderbilt2007,
   author    = {Resta, Raffaele and Vanderbilt, David},
   title     = {Theory of Polarization: A Modern Approach},
@@ -1639,7 +1631,7 @@
   % Checked against the publisher's page 2026-11-23 (no DOI).  Gaussian's
   % reduced mass, 1 / sum |L|^2 over the Cartesian displacements of the
   % mass-weighted normal mode, and force constant, mu omega^2
-  % (`engines/vibration.md` § 6.11, part 3).
+  % (`engines/vibration-record.md` § 3).
 }
 
 @book{Owen2013,
@@ -1709,4 +1701,203 @@
   doi     = {10.1103/PhysRev.49.519}
   % Checked against the APS record 2026-12-17.  The line shape of one
   % resonance: vibrational-averaging.md § 5.7.3.
+}
+
+@article{MakovPayne1995,
+  author  = {Makov, G. and Payne, M. C.},
+  title   = {Periodic boundary conditions in ab initio calculations},
+  journal = {Physical Review B},
+  volume  = {51},
+  number  = {7},
+  pages   = {4014--4022},
+  year    = {1995},
+  doi     = {10.1103/PhysRevB.51.4014}
+  % Checked against Crossref 2026-12-25 (the documentation review's
+  % checker).  The image-charge correction of a charged periodic cell:
+  % science/overview.md § 4 (the Makov-Payne row) and § 8,
+  % science/chemistry-correctness.md § 2a.4, engines/siesta.md § 4.
+}
+
+@article{KleinmanBylander1982,
+  author  = {Kleinman, Leonard and Bylander, D. M.},
+  title   = {Efficacious Form for Model Pseudopotentials},
+  journal = {Physical Review Letters},
+  volume  = {48},
+  number  = {20},
+  pages   = {1425--1428},
+  year    = {1982},
+  doi     = {10.1103/PhysRevLett.48.1425}
+  % Checked against Crossref 2026-12-25 (the documentation review's
+  % checker).  The separable nonlocal form; `ekb` the projector's
+  % strength: science/pseudopotentials.md C5, science/overview.md § 8.
+}
+
+@article{Hamann2013,
+  author  = {Hamann, D. R.},
+  title   = {Optimized norm-conserving Vanderbilt pseudopotentials},
+  journal = {Physical Review B},
+  volume  = {88},
+  number  = {8},
+  pages   = {085117},
+  year    = {2013},
+  doi     = {10.1103/PhysRevB.88.085117}
+  % Checked against Crossref 2026-12-25 (the documentation review's
+  % checker).  ONCVPSP, the generator behind the PSML files:
+  % science/pseudopotentials.md.
+}
+
+@article{Taylor2001,
+  author  = {Taylor, Jeremy and Guo, Hong and Wang, Jian},
+  title   = {Ab initio modeling of quantum transport properties of molecular
+             electronic devices},
+  journal = {Physical Review B},
+  volume  = {63},
+  number  = {24},
+  pages   = {245407},
+  year    = {2001},
+  doi     = {10.1103/PhysRevB.63.245407}
+  % Checked against Crossref 2026-12-25 (the documentation review's
+  % checker).  The NEGF-DFT transport method: science/validation.md § 2.1.
+}
+
+@article{Ke2005,
+  author  = {Ke, San-Huang and Baranger, Harold U. and Yang, Weitao},
+  title   = {Contact atomic structure and electron transport through
+             molecules},
+  journal = {The Journal of Chemical Physics},
+  volume  = {122},
+  number  = {7},
+  pages   = {074704},
+  year    = {2005},
+  doi     = {10.1063/1.1851496}
+  % Checked against Crossref 2026-12-25 (the documentation review's
+  % checker).  Benzene between gold leads with group-VI anchors; the
+  % abstract says nothing about spin: science/validation.md § 2.1.
+}
+
+@article{Verzijl2012,
+  author  = {Verzijl, C. J. O. and Thijssen, J. M.},
+  title   = {{DFT}-Based Molecular Transport Implementation in {ADF/BAND}},
+  journal = {The Journal of Physical Chemistry C},
+  volume  = {116},
+  number  = {46},
+  pages   = {24393--24412},
+  year    = {2012},
+  doi     = {10.1021/jp3044225}
+  % Checked against Crossref 2026-12-25 (the documentation review's
+  % checker).  A DFT transport implementation: science/validation.md § 2.1.
+}
+
+@book{Marder2010,
+  author    = {Marder, Michael P.},
+  title     = {Condensed Matter Physics},
+  edition   = {2},
+  publisher = {Wiley},
+  year      = {2010},
+  isbn      = {978-0-470-61798-4}
+  % Checked against the publisher's listing 2026-12-25 (the documentation
+  % review's checker).  The chapter science/validation.md § 2.1 cited is
+  % not confirmed (magnetism is Part VI, chapters 24-26, of this edition).
+}
+
+@article{Allred1961,
+  author  = {Allred, A. L.},
+  title   = {Electronegativity values from thermochemical data},
+  journal = {Journal of Inorganic and Nuclear Chemistry},
+  volume  = {17},
+  number  = {3-4},
+  pages   = {215--221},
+  year    = {1961},
+  doi     = {10.1016/0022-1902(61)80142-5}
+  % Checked against Crossref 2026-12-25.  Pauling's electronegativity scale as
+  % Allred revised it -- the values `chemistry._PAULING_EN` holds, OpenBabel's
+  % table value for value (chemistry.py:1765), which the partial-charge
+  % estimate reads (`model/chemistry.md` § 4b).
+}
+
+@book{Pauling1960,
+  author    = {Pauling, Linus},
+  title     = {The Nature of the Chemical Bond},
+  edition   = {3rd},
+  publisher = {Cornell University Press},
+  address   = {Ithaca, NY},
+  year      = {1960}
+  % The ionic character of a bond, 1 - exp(-(Delta chi)^2 / 4), that
+  % `chemistry.estimate_partial_charges` uses (chemistry.py:1798-1801;
+  % `model/chemistry.md` § 4b).  Not checked against the book: the chapter
+  % (ch. 3, the partial ionic character of covalent bonds) and the page are
+  % SOURCE NEEDED before a pages field is added (plans/plan.md, *Sources
+  % still owed*).
+}
+
+@article{Hill1900,
+  author  = {Hill, Edwin A.},
+  title   = {On a System of Indexing Chemical Literature; Adopted by the Classification Division of the {U. S.} Patent Office},
+  journal = {Journal of the American Chemical Society},
+  volume  = {22},
+  number  = {8},
+  pages   = {478--494},
+  year    = {1900},
+  doi     = {10.1021/ja02046a005}
+  % Checked against Crossref 2026-12-25.  The Hill order (carbon first,
+  % hydrogen next, the rest alphabetical) the species order's case 1 follows
+  % for an organic structure (`model/chemistry.md` § 3a).
+}
+
+@misc{NISTAtomicWeights,
+  title        = {{Atomic Weights and Isotopic Compositions}},
+  organization = {National Institute of Standards and Technology (NIST)},
+  note         = {Read 2026-11-28}
+  % Title and read date as the chapters state them (vibration-record.md, normal-modes.md).
+  % Authors, version and URL: SOURCE NEEDED (plans/plan.md, *Sources still
+  % owed*) -- the chapters give none. Not checked against the page.
+}
+
+@article{PerdewLevy1983,
+  author  = {Perdew, John P. and Levy, Mel},
+  title   = {Physical Content of the Exact {Kohn-Sham} Orbital Energies:
+             Band Gaps and Derivative Discontinuities},
+  journal = {Physical Review Letters},
+  volume  = {51},
+  number  = {20},
+  pages   = {1884},
+  year    = {1983},
+  doi     = {10.1103/PhysRevLett.51.1884}
+  % The Kohn-Sham gap is not the fundamental gap of ionization and affinity:
+  % the exact functional's derivative discontinuity lies between them
+  % (engines/vibration-raman.md 4, item 6, "Which gap, and which not").
+  % Checked against Crossref (api.crossref.org/works/<doi>) 2026-12-25.
+}
+
+@article{ShamSchluter1983,
+  author  = {Sham, L. J. and Schl{\"u}ter, M.},
+  title   = {Density-Functional Theory of the Energy Gap},
+  journal = {Physical Review Letters},
+  volume  = {51},
+  number  = {20},
+  pages   = {1888},
+  year    = {1983},
+  doi     = {10.1103/PhysRevLett.51.1888}
+  % With PerdewLevy1983: the Kohn-Sham eigenvalue gap underestimates the
+  % fundamental gap (engines/vibration-raman.md 4, item 6).
+  % Checked against Crossref (api.crossref.org/works/<doi>) 2026-12-25.
+}
+
+@article{Ozaki2010,
+  author  = {Ozaki, Taisuke and Nishio, Kengo and Kino, Hiori},
+  title   = {Efficient implementation of the nonequilibrium {Green} function
+             method for electronic transport calculations},
+  journal = {Physical Review B},
+  volume  = {81},
+  number  = {3},
+  pages   = {035116},
+  year    = {2010},
+  doi     = {10.1103/PhysRevB.81.035116}
+  % The continued-fraction poles of the equilibrium density that the decks'
+  % contour takes (engines/transport.md 1.1, 6.1c). The work SIESTA 5.4.2's
+  % manual cites for its poles: Docs/tex/sections/TranSIESTA/Kpoint_sampling.tex:767
+  % ("50 or more poles\cite{Ozaki2010}"), entry Docs/siesta.bib:88-100 of the
+  % molbuilder-siesta-gpu env's source tree. Checked against Crossref
+  % 2026-12-25: title, authors, journal, volume 81, issue 3, article 035116,
+  % 2010 and the DOI match.
 }

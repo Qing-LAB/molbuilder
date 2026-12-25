@@ -11,7 +11,7 @@ ROLE    the dialects — which words an energy, a length or a temperature may
         :data:`UNIT_ON_A_PAGE`), the unit a name carries
         (:func:`unit_of_name`) and a unit's spelling from its look
         (:func:`unit_spelled`); and WHAT A NUMBER IS, as every door reads
-        one (`engines/vibration-frames.md` § 9.1, *Four facts*): one finite
+        one (`model/datafiles.md` § 2c): one finite
         real number (:func:`finite_number`), a whole number
         (:func:`whole_number`), and text that spells a finite number
         (:func:`finite_number_in_text`); and how a refusal quotes a value
@@ -198,7 +198,7 @@ def energy_words(*ev: float) -> str:
     """Energies as a person reads them -- ``20 eV``, ``9, 10, 11 eV`` --
     three significant digits each, the unit once after the last, as a page
     shows it: a run's cutoff, its spectra's cuts, a molecule's HOMO-LUMO gap
-    and the floor a cut is read against (`engines/vibration.md` § 5.12)."""
+    and the floor a cut is read against (`engines/vibration-raman.md` § 3)."""
     return (", ".join(f"{float(x):.3g}" for x in ev)
             + f" {UNIT_ON_A_PAGE['eV']}")
 
@@ -280,8 +280,8 @@ def temperature_k(value, unit=None, *, what="a temperature",
 # --------------------------------------------------------------------- #
 
 def finite_number(raw: Any) -> Optional[float]:
-    """A NUMBER AS EVERY DOOR READS ONE (`engines/vibration-frames.md` § 9.1,
-    *Four facts*): ``raw`` as a float where it is one finite real number --
+    """A NUMBER AS EVERY DOOR READS ONE (`model/datafiles.md`
+    § 2c): ``raw`` as a float where it is one finite real number --
     Python's or numpy's integers and reals, a 0-d array of them too -- else
     ``None``: a truth value, a text, ``None``, NaN or an infinity, an
     integer past every float and an array of more than one are no number
@@ -329,8 +329,8 @@ def finite_number_in_text(text: Any) -> Optional[float]:
 
 
 def whole_number(raw: Any, what: str, least: int) -> int:
-    """A WHOLE NUMBER AS EVERY DOOR READS ONE (`engines/vibration-frames.md`
-    § 9.1, *Four facts*): ``raw`` as an ``int`` where it is an integer of
+    """A WHOLE NUMBER AS EVERY DOOR READS ONE (`model/datafiles.md`
+    § 2c): ``raw`` as an ``int`` where it is an integer of
     ``least`` or more -- any integer type, numpy's too -- refused by name
     otherwise (``what`` says whose): a float (``2.0``), a truth value, a
     text, an array is none."""
@@ -349,8 +349,8 @@ _QUOTED_WHOLE_UP_TO, _QUOTED_AT_EACH_END = 1000, 3
 
 
 def given_words(raw: Any) -> str:
-    """A VALUE AS A REFUSAL QUOTES IT (`engines/vibration-frames.md` § 9.1,
-    *Four facts*): Python's spelling of it, a numpy number as the plain
+    """A VALUE AS A REFUSAL QUOTES IT (`model/datafiles.md`
+    § 2c): Python's spelling of it, a numpy number as the plain
     number it holds and a numpy array as its list -- *got 2.0*, never *got
     np.float64(2.0)* -- inside a plain list, tuple or dict too; a text in
     its quotes, so ``"300"`` reads as the text it is.  A 0-d array says it

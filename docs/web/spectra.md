@@ -5,11 +5,11 @@
 **Companions:** [`engines/vibration.md`](?doc=engines/vibration.md) — **the
 calculation this tab describes and displays**: the road, the parameters, the
 two engines' routes, and the result file's contract (what every key is and
-where it comes from); [`results.md`](?doc=web/results.md) — the Results-tab shell that
-hosts the spectra *presenter*; [`presenters.md`](?doc=web/presenters.md) — the
-registry that picks it for a `.spectra.json`; [`molview.md`](?doc=web/molview.md)
+where it comes from); [`web/results.md`](?doc=web/results.md) — the Results-tab shell that
+hosts the spectra *presenter*; [`web/presenters.md`](?doc=web/presenters.md) — the
+registry that picks it for a `.spectra.json`; [`web/molview.md`](?doc=web/molview.md)
 — the read-only 3D viewer the standalone tab uses to inspect the input structure;
-[`web-api.md`](?doc=web/web-api.md) — every route's full request and reply;
+[`web/web-api.md`](?doc=web/web-api.md) — every route's full request and reply;
 [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
 — the same numbers asked from a script;
 [`execution/running-a-job.md`](?doc=execution/running-a-job.md) — the run that
@@ -100,11 +100,10 @@ flowchart LR
   C -->|"what one chart draws"| CH["POST /api/export/chart"]
 ```
 
-The form's parts are three schema asks — `GET
-/api/build/schema/common?calculation=vibration&surface=state` (the charge and
-spin), `…/common?calculation=vibration` (the other settings both engines
-share) and `…/<engine>?calculation=vibration&surface=own` (each engine's own,
-§ 5). What each route takes and answers is § 6.
+The form is the kind's three parts — the charge and spin, the other settings
+both engines share, each engine's own (§ 5) — each a schema ask
+([`web/form-schema.md`](?doc=web/form-schema.md) § 1.3). What each route
+takes and answers is § 6.
 
 **What each surface asks of the person** — before the run on the Spectrum
 tab, while reading the result on the Results tab:
@@ -145,7 +144,7 @@ projects tree at a scratch folder and copy the two runs into it as project
 `P`, never into yours:
 
 ```python
->>> import io, os, shutil, tempfile, zipfile
+>>> import io, json, os, shutil, tempfile, zipfile
 >>> from pathlib import Path
 >>> import molbuilder
 >>> from molbuilder.postprocess import structure_dir, topic_dir
@@ -170,7 +169,7 @@ earlier one set.
 ## 2. The spectrum chart
 
 The chart is a module of its own, `lib/spectrumchart/`, with its own
-contract, [`spectrumchart.md`](?doc=web/spectrumchart.md): the spectra
+contract, [`web/spectrumchart.md`](?doc=web/spectrumchart.md): the spectra
 viewer hands it the modes and their strengths; when you click, the chart
 tells the viewer which mode was clicked, and the viewer tells the chart which
 mode to highlight. What this section describes is what the viewer asks of it.
@@ -201,7 +200,7 @@ band reaching the broadening you set on either side of its stick (at least
 8 cm⁻¹, so bare sticks stay reachable), and a click anywhere inside it selects
 that mode. Bands
 overlap where modes crowd, and a click takes the nearest mode; no band is
-narrower than 8 pixels on screen (`spectrumchart.md` § 6.3). Two modes at the
+narrower than 8 pixels on screen ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.3). Two modes at the
 same wavenumber — the carried CO₂'s two bends, modes 1 and 2, both at
 324.70 cm⁻¹ — cannot be separated this way; that is what the table is for.
 
@@ -215,16 +214,16 @@ Two special cases are worth knowing:
   **one line of one height at each mode's wavenumber** under the heading
   *Mode positions* — no broadened curve, no height scale, and **no width or
   display-floor control**, since there is no height for either to act on
-  ([`spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2). A click on a line
+  ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2). A click on a line
   picks the mode exactly as on a spectrum. No curve is drawn over mode
-  positions: lines of one height under a broadened curve would read as an
-  intensity spectrum wherever modes crowd.
+  positions: lines of one height under a broadened curve would read as a
+  spectrum of strengths wherever modes crowd.
 
 **Why there are no heights — four cases, one sentence.** One sentence above
 the lines says which case it is, read from the result's own record on both
 engines. Whether the run asked for its infrared is one reading of the
 result's own facts, served as `infrared_asked`
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 8); whether it
+([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8); whether it
 asked for Raman is its `phase_raman`.
 
 1. **The run asked for neither** — *Compute IR* and *Compute Raman* off:
@@ -241,8 +240,8 @@ asked for Raman is its `phase_raman`.
      or *no real mode has an infrared strength*;
    - the Raman: *no Raman was requested in this run*; *no mode was on, so
      no optical calculation ran (the Methods paragraph says why)* — every
-     call left out ([`engines/vibration.md`](?doc=engines/vibration.md)
-     § 5.12, part 0); the bar's words — *type the laser's wavelength — the
+     call left out ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+     § 3); the bar's words — *type the laser's wavelength — the
      strength depends on it*, or *not given:* and the server's reason — with
      *(in the bar above the chart)*; or, a laser applied, *no mode on has
      both of its sides done yet*.
@@ -319,7 +318,7 @@ summary and the Methods paragraph keep showing the view they name.
 **The page applies no rule of its own** *(the user, 2026-12-02: "Server
 decides")*: *Update* sends the bar as typed — each box's number, an empty
 box nothing — to the load route (§ 6) **under the page busy fence**
-([`ui-contract.md`](?doc=web/ui-contract.md) § 10): the whole window
+([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10): the whole window
 covered, the reason *Updating the spectrum…*, and Cancel aborting the ask,
 the view on screen kept as it was. What a value may be is the server's to
 say: a vector of zeros, a wavelength or a width that is no positive number,
@@ -404,12 +403,12 @@ own box when its columns do not fit.
 **Selecting a mode never switches tab.** Every view updates underneath and you
 stay where you were looking. A chart in a tab takes its size from its box, and
 a box in a hidden tab has none — so a chart sees its box come back by itself
-when its tab opens ([`results.md`](?doc=web/results.md) § 2.5, *one Plotly
+when its tab opens ([`web/results.md`](?doc=web/results.md) § 1.3, *One Plotly
 box*).
 
 The **Modes table** is a table of every vibrational mode, one row each:
 
-- **its columns** — its number, frequency, Raman activity, IR intensity,
+- **its columns** — its number, frequency, Raman activity, IR strength,
   whether it is imaginary, and whether the probe — PySCF's orbital energies
   along the mode (§ 3.1) — ran on it (*ES?*, electronic structure); then
   four of the probe's numbers, each served by the load route: the HOMO, the
@@ -419,7 +418,7 @@ The **Modes table** is a table of every vibrational mode, one row each:
   and click a row to select a mode; each column's header is a button that
   sorts by it, and the modes are one list of choices — one tab stop, the
   arrows moving, Enter selecting the mode
-  ([`ui-contract.md`](?doc=web/ui-contract.md) § 4.1);
+  ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 4.1);
 - **a column whose number needs its method said is named short, with a
   mark, and the mark's note sits under the table** *(the user,
   2026-10-28)*: the infrared *IR\**, the charge a mode moves *Charge
@@ -434,7 +433,7 @@ The **Modes table** is a table of every vibrational mode, one row each:
   IR or Raman cell whose channel's mark is false reads its number and
   *inactive* after it, the number never hidden or rounded away. Every
   number a mark stands beside is in the words the load route serves beside
-  it (`<key>_words`, which [`web-api.md`](?doc=web/web-api.md)'s load row
+  it (`<key>_words`, which [`web/web-api.md`](?doc=web/web-api.md) § 5a
   names — exactly three significant figures), in the cell and in the
   filter, which matches the mark's word too, and a mode's state
   where its Raman cells show one (§ 3.3); a true mark, or none, adds no
@@ -454,7 +453,7 @@ The **Modes table** is a table of every vibrational mode, one row each:
   keeps 4.5:1 on every shade, the picked row's included; a cell with no
   view is not tinted. The hues are the page's (`--channel-raman`,
   `--channel-ir`, `tokens.css`); the chart holds the same two in its own
-  stylesheet ([`spectrumchart.md`](?doc=web/spectrumchart.md));
+  stylesheet ([`web/spectrumchart.md`](?doc=web/spectrumchart.md));
 - **the CSV** writes each number a mark stands beside as served,
   unrounded — a value is a value — and its channel's mark beside it,
   `true`, `false` or empty where none was given, its column named as the
@@ -481,7 +480,7 @@ the geometries along the mode it computed at, the Gauss–Hermite frames of
 the mode's thermal state at the probe's temperature: three by default,
 $-\sqrt3\,\sigma$, $0$ and $+\sqrt3\,\sigma$, weighted ⅙, ⅔ and ⅙, $\sigma$
 the mode's spread at that temperature
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.11, part 4) —
+([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) —
 with **every orbital joined across them**, so the eye
 follows one level rather than comparing separate stacks of dashes. **The
 horizontal axis is the coordinate**, $Q$ in amu½·Å, each stack at its node's
@@ -551,8 +550,8 @@ than inheriting CSS, so the diagram takes its colours (`_esTheme` in
 second, the thermochemistry's curves and bars in its order) from the one chart
 theme, `lib/plot-theme.js`, which
 reads the tokens off the document and hands them over — the tokens stay the one
-source of truth for every chart ([`results.md`](?doc=web/results.md) § 2.5,
-*one Plotly theme*).
+source of truth for every chart ([`web/results.md`](?doc=web/results.md) § 1.3,
+*One Plotly theme*).
 
 Beside the diagram sits a **panel of numbers**, grouped by the question each
 answers — where the levels sit (the HOMO, the LUMO and the gap at the
@@ -581,8 +580,9 @@ temperature and its nodes, the input every number depends on. The modes
 table's frontier columns — HOMO, LUMO, gap and the gap's shift over the
 state — the CSV and the filter read the same served values.
 
-**A third, run-level tab: Thermochemistry**. Beside the
-two per-mode views sits a tab that appears when the results carry a
+#### A third, run-level tab: Thermochemistry
+
+Beside the two per-mode views sits a tab that appears when the results carry a
 `thermo` block ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.7):
 the headline numbers with the regime sentence, curves over the deck's
 temperature grid, and the decomposition bar at the headline temperature. The
@@ -590,7 +590,8 @@ temperature grid, and the decomposition bar at the headline temperature. The
 electronic reference is the file's own equilibrium energy — PySCF's SCF
 energy; SIESTA's route carries none, and its numbers are vibrational
 contributions alone ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 4.7). **The labels follow the regime**:
+§ 4.7). **The labels follow the regime** — RRHO is the rigid-rotor,
+harmonic-oscillator model, ZPE the zero-point energy:
 
 | `thermo.regime` | the headline | the curves | the bar |
 |---|---|---|---|
@@ -604,14 +605,16 @@ a bar from summing to its total; no pressure is printed over results no
 pressure entered. The thermo tab stays hidden until the run's
 thermochemistry is in the file.
 
+#### The phase indicator
+
 **The phase indicator** has five dots, each its phase's state from the
 result's own record on either engine
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.9):
 **Relaxation** (`phase_relaxation`) and **Frequencies**
 (`phase_frequencies`), always shown — Relaxation reading *not requested*
 where the structure was stated already relaxed; and **Raman**
-(`phase_raman`), **Infrared** (`phase_ir`) and **Per-mode ES**, the probe
-(`phase_es`), each hidden where the run did not ask for it — *Compute
+(`phase_raman`), **Infrared** (`phase_ir`) and the probe — the page's dot
+*Per-mode ES* (`phase_es`), each hidden where the run did not ask for it — *Compute
 Raman* or *Compute IR* off, the probe at `skip` or on SIESTA.
 
 ### 3.2 The infrared of a SIESTA result — the free atoms'
@@ -703,22 +706,13 @@ the same view with `postprocess.infrared_view`,
 [(1, '0.602', True), (2, '5.32', True), (3, '1.37e-16', False), (4, '1.54e-17', False)]
 ```
 
-The molecule lies along z. Its two stretches:
-
-- **mode 3** (1244.62 cm⁻¹), **the antisymmetric stretch** — one C–O bond
-  shortens as the other lengthens, both oxygens moving the same way along
-  z — changes the dipole along z, 216 km/mol;
-- **mode 4** (1305.31 cm⁻¹), **the symmetric stretch** — both C–O bonds
-  lengthen together — is inactive along every axis at the default share:
-  its 0.000843 km/mol along z is the slight mixing of the two stretches.
-
-The bends (modes 1 and 2, 324.70 cm⁻¹, one frequency) move the oxygens
-across z, so light along x sees them instead: 0.602 and 5.32 km/mol by
-Voronoi charges. How
-those two split is arbitrary — the eigensolver may turn a pair of modes of
-one frequency any way in the x–y plane — and only their sum is fixed. The
-two partitions give different numbers for the same motion: a partition is
-a choice, not a measurement.
+The molecule lies along z. Mode 3, the antisymmetric stretch, is the one
+band along z; along x the bends (modes 1 and 2, one frequency) absorb
+instead, only their sum fixed — which mode is which,
+[`engines/vibration.md`](?doc=engines/vibration.md) § 1.5; why, and why the
+two partitions differ,
+[`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+§ 2.3.
 
 **The page computes nothing**: the modes table shows the strength and the
 charge moved in their columns, the chart's infrared lane draws the strengths
@@ -749,10 +743,10 @@ CSV column `ir_km_mol_along_z` (below). The two notes, on the carried CO₂:
 
 **A lane whose values hold no band** — its strongest real value at or
 below the infrared band floor, the strength below which a channel holds
-*no band*, every value residue, as for a dipole the direction cannot see
+*no band*, every value a leftover, as for a dipole the direction cannot see
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6 defines both) —
 draws no band and says the rule's word, *no band* (the view's `band`;
-[`spectrumchart.md`](?doc=web/spectrumchart.md)): the page judges no floor,
+[`web/spectrumchart.md`](?doc=web/spectrumchart.md)): the page judges no band floor,
 and no mode is ranked; the rug's colours are § 2.1's, the view's marks its
 cells' (§ 3).
 
@@ -774,7 +768,7 @@ its log saying why. The run summary's infrared line says the same case:
 
 **A PySCF result's infrared is its own** — the whole system's dipole change,
 every atom's, the held ones' included, computed by PySCF
-(`engines/vibration.md` § 4.6) — and the same held-or-free rule decides its
+([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6) — and the same held-or-free rule decides its
 column *(the user, 2026-10-24)*: nothing held, the file's
 `ir_intensity_km_mol`, the orientation average, and no direction to choose —
 the bar's share its one control (§ 2.1); atoms held, *Light along* in the
@@ -790,7 +784,7 @@ named *IR\* (km/mol)*, its note saying it plainly:
 ### 3.3 The Raman of a SIESTA result, at a laser
 
 A SIESTA result whose Raman route is `optical` — its optical calls ran
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10) —
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2) —
 offers two boxes in the bar above the chart (§ 2.1). **The Raman's light
 direction is the run's own**, set before the run on the Spectrum tab's
 SIESTA form (*Light along*, under *Raman*, § 5); the bar's *Light along*
@@ -805,7 +799,7 @@ changes only the infrared. The two boxes:
   chart drawn at no laser says so at a glance; once one is applied, the lane
   names it in its top-right corner, *laser 633 nm*, in the chart's ink, on
   screen and in the chart's exported image
-  ([`spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2) *(the user,
+  ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2) *(the user,
   2026-12-07: "when none was set, it is clear (with some colored message), and
   when one is selected it is also displayed with some normal color on the
   corner")*;
@@ -875,10 +869,10 @@ the page around the words served above:
 > § **Raman strength, static** — the same, in the limit of zero light
 > frequency, so it does not depend on the laser (absorption spectrum
 > smoothed by 0.027 eV). When this limit is meaningful:
-> [the method](?doc=science/vibrational-optical-response.md) (its § 3.1).
+> [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.1.
 
 **Each mode's verdict, and the cut** — served by the load route with the
-view ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10):
+view ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2):
 
 - the *Raman strength‡* cell carries the view's mark as § 3 draws every mark
   — a value is a value: each number of a view, the static one too, in the
@@ -918,7 +912,7 @@ a run of points' call
 | `failed` | a side ran and ended with an error |
 | `not run` | a side the run stopped before reaching |
 | `not done` | a side that ran to its end but does not count: its SCF did not converge, or a file it must leave is missing |
-| `left out` | a side of a mode the stage's weights left off, its run ended without picking it ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0) |
+| `left out` | a side of a mode the stage's weights left off, its run ended without picking it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
 | `not ended` | a side with no result yet (the optical calls' file says `pending`, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3) |
 
 — where the sides differ, the first of *left out*, *failed*, *not run*,
@@ -934,7 +928,7 @@ draws those strengths with the chart's own line width, and a lane whose
 values hold no band says the rule's word for why — `no band`, `no real
 strength` — as the load route answers it for what the lane draws: the view's
 `band`, else the file's own channel's (`results.bands`); the page judges no
-floor. The run summary's Raman line names the step in its one wording, the
+band floor. The run summary's Raman line names the step in its one wording, the
 load route's `raman_step_words` (`spectra.raman.step_words_of`), a view
 shown or not: before a laser *SIESTA's optical calculation at ±δQ along each
 mode computed, pushed by the force-constant displacement, 0.02117 Å for each
@@ -953,16 +947,15 @@ the load route answers as `raman_optical` (`spectra.raman.has_optical_route`;
 the page compares no route word, § 9b.3): the phase dots, *all phases
 complete*, the table's columns, the running phrase.
 A PySCF run still sweeping states `raman_route` `none` until its sweep ends
-and its phase `running`, so it reads as asked (`engines/vibration.md` § 5.11,
-part 8). While no view is shown, the chart's Raman lane and the bar's line say
+and its phase `running`, so it reads as asked ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)
+§ 8). While no view is shown, the chart's Raman lane and the bar's line say
 the same words: *type the laser's wavelength — the strength depends on it*,
 or *not given:* and the server's reason where it refused the ask
-(`spectrumchart.md` § 8.3, `setAbsentWords`). **The Methods paragraph**
-gains the view's sentence at load — the route, $\hat e$, the step each mode
-was pushed by (the view's step words), the laser, the width, *independent
-states, no local field*, and each mode's verdict taken against the strongest
-real mode's strength, in the cut's words — its citation among the result's
-keys (§ 9b.3). The laser and the width are remembered with the other view
+([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 8.3, `setAbsentWords`). **The Methods paragraph**
+gains the view's sentence at load, its citation among the result's keys
+(§ 9b.3) — what the sentence says,
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2, *The
+Methods paragraph*. The laser and the width are remembered with the other view
 preferences (§ 7).
 
 **Export — the calculation's data files.** The calculation's one Export bar,
@@ -970,11 +963,11 @@ in the Results tab's top line ([`web/results.md`](?doc=web/results.md)
 § 1.1), offers *NetCDF* or *CSV*, and while a laser is applied it asks for
 the Raman view on screen too, at that laser, width and share (the viewer
 hands the bar its asks, `ctx.exportAsks`,
-[`presenters.md`](?doc=web/presenters.md) § 2). The export itself — its
+[`web/presenters.md`](?doc=web/presenters.md) § 2). The export itself — its
 asks, what it writes and refuses — is
 [`model/datafiles.md`](?doc=model/datafiles.md) § 5a; which files a
 vibration's export holds,
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 10. Beside
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2. Beside
 the buttons the server's sentences say what the export holds without — the
 Raman view, where no laser is applied ("… name one (the Laser wavelength
 (nm) box) to add CO2.raman.nc"); the steps, where no run's steps are there;
@@ -1001,12 +994,12 @@ writes the rows on screen (§ 3), and **each of the viewer's four charts** —
 the spectrum, the orbital levels, the thermochemistry over temperature and
 its parts — carries its own *Export ▾*: its picture, or the numbers it draws
 as `<label>.<chart>.nc` or CSV, through `POST /api/export/chart`
-([`results.md`](?doc=web/results.md) § 1.2;
+([`web/results.md`](?doc=web/results.md) § 1.2;
 [`model/datafiles.md`](?doc=model/datafiles.md) § 5b). A spectrum drawn as
 mode positions draws no value, and its *Data* says so.
 
 **A calculation read across its stages** *(the person, 2026-12-09;
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, item
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item
 5)*. A result that is the first stage's shown run of a SIESTA vibration
 with *Refine Raman* stages, or a refinement's run whose force constants are
 that run's, is shown with the Raman of the whole calculation at the laser
@@ -1035,7 +1028,10 @@ then:
   what the cutoff still leaves out and never a bound, given for each mode the
   merged column marks Raman-active; where the cuts lie at
   or below the molecule's HOMO–LUMO gap or twice the laser's photon energy,
-  the server's sentence why on hover (`raman.cut_estimate`).
+  the server's sentence why on hover (`raman.cut_estimate`; when the estimate
+  says something,
+  [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+  § 3.1d, *Where the estimate says something*).
 
 A note under the table says the stages in words: each stage's run, what it
 computed to, its step and its width, a refinement's force constants and the run they
@@ -1053,12 +1049,12 @@ bar, from the runs as they stand at the click — into
 `<label>.raman-stages.json` in the calculation's folder (`POST
 /api/spectra/raman-stages`, § 6): the file `jobset summarize task
 --laser-nm` and a script's `postprocess.write_raman_stages` write, through
-one writer ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12,
-part 0.1, item 7). No confirm — it is molbuilder's own summary, which no
+one writer ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1,
+item 7). No confirm — it is molbuilder's own summary, which no
 run reads, and writing it again is how it is brought up to date. A line
 beside the button names the file written until the table is drawn again,
 and the folder is announced so a list showing it is redrawn
-([`projects.md`](?doc=web/projects.md) § 2); a refusal is said on the bar's
+([`web/projects.md`](?doc=web/projects.md) § 2); a refusal is said on the bar's
 line, *Table not written: …*. The tab never reads the file back: it
 composes the table on every load.
 
@@ -1090,7 +1086,7 @@ ends at the laser, `…_633nm`, and its rows read `freq`, 20.0, 0.027 or
 
 *(The person, 2026-12-19: weights "user can change in real time"; 2026-12-20: *Write
 weights* rewrites the file whole.)* What the weights mean, and how a run reads them, is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0; this section is what
+[`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3; this section is what
 the page shows and does.
 
 **Where.** On a SIESTA vibration, the modes table has one weight column for each stage
@@ -1112,11 +1108,10 @@ composed at all are said on the bar's line, as the merged table's are (§ 3.3).
 - the **weight** — the number the stage's file gives the mode, or, where the file gives
   it no line, blank, the weight *Raman for* gives it (1 or 0, served for every mode, so a
   cell cleared by typing shows it too) shown faint;
-- under it, **what happened to the mode** in the stage's newest run — *done*,
-  *left out*, *failed*, *not run*, *not done*, *running* or *queued* — and **its
-  place** in what is coming — *next*, then *2*, *3*, …, *off* for a mode not done at
-  0, nothing for a mode with no call to come at a weight above 0 — done, its last
-  call running, or failed while its run goes.
+- under it, **what happened to the mode** in the stage's newest run and **its
+  place** in what is coming, in the run's words
+  ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1,
+  item 5 — *done* … *queued*; *next*, *2*, *3*, … or *off*).
 
 **Typing.** A click in a weight cell edits it and never selects the row — a stage with
 no cell to type in leaves the click in its place to the row; the follow's
@@ -1133,7 +1128,7 @@ it are not kept. The run reads it before its next call.* — then sends the colu
 shown, typed cells and the others as written, a blank as no line
 (`POST /api/spectra/weights`, § 6). The server writes the file and answers the column
 as read back from it, which the page draws — over any follow's answer that left before
-the write ([`results.md`](?doc=web/results.md) § 4.2); a refusal is said on the bar's
+the write ([`web/results.md`](?doc=web/results.md) § 4.2); a refusal is said on the bar's
 line, the typed cells kept. The file is written on the machine the page's server runs
 on — the job's, where the server runs there; a calculation copied to another machine
 runs on the copy's file there.
@@ -1161,7 +1156,7 @@ Click a stick in the chart or a row in the table, and that **normal mode
 animates in 3D** in the column beside them (§ 3): the atoms oscillate along
 the mode's displacement vectors so you can see which bonds stretch or bend.
 This 3D box is **not** MolView — it is **VibrationView**
-([`vibrationview.md`](?doc=web/vibrationview.md)), a viewer of its own built
+([`web/vibrationview.md`](?doc=web/vibrationview.md)), a viewer of its own built
 for this one job: it runs the oscillation and greys out the held atoms, and
 the page reaches it only through its published functions — the result's
 structure handed to it as MolView's translator reads it (`geometryOf`,
@@ -1181,10 +1176,10 @@ afresh, refitted. A mode it cannot
 show — its motion does not fit the structure on screen — is said in words
 under it, where the swing line would be. Putting the panel away releases it,
 so opening and closing spectra any number of times leaves on the page what one
-open and close left ([`vibrationview.md`](?doc=web/vibrationview.md) § 8). That
+open and close left ([`web/vibrationview.md`](?doc=web/vibrationview.md) § 8). That
 includes a box still being built when the panel goes. Building it is
 asynchronous, so a box that arrives after the panel has gone (its state machine
-back at `IDLE`, [`results.md`](?doc=web/results.md) § 4.2) is released as it
+back at `IDLE`, [`web/results.md`](?doc=web/results.md) § 4.2) is released as it
 arrives and never kept.
 
 ### 4.1 How big to draw the motion — and why the choice is not cosmetic
@@ -1205,16 +1200,22 @@ offers **three sizes, and only two of them are physics.**
 #### exaggerated — a drawing convention
 
 The eigenvector is rescaled so its largest absolute Cartesian component is 1
-(`eigenvector_display`, dimensionless — `engines/vibration.md` § 6.3), and
+(`eigenvector_display`, dimensionless — [`engines/vibration.md`](?doc=engines/vibration.md) § 6.3), and
 the *Size* slider states how many ångström that largest component swings
 (0.05–3 Å). The default **0.15 Å** is roughly a tenth of a bond length:
-visible without looking dislocated.
+visible without looking dislocated. No atom's motion along any axis exceeds
+the slider value; an atom moving off-axis swings up to $\sqrt3$ times it —
+at 0.15 Å, up to $\sqrt3 \times 0.15 \approx 0.26$ Å (the $\sqrt3$ rule:
+[`engines/vibration.md`](?doc=engines/vibration.md) § 6.3).
 
 This is a **visualisation choice and not a result.** Jmol, Avogadro and
 GaussView all exaggerate mode animations, for the reason given below —
 genuine amplitudes are too small to read on screen. It is the default here
 because the first question a person asks of a mode is "which atoms move",
-and that is a question about shape.
+and that is a question about shape: what an animation must get right is the
+relative displacement — which atoms move, which way, and how far against
+each other *(the user, 2026-09-27: "animation is animation. nothing really
+physically true. the relative displacement is what matters")*.
 
 #### physical, zero-point — the molecule at absolute zero
 
@@ -1233,6 +1234,13 @@ one, $\mathbf L$ normalised so $\sum_i m_i\lvert \mathbf L_i\rvert^2 = 1$
 $Q_{\mathrm{zp}}\,\mathbf L_i$ ångström. The mass in that normalisation makes the
 swing **atom-specific**: a heavier nucleus in the same mode moves as
 $1/\sqrt{m}$.
+
+> **Worked size.** At 1000 cm⁻¹, $\sqrt{\hbar/2\omega} \approx 0.13$
+> amu½·Å; for a mode on that one atom a hydrogen swings 0.13 Å and a carbon
+> 0.037 Å ($0.13/\sqrt{12}$). Hydrogen in a stiff stretch has a zero-point
+> RMS around a tenth of an ångström, heavier atoms considerably less — the
+> honest picture, not the legible one, which is why both are offered and why
+> the export records which was used.
 
 **The tab does not compute this number.** Every mode in the file carries it
 as `zero_point_amplitude_amu12_ang`, derived from the one constant in
@@ -1303,7 +1311,7 @@ a picture that is wrong **without looking wrong**, which is precisely why the
 backend ships two fields, one for each pairing.
 
 For the same reason an **export records which pairing produced it**
-([`vibrationview.md`](?doc=web/vibrationview.md) § 12.2): the amplitude alone
+([`web/vibrationview.md`](?doc=web/vibrationview.md) § 12.2): the amplitude alone
 does not say what it means, so it travels beside its normalisation and neither is
 written without the other.
 
@@ -1311,7 +1319,7 @@ written without the other.
 
 The physics is the **tab's**, not the viewer's. VibrationView holds no frequency,
 no temperature and no physical constant — it receives a displacement array and a
-number and multiplies them ([`vibrationview.md`](?doc=web/vibrationview.md)
+number and multiplies them ([`web/vibrationview.md`](?doc=web/vibrationview.md)
 § 12.2). `lib/spectra/core.js` takes the amplitude the result states for the
 mode (`zero_point_amplitude_amu12_ang`, above) and chooses the eigenvector that
 pairs with it.
@@ -1352,8 +1360,10 @@ $$
 \text{share of atom } i = m_i\lvert \mathbf L_i\rvert^2 \Big/ \sum_k m_k\lvert \mathbf L_k\rvert^2
 $$
 
-This is the **kinetic-energy distribution**, the standard way a mode is
-assigned to the atoms that carry it. For a harmonic mode the ratio is the
+This is the mode's **kinetic-energy distribution** over the atoms — a common
+way to say which atoms carry a mode (an assignment to bonds and angles uses
+the potential-energy distribution over internal coordinates instead). For a
+harmonic mode the ratio is the
 same at every phase of the oscillation, so it is a property of the mode and
 not of the instant you look at it.
 
@@ -1413,7 +1423,7 @@ would notice going stale.
 **Each free atom's share is the result's own**: `motion_share`, stored
 beside the mode it is derived from, checked on read against the one
 derivation and worked out again by it
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6, § 6.11, part 3);
+([`engines/vibration.md`](?doc=engines/vibration.md) § 6.6; [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 3);
 the panel's sums are of those shares — so every result shows the line the
 moment it is opened, and a person reads each atom's share from the file
 without molbuilder. **The element
@@ -1422,7 +1432,7 @@ sums are a view, made at load**: the mode's own answer,
 element, its species label's name (`Structure.chemical_symbols` — `Au` for
 `Au1`, a label's name taken as written). Grouped another way — by species
 label, by region — they are a script's, `m.motion_shares(by="label")` or
-`by="region"` (`engines/vibration.md` § 6.11, part 6), not the panel's.
+`by="region"` ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6), not the panel's.
 
 The sentence is assembled in `lib/spectra/core.js :: _reportSwing`.
 
@@ -1499,7 +1509,7 @@ not one* (the command line's `--quanta` takes a whole number alone)
 *Next* waits on a state they refused; a field left empty
 names no state, and *Next* waits for it. The dialog is anchored at its top and its note never
 shrinks while it is open, so nothing under the pointer moves as an answer
-arrives ([`ui-contract.md`](?doc=web/ui-contract.md) § 11). Each state's
+arrives ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11). Each state's
 frames are its own Gauss rule, the first — *frame 1 of 3* in the answer —
 the relaxed geometry
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4; how
@@ -1508,13 +1518,13 @@ frames are counted, its § 5).
 **Then where in the tree to save the pair**: a folder, then the set's name
 alone — `mode6` offered for mode 6 — written as `<name>.xyz` and
 `<name>.molstruct.json`, the extension added by the save-where question
-(`chooseSavePath`, [`projects.md`](?doc=web/projects.md) § 5). The page
+(`chooseSavePath`, [`web/projects.md`](?doc=web/projects.md) § 5). The page
 writes nothing itself: it asks `POST /api/spectra/frameset` (§ 6), which
 writes through the toolkit's one function for a mode's set
 (`vibration_frames.frameset_from_mode`: it reads the run and writes the pair
 by the toolkit's one writer), the state's value beside the mode, the frame
 count and the pair. It shows the answer: each frame, named from 1 as every
-message names one (*frame 1 of 3*, `model/structure.md` § 2.2e), its
+message names one (*frame 1 of 3*, [`model/atom-index.md`](?doc=model/atom-index.md) § 1, *Frames*), its
 $q/\sigma$, largest atom move and weight; the bond check's line
 (`straight_line_stretch`, the words the command line prints); the pair's
 path; and what the writer said — the bond check's sentence among it where a
@@ -1571,19 +1581,19 @@ until that relaxation is recorded
 
 On `/spectrum-calculation` the page is a short vertical workflow:
 
-1. **Inspect the structure.** The top card is the Structure-optimization tab's
-   ([`tabs.md`](?doc=web/tabs.md) § 3, `lib/structure-card.js`): a **read-only
-   MolView** ([`molview.md`](?doc=web/molview.md)). Pick a `.xyz`/`.pdb` in the
+1. **Inspect the structure.** The top card is the Structure optimization tab's
+   ([`web/tabs.md`](?doc=web/tabs.md) § 3, `lib/structure-card.js`): a **read-only
+   MolView** ([`web/molview.md`](?doc=web/molview.md)). Pick a `.xyz`/`.pdb` in the
    Projects sidebar and load it; the card shows the 3D structure plus its atom
    count and formula, read straight off the loaded model. **A reload keeps the
-   structure and what the forms hold**, as on the Structure-optimization tab:
+   structure and what the forms hold**, as on the Structure optimization tab:
    the structure as the tab's own draft
-   (`spectra:panel`, [`workspace.md`](?doc=web/workspace.md) § 2), every part of
+   (`spectra:panel`, [`web/workspace.md`](?doc=web/workspace.md) § 2), every part of
    the form in this browser tab (`formSchema.keepInTab`).
 2. **Charge and spin.** The chemistry card holds the three fields — *Net
    charge*, *Spin treatment*, *Unpaired electrons* — one setting for both
-   engines, drawn once (`GET /api/build/schema/common?calculation=vibration&surface=state`,
-   [`form-schema.md`](?doc=web/form-schema.md) § 1.3), and below them the
+   engines, drawn once (the kind's charge-and-spin part,
+   [`web/form-schema.md`](?doc=web/form-schema.md) § 1.3), and below them the
    charge and spin each engine form's vibration will carry — the one
    electronic-state class's answer for exactly what the forms say, about the
    structure the viewer holds, each value with its reason
@@ -1603,30 +1613,30 @@ On `/spectrum-calculation` the page is a short vertical workflow:
    of step 2, are the settings every engine of the vibration shares — one
    meaning and one default on both — so they are drawn **once, before the
    engine is chosen** ([`engines/template.md`](?doc=engines/template.md)
-   § 6.2a; `GET /api/build/schema/common?calculation=vibration`, the
-   charge and spin left to step 2). Infrared is on and
+   § 6.2a; the kind's shared part,
+   [`web/form-schema.md`](?doc=web/form-schema.md) § 1.3, the charge and spin
+   left to step 2). Infrared is on and
    Raman off unless you say otherwise, and Raman is for all modes unless you
    give a range, on both engines
    ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.1). *Raman for*
    is greyed out until *Compute Raman* is ticked, *Raman from* and *Raman up
    to* until *Modes in a frequency range* is chosen — a greyed-out field keeps what
    was typed, and enters nothing (`active_when`,
-   [`form-schema.md`](?doc=web/form-schema.md) § 1.3). A range is chosen
+   [`web/form-schema.md`](?doc=web/form-schema.md) § 1.3). A range is chosen
    before any calculation, so it is the one choice that can be made then:
    a chemist knows where the bands are (2800–3200 cm⁻¹ for C–H stretches),
    and above about 300 cm⁻¹ leaves out a gold junction's many slow modes. On
-   PySCF the range narrows nothing — its Raman is every mode at once — and
-   the settings gate says so.
+   PySCF the range narrows nothing (§ 9a.1).
 4. **Pick the engine, set its own parameters.** An engine strip — the same
-   widget the Structure-optimization tab mounts, `lib/tab-strip.js` over
+   widget the Structure optimization tab mounts, `lib/tab-strip.js` over
    the shared sheet, one button per engine over its mounted form — offers
    **SIESTA** and **PySCF**, drawn from the tables as every kind's strip is
    (`kind_table.engine_tabs("vibration")`: the engine table's order, each
    engine's word for the kind), the engine that computes in free space
    selected (the route's answer, which the page reads off the strip).
    Both forms are **built from the
-   catalogue**, narrowed to (engine, vibration)
-   (`GET /api/build/schema/<engine>?calculation=vibration&surface=own`), through the
+   catalogue**, narrowed to (engine, vibration) — the kind's own part per
+   engine ([`web/form-schema.md`](?doc=web/form-schema.md) § 1.3) — through the
    same route and the same renderer as the Structure optimization tab, so a parameter is
    defined once and rendered the same everywhere
    ([`engines/template.md`](?doc=engines/template.md) § 6.3; the items each
@@ -1637,10 +1647,10 @@ On `/spectrum-calculation` the page is a short vertical workflow:
    repeats or continues along an axis switches the strip to the engine whose
    record says it computes in the cell (SIESTA) and says
    why, because PySCF computes a repeating structure as an isolated cluster
-   — a note, not a refusal (`engines/vibration.md` § 3.3); a click on the
+   — a note, not a refusal ([`engines/vibration.md`](?doc=engines/vibration.md) § 3.3); a click on the
    strip beats the default. The chemistry card answers for both forms.
-   **Each engine's form holds only that engine's own settings**
-   (`&surface=own`), in the same cards, each title naming the engine
+   **Each engine's form holds only that engine's own settings**, in the same
+   cards, each title naming the engine
    (*SIESTA · Raman*), then each engine's method, convergence targets,
    budget and output files:
    - **SIESTA**: under *Frequencies and mode shapes* its relaxer's settings
@@ -1652,8 +1662,9 @@ On `/spectrum-calculation` the page is a short vertical workflow:
      mode's zero-point amplitude* (the default), with its *Zero-point
      fraction* (½ by default, 0.1 to 1; greyed under the first). How far
      each optical call pushes along its mode, and why it matters for the
-     verdicts, is [`engines/vibration.md`](?doc=engines/vibration.md) § 5.11,
-     part 9 (*The Raman step*), and [the method](?doc=science/vibrational-optical-response.md)
+     verdicts, is [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1
+     (*The Raman step*), and
+     [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
      § 3.2b;
    - **PySCF**: under *Frequencies and mode shapes* geomeTRIC's relaxation
      settings; under *Thermochemistry* the pressure; and **the probe**, *Orbital
@@ -1667,12 +1678,15 @@ On `/spectrum-calculation` the page is a short vertical workflow:
      *Mode selection* greyed while it is *skip*.
 5. **Send to Task setup.** The line beside the button names the folder a
    Send writes into, the sidebar's, and the live check asks of it, as on the
-   Structure optimization tab ([`tabs.md`](?doc=web/tabs.md) § 3). The Send button runs the general hand-over
-   ([`handover-procedure.md`](?doc=web/handover-procedure.md), via
-   `lib/task-handover.js` — the same route `/structure-optimization` uses):
+   Structure optimization tab ([`web/tabs.md`](?doc=web/tabs.md) § 3). The Send button runs the general hand-over
+   ([`web/handover-procedure.md`](?doc=web/handover-procedure.md) § 2; the
+   Spectrum case, § 6, via `lib/task-handover.js` — the same route
+   `/structure-optimization` uses):
    the server renders the parameter template, the structure pair and
    `task.1st.json` (carrying `calculation: "vibration"`) and writes them into
-   the selected folder, every file or none, and Task setup finishes shape and stages.
+   the selected folder, every file or none, and Task setup shows the one
+   stage the hand-over proposes (`freq`, the server's
+   `jobset.ladder.fresh_stages`) and writes the description.
    **This tab renders no deck** — the deck is written by `prep`, on the
    machine that runs it
    ([`execution/script-preparation.md`](?doc=execution/script-preparation.md)).
@@ -1685,28 +1699,28 @@ optical calls and writes the result files; each optical call's step adds
 its spectrum to the optical calls' file; and a finish step writes them all
 final — so the launch is the last step a person takes on both engines
 (which step writes what:
-[`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 3).
+[`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 3).
 
 ## 6. The routes
 
 The viewer asks four spectra routes; the Results tab's Export bar and each
 chart's Export button ask the export routes; the sweep page (another viewer)
 asks the last. The full request and reply of each is
-[`web-api.md`](?doc=web/web-api.md)'s row; the describe half's routes — the
-catalogue's schema, the live checks, the hand-over — are § 5's.
+[`web/web-api.md`](?doc=web/web-api.md) § 4's row, the load's in full § 5a; the describe half's routes — the
+catalogue's schema, the live checks, the hand-over — are this chapter's § 5's.
 
 | route | asked by | takes | answers |
 |---|---|---|---|
-| `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `activity_share` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run}`: the result whole, the page's constants and every view asked, each key as [`web-api.md`](?doc=web/web-api.md)'s load row names it; `run`, how the run the file belongs to is doing. Or a typed error with a `kind`: missing → 404, malformed → 400, a field of the file it refuses → 400 `kind` `field`, a result written before its floor, its version 9 ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.1), or stating no version → 400 `kind` `parse_error`, in its reader's words with its way on — one of another version is read by key, its version said in `X-Molbuilder-Said`; an ask it refuses — the temperature, a view's ask, the share, the dialog's state — 400 `kind` `ask`, each box named by its label (§ 2.1), and `ask` the key the refused value was sent as — `temperature_k`, `activity_share`, inside a view's ask the one its reader refused (`laser_nm`, `broaden_ev`, `direction`, `partition`; `raman` or `infrared` for an ask refused whole: not an object, another key), `frameset_state` for the dialog's state: the kind the page puts a remembered value back on, and the value it puts back (§ 7) |
-| `POST /api/spectra/weights` | *Write weights* (§ 3.4) | `{path, stage, weights}` — the result shown, a stage it shows a column for, the column as shown: `{"<mode>": weight or null}` | `{ok, stage, written, column}` — the file written, by its absolute path, whose folder the page announces ([`projects.md`](?doc=web/projects.md) § 2), and the stage's column read back, the shape of one of `raman_weights.stages`; 400, its words said: a stage the result shows no column for — one that lists no mode yet among them — a mode outside the column's modes, a weight not a number from 0 |
-| `POST /api/spectra/raman-stages` | *Write the table* (§ 3.3) | `{path, raman, activity_share}` — the result shown, the laser and width applied (`{laser_nm, broaden_ev?}`), the share applied | `{ok, written}` — `<label>.raman-stages.json` written, by its absolute path, whose folder the page announces ([`projects.md`](?doc=web/projects.md) § 2); 400, its words said: a result the table does not merge, an ask its reader refuses, a calculation that does not read |
+| `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `activity_share` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run}`: the result whole, the page's constants and every view asked, each key as [`web/web-api.md`](?doc=web/web-api.md) § 5a names it; `run`, how the run the file belongs to is doing. Or a typed error with a `kind` — a missing file 404 (`not_found`); a request with no `path` (400, no `kind`); a file that is not one JSON object (`malformed`), a refused field of the file (`field`), a result older than its version floor or stating no version (`parse_error`), a refused ask (`ask`, each box named by its label, § 2.1) 400 — each refusal, the key it names and the value the page puts back (§ 7): [`web/web-api.md`](?doc=web/web-api.md) § 5a |
+| `POST /api/spectra/weights` | *Write weights* (§ 3.4) | `{path, stage, weights}` — the result shown, a stage it shows a column for, the column as shown: `{"<mode>": weight or null}` | `{ok, stage, written, column}` — the file written, by its absolute path, whose folder the page announces ([`web/projects.md`](?doc=web/projects.md) § 2), and the stage's column read back, the shape of one of `raman_weights.stages`; 400, its words said: a stage the result shows no column for — one that lists no mode yet among them — a mode outside the column's modes, a weight not a number from 0 |
+| `POST /api/spectra/raman-stages` | *Write the table* (§ 3.3) | `{path, raman, activity_share}` — the result shown, the laser and width applied (`{laser_nm, broaden_ev?}`), the share applied | `{ok, written}` — `<label>.raman-stages.json` written, by its absolute path, whose folder the page announces ([`web/projects.md`](?doc=web/projects.md) § 2); 400, its words said: a result the table does not merge, an ask its reader refuses, a calculation that does not read |
 | `POST /api/spectra/frameset` | *Write frame set…* (§ 4.3) | `{path, mode, nodes, out}` and the state's value — `temperature_k` or `quanta` as the dialog names the state, or `mean_quanta` — the result shown, whose folder the server takes as its run's; the mode's number and the frame count, one of `constants.frameset_nodes` (`vibration.OFFERED_NODES`), each as sent and refused by its door where it is no whole number; the pair to write, inside the tree, where a file may be written | `{ok, path, written, frames: [{q_sigma, max_atom_displacement_ang, weight}], lines, holds, straight_line_stretch, said}` — each frame's line, what the state holds, the bond check's line (`null` for a vibration with no bond) in the words the command line prints, the pair's address in the tree and its full path, what the writer said — or the toolkit's refusal in its words (400) |
-| `GET /api/export` | the calculation's Export bar (§ 3.3; [`results.md`](?doc=web/results.md) § 1.1) | `?path=` the result shown, `format=` `netcdf` or `csv`, and the export's asks by name ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | one zip, its name the server's, and what it holds without in `X-Molbuilder-Said` ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
+| `GET /api/export` | the calculation's Export bar (§ 3.3; [`web/results.md`](?doc=web/results.md) § 1.1) | `?path=` the result shown, `format=` `netcdf` or `csv`, and the export's asks by name ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | one zip, its name the server's, and what it holds without in `X-Molbuilder-Said` ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
 | `GET /api/export/offer` | the calculation's Export bar | `?path=` | what the export takes — its forms, its asks, the document that reads it — or `null` for a path in no calculation |
-| `POST /api/export/chart` | each chart's *Export ▾* (§ 3.3; [`results.md`](?doc=web/results.md) § 1.2) | `?format=`; `{path, chart, chosen, curves, marks}` | `<label>.<chart>.nc` or its tables ([`model/datafiles.md`](?doc=model/datafiles.md) § 5b) |
-| `GET /api/spectra/sweep` | the sweep page ([`results.md`](?doc=web/results.md) § 0.2), not this viewer | `?path=` a SIESTA vibration's `<label>.fc-sweep.json` | `{ok, record}`, read through its reader, the registry's `fc-sweep-json`, each row of a stage without a result (`pending`, `failed`) with its `words`, the record's printed table's (`displacement_sweep.row_words`), which the page shows; a record of any version read by key, its version said in `X-Molbuilder-Said`; one that does not read, a 400 in its reader's words with its way on |
+| `POST /api/export/chart` | each chart's *Export ▾* (§ 3.3; [`web/results.md`](?doc=web/results.md) § 1.2) | `?format=`; `{path, chart, chosen, curves, marks}` | `<label>.<chart>.nc` or its tables ([`model/datafiles.md`](?doc=model/datafiles.md) § 5b) |
+| `GET /api/spectra/sweep` | the sweep page ([`web/presenters.md`](?doc=web/presenters.md) § 1, § 4; its record [`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), not this viewer | `?path=` a SIESTA vibration's `<label>.fc-sweep.json` | `{ok, record}`, read through its reader, the registry's `fc-sweep-json`, each row of a stage without a result (`pending`, `failed`) with its `words`, the record's printed table's (`displacement_sweep.row_words`), which the page shows; a record of any version read by key, its version said in `X-Molbuilder-Said`; one that does not read, a 400 in its reader's words with its way on |
 
-Each follows the app's `{ok: …}` envelope, the exports' files aside. Frozen
+Each follows the app's `{ok: …}` envelope, the exports' files aside. Held
 atoms travel with the structure, never as a form field (§ 8).
 
 **A load, and what each part of its answer draws:**
@@ -1765,13 +1779,13 @@ is still running, the viewer **follows it by itself — it polls
 typed and not written kept over each redraw, and the follow going on while any
 weight column's stage's newest run is live (§ 3.4) — and the
 status line above the phase dots says it is following, the run's own
-detail beside it — a run of points' count (`execution/runs-of-points.md`
+detail beside it — a run of points' count ([`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
 § 1.4). (That's a faster
 cadence than the trajectory viewer's 15 seconds — a spectrum job produces its
 phases in quicker bursts.) The poll stops when the run is no longer live, nor
 any weight column's stage's newest run (§ 3.4) — finished, failed or never
 launched, the state the server sends with the file
-(`run`, read by the one run-status reader, [`results.md`](?doc=web/results.md)
+(`run`, read by the one run-status reader, [`web/results.md`](?doc=web/results.md)
 § 4.1) — when the file
 goes away or keeps failing to load, and with the viewer — another pick, or
 leaving the tab. The phase dots say how far each phase got (§ 3.1, *The
@@ -1785,13 +1799,13 @@ it, live run or not — so a phase written while you were away is drawn, and the
 mode, the animation's camera and the level diagram's zoom you left stay as
 they were, and an ask that fails says so on the status line in the server's
 words, the drawing kept; coming back is the page turning visible, the one event the viewer listens to, as the Results tab's
-picker does ([`results.md`](?doc=web/results.md) § 2.1, *Come back to the
+picker does ([`web/results.md`](?doc=web/results.md) § 2.1, *Come back to the
 browser tab*).
 
 Like every Results-tab viewer, the spectra viewer is a small **state machine**
 (idle → loading → loaded / watching → error), and **Reload opens the same file
 afresh** — the same reset a file-switch does. The full "which state
-resets what" rules live in [`results.md § 4`](?doc=web/results.md). One thing
+resets what" rules live in [`web/results.md`](?doc=web/results.md) § 4. One thing
 specific here: your view **preferences** (the broadening width, the animation
 amplitude and speed and its pairing, the thermal temperature, the table's sort
 and filter, and the choices the bar applied (§ 2.1) — the infrared's
@@ -1828,11 +1842,11 @@ choice: the refusal is said on the status line, and nothing is asked
 again.
 
 **They are kept where everything else is kept** — the workspace
-([`workspace.md`](?doc=web/workspace.md)), as the draft of the tag
+([`web/workspace.md`](?doc=web/workspace.md)), as the draft of the tag
 `results:spectra:ui`. That is the same lane MolView uses
 for a viewer's camera, frame and switches
-([`molview.md`](?doc=web/molview.md) § 11.2b, "looking is not changing"), and
-it matters that it is not a second store of its own: `workspace.md` § 4
+([`web/molview.md`](?doc=web/molview.md) § 11.2b, "looking is not changing"), and
+it matters that it is not a second store of its own: [`web/workspace.md`](?doc=web/workspace.md) § 4
 promises *one way to save and one way to load*, and a private one here would
 be a second home for Results-tab state — which is what the tag exists to
 prevent. So these knobs follow the project, not the browser tab.
@@ -1848,66 +1862,45 @@ then would overwrite the very value being read back. If the workspace is
 unreachable the knobs stay at their defaults and the viewer works; a
 preference is a convenience, not the result.
 
-## 8. Frozen atoms travel with the structure
+## 8. Held atoms travel with the structure
 
-Frozen atoms are **structure-side facts**: they live in the model as a region
-and ride the structure's own files — the `.molstruct.json` half of the codec
-pair the hand-over writes — never a form field. They are the atoms labelled `frozen_atoms` or
-`frozen_for_spectrum` on the **Molbuilder** tab — a vibration holds both, every other calculation the first
-alone ([`engines/vibration.md`](?doc=engines/vibration.md) § 2.3a) — and saved with the structure there — this tab's inspect card is read-only and
-changes no label ([`molview.md`](?doc=web/molview.md) § 9.4) — so a structure
-loaded here brings its frozen set with it; the Send button exports the model
-**in one read** (`exportFile()`), so what you see frozen is what the
-calculation holds fixed.
+Held atoms are a fact of the **structure**, never a form field — a form
+default would be a second copy of a structure fact, editable into
+disagreement with the structure it describes:
 
-**Frozen means frozen through every phase** (user ruling 2026-08-21). When
-the deck relaxes, the relaxation holds the same set fixed — it writes
-geomeTRIC's `$freeze` constraints file, the same mechanism the optimization
-deck uses; under `already_relaxed` there is no relaxation and no constraints
-file — and the Hessian is built over the free atoms only either way. Which atoms to freeze is
-the user's own call: the tab never second-guesses the set, and nothing warns
-you off a choice you made on purpose. What the calculation DOES say, out
-loud, is what the freeze means for the numbers: the deck states the regime
-(the free atoms' block of the true Hessian, *vibrational-only*
-thermochemistry), the preflight names the held count, each label's share
-(*N atom(s) held (M `frozen_atoms`, K `frozen_for_spectrum`)*), **and how many
-whole-body motions survive it**, the result records what was removed
-(`removed_motions`, § 9b), and the Methods paragraph spells out that the
-reported frequencies are those of the free atoms moving in the field of the
-fixed ones.
+- **Where they are set.** They are the atoms labelled `frozen_atoms` or
+  `frozen_for_spectrum` on the **Molbuilder** tab, saved with the structure;
+  a vibration holds both. They ride the structure's own files — the
+  `.molstruct.json` half of the pair the hand-over writes. This tab's inspect
+  card is read-only and changes no label
+  ([`web/molview.md`](?doc=web/molview.md) § 9.4).
+- **What reaches the calculation.** The Send exports the model **in one
+  read** (`exportFile()`), so what is drawn held is what the calculation
+  holds. This page calls them *Frozen atoms* in its help text, and the run
+  summary counts them as *Free / frozen*, beside each held label's share
+  (`results.held_said`).
+- **What the result says of them.** What the harmonic analysis took out, and
+  over which atoms the Hessian ran, is said beside the result
+  (`removed_motions`, [`engines/vibration.md`](?doc=engines/vibration.md)
+  § 4.5), not only in the file. The result's reader refuses
+  a file whose free and held lists overlap or leave an atom out
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.7), so the viewer
+  never meets one when it draws a displacement.
 
-**How many vibrations that leaves is not $3N-6$.** Holding atoms removes
-the whole-body motions that would move a held atom and leaves the ones that
-would not; those leftovers are not vibrations and never reach a spectrum or
-a thermochemistry sum. The count, why the leftovers are projected out
-before diagonalisation, and the acceptance test are
-[`science/normal-modes.md`](?doc=science/normal-modes.md)'s; nothing here
-re-derives it.
-
-An anchored molecule does not **translate**; whether it rotates depends on
-where its anchors are. The carried CO₂ (§ 1.1) holds its carbon: its two
-oxygens can still turn about the carbon in the two directions that move
-them, so of their six coordinates 6 − 2 = 4 are vibrations — the four modes
-its result holds. Its turn about its own axis moves no atom, so it is no
-motion of theirs to remove.
-
-**The free and held atoms split the atoms exactly — checked, not
-assumed**: the result's reader refuses a file whose two lists overlap or
-leave an atom out, or whose modes do not carry one row per free atom
-([`engines/vibration.md`](?doc=engines/vibration.md) § 6.7), so the viewer
-never meets such a file when it draws a displacement.
-
-Frozen atoms are never a form field: a form default would be a **second
-copy** of a structure fact, editable into disagreement with the structure it
-describes.
+What holding means, held through every phase, what the run says of it and
+the labels' common road: [`engines/vibration.md`](?doc=engines/vibration.md)
+§ 1.2, § 2.3, § 2.3a. How many vibrations it leaves — not $3N-6$; the carried
+CO₂'s $6 - 2 = 4$: [`science/normal-modes.md`](?doc=science/normal-modes.md)
+§ 3.1. The rule for every engine:
+[`engines/overview.md`](?doc=engines/overview.md) § 3.
 
 **The relaxation record travels the same way**. A pair exported
 from the Results tab of a finished relaxation carries `info.relaxation` beside
-`info.calculation` ([`model/parse.md` § 5b.1](?doc=model/parse.md)); the tab
+`info.calculation` ([`model/parse.md`](?doc=model/parse.md) § 5b.1); the tab
 reads nothing of it itself — the gate does, and its findings land on the
 `already_relaxed` card like every other finding about that field, so the
 record is displayed where the choice is made
-([`engines/vibration.md` § 2.2](?doc=engines/vibration.md), the record table).
+([`engines/vibration.md`](?doc=engines/vibration.md) § 2.2, the record table).
 The Metadata pane of the viewer shows the raw store.
 
 ## 9. The module's files
@@ -1921,7 +1914,7 @@ The Metadata pane of the viewer shows the raw store.
 So the module loads as a plain script and the viewer registers through
 `window.molbuilder`, the runtime registry sequencing them. Which front-end
 modules are ES modules, and what converting the rest asks, is
-[`overview.md`](?doc=web/overview.md) § 6; [`presenters.md`](?doc=web/presenters.md)
+[`web/overview.md`](?doc=web/overview.md) § 6; [`web/presenters.md`](?doc=web/presenters.md)
 is the viewers' registry.
 
 ## 9a. Which modes get the expensive treatment, and what the paper says
@@ -1931,57 +1924,27 @@ you publish.**
 
 ### 9a.1 Which modes get the extra calculations
 
-Two results are computed mode by mode, and each has its own choice of modes
-— one meaning per setting ([`engines/vibration.md`](?doc=engines/vibration.md)
-§ 3.1):
+Two results are computed mode by mode, each with its own choice of modes and
+one meaning per setting — each setting's meaning, default and refusals are
+[`engines/vibration.md`](?doc=engines/vibration.md) § 3.1:
 
-**Raman, on SIESTA: *Raman for*** — shared by both engines, under *Raman*,
-live while *Compute Raman* is on. Every mode's two optical calculations, at
-$\pm\delta Q$ along it, are planned — $\delta Q$ the Raman step (§ 5)
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.11, part 9) — and
-the modes *Raman for* picks are on, each costing SIESTA its two; the stage's
-weights file turns a mode on or off, before the run or while it goes
-([`engines/vibration.md`](?doc=engines/vibration.md) § 5.12, part 0):
-
-| | on, with no line in the weights file |
-|---|---|
-| `all` *(the default)* | every mode |
-| `range` | the modes whose frequency lies between *Raman from* and *Raman up to* (cm⁻¹, either may be blank) |
-
-PySCF's Raman is every mode at once, from its polarizability sweep, so on
-PySCF the choice narrows nothing and the settings gate says so in one line.
-No list of mode numbers is offered: before the run there are no modes to
-number — once there are, each stage's weights are set on the modes table (§ 3.4). molbuilder does not pick Raman modes from a finished spectrum, nor
-leave out the modes symmetry forbids.
-
-**The orbital probe, on PySCF: *Mode selection*** — on PySCF's own form,
-under *Orbital energies along a mode*. Electronic structure at the nodes of a
-mode's state costs SCFs for every mode it is asked of — how many is
-[`engines/vibration.md`](?doc=engines/vibration.md) § 4.8's — so which
-modes get one is a real cost decision:
-
-| | picks |
-|---|---|
-| `skip` *(the default)* | none |
-| `all` | every mode, within the frequency window when one is given |
-| `explicit` | exactly the indices you list — numbers from an earlier run of the same structure |
-
-Modes are never chosen by **Raman activity**: the probe measures how the gap
-moves along a mode — $\partial\varepsilon/\partial Q$, which follows its own
-selection rule — and in a centrosymmetric molecule the Raman-bright modes are
-exactly the infrared-dark ones. The frequency window is the cost control, and
-`all` is cheap where it matters
-([`engines/vibration.md`](?doc=engines/vibration.md) § 4.8 counts a free
-CO₂'s four modes).
-
-**The frequency window filters `all` (`skip` selects nothing) and is IGNORED by `explicit`** —
-naming a mode by index is saying *that one*, and a window that silently
-dropped it would answer a question you did not ask. So the form greys out
-the window outside `all`, as it greys out the explicit list outside
-`explicit` — each field's `active_when` *(user, 2026-09-28)*.
-
-**A run probes every mode its selection names** and takes nothing from an
-earlier run's file (`engines/vibration.md` § 4.8).
+- **Raman, on SIESTA: *Raman for*** — shared by both engines, under *Raman*
+  (§ 5, step 3), live while *Compute Raman* is on: *All modes* (the default)
+  or *Modes in a frequency range*, *Raman from* – *Raman up to*. Every mode's
+  two optical calls are planned and those it picks are on; the stage's
+  weights turn a mode on or off before the run or while it goes, set on the
+  modes table (§ 3.4;
+  [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3). On
+  PySCF, whose Raman is every mode at once, it narrows nothing and the
+  settings gate says so.
+- **The orbital probe, on PySCF: *Mode selection*** — on PySCF's own form,
+  under *Orbital energies along a mode* (§ 5, step 4): `skip` (*No mode: the
+  probe is off*, the default), `all` (*Every mode (within the window)*, within
+  *Probe modes from / up to*), or `explicit` (*Modes listed by number*), mode
+  numbers from an earlier run; the form greys the window outside `all` and the
+  list outside `explicit`. Which modes a run probes, what each costs, and why no selector
+  ranks modes by Raman activity:
+  [`engines/vibration.md`](?doc=engines/vibration.md) § 4.8.
 
 ### 9a.2 The Methods paragraph
 
@@ -2007,7 +1970,7 @@ serialisation and at load (§ 6.6), and what the reader refuses (§ 6.7). This
 tab reads that file and draws it; what is derived at load — the views — is
 computed on the server and served beside the file's own fields, each
 mode's marks and class served as shown (§ 2), as § 6's load row and
-[`web-api.md`](?doc=web/web-api.md)'s say.
+[`web/web-api.md`](?doc=web/web-api.md) § 5a say.
 
 ### 9b.3 A second engine, and what the file says when a number is missing *(user, 2026-09-23)*
 
@@ -2018,8 +1981,8 @@ the same pseudopotentials, orbitals and functional as the transport the modes
 will be displaced for. SIESTA yields **frequencies, mode shapes and, with *Compute IR* on, every
 atom's charge at every force-constant step** — the free atoms' infrared derived from
 them (§ 3.2) — and, where its optical calls ran, the Raman at a laser the
-person names (§ 3.3; [`engines/vibration.md`](?doc=engines/vibration.md)
-§ 5.11, part 10). So the file has to carry a result with pieces missing, and say so.
+person names (§ 3.3; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+§ 2). So the file has to carry a result with pieces missing, and say so.
 
 **One file, every engine; a missing number is ABSENT, never zero.** `engine`
 names who produced the file. A key an engine cannot produce is absent or
@@ -2030,9 +1993,9 @@ compute a channel and for a run that did not ask for one:
 
 | where | what a reader sees |
 |---|---|
-| the chart | **mode positions, not a spectrum**, when no mode carries a strength — a SIESTA result with neither an infrared nor a Raman view (§ 3.2, § 3.3): one line of one height at each mode, no curve, no height scale, no width or display-floor control, and one sentence above them saying which case it is (§ 2) *(user, 2026-09-28)*. With some strengths computed — a SIESTA result's infrared of the free atoms among them — a lane whose channel is missing says *not computed* across its panel, its axis naming the quantity alone — SIESTA's Raman, before a laser is applied, the words of § 3.3 (`spectrumchart.md` § 6.2) |
+| the chart | **mode positions, not a spectrum**, when no mode carries a strength (§ 2, *Why there are no heights*) *(user, 2026-09-28)*. With some strengths computed — a SIESTA result's infrared of the free atoms among them — a lane whose channel is missing says *not computed* across its panel, its axis naming the quantity alone — SIESTA's Raman, before a laser is applied, the words of § 3.3 ([`web/spectrumchart.md`](?doc=web/spectrumchart.md) § 6.2) |
 | the rug | part of the chart: every mode, its class from the marks shown (§ 2), in the `partial` colour where a channel's mark is none — not computed, or no laser applied yet for SIESTA's Raman — never `silent`, because nobody looked |
-| the modes table | **a column the file's route cannot compute is not shown** — the per-mode orbital columns on SIESTA, read BY ROLE: the file's own config carries no switch for them; the IR column and the charge-moved column on SIESTA only where the result states its charges (§ 3.2); the Raman column where the run asked for Raman — not where it was asked and none computed, a SIESTA range that kept no mode (§ 3.3). Within a route, a `—` in a cell, not a `0.00`; the CSV export follows the table |
+| the modes table | **a column the file's route cannot compute is not shown** — columns follow what the run asked and its route computes (§ 3); the per-mode orbital columns on SIESTA read BY ROLE: the file's own config carries no switch for them. Within a route, a `—` in a cell, not a `0.00`; the CSV export follows the table |
 | the electronic-structure tab | on SIESTA, the page's sentence: *This route computes the modes, not the electrons' response along them. That response is the projected density of states at structures displaced along a mode -- planned, not built yet.* — molbuilder does not compute it; the sentence never names the probe's *Mode selection*, which a SIESTA vibration does not have. On PySCF: *not requested* under `skip`, *not in the selection* for a mode the selector left out |
 | the run summary: a channel the route lacks | *not computed on this route* — the per-mode orbital energies on SIESTA — by the same rule |
 | the run summary: the relaxation | its phase, then, where the result carries its `relax` call's record (SIESTA, `relaxation.record`), the record's own words — the run it ran in named, so a relaxation taken over from another run names that run: *complete — Relaxed on SIESTA in 01_freq/run-0/relax to 0.0100 eV/Å in 12 geometry step(s).* ([`model/parse.md`](?doc=model/parse.md) § 5b.1; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.4) — else its steps; then the force judged at the measured geometry, and a warning only where due |
@@ -2040,11 +2003,11 @@ compute a channel and for a run that did not ask for one:
 | the run summary: how each strength was obtained | its route in the words the load route serves (`ir_route_words`, `raman_route_words`), composed in the route wording's one home beside the Methods paragraph's route sentences (`spectra.methods`): PySCF's infrared *computed — analytic ∂μ/∂R (no extra SCFs)* or *computed — finite-difference dipoles*, its Raman *computed — finite-difference polarizabilities (±0.005 Å)* — the step the result states; SIESTA's, the two rows below; a sweep still running, its phase. The page compares no route word: whether the Raman is SIESTA's optical calls' and whether a Raman asked computed none are the load route's answers (`raman_optical`, `raman_none_computed`, `spectra.raman`), as the infrared's are (`infrared_asked`, `infrared_source`) |
 | the run summary: SIESTA's Raman | where its optical calls ran, the route and the step its calls were pushed by (`raman_step_words`), then the view at the laser and its cut, *not given:* and the server's reason, or the laser asked for (§ 3.3); where Raman was asked over a range that kept no mode, *none computed — the Methods paragraph says why* |
 | the run summary: SIESTA's infrared | where the result states its charges, *from the run's charges* and the view (*the free atoms (2), along z, Hirshfeld*), or *not given:* and the server's reason; where a result asked for one carries none, *none in this result*, the reason itself said once, in the bar's place (§ 3.2) |
-| the thermochemistry tab | labelled by its regime (§ 3): on SIESTA the vibrational contributions alone, with what they are good for and where they stop ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.7) |
+| the thermochemistry tab | labelled by its regime (§ 3.1, *A third, run-level tab: Thermochemistry*): on SIESTA the vibrational contributions alone, with what they are good for and where they stop ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.7) |
 | the write-up | names what was computed — on SIESTA the charges recorded and the Raman route, its optical calls or none requested; at load the infrared and Raman views shown, their citations among the result's keys (§ 3.2, § 3.3); the file and the viewer name what was not, so an absence cannot be read as a zero |
 
 **What the file carries for each engine** — the molecular-orbital block
-optional as a whole, the intensities `null` on every SIESTA mode, the routes
+optional as a whole, the strengths `null` on every SIESTA mode, the routes
 recorded per run, the SIESTA metadata naming the `.FC` file and its range —
 is [`engines/vibration.md`](?doc=engines/vibration.md) § 6.5. The tab draws a
 `null` equilibrium energy as a dash, never `0.00000000`, says the Raman line by
@@ -2147,7 +2110,7 @@ named):
   § 7: the vector's boxes as typed, the bar not *changed* after a reload;
   `::test_a_file_the_server_cannot_find_is_said_in_its_words` — § 7: a
   file gone from the carried methanol's folder said on the status line in
-  the route's own words ([`ui-contract.md`](?doc=web/ui-contract.md)
+  the route's own words ([`web/ui-contract.md`](?doc=web/ui-contract.md)
   § 12.1);
 - `::test_each_infrared_cell_carries_its_mark_at_the_share` — § 3: the
   probed PySCF water's IR cells in the server's words with their marks at a
@@ -2228,7 +2191,7 @@ CO₂ in `test_siesta_vibration_e2e.py`, of the carried CO₂ made again in
 
 - `test_spectra_transition_js.py` — the viewer's state on each transition,
   the animation temperature's pause and ask put away with the panel and an
-  answer laid starting the poll's failure count again (`results.md` § 4.2);
+  answer laid starting the poll's failure count again ([`web/results.md`](?doc=web/results.md) § 4.2);
 - `test_the_viewers_follow_a_real_run_e2e.py` — the follow, a poll, an
   answer under its own file's name, and the phase indicator, the
   relaxation dot included, on every phase record real runs wrote;
@@ -2273,8 +2236,8 @@ besides its readout (the chart's width, the table's filter and order), and
 a load's refit and its level diagram opened whole; the filter finding a
 mode by its state (§ 3.3) — a mode with a side not done is a SIESTA
 run's part-way through its optical calls; the server's sentences in the
-page's own places drawn as the server's (`ui-contract.md` § 12.1) — the
+page's own places drawn as the server's ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 12.1) — the
 renderer's rule is `tests/test_server_words_js.py`'s; the page's places can
-be asked on its DOM under node (`run_node`'s `dom`, `process/testing.md`
+be asked on its DOM under node (`run_node`'s `dom`, [`process/testing.md`](?doc=process/testing.md)
 § 4), as `tests/test_frameset_card_js.py` asks the frame-set card's, and
 have not been yet.

@@ -69,14 +69,14 @@ def sweep_path(base_dir, label: str) -> Path:
 def match_modes(reference, other, masses_amu) -> "tuple[list, list]":
     """Which mode of ``other`` is each mode of ``reference``, by SHAPE --
     the one alignment of two calculations' modes
-    (`normal_modes.aligned_modes`, `engines/vibration.md` § 6.11, part 6):
-    the mass-weighted eigenvectors over the free atoms both results share,
-    assigned one to one so the total weight is largest, a degenerate set
-    matched as a set and turned onto the reference's.  Returns ``(index,
-    overlap)`` per reference mode -- the matched 0-based index in ``other``
-    (``None`` when ``other`` has fewer modes) and its overlap, after the
-    turn, with the span of the reference mode's degenerate set (with the
-    mode itself where it is in none), 1 for the same motion.
+    (`normal_modes.aligned_modes`, `engines/vibration-record.md` § 6): the
+    mass-weighted eigenvectors over the free atoms both results share, assigned
+    one to one so the total weight is largest, a degenerate set matched as a
+    set and turned onto the reference's.  Returns ``(index, overlap)`` per
+    reference mode -- the matched 0-based index in ``other`` (``None`` when
+    ``other`` has fewer modes) and its overlap, after the turn, with the span
+    of the reference mode's degenerate set (with the mode itself where it is in
+    none), 1 for the same motion.
 
     Ranks are not identities for modes of no set: two near-degenerate modes
     swap order between two displacements, and comparing them by rank would
@@ -159,16 +159,17 @@ def _set_positions(result) -> List[List[int]]:
 def sweep_stages(calc) -> List[str]:
     """The stages of the vibration calculation ``calc`` that compute their
     own force constants, in ladder order -- on SIESTA each one run of
-    points, its force constants among its calls (`engines/vibration.md`
-    § 5.11); two or more are a displacement sweep (§ 5.9).  A *Refine
-    Raman* stage, which takes the first stage's over (§ 5.12), is none of
-    them: it takes the force constants over -- a prepared stage as its prep
-    recorded on its job (`Job.carried`; after prep a stage is read from
-    prep's records alone, `execution/job-system.md` § 3), one not prepared
-    by its resolved config (`ladder.resolved_stages`, as prep resolves it;
-    the kind table's ``carried`` part, `kind_table.part_of` -- none on an
-    engine that names none, each stage then computing its own) -- the first
-    stage never, there being nothing before it to take."""
+    points, its force constants among its calls
+    (`engines/vibration-siesta-run.md`); two or more are a displacement sweep
+    (§ 5.9).  A *Refine Raman* stage, which takes the first stage's over
+    (`engines/vibration-raman.md` § 3), is none of them: it takes the force
+    constants over -- a prepared stage as its prep recorded on its job
+    (`Job.carried`; after prep a stage is read from prep's records alone,
+    `execution/job-system.md` § 3), one not prepared by its resolved config
+    (`ladder.resolved_stages`, as prep resolves it; the kind table's
+    ``carried`` part, `kind_table.part_of` -- none on an engine that names
+    none, each stage then computing its own) -- the first stage never, there
+    being nothing before it to take."""
     from ..jobset.ladder import resolved_stages
     from ..kind_table import part_of
     from ..siesta.vibration_phases import FC
@@ -251,8 +252,8 @@ def stage_results(calc, names) -> "tuple":
     for name in names:
         home = calc.home(name)
         # THE RUN'S OWN RESULT, at its root, through the one door for a
-        # stage's result: a run of points' root (`engines/vibration.md`
-        # § 5.11, part 2).
+        # stage's result: a run of points' root
+        # (`engines/vibration-siesta-run.md` § 2).
         attempt, spectrum = newest_on_label(home.dir, ROLE_SPECTRA)
         if attempt is None:
             # NOT PREPARED, in the ready door's words: ready, and what it
@@ -264,12 +265,13 @@ def stage_results(calc, names) -> "tuple":
         if spectrum is None:
             # THE RUN'S STATE, read once through the one door for any
             # stage's run -- a run of points by its points
-            # (`continuation.stage_run_state`, `engines/vibration.md`
-            # § 5.11, part 7) -- and in words the one sentence for a run
-            # that holds no vibration result, naming the run and saying that
-            # state (`vibration_frames.no_result_words`): its finish writes
-            # it, it ended without one, or its state cannot be read.  Not
-            # ended is pending; any other -- ended, or unreadable -- failed.
+            # (`continuation.stage_run_state`,
+            # `engines/vibration-siesta-run.md` § 7) -- and in words the one
+            # sentence for a run that holds no vibration result, naming the run
+            # and saying that state (`vibration_frames.no_result_words`): its
+            # finish writes it, it ended without one, or its state cannot be
+            # read.  Not ended is pending; any other -- ended, or unreadable --
+            # failed.
             state, detail = stage_run_state(calc, name, attempt)
             entry = {"stage": name, "attempt": rel_to(base, attempt),
                      "state": state,
@@ -451,8 +453,8 @@ def collect_sweep(calc, *,
     def _hessian(fc_file: Path):
         """``(H, None)`` of the force-constant call ``fc_file`` lies in,
         read whole by the call's one reader -- a call continued over runs
-        from each of its runs (`engines/vibration.md` § 5.11, part 6) --
-        or ``(None, why)``."""
+        from each of its runs (`engines/vibration-siesta-run.md` § 6) -- or
+        ``(None, why)``."""
         call = run_of(fc_file.parent)
         if call is None or call.deck is None or call.stdout is None:
             return None, (f"{rel_to(base, fc_file.parent)} holds no "

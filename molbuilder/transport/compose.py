@@ -77,7 +77,7 @@ from ..runfiles import SLOT_PROVENANCE_FILE as PROVENANCE_FILE  # noqa: E402
 #: The composition record's schema (`execution/job-contracts.md` § 6.1),
 #: stamped by its one writer (:func:`write_compose_record`) and the one its
 #: reader reads (:func:`read_provenance`): the junction's sidecar carries its
-#: order record, and no file of it lies beside (`model/overview.md` § 2.2a,
+#: order record, and no file of it lies beside (`model/atom-index.md` § 4.2,
 #: I7).
 PROVENANCE_SCHEMA = "molbuilder/slot-provenance@2"
 #: AN OLDER TRANSPORT CALCULATION'S WAY ON (`job-contracts.md` § 6.1b, the
@@ -110,7 +110,8 @@ FAMILY = Family.of(
 #: EVERY KEY A COMPOSITION RECORD STATES at @2 (:func:`write_compose_record`,
 #: the provenance `compose` builds) -- what its reader checks a file
 #: against: a key it does not know, a later molbuilder's, said reading and
-#: refused by prep (`engines/transport.md` § 1.1; `job-contracts.md` § 6.1b).
+#: refused by prep (`engines/transport.md` § 1.1, *The composition record*;
+#: `execution/job-contracts.md` § 6.1b).
 _PROVENANCE_KEYS = ("schema", "kind", "swap_electrodes", "slot", "citation",
                     "files", "warnings", "evidence", "relaxation", "frames")
 
@@ -169,7 +170,7 @@ def _unusable_cell(struct) -> Optional[str]:
 class ComposedJunction:
     """Everything the transport stages render from."""
     #: the relaxed, LABELED junction in TranSIESTA's order, carrying its
-    #: order record (`model/overview.md` § 2.2a)
+    #: order record (`model/atom-index.md` § 4)
     junction: Structure
     #: the same structure before the sort (relaxed positions, source
     #: order).  ``None`` on a record loaded back from the travelled
@@ -236,8 +237,9 @@ class CitedPair:
     structure: Structure          # every frame (`StructureCodec.load(frames=True)`)
     calculation: Dict[str, object]
     #: WHAT ITS READ SAID (`workingcopy_structure._READ_NOTICES`): a pair that
-    #: states no atom order, read as listed by user index (`model/overview.md`
-    #: § 2.2b, F4); one in an engine's order, put back in the user order.
+    #: states no atom order, read as listed by user index
+    #: (`model/atom-index.md` § 5.2, F4); one in an engine's order, put back in
+    #: the user order.
     said: Tuple = ()
     kind: ClassVar[str] = "pair"
 
@@ -381,10 +383,10 @@ def _classify_pair(path: Path) -> CitedPair:
             f"{path} carries no info.calculation -- it has no .molstruct.json "
             f"of its own -- so nothing says which settings its geometry was "
             f"optimized with.  {CITATION_CONDITION}.")
-    # A BUILDER'S READ (`model/overview.md` § 2.2a, I3, I8): the pair in the
+    # A BUILDER'S READ (`model/atom-index.md` § 4.2, I3, I8): the pair in the
     # user order -- an engine's record put back, a pair whose order nothing
-    # states refused -- and what the read says kept for the doors that tell
-    # a person (prep, the Transport tab).
+    # states refused -- and what the read says kept for the doors that tell a
+    # person (prep, the Transport tab).
     said: list = []
     try:
         struct = StructureCodec().load(path, frames=True, in_user_order=True,
@@ -460,9 +462,9 @@ def cited_frames(citation: str, tree_root: Path, folder=None) -> dict:
     pair's frames, a cited run's none; given the calculation's ``folder``
     once its first prep composed the junction, the frames it composed and
     ran (:func:`recorded_junction`, as the Results tab draws them,
-    `engines/transport.md` § 3.8.1), so a pair edited since is not shown as
-    the calculation's; a citation or a composed junction that does not read
-    answers why, in its words, so the folder still opens."""
+    `engines/transport-tab.md` § 2), so a pair edited since is not shown as the
+    calculation's; a citation or a composed junction that does not read answers
+    why, in its words, so the folder still opens."""
     from ..frame_average import answer
     if folder is not None:
         from .rung import compose_refusals
@@ -627,7 +629,7 @@ def _run_geometry(cited: CitedRun, kinds):
     # THE RUN'S GEOMETRY IN THE USER ORDER, through the run door's one read
     # (`runs.steps_of`): the relaxed junction and where it started, each
     # restored through the run's own order record -- and the composer sorts
-    # it for TranSIESTA from there (`model/overview.md` § 2.2a, I3, I4).  A
+    # it for TranSIESTA from there (`model/atom-index.md` § 4.2, I3, I4).  A
     # run whose order nothing states is refused by name (I9).
     from ..atom_permutation import PermutationError
     from ..deck_record import DeckRecordUnreadable
@@ -910,7 +912,7 @@ def write_compose_record(base_dir, composed: ComposedJunction) -> List[str]:
     from ..workingcopy_structure import StructureCodec
     base_dir = Path(base_dir)
     # THE ENGINE'S RECORD, in the engine's order with its order record in
-    # the sidecar (`model/overview.md` § 2.2a) -- the codec's one door for it.
+    # the sidecar (`model/atom-index.md` § 4) -- the codec's one door for it.
     StructureCodec().write(composed.junction,
                            base_dir / JUNCTION_GEOMETRY, engine_record=True)
     if composed.deck_text is not None:
@@ -955,9 +957,9 @@ def _pair_unchanged(cited: CitedPair, provenance, citation: str) -> None:
 
 def pair_changed_said(path, pinned) -> Optional[str]:
     """WHAT A PAGE SAYS OF A CALCULATION'S CITED PAIR no longer as its
-    record pinned it (`engines/transport.md` § 3.8.1): the pair at ``path``
-    against ``pinned`` (the record's ``files``, ``{file name: sha256}``) by
-    the one comparison the composition refuses on
+    record pinned it (`engines/transport-tab.md` § 2): the pair at ``path``
+    against ``pinned`` (the record's ``files``, ``{file name: sha256}``) by the
+    one comparison the composition refuses on
     (`workingcopy_structure.pair_files_changed`) -- the words with their way
     on, or ``None`` where both files are as pinned.  The frames a page draws
     are the ones the calculation ran, whatever became of the pair."""
@@ -1192,7 +1194,7 @@ def load_compose_record(base_dir, *, citation: str,
                    f"missing")
     deck_path = base_dir / JUNCTION_DECK
     # THE JUNCTION, IN THE ENGINE'S ORDER, CARRIES ITS OWN ORDER RECORD in its
-    # sidecar (`model/overview.md` § 2.2a, I7) -- none for an order the sort
+    # sidecar (`model/atom-index.md` § 4.2, I7) -- none for an order the sort
     # left as it was.
     try:
         recorded = recorded_junction(base_dir)

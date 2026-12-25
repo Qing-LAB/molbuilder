@@ -544,7 +544,7 @@ class TestTitleBelongsToTheGeometryFile:
                              ids=["the file load", "the paste"])
     def test_an_engine_records_title_reads_back_alone(
             self, tmp_path, isolated_projects_root, web_client, door):
-        """`model/overview.md` § 2.2b, the files table: an engine's record
+        """`model/atom-index.md` § 5.5, the files table: an engine's record
         says in its comment line, after the title, which index its atoms are
         listed by; read back, the title is the line without it -- through
         every door that reads a structure's text, the codec's one text read

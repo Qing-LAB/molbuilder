@@ -149,12 +149,12 @@ class _ProductSays:
     """A transmission point's fact: its conductance at E_F, G/G0 = T(E_F)
     -- the record's own rule (`conductance.at_fermi`) on its k-averaged
     transmission per spin channel, a polarized point's two channels
-    averaged, (T↑ + T↓)/2 (`engines/transport.md` § 2a.12) -- on the
-    values the record reads: TBtrans's text files, the point's own and, for
-    a point that shares energies with a finished point, its ``shared/``'s,
-    joined by the record's one join (`energies.joined`, § 2a.16), each
-    printed energy put on the point's grid, the energies its data file
-    holds; ``(None, why)`` where it gives none."""
+    averaged, (T↑ + T↓)/2 (`engines/transport-results.md`) -- on the values the
+    record reads: TBtrans's text files, the point's own and, for a point that
+    shares energies with a finished point, its ``shared/``'s, joined by the
+    record's one join (`energies.joined`, `engines/transport-reuse.md`), each
+    printed energy put on the point's grid, the energies its data file holds;
+    ``(None, why)`` where it gives none."""
 
     @staticmethod
     def fact(row, run_dir: Path, names, facts):
