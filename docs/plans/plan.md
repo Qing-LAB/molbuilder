@@ -25,7 +25,7 @@ How molbuilder got here, release by release, is
 
 ---
 
-## ▶ Where we are *(2026-12-23)*
+## ▶ Where we are *(2026-12-24)*
 
 **2.116.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
@@ -64,9 +64,11 @@ whole, the Results tab and the spectrum reading every movement of every run — 
 go on from, for every kind of run, and a stage prepared before 2.116.0 whose force constants would continue refused at
 launch, its group's prep named; 2.116.1 the proof walk's five findings fixed at their roots — the Molbuilder tab's
 two lines with one job each, the structure's conditions the viewer's, the ruler saying it is on in the viewer, axis
-titles fitted to their panels, the app's icon. The Sol validation runs are prepared in `molbuilder-proof` (the person launches them);
-the person's Sol junction run is prepared again on 2.116.0, then launched. What remains before the finish line is below, in
-order; everything after it, in its own section.
+titles fitted to their panels, the app's icon; 2.116.2 the person's word settled — a failed env check naming what the
+machine has to provide, the bond-check sentence's count, a refused filter saying why, the timeline's words, the
+bibliography typeset, the upload a file uploader that never replaces a file, and SLURM asked in every state, the one
+defect Sol's field tier found. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs can show*).
+What remains before the finish line is below, in order; everything after it, in its own section.
 
 ---
 
@@ -77,7 +79,24 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
-1. **The finish line's proof** — the full batch passed on 2.115.4's code
+1. **Sol, once 2.116.2 is pushed** (the person runs; one pass): Sol's checkout
+   brought to 2.116.2; the field tier again — last run 16 passed, 7 skipped,
+   1 failed, a job SLURM listed ended, fixed in 2.116.2 (`--states=all`) —
+   with its skip reasons shown, so the
+   field tests never run before (K27611-8, F0b-M7) are seen to run; `envs
+   doctor` and `envs bootstrap` (I1-013), their report read. Then the
+   finished runs read here (*Only the person's Sol runs can show*): CO₂ at 10
+   Ry, its spectra cut at 3 Ry, for § 3.1a's table row; CO₂'s *Refine Raman*
+   at 20 eV — its Raman read, and its files (about 0.8 MB) shipped as the
+   example with a refinement stage.
+2. **2.116.3 — the Spectrum tab's Send line follows the sidebar** (found on
+   Sol, 2026-12-24): a Send refused in one folder (*too high in the tree*)
+   kept its refusal under the button after the sidebar moved to another, the
+   line above it already naming the new folder — the line and the check
+   follow the sidebar (`web/tabs.md` § 3; `web/spectra.md` § 5); the
+   Structure optimization tab's read the same way; with whatever step 1's
+   reads find.
+3. **The finish line's proof** — the full batch passed on 2.115.4's code
    (`run all`, 9102 of 9102, 2026-12-22); the three roads walked in the
    browser on real runs, in a headless Chromium (the env's Playwright) on
    the dev server the person runs, by short step scripts with a screenshot
@@ -89,32 +108,6 @@ closes*).
    finish line reached — proposed with its cost, started only on the
    person's confirmation *(the person, 2026-12-24)* — then the person's word
    on the finish line.
-2. **2.116.2 — the person's word settled** *(the person, 2026-12-24:
-   "accept all")*, each as
-   [the check](?doc=archive/audits/2026-12-24-person-word-check.md)
-   recommends:
-   - `envs doctor` and `envs bootstrap`, when an env's check fails, also
-     say what the machine has to provide, through the one function
-     install's summary uses (`ops/installation.md`; `ops/env-framework.md`
-     § 4.4);
-   - Task setup's *Restart files carried between runs* reads *Restart
-     files copied between runs* (`web/task-setup.md` § 7.2;
-     `execution/job-system.md` *Four words*);
-   - the bond-check sentence says how many frames or snapshots leave the
-     harmonic picture (*in 4 of 512 snapshots*)
-     (`engines/vibration-frames.md` § 3.3);
-   - `envs/recipes.py`'s comment that ASE serves the monitor corrected;
-   - the catalogue's `required` key, its reader and its row deleted
-     (`engines/template.md`);
-   - a selection filter that fails says why, on the filter panel's line,
-     in the server's words (`web/molview.md` § 6.9);
-   - MolView's corner badge reads *Not on the timeline yet*; *Unsaved*
-     keeps the file's meaning (`web/molview.md` § 11.2; `web/tabs.md` § 6);
-   - pasted XYZ text read past its leading blank lines, the rule that
-     judged it XYZ (`model/structure.md` § 2.3);
-   - the bibliography's TeX marks — dashes, quotes, accents, a subscript —
-     shown as typeset text in a help reference, through the one reader,
-     every entry checked (`web/form-schema.md`, the help references).
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
@@ -127,7 +120,7 @@ None open.
 
 ---
 
-## Only the person's Sol runs can show (12)
+## Only the person's Sol runs can show (11)
 
 **The validation runs of 2026-12-18** (`molbuilder-proof`, prepared from the browser at 2.112.0, run on Sol): every one
 finished. The benchmark's own queue and time limit (2.112.0) on real headers — its trials `-p htc -q debug -t 0-00:15:00`, the
@@ -135,18 +128,27 @@ run `-p htc -q public -t 0-01:00:00`; `htc-debug`'s 2-job limit refused the thir
 bench` (2.112.2) named the winner of two and the launch that sends the third. The H-chain junction relaxed with its 20 held
 atoms held — trivially: an evenly spaced chain puts no force on its two free atoms. PySCF water (B3LYP/def2-SVP) 1639, 3791,
 3886 cm⁻¹, its IR and Raman as expected. SIESTA CO₂ at the medium tier: frequencies sound (622 ×2, 1301, 2381 cm⁻¹), every Raman
-strength about zero — the light across the molecule drives none of its 8.4–10 eV transitions (`engines/raman.md` R17). Next:
-CO₂'s *Refine Raman* at 20 eV (Raman in steps' first real run), then the H-chain's transport (`--one-job`).
+strength about zero — the light across the molecule drives none of its 8.4–10 eV transitions (`engines/raman.md` R17).
+**The runs of 2026-12-24** (prepared from the browser on 2.116.1, each on `htc-debug`, 15 min; the person launched them,
+two at a time, `htc-debug` holding two jobs): every one finished. CO₂'s *Refine Raman* at 20 eV (`spectrum/CO2`, group 2) —
+the frequencies the first stage's (622 ×2, 1301, 2381 cm⁻¹), IR from the Hirshfeld charges 5.5 ×2 and 259 km/mol; its Raman
+not yet read. CO₂ at 10 Ry (`spectrum/CO2-10Ry`, its carbon held, as the chapter's carried CO₂): relaxed in 5 steps, its
+force constants and 9 optical calls in one 15-minute job — 325 ×2, 1245 (IR 216 km/mol) and 1305 cm⁻¹; its spectra cut at 3 Ry
+not yet read. The H-chain's transport, five stages as one job (`--one-job`): G = 0.9999 G0 at 0 V, the one open channel of an
+evenly spaced chain. The monitor's field test inside a Sol job: 5 of 5.
 
+**The person's junction spectrum** (`1_4_BDET`, `spectrum/AuBDETAu_spectrum_kgrid551_Ry0_005_400Ry`): `coarse`'s
+force constants stopped at their 72-hour limit, 9 of 24 free atoms done; prepared again on 2.116.1, 2026-12-24, through
+the tunnel, and launched by the person as run-1 (job 5044413), going on at SIESTA's atom 302. Launched again if it
+stops at its limit; `medium` and `tight`, prepared by an older molbuilder, prepared again once `coarse` finishes.
 
-One pass on Sol: the field tier (`tests/field/`, last run 2026-10-17, here — one failed then, `test_ask_the_target.py::test_ask_reads_the_targets_answer_and_submits_nothing`, the `sbatch` path) and the checks below.
+The field tier on Sol, 2026-12-24: 16 passed, 7 skipped, 1 failed — `test_the_queue_says_why.py::test_a_job_the_scheduler_lists_ended_says_how_it_ended`, a job SLURM listed *TIMEOUT (TimeLimit)* read as no longer listed (fixed in 2.116.2); the `sbatch` path's failure of 2026-10-17 passes. The quiet output does not say which tests skipped; the next pass shows the skip reasons (*What runs next* 1).
 
-- **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1; the person, 2026-12-24: run it with the Sol batch) — One jobset run of the carried CO₂ at 10 Ry, its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. *Owner:* `science/vibrational-optical-response.md` § 3.1a
-- **A shipped example with a refinement stage** (2026-12-18; the person, 2026-12-24) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Decided after CO₂'s *Refine Raman* at 20 eV: if its files are small enough to ship, that run is the example; no run of its own. *Owner:* `engines/raman.md` § 3d; `engines/vibration-frames.md` § 6.1
+- **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1; the person, 2026-12-24: run it with the Sol batch) — the run of the carried CO₂ at 10 Ry finished (above); left: its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. *Owner:* `science/vibrational-optical-response.md` § 3.1a
+- **A shipped example with a refinement stage** (2026-12-18; the person, 2026-12-24) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Decided after CO₂'s *Refine Raman* at 20 eV: if its files are small enough to ship, that run is the example; no run of its own. It finished; its result files are about 0.8 MB (`spectra.json`, `spectra.nc`, `optical.nc`). *Owner:* `engines/raman.md` § 3d; `engines/vibration-frames.md` § 6.1
 - **the junction's check of the ladder** (V1) — Read the AuBDTAu run's (`spectrum/siesta-vib-updated`) modes as they finish, their spectra cut at 5/10/20 eV against 3 Ry. The scratch script `order/cutcheck.py` no longer needs a home: molbuilder now cuts the spectra itself (`postprocess.raman_view(cut_ev=)`, `spectra.raman.cut_estimate`, 2.110.0). *Owner:* `science/vibrational-optical-response.md` § 3.1a; `engines/vibration.md` § 5.12
 - **I1-007 BENCH-SHELF (I) — a later trial reports the shelf's memory peak** (V4) — On a bench card, every trial after a shelf's first may show the shelf's running memory peak, labelled *kernel counter*, as its own. The monitor reads the peak of its own cgroup, and all trials of a shelf share that cgroup. First confirm on one 2-trial shelf, then fix. *Owner:* web/bench-summary.md § 3; execution/run-reports.md § 2.1a
 - **I1-013 Sol's PySCF env and `netcdf4`** (V4) — Before a PySCF vibration runs on Sol, the person runs `molbuilder envs doctor`, then `envs bootstrap` there. Since 2.105.0 a plain bootstrap brings an existing env up to its recipe. A developer has nothing left to do. *Owner:* ops/installation.md; ops/env-framework.md § 4.4
-- **the monitor's cgroup v1 readings** (V4) — Run `tests/field/test_the_monitor_reads_its_job.py` once inside a Sol job (`srun --mem=8G -c 4 …`). It checks that the monitor's limit, cores and kernel peak match the job's request under cgroup v1. *Owner:* execution/run-reports.md § 2.1a
 - **each rank's cores** (V4) — Read the `molbuilder[rank i/n] … cpus=` lines in a Sol GPU run's session log. If a rank's threads share one core, decide binding flags for a GPU job under a scheduler and for CPU launches. A hybrid CPU build prints no such line yet. *Owner:* execution/running-a-job.md § 3.3
 - **K27611-8** (V6) — The doctor field test (`tests/field/test_the_manager_answers.py`) has never run. *Owner:* process/testing.md § 0 (tier 2)
 - **K2679-10** (V6) — The badge's *Queued* is seen only under a scheduler, so it goes with the Sol field pass. *Record unreadable* and *Not run* need a record broken by hand, so they are DROP?. The frame still being computed was done in 2.69.36. *Owner:* web/trajectory.md
@@ -204,7 +206,7 @@ Each new piece of science comes to the person as a design with its science first
 - **I2-200 the setup rows' engine-echo column** (V4) — A fourth column on the setup rows: the engine's own echo, for example TranSIESTA's `Number of poles = 42`, beside default, asked and used. The owning chapter no longer names this column, so if it is kept it is written there first. *Owner:* model/parse.md § 5d.3
 - **I2-202 a SIESTA vibration record's Host/CPU/GPU rows read "—"** (V4) — On the spectrum page, a SIESTA vibration's summary shows "—" for *CPU / threads* and *GPU*. Those rows read PySCF's keys, and a SIESTA result states none of them. *Owner:* web/spectra.md § 8; engines/vibration.md
 - **I2-205 the divergence symptoms, the monitor's warning, the runaway rule** (V4) — The six symptoms become findings in the run record and live warnings from the monitor: a set-up fault, charge not conserved, a negative coupling, potential runaway, stagnation, near the cap. *Owner:* model/parse.md § 5d.6; execution/run-reports.md § 5
-- **K26910-8** (V5) — A multi-model `.pdb` upload keeps only the first model and says nothing about the rest. It needs a note saying what was not read. *Owner:* model/structure.md § 2.4
+- **K26910-8** (V5) — A multi-model `.pdb`, when read (a load, a prep), keeps only the first model and says nothing about the rest. It needs a note saying what was not read. *Owner:* model/structure.md § 2.3
 - **K2684-11** (V5) — The sidebar's rows are still `option`s that each hold a menu button, which assistive technology reads poorly. *Owner:* web/ui-contract.md § 4.1; web/projects.md
 
 ### Inside — code and tests no one sees change (16)
