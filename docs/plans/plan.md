@@ -67,7 +67,9 @@ two lines with one job each, the structure's conditions the viewer's, the ruler 
 titles fitted to their panels, the app's icon; 2.116.2 the person's word settled — a failed env check naming what the
 machine has to provide, the bond-check sentence's count, a refused filter saying why, the timeline's words, the
 bibliography typeset, the upload a file uploader that never replaces a file, and SLURM asked in every state, the one
-defect Sol's field tier found. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs can show*).
+defect Sol's field tier found; 2.116.3 the line under Send emptied when the sidebar moves to another folder, on the
+Spectrum and Structure optimization tabs. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
 ---
@@ -79,13 +81,7 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
-1. **2.116.3 — the Spectrum tab's Send line follows the sidebar** (found on
-   Sol, 2026-12-24): a Send refused in one folder (*too high in the tree*)
-   kept its refusal under the button after the sidebar moved to another, the
-   line above it already naming the new folder — the line and the check
-   follow the sidebar (`web/tabs.md` § 3; `web/spectra.md` § 5); the
-   Structure optimization tab's read the same way.
-2. **The finish line's proof** — the full batch passed on 2.115.4's code
+1. **The finish line's proof** — the full batch passed on 2.115.4's code
    (`run all`, 9102 of 9102, 2026-12-22); the three roads walked in the
    browser on real runs, in a headless Chromium (the env's Playwright) on
    the dev server the person runs, by short step scripts with a screenshot
