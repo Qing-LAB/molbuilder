@@ -23,11 +23,17 @@ and each row's verdict with its evidence, the check's included (`check.md`),
 How molbuilder got here, release by release, is
 [`process/changelog.md`](?doc=process/changelog.md).
 
+**Ids in the items below:** VA, VOR and NM are the science chapters
+[`vibrational-averaging`](?doc=science/vibrational-averaging.md),
+[`vibrational-optical-response`](?doc=science/vibrational-optical-response.md) and
+[`normal-modes`](?doc=science/normal-modes.md); (V1)–(V6), I1-nnn, I2-nnn and the K-numbers are the
+row's id in the 2026-12-17 consolidation's files.
+
 ---
 
-## ▶ Where we are *(2026-12-24)*
+## ▶ Where we are *(2026-12-25)*
 
-**2.116.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.116.4** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -40,7 +46,7 @@ panel, and seven of the items before the proof; 2.111.2 seven more — the readi
 the layer's table said once, the Breit–Wigner reference, the access-control diagram, the transport
 notebook's two untested layouts, a blank name's caption, untrue chapter sentences — and the dropped
 markdown editor and the unreachable text pane removed; 2.111.3 the chapters in the pages' two words,
-*stage* and *time limit*; 2.111.4 the Raman record (`engines/raman.md`) and the Raman code audited for
+*stage* and *time limit*; 2.111.4 the Raman record (`archive/2026-12-24-raman.md`) and the Raman code audited for
 leftovers; 2.112.0 the benchmark's own queue and time limit on *What to measure* (`bench_allocation`), the
 queue card the production run's; 2.112.1 a note of what the server read that you clear from the
 notification bar stays cleared in this browser; 2.112.2 `summarize bench` ending with the benchmark's own next step
@@ -68,7 +74,10 @@ titles fitted to their panels, the app's icon; 2.116.2 the person's word settled
 machine has to provide, the bond-check sentence's count, a refused filter saying why, the timeline's words, the
 bibliography typeset, the upload a file uploader that never replaces a file, and SLURM asked in every state, the one
 defect Sol's field tier found; 2.116.3 the line under Send emptied when the sidebar moves to another folder, on the
-Spectrum and Structure optimization tabs. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+Spectrum and Structure optimization tabs; 2.116.4 the documents made ready for the whole-system round — two passes
+over the whole tree, the vibration and transport chapters split by subject, every link showing the path it opens,
+passages told twice consolidated into their homes with nothing lost, the sources still owed listed below, six pieces
+of dead code removed. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
 can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
@@ -113,7 +122,7 @@ run `-p htc -q public -t 0-01:00:00`; `htc-debug`'s 2-job limit refused the thir
 bench` (2.112.2) named the winner of two and the launch that sends the third. The H-chain junction relaxed with its 20 held
 atoms held — trivially: an evenly spaced chain puts no force on its two free atoms. PySCF water (B3LYP/def2-SVP) 1639, 3791,
 3886 cm⁻¹, its IR and Raman as expected. SIESTA CO₂ at the medium tier: frequencies sound (622 ×2, 1301, 2381 cm⁻¹), every Raman
-strength about zero — the light across the molecule drives none of its 8.4–10 eV transitions (`engines/raman.md` R17).
+strength about zero — the light across the molecule drives none of its 8.4–10 eV transitions (claim 17, `science/vibrational-optical-response.md` § 8a).
 **The runs of 2026-12-24** (prepared from the browser on 2.116.1, each on `htc-debug`, 15 min; the person launched them,
 two at a time, `htc-debug` holding two jobs): every one finished. CO₂'s *Refine Raman* at 20 eV (`spectrum/CO2`, group 2) —
 the frequencies the first stage's (622 ×2, 1301, 2381 cm⁻¹), IR from the Hirshfeld charges 5.5 ×2 and 259 km/mol; its Raman
@@ -129,7 +138,7 @@ with its skip reasons shown, so the
 field tests never run before (K27611-8, F0b-M7) are seen to run; `envs
 doctor` and `envs bootstrap` (I1-013), their report read. Then the
 finished runs read here (*Only the person's Sol runs can show*): CO₂ at 10
-Ry, its spectra cut at 3 Ry, for § 3.1a's table row; CO₂'s *Refine Raman*
+Ry, its spectra cut at 3 Ry, for § 3.1b's table row; CO₂'s *Refine Raman*
 at 20 eV — its Raman read, and its files (about 0.8 MB) shipped as the
 example with a refinement stage.
 
@@ -140,9 +149,9 @@ stops at its limit; `medium` and `tight`, prepared by an older molbuilder, prepa
 
 The field tier on Sol, 2026-12-24: 16 passed, 7 skipped, 1 failed — `test_the_queue_says_why.py::test_a_job_the_scheduler_lists_ended_says_how_it_ended`, a job SLURM listed *TIMEOUT (TimeLimit)* read as no longer listed (fixed in 2.116.2); the `sbatch` path's failure of 2026-10-17 passes. The quiet output does not say which tests skipped; the next pass shows the skip reasons (*The next pass on Sol*, above).
 
-- **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1; the person, 2026-12-24: run it with the Sol batch) — the run of the carried CO₂ at 10 Ry finished (above); left: its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. *Owner:* `science/vibrational-optical-response.md` § 3.1a
-- **A shipped example with a refinement stage** (2026-12-18; the person, 2026-12-24) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Decided after CO₂'s *Refine Raman* at 20 eV: if its files are small enough to ship, that run is the example; no run of its own. It finished; its result files are about 0.8 MB (`spectra.json`, `spectra.nc`, `optical.nc`). *Owner:* `engines/raman.md` § 3d; `engines/vibration-frames.md` § 6.1
-- **the junction's check of the ladder** (V1) — Read the AuBDTAu run's (`spectrum/siesta-vib-updated`) modes as they finish, their spectra cut at 5/10/20 eV against 3 Ry. The scratch script `order/cutcheck.py` no longer needs a home: molbuilder now cuts the spectra itself (`postprocess.raman_view(cut_ev=)`, `spectra.raman.cut_estimate`, 2.110.0). *Owner:* `science/vibrational-optical-response.md` § 3.1a; `engines/vibration.md` § 5.12
+- **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1; the person, 2026-12-24: run it with the Sol batch) — the run of the carried CO₂ at 10 Ry finished (above); left: its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. *Owner:* `science/vibrational-optical-response.md` § 3.1b
+- **A shipped example with a refinement stage** (2026-12-18; the person, 2026-12-24) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Decided after CO₂'s *Refine Raman* at 20 eV: if its files are small enough to ship, that run is the example; no run of its own. It finished; its result files are about 0.8 MB (`spectra.json`, `spectra.nc`, `optical.nc`). *Owner:* `web/spectra.md` § 3.3; `engines/vibration-frames.md` § 6.1
+- **the junction's check of the ladder** (V1) — Read the AuBDTAu run's (`spectrum/siesta-vib-updated`) modes as they finish, their spectra cut at 5/10/20 eV against 3 Ry. The scratch script `order/cutcheck.py` no longer needs a home: molbuilder now cuts the spectra itself (`postprocess.raman_view(cut_ev=)`, `spectra.raman.cut_estimate`, 2.110.0). *Owner:* `science/vibrational-optical-response.md` § 3.1c; `engines/vibration-raman.md` § 3
 - **I1-007 BENCH-SHELF (I) — a later trial reports the shelf's memory peak** (V4) — On a bench card, every trial after a shelf's first may show the shelf's running memory peak, labelled *kernel counter*, as its own. The monitor reads the peak of its own cgroup, and all trials of a shelf share that cgroup. First confirm on one 2-trial shelf, then fix. *Owner:* web/bench-summary.md § 3; execution/run-reports.md § 2.1a
 - **I1-013 Sol's PySCF env and `netcdf4`** (V4) — Before a PySCF vibration runs on Sol, the person runs `molbuilder envs doctor`, then `envs bootstrap` there. Since 2.105.0 a plain bootstrap brings an existing env up to its recipe. A developer has nothing left to do. *Owner:* ops/installation.md; ops/env-framework.md § 4.4
 - **each rank's cores** (V4) — Read the `molbuilder[rank i/n] … cpus=` lines in a Sol GPU run's session log. If a rank's threads share one core, decide binding flags for a GPU job under a scheduler and for CPU launches. A hybrid CPU build prints no such line yet. *Owner:* execution/running-a-job.md § 3.3
@@ -158,43 +167,86 @@ The field tier on Sol, 2026-12-24: 16 passed, 7 skipped, 1 failed — `test_the_
 
 Each new piece of science comes to the person as a design with its science first. An item's design, where it has one, is in [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) (§ 1ag, § 1ah, § 5e, § 9.2), [`archive/2026-10-31-plan-consolidation.md`](?doc=archive/2026-10-31-plan-consolidation.md) (LEAD1, K22, § 1ac, S13) or [`archive/2026-12-01-vibration-designs-moved-out.md`](?doc=archive/2026-12-01-vibration-designs-moved-out.md) (the response screen, the `electronic` kind's keys and decisions D1–D8).
 
+### Sources still owed (21)
+
+Each is marked *(source needed)* in its chapter *(the person, 2026-12-25: a statement with no source says where it
+comes from where the project's record shows it, else is marked and listed here)*; a source found is added to
+`science/references.bib` and cited `[Key]`, or the statement is said to be molbuilder's own choice and why.
+
+- *Science.* Marder2010's chapter for a noble-metal cluster's spin
+  (`science/validation.md` § 2.1; "Ch. 17" unconfirmed). The Fan–Debye–Waller
+  and polaron terms, and Mahan's notation (`science/vibrational-averaging.md`
+  § 5.6; candidate: Giustino, *Rev. Mod. Phys.* 89, 015003, 2017). The ASE
+  projection pull request (`science/normal-modes.md` § 3.3). Methanol's
+  measured polarizability, its CRC edition and table (`science/normal-modes.md`
+  § 4a.1, and the frames notebook that prints it). The NIST atomic weights'
+  URL, version and authors (`[NISTAtomicWeights]`). The low modes' share of
+  the vibrational entropy (`engines/vibration.md` § 4.7, the generated caveat
+  `normal_modes.LOW_MODES_CAVEAT`; candidate: Grimme 2012). A phosphate
+  monoester's second pKa (`model/chemistry.md` § 1; candidate unverified), the
+  electronegativity order of binary formulae (§ 3a; candidate: IUPAC Red Book
+  2005), Pauling1960's chapter and page. The size of an exchange–correlation
+  mismatch within one family, a PBE pseudopotential in a PBEsol run or the
+  reverse, "about 1–2 kcal/mol" (`science/pseudopotentials.md` C2).
+  VASP's `EDIFFG` page for the surface force convention `EDIFFG = -0.01`
+  (`engines/tuning.md` § 2.3 and its References).
+- *Measurements to name.* The junction's Raman run of "about two hours an
+  optical call" — its cutoff, ranks and folder (`science/vibrational-optical-response.md`
+  § 0.3); the broadening and the part of α the junction's cutoff table was
+  read at (§ 3.1b; `scripts/science_figures.py` records neither). TranSIESTA's
+  memory per rank (`execution/job-request.md` § 3.1a; TBtrans's half is
+  measured). The template tiers' quality numbers (`engines/tuning.md` § 1);
+  "plain B3LYP is not publishable above ~10 atoms" (`engines/tuning.md` § 2.9,
+  `engines/pyscf.md` § 6). Three geometry thresholds — the image-distance
+  ratio 3, the 6 Å, the 1 D dipole (`science/overview.md` § 4). The browser's
+  limit of 16 drawing contexts (`web/vibrationview.md` § 9.3a; our 2026-10-15
+  measurement saw sixteen). molbuilder's own SIESTA builds agreeing within
+  about 1e-5 eV in the total energy across their build options
+  (`engines/siesta.md` § 7.1; no run on record).
+- *Bibliography entries owed.* The optimizers and integrators the engines
+  chapters cite by author and year (`engines/tuning.md`, `engines/pyscf.md`,
+  `engines/siesta.md` lists: Hestenes & Stiefel 1952, Polak & Ribière 1969,
+  Johnson 1988, Bitzek 2006, Schlegel 2011 and others) — each entry checked
+  against the publisher, then cited `[Key]`. `science/refs/README.md`'s open-copy
+  check for the six keys `science/normal-modes.md` § 11 added since 2026-09-21.
+
 ### New science, and the runs that would validate it (27)
 
 - **A relaxed junction carried into a cheaper vibration — the runs that would settle it** (2026-12-21) — Four runs, none made: the force at the carried geometry under each candidate cheaper model (the vibration's settings with the relaxation's k-points, grid cutoff or energy shift), which leaves a small force; the force constants under the relaxation's settings and the vibration's at one geometry, the cheaper model's error against the relaxation's; one mode's Raman at two optical k-point grids at a junction; the free region grown by one gold layer, then two. *Owner:* `science/relaxation-to-spectrum.md` § 10
-- **Raman's claims to investigate** (2026-12-18) — Sixteen claims the chapters make about the Raman numbers (R1–R16), each with what it rests on — the code, an argument, a paper, an estimate, an assumption — some reasonable, some possibly wrong or overstated; none settled (the person: "make sure that the notes says that these need further investigation"). *Owner:* `engines/raman.md` § 4
-- **SIESTA's ε₂ summed over spin channels** (V1) — Not yet checked on a spin-polarised SIESTA vibration run; none of the three roads makes one. *Owner:* `engines/vibration.md` (the optical calls)
+- **Raman's claims to investigate** (2026-12-18) — Seventeen claims the chapters make about the Raman numbers (claims 1–17), each with what it rests on — the code, an argument, a paper, an estimate, an assumption — some reasonable, some possibly wrong or overstated; none settled (the person: "make sure that the notes says that these need further investigation"). *Owner:* `science/vibrational-optical-response.md` § 8a
+- **SIESTA's ε₂ summed over spin channels** (V1) — Not yet checked on a spin-polarised SIESTA vibration run; none of the three roads makes one. *Owner:* `engines/vibration-raman.md` § 2 (the spectrum, the spin channels summed)
 - **I1-028 the `electronic` kind (§ 5.10 ④), energies along a mode (§ 1ac's B)** (V3) — A calculation kind with one periodic SCF per frame of a frame set: E_F, the free atoms' PDOS, resonances, levels (with sisl) and charges at each frame. Decided D4 and D5 (the person, 2026-09-28: "make it clear the difference between pySCF and siesta…"). Only sisl, D5, is built. *Owner:* `engines/vibration.md` § 5.10; VA § 5.7.7
-- **I1-029 M4-d, the measured intensity's factors** (V3) — Apply the laser's (ν̃_L−ν̃)⁴ and the temperature factor to the Raman strength on request, on both engines, with the plain strength kept beside it. The person, 2026-10-26: "add the Stokes shift factor as an option later". *Owner:* VOR § 3.2a; `engines/vibration.md` § 5.11
+- **I1-029 M4-d, the measured intensity's factors** (V3) — Apply the laser's (ν̃_L−ν̃)⁴ and the temperature factor to the Raman strength on request, on both engines, with the plain strength kept beside it. The person, 2026-10-26: "add the Stokes shift factor as an option later". *Owner:* VOR § 3.2a; `engines/vibration-raman.md` § 2
 - **I1-033 a transport point's SCF trouble signs (P4)** (V3) — Six device symptoms are not yet judged or said, once each per point: a set-up fault, charge not conserved, an unphysical coupling, potential runaway, stagnation, near the cap. Today the record's only finding is `asked-not-used`, and dQ is recorded raw. *Owner:* `model/parse.md` § 5d.6
-- **I1-034 corrections to a junction's electronic structure (δH: DFT+Σ, rigid shift, tuned hybrid), § 1ag** (V3) — The framework is unbuilt: a correction as a record, one δH written by sisl and read by TBtrans's `TBT.dH`, so only the transmission runs again; corrected and uncorrected T(E) side by side; help on when a correction applies. The design's five steps and its verified facts are § 1ag. *Owner:* `engines/transport.md` § 2a.12 (*Three settings move an energy*)
+- **I1-034 corrections to a junction's electronic structure (δH: DFT+Σ, rigid shift, tuned hybrid), § 1ag** (V3) — The framework is unbuilt: a correction as a record, one δH written by sisl and read by TBtrans's `TBT.dH`, so only the transmission runs again; corrected and uncorrected T(E) side by side; help on when a correction applies. The design's five steps and its verified facts are § 1ag. *Owner:* `engines/transport-results.md` § 9 (*Three settings move an energy*)
 - **One lead's Fermi level shifted by a stated amount** (the person, 2026-12-17: *"include also #3 in further investigation too"*) — TranSIESTA's `TS.Elec.<name>.delta-Ef` moves one lead's chemical potential, self-consistently in the device; molbuilder does not offer it today (the manual: it makes sense only in special cases; `engines/transport.md` § 2a's *Three settings move an energy*). To be investigated with the correction to the molecule's levels above: what it answers that a δH or `TS.dQ fermi` does not, when it applies, and whether to offer it. *Owner:* `engines/transport.md` § 2a
 - **I2-028 mode-by-mode intensity cross-check against an external code** (V3) — The infrared and Raman strengths have not been compared mode by mode with Gaussian, ORCA or Turbomole, so absolute strengths carry that caveat. *Owner:* `engines/vibration.md` § 9; NM § 4a.7
 - **§ 1ac's proofs 3a and 3b, water on both engines** (V3 VOR1, RF-S5; V4 I1-010, I1-011; `check.md`) — SIESTA's infrared and Raman against PySCF's on one molecule whose answer is known independently, mode by mode and in rank (the Raman like-for-like rule is VOR § 3.2's). Not Sol-only: water in a box runs here; the person's to schedule. *Owner:* `science/vibrational-optical-response.md` (*Not compared*)
 - **I2-029 four held systems through the whole road** (V3) — Not run through the whole road: acetylene with both C held, NH₃ with its three H held, an empty held list reproducing the free path exactly, the water dimer with one molecule held. They exist as rank-rule rows only. *Owner:* `engines/vibration.md` § 9
-- **I2-030 mode matching across free sets and across engines (V1.24)** (V3) — Narrowed. Matching two calculations over the same free atoms is built (`Vibration.aligned_to`, "another method, another displacement step"). Still open: matching across different free sets (an enlarged active region; a free molecule's modes onto a junction's). *Owner:* NM § 4b.9; `engines/vibration.md` § 6.11 part 6
+- **I2-030 mode matching across free sets and across engines (V1.24)** (V3) — Narrowed. Matching two calculations over the same free atoms is built (`Vibration.aligned_to`, "another method, another displacement step"). Still open: matching across different free sets (an enlarged active region; a free molecule's modes onto a junction's). *Owner:* NM § 4b.9; `engines/vibration-record.md` § 6 (`v.aligned_to`)
 - **I2-031 Δρ maps along a mode (V1.26)** (V3) — The density difference between ±Q from SIESTA's grid, two SCFs per mode. Its decision is still owed: D4 has it riding on the `electronic` kind's frames (I1-028). *Owner:* NM § 4b.7, § 4b.9
 - **I2-033 the response screen ①, ④, ⑤, ⑥** (V3) — Unbuilt: ①'s whole-body share of each mode (`rigid_share`); ⑤, the summary across a frame set's frames (`<label>.mode-response.json`); ⑥, the ranking table. ④ is I1-028. Built: ①'s element shares and bond stretches (2.90.0), ② and ③. *Owner:* `engines/vibration.md` § 5.10; VA § 5.7.7
 - **I2-034 the measured δ + mesh comparison on H₂ (V1.23/V1.38)** (V3) — The sweep already takes a mesh stage beside the δ stages. Still to do: run the H₂ ladder with a mesh stage and say whether the 10–22 cm⁻¹ drift is the grid. *Owner:* NM § 4b.6 C; `engines/vibration.md` § 5.9
 - **I2-035 LEAD1, one lead run serving both electrodes** (V3) — Not designed in the chapter and not built. When the right lead block is the left one shifted (translation, never mirror, within 0.001 Å), one lead run serves both: a note at citation and a template choice, off by default. The person, 2026-10-14: "this can be done with a note to the user…", "You, with a note", "Prep refuses, naming it". It saves a lead run, ~15 h on AuBDTAu. Neighbour: `molbuilder modify --help`'s `registry=B:+z` / `registry=A:-z` example is still to be checked as a shifted pair. *Owner:* `engines/transport.md` § 3.1 and its decision table
 - **I2-049 e–ph coupling from `FC.Save.dHS`; Born-charge IR on SIESTA (V1.15)** (V3) — Unbuilt: the electron–vibration coupling per mode from SIESTA's dH/dS (the inelastic-tunnelling route), and the Berry-phase Born-charge infrared, which serves an insulating crystal only. The keyword's presence in the shipped SIESTA is to be checked when this is taken up. *Owner:* `engines/vibration.md` § 5.6 (level two); NM § 4b.9
-- **I2-082 transport's convergence sweep (S13)** (V3) — Not built: a mode that varies the transverse k, `MeshCutoff` or electrode thickness and reports where T(E_F) stops moving. The same follow-up names a PySCF-NEGF backend. *Owner:* `engines/transport.md` (*Follow-up*, l.6985)
+- **I2-082 transport's convergence sweep (S13)** (V3) — Not built: a mode that varies the transverse k, `MeshCutoff` or electrode thickness and reports where T(E_F) stops moving. The same follow-up names a PySCF-NEGF backend. *Owner:* `engines/transport.md` § 8 (*Follow-up*)
 - **I2-142 Raman/IR finite-difference steps untested for convergence; ΔF ≫ σ_F not estimated** (V3) — Narrowed. The force-constant step's convergence is read through a ladder of stages (§ 5.9), and since 2.110.0 a Raman step can be varied in a *Refine Raman* stage and read across stages. No measurement of either is recorded, and the force noise σ_F is still not estimated. *Owner:* NM § 4b.6 C
 - **I2-145 displaced points seeded from the equilibrium density** (V3) — PySCF's displaced SCFs (the IR/Raman sweep, the probe's nodes) start from the init guess, not the equilibrium density (`dm0`). SIESTA's are already seeded (the optical calls read fc's `.DM`). A speed-up; no answer changes. *Owner:* `engines/vibration.md` § 4 (PySCF route)
 - **I2-171 a person's engine text as an input (§ 5e)** (V3) — Not started. Per engine, an addition is an input the writer places, emitted once, recorded, with an include switch and the collision said. The three questions § 5e leaves open (does the zone survive; what the card shows on a collision, which under today's advisory rule is a note; ordering among additions) are the person's when this is taken up. *Owner:* `engines/template.md` § 9.2
 - **I2-210 per-atom starting spins (K22)** (V3) — A person cannot set each atom's starting moment (`DM.InitSpin`, written nowhere). A broken-symmetry or antiparallel state starts from SIESTA's ferromagnetic guess. To be designed with its science, then a polarized junction run end to end. *Owner:* `science/chemistry-correctness.md` § 2a.4; `model/structure-annotations.md` (a value channel)
-- **I2-223 ATOM as an optional extra check (§ 9.2)** (V3) — Not started. ATOM would be found under the root as 3DNA is (licence: no bundling), and its `pt` transferability and log-derivative ghost checks would be enabled when present. Its open choices are the person's: a PSML→VPS path or only the formats ATOM reads; `atm` built in an env or not; per prep or on demand. *Owner:* `science/pseudopotentials.md` § 3
+- **I2-223 ATOM as an optional extra check (§ 9.2)** (V3) — Not started. ATOM would be found under the root as 3DNA is (licence: no bundling), and its `pt` transferability and log-derivative ghost checks would be enabled when present. Its open choices are the person's: a PSML→VPS path or only the formats ATOM reads; `atm` built in an env or not; per prep or on demand. Its design: [`archive/2026-11-19-plan-consolidation.md`](?doc=archive/2026-11-19-plan-consolidation.md) § 9.2. *Owner:* `science/pseudopotentials.md` § 3
 - **NM-A V1.22 a warning threshold on the force constants' asymmetry** (V3) — `fc_asymmetry_max_ev_ang2` is recorded and shown in the sweep table, never judged. A note would need a scientific threshold (on an axial block the number says nothing). *Owner:* NM § 4b.6 C, § 4b.9
 - **NM-A V1.27 a molecule-projected frontier quantity for a cluster on PySCF** (V3) — The probe's levels on a gold cluster are metal states. A quantity projected on the molecule (PySCF's analogue of a PDOS) is not computed; the nodes and g_ν are built. *Owner:* NM § 4b.5 G, § 4b.9
 - **RF-S1 a joint state of two modes (near-degenerate modes; a degenerate pair under circular light)** (V3) — No call exists. It needs a density matrix over both modes' levels. The design record is `archive/2026-11-26-vibration-frames-steps-design.md`; "built when a case needs it". *Owner:* VA § 2c.2, § 2d.4, § 2e.5
-- **F0c-R1-S** (V5) — Is a fixed-spin optical frame's ε₂ filled against one Fermi level? Needs a measured check on an H₂O triplet. Close to *SIESTA's ε₂ summed over spin channels* above. *Owner:* science/vibrational-optical-response.md; engines/vibration.md § 5.11
+- **F0c-R1-S** (V5) — Is a fixed-spin optical frame's ε₂ filled against one Fermi level? Needs a measured check on an H₂O triplet. Close to *SIESTA's ε₂ summed over spin channels* above. *Owner:* science/vibrational-optical-response.md; engines/vibration-siesta-run.md
 
-### Features the three roads do not need (14)
+### Features the three roads do not need (19)
 
 - **A3 a deck naming the description that produced it (a hash in its PROVENANCE block)** (V2) — A deck copied out of its folder could be traced to its description. Inside the folder a hand edit is already told (`prep.as_written`). The person kept the idea, not built (2026-11-05, *"i agree to your ... #3"*). *Owner:* execution/job-contracts.md (deck record)
 - **A5 a real fully relativistic pseudopotential (PseudoDojo `nc-fr`), `relativity="dirac"` read as spin-orbit** (V2) — No fully relativistic fixture yet. All 11 PSML fixtures are `scalar`; the reader's `dirac` → spin-orbit mapping is untested on a real file. Comes with the first spin-orbit calculation. *Owner:* science/pseudopotentials.md
 - **I2-166 the gcc 15 migration against the GPU SIESTA pin** (V4) — When conda-forge moves OpenMPI and libxc to gcc 15, the SIESTA envs (the GPU build too) stop solving and name the `libgfortran5` ceiling. At that point `kpoint_t.F90` is re-measured under gfortran 15 and the gcc pin is moved. That is an env change, so it needs the person's yes. *Owner:* ops/installation.md § 6.1, § 6.3
 - **U-PDB — PDB, later `.cif`** (V4) — What more molbuilder reads from a PDB, such as its `CRYST1` cell, and later `.cif`. The user, 2026-11-04: "pdb (and maybe later .cif) file support should be a separate plan - these are not urgent for now". *Owner:* model/parse.md (coords); model/structure.md
-- **U-NAMES — names lost on a SIESTA read-back** (V4) — A structure read back from a finished SIESTA relaxation or transport run should keep its atom names, residue names and numbers, chains and title, as a SIESTA vibration's record already does. The user, 2026-11-04: "Later". *Owner:* model/structure.md; model/overview.md § 2.2b
+- **U-NAMES — names lost on a SIESTA read-back** (V4) — A structure read back from a finished SIESTA relaxation or transport run should keep its atom names, residue names and numbers, chains and title, as a SIESTA vibration's record already does. The user, 2026-11-04: "Later". *Owner:* model/structure.md; model/atom-index.md § 5
 - **I1-121 N11 release 2 — the page split** (V4) — The Transport tab becomes the one editor of a transport calculation's physics, before and after Describe. Task setup shows that physics read-only and keeps the machine, groups, run cards and Prep (the user, 2026-10-23). handover-procedure.md § 6 still states the older rule (2026-10-11): after Describe, Task setup edits it, as for every kind. *Owner:* web/tabs.md § 4; web/task-setup.md § 5.3; web/handover-procedure.md § 6
 - **I1-122 each control's run time** (V4) — On the extension panel, each control would say how long the finished runs it would redo took. The reader it lacked now exists (the engine's wall time from the session log, shown on the Run panel), so only the panel's use is missing. It goes with I1-121. *Owner:* web/tabs.md § 4
 - **I2-196 a PySCF vibration compared with its relaxation by engine alone** (V4) — A PySCF vibration on a structure PySCF relaxed at another basis or functional should be told so, as a SIESTA one is. That needs a PySCF deck's level of theory read back. The ledger sent this row to K18/I2-209, which was closed as a duplicate of § 1am step 3 although no reader was built, so it lives here. *Owner:* engines/pyscf.md (the `_optimized.xyz` row); model/parse.md § 5b
@@ -204,8 +256,13 @@ Each new piece of science comes to the person as a design with its science first
 - **I2-205 the divergence symptoms, the monitor's warning, the runaway rule** (V4) — The six symptoms become findings in the run record and live warnings from the monitor: a set-up fault, charge not conserved, a negative coupling, potential runaway, stagnation, near the cap. *Owner:* model/parse.md § 5d.6; execution/run-reports.md § 5
 - **K26910-8** (V5) — A multi-model `.pdb`, when read (a load, a prep), keeps only the first model and says nothing about the rest. It needs a note saying what was not read. *Owner:* model/structure.md § 2.3
 - **K2684-11** (V5) — The sidebar's rows are still `option`s that each hold a menu button, which assistive technology reads poorly. *Owner:* web/ui-contract.md § 4.1; web/projects.md
+- **Value channels on MolView and in a selection** (2026-12-24, from `model/structure-annotations.md` § 7) — MolView carries an atom's value channels and shows none, and the server resolves no `by_value` selection rule. *Owner:* `model/structure-annotations.md`; `web/molview.md`
+- **A run's status on the Results tab** (2026-12-24, from `web/results.md` § 0.4) — `/api/results/dir` serves how a run is doing; only the Run panel's verdict and the trajectory badge show it. *Owner:* `web/results.md`
+- **Task setup's two widths as container queries** (2026-12-24, from `web/ui-contract.md` § 3) — its rows (720px) and its fit row (40rem) sit in a card beside the sidebar, where a media query cannot see the card's width; each becomes a container query, as `.ts-asks` did. *Owner:* `web/ui-contract.md` § 3
+- **One focus look for every control** (2026-12-24, from `web/ui-contract.md` § 4) — the sidebar's rows and create buttons glow, its drawer toggle and the load monitor's toggle change their ground with no ring, other buttons and links take the browser's ring. *Owner:* `web/ui-contract.md` § 4
+- **The projects sidebar's unbuilt conveniences** (2026-12-24; only those the person wants) — two open browser tabs kept in step; a lock that lasts a reload; upload progress; per-operation time limits; a modified-time column; a sort control; a `.md` opened straight in the Documents tab. *Owner:* `web/projects.md`
 
-### Inside — code and tests no one sees change (16)
+### Inside — code and tests no one sees change (20)
 
 - **tests that reach inside a page or a module** (V1; moved from *The person's word*, 2026-12-24: which tests exist is the developer's call) — 38 lifts of a page's functions out of its source remain, in 7 test files and `support/spectra_page.py` (used by 8 tests); `modify`'s own `_build_ase_slab` and `_get_fcc_lattice` are imported by 5 test files (`test_cell`, `test_modify`, `test_seam`, `test_fcc_cell_shapes`, `test_add_slab`). Each rewritten to drive the page, or through `modify`'s public functions, or kept as a named low-level check, said in the chapter. *Owner:* `process/testing.md`
 - **page tests on the page's own DOM** (V1) — 13 `*_js.py` tests still give the module a hand-made `document` (MolView's DOM stand-in among them); move each to `run_node(dom=)` or `served_page`; with them go `page-busy.js`'s `_canPaint` and the findings renderer's plain-text branch (K2694-7), which exist only for the hand-made documents, and `test_results_file_picker_js.py`'s server rows built by hand (F4-R2-F9). No effect a person sees; the chapter states the count. *Owner:* `process/testing.md` § 4
@@ -215,14 +272,18 @@ Each new piece of science comes to the person as a design with its science first
 - **private names imported by another module** (V1) — About 38 imports still take a `_` name from another file (e.g. `vibration_frames` ← `vibration._largest_of_geometries`, `transport/deck` ← `siesta.input._restart_group_lines`, `transport/wizard` ← `transiesta._find_electrode_regions`). Each should be made public or moved to its one user. No effect a person sees. *Owner:* `process/conventions.md`
 - **`resolved_from` in the trajectory answer** (V1) — The server still sends `resolved_from` and no page, test or chapter reads it; remove the one key. No effect a person sees. *Owner:* `web/web-api.md`
 - **PySCF's embedded structure record handled by key outside its owner** (V1) — `pyscf/input.py` still trims the codec's payload by `MAP_KEY`, and `pyscf/script_input.py` still sets `schema_version` aside by hand. Each should ask the structure module. No fault today. *Owner:* `model/structure.md`
-- **the transport report's *shares N of M energies* sentence** (V1) — The page still builds the sentence from the record's `shared` counts, beside the server's own wording of the reuse. The record should carry the sentence and the page show it. The words are the same today, so no fault. *Owner:* `engines/transport.md` § 2a.16; `web/results.md`
+- **the transport report's *shares N of M energies* sentence** (V1) — The page still builds the sentence from the record's `shared` counts, beside the server's own wording of the reuse. The record should carry the sentence and the page show it. The words are the same today, so no fault. *Owner:* `engines/transport-reuse.md` § 8; `web/results.md`
 - **the set check on a large crystal** (V1) — Reading a result still runs the symmetry finder again, trying each of the lattice's operations on its own (2.6 s for a 72-free-atom Au(111) slab, 4.3 s for a 64-atom Si cell). Finding the point operations once and adding the translations would make it a fraction of that. None of the roads has such a cell. *Owner:* `engines/vibration.md` § 4.5
 - **K2681-5** (V6) — The page side of the served words in Task setup's stage table (its header, picker, cells and hover) still has no page test. Only the route's payload is tested. *Owner:* web/task-setup.md § 5
 - **K2682-8** (V5) — Add slab with its lattice box emptied (it sends nothing and says so) still has no page test. "2.67.12" never shipped. *Owner:* web/tabs.md (slab panel); process/testing.md
 - **K26914-4** (V5) — `test_web_files`' fixture still puts files and `spectrum/BDT` straight at the projects root, which no door does. Other tests build tree folders by hand. Each should be made through the road's doors. *Owner:* process/testing.md § 3
 - **the suite's sandboxes a killed run leaves** (O-TESTS, `check.md`) — each test process makes `/tmp/molbuilder-suite-*` and removes it at exit, which a killed run skips (`tests/conftest.py` l. 84–85); 186 are in /tmp today. *Owner:* `process/testing.md` § 2b
-- **imports against the layer rules** (2.110.2's residue, `check.md`) — `runfiles` and `kind_table` (L1, `architecture.md` § 3) import `runpoints`, which is not in the L1 index, inside three functions (`runfiles.py` l. 1962, `kind_table.py` l. 542, 1207); `parse/dirs/setup.py` (floor 1) imports `script_emit` (floor 3) once, l. 136 (`execution/architecture.md` § 2). Each import moves to where its rule puts it, or the index names the module. *Owner:* `architecture.md` § 3; `execution/architecture.md` § 2
+- **imports against the layer rules** (2.110.2's residue, `check.md`) — `runfiles` and `kind_table` (L1, `architecture.md` § 3) import `runpoints`, which is not in the L1 index, inside three functions (`runfiles.reader`, `kind_table._run_of_points`, `kind_table.part`). Each import moves to where its rule puts it, or the index names the module. *Owner:* `architecture.md` § 3; `execution/architecture.md` § 2
 - **K2680-7** (V6) — No test checks the catalogue's `engine_default` values against the engine itself, for example against SIESTA's own fdf log (`# default value`). `TS.dQ buffer` is still written in no test deck. *Owner:* engines/template.md § 5
+- **Checkpointing's owed tests** (2026-12-24, from `execution/checkpointing.md`) — each rule's test is designed in `checkpointing.md` § 11; write it, or drop it by `process/testing.md` § 3b: A3 for a group's first launch and for Task setup's Save; S1 (a save untracking what an older save tracked); S2 (a run writes only inside its run folder); S3 (`continued_from` names a run that exists, or `null`); S4 (no prep, launch or run edits `task.json` or `job-request.json`); S5's run half (no run changes the calculation's id); S6 (a restored group prepped again: *nothing to write*); L8 (an ended run's files never differ at a later save). The code holds all eight today. *Owner:* `execution/checkpointing.md` § 11
+- **One key for "a proxy is in front"** (2026-12-24, from `ops/access-control.md` § 4.2) — `auth.trust_proxy` (one hop, with sign-in) and `rate_limit.trust_proxy` (the limiter takes the first `X-Forwarded-For` entry, which a visitor can write) answer one question twice; one key, read once. *Owner:* `configuration.md`
+- **The screenshots** (2026-12-24, from `process/screenshots.md`) — the demo project the chapter and `scripts/capture-readme-screenshots.py` name (`projects/BDT/`) is on no machine and in no commit: the person names it, or says how to make one; `tab-bar.png` and the nav strip of `hero-molbuilder.png` show five tabs of six; `results-bundle-card.png` has no row in the chapter; the manifest's *Used in README §* column and its re-capture line name root-README sections that no longer exist (the root README shows only `hero-molbuilder.png`). *Owner:* `process/screenshots.md`
+- **Task setup's asks measured with a folder open** (2026-12-24, from `web/ui-contract.md` § 3) — the layout test opens each tab empty, where the card holding `.ts-asks` is hidden, so nothing measures the asks inside their card at a 1024 px window. *Owner:* `web/ui-contract.md` § 3
 
 ### Far future — molbuilder on PyPI (4)
 
@@ -241,7 +302,7 @@ future plan. it's not an priority".)* Nothing of it is built.
 - **Nothing stops a calculation the person set** *(the user, 2026-11-18)*: a
   scientific finding is said and the run goes as set; an engine's own stop is
   said as information and the deck written as asked *(2026-11-02)*. What may
-  still be an error is [`science/overview.md`](?doc=science/overview.md) § 4's.
+  still be an error is [`science/overview.md`](?doc=science/overview.md) § 3's.
   **Every check advisory, scientific and reasonable** *(the user, 2026-12-04:
   "You're not replacing the user or decide for the user. You are just a …
   tool to reduce the amount of work user needs to set up the engine to run
