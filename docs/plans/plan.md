@@ -79,24 +79,13 @@ person's yes, the code, each new test seen failing on the last release at its
 assertion, the review rounds, the fixes, one e2e run, last (*How a release
 closes*).
 
-1. **Sol, once 2.116.2 is pushed** (the person runs; one pass): Sol's checkout
-   brought to 2.116.2; the field tier again — last run 16 passed, 7 skipped,
-   1 failed, a job SLURM listed ended, fixed in 2.116.2 (`--states=all`) —
-   with its skip reasons shown, so the
-   field tests never run before (K27611-8, F0b-M7) are seen to run; `envs
-   doctor` and `envs bootstrap` (I1-013), their report read. Then the
-   finished runs read here (*Only the person's Sol runs can show*): CO₂ at 10
-   Ry, its spectra cut at 3 Ry, for § 3.1a's table row; CO₂'s *Refine Raman*
-   at 20 eV — its Raman read, and its files (about 0.8 MB) shipped as the
-   example with a refinement stage.
-2. **2.116.3 — the Spectrum tab's Send line follows the sidebar** (found on
+1. **2.116.3 — the Spectrum tab's Send line follows the sidebar** (found on
    Sol, 2026-12-24): a Send refused in one folder (*too high in the tree*)
    kept its refusal under the button after the sidebar moved to another, the
    line above it already naming the new folder — the line and the check
    follow the sidebar (`web/tabs.md` § 3; `web/spectra.md` § 5); the
-   Structure optimization tab's read the same way; with whatever step 1's
-   reads find.
-3. **The finish line's proof** — the full batch passed on 2.115.4's code
+   Structure optimization tab's read the same way.
+2. **The finish line's proof** — the full batch passed on 2.115.4's code
    (`run all`, 9102 of 9102, 2026-12-22); the three roads walked in the
    browser on real runs, in a headless Chromium (the env's Playwright) on
    the dev server the person runs, by short step scripts with a screenshot
@@ -137,12 +126,23 @@ force constants and 9 optical calls in one 15-minute job — 325 ×2, 1245 (IR 2
 not yet read. The H-chain's transport, five stages as one job (`--one-job`): G = 0.9999 G0 at 0 V, the one open channel of an
 evenly spaced chain. The monitor's field test inside a Sol job: 5 of 5.
 
+**The next pass on Sol** (the person runs; one pass, later — *the person, 2026-12-24: "put the sol test in later plan/step"*): Sol's checkout
+brought to 2.116.2; the field tier again — last run 16 passed, 7 skipped,
+1 failed, a job SLURM listed ended, fixed in 2.116.2 (`--states=all`) —
+with its skip reasons shown, so the
+field tests never run before (K27611-8, F0b-M7) are seen to run; `envs
+doctor` and `envs bootstrap` (I1-013), their report read. Then the
+finished runs read here (*Only the person's Sol runs can show*): CO₂ at 10
+Ry, its spectra cut at 3 Ry, for § 3.1a's table row; CO₂'s *Refine Raman*
+at 20 eV — its Raman read, and its files (about 0.8 MB) shipped as the
+example with a refinement stage.
+
 **The person's junction spectrum** (`1_4_BDET`, `spectrum/AuBDETAu_spectrum_kgrid551_Ry0_005_400Ry`): `coarse`'s
 force constants stopped at their 72-hour limit, 9 of 24 free atoms done; prepared again on 2.116.1, 2026-12-24, through
 the tunnel, and launched by the person as run-1 (job 5044413), going on at SIESTA's atom 302. Launched again if it
 stops at its limit; `medium` and `tight`, prepared by an older molbuilder, prepared again once `coarse` finishes.
 
-The field tier on Sol, 2026-12-24: 16 passed, 7 skipped, 1 failed — `test_the_queue_says_why.py::test_a_job_the_scheduler_lists_ended_says_how_it_ended`, a job SLURM listed *TIMEOUT (TimeLimit)* read as no longer listed (fixed in 2.116.2); the `sbatch` path's failure of 2026-10-17 passes. The quiet output does not say which tests skipped; the next pass shows the skip reasons (*What runs next* 1).
+The field tier on Sol, 2026-12-24: 16 passed, 7 skipped, 1 failed — `test_the_queue_says_why.py::test_a_job_the_scheduler_lists_ended_says_how_it_ended`, a job SLURM listed *TIMEOUT (TimeLimit)* read as no longer listed (fixed in 2.116.2); the `sbatch` path's failure of 2026-10-17 passes. The quiet output does not say which tests skipped; the next pass shows the skip reasons (*The next pass on Sol*, above).
 
 - **CO₂'s active stretch at 10 Ry vs 3 Ry** (V1; the person, 2026-12-24: run it with the Sol batch) — the run of the carried CO₂ at 10 Ry finished (above); left: its spectra cut at 3 Ry, to replace the table row that is likely the inactive 1250 cm⁻¹ stretch. The chapter already says the row is likely the inactive stretch and gives the active one's 0.35 %. *Owner:* `science/vibrational-optical-response.md` § 3.1a
 - **A shipped example with a refinement stage** (2026-12-18; the person, 2026-12-24) — no shipped example reads a calculation with a *Refine Raman* stage: the vibration-frames notebook calls `raman_stages` on the one-stage CO₂. Decided after CO₂'s *Refine Raman* at 20 eV: if its files are small enough to ship, that run is the example; no run of its own. It finished; its result files are about 0.8 MB (`spectra.json`, `spectra.nc`, `optical.nc`). *Owner:* `engines/raman.md` § 3d; `engines/vibration-frames.md` § 6.1
