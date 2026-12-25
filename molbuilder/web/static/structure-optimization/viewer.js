@@ -147,14 +147,15 @@ import { ask } from "../lib/server.js";
         pyscf:  debounce(() => refreshPreflight("pyscf"),  250),
     };
 
-    // WHERE A SEND WRITES, said beside it, and each live check asked again
-    // of the folder as the sidebar moves (`tabs.md` § 3).
+    // WHERE A SEND WRITES, said beside it, each live check asked again of
+    // the folder as the sidebar moves and the last Send's answer emptied
+    // (`tabs.md` § 3).
     window.molbuilder.runtime.whenReady("projects").then((proj) =>
         window.molbuilder.taskHandover.followWhere(
             proj, document.getElementById("send-where"), () => {
                 refreshPreflightDebounced.siesta();
                 refreshPreflightDebounced.pyscf();
-            }));
+            }, _handoverSay));
 
     // ----- Tabs (SIESTA / PySCF) -------------------------------------
     // One switcher for both tabs that offer two engine forms
@@ -480,7 +481,9 @@ import { ask } from "../lib/server.js";
     function _handoverSay(kind, text) {
         const n = document.getElementById("handover-status");
         if (!n) return;
-        n.hidden = false;
+        // EMPTY, IT RESTS HIDDEN, as the page ships it: the follower empties
+        // it at a folder move (`taskHandover.followWhere`, `tabs.md` § 3).
+        n.hidden = !text;
         // THE ONE STATUS WRITER (`lib/status.js`); page-shell owns the look.
         window.molbuilder.status.set(n, text, kind);
     }

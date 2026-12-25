@@ -5500,12 +5500,14 @@
         const hasGenerateSide = Boolean(els.formContainer);
         if (hasGenerateSide) {
             _on(els.sendBtn, "click", sendToTaskSetup);
-            // WHERE A SEND WRITES, said beside it, and the live check asked
-            // again of the folder as the sidebar moves (`tabs.md` § 3).
+            // WHERE A SEND WRITES, said beside it, the live check asked
+            // again of the folder as the sidebar moves and the last Send's
+            // answer emptied (`tabs.md` § 3).
             root.molbuilder.runtime.whenReady("projects").then((proj) =>
                 root.molbuilder.taskHandover.followWhere(
                     proj, document.getElementById("send-where"),
-                    refreshPreflightDebounced));
+                    refreshPreflightDebounced,
+                    (kind, msg) => setStatus(els.sendStatus, msg, kind)));
             // Live science check on every edit -- in every part the form is
             // drawn in: the charge and spin in the chemistry card, the
             // shared settings above the strip and each engine's own below

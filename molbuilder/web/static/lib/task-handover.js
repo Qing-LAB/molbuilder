@@ -23,7 +23,9 @@
  *
  *   send({
  *     projects,     // window.molbuilder.projects (the file layer)
- *     say,          // (kind, message) -> void; kinds: ok|muted|warn|error
+ *     say,          // (kind, message) -> void; kinds: ok|muted|warn|error,
+ *                   //   or null, the neutral line -- (null, "") empties it
+ *                   //   (`followWhere`, at a folder move)
  *     showFindings, // (issues[]) -> void -- the tab's findings panel,
  *                   //   through lib/validation-findings.js (science/
  *                   //   validation.md § 4.1 R2, R2a: a notice IS a finding,
@@ -108,8 +110,12 @@
 
     /* ...SAID BESIDE THE SEND, and followed as the sidebar moves: ``el``
      * names the folder, or asks for one; ``onMove()`` is told each time the
-     * folder changes -- the tab's live check asked again of the new one. */
-    function followWhere(projects, el, onMove) {
+     * folder changes -- the tab's live check asked again of the new one;
+     * ``say``, the tab's Send line (`send`'s ``say``), emptied then: the last
+     * Send's answer spoke of the folder left, and kept it reads as the new
+     * one's (`tabs.md` § 3).  A file clicked in the same folder, or a Send's
+     * own write announcing it, moves nothing. */
+    function followWhere(projects, el, onMove, say) {
         let last = null;
         projects.onChange(() => {
             const w = where(projects);
@@ -120,6 +126,7 @@
             if (el && el.textContent !== words) el.textContent = words;
             if (w.into !== last) {
                 last = w.into;
+                if (typeof say === "function") say(null, "");
                 if (typeof onMove === "function") onMove(w.into);
             }
         });

@@ -269,3 +269,29 @@ def test_a_send_hands_over_a_vibration_with_what_the_form_says(
     items = {i.name: i.value
              for i in read_template(template.read_text()).items}
     assert items["compute_raman"] is True, items.get("compute_raman")
+
+
+def test_a_sends_answer_goes_when_the_sidebar_moves(
+        page, app_at, isolated_projects_root):
+    """`tabs.md` § 3 *(found on Sol, 2026-12-24)*, on the Spectrum tab as on
+    the Structure optimization tab (`spectra.md` § 5): a Send refused in one
+    folder, the sidebar moved to another, the line under the button empty.
+
+    THE SILENT FAILURE: the refusal, *too high in the tree*, kept under the
+    button while the line above it names the folder a Send would write into
+    now -- the Sol walk's finding."""
+    from playwright.sync_api import expect
+    from molbuilder.projects import ensure_structure_dir
+    from support.sidebar import WAIT_MS, walk_to
+    calc = ensure_structure_dir("proj", "spectrum", "water-moves").resolve()
+    _water_picked(page, app_at, calc)
+    page.locator("#load-from-sidebar-btn").click()
+    expect(page.locator("#info-atoms")).to_have_text("3", timeout=WAIT_MS)
+    status = page.locator("#send-status")
+    walk_to(page, calc.parent)
+    page.locator("#send-to-task-setup").click()
+    expect(status).to_contain_text("too high in the tree", timeout=WAIT_MS)
+    walk_to(page, calc)
+    expect(page.locator("#send-where")).to_contain_text(
+        "proj/spectrum/water-moves", timeout=WAIT_MS)
+    expect(status).to_have_text("", timeout=WAIT_MS)

@@ -371,8 +371,13 @@ Send says where a Send writes — the folder selected in the sidebar, or that
 one is to be picked first — and the live check asks of that same folder, so
 SIESTA's pseudopotentials are checked against the files there first, the
 verdict the Send gives (`handover-procedure.md` § 2.2), before the click. The
-sidebar moving, both follow. One read of the folder serves the Send, the line
-and the check (`taskHandover.where`); the Spectrum tab does the same
+sidebar moving, both follow, and **the last Send's answer under the button
+goes**: it spoke of the folder left — *Wrote … into* it, or its refusal, *too
+high in the tree* — and kept, it reads as the new folder's *(found on Sol,
+2026-12-24)*; the findings panel shows the live check of the new folder. One
+read of the folder serves the Send, the line and the check
+(`taskHandover.where`), and one follower moves the line, the check and the
+Send's answer (`taskHandover.followWhere`); the Spectrum tab does the same
 ([`spectra.md`](?doc=web/spectra.md) § 5).
 
 What the tab writes today is the DESCRIPTION, via Send to Task setup: the

@@ -708,6 +708,34 @@ class TestSendToTaskSetup:
         assert [i for i in said if i.get("where") == "config.psml_lib"
                 and i.get("severity") == "error"], said
 
+    def test_a_sends_answer_goes_when_the_sidebar_moves(
+            self, page, app_at, isolated_projects_root):
+        """`tabs.md` § 3 *(found on Sol, 2026-12-24)*: the line under Send is
+        the last Send's answer, of the folder it went to -- the sidebar moved
+        to another folder, it goes, *Wrote … into* and a refusal alike; a file
+        clicked in the same folder moves nothing.  Empty, the line rests
+        hidden, as before any Send.
+
+        THE SILENT FAILURE: a refusal, *too high in the tree*, kept under the
+        button once the sidebar stands where a Send would write, read as
+        that folder's."""
+        from playwright.sync_api import expect
+        calc, xyz = self._calc_dir()
+        status = page.locator("#handover-status")
+        self._open_on(page, app_at, calc)
+        _use(page, xyz, 3)
+        expect(status).to_be_hidden(timeout=WAIT_MS)
+        self._send(page)
+        walk_to(page, xyz)
+        expect(status).to_contain_text("Wrote", timeout=WAIT_MS)
+        expect(status).to_be_visible(timeout=WAIT_MS)
+        walk_to(page, calc.parent)
+        expect(status).to_be_hidden(timeout=WAIT_MS)
+        self._send(page, says="too high in the tree")
+        expect(status).to_be_visible(timeout=WAIT_MS)
+        walk_to(page, calc)
+        expect(status).to_be_hidden(timeout=WAIT_MS)
+
     def test_send_keeps_what_the_live_check_says(
             self, page, app_at, isolated_projects_root):
         """A Send adds its findings to the live check's and clears none
