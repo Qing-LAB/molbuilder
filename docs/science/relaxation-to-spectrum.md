@@ -63,7 +63,7 @@ starting point")*.
 >   a tenth wider or narrower at 300 K, a few percent on the average
 >   transmission in a model of one contact bond (§ 8).
 > - **What is measured, estimated, derived, not known** — § 9; what would
->   settle the rest — § 10.
+>   settle the rest, and why none of it is run — § 10.
 
 ---
 
@@ -822,8 +822,11 @@ spread's ratio from the table above.
 | one mode's Raman at two optical k-point grids at a junction | whether the ratios between modes hold at the coarser grid (§ 6.3) |
 | the free region grown by one gold layer, then two | how much the clamped neighbours stiffen the contact modes (§ 2.2), apart from the settings' error |
 
-These runs are open work, kept in [`plans/plan.md`](?doc=plans/plan.md)
-(*New science, and the runs that would validate it*).
+None of them is planned *(the person, 2026-12-26: "don't need any run. we
+know the limit.")*. The limit is § 5.2's and § 8.2's: the molecule's modes
+and their frames within a few percent, the contact mode's frequency and
+spread within about a tenth; the low modes that move mostly gold are not
+used, since no setting here makes them accurate.
 
 ---
 
