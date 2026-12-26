@@ -284,8 +284,10 @@ carries because a test cannot) and `docs/process/conventions.md`.
 ## Milestones
 
 - **The finish line** (plan, *What runs next*): a whole-system round is due
-  before the person calls the finish line reached. It is proposed with its
-  cost and starts only on the person's confirmation.
+  before the person calls the finish line reached. It runs in twelve stages,
+  one part or half of one each (plan, *The whole-system round, in stages*,
+  the person, 2026-12-25); each stage is proposed with its cost and starts
+  only on the person's word.
 
 ## Not a finding here
 

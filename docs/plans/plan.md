@@ -98,13 +98,47 @@ closes*).
    for the walk")*, on 2.116.0, 2026-12-23: they passed (H₂ optimized;
    water's vibration by SIESTA and by PySCF; a hydrogen chain's transport,
    G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
-   2.116.1. Left: a whole-system round, due before the person calls the
-   finish line reached — proposed with its cost, started only on the
-   person's confirmation *(the person, 2026-12-24)* — then the person's word
-   on the finish line.
+   2.116.1. Left: the whole-system round, in twelve stages (below), then the
+   person's word on the finish line.
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
+
+---
+
+## The whole-system round, in stages (12)
+
+*(The person, 2026-12-25: "split the full review into milestones/stages such that we can afford to finish it step by
+step … it needs to be done gradually".)* The round as the profile defines it reads about 540,000 lines whole —
+104,000 of documents, 270,000 of code, 165,000 of tests — about 140 readers and 60M tokens for the reading alone,
+80–110M with the fixes and their review. In stages it costs the same and is paid one stage at a time.
+
+**How a stage runs.** It starts only on the person's word, its cost said first. Its chapters and code are read whole,
+in slices of about 8,000 lines: each slice by a correctness reader and a discipline reader, its tests by a
+notes-and-tests reader, its pages by a pages reader. Every finding is checked against the code and its chapter, and
+brought to the person before any fix. The fixes close as a release (*How a release closes*), read by new readers,
+then a reader of the last fixes. A finding in a later stage's part goes into that stage's line below, unless it
+breaks a road now. A stage closed stays closed: a later change to its part is read by that change's own rounds.
+
+**The order** is the layers', bottom up, so each stage reads on parts already read. The lines are documents and code;
+the tests are the stage's own. The tokens are estimates (about 0.45M a reader), the fixes included.
+
+| stage | part (profile, *Parts*) | lines | readers | tokens |
+|---|---|---|---|---|
+| 1 | **structures** — `docs/model/` but parse and datafiles | 16,500 | about 7 | about 5M |
+| 2 | **reading results** — `model/parse.md`, `model/datafiles.md` | 23,000 | about 7 | about 5M |
+| 3 | **science** — `docs/science/` | 20,000 | about 7 | about 5M |
+| 4 | **engines** — builders, SIESTA, PySCF, the template, settings | 35,000 | about 12 | about 9M |
+| 5 | **the vibration and its spectra** | 37,000 | about 12 | about 9M |
+| 6 | **transport** | 21,000 | about 7 | about 5M |
+| 7 | **jobs and runs of points** — the jobset, prep, the run scripts | 45,000 | about 14 | about 10M |
+| 8 | **run files, the monitor, the scheduler, the benchmark** | 32,000 | about 10 | about 7M |
+| 9 | **installing and serving** — `docs/ops/` | 20,000 | about 7 | about 5M |
+| 10 | **the viewers** — MolView, VibrationView, the trajectory, the spectrum chart | 58,000 | about 21 | about 14M |
+| 11 | **the tabs and the server** — the other `docs/web/` chapters | 52,000 | about 18 | about 12M |
+| 12 | **the spine, and across the parts** — the CLI, process, tools; the three roads walked through every part, the shared answers | 18,000 | about 11 | about 8M |
+
+Findings carried to a later stage: none yet.
 
 ---
 
