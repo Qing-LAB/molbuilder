@@ -98,8 +98,8 @@ closes*).
    for the walk")*, on 2.116.0, 2026-12-23: they passed (H₂ optimized;
    water's vibration by SIESTA and by PySCF; a hydrogen chain's transport,
    G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
-   2.116.1. Left: the whole-system round, in twelve stages (below), then the
-   person's word on the finish line.
+   2.116.1. Left: the whole-system round, one stage a week beside the other
+   work (below), then the person's word on the finish line.
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
@@ -111,9 +111,12 @@ molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 *(The person, 2026-12-25: "split the full review into milestones/stages such that we can afford to finish it step by
 step … it needs to be done gradually".)* The round as the profile defines it reads about 540,000 lines whole —
 104,000 of documents, 270,000 of code, 165,000 of tests — about 140 readers and 60M tokens for the reading alone,
-80–110M with the fixes and their review. In stages it costs the same and is paid one stage at a time.
+80–110M with the fixes and their review. In stages it costs the same and is paid one stage at a time: **one stage a
+week, beside the other work** *(the person, 2026-12-25: "let's make a weekly plan so each weeek we can do one step.
+meanwhile, there are other planned item we need to focus now. i think the document and code are in reasonable shape,
+with potential issues but manageable")*.
 
-**How a stage runs.** It starts only on the person's word, its cost said first. Its chapters and code are read whole,
+**How a stage runs.** It is proposed in its week, its cost said first, and starts on the person's word. Its chapters and code are read whole,
 in slices of about 8,000 lines: each slice by a correctness reader and a discipline reader, its tests by a
 notes-and-tests reader, its pages by a pages reader. Every finding is checked against the code and its chapter, and
 brought to the person before any fix. The fixes close as a release (*How a release closes*), read by new readers,
@@ -123,20 +126,20 @@ breaks a road now. A stage closed stays closed: a later change to its part is re
 **The order** is the layers', bottom up, so each stage reads on parts already read. The lines are documents and code;
 the tests are the stage's own. The tokens are estimates (about 0.45M a reader), the fixes included.
 
-| stage | part (profile, *Parts*) | lines | readers | tokens |
-|---|---|---|---|---|
-| 1 | **structures** — `docs/model/` but parse and datafiles | 16,500 | about 7 | about 5M |
-| 2 | **reading results** — `model/parse.md`, `model/datafiles.md` | 23,000 | about 7 | about 5M |
-| 3 | **science** — `docs/science/` | 20,000 | about 7 | about 5M |
-| 4 | **engines** — builders, SIESTA, PySCF, the template, settings | 35,000 | about 12 | about 9M |
-| 5 | **the vibration and its spectra** | 37,000 | about 12 | about 9M |
-| 6 | **transport** | 21,000 | about 7 | about 5M |
-| 7 | **jobs and runs of points** — the jobset, prep, the run scripts | 45,000 | about 14 | about 10M |
-| 8 | **run files, the monitor, the scheduler, the benchmark** | 32,000 | about 10 | about 7M |
-| 9 | **installing and serving** — `docs/ops/` | 20,000 | about 7 | about 5M |
-| 10 | **the viewers** — MolView, VibrationView, the trajectory, the spectrum chart | 58,000 | about 21 | about 14M |
-| 11 | **the tabs and the server** — the other `docs/web/` chapters | 52,000 | about 18 | about 12M |
-| 12 | **the spine, and across the parts** — the CLI, process, tools; the three roads walked through every part, the shared answers | 18,000 | about 11 | about 8M |
+| stage | week of | part (profile, *Parts*) | lines | readers | tokens |
+|---|---|---|---|---|---|
+| 1 | 2026-12-28 | **structures** — `docs/model/` but parse and datafiles | 16,500 | about 7 | about 5M |
+| 2 | 2027-01-04 | **reading results** — `model/parse.md`, `model/datafiles.md` | 23,000 | about 7 | about 5M |
+| 3 | 2027-01-11 | **science** — `docs/science/` | 20,000 | about 7 | about 5M |
+| 4 | 2027-01-18 | **engines** — builders, SIESTA, PySCF, the template, settings | 35,000 | about 12 | about 9M |
+| 5 | 2027-01-25 | **the vibration and its spectra** | 37,000 | about 12 | about 9M |
+| 6 | 2027-02-01 | **transport** | 21,000 | about 7 | about 5M |
+| 7 | 2027-02-08 | **jobs and runs of points** — the jobset, prep, the run scripts | 45,000 | about 14 | about 10M |
+| 8 | 2027-02-15 | **run files, the monitor, the scheduler, the benchmark** | 32,000 | about 10 | about 7M |
+| 9 | 2027-02-22 | **installing and serving** — `docs/ops/` | 20,000 | about 7 | about 5M |
+| 10 | 2027-03-01 | **the viewers** — MolView, VibrationView, the trajectory, the spectrum chart | 58,000 | about 21 | about 14M |
+| 11 | 2027-03-08 | **the tabs and the server** — the other `docs/web/` chapters | 52,000 | about 18 | about 12M |
+| 12 | 2027-03-15 | **the spine, and across the parts** — the CLI, process, tools; the three roads walked through every part, the shared answers | 18,000 | about 11 | about 8M |
 
 Findings carried to a later stage: none yet.
 
