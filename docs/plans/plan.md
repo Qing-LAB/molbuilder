@@ -247,9 +247,8 @@ comes from where the project's record shows it, else is marked and listed here)*
   against the publisher, then cited `[Key]`. `science/refs/README.md`'s open-copy
   check for the six keys `science/normal-modes.md` § 11 added since 2026-09-21.
 
-### New science, and the runs that would validate it (26)
+### New science, and the runs that would validate it (25)
 
-- **Raman's claims to investigate** (2026-12-18) — Seventeen claims the chapters make about the Raman numbers (claims 1–17), each with what it rests on — the code, an argument, a paper, an estimate, an assumption — some reasonable, some possibly wrong or overstated; none settled (the person: "make sure that the notes says that these need further investigation"). *Owner:* `science/vibrational-optical-response.md` § 8a
 - **SIESTA's ε₂ summed over spin channels** (V1) — Not yet checked on a spin-polarised SIESTA vibration run; none of the three roads makes one. *Owner:* `engines/vibration-raman.md` § 2 (the spectrum, the spin channels summed)
 - **I1-028 the `electronic` kind (§ 5.10 ④), energies along a mode (§ 1ac's B)** (V3) — A calculation kind with one periodic SCF per frame of a frame set: E_F, the free atoms' PDOS, resonances, levels (with sisl) and charges at each frame. Decided D4 and D5 (the person, 2026-09-28: "make it clear the difference between pySCF and siesta…"). Only sisl, D5, is built. *Owner:* `engines/vibration.md` § 5.10; VA § 5.7.7
 - **I1-029 M4-d, the measured intensity's factors** (V3) — Apply the laser's (ν̃_L−ν̃)⁴ and the temperature factor to the Raman strength on request, on both engines, with the plain strength kept beside it. The person, 2026-10-26: "add the Stokes shift factor as an option later". *Owner:* VOR § 3.2a; `engines/vibration-raman.md` § 2
