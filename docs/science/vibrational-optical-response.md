@@ -129,8 +129,9 @@ default, another chosen before the run (the item *Light along*,
 | **4. The displacement** | nothing: the frames' spread in the state asked, and the outermost move, from the result (§ 4) | the *Write frame set…* dialog, the command line's `frameset from-mode`, `outermost_move` ([`web/spectra.md`](?doc=web/spectra.md) § 4.3; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2, § 6) |
 
 Step 3's polarizability is the whole cell's (§ 3.4), its static value shown
-beside the laser's; in a cell holding metal the value at the laser is the
-one to read, and the static one is not defined there (§ 3.1).
+beside the laser's; in a cell holding metal the static one is not defined
+(§ 3.1), and the laser's is the steadier of the two, read for how the modes
+compare, not shown to be a property of the cell (§ 3.2a; claim 4, § 8a).
 
 ```mermaid
 flowchart TD
@@ -1296,7 +1297,8 @@ orientations, is $\langle\alpha'^{\,2}_{\hat e\hat e}\rangle =
 (45a'^2 + 4\gamma'^2)/45$ (checked by sampling random rotations of a random
 tensor): related, not the same number — and the engines differ besides in
 theory (independent states against coupled-perturbed) and in colour (the
-laser against static).
+laser against static), so the two are not compared like for like; no
+molecule has been run on both (§ 7, *Not compared*; claim 10, § 8a).
 
 **Reported**: for each chosen mode, $R_\nu(\hat e)$ from the whole cell's
 change (§ 3.4), $R_\nu(\hat e)/\max_{\nu'}R_{\nu'}(\hat e)$, whether it is
@@ -1483,10 +1485,11 @@ run / second run):
   how much of such a line SIESTA kept, and widened to 0.1 eV after the run
   the two keep different amounts. Read at the first run's own width,
   0.027 eV, the runs are 0.6 % apart: 3,942 and 3,967 Å⁴/amu.
-- **So the strength at the laser is the one to read.** It is taken at a
-  width of 0.1–0.2 eV, as published work takes it (§ 3.1). In a cell holding
-  a metal, the static column is a number the settings make, not a property
-  of the cell.
+- **So the strength at the laser is the steadier one, and the one ranked.**
+  It is taken at a width of 0.1–0.2 eV, as published work takes it (§ 3.1).
+  In a cell holding a metal, the static column is a number the settings
+  make, not a property of the cell; the laser's is not shown to be one
+  either — the junction's polarizability at 633 nm is negative (§ 3.1b).
 
 **What the laser does not change**: the polarizability is taken at the
 laser's frequency for the light going in and coming out — the usual
@@ -1758,11 +1761,13 @@ both engines' classes take. On the carried CO₂:
 
 - **Independent states.** SIESTA's "simplest approach": transitions between
   the self-consistent states, with no correction for the field the response
-  itself creates (no local-field effects). For aromatic molecules such
-  uncoupled polarizabilities run about twice the coupled ones, an error
-  largely the same for every mode [Apra2020]; coupled density-functional
-  Raman activities of small molecules match experiment well [Halls1999].
-  Ratios between modes therefore carry more than the absolute values.
+  itself creates (no local-field effects). For aromatic molecules on their
+  own such uncoupled polarizabilities run about twice the coupled ones, an
+  error largely the same for every mode [Apra2020]; coupled
+  density-functional Raman activities of small molecules match experiment
+  well [Halls1999]. Whether the error is the same for every mode of a
+  molecule between gold — so that the ratios between modes carry more than
+  the absolute values — is not shown (claims 2 and 3, § 8a).
 - **A difference of large numbers.** The metal's transitions are large; the
   contact's change is kept, the far gold's cancels only where it is computed
   alike at both displacements (§ 3.1), so the derivative is a small difference
@@ -1835,8 +1840,10 @@ mode part of the signal, not noise [Zayak2011, Oren2012], and splits no
 periodic cell's derivative into a molecule's part — junction theory
 projects the polarizability on the molecule instead [Galperin2008]. $\alpha$
 is taken both static and at the laser's frequency, the laser's the one the
-strength is ranked by (§ 3.1) — beside a metal, the laser's the only one
-defined.
+strength is ranked by (§ 3.1) — beside a metal the static one is not
+defined, and the laser's is the steadier, not shown to be a property of the
+cell (claim 4, § 8a). How much of a mode's strength is the molecule's and how
+much the gold's is not known on any junction (claim 5, § 8a).
 
 **Computed by** — the held carbon's charge at every step, from the charges
 the result keeps (§ 1a); its change along each mode, from the free atoms'
@@ -2140,8 +2147,8 @@ same number.
 2. **Independent states** (Raman): SIESTA's optical calculation, without
    local-field effects (§ 3.3; claim 1, § 8a).
 3. **The metal** (Raman): no free-electron (Drude) term is added, so the
-   static value beside a metal is not defined and the laser's is the one to
-   read; the contact gold's response is kept in the whole cell's number; the far gold cancels between the frames
+   static value beside a metal is not defined and the laser's is the
+   steadier, not shown to be a property of the cell; the contact gold's response is kept in the whole cell's number; the far gold cancels between the frames
    only where it is computed alike at both; a free atom that is part of the
    metal can make $\alpha$ jump with the displacement (§ 3.1; claims 4
    and 5, § 8a).
@@ -2157,7 +2164,7 @@ same number.
 
 ---
 
-## 8a. The Raman claims still to be investigated
+## 8a. The Raman claims, and where each stands
 
 *(The person, 2026-12-18: "put this discussion into a Raman-specific
 document so we can keep track of it. we need context and make sure that the
@@ -2168,26 +2175,37 @@ The chapters make claims about how far the Raman numbers can be trusted —
 this one, [`engines/vibration.md`](?doc=engines/vibration.md) (PySCF's
 Raman, § 4.6), [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) and [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) (SIESTA's) and
 [`science/normal-modes.md`](?doc=science/normal-modes.md). Each is listed here as
-the chapter makes it, numbered claim 1 to claim 17 (cited so from another
+the chapter made it, numbered claim 1 to claim 17 (cited so from another
 document too: *claim 17 of § 8a*), with what it rests on: **the code** —
 what molbuilder or the engine does by construction; **argued** — reasoned
 in a chapter, not measured; **paper** — a cited publication, not measured
 here; **estimated** — scaled from a measurement; **assumption** — a premise
 of the method; **not shown** — asserted, and no run shows it yet;
-**refuted** — a run showed it wrong. **Each needs further investigation:
-for a row resting on the code, the fact is the code's and what it costs is
-open (claim 1 → claims 2 and 3; claims 12–14 by their size); the others may
-turn out wrong or overstated; claim 17 was refuted by a run for CO₂ with the
-light across its axis.** This section sets no rule — the chapter
+**refuted** — a run showed it wrong. This section sets no rule — the chapter
 that makes a claim does, and where the two disagree, the disagreement is a
 finding. Each row's evidence was read again against the code, the tests and
 this chapter's measurements on 2026-12-24.
 
-The runs that would settle several of them — claims 2, 3, 6, 8 and 11: the two
-engines on one molecule, against other codes, how the pushes converge, the
-junction's check of the cutoffs — test what is built; they are the plan's
-([`plans/plan.md`](?doc=plans/plan.md), *Only the person's Sol runs can
-show* and *New science, and the runs that would validate it*).
+**Where they stand** *(the person, 2026-12-26)*:
+
+- **Limits of the method, stated and closed** — claims 1, 7, 9, 12, 13, 14,
+  15, 16 and 17: each is what the method or the engine does, or (9) an
+  estimate said as one; claim 17 was refuted by a run for CO₂ with the light
+  across its axis, and the chapter that made it says so now.
+- **Said as far as they are shown** — claims 2, 3, 4, 5 and 10: the chapters
+  that made them now say what is shown and what is not, in their own words.
+- **Untested, stated as a limit** — claim 6: no run is made for it. Every
+  mode's strength is shown with its settings beside it, and nothing is
+  decided from it but by the person (the person: *"the number is still a
+  number and it is displayed"*). The one measured sensitivity — the width
+  moving a strength 2.3-fold — is on a mode at 243 cm⁻¹, among the low
+  modes that move mostly gold; the molecule's own modes are not checked.
+- **Untested until the plan's items are taken up** — claim 8, by the
+  junction's check of the cutoffs (reading a run already made), and claim
+  11, by how the pushes converge; claim 10's comparison is the two engines
+  on one molecule ([`plans/plan.md`](?doc=plans/plan.md), *Only the
+  person's Sol runs can show* and *New science, and the runs that would
+  validate it*).
 
 **Two engines, two numbers.** Several claims are about one engine, and the
 two compute different things:
@@ -2266,7 +2284,7 @@ chapter's own.
 | **view** | a number computed from the result when asked and never stored in it — the infrared and Raman strengths, their marks and the cut ([`engines/vibration.md`](?doc=engines/vibration.md) § 12) |
 | **the optical phase** | the SIESTA vibration run's phase after its force constants: one single point with the optical calculation per frame — the equilibrium and $\pm\delta Q$ along every mode, those of the modes off left out — each a SIESTA call in its own folder of the run ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md)) |
 | ***Refine Raman* stage**, **merged** | a later stage that takes the first stage's force constants over and recomputes chosen modes' Raman at its own cutoff; the calculation's table read across the stages — *merged* — takes each mode's strength from the stage with the finest cutoff that computed it ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
-| **claim** (1–17) | a statement the chapters make about the Raman numbers, listed in § 8a with what it rests on — each still to be investigated, and not a rule |
+| **claim** (1–17) | a statement the chapters make about the Raman numbers, listed in § 8a with what it rests on and where it stands — not a rule |
 
 ---
 

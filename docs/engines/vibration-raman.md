@@ -8,8 +8,8 @@ vibration calculation on both engines (a PySCF vibration's Raman is its
 **Companions:** [`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) (the run whose optical calls this Raman is computed
 from); [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 (the method: the optical calls, the step's two rules, the strength at a
-laser, the verdict, the cutoff's cost, and the Raman claims still to be
-investigated, its § 8a); [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
+laser, the verdict, the cutoff's cost, and the Raman claims and where
+each stands, its § 8a); [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md)
 § 1.2 (*The kind's pick*, the framework the weights extend);
 [`web/spectra.md`](?doc=web/spectra.md) § 3.3, § 3.4 (the Raman and the
 weights on the Results tab); [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md)
