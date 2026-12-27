@@ -3886,6 +3886,22 @@ def test_a_fixed_spin_optical_call_keeps_each_channels_fermi_level(
         assert np.allclose(f["fermi_level_ev"], printed), (
             f["call"], f["fermi_level_ev"], printed)
 
+
+def test_a_fixed_spin_raman_is_warned_at_prep(fixed_spin_raman):
+    """`engines/vibration.md` § 5.8 (*a held spin count*;
+    `engines/vibration-raman.md` § 2, *A held spin count*; the person,
+    2026-12-26: "add the note"): O2's triplet held with Raman on is warned
+    at its prep, once, that the Raman peak heights may be wrong.  THE
+    SILENT FAILURE: a held-count Raman run prepared and paid for with
+    nothing saying its strengths rest on a Fermi level SIESTA never set."""
+    said = fixed_spin_raman.said["prep freq"].output
+    lines = [ln for ln in said.splitlines()
+             if "[config.unpaired_electrons]" in ln
+             and ln.lstrip().lower().startswith("warn")]
+    assert len(lines) == 1, said
+    assert "Raman peak heights may be wrong" in " ".join(said.split()), said
+
+
 def test_a_fixed_spin_vibrations_steps_keep_each_channels_fermi_level(
         fixed_spin_raman, tmp_path, monkeypatch):
     """`model/datafiles.md` § 9.0.6: under `Spin.Fix` SIESTA prints each

@@ -663,10 +663,44 @@ explicit (ES5):
 On SIESTA a radical run `non-polarized` does not fail — its top level is half
 filled (§ 2a.4) — which is exactly why the recommendation warns.
 
+What to do *(the person, 2026-12-26)*:
+
+- **Not computing Raman**: leave *Unpaired electrons* blank — molbuilder
+  sets 1 and holds it, right for almost every radical. SIESTA's output then
+  shows 1 whatever the molecule's own number, so it cannot tell whether 1
+  was right: the question is whether the molecule has more (3, say).
+- **If 1 may be wrong**: enter the number where it is known; where it is
+  not, run once with `free` and search SIESTA's output for "spin moment" —
+  the number SIESTA finds is the one to enter. With a transition metal,
+  blank guesses from the metal and is warned until the number is entered
+  (ES8).
+- **Computing Raman on SIESTA**: choose `free`, and after the run search
+  SIESTA's output for "spin moment" — 1, or the number expected, and every
+  result is fine, Raman included; another, and run again with the number
+  entered: the frequencies and IR are then right, the Raman peak heights not
+  to be trusted. A Raman run with the count held — entered, or left blank
+  and so held at 1 — is warned before it runs (even-count open shells,
+  below).
+
 ### Even-count open shells — triplet O₂, carbenes, biradicals
 
 Parity cannot see them: the count is even and the ground state is not a singlet.
-The person states `unpaired_electrons` (2 for a triplet). A broken-symmetry
+The person states `unpaired_electrons` (2 for a triplet). Left blank, every
+electron is paired, which for O₂ is wrong, and nothing warns. What to do
+*(the person, 2026-12-26)*:
+
+- **Not computing Raman** (a relaxation, frequencies, IR): enter the number
+  of unpaired electrons — 2 for O₂.
+- **Computing Raman on SIESTA**: choose `free`, and after the run search
+  SIESTA's output for "spin moment".
+- **What to expect**: the number expected (2 for O₂), and every result is
+  fine, Raman included; another (0, or 1.3), and SIESTA settled on another
+  state — run again with the number entered: the frequencies and IR are
+  then right, the Raman peak heights not to be trusted. A Raman run with the
+  number entered is warned before it runs
+  ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.8; why,
+  [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2,
+  *A held spin count*). A broken-symmetry
 (antiferromagnetic) singlet is `unrestricted` with a count of 0 — on SIESTA a
 constrained singlet, and one that starts from SIESTA's default *ferromagnetic*
 guess (§ 2a.4), so reaching the broken-symmetry state may need initial moments

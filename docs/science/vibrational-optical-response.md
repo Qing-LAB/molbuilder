@@ -793,10 +793,11 @@ $\omega_L$. For a 633 nm laser, $\hbar\omega_L$ = 1.96 eV:
 | the gold's at the Fermi level, a 0.05 eV gap | 40 | −0.026 | from dominant to negligible |
 | a gap equal to the laser's energy | — | very large | resonance Raman, a real effect the static number cannot show |
 
-So the polarizability at the laser is what an experiment measures: the
+So the polarizability at the laser weighs the pairs as the light does: the
 near-Fermi gold pairs shrink to almost nothing, the molecule's pairs near the
 laser are enhanced, and the result moves with the laser as a measured
-spectrum does. **The static value** — the far-from-resonance limit in which
+spectrum does — beside a metal the steadier value, not shown to be a
+property of the cell (claim 4, § 8a). **The static value** — the far-from-resonance limit in which
 the textbook Raman activity is defined [Porezag1996], independent of the
 laser — is shown beside it, always; for a molecule with a gap it is
 defined, and beside a metal it is not (below), which the reader judges with
@@ -2198,8 +2199,8 @@ this chapter's measurements on 2026-12-24.
   mode's strength is shown with its settings beside it, and nothing is
   decided from it but by the person (the person: *"the number is still a
   number and it is displayed"*). The one measured sensitivity — the width
-  moving a strength 2.3-fold — is on a mode at 243 cm⁻¹, among the low
-  modes that move mostly gold; the molecule's own modes are not checked.
+  moving a strength 2.3-fold — is on one mode, at 243 cm⁻¹ (§ 3.2a), what
+  it moves not shown; no other mode is checked.
 - **Untested until the plan's items are taken up** — claim 8, by the
   junction's check of the cutoffs (reading a run already made), and claim
   11, by how the pushes converge; claim 10's comparison is the two engines

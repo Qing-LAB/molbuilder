@@ -2760,6 +2760,7 @@ an *info* line:
 | the motions removed, the modes left | atoms held | info | how many whole-body motions survive and are removed, and how many modes will be reported (R7) |
 | what holding means here | atoms held | info | the held atoms sit outside the `FC.First`..`FC.Last` range, so no force constant is taken with respect to them; the frequencies are those of the free atoms in the still field of the held ones; the thermochemistry is vibrational only; with *Compute IR* on, every atom's charge is recorded at every nudge (§ 5.10 ②); with *Compute Raman* on, Raman comes from the optical calls ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2) |
 | *Raman for* at `range` with neither end, or its minimum above its maximum | *Compute Raman* on | error | a range stated nowhere; two ends that conflict |
+| a held spin count | *Compute Raman* on, *unrestricted* with a count held (`Spin.Fix` written) | warning | with a fixed number of unpaired electrons, SIESTA's Raman step can mistake which orbitals hold electrons, so the Raman peak heights may be wrong; the frequencies, the mode shapes and the IR are fine. For Raman, *Unpaired electrons (2S)* set to `free` instead, and SIESTA's output searched for "spin moment" after the run: the number set, and every result is fine; another, and back to that number, the Raman peak heights not trusted ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2, *A held spin count*) |
 | the relaxation | box unticked | info | the run relaxes first, in its `relax` call, to this calculation's force tolerance, before the force constants |
 | the relaxation | box ticked | warning | the frequencies will be off if the structure is not relaxed at this level of theory; the job measures the forces at the force-constant run's undisplaced step against that tolerance (§ 5.5) |
 | the relaxation record | the structure carries one, or the box is ticked and it carries none | as § 2.2's table says | § 2.2's table |
@@ -4947,6 +4948,11 @@ weights and the *Refine Raman* stages — [`engines/vibration-raman.md`](?doc=en
     written — the box unticked, or the structure stated relaxed
     (`test_siesta_vibration_deck.py::test_every_atom_held_is_refused_by_prep`,
     § 5.8, § 3.3);
+  - a Raman run with the count held warned at its prep, once, on the held
+    O₂ triplet
+    (`test_siesta_vibration_e2e.py::test_a_fixed_spin_raman_is_warned_at_prep`,
+    § 5.8; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md)
+    § 2, *A held spin count*);
   - every mode of a SIESTA result stated by § 4.5's rule, its held-first
     run put back in the user order; every optical push along its result's
     own mode, its coordinate side × δQ (`_the_optical_record`, on the CO₂

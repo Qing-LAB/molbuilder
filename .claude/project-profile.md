@@ -233,6 +233,15 @@ tool itself).
   changed; then two new independent readers of every touched module and
   chapter section, one of them the discipline reader; then a reader of the
   last fixes. Every reader reads its files whole.
+- **A small change, a small review** *(the user, 2026-12-27: "review, commit
+  then move on", answering "two readers for this release, and the line
+  written into the rules?")*: a change of one note or message, a help text
+  and the document sections that state them — no new framework, owner,
+  file format, page or result file — is read by two readers: one
+  correctness reader of the code and its owning sections, one
+  notes-and-tests reader of the documents, the help and the test. A
+  finding's fix is read by one new reader. The full rounds above are for
+  everything else.
 - **The layer a person imports to read results** — `molbuilder.postprocess`
   (`docs/model/parse.md` § 3, *One layer a notebook imports*) — is read at
   every review whose change touches a result file, its writer or its reader

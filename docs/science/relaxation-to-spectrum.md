@@ -823,10 +823,12 @@ spread's ratio from the table above.
 | the free region grown by one gold layer, then two | how much the clamped neighbours stiffen the contact modes (§ 2.2), apart from the settings' error |
 
 None of them is planned *(the person, 2026-12-26: "don't need any run. we
-know the limit.")*. The limit is § 5.2's and § 8.2's: the molecule's modes
-and their frames within a few percent, the contact mode's frequency and
-spread within about a tenth; the low modes that move mostly gold are not
-used, since no setting here makes them accurate.
+know the limit.")*. What is known is § 5.2's and § 8.2's estimate of the
+part that comes from the carried geometry lying off B's rest: the molecule's
+modes and their frames within a few percent, the contact mode's frequency
+and spread within about a tenth. B's own difference from A is not measured
+(§ 5.4). The low modes that move mostly gold the person does not use, since
+no setting here makes them accurate.
 
 ---
 

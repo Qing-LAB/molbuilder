@@ -518,7 +518,39 @@ def siesta_vibration_checks(struct: Structure, cfg, *, state,
                                  kind="vibration")))
     # RAMAN FOR (§ 3.1): the range's ends, when one is asked.
     issues.extend(raman_issues(cfg, engine="siesta"))
+    issues.extend(_held_count_raman_note(cfg, state))
     return issues
+
+
+def _held_count_raman_note(cfg, state) -> List[Issue]:
+    """A HELD SPIN COUNT UNDER RAMAN (`engines/vibration.md` § 5.8;
+    `engines/vibration-raman.md` § 2, *A held spin count*): SIESTA's
+    optical calculation fills both spin channels against one Fermi level,
+    which a held count (`Spin.Fix`) leaves unset, so the Raman strengths
+    may count a wrong orbital as filled.  A warning, never a refusal: the
+    count is the person's.  The state is the gate's, ``None`` where a label
+    names no element."""
+    if not bool(getattr(cfg, "compute_raman", False)) or state is None:
+        return []
+    if state.spin_treatment.value != "unrestricted" or state.pinned is None:
+        return []
+    from ..electronic_state import FREE
+    from ..template import catalogue, choice_words, one, setting_label
+    count = setting_label("unpaired_electrons")
+    free = choice_words(one(catalogue(), "unpaired_electrons"), FREE)
+    return [Issue(
+        severity="warn",
+        message=(
+            f"{count} is set to {state.pinned} with "
+            f"{setting_label('compute_raman')} on.  With a fixed number of "
+            f"unpaired electrons, SIESTA's Raman step can mistake which "
+            f"orbitals hold electrons, so the Raman peak heights may be "
+            f"wrong.  The frequencies, the mode shapes and the IR are fine.  "
+            f"For Raman, set {count} to {free} instead, and after the run "
+            f"search SIESTA's output for \"spin moment\": if it is "
+            f"{state.pinned}, every result is fine; if not, go back to "
+            f"{state.pinned} and do not trust the Raman peak heights."),
+        where="config.unpaired_electrons")]
 
 
 def selector_issues(cfg, *, none_means: str) -> List[Issue]:

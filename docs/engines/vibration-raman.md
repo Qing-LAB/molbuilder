@@ -274,7 +274,10 @@ yet; a cut above the run's own cutoff, nothing lying there to cut (the
 refusal's `key` `cut_ev`). Per frame:
 
 1. **The spectrum**, the spin channels summed, on the run's photon-energy
-   grid.
+   grid. The sum is the whole spectrum: SIESTA weighs each transition by
+   $2/n_{\mathrm{spin}}$ (SIESTA 5.4.2 `Src/optical.F`), so an unpolarized
+   run's one channel counts both electrons of each orbital and each channel
+   of a polarized run counts its own one.
 2. **Broadened to the width asked**, by a Gaussian of
    $\sqrt{\sigma^2-\sigma_{\mathrm{run}}^2}$, since two Gaussians make one.
    $\sigma$ is SIESTA's own convention for `Optical.Broaden`: the $s$ of
@@ -310,6 +313,37 @@ the laser and static, is stated once. A mode with a side that has no result
 is a row naming the side and its state, never a number from one side: *not
 ended* (no result yet — the data file's `pending`), *failed*, *not run*,
 *not done* or *left out* ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8).
+
+**A held spin count.** SIESTA's optical calculation decides which orbitals
+are filled against one Fermi level for both spin channels (`Src/optical.F`,
+the `efermi` it is given). A held count — *Unpaired electrons (2S)* a number
+under *unrestricted*, `Spin.Fix` written
+([`science/chemistry-correctness.md`](?doc=science/chemistry-correctness.md)
+§ 2a) — has SIESTA find a Fermi level for each channel and leave that one
+unset (`Src/diagg.F`: the fixed-spin branch sets the two, `efs`, and not
+`ef`). The level the optical calculation then reads is one the SCF did not
+find for both channels: SIESTA's starting value, 0 eV
+(`Src/m_energies.F90`), or — where the call writes its H and S, *Write H+S
+matrices* ticked, off for a vibration unless the person ticks it
+(`[item.write_hs]`'s `recommended`) — the up channel's own
+(`Src/final_H_f_stress.F`: under `Spin.Fix` it sets `Ef = Efs(1)`); the
+run's `<label>.EIG` heads its eigenvalues with it. Every orbital below that
+level is counted filled and every one above it empty — smeared over the
+electronic temperature, a few hundredths of an eV at 300 K — in both
+channels, whatever the SCF filled, so a channel is right only where that
+level falls in its gap — the up channel always, where the level is its own.
+On the held O₂ triplet as a vibration starts, *Write H+S matrices* off (the
+test suite's run), the down channel's empty π\*, within a fifth of an eV of
+0, is counted filled, wholly or in part; ticked, the up channel's level
+(−0.3 to −1.2 eV, the output's `Fermi_up`) falls in the down channel's gap
+too, so both are right — where SIESTA's search for the up level happened to
+stop (`Src/fermid.F`, `fermispin`), not by a rule. The force-constant call
+is not touched: the frequencies, the modes and the infrared stand. A
+floating count (`free`) fills both channels against the one level the
+optical calculation reads; where it lands on the count meant, the whole
+result stands. Prep says so before the run
+([`engines/vibration.md`](?doc=engines/vibration.md) § 5.8); the person
+decides *(the person, 2026-12-26)*.
 
 **Each mode's verdict.** The strengths at the laser of the modes computed
 whose two sides are done are one channel, judged by the rule PySCF's stored
@@ -547,7 +581,7 @@ the number of pairs of states it sums, set by the *Optical spectrum cutoff*
 ([`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
 § 3.1a). On a 312-atom gold–BDT–gold junction a point at 3 Ry took 8.1 h on
 16 ranks — 25 modes, 51 points, about 17 days — where 5 eV would take about
-18 min a point and 20 eV about 3.4 h (measured, § 3.1b there). **The cutoff touches only the
+18 min a point and 20 eV about 3.4 h (estimated from the measured 8.1 h, § 3.1b there). **The cutoff touches only the
 polarizability and the Raman strengths**, never the frequencies, the modes or
 the infrared (§ 3.1a there). So a run can screen every mode cheaply and spend
 the hours on the few that matter, as an optimization goes coarse to tight.
