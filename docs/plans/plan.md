@@ -247,9 +247,8 @@ comes from where the project's record shows it, else is marked and listed here)*
   against the publisher, then cited `[Key]`. `science/refs/README.md`'s open-copy
   check for the six keys `science/normal-modes.md` § 11 added since 2026-09-21.
 
-### New science, and the runs that would validate it (25)
+### New science, and the runs that would validate it (23)
 
-- **SIESTA's ε₂ summed over spin channels** (V1) — Not yet checked on a spin-polarised SIESTA vibration run; none of the three roads makes one. *Owner:* `engines/vibration-raman.md` § 2 (the spectrum, the spin channels summed)
 - **I1-028 the `electronic` kind (§ 5.10 ④), energies along a mode (§ 1ac's B)** (V3) — A calculation kind with one periodic SCF per frame of a frame set: E_F, the free atoms' PDOS, resonances, levels (with sisl) and charges at each frame. Decided D4 and D5 (the person, 2026-09-28: "make it clear the difference between pySCF and siesta…"). Only sisl, D5, is built. *Owner:* `engines/vibration.md` § 5.10; VA § 5.7.7
 - **I1-029 M4-d, the measured intensity's factors** (V3) — Apply the laser's (ν̃_L−ν̃)⁴ and the temperature factor to the Raman strength on request, on both engines, with the plain strength kept beside it. The person, 2026-10-26: "add the Stokes shift factor as an option later". *Owner:* VOR § 3.2a; `engines/vibration-raman.md` § 2
 - **I1-033 a transport point's SCF trouble signs (P4)** (V3) — Six device symptoms are not yet judged or said, once each per point: a set-up fault, charge not conserved, an unphysical coupling, potential runaway, stagnation, near the cap. Today the record's only finding is `asked-not-used`, and dQ is recorded raw. *Owner:* `model/parse.md` § 5d.6
@@ -273,7 +272,6 @@ comes from where the project's record shows it, else is marked and listed here)*
 - **NM-A V1.22 a warning threshold on the force constants' asymmetry** (V3) — `fc_asymmetry_max_ev_ang2` is recorded and shown in the sweep table, never judged. A note would need a scientific threshold (on an axial block the number says nothing). *Owner:* NM § 4b.6 C, § 4b.9
 - **NM-A V1.27 a molecule-projected frontier quantity for a cluster on PySCF** (V3) — The probe's levels on a gold cluster are metal states. A quantity projected on the molecule (PySCF's analogue of a PDOS) is not computed; the nodes and g_ν are built. *Owner:* NM § 4b.5 G, § 4b.9
 - **RF-S1 a joint state of two modes (near-degenerate modes; a degenerate pair under circular light)** (V3) — No call exists. It needs a density matrix over both modes' levels. The design record is `archive/2026-11-26-vibration-frames-steps-design.md`; "built when a case needs it". *Owner:* VA § 2c.2, § 2d.4, § 2e.5
-- **F0c-R1-S** (V5) — Is a fixed-spin optical frame's ε₂ filled against one Fermi level? Needs a measured check on an H₂O triplet. Close to *SIESTA's ε₂ summed over spin channels* above. *Owner:* science/vibrational-optical-response.md; engines/vibration-siesta-run.md
 
 ### Features the three roads do not need (20)
 
@@ -397,7 +395,9 @@ and what only the user's Sol runs can show, come after it.
    to read results — `molbuilder.postprocess` — where a result file, its
    writer or its reader changed); then two new
    independent readers of every touched module and chapter section in full
-   text, one of them the discipline reader; then a reader of the fixes.
+   text, one of them the discipline reader; then a reader of the fixes. A
+   small change — one note or message, a help text and their sections — two
+   readers and a reader of the fixes (the profile's *Review*).
    Every finding judged against the chapters — *does it break molbuilder's own workflow?* —
    and re-read in the code before it is fixed; a design change goes to the
    user first.
