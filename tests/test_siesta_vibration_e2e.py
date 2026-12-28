@@ -85,11 +85,11 @@ from support.real_runs import (RealRun, co2_vibration, copy_of,
                                stopped_by_its_line, swept, taken, told, typed)
 from support.model_vibration import M_D
 from support.road import set_by_the_person
-from support.road import CO2, CO2_HELD_FIRST, all_written
+from support.road import (CO2, CO2_HELD_FIRST, all_written,
+                          co2_in_the_persons_order, each_push_along_its_mode)
 from molbuilder.runfiles import SIESTA_EIG, SIESTA_EPSIMG, SIESTA_FC
 from molbuilder.spectra.activity import CLASS_PARTIAL
-from molbuilder.structure import (FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL,
-                                  Structure)
+from molbuilder.structure import FROZEN_FOR_SPECTRUM_LABEL, FROZEN_LABEL
 
 
 #: q0² · ν̃ for every mode: the zero-point amplitude in mass-weighted units is
@@ -398,32 +398,14 @@ def _the_optical_record(run, computed_in, n: int = 0):
          "minus": side_of[next(g["call"] for g in frames
                                if g["mode"] == f["mode"] and g["side"] == -1)]}
         for f in frames if f["side"] == 1], cited
-    # EVERY PUSH ALONG ITS RESULT'S OWN MODE (`engines/vibration.md` § 4.5,
-    # `engines/vibration-raman.md` § 2): its coordinate along the mode, the mass-weighted
-    # projection sum_A m_A (R_A - R0_A) . L_A, is side x dQ -- so a Raman
-    # derivative's sign is the stated mode's.
-    masses = np.asarray(d["equilibrium"]["masses_amu"])
-    free = d["free_atom_idxs"]
-    r0 = np.asarray(next(f for f in frames if f["mode"] is None)
-                    ["position_ang"])
-    for f in frames:
-        if f["mode"] is None or f["state"] != "finished":
-            continue
-        L = np.asarray(d["modes"][f["mode"] - 1]["eigenvector_canonical"])
-        move = (np.asarray(f["position_ang"]) - r0)[free]
-        q = float(np.sum(masses[free][:, None] * move * L))
-        assert q == pytest.approx(f["side"] * f["dq_amu12_ang"], rel=1e-3), \
-            (f["call"], q, f["side"], f["dq_amu12_ang"])
+    each_push_along_its_mode(d, frames)
     return d, data, calls
 
 
 def _common_assertions(d, *, optical: bool):
     from molbuilder.spectra.results import SCHEMA_VERSION
     assert d["engine"] == "siesta" and d["schema_version"] == SCHEMA_VERSION
-    # THE USER ORDER: the oxygens atoms 0 and 1, the held carbon atom 2.
-    assert d["structure"]["elements"] == CO2["elements"]
-    assert Structure.from_dict(d["structure"]).label(FROZEN_LABEL) == [2]
-    assert d["free_atom_idxs"] == [0, 1]
+    co2_in_the_persons_order(d)
     assert d["hessian_scope"] == "free" and d["n_atoms_in_hessian"] == 2
     # the two turns about the held carbon, about x and about y; four modes
     # left
@@ -3320,6 +3302,26 @@ def test_a_force_constant_call_continued_over_runs_gives_the_result_one_run_give
         nu = b["frequency_cm1"]
         bound = CM1_PER_SQRT_HARTREE_BOHR2_AMU ** 2 * n * tol / (m_min * 2 * nu)
         assert abs(a["frequency_cm1"] - nu) <= bound, (a, b, bound)
+
+
+def test_a_force_constant_call_continued_over_runs_reads_each_steps_charges_on_the_persons_atoms(
+        continued_fc):
+    """`runs.StepsTable` and `engines/vibration-siesta-run.md` § 6 (the
+    person, 2026-12-27: "the user should always get the correct original
+    index once result is done"): the force-constant call computed over runs
+    and taken over by run-3, read by a script -- its steps joined from
+    run-0's and run-2's calls -- states each step's charges as the result
+    states them for the same atoms.  THE SILENT FAILURE: a later run's steps
+    joined in the order its deck ran them, the carbon's charge on an oxygen
+    from the first step it gave."""
+    from molbuilder.postprocess import read_spectra_data, read_steps
+    from molbuilder.siesta.vibration_phases import FC
+    result = read_spectra_data(
+        next(continued_fc.attempt("freq", 3).glob("*.spectra.nc")))
+    steps = read_steps(continued_fc.call("freq", FC, 3))
+    for name, rows in result["partial_charges"]["charges_e"].items():
+        assert len(rows) == 13, (name, len(rows))
+        np.testing.assert_allclose(steps.charges_e[name][:len(rows)], rows)
 
 
 #: WHAT EACH RUN OF THE CALL SHOWS (`web/trajectory.md` § 4; `engines/

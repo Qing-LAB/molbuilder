@@ -162,6 +162,39 @@ CO2_ENGINE_ELEMENTS = [CO2["elements"][i]
                        for i in CO2_HELD_FIRST["sorted_to_original"]]
 
 
+def co2_in_the_persons_order(d) -> None:
+    """THE USER ORDER of a SIESTA vibration's result on the road's CO2
+    (`model/atom-index.md`; `engines/vibration.md` § 4.5), whatever order its
+    decks ran it in: the oxygens atoms 0 and 1, the held carbon atom 2."""
+    from molbuilder.structure import Structure
+    assert d["structure"]["elements"] == CO2["elements"]
+    assert Structure.from_dict(d["structure"]).label(FROZEN_LABEL) == [2]
+    assert d["free_atom_idxs"] == [0, 1]
+
+
+def each_push_along_its_mode(d, frames) -> None:
+    """EVERY PUSH ALONG ITS RESULT'S OWN MODE (`engines/vibration.md`
+    § 4.5, `engines/vibration-raman.md` § 2): each finished optical frame's
+    coordinate along its mode, the mass-weighted projection
+    sum_A m_A (R_A - R0_A) . L_A, is side x dQ -- so a Raman derivative's
+    sign is the stated mode's, and a frame left in the engine's order moves
+    the held atom and fails it."""
+    import numpy as np
+    import pytest
+    masses = np.asarray(d["equilibrium"]["masses_amu"])
+    free = d["free_atom_idxs"]
+    r0 = np.asarray(next(f for f in frames if f["mode"] is None)
+                    ["position_ang"])
+    for f in frames:
+        if f["mode"] is None or f["state"] != "finished":
+            continue
+        L = np.asarray(d["modes"][f["mode"] - 1]["eigenvector_canonical"])
+        move = (np.asarray(f["position_ang"]) - r0)[free]
+        q = float(np.sum(masses[free][:, None] * move * L))
+        assert q == pytest.approx(f["side"] * f["dq_amu12_ang"], rel=1e-3), \
+            (f["call"], q, f["side"], f["dq_amu12_ang"])
+
+
 #: Water, closed shell and free, in its box.
 WATER = {"elements": ["O", "H", "H"],
          "positions": [[5.0, 5.0, 5.0], [5.96, 5.0, 5.0], [4.76, 5.93, 5.0]],

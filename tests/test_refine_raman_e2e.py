@@ -16,6 +16,7 @@ import pytest
 
 from support.real_runs import (RealRun, copy_of, makes_a_real_run, prepped,
                                road_at, stage_status, taken)
+from support.road import co2_in_the_persons_order, each_push_along_its_mode
 
 #: THE REFINEMENT'S OWN SETTINGS: the switch, *Raman for* above 1280 cm-1 --
 #: of the shared run's two stretches (1250 and 1312 cm-1 at its 150 Ry), the
@@ -56,9 +57,14 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
     *Raman for* (the higher stretch alone) on and the rest left out, at its
     own cutoff, each computed frame's HOMO-LUMO gap recorded; its result
     states its own selection.  Its launch says the force
-    constants are taken over and planned again.  THE SILENT FAILURE: the
-    first stage's selection planned again, or its cutoff -- a refinement that
-    refines nothing -- or the force constants computed again."""
+    constants are taken over and planned again.  Read from the first
+    stage's call under its own names, its result and every frame are in the
+    person's numbering, each push along its own mode (`model/atom-index.md`;
+    `engines/vibration.md` § 4.5; the person, 2026-12-27: "the user should
+    always get the correct original index once result is done").  THE
+    SILENT FAILURE: the first stage's selection planned again, or its cutoff
+    -- a refinement that refines nothing -- or the force constants computed
+    again; or the refinement's atoms left in the order its decks ran them."""
     from molbuilder.paths import run_folder_of
     from molbuilder.runfiles import ROLE_OPTICAL, ROLE_SPECTRA
     from molbuilder.runpoints import entry_of, index_at
@@ -90,6 +96,8 @@ def test_a_refinement_takes_the_force_constants_over_and_runs_its_own_optical_ca
     assert (result.optical["selection"]["applied"],
             modes_computed(result.optical)) == ([1, 2, 3, 4], [4]), \
         result.optical
+    co2_in_the_persons_order(result.to_dict())
+    each_push_along_its_mode(result.to_dict(), data["frames"])
     said = refined.said["launch refine"].output
     assert "taken over, planning this stage's calls again" in said, said
 
