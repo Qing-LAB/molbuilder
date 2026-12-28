@@ -798,8 +798,11 @@ guards the actions that discard work inside the app, which is where the work
 is. The costliest questions — deleting a project or a topic folder with everything in
 it — are answered by **typing the thing's name** (`confirmByTyping`), so a
 stray Enter cannot answer them. A control that arms on its first click and acts
-on its second — Task setup's column removal, This machine's channel removal and its clean-up of old reports —
-asks no question, and is not one.
+on its second — Task setup's column removal, This machine's channel removal and its clean-up of old reports,
+the Jobs tab's Stop, Forget and Cancel ([`web/tabs.md`](?doc=web/tabs.md) § 4a) — asks no question, and is not one.
+This machine's clean-up and the Jobs tab's Stop, Forget and Cancel are
+**disarmed by anything else** — any other click or typing on the tab *(the
+user, 2026-12-05: "Anything else")*.
 
 **Never the browser's own.** No `prompt()`, `confirm()` or `alert()`: a native
 dialog blocks the whole page and the browser's automation with it, takes no

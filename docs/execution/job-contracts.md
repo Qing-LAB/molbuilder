@@ -58,7 +58,7 @@ as a copy, never a link
 ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.5).
 
 **The caller's working directory is the contract.** Whoever starts the run —
-`jobset launch` here, or the scheduler — puts the engine in its directory, and
+the launch here, or the scheduler — puts the engine in its directory, and
 nothing else does:
 
 | launched | how the directory is set |
@@ -659,7 +659,7 @@ arranges files belongs to Python on the host.
 | **Arguments** | the flags the script takes, read once before anything is written |
 | the time limit | the job's start (`MB_JOB_STARTED`) and the time-limit slack, for the engine |
 | **One start per run** | the guard that keeps a run folder to one start ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1) |
-| **Launch-door gate** | the guard that takes a start only from `jobset launch`, which says so in `MB_LAUNCHED_BY` |
+| **Launch-door gate** | the guard that takes a start only from the launch, which says so in `MB_LAUNCHED_BY` ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 5.5) |
 | **Session log** | `<stem>.runwrap.log`, the start's own log |
 | **The one exit trap** | the script's one EXIT trap, and one handler for every signal that stops a run (`runwrap._STOPPING_SIGNALS`); it writes the conclusion marker of a script that failed on its own ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3) |
 | **Preamble preflight** | *(a preamble line that sources a file by absolute path, on its own)* each such file checked readable on the node before the preamble runs; one missing stops the run, naming the path, the record it was baked from and where to fix it ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 2.0a) |
@@ -718,8 +718,8 @@ is [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.5.
 
 **Two layers.** For a machine whose scheduler has a queue, `prep` writes an
 outer `<stem>.sbatch` beside the `.run.sh` — the header, which runs
-`bash <stem>.run.sh "$@"` — and `jobset launch` alone sends it; a machine with
-no queue (`workstation`), or `prep --no-sbatch`, gets none, and `jobset launch`
+`bash <stem>.run.sh "$@"` — and the launch alone sends it; a machine with
+no queue (`workstation`), or `prep --no-sbatch`, gets none, and the launch
 starts the `.run.sh` itself. The header's lines, when it is withheld and the
 line that sends it are [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a.
 molbuilder does not manage the launched process: the monitor watches and

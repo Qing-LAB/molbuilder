@@ -289,10 +289,15 @@ request, and there the many threads cost: on the same machine running jobs
 forty, each thread waiting for a core. Only the server is capped, with the helper
 programs it starts while serving a page (`git` for a checkpoint, `nvidia-smi`,
 the scheduler's queries, the nucleic-acid builders' `tleap`, `sander`, `cpptraj` and `fiber`); the
-notebook the supervisor starts keeps the environment it was given, a job keeps
-the one it was launched with, and the server launches no computation of its
-own. Run unsupervised (`--no-supervise`, under another process manager), set it
-in that manager's environment.
+notebook the supervisor starts keeps the environment it was given, and a job
+keeps the one it was launched with. A run the Jobs tab launches is started by
+the process the server runs its launch in, from the server's environment,
+this cap among it; that changes nothing it
+computes with, since its run script pins BLAS to one thread for an engine with
+ranks and a PySCF script sets its own, one
+([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.2). Run
+unsupervised (`--no-supervise`, under another process manager), set it in that
+manager's environment.
 
 ### 1.1 Is the running server actually running your code?
 
@@ -589,7 +594,7 @@ the file may hold, what it is for and who reads it is
 | `auth.trust_proxy` | install `ProxyFix` for a reverse proxy |
 | *(run reports)* | **nothing goes here.** `molbuilder notify-token`, or the *This machine* tab, writes `notify_keys` in the config directory, and **that file is the switch**: it carries its own route, and the listener is registered because the file exists and names one. `notify_keys_file` and `notify_route` are refused ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.3) |
 | `rate_limit: {…}` | tune the limiter (§ 4 defaults) |
-| `admin: {emails:[…]}` | who may clear the block list, restart the server, start the notebook and remove old run reports (§ 4) |
+| `admin: {emails:[…]}` | who may clear the block list, restart the server, start the notebook, use the Jobs tab and remove old run reports (§ 4) |
 | `paths: {projects}` | where the projects tree lives (§ 6) |
 | `envs: {siesta, pyscf, …}` | the conda-env names for the backends |
 

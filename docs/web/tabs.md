@@ -7,6 +7,8 @@ build/edit tab mounts; [`web/projects.md`](?doc=web/projects.md) — the sidebar
 browser + the load/save doors; [`web/form-schema.md`](?doc=web/form-schema.md) — the
 engine-option forms; [`web/spectra.md`](?doc=web/spectra.md) and
 [`web/results.md`](?doc=web/results.md) — the two tabs with their own docs;
+[`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 and § 6.0a — the
+launch and the jobs list the Jobs tab (§ 4a) is a surface of;
 [`web/web-api.md`](?doc=web/web-api.md) — every route named below.
 
 The reusable modules each have their own doc. **This doc is about the *pages*** —
@@ -23,7 +25,7 @@ A person using the pages finds each tab's account in its section (the list is
 
 ## 1. The tab roster and the shared shell
 
-There are **nine tabs**, and their order is defined in exactly one place — the
+There are **ten tabs**, and their order is defined in exactly one place — the
 `TABS` list in `tabs.py`. In canonical order:
 
 | Tab | Path | What it's for | Own doc |
@@ -33,6 +35,7 @@ There are **nine tabs**, and their order is defined in exactly one place — the
 | **Spectrum calculation** | `/spectrum-calculation` | describe a vibrational-spectrum calculation (the vibration kind) and Send it to Task setup; a finished `.spectra.json` is read on the Results tab | [`web/spectra.md`](?doc=web/spectra.md) |
 | **Transport calculation** | `/transport-calculation` | describe a transport calculation: cite a finished junction run, set the bias, and write the finished `task.json` and `job-request.json` directly (no hand-over) | this doc § 4 |
 | **Task setup** | `/task-setup` | read a calculation folder's description — its stages, and the machine settings you chose or measured — and edit `task.json` and `job-request.json`, an editor tab each | [`web/task-setup.md`](?doc=web/task-setup.md) |
+| **Jobs** | `/jobs` | the jobs on the machine the server runs on — every job molbuilder launched from it, and your other jobs on its scheduler — each stopped, its messages switched, its log read, forgotten or cancelled; and a calculation folder's ready group, or a failed stage, launched here or to its queue, the plan shown before it is sent | this doc § 4a |
 | **Results** | `/results` | open a finished calculation | [`web/results.md`](?doc=web/results.md) |
 | **This machine** | `/this-machine` | the box you are signed in to, not a calculation: its notification channels and its run-report listener. **The only surface where a secret is typed** | [`web/this-machine.md`](?doc=web/this-machine.md) |
 | **Documents** | `/documents` | read the in-app docs (this page!) | this doc § 5 |
@@ -513,6 +516,135 @@ The tab's four live routes are `/describe`, `/describe_attempt` (which also
 describes a citation with the electrode rename, `&swap_electrodes=1`),
 `/schema` and `/fit` ([`web/web-api.md`](?doc=web/web-api.md) § 4).
 
+## 4a. Jobs — the jobs on this machine, and a calculation launched
+
+*(the person, 2026-12-26: "i'd like to see if we can have a job tab that can
+show running/scheduled jobs on the machine hosting the molbuilder server and
+let user to run direct or submit job when a job dir is selected"; "i think we
+can allow the tab to manage/cancel the job"; 2026-12-27: "yes, allow
+cancelling any of my queue jobs")*
+
+**The terminal or this tab launches**
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *From the
+Jobs tab*). The tab is one more surface of the verbs a terminal types —
+`molbuilder jobset launch` and `molbuilder jobs` — and asks their own
+entries, so a click and a typed line do the same act and write the same lines
+in the calculation's ledger. It keeps no rule of its own: each one below is
+stated where it links.
+
+**Two cards and the sidebar.** *The jobs on this machine* lists the jobs.
+*Launch* shows the calculation folder picked in the projects sidebar,
+followed as Task setup follows it ([`web/projects.md`](?doc=web/projects.md)
+§ 2).
+
+### The list
+
+- **molbuilder's jobs**: every job molbuilder launched from this machine, as
+  `molbuilder jobs status` lists it and read the same way — its id, how it
+  went, when, its calculation, each member and its state in the status
+  door's words, and a queue job's output and error files
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a).
+- **Your other queue jobs**: every job the account has on this machine's
+  scheduler that molbuilder did not launch, each in the scheduler's own line
+  under its header ([`execution/scheduler.md`](?doc=execution/scheduler.md)
+  § 6a, *The account's own jobs*).
+- **Read again about every ten seconds while the page is visible**, never
+  two reads at once, and none while it is hidden. A job that has ended is
+  shown once, then gone, as `jobs status` shows it, so a page nobody sees
+  never takes that one showing. How often the scheduler is asked is
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's. A read
+  takes no page busy fence: nothing was clicked
+  ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10, *Who claims it*).
+
+### What each job offers
+
+A job's buttons are drawn from its `acts`, each act's entry's own answer
+whether it takes the job
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a); the
+*offered on* column describes that answer in words. **Cancel** is drawn on
+each job of the account's list. **Stop**, **Forget** and **Cancel** take two
+clicks; **Messages** and **Log**, one:
+
+| act | offered on | the first click shows | the second click | as typed |
+|---|---|---|---|---|
+| **Stop** | what `jobs stop` takes: a run left in the background on this host, a queue job | what it will stop: the calculation, its members, the pid or the job id | stops it | `molbuilder jobs stop <id>` |
+| **Messages off** · **on** | a job whose runs are on disk: *Messages off* while any of them sends its messages, else *Messages on* | — one click: sets the switch of each of its runs, and says each run it set | — | `molbuilder jobs notify <id> off\|on` |
+| **Forget** | a job molbuilder cannot ask about | the job, as Stop shows it | removes its address | `molbuilder jobs forget <id>` |
+| **Cancel** | a queue job molbuilder did not launch | the line it will run: the scheduler's cancel, from where this machine's record says it is | runs it, and says what the scheduler answered | — |
+
+- **Stop, Forget and Cancel are done on a second click, in the page** — a
+  control that arms on its first click and acts on its second
+  ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11, which says what
+  disarms it), never the browser's `confirm()`. The ten-second read redraws a row's words and keeps an armed act armed
+  while its job is listed. What the second click writes in the calculation's
+  ledger is [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's.
+- **Messages** switches on one click, as the Results tab's switch does
+  ([`web/results.md`](?doc=web/results.md) § 3a), and draws what the server
+  answers. **Log** shows on one click: a queue job's two files, each path and
+  its last lines, as `jobs log` shows them; a run here's folder, named
+  (`molbuilder jobs log <id>`).
+- **A run waited on at a terminal is stopped there**, with Ctrl-C: its row
+  says so and offers no Stop, as `jobs stop` says. A job molbuilder sees going
+  is offered no Forget.
+- **Cancel writes no ledger**, and the row says so beside the button
+  ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). A job
+  molbuilder launched is offered Stop, never Cancel.
+
+### Launch — a calculation folder picked
+
+- **The folder's groups, and what is next**: the tab reads
+  `GET /api/results/dir` for the folder picked and draws each row of its
+  `ladder`'s `steps` — each group's next step, as `jobset status` ends with
+  it ([`execution/job-system.md`](?doc=execution/job-system.md), *The next
+  step*). A folder that is no calculation's root offers nothing
+  to launch, and says so.
+- **A group *ready to launch* offers *Run here* and *Submit*, and so does a
+  *failed* stage whose line launches it again** — *launch task --stage S*,
+  the terminal's default relaunch *(the person, 2026-12-27: "Yes, offer
+  it")*. The buttons are drawn from the row's `modes`
+  ([`execution/job-system.md`](?doc=execution/job-system.md), *The next
+  step*). Every other row shows its words and its lines, to type at a
+  terminal: `--cold` and the launch's other options stay there.
+- **A calculation set to another machine offers neither**, its rows' `modes`
+  empty: it is launched on its machine
+  ([`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
+  § 1a). Its rows show their lines, which say where each runs —
+  `# runs directly on sol` — and the page composes no sentence of its own.
+- **The click shows the plan whole** — what the terminal shows before it
+  asks: each submission's command, every value of its header, the queue, and
+  what each member takes and from which run — with a **Send** button.
+  Nothing is written yet.
+- **Send sends the plan as shown, one job a click, and is the answer to the
+  terminal's question**; a plan the folder no longer makes is refused, to be
+  shown again. A run sent from here goes to the background, always, and
+  outlives the server. Each of these is
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0's, *From the Jobs tab*.
+- **After Send** the list is read again at once, and the folder the launch
+  wrote is announced, so a page showing it reads it again
+  ([`web/projects.md`](?doc=web/projects.md) § 2). The plan's show and Send
+  each hold the page busy fence while they run
+  ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10).
+
+### Who may use it
+
+**Every route of the tab asks the gate that guards running code on this
+machine**, the notebook's ([`ops/access-control.md`](?doc=ops/access-control.md)
+§ 2.0). Refused, the tab shows the refusal's words in place of the list and
+the launch.
+
+### What it does not do
+
+- It prepares nothing: Task setup's Prep and `jobset prep` do
+  ([`web/task-setup.md`](?doc=web/task-setup.md) § 11).
+- It launches a group *ready to launch*, as prep recorded it, or a failed
+  stage again, and nothing else: the rest stays the terminal's
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *From the Jobs tab*).
+- It waits on no run, and removes no old addresses: `molbuilder jobs clean`
+  stays the terminal's.
+
+The tab's routes are [`web/web-api.md`](?doc=web/web-api.md) § 4, *Jobs*; its
+tests, § 9.
+
 ## 5. Documents — the in-app reader (this page)
 
 ### 5.1 The sidebar — a tree, not a list
@@ -864,3 +996,36 @@ Documents controller are fully classic. Finishing these off is not planned.
   generator + the OpenBabel fallback.
 - `test_modify.py` — the Modify ops.
 - `test_molbuilder_e2e.py` — the Molbuilder tab end to end.
+- `test_jobs_tab.py` — *to be written*: the Jobs tab's routes (§ 4a). The
+  list is `jobs status`'s answer for the same address files, beside the
+  account's queue jobs from a stand-in scheduler, a job both name shown once,
+  the scheduler asked once per read for all the account's jobs, and alone
+  only for a job it no longer lists; a stop's, a forget's or a cancel's first
+  call does nothing and writes nothing; a stop's or a forget's second, and a
+  messages switch's one call, write the lines the terminal's verb writes in
+  the ledger; a cancel of a job molbuilder did not launch runs the record's
+  cancel and writes no ledger, and one an address holds is refused; a
+  launch's Send naming no plan is refused before the entry, and one naming a
+  plan the folder no longer makes is refused (R-L22); a stage launched again
+  from the tab is the plan `launch task --stage S` makes; the folder
+  answer's step rows carry `modes` — `["direct", "submit"]` on a row *ready
+  to launch* and on a *failed* row's where the machine takes a queue,
+  `["direct"]` where it does not, `[]` for a calculation set to another
+  machine and for every other row, *finished — launch it again* among
+  them; a run sent from the tab leads a session
+  of its own; every route refused by the gate — 404 with no
+  supervisor, 403 for a caller who may not run code here, 403 from another
+  page.
+- `test_jobs_tab_js.py` — *to be written*: the page. Stop, Forget and Cancel
+  armed on their first click and done on their second, disarmed by anything
+  else and kept through a read; Messages done on one click; the list read
+  about every ten seconds while the page is visible, never two reads at once,
+  none while it is hidden; *Run here* and *Submit* drawn from each row's
+  `modes`, a row whose `modes` are empty showing its words and lines.
+- `test_jobs_tab_e2e.py` — *to be written*: a calculation picked, a group run
+  here from the tab, listed, still going after the server restarts, then
+  stopped from the tab.
+- `test_tab_routes.py` reads the tabs from `TABS`, and
+  `test_the_path_fence.py` the routes from its table
+  ([`web/web-api.md`](?doc=web/web-api.md) § 2.1): each takes the Jobs tab
+  and its routes from them.

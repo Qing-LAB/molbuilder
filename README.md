@@ -174,7 +174,7 @@ Spectrum, Transport, and Results.
 | Generate and view Raman spectra | Shipped |
 | Checkpoint and restore a run directory | Shipped |
 | CLI JobSets for staged runs, sweeps, benchmarking, and SLURM submission | Shipped |
-| Prepare a calculation's groups from the web UI (Task setup) | Shipped — launching stays at the terminal |
+| Prepare a calculation's groups from the web UI (Task setup) | Shipped |
 | TranSIESTA transport: bias sweeps, the transmission curve and I-V in Results | Shipped |
 
 The [plan](docs/plans/plan.md) is the single source of truth for planned work.

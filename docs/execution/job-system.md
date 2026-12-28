@@ -2,7 +2,7 @@
 
 **Role:** contract
 **Domain:** execution
-**Owns:** the jobset words (calculation, task, stage, group, run, run of points, warm and cold, saved state, run script, the ledger); the task acted on group by group; the states of a stage and a group, and the acts that move them; *Changed since prepared*; the next step; the prep protocol (§ 5.0); the verbs' grammar and printed commands (§ 5.3); what a stage takes, `--from` / `--cold` / `--gather`, and launching again (§ 5.4); the launch protocol (§ 6.0); a sequence of groups; `molbuilder jobs` (§ 6.0a); every refusal and its way on; the benchmark verbs (§ 7)
+**Owns:** the jobset words (calculation, task, stage, group, run, run of points, warm and cold, saved state, run script, the ledger); the task acted on group by group; the states of a stage and a group, and the acts that move them; *Changed since prepared*; the next step; the prep protocol (§ 5.0); the verbs' grammar and printed commands (§ 5.3); what a stage takes, `--from` / `--cold` / `--gather`, and launching again (§ 5.4); the launch protocol (§ 6.0), from the terminal or the Jobs tab; a sequence of groups; `molbuilder jobs` and the Jobs tab's list and acts (§ 6.0a); every refusal and its way on; the benchmark verbs (§ 7)
 **Read with:** [`execution/running-a-job.md`](?doc=execution/running-a-job.md) (a run at run time, and its states, § 4.2) · [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) (a run of points) · [`execution/job-request.md`](?doc=execution/job-request.md) (the request's keys, groups § 3.3) · [`execution/project-layout.md`](?doc=execution/project-layout.md) (the folder on disk) · [`execution/checkpointing.md`](?doc=execution/checkpointing.md) (saved states, § 9) · [`execution/scheduler.md`](?doc=execution/scheduler.md) (placement and the header) · [`execution/job-contracts.md`](?doc=execution/job-contracts.md) (file formats) · [`execution/architecture.md`](?doc=execution/architecture.md) (the floors and doors) · [`execution/submission.md`](?doc=execution/submission.md) (nothing sent unseen, one job at a time) · [`execution/generator.md`](?doc=execution/generator.md) (the benchmark) · [`execution/worked-example.md`](?doc=execution/worked-example.md) (one calculation, end to end)
 
 ---
@@ -18,6 +18,8 @@ a benchmark a bigger one, and the same verbs drive each (§ 1).
   record it names, deciding everything before it writes anything (§ 5.0).
 - **`jobset launch task`** sends **one** job — the next group whose upstream
   has finished, or one stage again — shown, and asked once (§ 6.0, § 5.4).
+  The Jobs tab sends a ready group, or a failed stage launched again, the
+  same way, one job a click (§ 6.0, *From the Jobs tab*).
 - **`jobset status`** says where every stage stands, and the line that moves
   each group (*The next step*). Every verb is in one table (§ 5.3).
 - **Nothing starts a stage but you**, or a sequence of groups you name at one
@@ -520,7 +522,14 @@ line that moves it — or what it waits for, when no line can. The words are
 read off its members' rows, the same rows `status` prints, so the two cannot
 disagree; every line is composed by `commands`, a `molbuilder jobs` line by
 `identity.jobs_as_typed`. Its wire form, which the
-Results tab reads, is `steps: [{group, stages, state, words, lines, next}]`.
+Results tab reads, is `steps: [{group, stages, state, words, lines, next,
+modes}]`. **`modes` are the modes the row may be launched in from a page**,
+made with the row (`runstatus.GroupStep`): on a row *ready to launch* and a
+*failed* row whose line launches its stage again, the modes its machine
+takes (`commands.modes_taken`, § 5.3); `[]` for a calculation set to another
+machine (`commands.launches_here`) and for every other row. The Jobs tab
+draws *Run here* and *Submit* from it ([`web/tabs.md`](?doc=web/tabs.md)
+§ 4a).
 A group's row is the first of these that applies, read top to bottom:
 
 | the group's members | the group says | the line |
@@ -581,7 +590,11 @@ next step (§ 7).
 - **Task setup's Prep card** lists it under the groups, read from the folder
   whatever the page last did ([`web/task-setup.md`](?doc=web/task-setup.md)
   § 11); `prep task` at the terminal ends with the launch it makes possible,
-  or — a prep that opened no run — this answer.
+  or — a prep that opened no run — this answer;
+- **the Jobs tab's Launch card** draws it, a group *ready to launch* and a
+  *failed* stage whose line launches it again offered *Run here* and
+  *Submit* there, as its row's `modes` say
+  ([`web/tabs.md`](?doc=web/tabs.md) § 4a).
 
 For a transport calculation, its device just sent:
 
@@ -665,7 +678,7 @@ name no refusal.
 | **R-L14** | `--gather` at a first launch, on a stage that is not a transport stage, on a stage that gathers nothing (the seed, a lead), or with `--from`; `--from` with `--cold` | the flag that does it, or none | `submit._plan_member`, `continuation.cannot_be_named` |
 | **R-L18** | a run of points launched again warm with every point done and nothing more needed (a vibration's finish done too) — or, its kind picking, finished with nothing left to pick (a vibration with no mode on left: its words say to raise a weight in the stage's `raman-order`); or, at its first launch over a reused finished calculation, nothing left to walk | warm: `--cold`, or the kind's words; over a finished calculation: its group prepared again, which copies it in, or `--cold` | `submit._points_walk` (`_all_done`, `PointsOf.also_needs`; [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 3) |
 | **R-L21** | a record the plan reads does not read, or a job of the plan no file can be named for (below) | the record's own words; a run of points' index, `--cold` beside them (a cold launch reads none) | each reader (`runrecord.LaunchRecordError`, `naming.NamingError`, `warmfiles.WarmFilesError`), refused once by `submit.plan_launch` (`_refusal_kinds`); a run of points' index, by `submit._points_walk` |
-| **R-L22** | at the send, the folder is not what it was when planned — the plan made again from it now differs, or is refused | launch again, to see the new plan | `submit.send_launch` (`_same_folder`) |
+| **R-L22** | at the send, the folder is not what it was when planned — the plan made again from it now differs, or is refused; from the Jobs tab, the plan made at Send is not the plan shown (§ 6.0, *From the Jobs tab*) | launch again, to see the new plan | `submit.send_launch` (`_same_folder`) |
 | **R-L23** | at the send, nobody to ask and no `--yes` | `--yes` | `submit.send_launch` |
 | **R-L24** | the folder's state cannot be saved | the save's words | `checkpoint.save_before`, said by `jobset/ledger.save_then_carry_out` |
 | **R-L25** | the scheduler refuses the request | the scheduler's words; each run stays pending, and the next launch fills it anew | `submit._go` |
@@ -1708,7 +1721,11 @@ what the verbs and their refusals print.
   its machine takes, each saying what it does with the machine named as its
   record names it: `# runs directly on sol`, `# submits to sol's queue`
   *(the user, 2026-10-25: "just claim what it is doing: submitting to execute
-  on sol")*.
+  on sol")*. **The modes a machine takes are one answer**,
+  `commands.modes_taken`: `direct`, and `submit` where its record's kind has
+  a queue — asked by every launch line (`commands.launch_lines`), by the
+  refusal for want of a mode (`_cli.each_mode`, R-L4) and by the next step's
+  `modes` (*The next step*).
 - **A refusal that asks for a stage offers the stages the verb takes**
   (`'#N'` quoted) and the command for the first.
 - **One command a line**, any prose after `#`.
@@ -2213,13 +2230,16 @@ nothing taken over. No other word says any of these.
 
 `launch` is built as `prep` is (§ 5.0): **one entry decides everything before
 anything is sent, and the send decides nothing** — `submit.plan_launch`, then
-`submit.send_launch`.
+`submit.send_launch`. **The terminal or the Jobs tab launches**, both through
+this entry, so each rule of this section holds for both: the terminal's
+`jobset launch`, and the tab's *Run here* and *Submit* (*From the Jobs tab*,
+below).
 
 | # | step | what happens |
 |:--:|---|---|
 | 1 | **the plan** — nothing is written | the machine, the work, its submissions and each member, planned (below); the exact lines and scripts to send. Every refusal is a row of the refusal table |
 | 2 | **show** | the exact command of every submission and every value of the header it sends, a time limit `--time` restates marked as this launch's (`Submission.request`); what each member takes, and from which run — [`execution/submission.md`](?doc=execution/submission.md) S4 |
-| 3 | **ask** | one question for the whole plan, a run here asked as a submission is *(user, 2026-10-05)*. `--yes` answers it in advance; with nobody to ask nothing goes and the launch is refused (R-L23). `--dry-run` stops here and writes nothing, the ledger included. `--mode ask` puts the plan's lines to the scheduler instead and writes down what it asked — what it asks and how its answer reads are [`execution/submission.md`](?doc=execution/submission.md) S4's, *Asking without sending* |
+| 3 | **ask** | one question for the whole plan, a run here asked as a submission is *(user, 2026-10-05)*. `--yes` answers it in advance; with nobody to ask nothing goes and the launch is refused (R-L23). On the Jobs tab, Send on the plan shown is the answer (*From the Jobs tab*). `--dry-run` stops here and writes nothing, the ledger included. `--mode ask` puts the plan's lines to the scheduler instead and writes down what it asked — what it asks and how its answer reads are [`execution/submission.md`](?doc=execution/submission.md) S4's, *Asking without sending* |
 | 4 | **send** — nothing is decided | the folder checked against the plan (below); **a group's first launch saves the folder's state** ([`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 9); the plan's writes carried out — a write that fails stops the launch with nothing sent, said as prep says it (§ 5.0, prep's checkpoint 6), the state saved here named where there is one; each submission sent through one function |
 | 5 | **the ledger** (`jobset-decisions.log`) | every refusal; the questions and their answers; the save before a group's first launch (`saved`); what each member took (`continues`, `gathers`, `starts-cold`; a run of points', `walks`, every point it takes over and from which run); each submission sent and its job id, a run here with its pid, and the job's address (`job`, § 6.0a) |
 
@@ -2358,6 +2378,10 @@ also explicitly changable in the question")*
 **`launch … --mode direct` starts its process and leaves it**: its own
 session, so closing the terminal does not end it; the send returns once the
 process exists, the ledger's `launched` line carrying `background` and its pid.
+`submit._go` starts the run script with `subprocess.Popen(…,
+start_new_session=True)`, its standard input, output and error on
+`/dev/null`: the run leads a session and a process group of its own, with no
+terminal, whoever started it.
 
 - **The question offers the other way**: *launch in the background?
   [Y/n/foreground(F)]* — Enter, `y` or `yes` goes as shown, `n` or `no` sends
@@ -2369,9 +2393,8 @@ process exists, the ledger's `launched` line carrying `background` and its pid.
   *about to run here, waited on:*); a dry run, *WOULD start in the background*
   (or *WOULD run*); sent, *started in the background*, its pid, and **how to
   stop it** — `molbuilder jobs stop <id>` (§ 6.0a), as a queue job's line says
-  it beside its id. The run leads its own
-  process group, so a signal to that group reaches the engine; to the run
-  script alone it would wait for the engine to end.
+  it beside its id. A signal to the run's own process group (above) reaches
+  the engine; to the run script alone it would wait for the engine to end.
 - **Nothing it prints is lost**: the run script copies everything it prints
   into its `<stem>.runwrap.log` as its first act, the engine's own output is
   the run's `<stem>.out` (SIESTA) or `<stem>.pyscf.log` (PySCF), and a walk sends its own standard error and each
@@ -2403,6 +2426,73 @@ its job states, `MB_WALL_S` in seconds — how the run uses it is
 [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.6's. One stating
 none runs until it is done. Inside a sequence's queue job, a group's runs are
 told the job's time limit instead (*A sequence of groups*).
+
+#### From the Jobs tab
+
+*(the person, 2026-12-26: "let user to run direct or submit job when a job dir
+is selected"; "first, the direct run is designed to run in background so the
+script should have taken care of it.")*
+
+**What the tab sends** ([`web/tabs.md`](?doc=web/tabs.md) § 4a), in the mode
+its button names, `--mode direct` or `--mode submit`, nothing else:
+
+- **a group *ready to launch*** (*The next step*), named by its number — what
+  `launch task --group N` sends, each member taking what prep recorded for
+  it;
+- **a failed stage launched again**, where its group's next step says so —
+  a run *failed* (`launch task --stage S`, warm) — named by its stage: what
+  `launch task --stage S` sends, the terminal's default relaunch (§ 5.4)
+  *(the person, 2026-12-27: "Yes, offer it", asked of a run that failed or
+  hit its time limit)*. A stage *finished — launch it again* stays the
+  terminal's.
+
+`--cold`, `--from`, `--gather`, `--time`, a sequence of groups and a benchmark
+stay the terminal's. **A calculation set to another machine is offered
+neither**, its rows' `modes` empty (*The next step*): it is launched there
+([`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md)
+§ 1a), as its rows' lines say (§ 5.3). The tab adds no refusal of a launch
+to the entry's: the terminal's launch is unchanged.
+
+- **The plan, then the send — two requests.** The first makes the plan and
+  answers it as step 2 shows it, the plan named (`plan_id`, from the lines the
+  send compares, `LaunchPlan.made_from`); nothing is written, the ledger
+  included. The second, Send, names that plan: the entry makes the plan again
+  from the folder as it is, and one that is not the plan shown is refused:
+  show it again, to see the new plan (R-L22). Task setup's Prep names its
+  preview's plan the same way ([`web/web-api.md`](?doc=web/web-api.md)
+  § 5b.2). A Send that names no plan is refused before the entry. **Both
+  run in a process of their own, as Task setup's Prep does**, so a click
+  always runs the code installed on disk, a few seconds a click *(the
+  person, 2026-12-28: "separate process like prep")*: the one way a page
+  runs an entry apart, its request naming the launch
+  ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2); its seconds are the
+  three-second rule's exception beside Prep's
+  ([`web/web-api.md`](?doc=web/web-api.md) § 1a).
+- **Send is the answer to step 3's question**, written in the ledger as the
+  terminal's *yes* — the question and its answer, after the save, as a launch
+  at the terminal writes them. A plan shown and never sent writes nothing. One
+  job a click ([`execution/submission.md`](?doc=execution/submission.md), *One
+  job at a time*).
+- **A run sent from the tab goes to the background, always** — the tab offers
+  no foreground — through the one sender, as *A run here starts in the
+  background* (above) says; so it outlives the server. The answer comes once
+  the run's process exists, and nothing waits on the run.
+- **What ends the server leaves the run.** A restart ends the server's own
+  process alone, and a stop the supervisor with it
+  ([`ops/deployment.md`](?doc=ops/deployment.md) § 1.0b). Under `serve
+  foreground`, Ctrl-C reaches the terminal's process group and closing that
+  terminal reaches its session
+  ([`ops/deployment.md`](?doc=ops/deployment.md) § 1.0d); the run has left
+  both, and the process that sent it ended once it answered. **The one
+  limit**: a manager that ends every process of
+  the server's service — systemd stopping a unit the server runs under, a
+  container stopped — ends a run the tab started with it. A run launched at a
+  terminal is not in that service.
+- **The run starts from the server's environment**, which the process that
+  sends it takes ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2), as a
+  terminal's starts from its shell's, and its run script sets what the engine runs with
+  ([`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 3.2;
+  [`ops/deployment.md`](?doc=ops/deployment.md) § 1.0f).
 
 #### A benchmark's walk
 
@@ -2651,13 +2741,23 @@ sequence still going holds a group asks it (`ready.held_by_sequence`); so do
   said so — *the scheduler lists it ended: FAILED (NonZeroExitCode)* — until
   the scheduler forgets it; then the run's own state says how it ended
   ([`execution/scheduler.md`](?doc=execution/scheduler.md) R16).
-- **Asked where**: its kind's query, run where the calculation's copy of its
-  machine's record says the command is, on its own cluster — another
-  cluster's job is said *sent to cluster C: ask there*. Asked at most once per
-  ten seconds per job (`joblist.asked_here`, `asked_lately`); the run door asks
-  by the same rule and hears the same answer. A record naming no query
-  command, or a command that does not run here, says it cannot ask; a copy
-  that does not read or names no machine is said in its own refusal's words.
+- **Asked where**: its kind's queries, run where the calculation's copy of
+  its machine's record says the command is, on its own cluster — another
+  cluster's job is said *sent to cluster C: ask there* (`joblist.asked_here`).
+  **Asked once for all** *(the person, 2026-12-27: "Once for all")*: the
+  scheduler is asked once for every job the account has on it — its kind's
+  list of the account's own jobs
+  ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a) — and that one
+  answer says each job it holds going, in its state and reason; a job it
+  does not hold is asked alone, by its kind's `listed` query, in every
+  state. When the account's list does not read, each job is asked alone by
+  `listed`, as before. Each question is asked at most once
+  per ten seconds in a process (`joblist.asked_lately`), so a page read again
+  every ten seconds asks the scheduler once, not once per job. `molbuilder
+  jobs`, the run door and every other caller ask by this rule and hear the
+  same answer. A record naming no query command, or a command that does not
+  run here, says it cannot ask; a copy that does not read or names no machine
+  is said in its own refusal's words.
 - **Each member's own state is its run's**, read through its launch record by
   the run door — that run, never its stage's newest; a run of points by the
   one door that answers a run's state whichever kind it is
@@ -2778,9 +2878,40 @@ not read is kept and said, its path named. What goes is the address alone:
 its runs, their launch records and the calculation's ledger keep its history,
 and the ledger records the removal (`forgotten`).
 
+**The Jobs tab is a surface of these verbs too** *(the person, 2026-12-26: "i
+think we can allow the tab to manage/cancel the job"; 2026-12-27: "yes, allow
+cancelling any of my queue jobs")* — [`web/tabs.md`](?doc=web/tabs.md) § 4a,
+its routes [`web/web-api.md`](?doc=web/web-api.md) § 4, *Jobs*:
+
+- **Its list is one entry, `status`'s**: `molbuilder jobs status` prints it
+  and the tab's route serves it, as the CLI and the web call one function
+  ([`process/conventions.md`](?doc=process/conventions.md) § 3) — each job read
+  as the bullets above say, the scheduler asked once for all (*Asked where*),
+  however many pages ask, the server being one process. The entry removes an
+  ended job's address, once, there, so a job that has ended is shown once, by
+  whichever look finds it, the tab's or a terminal's. Beside them, the
+  account's other jobs on this machine's scheduler, listed and cancelled as
+  [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a, *The account's
+  own jobs*, says.
+- **Its acts are these verbs' acts** — `stop`, `notify`, `log`, `forget`;
+  `clean` stays the terminal's. **Each act is one entry, which the terminal's
+  verb and the tab's route both ask.** It answers whether it takes a job —
+  the same check it refuses by — and the list's `acts`, for each job, is
+  that answer. Where the verb asks, the entry's show does nothing and writes
+  nothing, and the act is done on the *yes*; it writes the act's lines in the
+  calculation's ledger as the verb writes them — its question and *yes*
+  where it asks one, and what was done — as launch's entry writes its own
+  (§ 6.0). A surface collects what was said and prints or serves it, so a
+  click and a typed line leave the same lines; what each click does is
+  [`web/tabs.md`](?doc=web/tabs.md) § 4a's.
+- **Who may**: every route of the tab asks the gate that guards running code
+  on this machine ([`ops/access-control.md`](?doc=ops/access-control.md)
+  § 2.0).
+
 The address is floor 1's (`molbuilder/joblist.py`); whether the scheduler
-lists a job, and its cancel, are `molbuilder/scheduler/queue.py`'s; the verbs
-are a surface, `molbuilder/jobs_cli.py`
+lists a job, the account's own jobs, and the cancel are
+`molbuilder/scheduler/queue.py`'s; each act's entry is asked by two surfaces,
+the verbs (`molbuilder/jobs_cli.py`) and the Jobs tab's routes
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1).
 
 ### 6.1 On a cluster — when a header is written
@@ -2962,6 +3093,7 @@ flowchart TB
     subgraph S["surfaces — collect what was said, print the answer"]
         CLI["the terminal<br/>_cli.prep_cmd · submit_cmd · status_cmd"]
         WEB["Task setup<br/>/api/task-setup/prep · /folder · /commands"]
+        JOBS["the Jobs tab<br/>/api/jobs/launch"]
     end
     subgraph E["entries — one per verb"]
         PE["prep.prep_task · prep.prep_bench"]
@@ -3000,6 +3132,7 @@ flowchart TB
     end
     CLI --> PE & LE
     WEB --> PE
+    JOBS --> LE
     PE --> PW --> PM --> F1 & F2
     LE --> LW --> B1 & B2 & B4
     B1 & B2 & B4 --> LM --> F1 & F2
@@ -3016,7 +3149,7 @@ flowchart TB
 
 | layer | its role | `prep` | `launch` |
 |---|---|---|---|
-| surface | collect what was said — the flags, a question's answer — and print the answer; decides nothing | `_cli.prep_cmd`, `POST /api/task-setup/prep` | `_cli.submit_cmd` (`_launch_unit` puts the question) |
+| surface | collect what was said — the flags, a question's answer — and print the answer; decides nothing | `_cli.prep_cmd`, `POST /api/task-setup/prep` | `_cli.submit_cmd` (`_launch_unit` puts the question), `POST /api/jobs/launch` (its Send is the answer, *From the Jobs tab*) |
 | entry | the verb's one function, whichever surface called; owns the save and the record | `prep.prep_task`, `prep.prep_bench` | `submit.plan_launch` → `submit.send_launch` |
 | the work | which members: prep, the job request's groups, matched by their members; launch, the jobs prep formed, by the plan's numbers | `prep._prep_groups` (`group.formed_again`; R-P5, R-P6) | `submit._the_group`: the job named or offered, or one stage again |
 | member planner | one member — what it is, what it takes, its checks, its run — planned with nothing written | `prep.plan_stage`: inputs, resolved, launch values stated and placed, the steps planned (`prep_calculation`) | `submit._plan_member`: `_first_launch` (from the ready door) or `_launch_again` (from `materialize.newest_launched`); a trial, `_plan_trial` |

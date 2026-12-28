@@ -4,8 +4,9 @@
 **Domain:** execution
 **Owns:** the machine record's queue model (domains, their machines and
 ceilings), the fit, placement (R6), the header and the line that sends it
-(§ 6a), the scheduler kinds (`scheduler/kinds.toml`), and what molbuilder reads
-back from a scheduler (R16).
+(§ 6a), the scheduler kinds (`scheduler/kinds.toml`), what molbuilder reads
+back from a scheduler (R16), and the account's own jobs on this machine's
+scheduler, listed and cancelled from the Jobs tab (§ 6a).
 **Read with:** [`configuration.md`](?doc=configuration.md) § 5 — the machine
 record's file, M-1 … M-6 · [`execution/architecture.md`](?doc=execution/architecture.md)
 § 5.2 — where each launch value is stated, or refused at prep ·
@@ -561,7 +562,8 @@ scheduler/
                  its output files' placeholder, what it tells a running job
   kinds.py       kind(name) -> Kind, the one reader of kinds.toml
   queue.py       a sent job asked after, stopped, and how the scheduler
-                 ended it, each answer read by its kind's reader
+                 ended it; the account's own jobs listed, and one
+                 cancelled; each answer read by its kind's reader
 ```
 
 The package is named for what it does, not for SLURM: `emit.py` renders a
@@ -731,7 +733,8 @@ sent one after another, a refused one leaving the rest to go
 | **the id it answers a send with** | `Submitted batch job (\d+)` | `submit._go` |
 | **whether a sent job is still listed** | `{query} --noheader --states=all --jobs={id} --format=%T\|%r` | `scheduler.queue` — see the list below |
 | **a queued job's standing** | `{query} --noheader --states=all --jobs={id} --format=%T\|%r\|%S\|%Q` | `runs.standing_of` |
-| **how a job is stopped** | `{cancel} {id}` | `molbuilder jobs stop` |
+| **the account's own jobs** | `{query} --user={user} --format=%i\|%T\|%r\|%.18i %.9P %.8j %.8u %.2t %.10M %.6D %R` — `{user}` the account molbuilder runs as; each job's id, state and reason, then the line `squeue` prints unasked; its header first | `scheduler.queue`, for the jobs list and the Jobs tab — see the list below |
+| **how a job is stopped** | `{cancel} {id}` | `molbuilder jobs stop` and the Jobs tab's Stop; the Jobs tab's Cancel of a job molbuilder did not launch |
 | **which cluster answers** | `{cluster} show config` | `scheduler.queue` (a job's address) |
 | **how it says it ended a job** | in the job's error file: `*** JOB <id> ON <node> <its words> ***` (R16) | the run door, through `queue._READERS` |
 | **the header's language** | `#SBATCH` and one directive per value — the list below | `scheduler.emit`, `runwrap.render_sbatch`; `Kind.directive_lines_of`; `Kind.directive_value` |
@@ -747,18 +750,33 @@ Notes on the table:
   `--gres-flags=enforce-binding` · memory `--mem={memory}` · the whole node
   `--exclusive --mem=0` · its output `-o {where}{file}` and `-e {where}{file}`.
 
-- **Asking after a sent job.** The `listed` query asks for the job's state and
-  the scheduler's reason, in every state, because SLURM, asked of one job with
-  no state, lists it only while it has not ended (one it lists ended is said so
-  until it forgets it: [`execution/job-system.md`](?doc=execution/job-system.md)
-  § 6.0a). It is asked by `molbuilder jobs status` and by the run door for a
-  sent run that still reads live (`runs.concluded`), which writes a job no
-  longer listed, or listed ended, into the run's launch record. One answer
-  serves both, asked at most once per ten seconds per job
-  (`joblist.asked_lately`) and only on the cluster the job was sent to, as its
-  address records (`joblist.asked_here`) — a job whose cluster was not read when
-  it went is not asked; its **standing** is asked by the same rule, and
-  anywhere else the status row says *ask on &lt;machine&gt;*.
+- **Asking after a sent job.** Who asks, how often and on which cluster is
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's, *Asked
+  where* — once for all. What each query answers: the account's own jobs (the
+  row above), its states unsaid, are those SLURM holds pending, running or
+  completing, each line with its id, state and reason; the `listed` query
+  asks one job in every state, because SLURM, asked of one job with no state,
+  lists it only while it has not ended — one it lists ended is said so until
+  it forgets it. A job's **standing** is asked of that job alone, where
+  *Asked where* says; anywhere else the status row says *ask on
+  &lt;machine&gt;*.
+- **The account's own jobs** *(the person, 2026-12-27: "yes, allow cancelling
+  any of my queue jobs")*. The Jobs tab lists every job the account the
+  server runs as has on this machine's scheduler — the one this machine's
+  record names (`record.machine_scope_path`,
+  [`configuration.md`](?doc=configuration.md) § 5) — each in the scheduler's
+  own line, under its header, as `squeue` prints it unasked; the kind's
+  reader takes from each line the job's id, state and reason, before that
+  line. A job one of molbuilder's addresses holds, on this cluster, is shown
+  as molbuilder's
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a); each other
+  job is offered **Cancel** — the kind's cancel, from where this machine's
+  record says the command is, its line shown before it runs and what the
+  scheduler answered said after. Such a job has no calculation, so nothing is
+  written in a ledger, and the tab says so. A machine whose record names no
+  queue lists nothing, and a record that is missing or does not read, a
+  command that does not run here, or an answer that does not read is said in
+  its words.
 - **The whole node** (`--exclusive --mem=0`) is part of the language for a GPU
   job whose resources say so; nothing molbuilder writes asks for it
   ([`execution/gpu.md`](?doc=execution/gpu.md) § 1.2).
@@ -795,7 +813,9 @@ of that kind, so two records cannot disagree about SLURM.
   and the command is the kind's own name, run from PATH. molbuilder never looks
   a command up itself;
 - ask mode;
-- the jobs list, asking the scheduler the job's calculation's copy names.
+- the jobs list, asking the scheduler the job's calculation's copy names;
+- the account's own jobs and their cancel, asking the scheduler this machine's
+  record names.
 
 **What stays code is discovery and the reading of a scheduler's answers, a reader
 per kind**, keyed by its name — each parses a tool's output, which no format
@@ -807,8 +827,9 @@ states:
   `record._DISCOVERY`);
 - ask mode reading its start-time answer (`jobset.ask._ANSWER_READERS`);
 - the jobs list reading whether it still lists a job, in what state and why, and
-  which cluster it serves; the run door reading how it ended a job
-  (`queue._READERS`, R16).
+  which cluster it serves; the account's own jobs, each line's id, state and
+  reason; the run
+  door reading how it ended a job (`queue._READERS`, R16).
 
 Discovery alone looks a command up on PATH. Two readers of SLURM's ways stand
 where `kinds.toml` is not read: the monitor, beside the job, reading the job's

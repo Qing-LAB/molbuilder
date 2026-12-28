@@ -209,8 +209,8 @@ record?")* Under the reports, an admin ([`ops/access-control.md`](?doc=ops/acces
 says how many reports were sent more than that many days ago — *"Click again
 to remove 41 reports sent more than 30 days ago — they cannot be brought
 back."* — and removes nothing; the second click removes them and says how many
-went. **Anything else you do in between cancels it** — any other click or
-typing on the tab *(the user, 2026-12-05: "Anything else")*. Every person's reports are among
+went. Anything else you do in between cancels it
+([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11). Every person's reports are among
 them: the server keeps them all, and the list shows them all (§ 4.1). Once none
 is left the list says *No reports kept.* Anyone who is not an admin sees no
 button. A report the reader cannot read is kept — this is a clean-up by age,
@@ -224,7 +224,7 @@ not a judgement of a line.
 | the count | `POST /api/notify/reports/clean` with `{days, dry: true}` | `{ok, count}` — the reports whose time is before *now − days* (`sent_at`, else the listener's own `received_at`), counted by the same function that removes them; nothing written. A line is a report by the reader's one rule (`parse/instruments/reports.report_of`), so the count is of what the list shows |
 | the removal | the same route with `{days}` | `{ok, removed}`; a non-admin is refused with the one 403 (`admin.not_an_admin`); `days` a whole number, 0 or more — 0 removes every report |
 | the files | `notify.remove_reports_before(cutoff, dry)` | each file `notify.reports_files` names — every person's and the older ones rotated beside it — rewritten in place, keeping every line not older than the cutoff and every line that does not read; a rotated file left with nothing is deleted, a person's own file emptied and kept, since the listener writes to it. Every file is rewritten **holding its person's writer's lock** (the rotating handler `notify._logger_for` keeps, made if no report has come since the server started), so a report arriving meanwhile waits and lands after, never lost to the rewrite; the writer's file stays open in append mode, so it writes at the new end |
-| the page | `this-machine/page.js`, `cleanReports` | a control that arms on its first click and acts on its second ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11), as a channel's **Remove**: the first click asks the count and arms for those days — a count of none arms nothing — the second removes, then the list is read again. **Anything else disarms it** (`disarmClean`): any other click or typing on the tab — a click and an input listener on the document, in the capture phase, so they see it before the control acts — a channel's save or a key issued by the keyboard, and a refusal; and the clean-up disarms a channel's pending Remove, its sentence with it. A count answered after the days were changed is dropped |
+| the page | `this-machine/page.js`, `cleanReports` | a control that arms on its first click and acts on its second ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11), as a channel's **Remove**: the first click asks the count and arms for those days — a count of none arms nothing — the second removes, then the list is read again. It disarms as § 11 there says (`disarmClean`: a click and an input listener on the document, in the capture phase, so they see it before the control acts), and on a channel's save or a key issued by the keyboard, and a refusal; and the clean-up disarms a channel's pending Remove, its sentence with it. A count answered after the days were changed is dropped |
 
 ---
 

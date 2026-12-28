@@ -348,7 +348,7 @@ success, and a transport citation that cannot be cited, which answers
 | Status | Meaning |
 |---|---|
 | 400 | bad body / validation / parse failure (the default of `err()`) — **including a path escaping the allowed roots**: the picker roots are an addressable-space boundary, not a permission model, so a path outside them is a malformed request rather than a forbidden one |
-| 403 | forbidden — the caller is known and may not do this (an admin gate, the notebook's control, a sign-in declined); and a file route the filesystem refused, *permission denied* |
+| 403 | forbidden — the caller is known and may not do this (an admin gate; the gate on running code here, the notebook's and the Jobs tab's; a sign-in declined); and a file route the filesystem refused, *permission denied* |
 | 404 | no such file / directory / route — one answer for every route that needs a path to be there (`files._existing`): a path not there is 404, *path does not exist*; one of the wrong kind 400, *path is not a directory* / *is not a regular file*; the docs reader answers a page not there 400, *not a docs .md file* |
 | 409 | conflict — among them a rename/move/copy/mkdir whose destination exists, a link there included; a write or a structure save whose file exists — one answer, `{needsOverwrite: true, replaces, error}`, `replaces` the files a yes replaces — a structure save's pair, by the pairing rule; a write's, its one file; the structure save door asks about it and sends again with `overwrite` ([`web/projects.md`](?doc=web/projects.md) § 3), a write's caller says it; an upload whose name is already in the folder — refused, `{error}`, no yes offered ([`web/projects.md`](?doc=web/projects.md) § 4.1); a checkpoint route that needs a history, asked of a folder without one (§ 5); and a transport describe whose folder already holds a calculation, or lies inside or holds one (`describe.refuse_described`) — the hand-over answers that refusal 400 |
 | 413 | payload too large — over the 50 MB global upload cap, named in the answer (`units.size_words`); and `/api/files/read` of a file past its `max_bytes`, the file's `size` beside |
@@ -419,10 +419,12 @@ the case arises — not a defect waiting for a fix.
 1. **Over three seconds → not in a request.** Whatever it costs others, it has
    already cost the person waiting. It runs as a job and the page shows
    progress rather than a spinner that cannot say how far along it is.
-   **Decided otherwise once:** Task setup's Preview and Prep, 3–5 s a click in
-   a process of their own, stay in the request, the seconds counted on the
-   cover *(the user, 2026-12-05;
-   [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2)*.
+   **Decided otherwise, for one reason:** an entry a page asks to act runs in
+   a process of its own and stays in the request, a few seconds a click —
+   Task setup's Preview and Prep, 3–5 s a click, the seconds counted on the
+   cover *(the user, 2026-12-05)*, and the Jobs tab's plan and Send *(the
+   person, 2026-12-28: "separate process like prep")*. The way, and why, are
+   [`web/task-setup.md`](?doc=web/task-setup.md) § 11.2's.
 2. **Pure-Python heavy work is off the request thread even under three
    seconds**, because the cost is not its own: it holds the GIL, so it is
    *everyone's* three seconds. The remedy is a **subprocess**, not a thread —
@@ -511,7 +513,7 @@ through these entry points:
 
 | entry point | who uses it |
 |---|---|
-| `files._resolve_within_roots` (the fence held to the one root the layer serves, `projects.projects_root`) | `files`, `results`, `watch`, `bench`, `spectra`, `modify`, `build` (Task setup's routes and the structure's load and save), `transport`'s record, digest and PDOS, the one export route |
+| `files._resolve_within_roots` (the fence held to the one root the layer serves, `projects.projects_root`) | `files`, `results`, `watch`, `bench`, `spectra`, `modify`, `build` (Task setup's routes and the structure's load and save), `transport`'s record, digest and PDOS, the one export route, the Jobs tab's launch (`dest`) |
 | `files._entry_within_roots` — `projects.contain_entry`, the entry's folder through `projects.contain`, its own name kept | the Files mutations that act on the entry picked: rename, move and delete (a link acted on as the link), and the name a copy keeps (§ 4) |
 | `checkpoint._resolve_path` | `checkpoint` — resolves, then requires a directory |
 | `projects.at` — a tree address through `projects.contain` | `transport`'s describe, its citation and its schema (`transport.compose.resolve_citation`, the route's `_fence`) |
@@ -678,6 +680,27 @@ calculation and Transport calculation tabs:
 | POST `/api/jupyter/start` · POST `/api/jupyter/stop` | **404** with no supervisor to ask (a button that cannot work is worse than an absent one), **403** for a caller who may not run code on this machine, **202** when the signal is delivered, **409** when the supervisor refuses it ([`web/jupyter.md`](?doc=web/jupyter.md) § 5.2) |
 | `/jupyter/…` | The notebook itself, passed through to Jupyter on `127.0.0.1` — every method, and the kernel's WebSocket joined — behind the same 404 and 403, **502** when no notebook answers ([`web/jupyter.md`](?doc=web/jupyter.md) § 2, § 6) |
 
+**Jobs** — owned by [`web/tabs.md`](?doc=web/tabs.md) § 4a; the list and the
+acts are [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's, the
+launch § 6.0's there, the account's own jobs
+[`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a's. **Every route asks
+the gate on running code here**, the notebook's, `admin.refuse_running_code`
+([`ops/access-control.md`](?doc=ops/access-control.md) § 2.0): **404** with no
+`serve start` supervisor to ask, **403** for a caller who may not run code on
+this machine and for a request from another page (its `Origin`). Each act
+answers with the lines its verb prints (`said`) and refuses as its verb does,
+400 in its words; a job not on file is 404.
+
+| Method · Path | Purpose |
+|---|---|
+| GET `/api/jobs` | **The jobs on this machine** — `{ok, jobs, queue}`. `jobs`: the one entry `molbuilder jobs status` prints, served ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a) — every job molbuilder launched from this machine, each job's address as its file holds it ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1), `going` and `said` (`joblist.is_going`), each member's state in the status door's words and its messages' switch (`notify_off`), a queue job's two files, `ended` for a job this read found ended — shown once, its address removed — and `acts`, each act's entry's answer whether it takes the job (`stop`, `notify`, `log`, `forget`); a file that does not read, its path and its words. `queue`: the account's other jobs on this machine's scheduler, `{header, jobs: [{id, line}], said}` — the scheduler's own lines, `said` in its words when the list does not read — or `null` on a machine whose record names no queue. It writes what that entry writes, and nothing else: an ended job's ending into its runs, and its address removed, once, there |
+| GET `/api/jobs/<id>/log` | **A job's files** — `molbuilder jobs log <id>`: `?lines=N` (the verb's own when unsaid), `which=` `out` or `err` (both unsaid) → `{ok, said, files: [{path, written, lines}]}`, each file's path and its last lines, one not written yet said so; for a run here, `said` names its run's folder. Writes nothing |
+| POST `/api/jobs/<id>/stop` | **Stop a job** — `molbuilder jobs stop <id>`: `{dry?}`. `dry: true` → `{ok, shown}`, what it will stop (the calculation, its members, the pid or the job id), nothing done or written; without, it stops it — the question, its *yes* and `stopped` written in the calculation's ledger — → `{ok, said}`, the verb's line. Refused as the verb is: a run waited on at a terminal, a run on another host, a file that does not read (its path named) |
+| POST `/api/jobs/<id>/notify` | **A job's messages off or on** — `molbuilder jobs notify <id> off\|on`: `{off}` — it sets each run's `notify-off` through the one door (`runrecord.set_notify_off`), `off` or `on` written in the ledger, → `{ok, said}`, each run it set |
+| POST `/api/jobs/<id>/forget` | **Forget a job** — `molbuilder jobs forget <id>`: `{dry?}`. `dry: true` → `{ok, shown}`, as stop shows it; without, its address removed — the question, its *yes* and `forgotten` written in the ledger — → `{ok, said}`. A job molbuilder sees going is refused, naming its Stop |
+| POST `/api/jobs/queue/<job_id>/cancel` | **Cancel a queue job molbuilder did not launch** ([`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a, *The account's own jobs*): `{dry?}`. `dry: true` → `{ok, shown}`, the line it will run — the kind's cancel, from where this machine's record says it is; without, it runs it → `{ok, said}`, the line run, or the scheduler's refusal in its words (400). Nothing is written in a ledger: the job has no calculation. A job one of molbuilder's addresses holds is refused, naming its Stop |
+| POST `/api/jobs/launch` | **Launch one group, or one failed stage again, through the one entry** ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *From the Jobs tab*): `{dest, group \| stage, mode, plan?, plan_id?}` — `dest` the calculation's folder (fenced, § 2.1), `group` a group *ready to launch* (`launch task --group N`) or `stage` a *failed* one whose next step launches it again (`launch task --stage S`), `mode` `direct` or `submit`. `plan: true` → `{ok, shown, plan_id}`: the plan as the terminal shows it before it asks, and its name; nothing written, the ledger included. Without `plan`, `plan_id` names the plan shown — none is refused, 400, before the entry — and the plan made now is sent if it is that plan, Send the question's *yes* → `{ok, said, job, folder}`: the launch's lines as the terminal prints them, the job's id, and the calculation's folder, which the page announces ([`web/projects.md`](?doc=web/projects.md) § 2). A plan made now that is not the one shown is refused (R-L22); every other refusal is the entry's, 400, in its words with its way on. Both run the entry in a process of its own, as Task setup's prep does ([`web/task-setup.md`](?doc=web/task-setup.md) § 11.2) |
+
 **No module-doc home — documented in full in § 5:** the app-level routes
 (`/api/health`, `/api/backends`, the tab pages), the build check routes
 (`/api/build/preflight`, `/api/structure/analyze`), `/api/checkpoint/*`,
@@ -688,7 +711,7 @@ auth routes.
 
 **App-level** — `GET /` (redirect to the landing tab); `GET /molbuilder`,
 `/structure-optimization`, `/spectrum-calculation`, `/transport-calculation`,
-`/task-setup`, `/results`, `/this-machine`, `/documents`, `/jupyternb` (tab
+`/task-setup`, `/jobs`, `/results`, `/this-machine`, `/documents`, `/jupyternb` (tab
 pages); `/molview-demo` (the MolView component's demo page);
 `GET /api/health` → `{ ok, version }`;
 `GET /api/backends` → `{ ok, available, auto_name }`;
@@ -878,7 +901,7 @@ Request, answer and refusals:
   - so nothing is prepared unseen, the rule the launch door keeps ([`execution/submission.md`](?doc=execution/submission.md) S4).
 - **A Prep names the preview's plan** (`plan_id`) and is refused when the plan it makes now differs — the folder, the machine's record or a library file it takes, or molbuilder itself, changed between; a Prep naming none is refused, 400, before the entry (nothing is prepared unseen; [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0, R-P14).
 - The description, the groups — numbers the description holds — and the machine are the entry's to resolve and refuse, as at the terminal.
-- **Prep, never launch**: prep writes files, while launch spends a queue slot and refuses batch submission by design, so only the cheap verb has a door here.
+- **Prep here, launch on the Jobs tab**: prep writes files and can be run again, while a launch spends a queue slot, one job at a time, so Task setup's door prepares and launches nothing; the launch's door from a page is the Jobs tab's (`POST /api/jobs/launch`, § 4), beside the terminal ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).
 - Refusals come back as the reader's own words with 400 — a browser that repaired one would be the second, drifting decider.
 - Why a browser may trigger this at all when [`execution/project-layout.md`](?doc=execution/project-layout.md) § 2.2 says the deck cannot be finished in the browser: that section constrains whose FACTS the deck is rendered from, and a named record supplies the machine half.
 - Each answer carries `unchanged` — a stage of a group already as this prep plans it, the sentence it is said with, nothing written for it ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0, checkpoint 2a); a pick whose every group has nothing to write answers no `plan_id` and saves no state
@@ -906,7 +929,7 @@ Every part of the answer:
 - Among its parts are the template's values (`template`, parsed by `read_template` — the reader `prep` opens the file with — and what an empty stage cell shows, [`web/task-setup.md`](?doc=web/task-setup.md) § 5.1), the provenance block (`provenance`, the `config_provenance` block `prep` prints) and the runs launched (`attempts`, `{stages: {stage: {attempts}}}` — how many runs of each stage were launched: a run is one launch, and the `run-<n>/` prep opens for the launch to come is not counted, [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.1; a stage whose newest launch record does not read is left out) and the runs of points' jobs (`walks`, `{stage: words}` — each stage that runs as a run of points, its one job in prep's own words, `prep.walk_words`, which its run card shows as its wall, [`web/task-setup.md`](?doc=web/task-setup.md) § 6.2b; a stage whose points do not read is left out); one part failing carries its own `error` rather than failing the answer.
 - **Every folder that holds a description or a hand-over** carries `kind` — its kind's entry, `{cites, carries, leads}`: the slot it cites, the fields its description carries beyond every kind's, and its leads' labels (`build._folder_kind`, the kind table's), which *What came over* draws its rows by ([`web/task-setup.md`](?doc=web/task-setup.md) § 3).
 - A transport calculation's folder also carries `treatment` — how its bias list is treated, `Task.treatment`'s word (`single-bias` · `low-bias-approximation` · `self-consistent`) — and `treatment_note`, that treatment in the record's one wording of it (`transport/record.py` `TREATMENT_NOTE`), which *What came over* shows — and `frame_set` — the junction's frames, `{n_frames, definition, said}` as the describe door answers them (`frame_average.answer`): the frames the calculation composed and ran once its first prep has (`compose.cited_frames` given its folder, as `/api/transport/record`'s), the cited pair as it is now before it; `said` the cited pair no longer as that prep pinned it; or `{why}` when the citation, or once composed the junction, does not read — which *What came over* shows ([`web/task-setup.md`](?doc=web/task-setup.md) § 3).
-- Also `steps` — each group's next step as `jobset status` prints it under *each group, and what is next* (`runstatus.GroupStep.to_dict`: `group`, `stages`, `state`, `words`, `lines`, `next`), which the task's Prep card shows whatever the page last did ([`web/task-setup.md`](?doc=web/task-setup.md) § 11); and `extension` — for a transport calculation that reuses a finished one, the one door's wire form `{reuses, name, fixed, says}` (`transport.reuse.Extension.to_wire`) and `window`, the stage a fit is written into: the stages it keeps, and `says` — each control's whole sentence, drawn as it is: `bias`, `treatment`, `window`, `shared`, each stage, and `fixed`, the short form a kept row is marked with (§ 3) — `{error}` when the finished calculation does not read, null otherwise.
+- Also `steps` — each group's next step as `jobset status` prints it under *each group, and what is next* (`runstatus.GroupStep.to_dict`: `group`, `stages`, `state`, `words`, `lines`, `next`, `modes` — *The next step*'s, [`execution/job-system.md`](?doc=execution/job-system.md)), which the task's Prep card shows whatever the page last did ([`web/task-setup.md`](?doc=web/task-setup.md) § 11); and `extension` — for a transport calculation that reuses a finished one, the one door's wire form `{reuses, name, fixed, says}` (`transport.reuse.Extension.to_wire`) and `window`, the stage a fit is written into: the stages it keeps, and `says` — each control's whole sentence, drawn as it is: `bias`, `treatment`, `window`, `shared`, each stage, and `fixed`, the short form a kept row is marked with (§ 3) — `{error}` when the finished calculation does not read, null otherwise.
 - Save of such a calculation that changes a kept stage's values or its rename writes it, as any description's, and says what it means for a group copied in, a stage that has run (`ran`, [`web/task-setup.md`](?doc=web/task-setup.md) § 3, § 8); a Save of another label or another junction is another calculation, refused by its id, 409 — and *nothing to save* is decided by each record read by its reader against the file's own
 
 ### 5b.4 `POST /api/task-setup/prep-plan`

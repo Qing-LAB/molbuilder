@@ -48,7 +48,10 @@ never a flood (§ 1, *One job at a time*). The other rule ids — S1, S2, S3, S5
 - **`--yes` skips the question, never the output**: a person scrolling back must
   be able to see what was sent. Its absence is not permission — **with nobody to
   ask (no terminal), nothing goes and the launch is refused**, naming `--yes`, so
-  a script reading the exit code is not told it went.
+  a script reading the exit code is not told it went. The Jobs tab asks on the
+  page: its **Send**, on the plan shown, is the answer
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *From the
+  Jobs tab*).
 - **Every question and its answer is written down**, a *no* too
   ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).
 
@@ -95,7 +98,7 @@ So `--mode submit` hands the scheduler few, deliberate jobs:
 
 | launch | jobs it sends |
 |---|---|
-| a task | one job per invocation — a stage, a group of stages, or a sequence of groups launched one after another inside it |
+| a task | one job per invocation, or per Send on the Jobs tab — a stage, a group of stages, or a sequence of groups launched one after another inside it |
 | a benchmark | one job per shelf, sent one after another; a named trial goes alone |
 
 A shelf's trials run one after another inside its one job, so no two contend —
@@ -105,7 +108,7 @@ submission**: it runs each job here, one after another —
 in the background unless `--foreground`
 ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0). The rule lives in the
 launch entry (`submit.plan_launch`), not in the command line, so every caller
-meets it.
+meets it, the Jobs tab among them.
 
 ## 2. The other rule ids — where each rule is decided
 
@@ -121,7 +124,8 @@ Code cites these ids, so each is kept here as a pointer to the rule's home:
 ## 3. What the person sees
 
 Each is one function, reached through the one prep and launch entries, so the
-terminal and Task setup's Prep cannot disagree about what was asked:
+terminal, Task setup's Prep and the Jobs tab's Send cannot disagree about what
+was asked:
 
 | function | what it gives |
 |---|---|

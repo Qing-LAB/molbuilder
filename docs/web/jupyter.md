@@ -52,7 +52,7 @@ with one job:
 | part | owns |
 |---|---|
 | **molbuilder's server** — the front door | the one public port and its TLS; the pages; `/jupyter/…` passed to the notebook |
-| **the gate** — `_refuse` (`web/blueprints/jupyter.py`) | who may reach the notebook: § 6's rule, asked of every `/jupyter/` request before anything is passed on |
+| **the gate** — `refuse_running_code` (`web/admin.py`) | who may reach the notebook: § 6's rule, asked of every `/jupyter/` request before anything is passed on |
 | **the notebook** — JupyterLab, in its own env | notebooks and kernels; it listens on `127.0.0.1` only, under `/jupyter/` (`ServerApp.base_url`), its token auth on |
 | **the supervisor** | starting and stopping the notebook (§ 3) |
 
@@ -446,10 +446,11 @@ registered** and answer:
 | **202** | the signal was delivered |
 | **409** | the supervisor refused it — or, on `start`, `molbuilder.json` cannot be read, in the file's own words (§ 5) |
 
-One gate, one refusal, both in `_refuse()`. Why the routes are always
+One gate, one refusal, both in `admin.refuse_running_code`. Why the routes are always
 registered and answer 404 per request is
 [`ops/access-control.md`](?doc=ops/access-control.md) § 2.0, item 1; it also lets
-a test reach them.
+a test reach them. The Jobs tab's routes ask the same gate (§ 2.0 there;
+[`web/tabs.md`](?doc=web/tabs.md) § 4a).
 
 ## 6. What this exposes
 
@@ -464,8 +465,8 @@ can sign in — [`ops/access-control.md`](?doc=ops/access-control.md) § 5); wit
 sign-in configured, nobody else; with none, a loopback caller that asked for the
 page by a loopback name (`localhost`, `127.0.0.1`, `::1`) — why the name and not
 the peer alone, and why no sign-in does not mean a loopback bind, is that
-section's item 3. `_may_control` (`web/blueprints/jupyter.py`) grants the three
-together.
+section's item 3. `_may_control`, part of the gate (`admin.refuse_running_code`),
+grants the three together.
 
 **The pass-through asks the same gate as the buttons** — `404` with no
 supervisor to hold a notebook, `403` for a caller who may not control it — on

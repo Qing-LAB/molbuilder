@@ -5,7 +5,7 @@
 **Companions:** this is the map; every module named below has its own doc, linked
 in the registry (§ 4). New here? Read this, then the one module you need.
 
-The molbuilder front end is **nine tabs sharing one app shell**, and behind them a
+The molbuilder front end is **ten tabs sharing one app shell**, and behind them a
 small set of **reusable modules** that do the real work. A tab is deliberately
 thin: it lays out some cards, then *mounts* the modules — the 3D viewer, the file
 browser, the option forms, the result viewers — and wires their events to the
@@ -109,7 +109,7 @@ test shows. These rules they keep alike:
 ```mermaid
 flowchart TD
   subgraph TABS["The tab pages — thin consumers, the list is web/tabs.md § 1"]
-    T["Molbuilder · Structure-opt · Spectrum · Transport<br/>Task setup · Results · This machine · Documents · JupyterLab"]
+    T["Molbuilder · Structure-opt · Spectrum · Transport<br/>Task setup · Jobs · Results · This machine · Documents · JupyterLab"]
   end
   subgraph MODS["Reusable front-end modules"]
     MV["MolView · VibrationView — the sibling 3D viewers"]
@@ -185,7 +185,7 @@ module, fully independent; VibrationView carries its own sealed layer (see
 Two cross-cutting contracts round out the domain (not mountable modules, but the
 rules every tab obeys): [`web/web-api.md`](?doc=web/web-api.md) (the server routes) and
 [`web/ui-contract.md`](?doc=web/ui-contract.md) (the CSS/layout conventions). And the
-[`web/tabs.md`](?doc=web/tabs.md) consumer doc shows how the nine pages wire it all
+[`web/tabs.md`](?doc=web/tabs.md) consumer doc shows how the ten pages wire it all
 together.
 
 ## 5. The seam contract — the doors deliberately differ
@@ -259,6 +259,7 @@ before and after conversion ([`process/testing.md`](?doc=process/testing.md) § 
 | understand a whole tab's behaviour | [`web/tabs.md`](?doc=web/tabs.md) |
 | read the documents in the app, or add one | [`web/tabs.md`](?doc=web/tabs.md) § 5 |
 | write a calculation's stages, what to measure and what it runs with | [`web/task-setup.md`](?doc=web/task-setup.md) |
+| see, stop or cancel the jobs on this machine, or launch a prepared group, or a failed stage again | [`web/tabs.md`](?doc=web/tabs.md) § 4a |
 | read a calculation's results on the page | [`web/results.md`](?doc=web/results.md) |
 | show the person a message | [`web/notifications.md`](?doc=web/notifications.md) |
 | embed or drive the 3D viewer | [`web/molview.md`](?doc=web/molview.md) |

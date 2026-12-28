@@ -12,11 +12,11 @@ question — and nothing else. Every rule is stated in the chapter that owns it.
   benchmark go through the same verbs — `molbuilder describe`, then
   `molbuilder jobset prep`, `launch` and `status` — and there is no separate
   single-job path ([`execution/job-system.md`](?doc=execution/job-system.md) § 1).
-- **The browser describes, prepares and observes; the terminal launches.**
-  Task setup's Prep buttons call the same prep the terminal does
-  ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0); launching spends a
-  queue slot and stays at the terminal
-  ([`web/task-setup.md`](?doc=web/task-setup.md) § 1).
+- **The browser describes, prepares and observes; the terminal or the Jobs
+  tab launches.** Task setup's Prep buttons call the same prep the terminal
+  does ([`execution/job-system.md`](?doc=execution/job-system.md) § 5.0); the Jobs
+  tab's Send, the same launch, one job a click, the plan shown first
+  ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).
 - **Each chapter owns its facts once.** § 1 follows a calculation through its
   steps and names the chapter that owns each step; § 2 finds a chapter by
   question; § 3 lists every chapter with its role.
@@ -72,7 +72,8 @@ The same calculation, walked from start to end with real commands and output, is
 | say how and where a calculation runs — its run cards, groups, queue, reports | [`execution/job-request.md`](?doc=execution/job-request.md) |
 | run stages that build on each other in one job | [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *A sequence of groups*; groups [`execution/job-request.md`](?doc=execution/job-request.md) § 3.3 |
 | know why a run is *queued*, *running*, *finished* or *failed* | [`execution/running-a-job.md`](?doc=execution/running-a-job.md) § 4.2 |
-| see, read the files of, stop or forget the jobs launched from this machine | [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a, `molbuilder jobs` |
+| see, read the files of, stop or forget the jobs launched from this machine | [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a, `molbuilder jobs`; on a page, the Jobs tab, [`web/tabs.md`](?doc=web/tabs.md) § 4a |
+| launch a prepared group, or a failed stage again, from a page | [`web/tabs.md`](?doc=web/tabs.md) § 4a, the Jobs tab; the rules, [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0 |
 | understand a bias sweep's or a vibration's points: *done*, *not run*, *still to run* | [`execution/runs-of-points.md`](?doc=execution/runs-of-points.md) § 4 |
 | be told when a run ends or fails | [`execution/run-reports.md`](?doc=execution/run-reports.md) |
 | save the folder, see its history, go back | [`execution/checkpointing.md`](?doc=execution/checkpointing.md) § 5, § 7; when molbuilder saves by itself, § 9 |

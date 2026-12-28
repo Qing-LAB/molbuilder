@@ -94,13 +94,13 @@ wrong for at least one of them.
 | **Does this traffic look hostile?** | the rate limiter | empty `429`, `Connection: close`, 1 h | `web/rate_limit.py` |
 | **May this person read and clear the block list?** | the `admin` list | `403` | `web/admin.py` |
 | **May this person stop the process everyone shares?** | supervisor **and** the `admin` list | `404` with no supervisor — the route **does not exist** — and `403` with one | `web/app.py` |
-| **May this person run arbitrary code on this machine?** | supervisor **and** the `admin` list — *or*, on a server with no sign-in, loopback asked by a loopback name | `404` unless a `serve start` supervisor holds this port (under `serve foreground` or `--no-supervise` there is none to ask), `403` with one | `web/blueprints/jupyter.py` |
+| **May this person run arbitrary code on this machine?** | supervisor **and** the `admin` list — *or*, on a server with no sign-in, loopback asked by a loopback name | `404` unless a `serve start` supervisor holds this port (under `serve foreground` or `--no-supervise` there is none to ask), `403` with one | `web/admin.py` (`refuse_running_code`), for the notebook and the Jobs tab (§ 2.0) |
 | **May this person remove old run reports?** | the `admin` list | `403` | `web/blueprints/notify_setup.py` ([`web/this-machine.md`](?doc=web/this-machine.md) § 4.2) |
 | **May this program write a run report?** | the listener's signature over the exact body — the route registered only where `notify_keys` names a route and holds keys; it takes no session (§ 3.2) | a plain `404`, whatever failed | `web/blueprints/notify.py` ([`execution/run-reports.md`](?doc=execution/run-reports.md) § 4.1) |
 
 Read rows three to six together: **one list answers all of them**, and they
 refuse in two ways — a 403 for the block list and the reports' clean-up, and
-404-then-403 for the restart and the notebook: nothing there with no supervisor to ask, a refusal
+404-then-403 for the restart, the notebook and the Jobs tab: nothing there with no supervisor to ask, a refusal
 with one. § 5 and § 6 are why.
 
 ### 2.0 The fifth gate — a live kernel
@@ -150,7 +150,18 @@ notebook's token itself; molbuilder never hands it to the browser. `GET
 /api/jupyter/status` withholds the paths of the open notebooks from any
 caller who may not control it, by never producing them. [`web/jupyter.md`](?doc=web/jupyter.md)
 § 5.1 is the payload contract; § 2 and § 6 there are the pass-through and how
-the gate is built (`_may_control`, `_refuse`).
+the gate is built (`_may_control`, `admin.refuse_running_code`).
+
+**And the Jobs tab is the same capability** *(the person, 2026-12-27: "yes,
+allow cancelling any of my queue jobs")*. Launching a calculation here runs an
+engine as the account serving the page, and stopping or cancelling a job acts
+on that account's processes and its queue; the tab's other acts — a job's
+messages, forgetting one — and its list are about the same jobs, molbuilder's
+or not, and the folders they run in. So every route of the Jobs tab asks this
+gate, whole — the same `admin.refuse_running_code`, never a second one
+([`web/tabs.md`](?doc=web/tabs.md) § 4a; its routes
+[`web/web-api.md`](?doc=web/web-api.md) § 4, *Jobs*). The gate's sentences name
+no notebook, so each condition reads the same on every route it guards.
 
 ### 2.1 A request, walking through them
 
@@ -167,11 +178,11 @@ flowchart TB
     L{"does this traffic<br/>look hostile?"}
     B["empty 429 · Connection: close<br/>cooled off for 1 hour"]
     ADM{"an admin-only route?"}
-    SUP{"the restart or the notebook:<br/>a supervisor to ask?"}
-    NB{"the notebook, on a server<br/>with no sign-in, asked on<br/>loopback by a loopback name?"}
+    SUP{"the restart, the notebook or the Jobs tab:<br/>a supervisor to ask?"}
+    NB{"the notebook or the Jobs tab, on a server<br/>with no sign-in, asked on<br/>loopback by a loopback name?"}
     LIST{"on the admin list?"}
     A403["403 — not an admin"]
-    A404["404 — no supervisor: the restart route<br/><b>does not exist</b>;<br/>the notebook's answers 404"]
+    A404["404 — no supervisor: the restart route<br/><b>does not exist</b>;<br/>the notebook's and the Jobs tab's answer 404"]
     OK(["served"])
 
     R --> A
@@ -181,7 +192,7 @@ flowchart TB
     L -->|"fine, or allowlisted,<br/>or authenticated"| ADM
     ADM -->|"no"| OK
     ADM -->|"the block list or<br/>the reports' clean-up"| LIST
-    ADM -->|"the restart or the notebook"| SUP
+    ADM -->|"the restart, the notebook<br/>or the Jobs tab"| SUP
     SUP -->|"no"| A404
     SUP -->|"yes"| NB
     NB -->|"yes — the one exception (§ 2.0)"| OK
@@ -350,7 +361,7 @@ recommended floor is 600 (10/s sustained), well above any poll cadence.
 
 Four subsystems ask it — who may read and clear the rate limiter's block list
 (`GET /api/admin/rate_limit/status`, `POST …/clear`), who may restart the
-server (§ 6), who may start the notebook (§ 2.0), and who may remove old run
+server (§ 6), who may start the notebook and use the Jobs tab (§ 2.0), and who may remove old run
 reports (`POST /api/notify/reports/clean`,
 [`web/this-machine.md`](?doc=web/this-machine.md) § 4.2) — and they get the
 same answer.

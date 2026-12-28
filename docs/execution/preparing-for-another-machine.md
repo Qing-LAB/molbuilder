@@ -206,7 +206,9 @@ each refusal names the way on:
 The Task setup tab offers the same choice under the same rules — its machine
 card, the `--target` it puts in the commands it teaches, and what it shows of a
 calculation already set to its machine:
-[`web/task-setup.md`](?doc=web/task-setup.md) § 6.4.
+[`web/task-setup.md`](?doc=web/task-setup.md) § 6.4. The Jobs tab launches
+nothing set to another machine: its rows show the lines to type there
+([`web/tabs.md`](?doc=web/tabs.md) § 4a).
 
 ## 6. When the machine has changed
 

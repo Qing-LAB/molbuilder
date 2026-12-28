@@ -48,7 +48,7 @@ For developers: § 2.3, *For developers*; § 7a's chain; § 11.2.
 
 ## 1. The one rule the page rests on
 
-> **The browser describes. A machine's own facts render. The terminal launches.**
+> **The browser describes. A machine's own facts render. The terminal or the Jobs tab launches.**
 
 A deck carries values that depend on *how it will be launched* — a block size
 whose sensible ceiling is orbitals over ranks, a GPU line that decides which
@@ -63,8 +63,10 @@ machine's own record**: its Prep buttons run the command line's `prep`, one
 entry for both doors, whose checkpoints (prep's checkpoints 1–7) and agreement
 [`execution/job-system.md`](?doc=execution/job-system.md) § 5.0 states,
 rendering from the facts of the machine you chose in § 6, never from the
-browser's. **Launching stays at the terminal**: it spends a queue slot, one job
-per invocation, by hand. The task's Prep prepares the groups you pick, each
+browser's. **Launching is the terminal's or the Jobs tab's, never this
+page's**: it spends a queue slot, one job per invocation or per Send, the plan
+shown first ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0;
+[`web/tabs.md`](?doc=web/tabs.md) § 4a). The task's Prep prepares the groups you pick, each
 group one job — the stages that share it, a transport ladder's seed and leads
 among them ([`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.6;
 § 11). What the page writes, with the hand-over that came before it:
@@ -1731,7 +1733,8 @@ that resolves to nothing is silent by design.
 - **It does not choose the physics.** The parameter tab does, and its form comes
   from the same catalogue this page reads
   ([`web/form-schema.md`](?doc=web/form-schema.md)).
-- **It launches nothing, and watches nothing run.** What has already run is
+- **It launches nothing, and watches nothing run** — the Jobs tab and the
+  terminal do ([`web/tabs.md`](?doc=web/tabs.md) § 4a). What has already run is
   read from the folder — how many runs were launched, whether the last converged —
   because you cannot decide what `tight` should be without seeing how `coarse`
   went. That is the page's reason for existing, not a dashboard.
@@ -1750,7 +1753,8 @@ for prep bench and run so the whole page won't extend too long".)*
 
 The page launches nothing (§ 10). What it does, per group, is show what will
 be prepared, prepare it for the chosen machine, and hand you the exact command
-— and it does that **group by group**: a tab per group for what each job runs,
+to type (the Jobs tab launches the same group,
+[`web/tabs.md`](?doc=web/tabs.md) § 4a) — and it does that **group by group**: a tab per group for what each job runs,
 then one Prep for the task, because a group is one job — what prep writes and
 launch sends — and a page keyed by stage would ask the same job's values once
 per stage.
@@ -2041,6 +2045,16 @@ a code change it prepared with those beside the new files on disk (the user,
 'siesta_epsimg_reader'"*). So the route runs the entry — `prep.prep_task`, the
 terminal's own — in a fresh Python, and the preview and the Prep run the same
 code as each other and as the files on disk.
+
+**The one way a page runs an entry apart.** The Jobs tab's plan and Send run
+the launch's entry (`submit.plan_launch` → `submit.send_launch`) the same
+way, through this module, for the same reason *(the person, 2026-12-28:
+"separate process like prep")* — never a second runner beside it: the
+request names its verb, `prep` or `launch`, and the child asks that verb's
+entry ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0, *From
+the Jobs tab*). What follows is said of prep; a launch's request, answer and
+refusals are its entry's, carried the same way, and the lock below is
+prep's alone.
 
 **Server side** — `jobset/prep_process.py`, a surface beside `jobset/_cli`
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1, floor 7):

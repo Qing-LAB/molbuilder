@@ -7,7 +7,7 @@
 
 ## The short version
 
-- `jobset prep` writes a **run script**, `<stem>.run.sh`, beside each deck, for the machine that will run it, and — where that machine has a queue — a scheduler header `<stem>.sbatch` that starts it. `jobset launch` starts it, here or through the queue ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); nothing else does (§ 5.5).
+- `jobset prep` writes a **run script**, `<stem>.run.sh`, beside each deck, for the machine that will run it, and — where that machine has a queue — a scheduler header `<stem>.sbatch` that starts it. The launch starts it, here or through the queue ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0); nothing else does (§ 5.5).
 - It is **self-contained**: everything about the machine is baked in at prep, and on the node it reads only what the scheduler granted and the hardware (§ 2, § 2.1).
 - In order, it reads its arguments, refuses a folder that already holds a start, checks the launch's claim, enters its environment, resolves its counts (§ 3.1, § 3.2), places GPU ranks (§ 3.3), starts the monitor, tells the engine its time limit (§ 3.6), runs the engine as its child, says how a failure ended and what a launch again will do (§ 3.5), and writes the conclusion marker as its last act. § 1 shows the whole sequence.
 - **A run is one start.** To continue, launch the stage again; it opens the next `run-<n>/` (§ 3.4).
@@ -955,8 +955,8 @@ does not have to be repeated; if not, just check time stamp".)*
 - **A sent job.** Where this machine sent the job — its address on this machine's jobs list
   ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a; `joblist.address_of`, `asked_here`, the one rule
   `molbuilder jobs` asks by) — every reader of a sent run that still reads live — `status`, a launch again, the
-  Results tab, a transport calculation citing the run — asks the scheduler on the cluster it went to whether it still lists the job (the kind's
-  `listed` query, [`execution/scheduler.md`](?doc=execution/scheduler.md) § 6a). A job it no longer lists, or lists
+  Results tab, a transport calculation citing the run — asks the scheduler on the cluster it went to whether it still lists the job, as
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a, *Asked where*, says. A job it no longer lists, or lists
   ended, is **written into the run's launch record** by that first look (`ended`: the machine asked, when, and
   the scheduler's words — `runrecord.record_ended`,
   [`execution/project-layout.md`](?doc=execution/project-layout.md) § 1.6.3), and the run reads `failed` from then on,
@@ -972,8 +972,8 @@ does not have to be repeated; if not, just check time stamp".)*
 - **Once.** The question is asked only while the record holds no answer, so the folder is concluded once
   (`runs.concluded`, the door every reader of a run's state asks). `molbuilder jobs status` removes an ended
   job's address only after its members' look, which writes it, and one answer serves both
-  (`joblist.asked_lately`). On a server the scheduler is asked at most once per ten seconds per job, however
-  many points or members share it. An answer that cannot be written — a full disk — is said on the run's line,
+  (`joblist.asked_lately`). How often the scheduler is asked, however many points, members or jobs share it, is
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's, *Asked where*. An answer that cannot be written — a full disk — is said on the run's line,
   never a crash.
 
 #### Past its time limit
@@ -1155,7 +1155,7 @@ The run script reads no configuration on the node (§ 2.1). What reaches it was 
 | the scheduler header and the line that sends it | prep, and the scheduler kind | § 5.3 |
 | memory and time limit | the job's own statements | § 5.3.1 |
 | `launch.mode` and `envs` | this machine's config | § 5.4 |
-| who may start a run | `jobset launch` alone | § 5.5 |
+| who may start a run | the launch alone | § 5.5 |
 
 ### 5.2 The activation — a fact of the machine, baked verbatim
 
@@ -1197,7 +1197,8 @@ category (§ 2.3), are [`configuration.md`](?doc=configuration.md) § 4's.
 
 ### 5.5 The launch-door gate — who may start a run, and how the run proves it
 
-**Only `jobset launch` starts a run.** A run's records — the launch record, the folder `run-<n>/` it opens, the
+**Only the launch starts a run — `jobset launch`, or the Jobs tab's Send, through its one entry
+([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0).** A run's records — the launch record, the folder `run-<n>/` it opens, the
 address it keeps — are its launch's, and every reader of a run (status, the monitor, Results, the next stage's
 warm start) reads them; a start made without them would be one no reader could place. How the launch decides,
 shows, asks and sends is [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0; this section is how the run
