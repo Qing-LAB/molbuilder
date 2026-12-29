@@ -33,7 +33,7 @@ row's id in the 2026-12-17 consolidation's files.
 
 ## ▶ Where we are *(2026-12-28)*
 
-**2.117.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.117.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -80,7 +80,8 @@ passages told twice consolidated into their homes with nothing lost, the sources
 of dead code removed; 2.116.5 a Raman run with a fixed number of unpaired electrons warned; 2.117.0 a Jobs tab — the
 jobs launched from this machine and the account's other queue jobs, read on opening, on Refresh and after each act,
 Stop, Messages, Log, Forget and Cancel, a calculation folder's groups launched through the terminal's one entry, the
-scheduler asked once for all. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+scheduler asked once for all; 2.117.1 the tab line in two stages — the page's group, its head a menu of the groups,
+then the group's tabs, JupyterLab at the right end. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
 can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
@@ -117,33 +118,26 @@ closes*).
    same in 2.116.5. Fix: ask that question of a finished run only. Its own
    small change, next. *Owner:* `engines/transport.md`
    § 3.1; `transport/compose.py`
-3. **The tab line organized by groups** (the person, 2026-12-28: *"we should
-   make the tab organized by these categories so that we don't keep
-   expanding this line"*; *"i would say results and jupyterlab keeps its own
-   place"*) — one line: **Science** (Molbuilder, Structure optimization,
-   Spectrum calculation, Transport calculation) · **Tasks** (Task setup,
-   Jobs) · **Results** · **Information** (This machine, Documents) ·
-   **JupyterLab**; a group shows its tabs beside its name only while one of
-   them is open, else its name alone, which opens the tab last used in it
-   (its first, the first time); Results and JupyterLab are tabs of their
-   own, always shown. A new tab joins a group, so the line stops growing.
-   Its own change after the Jobs tab's: the design into `web/tabs.md` § 1 and
-   the tab shell's rules first, for the person's reading. *Owner:*
-   `web/tabs.md` § 1; `web/ui-contract.md`; `web/tabs.py`
-4. **JupyterLab opened in a window of its own** (the person, 2026-12-28:
-   *"can we add a button on JupyterLab so it is opened in a new window such
-   that user can work on scripts as visually see results on the other
-   original window?"*) — on the JupyterLab tab, while Lab is framed, a button
-   opens the same Lab, at the folder the frame shows, in a new browser
-   window, through the same port and the same gate (§ 2, § 6). **Lab shows
-   in one place at a time** in the browser *(the person, 2026-12-28: "can we
-   make it such that only one jupyter notebook window will show?")*: the
-   window is molbuilder's own JupyterLab page, framing Lab whole; while it is
-   open the tab frames nothing and says *JupyterLab is open in its own
-   window*, with *Go to it* and *Show it here instead* (which closes the
-   window); a second click on the button goes to the same window; closing
-   the window gives Lab back to the tab. A small change, after the Jobs tab's: the
-   design into `web/jupyter.md` first. *Owner:* `web/jupyter.md` § 2, § 4;
+3. **JupyterLab beside a molbuilder tab, in one window** (the person,
+   2026-12-28: *"can we add a button on JupyterLab so it is opened in a new
+   window such that user can work on scripts as visually see results on the
+   other original window?"*; then, in place of a window of its own: *"rather
+   than fighting with multi-window support, can we make the jupyter lab frame
+   visually doing a switchable mode between split the browser width with the
+   other tab (so having the jupyterlab on the right side, while the other
+   tabs on the left, and their boundary can be shifted), or jupyter lab can
+   push to occupy the whole width when needed"*; *"just like what we are doing
+   right now / just that the iframe is half of the width"*) — the JupyterLab
+   page keeps its banner and tab line; under them, a split: on the left a
+   frame showing a molbuilder tab, on the right Lab, the boundary between
+   them dragged. While the split is on, a tab clicked on the line loads in
+   the left frame, so Lab never reloads; a button gives Lab the whole width
+   and back. What it costs: the address bar and Back follow the split page;
+   molbuilder's own pages allowed in a frame of the same origin (the framing
+   rule); each tab read at half the width. Lab still shows in one place at a
+   time *(the person, 2026-12-28: "can we make it such that only one jupyter
+   notebook window will show?")*. The design into `web/jupyter.md` first,
+   for the person's reading. *Owner:* `web/jupyter.md` § 2, § 4;
    `templates/jupyternb.html`, `static/jupyternb/index.js`
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
@@ -340,8 +334,9 @@ comes from where the project's record shows it, else is marked and listed here)*
 - **One focus look for every control** (2026-12-24, from `web/ui-contract.md` § 4) — the sidebar's rows and create buttons glow, its drawer toggle and the load monitor's toggle change their ground with no ring, other buttons and links take the browser's ring. *Owner:* `web/ui-contract.md` § 4
 - **The projects sidebar's unbuilt conveniences** (2026-12-24; only those the person wants) — two open browser tabs kept in step; a lock that lasts a reload; upload progress; per-operation time limits; a modified-time column; a sort control; a `.md` opened straight in the Documents tab. *Owner:* `web/projects.md`
 
-### Inside — code and tests no one sees change (22)
+### Inside — code and tests no one sees change (23)
 
+- **the hover's time written by hand** (2.117.1) — `--hover-time` (`tokens.css`) is a hover's one length (`ui-contract.md` § 4), which the tab line reads; `page-shell.css` and the other sheets still write `120ms` or `0.12s` themselves. Each should read the token. No effect a person sees. *Owner:* `web/ui-contract.md` § 4
 - **one drawer of a calculation's next step on the pages** (the Jobs tab's round 2, 2026-12-28) — Results, Task setup and the Jobs tab each draw `ladder.steps`' rows with their own string arithmetic (`results/viewer.js` `_renderSteps`, `task-setup/viewer.js` `nextSteps`, `jobs/page.js`); one shared drawer, the shape `jobset status` ends with. No effect a person sees. *Owner:* `web/tabs.md` § 4a; `web/results.md` § 2.4
 - **one owner for a control that arms, then acts** (the Jobs tab's round 2, 2026-12-28) — This machine's clean-up and the Jobs tab's Stop, Forget and Cancel each keep their own capture listeners for *disarmed by anything else* (`this-machine/page.js`, `jobs/page.js`); ui-contract § 11 states the behaviour once and names no shared owner. One module both ask. No effect a person sees. *Owner:* `web/ui-contract.md` § 11
 - **tests that reach inside a page or a module** (V1; moved from *The person's word*, 2026-12-24: which tests exist is the developer's call) — 38 lifts of a page's functions out of its source remain, in 7 test files and `support/spectra_page.py` (used by 8 tests); `modify`'s own `_build_ase_slab` and `_get_fcc_lattice` are imported by 5 test files (`test_cell`, `test_modify`, `test_seam`, `test_fcc_cell_shapes`, `test_add_slab`). Each rewritten to drive the page, or through `modify`'s public functions, or kept as a named low-level check, said in the chapter. *Owner:* `process/testing.md`
