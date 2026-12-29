@@ -8,8 +8,10 @@ machine half -- that is what `environments/<name>.json` IS -- so preparing
 FOR a cluster FROM here is the case `preparing-for-another-machine.md` exists
 for.  The section constrains the FACTS, not the surface.
 
-**Prep, never launch** (user, 2026-08-24): prep writes files and can be run
-again; launch spends a queue slot and refuses batch submission by design.
+**Prep here, launch on the Jobs tab** (`web-api.md` § 5b.2; `tabs.md` § 4a):
+prep writes files and can be run again; a launch spends a queue slot, one
+job a Send, the plan shown first -- so this door prepares, and the Jobs
+tab's launches (`test_jobs_tab.py`).
 
 **The reserved local name.**  `known_machines` displays `(this machine)`,
 which is a label nobody can type -- and with any named record on file,
@@ -165,28 +167,55 @@ def test_an_unknown_machine_is_refused_by_name(web_client, described):
     assert st == 400 and "no-such-box" in j["error"], j
 
 
-def test_the_page_prepares_with_the_code_on_disk_not_the_servers(
-        web_client, described, monkeypatch):
-    """`web/task-setup.md` § 11.1: the page's Preview and Prep run the entry
-    in a process of their own, so they prepare with the code on disk,
-    whatever the server loaded when it started.  The server's own copy of
-    the entry is broken here, as a server's old modules beside newer files
-    are; the Prep still answers, and its ledger records the prep.
-    THE SILENT FAILURE (the user, 2026-12-05): a server started before a
-    code change prepared with its old modules beside the new files -- a
-    vibration prep answered "No module named 'siesta_epsimg_reader'"."""
-    from molbuilder.jobset import prep as P
+def _stale(*a, **kw):
+    """The server's own copy of an entry, as a server's old modules beside
+    newer files are."""
+    raise ImportError("No module named 'siesta_epsimg_reader'")
 
-    def stale(*a, **kw):
-        raise ImportError("No module named 'siesta_epsimg_reader'")
 
+def _prepared_apart(client, described, monkeypatch):
+    """Task setup's Prep, the server's own `prep_task` broken: it answers,
+    and its ledger records the prep."""
     from molbuilder.jobset import ledger
-    monkeypatch.setattr(P, "prep_task", stale)
-    st, done = _prep(web_client, dest=described, kind="task", group=1,
+    from molbuilder.jobset import prep as P
+    monkeypatch.setattr(P, "prep_task", _stale)
+    st, done = _prep(client, dest=described, kind="task", group=1,
                      target=LOCAL_TARGET)
     assert st == 200, done
     assert ("prep", "prepared") in [(e["verb"], e["decision"])
                                     for e in ledger.read(described)], done
+
+
+def _planned_apart(client, described, monkeypatch):
+    """The Jobs tab's plan of a launch of the group prepared, the server's
+    own `plan_launch` broken: the plan still answers, named."""
+    from molbuilder.jobset import submit as S
+    from support.road import a_supervisor_here
+    st, done = _prep(client, dest=described, kind="task", group=1,
+                     target=LOCAL_TARGET)
+    assert st == 200, done
+    a_supervisor_here(monkeypatch)
+    monkeypatch.setattr(S, "plan_launch", _stale)
+    r = client.post("/api/jobs/launch", json={
+        "dest": described, "group": 1, "mode": "direct", "plan": True})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.get_json()["plan_id"], r.get_json()
+
+
+@pytest.mark.parametrize("asked", [_prepared_apart, _planned_apart],
+                         ids=["prep", "launch's plan"])
+def test_the_page_prepares_with_the_code_on_disk_not_the_servers(
+        web_client, described, monkeypatch, asked):
+    """`web/task-setup.md` § 11.2: the page's Preview and Prep -- and the
+    Jobs tab's plan of a launch (`job-system.md` § 6.0, *From the Jobs
+    tab*) -- run the entry in a process of their own, so they act with the
+    code on disk, whatever the server loaded when it started.  The server's
+    own copy of the entry is broken here (:func:`_stale`); each still
+    answers.  THE SILENT FAILURE (the user, 2026-12-05): a server started
+    before a code change prepared with its old modules beside the new files
+    -- a vibration prep answered "No module named
+    'siesta_epsimg_reader'"."""
+    asked(web_client, described, monkeypatch)
 
 
 def test_two_preps_at_once_one_prepares_the_other_is_refused(
@@ -250,16 +279,6 @@ def test_kind_must_be_task_or_bench(web_client, described):
     st, j = _post(web_client, dest=described, kind="launch",
                   stage="coarse", target=LOCAL_TARGET, plan=True)
     assert st == 400 and "task" in j["error"] and "bench" in j["error"]
-
-
-def test_there_is_no_launch_door_here(web_client):
-    """Prep writes files; launch spends a queue slot.  Only the first is
-    exposed, and its absence should be visible rather than assumed."""
-    from molbuilder.web.blueprints import build as _b
-    routes = {r for r in dir(_b) if r.startswith("api_task_setup")}
-    assert "api_task_setup_prep" in routes
-    assert not any("launch" in r or "submit" in r for r in routes), (
-        "a submit door appeared on the task-setup blueprint")
 
 
 # --------------------------------------------------------------------- #

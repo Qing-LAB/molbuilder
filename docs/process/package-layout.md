@@ -51,6 +51,7 @@ The shared "nouns" and the cross-engine chemistry:
 - **`runwrap.py`** (writes the `.run.sh` run script), **`monitor.py`** (background job monitor), **`checkpoint.py`** (git run-checkpoints), **`persist.py`** (the `name@major` versioned-doc IO), **`task.py`** (the `task.json` codec — **the one reader both surfaces use**, [`engines/stages.md`](?doc=engines/stages.md) § 6), **`trajectory_log/`** (the `.molwatch.log` writer).
 - **`jobset/`** — the declarative JobSet framework ([`execution/job-system.md`](?doc=execution/job-system.md)); **`bench/`** — the benchmark's result (`result.py`: the trials' artifacts read into `bench-result.json`, the winner chosen); the benchmark itself is a jobset ([`execution/generator.md`](?doc=execution/generator.md)).
 - **`scheduler/`** — what a machine offers and what a job may ask: the machine record, the kinds (`kinds.toml`), the fit, placement and the directives ([`execution/scheduler.md`](?doc=execution/scheduler.md)).
+- **`job_acts.py`** — the jobs launched from this machine and each act on one, one entry each, which `molbuilder jobs` (`jobs_cli.py`) and the Jobs tab's routes both ask ([`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a); the addresses themselves are **`joblist.py`**'s.
 
 ### Ops → [`ops/installation.md`](?doc=ops/installation.md)
 
@@ -60,8 +61,8 @@ The shared "nouns" and the cross-engine chemistry:
 
 `molbuilder/web/` is the Flask UI:
 
-- **Server:** `app.py` (the app factory), `blueprints/` (the route modules — `build`, `modify`, `results`, `spectra`, `transport`, `bench`, `watch`, `files`, `docs`, `checkpoint`, `selection`, `workspace_storage`, `system_load`, `jupyter`, `notify`, `notify_setup` + `_shared.py`), `auth.py`, `admin.py`, `rate_limit.py`, `tabs.py`, `doc_indexes.py` (the Documents tab's Indexes folder), `zip_stream.py`, `auth_providers/`; it reads `molbuilder/runtime_config.py` and `molbuilder/projects.py`.
-- **Client:** `templates/` (one `.html` per tab + partials) and `static/` — per-tab asset dirs (`modify/`, `structure-optimization/`, `spectra/`, `task-setup/`, `results/`, `transport/`, `this-machine/`, `documents/`, `jupyternb/`), `vendor/` (3Dmol, codemirror, dompurify, gif, gitgraph, katex, marked, mermaid, and the licence texts), and **`static/lib/`** — the reusable front-end **module packages**, each owned by a web doc:
+- **Server:** `app.py` (the app factory), `blueprints/` (the route modules — `build`, `modify`, `results`, `spectra`, `transport`, `bench`, `watch`, `files`, `docs`, `checkpoint`, `selection`, `workspace_storage`, `system_load`, `jupyter`, `jobs`, `notify`, `notify_setup` + `_shared.py`), `auth.py`, `admin.py`, `rate_limit.py`, `tabs.py`, `doc_indexes.py` (the Documents tab's Indexes folder), `zip_stream.py`, `auth_providers/`; it reads `molbuilder/runtime_config.py` and `molbuilder/projects.py`.
+- **Client:** `templates/` (one `.html` per tab + partials) and `static/` — per-tab asset dirs (`modify/`, `structure-optimization/`, `spectra/`, `task-setup/`, `jobs/`, `results/`, `transport/`, `this-machine/`, `documents/`, `jupyternb/`), `vendor/` (3Dmol, codemirror, dompurify, gif, gitgraph, katex, marked, mermaid, and the licence texts), and **`static/lib/`** — the reusable front-end **module packages**, each owned by a web doc:
 
 | `static/lib/…` | Doc |
 |---|---|

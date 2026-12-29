@@ -329,6 +329,47 @@ method = "GET"
 takes_no_path = "Nothing; it answers the version."
 
 [[route]]
+rule = "/api/jobs"
+method = "GET"
+takes_no_path = "Nothing; it lists the jobs launched from this machine, read from their addresses in molbuilder's state folder, and the account's other jobs on this machine's scheduler."
+
+[[route]]
+rule = "/api/jobs/<job_id>/forget"
+method = "POST"
+takes_no_path = "A job's id, looked up among the addresses in molbuilder's state folder; the calculation it writes in is the one the address names."
+
+[[route]]
+rule = "/api/jobs/<job_id>/log"
+method = "GET"
+takes_no_path = "A job's id, looked up among the addresses in molbuilder's state folder; the files it reads are the ones its runs' launch records name."
+
+[[route]]
+rule = "/api/jobs/<job_id>/notify"
+method = "POST"
+takes_no_path = "A job's id, looked up among the addresses in molbuilder's state folder, and off true or false; the runs it switches are the ones its address names."
+
+[[route]]
+rule = "/api/jobs/<job_id>/stop"
+method = "POST"
+takes_no_path = "A job's id, looked up among the addresses in molbuilder's state folder; the calculation it writes in is the one the address names."
+
+# THE GATE ON RUNNING CODE COMES FIRST (`admin.refuse_running_code`): the
+# probe is sent past it, a supervisor stood in (`gated`).
+[[route]]
+rule = "/api/jobs/launch"
+method = "POST"
+gated = true
+[[route.path]]
+where = "json"
+name = "dest"
+request = { json = { dest = "{outside_dir}", group = 1, mode = "direct", plan = true } }
+
+[[route]]
+rule = "/api/jobs/queue/<job_id>/cancel"
+method = "POST"
+takes_no_path = "A queue job's id, cancelled by the cancel command this machine's record names."
+
+[[route]]
 rule = "/api/jupyter/start"
 method = "POST"
 takes_no_path = "Nothing; it signals this server's supervisor to start the notebook."

@@ -1,0 +1,69 @@
+/* The Jobs tab — composition only (`ui-contract.md` § 1).
+ *
+ * Every control on this page is the app's own: `.card`, `.hint`, `.status`,
+ * the shell's button row `.fdf-actions`, the bare `button` and its
+ * `.primary` / `.danger` variants.
+ * What lives here is the ARRANGEMENT — the column, the rows, and the lines
+ * shown as the terminal shows them.
+ *
+ * `jobs-` throughout, so nothing here can reach a control on another tab.
+ */
+
+.jobs-tab {
+    /* One column: the list, then the launch, read top to bottom. */
+    max-width: 64rem;
+    margin: 0 auto;
+    padding: var(--space-lg) var(--space-md) var(--space-xl);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-lg);
+}
+
+.jobs-sub {
+    margin: var(--space-md) 0 var(--space-xs);
+    font-size: var(--text-base);
+    color: var(--text-secondary);
+}
+
+.jobs-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    margin: var(--space-sm) 0;
+}
+.jobs-list:empty { display: none; }
+
+.jobs-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    padding: var(--space-sm);
+    background: var(--bg-card-elev);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-sm);
+}
+
+/* THE QUEUE'S HEADER, at its rows' inset (`ui-contract.md` § 4, *One inset
+   per card*): a row's frame, with nothing drawn. */
+.jobs-head {
+    background: none;
+    border-color: transparent;
+}
+/* The [hidden] guards (`ui-contract.md` § 6): each display above, or the
+   shell's button row's, would otherwise win over a row or a job's buttons
+   hidden. */
+.jobs-row[hidden],
+.jobs-acts[hidden] { display: none; }
+
+/* THE LINES AS THE TERMINAL SHOWS THEM: kept line for line, scrolled
+   sideways inside the row rather than the page (`ui-contract.md`, no
+   sideways scroll). */
+.jobs-lines {
+    margin: 0;
+    min-width: 0;
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    white-space: pre;
+}
+.jobs-lines[hidden] { display: none; }

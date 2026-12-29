@@ -1187,7 +1187,8 @@ def concluded(folder, names, *, base, launched_in=None):
     -- the job asked whether it is still going: a sent job's scheduler, on
     the cluster it was sent to (`joblist.address_of`, `asked_here`: the
     one rule `molbuilder jobs` asks by), whether it still lists the job
-    (the kind's `listed` query); a run here, its process
+    (`joblist.listed_now`, the one answer `molbuilder jobs` hears); a run
+    here, its process
     (`joblist.going_of`, the one rule a run of points' walk asks by).  A
     job no longer listed, or listed ended, or a process gone, is written
     into the run's launch record (`runrecord.record_ended`) and the state
@@ -1225,9 +1226,9 @@ def concluded(folder, names, *, base, launched_in=None):
                                             f"has ended")
     if not launch.get("job_id"):
         return st
-    from molbuilder.joblist import address_of, asked_lately
+    from molbuilder.joblist import address_of, listed_now
     job = address_of(launch["job_id"], base)
-    got = asked_lately(job, "listed") if job is not None else None
+    got = listed_now(job) if job is not None else None
     if got is None:
         return st
     going, said = got

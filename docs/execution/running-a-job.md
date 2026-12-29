@@ -972,7 +972,7 @@ does not have to be repeated; if not, just check time stamp".)*
 - **Once.** The question is asked only while the record holds no answer, so the folder is concluded once
   (`runs.concluded`, the door every reader of a run's state asks). `molbuilder jobs status` removes an ended
   job's address only after its members' look, which writes it, and one answer serves both
-  (`joblist.asked_lately`). How often the scheduler is asked, however many points, members or jobs share it, is
+  (`joblist.listed_now`). How often the scheduler is asked, however many points, members or jobs share it, is
   [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's, *Asked where*. An answer that cannot be written — a full disk — is said on the run's line,
   never a crash.
 

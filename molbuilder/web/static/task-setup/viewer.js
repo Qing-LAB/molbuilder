@@ -3628,8 +3628,8 @@ function taskPrepCard(task) {
                 // launched.
                 : !(lad.offer || []).length
                 ? "Every group is prepared \u2014 what is next is above, "
-                  + "launched at the terminal; pick a group to prepare it "
-                  + "again after a change."
+                  + "launched at the terminal or on the Jobs tab; pick a "
+                  + "group to prepare it again after a change."
                 : "Pick a group to prepare."));
         /* THE LAST ANSWER STAYS until a new preview replaces it. */
         const kept = _fs.answers.task;
@@ -3842,10 +3842,10 @@ const _PREP_WIDGETS = [];
 /** The Preview / Prep pair for ``picks`` -- the task's groups picked, by
  * number, each one job; or a benchmark's one stage.
  *
- * **Prep, never launch** (user, 2026-08-24).  `prep` writes files into the
- * calculation and can be run again; `launch` spends a queue slot and
- * refuses batch submission by design.  The two differ in what they cost to
- * get wrong, so only the cheap one gets a button.
+ * **Launching is the terminal's or the Jobs tab's** (`task-setup.md` § 1;
+ * `tabs.md` § 4a).  `prep` writes files into the calculation and can be run
+ * again; `launch` spends a queue slot, one job a Send, the plan shown
+ * first -- so this page prepares, and launches nothing.
  *
  * **Nothing is prepared unseen.**  The first click asks the server what it
  * WOULD do -- which stage, which machine, what the description asks the
@@ -4166,18 +4166,13 @@ function _syncPrepButtons() {
 /* THE WAIT, COUNTED ON THE COVER: Preview and Prep run prep in a process of
  * its own, a few seconds a click, and the busy cover is the one thing a
  * person can read while it is up (`task-setup.md` § 11.2), so its words
- * say how long it has waited, second by second -- from the clock, true
- * after a tab in the background.  The status line under it says the
- * reason.  Answers the function that stops the count; calling it twice is
+ * say how long it has waited, second by second -- the cover's own count
+ * (`pageBusy.counted`).  The status line under it says the reason.
+ * Answers the function that stops the count; calling it twice is
  * harmless. */
 function _counting(say, reason) {
-    const t0 = Date.now();
     say.textContent = reason;
-    const id = setInterval(() => {
-        pageBusy.say(reason + " "
-                     + Math.round((Date.now() - t0) / 1000) + " s");
-    }, 1000);
-    return () => clearInterval(id);
+    return pageBusy.counted(reason);
 }
 
 async function _prepCall(kind, picks, plan, planId) {

@@ -63,8 +63,9 @@ def _install_admins(app, cfg) -> None:
     """Resolve who is an admin, once, from the top-level ``admin`` section.
 
     ONE LIST, ONE MEANING: the rate limiter's block-list routes, the reload
-    route, the notebook's start and the run reports' clean-up all ask
-    ``admin.is_admin_request()``.  Absent or empty
+    route, the notebook's start and the Jobs tab (through the gate on
+    running code, `admin.refuse_running_code`) and the run reports'
+    clean-up all ask ``admin.is_admin_request()``.  Absent or empty
     means anyone who can sign in -- a provider's ``allowed_users`` already named
     them -- and naming addresses narrows it (`access-control.md` § 5).
 
@@ -301,7 +302,7 @@ def create_app(*, config=None) -> Flask:
     # machine's envs and config.  AT START, because a server pays the
     # conda env listing (0.76 s measured, 2026-09-29) once, and then no
     # request pays it -- but Task setup's Preview and Prep, whose prep runs
-    # in a process of its own and lists them again (`jobset.prep_process`);
+    # in a process of its own and lists them again (`jobset.entry_process`);
     # a command takes it on first use instead
     # (`diagnostics.get_capabilities`), since most commands never ask.
     # The recipe registry is built here for the same reason: the notebook's
@@ -406,6 +407,7 @@ def create_app(*, config=None) -> Flask:
     from .blueprints.docs        import bp as docs_bp
     from .blueprints.bench       import bp as bench_bp
     from .blueprints.jupyter     import bp as jupyter_bp
+    from .blueprints.jobs        import bp as jobs_bp
     # THE READERS OF A CALCULATION'S RECORDS, registered as every surface
     # registers them at start (`calculation.register_readers`): the Results
     # tab's folder door finds a transport report and a benchmark's sweep.
@@ -428,6 +430,9 @@ def create_app(*, config=None) -> Flask:
     # ask, 403 for a caller who may not run code here (`web/jupyter.md`
     # § 5.2).
     app.register_blueprint(jupyter_bp)
+    # THE JOBS TAB'S ROUTES, always registered; each asks the notebook's gate
+    # per request (`web/tabs.md` § 4a; `ops/access-control.md` § 2.0).
+    app.register_blueprint(jobs_bp)
     app.register_blueprint(bench_bp)
 
     # THE RUN-REPORT LISTENER IS REGISTERED ONLY WHEN IT IS CONFIGURED.
@@ -675,6 +680,19 @@ def create_app(*, config=None) -> Flask:
     # there).
         # The contract is docs/web/task-setup.md.
         return render_template("task_setup.html")
+
+    @app.route("/jobs")
+    def jobs_page():
+        # The Jobs tab: the jobs on the machine this server runs on, each
+        # one's acts, and a calculation folder picked launched -- one more
+        # surface of `molbuilder jobs` and `jobset launch`.  The page renders
+        # for anyone; every Jobs route it asks (`/api/jobs…`) answers
+        # through the gate on running code (`admin.refuse_running_code`),
+        # and the page shows a refusal's words in place of the list and the
+        # launch -- the Launch card also reads `GET /api/results/dir`, and
+        # the sidebar the files routes, as on every tab.  The contract is
+        # docs/web/tabs.md § 4a.
+        return render_template("jobs.html")
 
     @app.route("/jupyternb")
     def jupyternb_page():

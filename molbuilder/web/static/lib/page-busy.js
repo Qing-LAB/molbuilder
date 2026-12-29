@@ -34,7 +34,7 @@
  * like ``projects.setShared`` can rely on ``isClaimed()`` unconditionally.
  */
 
-let _claim = null;          // { reason: string, cancelers: Function[] } | null
+let _claim = null;          // { reason, cancelers: Function[], counting } | null
 let _els = null;            // { cover, panel, msg, cancel } once built
 let _before = null;         // the spot focused as the fence went up, or null
 
@@ -245,10 +245,31 @@ export const pageBusy = {
         _els.msg.textContent = String(words);
     },
 
+    /** THE WAIT, COUNTED ON THE COVER (ui-contract.md § 10): ``words`` --
+     *  the claim's reason, unless told -- and the seconds it has waited,
+     *  said each second: a wait a person can only watch, as Task setup's
+     *  Preview and Prep and the Jobs tab's plan and Send are.  Worked out
+     *  from the clock, so a tab left in the background says the true time
+     *  when it comes back.  The release stops it; so does the function it
+     *  returns, harmless twice. */
+    counted(words) {
+        if (_claim === null) return () => {};
+        const claim = _claim;
+        const said = String(words || claim.reason);
+        const t0 = Date.now();
+        clearInterval(claim.counting);
+        claim.counting = setInterval(() => {
+            pageBusy.say(said + " "
+                         + Math.round((Date.now() - t0) / 1000) + " s");
+        }, 1000);
+        return () => clearInterval(claim.counting);
+    },
+
     /** Uncover.  Idempotent — always call from a ``finally`` so a thrown
      *  operation cannot leave the window covered. */
     release() {
         if (_claim === null) return;
+        clearInterval(_claim.counting);
         _claim = null;
         if (_els) {
             _els.cover.hidden = true;

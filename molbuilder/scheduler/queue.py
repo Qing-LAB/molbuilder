@@ -1,6 +1,7 @@
 """A job in the scheduler's queue -- the cluster it is sent to, whether the
-scheduler still lists it and in what state, and its cancel (`execution/job-system.md`
-§ 6.0a): asked of the machine record's scheduler -- its kind's words
+scheduler still lists it and in what state, the account's own jobs, and a
+job's cancel (`execution/job-system.md` § 6.0a; `scheduler.md` § 6a): asked
+of the machine record's scheduler -- its kind's words
 (`kinds.toml`, `query`), run from where the record says its commands are
 (`record.Scheduler`) -- by the one sender and by `molbuilder jobs`; and how
 the scheduler ended a job, read from the job's own error file by the run
@@ -33,6 +34,17 @@ def _slurm_any_standing(rows) -> bool:
     return any(r[0].strip() not in _SLURM_ENDED for r in rows)
 
 
+def _slurm_state(rows) -> Tuple[bool, str]:
+    """ONE JOB'S ROWS of an ``squeue`` answer, each ``STATE`` then
+    ``REASON``, split on their bar -- ``(listed, said)``: listed while one
+    row's state has not ended, and ``said`` the first's state with SLURM's
+    reason for it, its own words (`scheduler.md` R6).  How a job's state is
+    read, asked of it alone (:func:`_slurm_listed`) or off the account's
+    list (:func:`_slurm_own`)."""
+    first = [x.strip() for x in rows[0]] + [""]
+    return _slurm_any_standing(rows), state_said(first[0], first[1])
+
+
 def state_said(state: str, reason: Optional[str]) -> str:
     """A job's state with the scheduler's reason for it, its own words
     (`scheduler.md` R6); a reason SLURM gives as ``None`` is none."""
@@ -59,11 +71,10 @@ def _slurm_listed(returncode: int, stdout: str,
     neither."""
     if returncode != 0:
         return (False, "") if "Invalid job id" in stderr else None
-    rows = [ln.partition("|") for ln in stdout.split("\n") if ln.strip()]
+    rows = [ln.split("|", 1) for ln in stdout.split("\n") if ln.strip()]
     if not rows:
         return False, ""
-    state, _bar, reason = (x.strip() for x in rows[0])
-    return _slurm_any_standing(rows), state_said(state, reason)
+    return _slurm_state(rows)
 
 
 def _slurm_standing(returncode: int, stdout: str,
@@ -86,6 +97,31 @@ def _slurm_standing(returncode: int, stdout: str,
             "reason": None if reason in ("", "None") else reason,
             "start": None if start in ("", "N/A") else start,
             "priority": priority or None}
+
+
+def _slurm_own(returncode: int, stdout: str,
+               stderr: str) -> Optional[Dict[str, Any]]:
+    """``squeue``'s list of the account's own jobs, each line
+    ``ID|STATE|REASON|<the line it prints unasked>`` under its header --
+    ``{header, jobs: [{id, listed, said, line}]}``, each job's state read
+    as one job's is (:func:`_slurm_state`); ``None`` for an answer that
+    does not read (a refusal, or a header that is not the one asked for).
+    A reason may hold spaces, so only the first three bars split a
+    line."""
+    if returncode != 0:
+        return None
+    rows = [ln.split("|", 3) for ln in stdout.split("\n") if ln.strip()]
+    if not rows or len(rows[0]) < 4 or rows[0][0].strip() != "JOBID":
+        return None
+    jobs = []
+    for row in rows[1:]:
+        if len(row) < 4:
+            return None
+        job_id, state, reason, line = row
+        listed_, said = _slurm_state([[state, reason]])
+        jobs.append({"id": job_id.strip(), "listed": listed_, "said": said,
+                     "line": line.rstrip()})
+    return {"header": rows[0][3].rstrip(), "jobs": jobs}
 
 
 def _slurm_ended(text: str, job_id: str) -> Optional[str]:
@@ -115,13 +151,17 @@ class _Readers(NamedTuple):
     #: A queued job's standing (``standing``): state, reason, expected
     #: start, priority.
     standing: Callable[[int, str, str], Optional[Dict[str, Any]]]
+    #: The account's own jobs (``own``): each one's id, whether it is
+    #: listed and its state in words, as one job's are read, and the line
+    #: the scheduler prints for it, under its header.
+    own: Callable[[int, str, str], Optional[Dict[str, Any]]]
     #: How it says it ended a job, in the job's error file (R16).
     ended: Callable[[str, str], Optional[str]]
 
 
 #: Each kind with a queue -> the readers of its answers.
 _READERS = {"slurm": _Readers(_slurm_cluster, _slurm_listed,
-                              _slurm_standing, _slurm_ended)}
+                              _slurm_standing, _slurm_own, _slurm_ended)}
 
 
 def _asked(scheduler, what: str, **values):
@@ -181,13 +221,41 @@ def standing(scheduler, job_id: str) -> Optional[Dict[str, Any]]:
     return _READERS[k.name].standing(r.returncode, r.stdout, r.stderr)
 
 
-def cancel(scheduler, job_id: str) -> str:
-    """Stop job ``job_id`` (its kind's ``cancel``); returns the line run.
-    :class:`RuntimeError` in the scheduler's own words when it refuses."""
+def own_jobs(scheduler, user: str) -> Optional[Dict[str, Any]]:
+    """Every job account ``user`` has on ``scheduler`` -- ``{header, jobs:
+    [{id, listed, said, line}]}``, the scheduler's own header and lines
+    with each job's id read from them, and its state as :func:`listed`
+    reads one job's (its kind's ``own`` query, read by its reader;
+    `scheduler.md` § 6a, *The account's own jobs*) -- or ``None`` where it
+    cannot be asked here: no command for it
+    on the record, one that does not run on this machine, or an answer that
+    does not read."""
+    k, line = _asked(scheduler, "own", user=user)
+    if line is None:
+        return None
+    try:
+        r = subprocess.run(line, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return _READERS[k.name].own(r.returncode, r.stdout, r.stderr)
+
+
+def cancel_line(scheduler, job_id: str) -> str:
+    """The line that stops job ``job_id`` (its kind's ``cancel``, from where
+    the record says the command is), as it would run -- shown before it
+    runs.  :class:`RuntimeError` where the record names no cancel."""
     _k, line = _asked(scheduler, "cancel", id=job_id)
     if line is None:
         raise RuntimeError("the machine's record names no cancel command")
-    said = " ".join(line)
+    return " ".join(line)
+
+
+def cancel(scheduler, job_id: str) -> str:
+    """Stop job ``job_id`` (its kind's ``cancel``, :func:`cancel_line`);
+    returns the line run.  :class:`RuntimeError` in the scheduler's own
+    words when it refuses."""
+    said = cancel_line(scheduler, job_id)
+    _k, line = _asked(scheduler, "cancel", id=job_id)
     try:
         r = subprocess.run(line, capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -213,4 +281,5 @@ def ended(kind_name: str, stderr, job_id: str) -> Optional[str]:
     return readers.ended(text, str(job_id))
 
 
-__all__ = ["cancel", "cluster", "ended", "listed", "standing", "state_said"]
+__all__ = ["cancel", "cancel_line", "cluster", "ended", "listed", "own_jobs",
+           "standing", "state_said"]

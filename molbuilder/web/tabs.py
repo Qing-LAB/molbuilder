@@ -9,11 +9,9 @@ Each entry carries:
   * ``key``   -- matches ``{% set active_tab = "<key>" %}`` in
                   each tab's page template.
   * ``path``  -- the canonical URL the tab lives at.  The route
-                  itself is registered in ``app.py`` (for
-                  ``molbuilder``, ``structure-optimization``,
-                  ``transport-calculation``) or in the matching
-                  blueprint (``spectra.py`` for
-                  ``spectrum-calculation``; ``results.py`` for
+                  itself is registered in ``app.py`` for every tab but
+                  two, which their blueprints register (``spectra.py``
+                  for ``spectrum-calculation``; ``results.py`` for
                   ``results``).  Order in this list is the order
                   shown in the nav; the routes themselves are
                   distributed across modules.
@@ -53,6 +51,12 @@ TABS: Final[List[Tab]] = [
     {"key": "task-setup",
      "path": "/task-setup",
      "label": "Task setup"},
+    # AFTER TASK SETUP, WHICH PREPARES WHAT IT LAUNCHES: the jobs on the
+    # machine the server runs on, and a calculation launched
+    # (`web/tabs.md` § 4a).
+    {"key": "jobs",
+     "path": "/jobs",
+     "label": "Jobs"},
     {"key": "results",
      "path": "/results",
      "label": "Results"},

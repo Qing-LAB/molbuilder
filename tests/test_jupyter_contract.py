@@ -15,7 +15,8 @@ the code broken, the right test watched to fail, the code restored:
 2. an unknown section, refused by name                  `data/jupyter.toml`
 3. every authored setting reaches the command line      `jupyter.md` § 4
 4. a notebook saved leaves no checkpoint beside it    `jupyter.md` § 4.2
-5. the gated routes' 404 and 403            `jupyter.md` § 5.2, § 6
+5. the gated routes' 404 and 403, the Jobs tab's among them
+                                  `jupyter.md` § 5.2, § 6; `tabs.md` § 4a
 6. the stop grace stays under the supervisor's          `jupyter.py`
 7. a start forgets the workspace and keeps the settings `jupyter.md` § 4.1
 8. one server's start keeps another server's layout   `jupyter.md` § 4.1
@@ -238,14 +239,28 @@ def test_a_notebook_saved_in_the_projects_tree_leaves_no_checkpoint(
 #  5. The control routes                                                 #
 # --------------------------------------------------------------------- #
 
+def _jobs_tab_routes():
+    """EVERY ROUTE OF THE JOBS TAB, each method -- read from the path fence's
+    table, which is the app's route map (`test_the_path_fence.
+    test_the_table_is_every_api_route`), a job's id filled in: the same
+    gate guards each (`access-control.md` § 2.0; `tabs.md` § 4a)."""
+    import tomllib
+    from pathlib import Path
+    table = tomllib.loads((Path(__file__).parent / "data"
+                           / "path_fence.toml").read_text())["route"]
+    return [(r["method"], r["rule"].replace("<job_id>", "1"), {})
+            for r in table if r["rule"].split("/")[2] == "jobs"]
+
+
 #: The two control routes and the pass-through's two -- an ordinary request
 #: and the kernel's WebSocket handshake -- one gate (`jupyter.md` § 5.2,
-#: § 6).
+#: § 6); and every route of the Jobs tab, which asks the same gate.
 _UPGRADE = {"Upgrade": "websocket", "Connection": "Upgrade"}
 _GATED = [("POST", "/api/jupyter/start", {}),
           ("POST", "/api/jupyter/stop", {}),
           ("GET", "/jupyter/lab", {}),
-          ("GET", "/jupyter/api/kernels/k/channels", _UPGRADE)]
+          ("GET", "/jupyter/api/kernels/k/channels", _UPGRADE),
+          *_jobs_tab_routes()]
 
 
 @pytest.mark.parametrize("method,route,headers", _GATED)
@@ -268,6 +283,9 @@ def test_no_supervisor_answers_404_on_every_gated_route(method, route,
     r = app.test_client().open(route, method=method, headers=headers)
     assert r.status_code == 404
     assert r.get_json()["ok"] is False
+    # THE GATE'S 404, its words naming the supervisor -- not a job's own
+    # *not on file* (`jupyter.md` § 5.2).
+    assert "supervisor" in r.get_json()["error"], r.get_json()
 
 
 #: The callers the gate refuses (`jupyter.md` § 6): another machine, on a
@@ -301,8 +319,8 @@ def test_a_caller_who_may_not_control_gets_403_not_404(
     stranger starting a kernel, running code as the account that serves the
     page -- while a test with the gate stood in stays green (to 2.70.17)."""
     from molbuilder.web.app import create_app
-    from molbuilder.web.blueprints import jupyter as bp
-    monkeypatch.setattr(bp, "_supervised", lambda: True)
+    from support.road import a_supervisor_here
+    a_supervisor_here(monkeypatch)
     app = create_app(config=config)
     app.config["MOLBUILDER_SERVE_PORT"] = 8000
     client = app.test_client()
@@ -325,10 +343,8 @@ def test_a_signal_that_cannot_be_delivered_is_refused_in_the_envelope(
 
     THE SILENT FAILURE: through 2.68.5 the reason rode as ``message``, and a
     page reading the envelope could say only that the server refused."""
-    from support.road import served
-    from molbuilder.web.blueprints import jupyter as bp
-    monkeypatch.setattr(bp, "_supervised", lambda: True)
-    monkeypatch.setattr(bp, "_may_control", lambda: True)
+    from support.road import a_supervisor_here, served
+    a_supervisor_here(monkeypatch)
     app = served().application
     app.config["MOLBUILDER_SERVE_PORT"] = free_serve_port()
     r = app.test_client().post("/api/jupyter/stop")
@@ -354,9 +370,8 @@ def test_with_no_sign_in_this_machine_passes_by_a_loopback_name_only(
     502; refused, the gate's 403.
 
     MUTATION THIS MUST FAIL AGAINST: rule 3 asking the peer address alone."""
-    from support.road import served
-    from molbuilder.web.blueprints import jupyter as bp
-    monkeypatch.setattr(bp, "_supervised", lambda: True)
+    from support.road import a_supervisor_here, served
+    a_supervisor_here(monkeypatch)
     app = served().application
     app.config["MOLBUILDER_SERVE_PORT"] = free_serve_port()
     r = app.test_client().get("/jupyter/lab", headers={"Host": asked_by},
@@ -379,9 +394,8 @@ def test_the_gate_refuses_another_pages_request(origin, passes,
     notebook running, 502; refused, the gate's 403.
 
     MUTATION THIS MUST FAIL AGAINST: the gate asking no ``Origin``."""
-    from support.road import served
-    from molbuilder.web.blueprints import jupyter as bp
-    monkeypatch.setattr(bp, "_supervised", lambda: True)
+    from support.road import a_supervisor_here, served
+    a_supervisor_here(monkeypatch)
     app = served().application
     app.config["MOLBUILDER_SERVE_PORT"] = free_serve_port()
     headers = {"Host": "127.0.0.1:5050"}

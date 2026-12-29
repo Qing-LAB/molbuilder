@@ -2056,15 +2056,15 @@ the Jobs tab*). What follows is said of prep; a launch's request, answer and
 refusals are its entry's, carried the same way, and the lock below is
 prep's alone.
 
-**Server side** — `jobset/prep_process.py`, a surface beside `jobset/_cli`
+**Server side** — `jobset/entry_process.py`, a surface beside `jobset/_cli`
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1, floor 7):
 
 | step | where | what |
 |---|---|---|
-| the request | `prepare_apart(request)`, in the server | `{dest, kind, groups, stage, target, preview, plan_id}`, JSON on the child's stdin. The child is `sys.executable -m molbuilder.jobset.prep_process`: the server's Python and environment, with the server's own code folder first on its `PYTHONPATH` (`molbuilder.source_first`, the notebook's rule too) — the tree the server runs, never another copy an environment's path names |
-| the entry | `answer(request)`, in the child | opens the calculation and asks `prep_task`, as the acting verb `prep` (`persist.acting`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), collecting the notes of what it read; whatever the entry prints goes to stderr, so stdout carries the answer alone |
+| the request | `run_entry_apart(request)`, in the server | `{verb: "prep", dest, kind, groups, stage, target, preview, plan_id}`, JSON on the child's stdin. The child is `sys.executable -m molbuilder.jobset.entry_process`: the server's Python and environment, with the server's own code folder first on its `PYTHONPATH` (`molbuilder.source_first`, the notebook's rule too) — the tree the server runs, never another copy an environment's path names |
+| the entry | `answer(request)`, in the child | the entry the request's `verb` names — here, opening the calculation and asking `prep_task` — run as the acting verb the request names (`persist.acting`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b), collecting the notes of what it read; whatever the entry prints goes to stderr, so stdout carries the answer alone |
 | the answer | the child's stdout | one JSON object: `wire` (`PrepSaid.to_wire`), or `refused` with `findings` and `notes`, or `stopped` (a write that failed), or `file_refused` (a file it cannot read) — and beside each, `read_notes`, the notes of what it read |
-| read back | `prepare_apart` | each of `read_notes` said again in the server (`persist.said`), so the answer carries it in `X-Molbuilder-Said`; the wire returned; `refused` raised as `PrepRefusedApart` with status 400 and the findings and notes, `stopped` as `PrepRefusedApart` with 500, `file_refused` as `persist.FileRefused` for the edge's one 400; a child that ends without an answer raises `PrepProcessFailed`, a 500 with the last line it wrote |
+| read back | `run_entry_apart` | each of `read_notes` said again in the server (`persist.said`), so the answer carries it in `X-Molbuilder-Said`; the wire returned; `refused` raised as `EntryRefusedApart` with status 400 and the findings and notes, `stopped` as `EntryRefusedApart` with 500, `file_refused` as `persist.FileRefused` for the edge's one 400; a child that ends without an answer raises `EntryProcessFailed`, a 500 with the last line it wrote |
 
 The answer's words are written and read in that one module; the route
 (`web/blueprints/build.py`, `api_task_setup_prep`) sees the wire and the
@@ -2098,11 +2098,11 @@ child and the terminal's `jobset prep` alike:
 **Page side** — `task-setup/viewer.js`:
 
 - **The count is on the busy cover**, the one thing a person can read while
-  it is up ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10): `_counting`
-  rewrites the cover's words each second through `pageBusy.say` — *Previewing
-  group 1… 3 s* — and stops when the answer comes. It is worked out from the
-  clock, so a tab left in the background shows the true time when it comes
-  back.
+  it is up ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10): the
+  cover's own count, `pageBusy.counted`, rewrites its words each second —
+  *Previewing group 1… 3 s* — and stops when the answer comes. It is worked
+  out from the clock, so a tab left in the background shows the true time
+  when it comes back.
 - **A lost connection** — a Prep whose answer never arrived (`ask`'s status 0,
   not cancelled) — is said in words true whether or not the server got it:
   *"The connection to the server was lost — a Prep that reached it goes on

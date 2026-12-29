@@ -14,9 +14,10 @@ direction.  So it follows the same rule, and for the same reason:
   that cannot work is worse than an absent one.
 
   **ONE GATE, ASKED PER REQUEST** (`web/jupyter.md`).  The routes are
-  always registered, and `_refuse()` answers **404** when `_supervised()`
-  says no -- with a sentence saying which run mode this is, instead of
-  Flask's bare HTML page.
+  always registered, and the gate on running code here
+  (`admin.refuse_running_code`, the Jobs tab's too) answers **404** when no
+  supervisor holds this port -- with a sentence saying which run mode this
+  is, instead of Flask's bare HTML page.
 * **the `admin` list decides who may press it.**  Signing in is not enough:
   reaching a session already required being in a provider's ``allowed_users``,
   but *running code on the server* is the privilege § 5 separates.
@@ -36,112 +37,15 @@ reaches Jupyter.
 """
 from __future__ import annotations
 
-import os
-
 from flask import Blueprint, Response, jsonify, request
 from ._shared import err
 
 from ...identity import as_typed
 from ...jupyter import BASE_PATH
+from .. import admin
 from ..app import serve_port
-from ...reload_protocol import SUPERVISED_ENV
 
 bp = Blueprint("jupyter", __name__)
-
-
-def _supervised() -> bool:
-    """Is there a supervisor that can actually be ASKED to hold a notebook?
-
-    `SUPERVISED_ENV` alone is the wrong question.  `reload_protocol`'s own
-    docstring says what that flag means --
-    *somebody can respawn me* -- and TWO supervisors set it: `serve start`'s
-    `serve_daemon.supervise`, which writes a pidfile and installs the two USR
-    handlers, and `serve foreground`'s `cli._supervise_forever`, which does
-    neither.
-
-    So the probe is the thing the Start button actually depends on: a serve
-    pidfile naming a live serve of ours, which is exactly what
-    `signal_supervisor` will go looking for.
-    """
-    if os.environ.get(SUPERVISED_ENV) != "1":
-        return False
-    from ...serve_daemon import pid_state, read_pid
-    return pid_state(read_pid(serve_port())) == "ours"
-
-
-def _may_control() -> bool:
-    """May THIS request start and stop the notebook?
-
-    Two ways to yes, and the second is not a loosening of the first.
-
-    1. **The `admin` list says so** -- the rule `POST /api/admin/reload`
-       follows, and the one that applies whenever this server has sign-in.
-       Running code on the machine everyone shares is the privilege
-       `access-control.md` § 5 separates from merely being signed in.
-
-    2. **There is NO sign-in configured and the request came from this
-       machine.**  On such a server the admin list can never answer yes --
-       `is_admin_request` requires a session and no session can exist -- so
-       the capability would be unreachable from the browser on every
-       developer's own machine, which is where notebooks are actually used.
-       It is not a hole: a client on the loopback interface has a shell on
-       this account already and can run `molbuilder jupyter start` (or
-       anything else) directly, so the button grants nothing it did not
-       have.  And with no sign-in configured every file endpoint is open to
-       that same client regardless.
-
-    The second way is deliberately narrow: it requires BOTH conditions.  A
-    server with sign-in falls to rule 1 even on loopback, and a server
-    without sign-in gives nobody off-machine the button -- which matters
-    because "no providers" does NOT force a loopback bind (only the explicit
-    `--no-auth` flag does), so an unauthenticated molbuilder can legitimately
-    be listening on a network interface.
-
-    ``request.remote_addr`` is the socket peer, so no header can forge it.
-    `auth.trust_proxy` DOES install a ProxyFix (`web/auth.py`); it holds
-    here by the condition rule 2 already requires: ProxyFix is installed by
-    `init_auth`,
-    which only runs when providers are configured, and rule 2 only runs when
-    there are NONE.  So the two cannot coexist -- but the reason is the
-    condition, not the absence of the middleware
-    (`web/jupyter.md`).
-
-    The one deployment this misreads is a reverse proxy on the same host in
-    front of an UNAUTHENTICATED molbuilder -- where every file endpoint is
-    already exposed, which `_enforce_tls_for_remote_bind` calls "two attacks
-    in one".
-    """
-    import ipaddress
-
-    from flask import current_app, request
-
-    from ..admin import is_admin_request
-
-    if is_admin_request():
-        return True
-    from ..auth import sign_in_is_configured
-    if sign_in_is_configured(current_app):
-        return False        # sign-in IS configured: rule 1 is the only way
-    try:
-        peer = ipaddress.ip_address(request.remote_addr or "")
-    except ValueError:
-        return False
-    return peer.is_loopback and _asked_by_a_loopback_name()
-
-
-def _asked_by_a_loopback_name() -> bool:
-    """Was this page asked for by a LOOPBACK NAME -- ``localhost``, or a
-    loopback address -- as the browser's own ``Host`` says?
-
-    A loopback PEER is not enough on its own: a web page from anywhere whose
-    name its owner points at 127.0.0.1 (DNS rebinding) is fetched by the
-    browser on this machine, so its requests arrive from loopback too -- and
-    rule 2 would hand it the notebook.  What tells it apart is the name it
-    was asked by, which is that page's own (`jupyter.md` § 6).
-    """
-    from ...serve_daemon import is_loopback
-    from ._shared import host_and_port
-    return is_loopback(host_and_port()[0])
 
 
 @bp.get("/api/jupyter/status")
@@ -173,10 +77,11 @@ def api_jupyter_status():
     from ...jupyter import notebook_env, status
 
     port = serve_port()
-    # ONE CALL EACH.  `_supervised()` reads a pidfile and stats /proc, on a
-    # polling endpoint.
-    supervised = _supervised()
-    may_control = bool(supervised and _may_control())
+    # ONE CALL EACH.  `is_supervised()` reads a pidfile and stats /proc, on
+    # a polling endpoint.  The gate's own two questions
+    # (`admin.refuse_running_code`).
+    supervised = admin.is_supervised()
+    may_control = bool(supervised and admin.may_run_code())
     # The open-notebook paths are never even PRODUCED for a caller who may
     # not control the notebook -- see `status`.
     st = status(port, include_private=may_control)
@@ -214,53 +119,6 @@ def api_jupyter_status():
     })
 
 
-def _refuse():
-    """The ONE refusal for the control routes and the pass-through, or
-    ``None`` to proceed.
-
-    Returns a ready ``(body, status)`` -- 404 when there is no supervisor to
-    ask, 403 when there is one and this caller may not control the notebook,
-    or the request comes from another page (`jupyter.md` § 6).
-
-    **One sentence for every route it guards** (`plan.md` § 5n, J4): the
-    same gate and the same condition give the same answer.
-    """
-    if not _supervised():
-        return err(
-            "this molbuilder has no supervisor to hold a notebook: "
-            "it was started with `serve foreground` or "
-            f"`--no-supervise`.  `{as_typed('serve', 'start')}` gives "
-            "it one.",
-            404)
-    if not _may_control():
-        return err(
-            "admin auth required: a live kernel runs code as the "
-            "account serving this page.  Sign in -- or, if an "
-            "`admin` section in molbuilder.json names addresses, "
-            "sign in as one of them.",
-            403)
-    if not _from_this_page():
-        return err(
-            "refused: this request comes from another page "
-            "(its Origin), and only this one may drive the "
-            "notebook.",
-            403)
-    return None
-
-
-def _from_this_page() -> bool:
-    """Does the request come from this page -- no ``Origin``, or one naming
-    the host it was sent to?
-
-    Jupyter makes this check itself, and skips it for a request it sees as
-    token-authenticated -- every request the pass-through forwards -- so the
-    gate makes it (`jupyter.md` § 6).
-    """
-    from urllib.parse import urlsplit
-    origin = request.headers.get("Origin")
-    return origin is None or urlsplit(origin).netloc == request.host
-
-
 def _signalled(ok: bool, said: str):
     """The supervisor's answer to a signal, as every route answers: 202, or a
     refusal in the one envelope -- its reason as ``error`` (`web-api.md`
@@ -276,7 +134,7 @@ def api_jupyter_start():
     from ...jupyter import ask_start
     from ...runtime_config import RuntimeConfigError
 
-    refused = _refuse()
+    refused = admin.refuse_running_code()
     if refused is not None:
         return refused
     # THE FILE THE SHEPHERD WILL READ, read first (`jupyter.ask_start`): a
@@ -297,7 +155,7 @@ def api_jupyter_stop():
     """
     from ...jupyter import ask_stop
 
-    refused = _refuse()
+    refused = admin.refuse_running_code()
     if refused is not None:
         return refused
     return _signalled(*ask_stop(serve_port()))
@@ -326,7 +184,7 @@ def pass_through(rest):
     """Every ordinary request under ``/jupyter/``, passed to the notebook on
     this machine (`jupyter.md` § 2) -- refused first, as the buttons are
     (§ 6)."""
-    refused = _refuse()
+    refused = admin.refuse_running_code()
     if refused is not None:
         return refused
     from ...jupyter import jupyter_port
@@ -342,7 +200,7 @@ def pass_through(rest):
 def pass_through_websocket(rest):
     """A WebSocket under ``/jupyter/`` -- the kernel's channels -- joined to
     the notebook on this machine (`jupyter.md` § 2), refused first (§ 6)."""
-    refused = _refuse()
+    refused = admin.refuse_running_code()
     if refused is not None:
         return refused
     from ...jupyter import jupyter_port

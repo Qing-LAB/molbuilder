@@ -465,7 +465,7 @@ can sign in — [`ops/access-control.md`](?doc=ops/access-control.md) § 5); wit
 sign-in configured, nobody else; with none, a loopback caller that asked for the
 page by a loopback name (`localhost`, `127.0.0.1`, `::1`) — why the name and not
 the peer alone, and why no sign-in does not mean a loopback bind, is that
-section's item 3. `_may_control`, part of the gate (`admin.refuse_running_code`),
+section's item 3. `admin.may_run_code`, part of the gate (`admin.refuse_running_code`),
 grants the three together.
 
 **The pass-through asks the same gate as the buttons** — `404` with no

@@ -548,13 +548,28 @@ followed as Task setup follows it ([`web/projects.md`](?doc=web/projects.md)
   scheduler that molbuilder did not launch, each in the scheduler's own line
   under its header ([`execution/scheduler.md`](?doc=execution/scheduler.md)
   § 6a, *The account's own jobs*).
-- **Read again about every ten seconds while the page is visible**, never
-  two reads at once, and none while it is hidden. A job that has ended is
-  shown once, then gone, as `jobs status` shows it, so a page nobody sees
-  never takes that one showing. How often the scheduler is asked is
-  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's. A read
-  takes no page busy fence: nothing was clicked
-  ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10, *Who claims it*).
+- **Read when the tab opens, when the person clicks Refresh, and at once
+  after each act** — Stop, Forget, Cancel, Messages, Send — **and never on a
+  timer** *(the person, 2026-12-28: "can we add "refresh button" so that we
+  don't need automatic refresh to overload the server?")*. **After each
+  read, Refresh rests for 30 seconds** — disabled, the seconds left on it —
+  then is offered again *(the person, 2026-12-28: "and we limit the refresh
+  button to be 30 sec timeout so user won't be able to click it too
+  often?")*; a read after an act is made at once whatever the rest, and
+  starts it again. The 30 seconds are one constant in the page. A job that
+  has ended is shown once, then gone, as `jobs status` shows it. How often
+  the scheduler is asked is
+  [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's. A
+  read, Refresh's too, takes no page busy fence: it is neither heavy nor
+  risky ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10, *Who claims
+  it*).
+- **A read draws again only what changed**: each row the list still holds is
+  kept, its words and buttons updated in place, so the keys, a selection and
+  a row scrolled sideways stay where they were
+  ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 4.1). A refusal, and
+  each answer of the server's, is drawn in its words and its tone
+  ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 5, § 12.1); the lines
+  the terminal prints — a job's, a plan's, a launch's — as it prints them.
 
 ### What each job offers
 
@@ -575,9 +590,15 @@ clicks; **Messages** and **Log**, one:
 - **Stop, Forget and Cancel are done on a second click, in the page** — a
   control that arms on its first click and acts on its second
   ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 11, which says what
-  disarms it), never the browser's `confirm()`. The ten-second read redraws a row's words and keeps an armed act armed
+  disarms it), never the browser's `confirm()`. A read redraws a row's words and keeps an armed act armed
   while its job is listed. What the second click writes in the calculation's
   ledger is [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0a's.
+- **What an act says is said in its job's row**, beside the control that
+  asked ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 12): what a first
+  click shows, then what the act said or its refusal — kept through the
+  reads, until another act answers; what a first click showed goes when the
+  act is disarmed. An act that takes its row away — a Forget, a Cancel the
+  queue no longer lists — is answered by the row's going.
 - **Messages** switches on one click, as the Results tab's switch does
   ([`web/results.md`](?doc=web/results.md) § 3a), and draws what the server
   answers. **Log** shows on one click: a queue job's two files, each path and
@@ -601,9 +622,10 @@ clicks; **Messages** and **Log**, one:
 - **A group *ready to launch* offers *Run here* and *Submit*, and so does a
   *failed* stage whose line launches it again** — *launch task --stage S*,
   the terminal's default relaunch *(the person, 2026-12-27: "Yes, offer
-  it")*. The buttons are drawn from the row's `modes`
-  ([`execution/job-system.md`](?doc=execution/job-system.md), *The next
-  step*). Every other row shows its words and its lines, to type at a
+  it")*. The buttons are drawn from the row's `modes`, and the launch is
+  named by its `stage` — the failed stage its line launches again — else by
+  its group ([`execution/job-system.md`](?doc=execution/job-system.md), *The
+  next step*). Every other row shows its words and its lines, to type at a
   terminal: `--cold` and the launch's other options stay there.
 - **A calculation set to another machine offers neither**, its rows' `modes`
   empty: it is launched on its machine
@@ -619,10 +641,12 @@ clicks; **Messages** and **Log**, one:
   shown again. A run sent from here goes to the background, always, and
   outlives the server. Each of these is
   [`execution/job-system.md`](?doc=execution/job-system.md) § 6.0's, *From the Jobs tab*.
-- **After Send** the list is read again at once, and the folder the launch
-  wrote is announced, so a page showing it reads it again
-  ([`web/projects.md`](?doc=web/projects.md) § 2). The plan's show and Send
-  each hold the page busy fence while they run
+- **After Send** the folder the launch wrote is announced, so a page
+  showing it reads it again ([`web/projects.md`](?doc=web/projects.md) § 2),
+  and this one reads it again; the keys land on the launch button of the row
+  that was sent, where it still offers one, else on the launch's answer; and
+  the list is read once the fence is down. The plan's show and Send each hold the page busy fence while
+  they run, the wait counted on it
   ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 10).
 
 ### Who may use it
@@ -967,6 +991,7 @@ are largely there; the **tab controllers that consume them** are half-migrated:
 |---|---|
 | `modify/viewer.js`, `modify/periodicity.js`, `modify/slab-panel.js` | **yes** — each exports `init(viewer)` and has no tag of its own: `modify/selection-bootstrap.js` imports them and starts them with the viewer it mounts (`modify.html`) |
 | `modify/selection-bootstrap.js`, `structure-optimization/viewer.js`, `lib/transport/core.js` | **hybrid** — top-level `import`s (MolView's `mount`; Structure optimization's through `lib/structure-card.js`'s `attachStructureCard`), loaded as `type="module"`, but a classic IIFE body that reads the other modules' `window.molbuilder.*` globals (the workspace, the status line, the structure page) |
+| `jobs/page.js` | **yes** — an ES module: it imports the page busy fence and the one reader (`lib/page-busy.js`, `lib/server.js`), and takes the sidebar's api when `runtime.whenReady("projects")` resolves |
 | `modify/structure/*.js` (the generators), `documents/page.js` | **no** — classic global scripts; `modify/structure/page.js` publishes `window.molbuilder.structurePage` |
 
 So the controllers of the Modify card's tabs are ES modules; the page
@@ -996,35 +1021,30 @@ Documents controller are fully classic. Finishing these off is not planned.
   generator + the OpenBabel fallback.
 - `test_modify.py` — the Modify ops.
 - `test_molbuilder_e2e.py` — the Molbuilder tab end to end.
-- `test_jobs_tab.py` — *to be written*: the Jobs tab's routes (§ 4a). The
-  list is `jobs status`'s answer for the same address files, beside the
-  account's queue jobs from a stand-in scheduler, a job both name shown once,
-  the scheduler asked once per read for all the account's jobs, and alone
-  only for a job it no longer lists; a stop's, a forget's or a cancel's first
-  call does nothing and writes nothing; a stop's or a forget's second, and a
-  messages switch's one call, write the lines the terminal's verb writes in
-  the ledger; a cancel of a job molbuilder did not launch runs the record's
-  cancel and writes no ledger, and one an address holds is refused; a
-  launch's Send naming no plan is refused before the entry, and one naming a
-  plan the folder no longer makes is refused (R-L22); a stage launched again
-  from the tab is the plan `launch task --stage S` makes; the folder
-  answer's step rows carry `modes` — `["direct", "submit"]` on a row *ready
-  to launch* and on a *failed* row's where the machine takes a queue,
-  `["direct"]` where it does not, `[]` for a calculation set to another
-  machine and for every other row, *finished — launch it again* among
-  them; a run sent from the tab leads a session
-  of its own; every route refused by the gate — 404 with no
-  supervisor, 403 for a caller who may not run code here, 403 from another
-  page.
-- `test_jobs_tab_js.py` — *to be written*: the page. Stop, Forget and Cancel
-  armed on their first click and done on their second, disarmed by anything
-  else and kept through a read; Messages done on one click; the list read
-  about every ten seconds while the page is visible, never two reads at once,
-  none while it is hidden; *Run here* and *Submit* drawn from each row's
-  `modes`, a row whose `modes` are empty showing its words and lines.
-- `test_jobs_tab_e2e.py` — *to be written*: a calculation picked, a group run
-  here from the tab, listed, still going after the server restarts, then
-  stopped from the tab.
+- `test_jobs_tab.py` — the Jobs tab's routes (§ 4a): a Send sends the plan
+  it showed — one call of the record's submit, its line the one shown, the
+  question and its *yes* in the ledger, nothing sent or written by the plan
+  itself — and refuses one the folder no longer makes (R-L22); a run sent
+  from the tab answers while it runs, leading a session of its own; a
+  Cancel runs nothing on its first call and the record's cancel for that
+  job on its second, and the read after it asks the scheduler anew.
+- `test_jobs_tab_js.py` — the page, under node, every request answered by
+  the app: *Run here* and *Submit* drawn only where a row carries its
+  `modes`, a failed stage's click launching that stage again — none for a
+  calculation prepared for another machine; the list read on opening, on
+  Refresh and after an act, never on a timer, Refresh resting 30 seconds
+  after each read and an act's read made at once whatever the rest; Stop
+  done on its second click, on the job it was armed on, and on nothing
+  after another click.
+- `test_jupyter_contract.py` — every route of the tab refused by the gate on
+  running code, as the notebook's are: 404 with no supervisor, 403 for a
+  caller who may not run code here.
+- `test_prep_from_the_browser.py` — the launch's plan, as the page's prep,
+  runs the code on disk, not the server's.
+- The field tier, where a scheduler answers: a job the account's own list
+  holds says its state and why, as one asked alone does
+  (`field/test_the_queue_says_why.py`); one the list does not hold is asked
+  alone, never read as ended (`field/test_a_forgotten_job_is_written_down.py`).
 - `test_tab_routes.py` reads the tabs from `TABS`, and
   `test_the_path_fence.py` the routes from its table
   ([`web/web-api.md`](?doc=web/web-api.md) § 2.1): each takes the Jobs tab

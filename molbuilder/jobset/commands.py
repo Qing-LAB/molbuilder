@@ -130,6 +130,17 @@ def takes_a_queue(base, target: Optional[str] = None) -> bool:
     return rec is None or rec.kind.queue
 
 
+def modes_taken(base, target: Optional[str] = None) -> Tuple[str, ...]:
+    """THE MODES THE CALCULATION'S MACHINE TAKES, one answer
+    (`job-system.md` § 5.3): ``direct``, and ``submit`` where its record's
+    kind has a queue (:func:`takes_a_queue`) -- asked by every launch line
+    (:func:`launch_lines`), by the refusal for want of a mode
+    (`_cli.each_mode`, R-L4) and by the next step's ``modes``
+    (`runstatus.GroupStep`)."""
+    return (("direct", "submit") if takes_a_queue(base, target)
+            else ("direct",))
+
+
 def launches_here(base, target: Optional[str] = None) -> bool:
     """Whether the calculation is launched on THIS machine -- the machine
     it is set to (`scheduler.record.calculation_machine`, M-3), or before
@@ -241,7 +252,7 @@ def launch_lines(kind: str, *words, base,
     """The launch of ``words`` as a person types it: the bare line where the
     calculation is launched on this machine and this machine's config names
     a mode -- `launch` takes it -- else one line per mode the calculation's
-    machine takes (:func:`takes_a_queue`), each a command (never
+    machine takes (:func:`modes_taken`), each a command (never
     ``--mode submit|direct``, which bash reads as a pipe).  A calculation
     set to another machine is launched there, whose config this one does
     not read: its lines state their mode.  ``typed`` are the flags every
@@ -258,14 +269,11 @@ def launch_lines(kind: str, *words, base,
     from ..scheduler.record import LOCAL_TARGET, calculation_machine
     machine = calculation_machine(base) or target or LOCAL_TARGET
     on = "this machine" if machine == LOCAL_TARGET else machine
-    direct = (launch_with(kind, *words, base=base, mode="direct",
-                          typed=typed, groups=groups)
-              + f"   # runs directly on {on}")
-    if not takes_a_queue(base, target):
-        return [direct]
-    return [direct, launch_with(kind, *words, base=base, mode="submit",
-                                typed=typed, groups=groups)
-            + f"   # submits to {on}'s queue"]
+    said = {"direct": f"   # runs directly on {on}",
+            "submit": f"   # submits to {on}'s queue"}
+    return [launch_with(kind, *words, base=base, mode=mode, typed=typed,
+                        groups=groups) + said[mode]
+            for mode in modes_taken(base, target)]
 
 
 def lines(verb: str, kind: str, *words, base) -> List[str]:
@@ -696,4 +704,5 @@ __all__ = ["TASK", "BENCH", "words_for", "bundle_flag", "option_flag",
            "block", "said_lines", "reason_of", "with_notes", "rollback",
            "redo_launched", "ways_to_compute", "prep_of",
            "launch_pending",
-           "stage_lines", "takes_a_queue", "target_flags"]
+           "stage_lines", "takes_a_queue", "modes_taken", "launches_here",
+           "target_flags"]

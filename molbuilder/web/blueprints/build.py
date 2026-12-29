@@ -1365,20 +1365,20 @@ def api_task_setup_prep():
     # its answer returned whole, for the tab to show (`task-setup.md`
     # § 11.1).  The save is the entry's own and asks nothing
     # (`checkpointing.md` § 9).  IN A PROCESS OF ITS OWN
-    # (`jobset.prep_process`): the code on disk, whatever this server loaded
+    # (`jobset.entry_process`): the code on disk, whatever this server loaded
     # when it started, and the same code for the preview and the Prep.
-    from molbuilder.jobset.prep_process import (PrepProcessFailed,
-                                                PrepRefusedApart,
-                                                prepare_apart)
+    from molbuilder.jobset.entry_process import (EntryProcessFailed,
+                                                 EntryRefusedApart,
+                                                 run_entry_apart)
     try:
-        wire = prepare_apart({"dest": str(dest), "kind": kind,
+        wire = run_entry_apart({"verb": "prep", "dest": str(dest), "kind": kind,
                    "groups": list(groups or ()),
                    "stage": (stages[0].strip() if kind == BENCH else None),
                    "target": target, "preview": preview,
                    "plan_id": plan_id})
-    except PrepProcessFailed as exc:
+    except EntryProcessFailed as exc:
         return err(str(exc), 500)
-    except PrepRefusedApart as no:
+    except EntryRefusedApart as no:
         # Refused, not repaired -- the reader's own words, as the terminal
         # gives them -- WITH what the entry had found by then: the preflight's
         # notes and what the inputs said (a bench's cells left out, which a

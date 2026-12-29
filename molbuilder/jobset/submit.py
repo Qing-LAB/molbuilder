@@ -29,7 +29,11 @@ order § 6.0 states:
 2. **shown** (:meth:`LaunchPlan.shown`) and 3. **asked**, by the verb --
    ``ask`` mode asks the scheduler about each submission instead
    (:func:`ask_launch`: its kind's ask on the same line), and a dry
-   run stops there; neither writes anything;
+   run stops there; neither writes anything.  What a launch shows and says
+   lives here, for the verb and the Jobs tab alike -- the plan as shown
+   (:func:`launch_shown`, :func:`launch_footer`) and what was sent
+   (:func:`launch_results`) -- the Jobs tab's Send an answer to the same
+   question as the verb's (`job-system.md` § 6.0, *From the Jobs tab*);
 4. **the send** (:func:`send_launch`), deciding nothing: the folder checked
    against the one the plan was made from, the plan's writes carried out,
    each submission out through ONE function (:func:`_go`), each member's
@@ -52,7 +56,7 @@ import os
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import (TYPE_CHECKING, Callable, Dict, List, Optional,
+from typing import (TYPE_CHECKING, Any, Callable, Dict, List, Optional,
                     Sequence, Tuple)
 
 if TYPE_CHECKING:
@@ -68,7 +72,7 @@ from .model import KIND_LADDER, KIND_SWEEP, Job, JobSet, Resources
 from .continuation import Continuation, left_nothing, relaunch, warm_left
 from .commands import left_nothing_said
 from .ledger import rel_to
-from .planned import Plan, found
+from .planned import Plan, found, named_by
 from ..identity import (BENCH, JOBS_PROG, TASK, checkpoint_as_typed,
                         in_double_quotes, jobs_as_typed)
 from ..runfiles import (GROUP_HEADER, GROUP_LOG, GROUP_RUN_SCRIPT,
@@ -157,10 +161,11 @@ class JobResult:
     #: The sentence shown beside the status, when it has one -- what a
     #: member takes, what a member rides, how a trial was passed over.
     said:       Optional[str] = None
-    #: A RUN HERE, WAITED ON: its address on the jobs list
-    #: (`joblist.Job`), removed by the launch verb once it has said how the
-    #: run ended -- so the status door it reads by still asks the process
-    #: (`job-system.md` § 6.0a).
+    #: ITS ADDRESS ON THE JOBS LIST (`joblist.Job`), where one was kept --
+    #: the job a page names after its Send (`job-system.md` § 6.0, *From
+    #: the Jobs tab*).  A run here waited on's is removed by the launch verb
+    #: once it has said how the run ended -- so the status door it reads by
+    #: still asks the process (`job-system.md` § 6.0a).
     address:    Optional[object] = None
 
     def __post_init__(self) -> None:
@@ -900,6 +905,13 @@ class LaunchPlan:
                 for line in self.writes.described()]
         return out + list(self.reads)
 
+    def identity(self) -> str:
+        """THE PLAN'S NAME, from the lines the send compares
+        (:meth:`made_from`) -- what a page shown this plan names at its Send
+        (`job-system.md` § 6.0, *From the Jobs tab*), as Task setup's Prep
+        names its preview's (`planned.named_by`)."""
+        return named_by(self.made_from())
+
     def shown(self) -> List[JobResult]:
         """The plan as the question and a dry run show it: the trials passed
         over, what each member follows,
@@ -1332,6 +1344,28 @@ def _record(base: Path, told, decision: str, **facts) -> None:
     record(base, "launch", decision, **{**dict(told or {}), **facts})
 
 
+#: WHERE A LAUNCH'S MODE CAME FROM, in the record of what the verb was told
+#: (``told["mode_source"]``, on every ledger line): typed on its line --
+#: or sent by the Jobs tab, as its button's `--mode` -- or molbuilder.json's
+#: ``launch.mode`` (`configuration.md` § 4).
+MODE_TYPED = "--mode flag"
+MODE_CONFIGURED = "launch.mode (config)"
+
+
+def launch_told(kind: str, *, stage, group, mode: Optional[str], flags,
+                trial=None, **more) -> Dict[str, Any]:
+    """WHAT A LAUNCH WAS TOLD -- the record on every line it writes in the
+    ledger (:func:`plan_launch`'s ``told``), its keys in one order, the
+    terminal's and the Jobs tab's alike (`web/tabs.md` § 4a: a click and a
+    typed line write the same lines): the kind, the stage and the group
+    named, a benchmark's trial, the mode, the flags as typed -- then
+    ``more``, what the caller knows by then (where the mode came from, the
+    config files that answered), which the terminal fills in as it learns
+    it."""
+    return {"kind": kind, "stage": stage, "group": group, "trial": trial,
+            "mode": mode, "flags": flags, **more}
+
+
 @_acting("launch")
 def plan_launch(calc, *, mode: str,
                 bench: "Optional[Tuple[JobSet, Path]]" = None,
@@ -1717,7 +1751,8 @@ def ask_launch(plan: LaunchPlan) -> List[JobResult]:
 
 
 @_acting("launch")
-def send_launch(plan: LaunchPlan, *, said) -> List[JobResult]:
+def send_launch(plan: LaunchPlan, *, said,
+                shown: Optional[str] = None) -> List[JobResult]:
     """STEPS 4 and 5 of `job-system.md` § 6.0 -- the plan, sent as it was
     shown, and written down; nothing is decided here.
 
@@ -1728,7 +1763,9 @@ def send_launch(plan: LaunchPlan, *, said) -> List[JobResult]:
     nothing; with nobody to ask (``said.asked`` false) nothing goes and the
     launch is refused, written down (`submission.md` S4).  Then
     the folder is checked against the one the plan was made from
-    (:func:`_same_folder`); the plan's writes are carried out -- every
+    (:func:`_same_folder`) -- and, where the plan was shown by name
+    (``shown``, :meth:`LaunchPlan.identity`: a page's Send), this plan is
+    that one; the plan's writes are carried out -- every
     attempt opened and every script on disk before anything goes, so a
     scheduler's refusal costs one submission, never the scripts of those
     behind it -- and each submission goes out through ONE function
@@ -1750,7 +1787,7 @@ def send_launch(plan: LaunchPlan, *, said) -> List[JobResult]:
         plan.asked(said)
         return []
     try:
-        _same_folder(plan)
+        _same_folder(plan, shown)
     except SubmitError as exc:
         plan.asked(said)
         plan.record("refused", reason=str(exc))
@@ -1843,31 +1880,209 @@ def send_launch(plan: LaunchPlan, *, said) -> List[JobResult]:
     return results
 
 
-def _same_folder(plan: LaunchPlan) -> None:
+def changed_since_prepared(calc, plan) -> List[str]:
+    """Each stage a launch sends whose records changed since its prep -- or
+    cannot be compared with them now, or whose job the job request groups
+    otherwise now -- a line each in `status`'s words (`ready.readiness`,
+    `prepared_with.changed_words`, `prepared_with.Comparison.uncompared`,
+    `ready.regrouped`): said, never refused, on every launch, a group named
+    or not -- the launch runs it as it was prepared, in the job prep formed
+    (`job-system.md`, *Changed since prepared*); and each stage whose runs
+    one gathers, changed since its prep (`engines/transport.md` § 6.1)."""
+    from .commands import reason_of
+    from .ladder import inputs_of
+    from .prepared_with import changed_words, changes
+    from .ready import readiness
+    out: List[str] = []
+    seen = set()
+    launched = {m.job.name for s in plan.submissions for m in s.members}
+    gathers = inputs_of(calc.task)
+    for s in plan.submissions:
+        for m in s.members:
+            stage = m.job.name
+            if stage in seen:
+                continue
+            seen.add(stage)
+            r = readiness(calc, stage)
+            words = (changed_words(r.changed) if r.changed else
+                     reason_of(r.uncompared) if r.uncompared else None)
+            if words:
+                out.append(f"  {stage}: {words.rstrip('.')} -- this launch "
+                           f"runs it as it was prepared")
+            if r.regrouped:
+                out.append(f"  {stage}: {reason_of(r.regrouped)}")
+            # THE RUNS IT GATHERS, of a stage changed since its prep (a
+            # transport rung's upstream, `ladder.inputs_of`): taken as they
+            # ran, the change said (`engines/transport.md` § 6.1).
+            for src in dict.fromkeys(
+                    u for u, _f in (gathers(calc.task, stage)
+                                    if gathers is not None else ())):
+                if src in launched:
+                    continue
+                c = changes(calc, src)
+                if c.differences:
+                    out.append(f"  {src}, whose run {stage} takes: "
+                               f"{changed_words(c.differences)}")
+    return out
+
+
+def launch_footer(calc, plan: LaunchPlan, *, task: bool,
+                  bound_s: Optional[int] = None,
+                  grouped: bool = False) -> List[str]:
+    """WHAT A LAUNCH SAYS UNDER ITS PLAN, before it asks (`job-system.md`
+    § 6.0, step 2), and alone on a dry run: a member of a task changed since
+    its prep (:func:`changed_since_prepared`), where each walk's or run
+    here's output goes, and a grouped benchmark's per-trial bound
+    (``bound_s``, ``grouped``)."""
+    # WHERE A WALK'S OUTPUT GOES: each member's into the walk's log -- a
+    # benchmark's trials, a group's stages, a sweep's points -- so the
+    # terminal shows nothing while it runs (the unit 11 review)
+    base = plan.base
+    walks = ["  the walk's output: " + rel_to(base, s.log)
+             for s in plan.submissions if s.direct and s.log]
+    # WHERE A RUN HERE IS READ, in the background or not -- the question
+    # may choose either: its own folder, the run script's session log
+    # holding everything it prints, the engine's stdout its own output
+    # (`runfiles.stdout_roles`).
+    from ..runfiles import stdout_roles
+    walks += ["  its output: " + rel_to(base, m.run_dir) + "/ -- the "
+              f"{ROLE_SESSION_LOG} holds everything the run script prints, "
+              f"the {stdout_roles(plan.engine)[0]} the engine's own"
+              for s in plan.submissions if s.direct and not s.log
+              for m in s.members]
+    footer = walks + (["  per-trial bound: "
+               + (f"{bound_s // 60} min" if bound_s else
+                  "none -- each trial runs until it ends"
+                  + ("" if plan.mode == "direct"
+                     else ", or the job's time limit"))]
+              if grouped else [])
+    # A MEMBER CHANGED SINCE ITS PREP, SAID BEFORE IT RUNS (`job-system.md`,
+    # *Changed since prepared*): the launch sends what prep wrote, and the
+    # person reads first, in the words `status` says it, that this is not
+    # the description as it stands now.
+    if task:
+        footer = changed_since_prepared(calc, plan) + footer
+    return footer
+
+
+def launch_shown(plan: LaunchPlan, footer=()) -> List[str]:
+    """THE PLAN AS A LAUNCH SHOWS IT BEFORE IT ASKS (`job-system.md` § 6.0,
+    step 2; `submission.md` S4): what it is about to do, then each
+    submission's exact line -- by the code that sends it -- with its queue
+    and every value of its header, what each member takes, and ``footer``
+    (:func:`launch_footer`).  The terminal asks under it; the Jobs tab
+    shows it with its Send."""
+    from ..scheduler.emit import Directives
+    here = plan.mode == "direct"
+    lines = [("about to start here, in the background:" if plan.background
+              else "about to run here, waited on:") if here
+             else "about to submit:"]
+    for r in plan.shown():
+        if r.status == "planned":
+            # NAME THE QUEUE, not only its header's lines: where several
+            # queues share one partition, `-p htc` reads as *htc* to anyone
+            # scanning (2026-08-30: a debug sweep was believed to have gone
+            # wrong).
+            lines.append(f"  {r.name}"
+                         + (f"   -> domain {r.domain}" if r.domain else ""))
+            lines.append(f"    {' '.join(r.command)}")
+            if r.request:
+                lines.append(f"    {Directives.said(r.request)}")
+        elif r.status == "takes":
+            lines.append(f"  {r.name}: {r.said}")
+    # WHAT THE REQUEST MEANS -- a GPU's ranks, a queue's job cap -- was said
+    # at prep, where a value can still change (`job-system.md` § 6.0).
+    return lines + list(footer)
+
+
+def launch_results(results: List[JobResult], *, dry_run: bool = False,
+                   background: bool = False) -> List[str]:
+    """WHAT A LAUNCH SAYS IT SENT (`job-system.md` § 6.0) -- or, on a dry
+    run, would: a line each, its first word what happened (``background``,
+    a run here left to run), its command, and its job id or pid with how
+    to stop it; then a partial submission, said loudly.  The terminal
+    prints it; the Jobs tab's Send answers it."""
+    from ..scheduler.emit import Directives
+    verb = (("WOULD start in the background" if background
+             else "WOULD run") if dry_run
+            else "result")
+    lines: List[str] = []
+    for r in results:
+        tail = (f"job {r.job_id}" + (f" -- {r.detail}" if r.detail else "")
+                if r.job_id else
+                (f"rc={r.returncode}"
+                 + (f" -- {r.detail}" if r.detail else "")
+                 if r.returncode is not None else
+                 (r.detail or "") if r.status in ("started", "submitted")
+                 else ""))
+        # a skipped trial was not run and WOULD not be -- its verb says so;
+        # a trial or a point riding a shelf or a chain is launched BY that
+        # one command
+        v = ("skip     " if r.status == "skipped"
+             else "rides    " if r.status == "rides"
+             # WHAT A MEMBER TAKES, said beside the line that sends it --
+             # no command of its own
+             else "takes    " if r.status == "takes"
+             else "pending  " if r.status == "stays pending"
+             # A RUN HERE THAT DID NOT FINISH says so in its first word.
+             else "FAILED   " if r.status == "failed"
+             else "UNREAD   " if r.status == "unread"
+             else verb)
+        lines.append(f"  {v}  {r.name:<12} {' '.join(r.command)}  "
+                     f"[{r.shown}] {tail}".rstrip())
+        if r.request:
+            lines.append(f"  {'':9}  {Directives.said(r.request)}")
+    # A PARTIAL SUBMISSION SAYS SO, LOUDLY.  One shelf refused by the
+    # scheduler does not cancel the others, so the run can end with some
+    # jobs queued and some not; the refused shelves' trials stay pending,
+    # so re-running `launch` picks up exactly them.
+    refused = [r for r in results if r.status == "scheduler refused"]
+    if refused:
+        lines += ["", f"  {len(refused)} group(s) the scheduler refused -- "
+                      f"their trials stay pending, the rest are queued:"]
+        for r in refused:
+            lines.append(f"    {r.name}")
+            lines += [f"      {ln}" for ln in (r.detail or "").splitlines()]
+        lines.append("  Re-run this launch after fixing the ask; the groups "
+                     "already queued are skipped.")
+    return lines
+
+
+#: R-L22's words, and its way on (`job-system.md` § 6.0, step 4).
+_FOLDER_CHANGED = "the folder changed since this launch was planned"
+_SEE_THE_NEW_PLAN = "Nothing was sent.  Launch again to see the new plan."
+
+
+def _same_folder(plan: LaunchPlan, shown: Optional[str] = None) -> None:
     """The folder is the one the plan was made from (`job-system.md` § 6.0,
     step 4): the plan made again from it now, and compared with the one
     shown, line by line (:meth:`LaunchPlan.made_from`) -- a member launched,
     a run ended or a file changed since is refused, saying to launch again
-    to see the new plan.  Nothing is written before this passes."""
+    to see the new plan.  A plan shown by name -- ``shown``, from the Jobs
+    tab, the plan made at Send compared with it -- that is not this one is
+    refused alike (R-L22).  Nothing is written before this passes."""
+    if shown is not None and shown != plan.identity():
+        raise SubmitError(
+            f"{_FOLDER_CHANGED}: the plan made now is not the plan "
+            f"shown.\n  {_SEE_THE_NEW_PLAN}")
     if plan.remake is None:
         return
     try:
         now = plan.remake()
     except SubmitError as exc:
         raise SubmitError(
-            f"the folder changed since this launch was planned, and launched "
-            f"now it is refused:\n  {exc}\n  Nothing was sent.  Launch again "
-            f"to see the new plan.") from None
+            f"{_FOLDER_CHANGED}, and launched now it is refused:\n  {exc}\n"
+            f"  {_SEE_THE_NEW_PLAN}") from None
     was, got = plan.made_from(), now.made_from()
     if was == got:
         return
     from itertools import zip_longest
     a, b = next((x, y) for x, y in zip_longest(was, got) if x != y)
     raise SubmitError(
-        f"the folder changed since this launch was planned:\n"
+        f"{_FOLDER_CHANGED}:\n"
         f"  planned: {a or '(nothing)'}\n"
         f"  now:     {b or '(nothing)'}\n"
-        f"  Nothing was sent.  Launch again to see the new plan.")
+        f"  {_SEE_THE_NEW_PLAN}")
 
 
 def _to_stop_it(line: str) -> str:
@@ -1954,7 +2169,8 @@ def _go(s: Submission, record, *, background: bool = False,
                                detail=f"pid {proc.pid}; " + _to_stop_it(
                                    jobs_as_typed("stop", job.id)
                                    if unkept is None else
-                                   f"kill -- -{proc.pid} ({unkept})"))]
+                                   f"kill -- -{proc.pid} ({unkept})"),
+                               address=job if unkept is None else None)]
                     + ([JobResult(m.name, [], "rides", said=s.rides)
                         for m in s.members] if s.rides else []))
         try:
@@ -2031,7 +2247,8 @@ def _go(s: Submission, record, *, background: bool = False,
     return ([JobResult(s.name, s.command, "submitted", job_id=jid,
                        domain=s.domain,
                        detail="; ".join(w for w in (stop, unread, unkept,
-                                                    unsent) if w) or None)]
+                                                    unsent) if w) or None,
+                       address=job if kept else None)]
             + ([JobResult(m.name, [], "rides", said=s.rides, job_id=jid)
                 for m in s.members] if s.rides else []))
 

@@ -13,9 +13,9 @@
 # What stays code is discovery and the reading of a scheduler's answers,
 # keyed by the kind's name: the probe reading a scheduler's queues and limits
 # out of its own tools, `--mode ask` reading its start-time answer, and the
-# jobs list reading which cluster answers and whether, in what state, it
-# lists a job (`scheduler.md` § 6a).  Adding a scheduler is a block here and
-# those readers.
+# jobs list reading whether it still lists a job, a queued job's standing,
+# the account's own jobs and which cluster it serves (`scheduler.md` § 6a).
+# Adding a scheduler is a block here and those readers.
 
 [workstation]
 what  = "no scheduler: a job runs here, directly"
@@ -56,9 +56,10 @@ wall = ["-t", "{wall}"]
 # HOW A SENT JOB IS ASKED AFTER, AND STOPPED, AND WHICH CLUSTER ANSWERS
 # (`scheduler.queue`: `molbuilder jobs status`, `jobs stop`, a job's address)
 # -- each answer read by the kind's reader (`queue._READERS`).
-# Both asked IN EVERY STATE: SLURM, asked of a job with no state, lists it only
-# while it has not ended, and one it lists ended is said so until it forgets it
-# (job-system.md 6.0a).
+# A JOB ASKED ALONE IS ASKED IN EVERY STATE (`listed`, `standing`): SLURM,
+# asked of a job with no state, lists it only while it has not ended, and one
+# it lists ended is said so until it forgets it (job-system.md 6.0a).  The
+# account's own jobs (`own`) are asked with no state: those not ended.
 [slurm.query]
 listed  = ["{query}", "--noheader", "--states=all", "--jobs={id}", "--format=%T|%r"]
 # ITS STANDING, for a queued job the run door shows: its state, the
@@ -66,6 +67,11 @@ listed  = ["{query}", "--noheader", "--states=all", "--jobs={id}", "--format=%T|
 # priority (scheduler.md 6a; running-a-job.md 4.2).
 standing = ["{query}", "--noheader", "--states=all", "--jobs={id}",
             "--format=%T|%r|%S|%Q"]
+# THE ACCOUNT'S OWN JOBS, for the jobs list and the Jobs tab: each job's
+# id, state and reason, then the line squeue prints unasked; its header
+# first (scheduler.md 6a; job-system.md 6.0a, *Asked once for all*).
+own     = ["{query}", "--user={user}",
+           "--format=%i|%T|%r|%.18i %.9P %.8j %.8u %.2t %.10M %.6D %R"]
 cancel  = ["{cancel}", "{id}"]
 cluster = ["{cluster}", "show", "config"]
 

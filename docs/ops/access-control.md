@@ -150,7 +150,7 @@ notebook's token itself; molbuilder never hands it to the browser. `GET
 /api/jupyter/status` withholds the paths of the open notebooks from any
 caller who may not control it, by never producing them. [`web/jupyter.md`](?doc=web/jupyter.md)
 § 5.1 is the payload contract; § 2 and § 6 there are the pass-through and how
-the gate is built (`_may_control`, `admin.refuse_running_code`).
+the gate is built (`admin.may_run_code`, `admin.refuse_running_code`).
 
 **And the Jobs tab is the same capability** *(the person, 2026-12-27: "yes,
 allow cancelling any of my queue jobs")*. Launching a calculation here runs an

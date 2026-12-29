@@ -206,19 +206,24 @@ class GroupStep:
     """One group's place in the task's next step (`job-system.md`, *The
     task*, *The next step*): its number and stages, its state, a few words
     for where it stands, and the lines that move it -- none when it waits --
-    and whether it is the next step."""
+    and whether it is the next step; and the modes a page may launch it in
+    (``modes``, :func:`_modes`) and, on a *failed* row whose line launches
+    its stage again, that stage (``stage``) -- the launch a page names."""
     group: int
     stages: List[str]
     state: str
     words: str
     lines: List[str] = field(default_factory=list)
     next: bool = False
+    modes: List[str] = field(default_factory=list)
+    stage: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Its wire form, in the ladder answer (`web/results.md` § 2.4)."""
         return {"group": self.group, "stages": list(self.stages),
                 "state": self.state, "words": self.words,
-                "lines": list(self.lines), "next": self.next}
+                "lines": list(self.lines), "next": self.next,
+                "modes": list(self.modes), "stage": self.stage}
 
 
 @dataclass(frozen=True)
@@ -976,7 +981,7 @@ def jobset_status(calc, *, sweep=None, state=None) -> JobSetStatus:
 def unreadable_status(calc, words: str) -> JobSetStatus:
     """THE STATUS DOOR'S ANSWER WHEN A FILE IT READS DOES NOT READ -- the
     calculation's copy of its machine's record among them, which the next
-    step's launch lines are composed from (`commands.takes_a_queue`):
+    step's launch lines are composed from (`commands.modes_taken`):
     every stage of the description *unreadable*, in that file's ``words``,
     no next step -- for a view that opens the calculation all the same and
     says the file where each stage's state would be, a gentler door by
@@ -1005,6 +1010,16 @@ def _every_group_finished(steps: List[GroupStep]) -> bool:
     `summarize task` by where no group has something to pick
     (:func:`_steps`)."""
     return bool(steps) and all(s.state == _DONE for s in steps)
+
+
+def _modes(base) -> List[str]:
+    """THE MODES A ROW MAY BE LAUNCHED IN FROM A PAGE (`job-system.md`, *The
+    next step*), for a row *ready to launch* and a *failed* row whose line
+    launches its stage again: the modes its machine takes
+    (`commands.modes_taken`) -- none for a calculation set to another
+    machine (`commands.launches_here`), launched there."""
+    from .commands import launches_here, modes_taken
+    return list(modes_taken(base)) if launches_here(base) else []
 
 
 def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
@@ -1036,6 +1051,8 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
         members = [by[stage_key(m)] for m in g.members
                    if stage_key(m) in by]
         n = g.number
+        modes: List[str] = []      # launched from a page: ready, or failed
+        relaunched: Optional[str] = None   # the failed stage its line launches
         live = next((r for r in members if r.state in LIVE_STATES), None)
         bad = next((r for r in members if r.state in _ENDED_BADLY), None)
         if not g.formed or (not g.launched and not g.prepared
@@ -1076,6 +1093,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
             # (`Calculation.older_prep`) -- carries that prep's line; any
             # other wait is the run's it builds on, whose group's step moves
             # it (`job-system.md`, *The next step*).
+            modes = _modes(base) if g.launchable else []
             step = (("ready",
                      ready_words(g.prepared_by),
                      launch_lines(TASK, base=base, groups=[n]))
@@ -1129,6 +1147,7 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 # (`ready.way_back`) -- said once: a regrouped note after
                 # the step that holds it says it (:func:`_noted`).
                 back = way_back(bad.name, calc=calc, launched=True)
+                modes, relaunched = _modes(base), bad.name
                 step = (bad.state,
                         f"{bad.state}: {bad.name} -- launch it again -- "
                         f"{again}; or, to change it first, as below",
@@ -1172,7 +1191,8 @@ def _steps(calc, groups, rows: List[StageStatus]) -> List[GroupStep]:
                 step = (odd.state,
                         f"{odd.name}: {_said(odd.state, odd.detail)}", [])
         out.append(GroupStep(group=n, stages=list(g.members), state=step[0],
-                             words=step[1], lines=list(step[2])))
+                             words=step[1], lines=list(step[2]),
+                             modes=modes, stage=relaunched))
         quiet.append(live is not None)
         to_pick.append(g.launched and live is None and bad is None
                        and _to_pick(members) is not None)
@@ -1261,6 +1281,20 @@ def render_steps(status: JobSetStatus) -> str:
         if g.next:
             out += [f"           {ln}" for ln in g.lines]
     return "\n".join(out)
+
+
+def next_step_said(calc) -> str:
+    """THE NEXT STEP, read after a launch sent what it sent (`job-system.md`,
+    *The task*, *The next step*), as the terminal prints it
+    (:func:`render_steps`) -- a status that does not read said, with its
+    status line: after the send, said, never a refusal.  The terminal's
+    launch prints it; the Jobs tab's Send answers it."""
+    from .commands import command
+    try:
+        return render_steps(jobset_status(calc))
+    except (OSError, ValueError, KeyError) as exc:
+        return (f"the next step could not be read: {exc}\n    "
+                + command("status", base=Path(calc.base)))
 
 
 def render_status(status: JobSetStatus) -> str:
@@ -1617,5 +1651,6 @@ __all__ = ["StageStatus", "JobSetStatus", "jobset_status", "unreadable_status",
            "run_folders", "every_run", "points_view", "ladder_view",
            "views_of", "RunReading", "run_reading", "run_answer",
            "point_steps",
-           "render_status", "render_stage_status", "ScratchAnswer",
+           "render_status", "render_stage_status", "next_step_said",
+           "ScratchAnswer",
            "scratch_answer"]

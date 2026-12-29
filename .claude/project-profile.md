@@ -128,8 +128,10 @@ its readers.
   (`lib/state-chip.js`, `lib/trajectory/core.js`).
 - The status rows every surface reads (`jobset.runstatus.StageStatus`, its
   `points` the run's own rows as `continuation.point_rows` makes them):
-  `jobset status`, the Results tab's ladder (`every_run`) and Task setup's; a
-  row of another shape kept in a field of its own. A stage's points through
+  `jobset status`, the Results tab's ladder (`every_run`), Task setup's and
+  the Jobs tab's; a row of another shape kept in a field of its own. A
+  group's next step (`runstatus.GroupStep`, its `modes` and `stage`) is
+  drawn by all three pages. A stage's points through
   one door, `continuation.stage_rows` (its newest run, its reading, the
   `to_come` where it took its planners over and planned nothing yet,
   `runpoints.taken_over_unplanned`): read by `runstatus`,
@@ -143,6 +145,17 @@ its readers.
   molbuilder prepared (`calculation.Calculation.older_prep`, the one door,
   launch's refusal among its readers) (`job-system.md` § 5.4,
   `job-contracts.md` § 6.1b).
+- Whether a job is going, the scheduler asked once for all
+  (`joblist.listed_now`, `the_accounts_jobs`, the ten-second `_lately`,
+  forgotten after a cancel by `asked_anew`): read by `molbuilder jobs`, the
+  run door (`runs.concluded`, `standing_of`), `ready.held_by_sequence` and
+  the Jobs tab (`job-system.md` § 6.0a).
+- A launch's one entry (`submit.plan_launch`, `send_launch`; what it shows
+  and says, `launch_shown`, `launch_footer`, `launch_results`; what it was
+  told, `launch_told`) and the acts on a job (`job_acts`): asked by the
+  terminal (`jobset launch`, `molbuilder jobs`) and the Jobs tab (its routes;
+  the launch through `jobset.entry_process`), so a change is asked at both
+  (`job-system.md` § 6.0, § 6.0a).
 - A force-constant call's runs (`spectra.siesta_vibration.call_parts`, the
   steps each gives, `CallPart.gives_steps`): read by
   `read_force_constant_run`, the declaration's `continues_at` and `parts_of`,
@@ -152,6 +165,9 @@ its readers.
 
 ### The pages
 
+- The gate on running code (`web.admin.refuse_running_code`, over
+  `is_supervised` and `may_run_code`): the JupyterLab tab's controls and
+  pass-through and every Jobs route (`ops/access-control.md` § 2.0).
 - `lib/one-stop-list.js` — every list's keys and the stop they keep over a
   redraw (`web/ui-contract.md` § 4.1): a change reaches every list on every
   page.
@@ -285,7 +301,7 @@ carries because a test cannot) and `docs/process/conventions.md`.
 | **reading results** | `docs/model/parse.md`, `docs/model/datafiles.md` | `parse/`; `stepsdata`, `ncdata`, `chartdata`, `frame`, `postprocess`, `task_reader`, `calculation_export` |
 | **science** | `docs/science/` | `validation/`; `issues`, `pseudos`, `references`, `electronic_state` |
 | **engines and kinds** | `docs/engines/` | `builders/`, `siesta/`, `pyscf/`, `transport/`, `spectra/`, `optimization/`, `trajectory_log/`, `config/`, `data/`; `smiles`, `peptide`, `nucleic`, `pubchem`, `vibration`, `vibration_frames`, `distribution`, `oscillator`, `oscillator_state`, `sampling`, `template`, `template_file`, `kmesh`, `frame_average`, `runtime_info`, `task` |
-| **execution** | `docs/execution/` | `jobset/`, `bench/`, `scheduler/`; `runwrap`, `script_emit`, `runpoints`, `runfiles`, `warmfiles`, `runrecord`, `runs`, `report_cards`, `report_fields`, `calcdirs`, `calculation`, `checkpoint`, `monitor`, `monitor_log`, `wrapper_log`, `pipeline_log`, `identity`, `job_request`, `joblist`, `jobs_cli`, `describe`, `paths`, `persist`, `projects`, `resolve`, `deck_record`, `catalogue_tables`, `engine_table`, `kind_table` |
+| **execution** | `docs/execution/` | `jobset/`, `bench/`, `scheduler/`; `runwrap`, `script_emit`, `runpoints`, `runfiles`, `warmfiles`, `runrecord`, `runs`, `report_cards`, `report_fields`, `calcdirs`, `calculation`, `checkpoint`, `monitor`, `monitor_log`, `wrapper_log`, `pipeline_log`, `identity`, `job_request`, `joblist`, `jobs_cli`, `job_acts`, `describe`, `paths`, `persist`, `projects`, `resolve`, `deck_record`, `catalogue_tables`, `engine_table`, `kind_table` |
 | **pages** | `docs/web/` | `web/`; `jupyter`, `modify` |
 | **installing and serving** | `docs/ops/` | `envs/`, `scripts/install-env.sh`; `serve_daemon`, `auth_setup`, `reload_protocol`, `diagnostics` |
 | **the spine** | `docs/README.md`, `docs/toc.json`, `docs/architecture.md`, `docs/design.md`, `docs/workflow.md`, `docs/configuration.md`, `docs/process/`, `docs/plans/`, `docs/img/`, `README.md` | `cli`, `cli_edge`, `__main__`, `__init__`, `constants`, `units`, `placement`, `config_dir`, `runtime_config`; `tools/`, `scripts/` but `install-env.sh`; `tests/`, the notes-and-tests reader's alone; the repository's own files (`pyproject.toml`, `Makefile`, `package-lock.json`, `.pre-commit-config.yaml`, `.gitignore`, `.gitattributes`, `LICENSE`, this profile) |

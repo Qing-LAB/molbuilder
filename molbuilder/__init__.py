@@ -50,7 +50,7 @@ from .structure import Structure
 #: to what a file says among it -- each version with its line in
 #: `docs/process/changelog.md`; the first with a release the user declares
 #: (`process/conventions.md` § 2a).
-__version__ = "2.116.5"
+__version__ = "2.117.0"
 
 #: THE BUILDERS ARE NOT RE-EXPORTED HERE.  Python loads this module before
 #: any module inside the package, so whatever it imports loads under every
@@ -109,7 +109,7 @@ def source_first(pythonpath: "str | None") -> str:
     the code a child of this process runs is this tree's, never another copy
     an environment's path names -- the notebook's
     (`jupyter.notebook_environment`) and Task setup's prep
-    (`jobset.prep_process`, `web/task-setup.md` § 11.2)."""
+    (`jobset.entry_process`, `web/task-setup.md` § 11.2)."""
     import os
     source = str(repo_root())
     return os.pathsep.join(

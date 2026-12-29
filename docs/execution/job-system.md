@@ -298,7 +298,7 @@ writes nothing — and name each that differs: `mesh_cutoff: 300 → 400`.
   **The change is said before it runs**, each stage's line in `status`'s
   words beside what the launch shows: *stage: changed since prepared: … --
   this launch runs it as it was prepared*, and so for one not compared
-  (`_cli._changed_since_prepared`); and so is a stage whose runs one it sends
+  (`submit.changed_since_prepared`); and so is a stage whose runs one it sends
   gathers, changed since its own prep — taken as it ran, never refused
   (a transport stage's upstream, [`engines/transport.md`](?doc=engines/transport.md)
   § 6.1): *device, whose run transmission takes: changed since prepared:
@@ -523,13 +523,16 @@ read off its members' rows, the same rows `status` prints, so the two cannot
 disagree; every line is composed by `commands`, a `molbuilder jobs` line by
 `identity.jobs_as_typed`. Its wire form, which the
 Results tab reads, is `steps: [{group, stages, state, words, lines, next,
-modes}]`. **`modes` are the modes the row may be launched in from a page**,
-made with the row (`runstatus.GroupStep`): on a row *ready to launch* and a
-*failed* row whose line launches its stage again, the modes its machine
-takes (`commands.modes_taken`, § 5.3); `[]` for a calculation set to another
-machine (`commands.launches_here`) and for every other row. The Jobs tab
-draws *Run here* and *Submit* from it ([`web/tabs.md`](?doc=web/tabs.md)
-§ 4a).
+modes, stage}]`. **`modes` are the modes the row may be launched in from a
+page**, made with the row (`runstatus.GroupStep`): on a row *ready to
+launch* and a *failed* row whose line launches its stage again, the modes
+its machine takes (`commands.modes_taken`, § 5.3); `[]` for a calculation set
+to another machine (`commands.launches_here`) and for every other row.
+**`stage` is the stage a *failed* row's line launches again** — the one its
+`launch task --stage S` names — and null on every other row, so a page names
+the launch as the line does: that stage, else the group. The Jobs tab draws
+*Run here* and *Submit* from `modes` and names the launch by `stage`
+([`web/tabs.md`](?doc=web/tabs.md) § 4a).
 A group's row is the first of these that applies, read top to bottom:
 
 | the group's members | the group says | the line |
@@ -2440,8 +2443,8 @@ its button names, `--mode direct` or `--mode submit`, nothing else:
   `launch task --group N` sends, each member taking what prep recorded for
   it;
 - **a failed stage launched again**, where its group's next step says so —
-  a run *failed* (`launch task --stage S`, warm) — named by its stage: what
-  `launch task --stage S` sends, the terminal's default relaunch (§ 5.4)
+  a run *failed* (`launch task --stage S`, warm) — named by its stage, its
+  row's `stage` (*The next step*): what `launch task --stage S` sends, the terminal's default relaunch (§ 5.4)
   *(the person, 2026-12-27: "Yes, offer it", asked of a run that failed or
   hit its time limit)*. A stage *finished — launch it again* stays the
   terminal's.
@@ -2751,11 +2754,15 @@ sequence still going holds a group asks it (`ready.held_by_sequence`); so do
   answer says each job it holds going, in its state and reason; a job it
   does not hold is asked alone, by its kind's `listed` query, in every
   state. When the account's list does not read, each job is asked alone by
-  `listed`, as before. Each question is asked at most once
-  per ten seconds in a process (`joblist.asked_lately`), so a page read again
-  every ten seconds asks the scheduler once, not once per job. `molbuilder
-  jobs`, the run door and every other caller ask by this rule and hear the
-  same answer. A record naming no query command, or a command that does not
+  `listed`, as before. That is the one answer, `joblist.listed_now`:
+  `molbuilder jobs`, the run door and every other caller ask it and hear the
+  same answer. Each question is asked at most once per ten seconds in a
+  process — a job's whole answer, the account's list
+  (`joblist.the_accounts_jobs`) and a job asked alone
+  (`joblist.asked_lately`) — so a read of the list asks the scheduler once,
+  not once per job. An act that cancels a job — a queue job's Stop, a
+  Cancel — forgets those answers (`joblist.asked_anew`), so the read after
+  it asks anew and shows what the act did. A record naming no query command, or a command that does not
   run here, says it cannot ask; a copy that does not read or names no machine
   is said in its own refusal's words.
 - **Each member's own state is its run's**, read through its launch record by
@@ -2897,7 +2904,9 @@ its routes [`web/web-api.md`](?doc=web/web-api.md) § 4, *Jobs*:
   `clean` stays the terminal's. **Each act is one entry, which the terminal's
   verb and the tab's route both ask.** It answers whether it takes a job —
   the same check it refuses by — and the list's `acts`, for each job, is
-  that answer. Where the verb asks, the entry's show does nothing and writes
+  that answer: a job the list shows ended, its address removed by that read,
+  is taken by none, each act's words the ones it refuses a job not on file
+  with. Where the verb asks, the entry's show does nothing and writes
   nothing, and the act is done on the *yes*; it writes the act's lines in the
   calculation's ledger as the verb writes them — its question and *yes*
   where it asks one, and what was done — as launch's entry writes its own
@@ -2910,8 +2919,9 @@ its routes [`web/web-api.md`](?doc=web/web-api.md) § 4, *Jobs*:
 
 The address is floor 1's (`molbuilder/joblist.py`); whether the scheduler
 lists a job, the account's own jobs, and the cancel are
-`molbuilder/scheduler/queue.py`'s; each act's entry is asked by two surfaces,
-the verbs (`molbuilder/jobs_cli.py`) and the Jobs tab's routes
+`molbuilder/scheduler/queue.py`'s; the list and each act's entry are
+`molbuilder/job_acts.py`'s, asked by two surfaces, the verbs
+(`molbuilder/jobs_cli.py`) and the Jobs tab's routes
 ([`execution/architecture.md`](?doc=execution/architecture.md) § 2.1).
 
 ### 6.1 On a cluster — when a header is written

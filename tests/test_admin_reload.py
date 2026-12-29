@@ -284,9 +284,8 @@ def test_every_door_that_starts_a_process_reads_its_file_first(
 
     # The notebook tab's Start button, past its own gate.  Its other 409
     # (no supervisor answered) is why the words are what is asserted.
-    from molbuilder.web.blueprints import jupyter as nb
-    monkeypatch.setattr(nb, "_supervised", lambda: True)
-    monkeypatch.setattr(nb, "_may_control", lambda: True)
+    from support.road import a_supervisor_here
+    a_supervisor_here(monkeypatch)
     app.config["MOLBUILDER_SERVE_PORT"] = 59999
     r = app.test_client().post("/api/jupyter/start")
     assert r.status_code == 409, r.get_data(as_text=True)

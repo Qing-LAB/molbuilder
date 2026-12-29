@@ -118,11 +118,15 @@ def test_the_table_is_every_api_route(app):
     ids=[f"{r['method']} {r['rule']} {p['where']}:{p['name']}"
          for r, p in _PROBES])
 def test_a_path_outside_the_projects_tree_is_refused(web_client, tree, route,
-                                                      probe):
+                                                      probe, monkeypatch):
     """Each place a path enters, given one outside the projects tree: the
     route refuses it in the fence's words, and nothing beside the tree
-    changes."""
+    changes.  A route behind the gate on running code (``gated``) is asked
+    past it, a supervisor stood in (`support.road.a_supervisor_here`)."""
     import os
+    if route.get("gated"):
+        from support.road import a_supervisor_here
+        a_supervisor_here(monkeypatch)
     outside, inside = tree["outside"], tree["inside"]
     docs_img = Path(__file__).resolve().parents[1] / "docs" / "img"
     places = {"outside_file": str(outside / "loot.txt"),

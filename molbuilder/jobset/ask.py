@@ -11,6 +11,7 @@ Everything that lives here, and it lives nowhere else:
 
     gpu_share_notes  what a GPU-sharing request means, stated once
     confirm          the one interface — approve, change, or skip
+    page_yes         the same question answered yes on a page
 
     The one output is the PLAN the launch door prints -- the exact sbatch
     command of every job and the header it sends, from the same code that
@@ -177,6 +178,16 @@ def confirm(text: str, *, auto_yes: bool = False, echo=None,
         return Said(True, word, other=True)
     yes = got in ("y", "yes")
     return Said(yes, "yes" if yes else "no")
+
+
+def page_yes(*_asked) -> Said:
+    """**A YES GIVEN ON A PAGE** -- the Jobs tab's Send on the plan it
+    showed, or an act's second click on what its first showed: the
+    question's answer, said as a person's typed *yes* is and written in the
+    ledger so (`job-system.md` § 6.0, *From the Jobs tab*; § 6.0a).  Taken
+    as an act's ``ask`` too, so whatever it is handed -- the text shown,
+    the question, its unanswered words -- the page showed already."""
+    return Said(True, "yes")
 
 
 @dataclass(frozen=True)

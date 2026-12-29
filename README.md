@@ -103,8 +103,10 @@ rather than depending on hidden browser state.
 1. On the **Molbuilder** tab, build aspirin by name or open an XYZ file.
 2. Inspect the structure and save it to a project folder.
 3. On **Structure optimization**, choose PySCF and **Send to Task setup**.
-4. On **Task setup**, save the description and press **Prep**; launch it from a
-   terminal: `molbuilder jobset launch task --bundle <project>/<topic>/<calculation>`.
+4. On **Task setup**, save the description and press **Prep**; launch it on
+   the **Jobs** tab — **Run here** or **Submit**, the plan shown, then
+   **Send** — or from a terminal:
+   `molbuilder jobset launch task --bundle <project>/<topic>/<calculation>`.
 5. On **Spectrum calculation**, load the optimized structure, describe the
    vibration, Send it to Task setup, and prep and launch it the same way.
 6. Open the resulting `.spectra.json` in **Results** to inspect peaks, modes,
@@ -146,7 +148,7 @@ environment for you. The job files preserve that backend choice when you run
 locally or transfer a prepared run directory to a cluster. The [installation guide](docs/ops/installation.md) covers SIESTA,
 PySCF, optional GPU SIESTA, and optional structure-building tools.
 
-## The nine tabs
+## The ten tabs
 
 | Tab | Use it for |
 |---|---|
@@ -155,6 +157,7 @@ PySCF, optional GPU SIESTA, and optional structure-building tools.
 | **Spectrum calculation** | Describe a vibrational spectrum and Send it to Task setup; view a `.spectra.json`. |
 | **Transport calculation** | Cite a finished junction run, set the bias, and write the transport calculation's description. |
 | **Task setup** | Edit a calculation's stages and machine settings, save, and prep. |
+| **Jobs** | The jobs on the machine the server runs on — stop, read the log of, or cancel one — and the picked calculation launched here or to its queue. |
 | **Results** | Open a structure, a trajectory, a spectrum or a transport report. |
 | **This machine** | This machine's notification channels and run-report listener. |
 | **Documents** | Read the in-app project documentation. |
@@ -175,6 +178,7 @@ Spectrum, Transport, and Results.
 | Checkpoint and restore a run directory | Shipped |
 | CLI JobSets for staged runs, sweeps, benchmarking, and SLURM submission | Shipped |
 | Prepare a calculation's groups from the web UI (Task setup) | Shipped |
+| Launch a calculation and manage this machine's jobs from the web UI (Jobs) | Shipped |
 | TranSIESTA transport: bias sweeps, the transmission curve and I-V in Results | Shipped |
 
 The [plan](docs/plans/plan.md) is the single source of truth for planned work.

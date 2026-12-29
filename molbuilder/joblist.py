@@ -22,7 +22,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from .config_dir import jobs_dir
 from .persist import WRITTEN_BY, Family, FileRefused, KeyChange
@@ -315,30 +315,103 @@ def asked_here(job: "Job", here: "Asked") -> "Tuple[Optional[Any], str]":
 
 #: The scheduler's answers of the last ten seconds, by query and job -- one
 #: look at a page, a run of points or a job's members asks for one job many
-#: times (`running-a-job.md` § 4.2).
-_ASKED_LATELY: Dict[Tuple[str, Optional[str], str], Tuple[float, Any]] = {}
+#: times (`running-a-job.md` § 4.2) -- and the account's own jobs, by
+#: scheduler: a read of the list asks once, not once per job
+#: (`job-system.md` § 6.0a, *Asked once for all*).
+_ASKED_LATELY: Dict[tuple, Tuple[float, Any]] = {}
 _ASKED_TTL_S = 10.0
+
+
+def asked_anew() -> None:
+    """EVERY ANSWER THE SCHEDULER GAVE LATELY, dropped, so the next question
+    asks it anew -- after an act that cancels a job, whose state it has just
+    changed: the read after it shows the act's effect (`job-system.md`
+    § 6.0a, *Asked once for all*)."""
+    _ASKED_LATELY.clear()
+
+
+def _lately(key: tuple, ask: Callable[[], Any]) -> Any:
+    """``ask()``'s answer, asked at most once per :data:`_ASKED_TTL_S` per
+    ``key`` in this process: THE ONE RULE every question to a scheduler is
+    asked by."""
+    import time
+    now = time.monotonic()
+    kept = _ASKED_LATELY.get(key)
+    if kept is not None and now - kept[0] < _ASKED_TTL_S:
+        return kept[1]
+    got = ask()
+    _ASKED_LATELY[key] = (now, got)
+    return got
 
 
 def asked_lately(job: "Job", what: str) -> Optional[Any]:
     """The scheduler's answer to query ``what`` -- ``listed`` or
     ``standing`` (`scheduler.queue`) -- about queue job ``job``, where this
-    machine can ask it (:func:`asked_here`), asked at most once per
-    :data:`_ASKED_TTL_S` per job in this process: `molbuilder jobs`, the
-    run door and a queued run's standing hear one answer.  ``None`` where
-    it cannot be asked."""
-    import time
+    machine can ask it (:func:`asked_here`), asked of that job alone, at
+    most once per :data:`_ASKED_TTL_S` per job in this process: ``listed``
+    for a job the account's list does not hold (:func:`listed_now`), and a
+    queued run's standing (`runs.standing_of`).  ``None`` where it cannot
+    be asked."""
     from .scheduler import queue
-    key = (what, job.cluster, str(job.job_id))
-    now = time.monotonic()
-    kept = _ASKED_LATELY.get(key)
-    if kept is not None and now - kept[0] < _ASKED_TTL_S:
-        return kept[1]
-    scheduler, _why = asked_here(job, Asked())
-    got = (getattr(queue, what)(scheduler, str(job.job_id))
-           if scheduler is not None else None)
-    _ASKED_LATELY[key] = (now, got)
-    return got
+
+    def ask():
+        scheduler, _why = asked_here(job, Asked())
+        return (getattr(queue, what)(scheduler, str(job.job_id))
+                if scheduler is not None else None)
+    return _lately((what, job.cluster, str(job.job_id)), ask)
+
+
+def the_accounts_jobs(scheduler) -> Optional[Dict[str, Any]]:
+    """Every job the account molbuilder runs as has on ``scheduler`` --
+    `scheduler.queue.own_jobs`'s answer, ``{header, jobs}`` -- asked at
+    most once per :data:`_ASKED_TTL_S` per scheduler in this process:
+    `molbuilder jobs`, the run door and the Jobs tab hear one answer
+    (`job-system.md` § 6.0a, *Asked once for all*).  ``None`` where it
+    cannot be asked, or does not read."""
+    import getpass
+    from .scheduler.queue import own_jobs
+    return _lately(("own", scheduler),
+                   lambda: own_jobs(scheduler, getpass.getuser()))
+
+
+def listed_now(job: "Job") -> Optional[Tuple[bool, str]]:
+    """``(listed, said)`` -- whether the scheduler still lists queue job
+    ``job`` as not yet ended, and in what state, its own words -- ASKED
+    ONCE FOR ALL (`job-system.md` § 6.0a): the account's own jobs
+    (:func:`the_accounts_jobs`) say each job they hold, its row read as one
+    job's is (`scheduler.queue`); a job they do not hold -- or every job,
+    when the list does not read -- is asked alone, in every state
+    (:func:`asked_lately`).  THE ONE ANSWER `molbuilder jobs`
+    (:func:`is_going`) and the run door (`runs.concluded`) hear, the whole
+    question asked at most once per :data:`_ASKED_TTL_S` per job in this
+    process -- where it can be asked or not.  ``None`` where this machine
+    cannot ask (:func:`asked_here`)."""
+    def ask():
+        scheduler, _why = asked_here(job, Asked())
+        if scheduler is None:
+            return None
+        mine = the_accounts_jobs(scheduler)
+        held = next((j for j in (mine or {}).get("jobs", ())
+                     if j["id"] == str(job.job_id)), None)
+        if held is not None:
+            return held["listed"], held["said"]
+        return asked_lately(job, "listed")
+    return _lately(("listed now", job.cluster, str(job.job_id)), ask)
+
+
+def queue_jobs_held(scheduler) -> Dict[str, "Job"]:
+    """THE QUEUE JOBS molbuilder's addresses hold on the cluster
+    ``scheduler`` answers for -- each job's id, its address; every address
+    read once -- by their ids alone where that cluster cannot be read:
+    what the account's other jobs leave out, and a cancel refuses
+    (`job_acts.others`, `job_acts.cancel`)."""
+    cluster = Asked().cluster(scheduler)
+    out: Dict[str, Job] = {}
+    for j in every():
+        if (isinstance(j, Job) and j.how == "queue"
+                and (cluster is None or j.cluster in (None, cluster))):
+            out.setdefault(str(j.job_id), j)
+    return out
 
 
 def is_going(job: "Job", here: "Asked") -> "Tuple[Optional[bool], str]":
@@ -360,7 +433,7 @@ def is_going(job: "Job", here: "Asked") -> "Tuple[Optional[bool], str]":
     # THE SCHEDULER'S OWN WORDS for a job it holds -- its state and reason,
     # so a job it took and will never start says why (`job-system.md`
     # § 6.0a; `scheduler.md` R6) -- the answer the run door hears too.
-    answer = asked_lately(job, "listed")
+    answer = listed_now(job)
     if answer is None:
         return None, "the scheduler cannot be asked here"
     going, said = answer
@@ -571,8 +644,9 @@ def forget(job: Job) -> None:
 
 
 __all__ = ["JOB_SCHEMA", "Job", "JobFileError", "NotGoing", "add_members",
-           "address_of", "asked_here", "asked_lately", "every", "find",
-           "going_of",
+           "address_of", "asked_here", "asked_lately", "listed_now",
+           "queue_jobs_held", "the_accounts_jobs", "asked_anew", "every",
+           "find", "going_of",
            "inside",
            "inside_job",
            "forget", "going_here", "holding", "queue_job", "read",

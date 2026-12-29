@@ -101,6 +101,15 @@ def found(path) -> str:
     return f"{st.st_size} bytes, written {when}.{ns:09d}"
 
 
+def named_by(lines) -> str:
+    """A PLAN'S NAME, from the lines that say what it is -- hashed, so two
+    plans agree exactly when their lines do: a prep's (:meth:`Plan.identity`)
+    and a launch's (`submit.LaunchPlan.identity`), which a page names at
+    the click that carries it out (`job-system.md` § 5.0; § 6.0, *From the
+    Jobs tab*)."""
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
 def _stamp(held: _Held) -> Optional[str]:
     """What a copy or a move takes, when it is a file on disk: its size and
     time (:func:`found`), read when the step is planned -- the moment the
@@ -239,8 +248,7 @@ class Plan:
         exactly when they would write the same thing.  The preview's plan is
         named by it, and Prep refuses a plan that differs (`job-system.md`
         § 5.0)."""
-        return hashlib.sha256(
-            "\n".join(self.described()).encode("utf-8")).hexdigest()
+        return named_by(self.described())
 
     def writes(self) -> List[Path]:
         """Every path this plan leaves holding a file, in the order it was
@@ -389,7 +397,7 @@ def bring(plan: "Plan", names, *, into, from_dir, also=()) -> List[str]:
     return brought
 
 
-__all__ = ["Plan", "CutShort", "bring", "found"]
+__all__ = ["Plan", "CutShort", "bring", "found", "named_by"]
 
 
 #: WHAT THIS MODULE NEEDS BESIDE IT in a job's bundle -- the modules it

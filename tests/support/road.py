@@ -26,20 +26,27 @@ from the road it imitates.  The steps live here once.
 * :func:`set_by_the_person` -- a calculation's template items changed as a
   person changes them in the file;
 * :func:`a_machine_with_queues` -- a machine record naming queues, and a
-  SLURM submit command where the record says it is, off PATH, that writes
-  down every call -- where it was made and what it said -- and refuses it:
-  the basic tests send nothing to a scheduler and assume nothing of its
-  answers (user, 2026-10-06);
+  SLURM submit, query and cancel command where the record says each is,
+  off PATH, that write down every call -- where it was made and what it
+  said -- the submit and the query refusing it, the cancel taking it
+  without a word: the basic tests send nothing to a scheduler and assume
+  nothing of its answers (user, 2026-10-06); :func:`calls_made`,
+  :func:`queries_made` and :func:`cancels_made`, the calls each wrote
+  down;
 * :func:`sbatch_line` -- the `sbatch` line a launch showed, as its words;
 * :func:`prepared_here` -- a stage prepared for this machine, its run
   script entering only what the record says (:data:`SHELL_CARRIED`);
+* :func:`prepared_on_the_target` -- the field tier's: a stage prepared on
+  the machine a field record describes, as its job would be sent;
 * :func:`left_in_the_background` -- a launch left in the background, its
   run killed outright whatever the test met;
 * :func:`typed_here` -- `molbuilder <words>` by the command line's own door
   in the test's process, what it printed and the notes it said after its
   answer apart (:class:`Typed`);
 * :func:`served` and :func:`said_of` -- the web server on the tree the test
-  set up, and the notes an answer of it carries.
+  set up, and the notes an answer of it carries;
+* :func:`a_supervisor_here` -- the supervisor the gate on running code asks
+  for, stood in.
 """
 from __future__ import annotations
 
@@ -722,6 +729,26 @@ def prepared_here(tmp_path, monkeypatch, activation: str,
     return bundle, latest_attempt(home.dir), home.names
 
 
+def prepared_on_the_target(tmp_path, monkeypatch, env, name: str):
+    """FIELD TIER: an H2 SIESTA relaxation prepared on this machine, the
+    target -- ``env``, its record as the probe wrote it, written as this
+    machine's -- the queue, wall and memory its header carries stated in
+    its request (`architecture.md` § 5.2: stated nowhere, prep refuses), on
+    the record's first queue; its ``coarse`` group prepared: the
+    calculation, its copy of the record taken (`configuration.md` M-3).
+    Skipped where the record names no queue."""
+    from molbuilder.scheduler import machine_scope_path, write_environment
+    write_environment(env, machine_scope_path())
+    if not env.domains:
+        pytest.skip("a record that names no queue sends no job")
+    calc = described(road_tree(tmp_path, monkeypatch, engine="siesta"),
+                     name=name, calculation="optimization", engine="siesta",
+                     allocation={"domain": env.domains[0].name,
+                                 "time": "0-00:05:00", "mem": "1G"})
+    prep_groups(calc, stages=("coarse",))
+    return calc
+
+
 @dataclass(frozen=True)
 class Typed:
     """What `molbuilder <words>` answered in the test's process
@@ -776,6 +803,15 @@ def served():
     test client's."""
     from molbuilder.web.app import create_app
     return create_app(config={}).test_client()
+
+
+def a_supervisor_here(monkeypatch) -> None:
+    """A `serve start` supervisor holding this server's port, stood in for
+    the gate on running code (`admin.refuse_running_code`,
+    `ops/access-control.md` § 2.0) -- it reads a live server's pidfile --
+    the rest of the gate asked as it stands."""
+    from molbuilder.web import admin
+    monkeypatch.setattr(admin, "is_supervised", lambda: True)
 
 
 def said_of(answer) -> list:
@@ -939,8 +975,11 @@ def a_machine_with_queues(tmp_path, monkeypatch, domains,
     """This machine's record names ``domains`` (`scheduler.Domain` rows) --
     and ``record``'s other fields, when given -- and a SLURM scheduler whose
     submit command, where the record says it is, writes down each call and
-    REFUSES it, in molbuilder's words.  Returns the file each call is
-    written to, one line each: ``<where it was run> | <its arguments>``.
+    REFUSES it, in molbuilder's words; its query command likewise, and its
+    cancel command writes each call down and takes it, saying nothing --
+    each written to a file of its own (:func:`queries_made`,
+    :func:`cancels_made`).  Returns the file each submit is written to, one
+    line each: ``<where it was run> | <its arguments>``.
 
     THE COMMAND IS THE RECORD'S, AND IT IS NOT ON PATH (`configuration.md`
     M-2, `scheduler.md` § 6a): the `sbatch` first on PATH stays the suite's
@@ -959,18 +998,49 @@ def a_machine_with_queues(tmp_path, monkeypatch, domains,
     bin_dir = tmp_path / "scheduler-bin"
     bin_dir.mkdir()
     calls = tmp_path / "sbatch-calls.log"
-    f = bin_dir / Path(SLURM.submit).name
-    f.write_text(
-        "#!/bin/sh\n"
-        f'echo "$(pwd) | $*" >> "{calls}"\n'
-        'echo "the basic tests send nothing to a scheduler -- what one '
-        'answers is the field tier\'s (testing.md 0)" >&2\n'
-        "exit 1\n")
-    f.chmod(0o755)
+    refused = ('echo "the basic tests send nothing to a scheduler -- what '
+               'one answers is the field tier\'s (testing.md 0)" >&2\n'
+               "exit 1\n")
+    stood_in = {}
+    for command, log, then in ((SLURM.submit, calls, refused),
+                               (SLURM.query, _query_calls(calls), refused),
+                               (SLURM.cancel, _cancel_calls(calls),
+                                "exit 0\n")):
+        f = stood_in[command] = bin_dir / Path(command).name
+        f.write_text("#!/bin/sh\n"
+                     f'echo "$(pwd) | $*" >> "{log}"\n' + then)
+        f.chmod(0o755)
     write_machine_record(
-        scheduler=dataclasses.replace(SLURM, submit=str(f)),
+        scheduler=dataclasses.replace(
+            SLURM, submit=str(stood_in[SLURM.submit]),
+            query=str(stood_in[SLURM.query]),
+            cancel=str(stood_in[SLURM.cancel])),
         domains=list(domains), **record)
     return calls
+
+
+def _cancel_calls(calls: Path) -> Path:
+    """Where :func:`a_machine_with_queues`' cancel writes its calls down,
+    beside its submit's ``calls``."""
+    return calls.with_name("cancel-calls.log")
+
+
+def _query_calls(calls: Path) -> Path:
+    """Where :func:`a_machine_with_queues`' query writes its calls down,
+    beside its submit's ``calls``."""
+    return calls.with_name("query-calls.log")
+
+
+def cancels_made(calls: Path):
+    """The cancels written down so far by :func:`a_machine_with_queues`'
+    cancel -- ``calls`` the file it returned -- as ``(where, argv)``."""
+    return calls_made(_cancel_calls(calls))
+
+
+def queries_made(calls: Path):
+    """The questions written down so far by :func:`a_machine_with_queues`'
+    query -- ``calls`` the file it returned -- as ``(where, argv)``."""
+    return calls_made(_query_calls(calls))
 
 
 def two_queues():

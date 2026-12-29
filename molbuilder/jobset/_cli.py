@@ -29,7 +29,7 @@ from ..identity import BENCH, JOBSET_PROG, TASK, WORK_KINDS, as_typed
 from ..envs import hints as _hints
 
 from pathlib import Path
-from typing import List, Optional
+from typing import Optional
 
 import click
 
@@ -40,7 +40,7 @@ from ..scheduler.kinds import names as scheduler_kinds
 from ..ncdata import EXPORT_FORMATS as _EXPORT_FORMATS
 from .model import JobSet
 from .errors import PrepError
-from .submit import SubmitError
+from .submit import MODE_CONFIGURED, MODE_TYPED, SubmitError, launch_told
 from .runstatus import jobset_status, render_stage_status, render_status
 # ONE SPELLING OF A DECLARED OPTION, an export's ask and a summary's alike.
 from .commands import option_flag
@@ -1576,98 +1576,33 @@ def _refuse_flags_without_effect(*, kind: str, mode: str, trial, typed,
                 f"it.\n" + each_mode())
 
 
-def _changed_since_prepared(calc, plan) -> List[str]:
-    """Each stage a launch sends whose records changed since its prep -- or
-    cannot be compared with them now, or whose job the job request groups
-    otherwise now -- a line each in `status`'s words (`ready.readiness`,
-    `prepared_with.changed_words`, `prepared_with.Comparison.uncompared`,
-    `ready.regrouped`): said, never refused, on every launch, a group named
-    or not -- the launch runs it as it was prepared, in the job prep formed
-    (`job-system.md`, *Changed since prepared*); and each stage whose runs
-    one gathers, changed since its prep (`engines/transport.md` § 6.1)."""
-    from .commands import reason_of
-    from .ladder import inputs_of
-    from .prepared_with import changed_words, changes
-    from .ready import readiness
-    out: List[str] = []
-    seen = set()
-    launched = {m.job.name for s in plan.submissions for m in s.members}
-    gathers = inputs_of(calc.task)
-    for s in plan.submissions:
-        for m in s.members:
-            stage = m.job.name
-            if stage in seen:
-                continue
-            seen.add(stage)
-            r = readiness(calc, stage)
-            words = (changed_words(r.changed) if r.changed else
-                     reason_of(r.uncompared) if r.uncompared else None)
-            if words:
-                out.append(f"  {stage}: {words.rstrip('.')} -- this launch "
-                           f"runs it as it was prepared")
-            if r.regrouped:
-                out.append(f"  {stage}: {reason_of(r.regrouped)}")
-            # THE RUNS IT GATHERS, of a stage changed since its prep (a
-            # transport rung's upstream, `ladder.inputs_of`): taken as they
-            # ran, the change said (`engines/transport.md` § 6.1).
-            for src in dict.fromkeys(
-                    u for u, _f in (gathers(calc.task, stage)
-                                    if gathers is not None else ())):
-                if src in launched:
-                    continue
-                c = changes(calc, src)
-                if c.differences:
-                    out.append(f"  {src}, whose run {stage} takes: "
-                               f"{changed_words(c.differences)}")
-    return out
-
-
-def _show_and_ask(plan, *, dry_run: bool, auto_yes: bool,
-                  footer=(), here: bool = False, background: bool = False):
-    """**Nothing is submitted unseen** (`submission.md` S4): the exact
-    ``sbatch`` line of every job about to be sent -- by the code that sends
-    it -- what each follows, what only the person can judge, and what the
-    request leaves to the scheduler; then the one question.  ``True`` to go.
+def _show_and_ask(plan, *, dry_run: bool, auto_yes: bool, footer=()):
+    """**Nothing is submitted unseen** (`submission.md` S4): the plan as the
+    entry shows it (`submit.launch_shown`) -- the exact ``sbatch`` line of
+    every job about to be sent, by the code that sends it, what each
+    follows, what only the person can judge -- then the one question.
 
     Every door asks it, the stage's included.  Under ``--dry-run`` the
-    commands are printed by the results that
-    follow, so only what the plan alone carries is said here, and nothing
-    is asked: ``None``.  Otherwise the answer (`ask.Said`).  ``--yes``
-    skips the question, never the output.  A run ``here`` is shown and
-    asked as a submission is (user, 2026-10-05), the question offering the
-    other way of running it -- in the foreground, or in the background
-    (user, 2026-10-16; `job-system.md` § 6.0)."""
+    commands are printed by the results that follow, so only what the plan
+    alone carries is said here (``footer``), and nothing is asked:
+    ``None``.  Otherwise the answer (`ask.Said`).  ``--yes`` skips the
+    question, never the output.  A run here is shown and asked as a
+    submission is (user, 2026-10-05), the question offering the other way
+    of running it -- in the foreground, or in the background (user,
+    2026-10-16; `job-system.md` § 6.0)."""
     from .ask import confirm
-    lines = [("about to start here, in the background:" if background
-              else "about to run here, waited on:") if here
-             else "about to submit:"]
-    for r in plan:
-        if r.status == "planned":
-            # NAME THE QUEUE, not only its header's lines: where several
-            # queues share one partition, `-p htc` reads as *htc* to anyone
-            # scanning (2026-08-30: a debug sweep was believed to have gone
-            # wrong).
-            lines.append(f"  {r.name}"
-                         + (f"   -> domain {r.domain}" if r.domain else ""))
-            lines.append(f"    {' '.join(r.command)}")
-            if r.request:
-                lines.append(f"    {Directives.said(r.request)}")
-        elif r.status == "takes":
-            lines.append(f"  {r.name}: {r.said}")
-    # WHAT THE REQUEST MEANS -- a GPU's ranks, a queue's job cap -- was said
-    # at prep, where a value can still change (`job-system.md` § 6.0).
-    lines += list(footer)
+    from .submit import launch_shown
     if dry_run:
         for line in footer:
             click.echo(line)
         return None
-    if not here:
-        return confirm("\n".join(lines), auto_yes=auto_yes,
-                       question="submit this?")
-    return confirm("\n".join(lines), auto_yes=auto_yes,
-                   question=("launch in the background?" if background
+    text = "\n".join(launch_shown(plan, footer))
+    if plan.mode != "direct":
+        return confirm(text, auto_yes=auto_yes, question="submit this?")
+    return confirm(text, auto_yes=auto_yes,
+                   question=("launch in the background?" if plan.background
                              else "launch in the foreground?"),
-                   other=(("f", "foreground") if background
+                   other=(("f", "foreground") if plan.background
                           else ("b", "background")))
 
 
@@ -1797,13 +1732,13 @@ def submit_cmd(kind: str, words, groups, stages, bundle: str, mode: str,
     # every line, the verb's refusals and the entry's alike.
     groups = sorted(set(groups))
     group = groups[0] if len(groups) == 1 else None
-    told = {"kind": kind, "stage": list(stages) or None,
-            "group": (group if len(groups) < 2 else list(groups)),
-            "trial": None, "mode": mode,
-            "flags": _typed(click.get_current_context()),
-            # A GROUP'S LAUNCH INSIDE A SEQUENCE'S JOB, on every line.
-            **({"in_sequence": in_sequence, "in_job": in_job}
-               if in_sequence is not None else {})}
+    told = launch_told(
+        kind, stage=list(stages) or None,
+        group=(group if len(groups) < 2 else list(groups)), mode=mode,
+        flags=_typed(click.get_current_context()),
+        # A GROUP'S LAUNCH INSIDE A SEQUENCE'S JOB, on every line.
+        **({"in_sequence": in_sequence, "in_job": in_job}
+           if in_sequence is not None else {}))
     try:
         stage, trial, stages = _stage_words(
             kind, words, stages, "launch", groups=groups)
@@ -1901,7 +1836,7 @@ def _how_runs_ended(results, plan, calc, sweep):
                     + ([r.detail] if r.detail else [])))
                 if r.status == "ran" else r for r in results]
     for r in results:
-        if r.address is not None:
+        if r.status == "ran" and r.address is not None:
             forget(r.address)
     # A SEQUENCE OF GROUPS has no member of its own: every stage of its
     # groups is read, a group it never reached said as its row stands.
@@ -1941,7 +1876,7 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
     the body learns it: the mode and where it came from, the stage as the
     description spells it, which config files answered -- every line of
     the ledger carries it."""
-    mode_source = "--mode flag"
+    mode_source = MODE_TYPED
     typed = told["flags"]
 
     # ------------------------------------------------------------------ #
@@ -1978,11 +1913,10 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
         # THE LAUNCH AS TYPED, with each mode this machine takes -- a run
         # here's line without a queue's flags, a queue's without a run
         # here's (`commands.launch_with`).
-        from .commands import block, launch_with, takes_a_queue
+        from .commands import block, launch_with, modes_taken
         return block([launch_with(kind, *words, base=base, mode=m,
                                   typed=typed, groups=groups)
-                      for m in (("direct", "submit") if takes_a_queue(base)
-                                else ("direct",))])
+                      for m in modes_taken(base)])
     if mode is None:
         from ..runtime_config import get_launch_mode
         try:
@@ -2003,7 +1937,7 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
                 "scheduler.  Set launch.mode once for this machine"
                 ", or say the mode on the line:\n"
                 + each_mode())
-        mode_source = "launch.mode (config)"
+        mode_source = MODE_CONFIGURED
     told.update(mode=mode, mode_source=mode_source)
     _refuse_flags_without_effect(kind=kind, mode=mode, trial=trial,
                                  typed=typed, each_mode=each_mode)
@@ -2152,46 +2086,22 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
         return
 
     # 2 · SHOWN, and 3 · ASKED -- once, for the whole plan.  A dry run stops
-    # here and writes nothing, the ledger included (§ 6.0, step 3).
-    shown = plan.shown()
-    # WHERE A WALK'S OUTPUT GOES: each member's into the walk's log -- a
-    # benchmark's trials, a group's stages, a sweep's points -- so the
-    # terminal shows nothing while it runs (the unit 11 review)
-    from .ledger import rel_to
-    walks = ["  the walk's output: " + rel_to(base, s.log)
-             for s in plan.submissions if s.direct and s.log]
-    # WHERE A RUN HERE IS READ, in the background or not -- the question
-    # may choose either: its own folder, the run script's session log
-    # holding everything it prints, the engine's stdout its own output
-    # (`runfiles.stdout_roles`).
-    from ..runfiles import stdout_roles
-    walks += ["  its output: " + rel_to(base, m.run_dir) + "/ -- the "
-              f"{ROLE_SESSION_LOG} holds everything the run script prints, "
-              f"the {stdout_roles(js.engine)[0]} the engine's own"
-              for s in plan.submissions if s.direct and not s.log
-              for m in s.members]
-    footer = walks + (["  per-trial bound: "
-               + (f"{_bound_s // 60} min" if _bound_s else
-                  "none -- each trial runs until it ends"
-                  + ("" if mode == "direct" else ", or the job's time limit"))]
-              if grouped else [])
-    # A MEMBER CHANGED SINCE ITS PREP, SAID BEFORE IT RUNS (`job-system.md`,
-    # *Changed since prepared*): the launch sends what prep wrote, and the
-    # person reads first, in the words `status` says it, that this is not
-    # the description as it stands now.
-    if kind == TASK:
-        footer = _changed_since_prepared(calc, plan) + footer
+    # here and writes nothing, the ledger included (§ 6.0, step 3).  What
+    # the plan carries under it is the entry's to say (`submit.
+    # launch_footer`).
+    from .submit import launch_footer
+    footer = launch_footer(calc, plan, task=kind == TASK,
+                           bound_s=_bound_s, grouped=grouped)
     if dry_run:
-        _show_and_ask(shown, dry_run=True, auto_yes=auto_yes, footer=footer)
-        results = shown
+        _show_and_ask(plan, dry_run=True, auto_yes=auto_yes, footer=footer)
+        results = plan.shown()
     else:
         # EVERY LAUNCH IS SHOWN AND ASKED, a run here as a submission is
         # (user, 2026-10-05) -- `--yes` the answer given in advance.  With
         # nobody to ask the entry refuses it, written down, so a script is
         # never told it went (`submission.md` S4).
-        answer = _show_and_ask(shown, dry_run=False, auto_yes=auto_yes,
-                               footer=footer, here=(mode == "direct"),
-                               background=plan.background)
+        answer = _show_and_ask(plan, dry_run=False, auto_yes=auto_yes,
+                               footer=footer)
         # 4 · THE SEND, and 5 · THE RECORD -- the answer written down, a *no*
         # too (W55 D6), and each submission the moment it goes: a run here
         # when it starts, a scheduler job when it has its id.
@@ -2211,49 +2121,11 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
             results = _how_runs_ended(results, plan, calc,
                                       js if kind == BENCH else None)
 
-    verb = (("WOULD start in the background" if plan.background
-             else "WOULD run") if dry_run
-            else "result")
-    for r in results:
-        tail = (f"job {r.job_id}" + (f" -- {r.detail}" if r.detail else "")
-                if r.job_id else
-                (f"rc={r.returncode}"
-                 + (f" -- {r.detail}" if r.detail else "")
-                 if r.returncode is not None else
-                 (r.detail or "") if r.status in ("started", "submitted")
-                 else ""))
-        # a skipped trial was not run and WOULD not be -- its verb says so;
-        # a trial or a point riding a shelf or a chain is launched BY that
-        # one command
-        v = ("skip     " if r.status == "skipped"
-             else "rides    " if r.status == "rides"
-             # WHAT A MEMBER TAKES, said beside the line that sends it --
-             # no command of its own
-             else "takes    " if r.status == "takes"
-             else "pending  " if r.status == "stays pending"
-             # A RUN HERE THAT DID NOT FINISH says so in its first word.
-             else "FAILED   " if r.status == "failed"
-             else "UNREAD   " if r.status == "unread"
-             else verb)
-        click.echo(f"  {v}  {r.name:<12} {' '.join(r.command)}  "
-                   f"[{r.shown}] {tail}".rstrip())
-        if r.request:
-            click.echo(f"  {'':9}  {Directives.said(r.request)}")
-    # A PARTIAL SUBMISSION SAYS SO, LOUDLY.  One shelf refused by the
-    # scheduler does not cancel the others, so the run can end with some
-    # jobs queued and some not; the refused shelves' trials stay pending,
-    # so re-running `launch` picks up exactly them.
-    _refused = [r for r in results if r.status == "scheduler refused"]
-    if _refused:
-        click.echo("")
-        click.echo(f"  {len(_refused)} group(s) the scheduler refused -- "
-                   f"their trials stay pending, the rest are queued:")
-        for r in _refused:
-            click.echo(f"    {r.name}")
-            for _l in (r.detail or "").splitlines():
-                click.echo(f"      {_l}")
-        click.echo("  Re-run this launch after fixing the ask; the groups "
-                   "already queued are skipped.")
+    # WHAT WAS SENT, said by the entry (`submit.launch_results`).
+    from .submit import launch_results
+    for line in launch_results(results, dry_run=dry_run,
+                               background=plan.background):
+        click.echo(line)
     if not dry_run and kind == BENCH:
         # ONE COMMAND A LINE, the sentence above it (`commands`).
         click.echo("next -- read the measurements once they have run:\n    "
@@ -2262,12 +2134,8 @@ def _launch(told: dict, kind: str, stage, trial, bundle: str, mode: str,
         # THE NEXT STEP, read after what was sent (`job-system.md`, *The
         # task*, *The next step*): every group, and the line that moves it
         # -- after the send, said, never a refusal.
-        from .runstatus import jobset_status, render_steps
-        try:
-            click.echo(render_steps(jobset_status(calc)))
-        except (OSError, ValueError, KeyError) as exc:
-            click.echo(f"the next step could not be read: {exc}\n    "
-                       + command("status", base=base))
+        from .runstatus import next_step_said
+        click.echo(next_step_said(calc))
     # A RUN HERE THAT DID NOT FINISH ENDS THE LAUNCH WITH 1 (`job-system.md`,
     # *A run here, waited on*): how it ended is on its line above, in the
     # status door's words, so a script trusting the exit status is told.

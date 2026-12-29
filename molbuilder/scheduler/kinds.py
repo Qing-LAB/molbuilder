@@ -13,8 +13,8 @@ What stays code is discovery and the reading of a scheduler's answers, a
 reader per kind keyed by its name: the probe reading the machine and its
 queues out of the scheduler's own tools (`record._DISCOVERY`), `--mode ask`
 reading its start-time answer (`jobset.ask._ANSWER_READERS`), and the jobs
-list reading whether it still lists a job and which cluster it serves
-(`queue._READERS`).
+list reading whether it still lists a job, a queued job's standing, the
+account's own jobs and which cluster it serves (`queue._READERS`).
 
 Floor 1 (`execution/architecture.md` § 2.1): data, and the words it fills.
 """
@@ -47,7 +47,8 @@ from ..runtime_info import WALL_VAR
 KINDS_FILE = Path(__file__).with_name("kinds.toml")
 
 #: The commands a kind with a queue states, by what each does: send a job,
-#: ask whether it is still listed, stop it, and say which cluster answers.
+#: ask after it -- whether it is still listed, its standing, and the
+#: account's own jobs -- stop it, and say which cluster answers.
 ROLES = ("submit", "query", "cancel", "cluster")
 
 #: The header's directives, one per value prep writes -- the keys of a
@@ -60,8 +61,9 @@ DIRECTIVES = ("name", "nodes", "ranks", "cores", "wall", "partition", "qos",
 RESTATES = ("wall",)
 
 #: The lines a kind's ``query`` states (`scheduler.queue`): asking whether
-#: a job is still listed, stopping it, and asking which cluster answers.
-QUERIES = ("listed", "standing", "cancel", "cluster")
+#: a job is still listed, its standing, the account's own jobs, stopping
+#: one, and asking which cluster answers.
+QUERIES = ("listed", "standing", "own", "cancel", "cluster")
 
 #: MOLBUILDER'S OWN NAMES for what a scheduler tells a running job, each with
 #: what it means.  A kind maps its variables onto these (its ``job`` block),

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>molbuilder &mdash; Jobs</title>
+{% include "_page_head.html" %}
+<link rel="stylesheet" href="{{ url_for('static', filename='lib/form-components.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lib/projects/projects-sidebar.css') }}">
+{# Layer 5 last: the tab's own sheet composes (ui-contract.md § 1). #}
+<link rel="stylesheet" href="{{ url_for('static', filename='jobs/style.css') }}">
+</head>
+<body data-sidebars="projects">
+
+{% set active_tab = "jobs" %}
+{% include "_app_header.html" %}
+<div class="app-body">
+{% include "_projects_sidebar.html" %}
+<div class="app-content">
+
+{# THE JOBS ON THIS MACHINE, AND A CALCULATION LAUNCHED (`web/tabs.md` § 4a):
+   one more surface of `molbuilder jobs` and `jobset launch`, each card
+   drawn from what their entries answer.  Every Jobs route the page asks
+   (`/api/jobs…`) answers through the gate on running code; refused, its
+   words stand in place of both cards (#jobs-gate).  The Launch card also
+   reads `GET /api/results/dir`, and the sidebar the files routes, as on
+   every tab. #}
+<main class="jobs-tab" id="jobs-main">
+
+  <p class="status error" id="jobs-gate" hidden></p>
+
+  <section class="card" id="jobs-list-card">
+    <h2>The jobs on this machine</h2>
+    <p class="hint">Every job molbuilder launched from this machine, as
+      <code>{{ molbuilder_typed }} jobs status</code> lists it, and your other jobs on its
+      scheduler. Read when this page opens, on Refresh, and after each
+      act.</p>
+    <div class="fdf-actions">
+      <button type="button" id="jobs-refresh" disabled>Refresh</button>
+    </div>
+    <p class="status muted" id="jobs-list-said">Reading&hellip;</p>
+    <div class="jobs-list" id="jobs-mine"></div>
+    <div id="jobs-queue" hidden>
+      <h3 class="jobs-sub">Your other queue jobs</h3>
+      <p class="status muted" id="jobs-queue-said" hidden></p>
+      <div class="jobs-row jobs-head" id="jobs-queue-head" hidden>
+        <pre class="jobs-lines" id="jobs-queue-header"></pre>
+      </div>
+      <div class="jobs-list" id="jobs-queue-rows"></div>
+    </div>
+  </section>
+
+  <section class="card" id="jobs-launch-card">
+    <h2>Launch</h2>
+    <p class="hint">The calculation folder picked in the projects sidebar:
+      each group and what is next. A group ready to launch, and a stage
+      that failed, are launched here or to the queue &mdash; the plan
+      shown first, sent by Send.</p>
+    <p class="status muted" id="jobs-folder"></p>
+    <div class="jobs-list" id="jobs-steps"></div>
+    <div id="jobs-plan" hidden>
+      <h3 class="jobs-sub">The plan</h3>
+      <pre class="jobs-lines" id="jobs-plan-lines"></pre>
+      <div class="fdf-actions">
+        <button type="button" class="primary" id="jobs-send">Send</button>
+      </div>
+    </div>
+    <pre class="jobs-lines" id="jobs-launch-lines" tabindex="-1" hidden></pre>
+    <p class="status" id="jobs-launch-said" hidden></p>
+  </section>
+
+</main>
+
+</div><!-- /app-content -->
+</div><!-- /app-body -->
+
+{# The sidebar's own module -- it mounts `window.molbuilder.projects`, which
+   the Launch card follows; every tab that includes the partial loads it. #}
+<script type="module" src="{{ url_for('static', filename='lib/projects/projects-sidebar.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='jobs/page.js') }}"></script>
+</body>
+</html>
