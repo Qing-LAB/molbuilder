@@ -36,7 +36,9 @@ not include that partial, declare the same file *(the person, 2026-12-23)*.
 The rest every page uses — the element builder, the page's kept values, the tab
 line's menu, the tab strip, the one list, the server's reader, the path door,
 the notifications, the one confirm — the shared header loads
-(`_app_header.html`). MolView's demo page
+(`_app_header.html`). A page shown beside Lab, in a frame of the JupyterLab
+page, draws no banner and no tab line of its own
+([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4). MolView's demo page
 stands alone, outside the app, and lists its own.
 
 **A page adds its own sheets and scripts after these, and the order of its own

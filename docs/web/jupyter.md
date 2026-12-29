@@ -19,6 +19,7 @@ means; [`web/tabs.md`](?doc=web/tabs.md) § 1 — the tab list.
 | **Parented to the SUPERVISOR, and stopped with the server.** A restart of the server — `serve restart`, the page's Reload — stops a running notebook; stopping molbuilder stops it too | § 3.4 |
 | **Jupyter's own port is `serve + 1`, on loopback.** Two molbuilders on adjacent ports collide by construction, and molbuilder says so before it starts rather than after | § 2.1 |
 | **Nothing runs until asked.** No kernel on page load; idle kernels are culled by Jupyter's own timeouts | § 4 |
+| **Lab beside a tab.** The JupyterLab page shows Lab the whole width, or a molbuilder tab on the left and Lab on the right, a boundary dragged between them; the tab line then opens tabs on the left, and nothing reloads Lab | § 4.4 |
 | **A live kernel is arbitrary code execution.** Starting one, stopping one and reaching one through `/jupyter/` are one privilege. That is a decision, not a side effect of adding a tab | § 6 |
 
 ```mermaid
@@ -80,9 +81,9 @@ headers are dropped: nothing outside the page is answered.
 
 **The frame is the page's own origin**: `<base>/lab/tree/<folder>`, `<base>`
 being `/jupyter`. Every answer passed through carries `X-Frame-Options:
-SAMEORIGIN`, in place of the `DENY` molbuilder's own pages send, and
-`frame-ancestors 'self'` where Jupyter sent no policy of its own — so the page
-may frame it and nothing else may. The JupyterLab page's security policy is
+SAMEORIGIN`, as molbuilder's own pages do, and `frame-ancestors 'self'` where
+Jupyter sent no policy of its own — so the page may frame it and nothing else
+may. The JupyterLab page's security policy is
 every page's.
 
 ### 2.1 Jupyter's own port, and what collides with it
@@ -380,6 +381,80 @@ generosity is deliberate: the tab is an **iframe**, so switching to Results
 closes the kernel's socket. Culling promptly on a closed connection would mean
 a five-minute look at another tab costs you every variable in memory. Nothing
 leaks regardless — the whole tree dies with molbuilder (§ 3).
+
+### 4.4 Lab beside a molbuilder tab
+
+*(The person, 2026-12-28: "rather than fighting with multi-window support,
+can we make the jupyter lab frame visually doing a switchable mode between
+split the browser width with the other tab (so having the jupyterlab on the
+right side, while the other tabs on the left, and their boundary can be
+shifted), or jupyter lab can push to occupy the whole width when needed";
+"just like what we are doing right now / just that the iframe is half of the
+width".)* It is how a person works on a script and sees its results at once,
+in one browser window, so Lab still shows in one place *(the person,
+2026-12-28: "can we make it such that only one jupyter notebook window will
+show?")*.
+
+**Two layouts, one page.** The JupyterLab page keeps its banner and tab line.
+Under them Lab has the whole width — **whole**, the page as it is today and
+its layout until the person asks for the other — or shares it — **beside a
+tab**: on the left a frame showing one molbuilder tab, on the right Lab, and
+between them a boundary the person drags. One button switches, its words the
+layout it brings: *Show a tab beside Lab*, *Give Lab the whole width*. It is
+offered in state 4, *framed* (§ 4.0), alone: in every other state there is no
+Lab to set beside anything, and the page reads as it does today.
+
+**The layout never reloads Lab.** Switching layouts, dragging the boundary
+and changing the tab on the left resize the two frames or load the left one;
+Lab's frame stays in the page, never taken out and put back, since a frame
+taken out of the page is a reload. Its open documents, its kernels and its
+layout (§ 4.1) are untouched.
+
+**The tab line follows the layout.**
+
+- *Beside a tab*: a tab chosen on the line — on the ribbon or in the menu of
+  groups ([`web/tabs.md`](?doc=web/tabs.md) § 1) — opens in the left frame,
+  and the line shows that tab's group, that tab lit, and JupyterLab lit at
+  its right end: both are on screen. A click that asks for a new browser tab
+  (a modifier key, the middle button) still opens one.
+- *Whole*: a tab chosen leaves the page, as today; Lab's layout is there when
+  the person comes back (§ 4.1).
+- The left frame never shows the JupyterLab page itself: Lab is framed once.
+
+**The page on the left** is the page its tab serves, at the frame's width. It
+reflows as at any width ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 3)
+— the projects sidebar docked or a drawer as the frame's width decides — and
+its busy cover, messages and dialogs are its own, inside its frame. It draws
+no banner and no tab line: the JupyterLab page's line is the one. A page
+knows it is shown beside Lab by being in a frame of molbuilder's own page, so
+a link followed inside it to another tab is drawn the same way, and the line
+lights the tab the frame now shows.
+
+**What the page keeps** (`pagePrefs`, [`web/runtime.md`](?doc=web/runtime.md)
+§ 3), as the projects sidebar keeps its own: the boundary's place in this
+browser; the layout and the tab on the left for this browser tab's session.
+Reloading the page or coming back to it brings them back. The first time
+beside, the left frame shows the landing tab (`TABS[0]`, Molbuilder). The
+boundary is dragged as the sidebar's edge is
+([`web/projects.md`](?doc=web/projects.md) § 4, *Layout*): a double-click puts it
+back in the middle, and neither side is ever narrower than its least width, a
+token.
+
+**What it costs:**
+
+- **The address bar and Back.** The address stays `/jupyternb`; the tab on
+  the left is not in it, so a tab beside Lab is not a link to share. The
+  browser keeps a frame's pages in the window's history, so Back first steps
+  the left frame back through the tabs it showed, then leaves the page.
+- **molbuilder's pages may be framed by molbuilder's own pages.** Every page
+  answers `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` in place
+  of `'none'` and `DENY` ([`web/web-api.md`](?doc=web/web-api.md) § 2); a
+  page of any other origin still cannot frame them.
+- **Each tab is read at part of the width.** A page the left frame narrows
+  reflows as the narrow layouts do; the person widens it by the boundary.
+
+Measured before it is built: Lab's own layout at half the width (Lab has a
+narrow mode of its own), and Back through the left frame.
 
 ## 5. The control surface
 

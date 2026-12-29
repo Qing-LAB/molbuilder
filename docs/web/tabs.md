@@ -92,7 +92,9 @@ coloured segments, each an arrow over the next, no gap between them:
   fine etched chevron between two of them, the page open in a selection's
   lighter blue: *Science ▶ Molbuilder · Structure optimization · Spectrum
   calculation · Transport calculation*. On JupyterLab's page the line shows
-  the first group, none of its tabs lit.
+  the first group, none of its tabs lit — or, with a tab beside Lab, that
+  tab's group and that tab lit, a tab chosen on the line opening beside Lab
+  ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
 
 In the menu each group opens its tabs beside it, a cascade — the group pointed
 at, focused or clicked, one at a time — the page's group and the page lit; a

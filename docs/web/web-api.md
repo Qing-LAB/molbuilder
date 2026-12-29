@@ -445,7 +445,7 @@ Set on every response by an `after_request` hook (`app.py`), each header with
 
 - **Content-Security-Policy** — `default-src 'self'; script-src 'self';
   style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self';
-  font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self';
+  font-src 'self'; object-src 'none'; frame-ancestors 'self'; base-uri 'self';
   form-action 'self'`. There is **no `script-src 'unsafe-inline'`** — no inline JavaScript
   anywhere (a hard rule the whole frontend obeys, held by a test,
   `tests/test_security_headers.py`). Inline `style=` is allowed
@@ -455,12 +455,15 @@ Set on every response by an `after_request` hook (`app.py`), each header with
   elsewhere *(the user, 2026-11-17: "Allow it")*; `font-src 'self'` is for
   KaTeX's math fonts, which ship in the vendor folder
   ([`ops/installation.md`](?doc=ops/installation.md) § 3).
-- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`,
   `Referrer-Policy: same-origin`, and — over HTTPS only —
   `Strict-Transport-Security`.
+- **A page may be framed by molbuilder's own pages, and by no other**
+  (`frame-ancestors 'self'`, `SAMEORIGIN`): the JupyterLab page frames a tab
+  beside Lab ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
 - **The one exception is the notebook passed through at `/jupyter/…`**: its
-  answers carry Jupyter's own policy and `X-Frame-Options: SAMEORIGIN`, which
-  `setdefault` leaves in place, so the JupyterLab page may frame them
+  answers carry Jupyter's own policy, which `setdefault` leaves in place, so
+  the JupyterLab page may frame them
   ([`web/jupyter.md`](?doc=web/jupyter.md) § 2).
 - **CSRF** — there is no token layer. The defense is `SameSite=Lax` session
   cookies on auth-enabled deployments: a third-party page cannot ride the
