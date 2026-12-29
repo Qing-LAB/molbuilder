@@ -156,6 +156,24 @@ closes*).
    `web/spectra.md` § 4.3 and `engines/vibration-frames.md` § 6 first, for
    the person's reading. *Owner:* `web/spectra.md` § 4.3;
    `engines/vibration-frames.md` § 3, § 6
+5. **A short notebook template for snapshots** (the person, 2026-12-29:
+   *"yes, add the template notebook to the plan"*, answering whether to plan
+   one beside item 4) — today the one example notebook
+   (`vibration-frames.ipynb`, § 6.1) shows every piece — thermal snapshots,
+   a mode given a quantum, the set written and read back — as a tutorial and
+   check of about 160 cells on two carried runs, not a fill-in. The template:
+   the person's vibration run named once; the modes chosen; the temperature,
+   quantum or classical; the modes excited by light, given one quantum or
+   more, chosen by number or by their infrared or Raman activity; how many
+   snapshots, the seed, mirrored pairs; what the set would do (its largest
+   atom move, the bond check); the set written into the project. Choosing
+   modes by activity is a new step of the mode selection (today a window,
+   only, add, drop), reading the activity rule the spectrum view already
+   uses (`spectra.activity`). Shipped and written to `notebooks/examples/` as
+   the example is. The design into `engines/vibration-frames.md` § 3.1 and
+   § 6 first, for the person's reading. *Owner:*
+   `engines/vibration-frames.md` § 3.1, § 6, § 6.1;
+   `execution/job-contracts.md` § 2.5
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
