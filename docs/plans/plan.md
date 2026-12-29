@@ -132,9 +132,14 @@ closes*).
    that user can work on scripts as visually see results on the other
    original window?"*) — on the JupyterLab tab, while Lab is framed, a button
    opens the same Lab, at the folder the frame shows, in a new browser
-   window, through the same port and the same gate (§ 2, § 6); the tab is
-   left as it is. A notebook open in both is edited in one of them: Jupyter
-   does not merge two editors. A small change, after the Jobs tab's: the
+   window, through the same port and the same gate (§ 2, § 6). **Lab shows
+   in one place at a time** in the browser *(the person, 2026-12-28: "can we
+   make it such that only one jupyter notebook window will show?")*: the
+   window is molbuilder's own JupyterLab page, framing Lab whole; while it is
+   open the tab frames nothing and says *JupyterLab is open in its own
+   window*, with *Go to it* and *Show it here instead* (which closes the
+   window); a second click on the button goes to the same window; closing
+   the window gives Lab back to the tab. A small change, after the Jobs tab's: the
    design into `web/jupyter.md` first. *Owner:* `web/jupyter.md` § 2, § 4;
    `templates/jupyternb.html`, `static/jupyternb/index.js`
 
