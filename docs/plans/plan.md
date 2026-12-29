@@ -114,6 +114,19 @@ closes*).
    same in 2.116.5. Fix: ask that question of a finished run only. Its own
    small change, after the Jobs tab's release. *Owner:* `engines/transport.md`
    § 3.1; `transport/compose.py`
+3. **The tab line organized by groups** (the person, 2026-12-28: *"we should
+   make the tab organized by these categories so that we don't keep
+   expanding this line"*; *"i would say results and jupyterlab keeps its own
+   place"*) — one line: **Science** (Molbuilder, Structure optimization,
+   Spectrum calculation, Transport calculation) · **Tasks** (Task setup,
+   Jobs) · **Results** · **Information** (This machine, Documents) ·
+   **JupyterLab**; a group shows its tabs beside its name only while one of
+   them is open, else its name alone, which opens the tab last used in it
+   (its first, the first time); Results and JupyterLab are tabs of their
+   own, always shown. A new tab joins a group, so the line stops growing.
+   Its own change after the Jobs tab's: the design into `web/tabs.md` § 1 and
+   the tab shell's rules first, for the person's reading. *Owner:*
+   `web/tabs.md` § 1; `web/ui-contract.md`; `web/tabs.py`
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
