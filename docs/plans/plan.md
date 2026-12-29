@@ -100,6 +100,20 @@ closes*).
    G = 0.9999 G0 at 0 and 0.2 V), and the walk's five findings are fixed in
    2.116.1. Left: the whole-system round, one stage a week beside the other
    work (below), then the person's word on the finish line.
+2. **A relaxation not yet finished, cited, refused for the wrong reason**
+   (found 2026-12-28 by the audit the person asked for: *"will the
+   citation/reference work when transport tries to use structure
+   optimization and spectrum work with continuation done?"*) — a run that
+   stopped, or is still going, between a converged SCF and the next one reads
+   the verdict "SCF", and `compose._classify_run` asks *relaxed no geometry*
+   before how the run stands: describe, the Transport tab's pick and its
+   schema route refuse it as a run that relaxed no geometry, pointing at a
+   new relaxation, where `engines/transport.md` § 3.1's table says a run
+   still going is legal at describe and one that ended unfinished is refused
+   with *launch the relaxation again and cite the run that finishes*. The
+   same in 2.116.5. Fix: ask that question of a finished run only. Its own
+   small change, after the Jobs tab's release. *Owner:* `engines/transport.md`
+   § 3.1; `transport/compose.py`
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
