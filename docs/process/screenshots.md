@@ -58,7 +58,7 @@ of these images changes.
 | # | Filename | Used in README § | URL | What to load / set | Zoom region | Communicates |
 |---|---|---|---|---|---|---|
 | 1 | `hero-molbuilder.png` | top of README | `/molbuilder` | Load `projects/BDT/structure/BDT-AuJunction_siestaStage1_optimized.xyz`; Junction panel open; default camera | Full content area (sidebar + main + the right-side commands stack) — exclude browser chrome | "This is molbuilder" — sidebar + tabs + viewer + commands in one frame |
-| 2 | `tab-bar.png` | § Feature tour intro | `/molbuilder` | — | Zoom: just the top tab strip (every tab — the roster and its order come from the one `TABS` list in `tabs.py`, [`web/tabs.md`](?doc=web/tabs.md) § 1).  ~1200 × 60 px | Names + order of every tab |
+| 2 | `tab-bar.png` | § Feature tour intro | `/molbuilder` | — | Zoom: just the top tab strip — the group Science and its four tabs, Molbuilder lit, JupyterLab at the right end (the line is drawn from the one `TABS` list in `tabs.py`, [`web/tabs.md`](?doc=web/tabs.md) § 1).  ~1200 × 60 px | The line's two stages: a group, then its tabs |
 | 3 | `sidebar-projects.png` | § Workflow + § Documentation | `/molbuilder` | Expand `BDT/` → `structure/`; cursor on `BDT-AuJunction_siestaStage1_optimized.xyz` so the paired `.molstruct.json` shows as a sidecar | Zoom: just the projects sidebar column.  ~360 × 700 px | Tree shape + the structure↔sidecar pairing |
 | 4 | `molbuilder-workspace.png` | § 1 Molbuilder tab | `/molbuilder` | Load the BDT junction; one atom selected in the viewer to show the amber **shape glow** (the only selection highlight, [`web/molview.md`](?doc=web/molview.md)) + sync to the atom list on the left | Zoom: the `/molbuilder` content area (no sidebar, no top tab strip).  ~1080 × 760 px | The 3-panel layout: atom list + viewer + commands stack |
 | 5 | `structure-optimization-form.png` | § 2 Structure optimization | `/structure-optimization` | Pick `BDT-AuJunction_siestaStage1_optimized.xyz` from the sidebar; engine = SIESTA; default profile.  Issues panel will show INFO notices about Au-thiol detection | Zoom: the `/structure-optimization` content area (form on left, viewer on right, issues panel docked below).  ~1100 × 760 px | Schema-driven form + workflow-group cards + inline detection chip + issues |
@@ -88,7 +88,7 @@ of these images changes.
 - Re-shoot any image whose tab's "Feature tour" prose changes
   materially (new panel, renamed button, removed setting).
 - Re-shoot every image showing the tab bar (`tab-bar.png`, the nav strip
-  of `hero-molbuilder.png`) when a tab is added or removed
+  of `hero-molbuilder.png`) when a tab or a group is added or removed
   ([`web/tabs.md`](?doc=web/tabs.md) § 1 is the roster); the README's hero
   alt text names no tab count.
 - Re-shoot all 10 on a major UI refactor (major-version bump).

@@ -14,11 +14,11 @@
    hygiene) writes ``&`` as ``&amp;`` and the entities then
    render as visible "&mdash;" gibberish.
 
-   Styling lives in static/lib/tabs.css.  The order + labels are the
-   single source of truth in ``molbuilder/web/tabs.py``; this
-   partial iterates over the ``tabs`` template variable injected by
-   the app's context processor, so reordering or renaming a tab is a
-   one-place change.
+   Styling lives in static/lib/tabs.css.  The order, labels and groups
+   live in ``molbuilder/web/tabs.py``; this partial draws the
+   ``tab_line`` template variable injected by the app's context
+   processor -- its groups and the tab set apart (`web/tabs.md` § 1) --
+   so no tab is named here.
 
    Tab labels and routes are documented in docs/web/tabs.md.
    The bare ``/`` 302-redirects to whichever tab is first in TABS so
@@ -57,11 +57,46 @@
 </header>
 
 {#- THE PAGES, as links (`ui-contract.md` § 4.1): a link that goes to a page
-    is not a tab -- the page you are on is `aria-current`. -#}
+    is not a tab -- the page you are on is `aria-current`.  THE LINE IS TWO
+    STAGES (`web/tabs.md` § 1): the first, the page's group -- its head
+    opening the menu of groups, where a group opens its tabs beside it, a
+    cascade (`lib/app-tabs.js`), each a link to its page; the second, after
+    its arrow, the ribbon of the group's tabs, the page open lit.  A tab of
+    no group, JupyterLab, is set apart: a link at the line's right end. -#}
+{%- set groups = tab_line | rejectattr("group", "none") | list -%}
+{%- set line = namespace(here=groups[0]) -%}
+{%- for place in groups -%}
+  {%- if active_tab in place.tabs | map(attribute="key") | list -%}
+    {%- set line.here = place -%}
+  {%- endif -%}
+{%- endfor %}
 <nav class="app-tabs" aria-label="molbuilder sections">
-  {% for tab in tabs -%}
+  <details class="app-tabs__first-stage">
+    <summary class="app-tabs__head">{{ line.here.group }}</summary>
+    <div class="app-tabs__menu">
+      {% for place in groups -%}
+      <div class="app-tabs__group">
+        <button type="button" class="app-tabs__item{% if place is sameas line.here %} is-active{% endif %}" aria-expanded="false">{{ place.group }}</button>
+        <div class="app-tabs__group-tabs">
+          {% for tab in place.tabs -%}
+          <a href="{{ tab.path }}" class="app-tabs__item{% if active_tab == tab.key %} is-active{% endif %}">{{ tab.label }}</a>
+          {% endfor -%}
+        </div>
+      </div>
+      {% endfor -%}
+    </div>
+  </details>
+  <div class="app-tabs__ribbon">
+    {% for tab in line.here.tabs -%}
+    <a href="{{ tab.path }}"
+       class="app-tab{% if active_tab == tab.key %} is-active{% endif %}"
+       {% if active_tab == tab.key %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+    {% endfor -%}
+  </div>
+  {% for place in tab_line | selectattr("group", "none") -%}
+  {% set tab = place.tabs[0] -%}
   <a href="{{ tab.path }}"
-     class="app-tab{% if active_tab == tab.key %} is-active{% endif %}"
+     class="app-tab app-tab--aside{% if active_tab == tab.key %} is-active{% endif %}"
      {% if active_tab == tab.key %}aria-current="page"{% endif %}>{{ tab.label }}</a>
   {% endfor -%}
 </nav>
@@ -72,6 +107,9 @@
 {#- WHAT A PAGE KEEPS IN THIS BROWSER (`lib/page-prefs.js`, `runtime.md`
     § 3): loaded here, before any page's own script reads it. -#}
 <script src="{{ url_for('static', filename='lib/page-prefs.js') }}"></script>
+{#- ...and THE TAB LINE'S MENU (`lib/app-tabs.js`, `web/tabs.md` § 1): a
+    group's tabs opened beside it; the menu closed on anything outside it. -#}
+<script src="{{ url_for('static', filename='lib/app-tabs.js') }}"></script>
 {#- THE ONE TAB STRIP every page's strips are mounted with (`lib/tab-strip.js`,
     § 4.1), loaded once here, where every page includes it. -#}
 <script src="{{ url_for('static', filename='lib/tab-strip.js') }}"></script>

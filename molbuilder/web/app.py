@@ -35,7 +35,7 @@ import time
 from flask import (Flask, abort, current_app, jsonify, redirect,
                    render_template, request, send_file)
 
-from .tabs import TABS, landing_path
+from .tabs import TAB_LINE, landing_path
 # The supervisor protocol -- a leaf module that imports nothing, so the
 # supervisor can read it without importing the app it restarts.
 from ..reload_protocol import RELOAD_EXIT_CODE, SUPERVISED_ENV
@@ -617,7 +617,7 @@ def create_app(*, config=None) -> Flask:
         # (`web/projects.md` § 4.1, § 5).
         from ..runfiles import NAME_WORDS, PAIRED_SUFFIX, SIDECAR_SUFFIX
         from ..sidecars.molstruct import GEOMETRY_SUFFIXES
-        return {"tabs": TABS, "molbuilder_version": __version__,
+        return {"tab_line": TAB_LINE, "molbuilder_version": __version__,
                 "molbuilder_typed": PROG,
                 "structure_suffixes": GEOMETRY_SUFFIXES,
                 "paired_suffix": PAIRED_SUFFIX,

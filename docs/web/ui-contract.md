@@ -34,8 +34,9 @@ The sign-in page and MolView's demo page, which stand outside the app and do
 not include that partial, declare the same file *(the person, 2026-12-23)*.
 
 The rest every page uses — the element builder, the page's kept values, the tab
-strip, the one list, the server's reader, the path door, the notifications, the
-one confirm — the shared header loads (`_app_header.html`). MolView's demo page
+line's menu, the tab strip, the one list, the server's reader, the path door,
+the notifications, the one confirm — the shared header loads
+(`_app_header.html`). MolView's demo page
 stands alone, outside the app, and lists its own.
 
 **A page adds its own sheets and scripts after these, and the order of its own
@@ -250,7 +251,7 @@ the shell. Task setup and the Transport tab put a rail beside their main column
 (`form-components.css` `.page-cols` / `.page-aside`) that stays on screen while
 the column scrolls (`position: sticky`) and scrolls its own cards when they are
 taller. The pane it sits in is shorter than the window by the header, the tabs
-and the notices — 196 px at 1280×800 — so a cap of the window's height left a
+and the notices, so a cap of the window's height left a
 tall rail's last 192–208 px below the window's edge, and its top cut off once
 the page was scrolled to its end (measured 2026-12-05). So the room the rail
 has is measured and given to it:
@@ -371,7 +372,8 @@ own `[hidden]` guard (§ 6).
   a 1px nudge, a 2px inset under a border) is an optical adjustment, and
   snapping it to the grid would quadruple it; a value **over 40px** is a real
   dimension, not spacing. And a deliberate calm: no harsh gradients,
-  and no animation longer than ~120 ms on a hover.
+  and no animation longer than a hover's time on a hover (`--hover-time`,
+  120 ms).
 
 ### 4.1 Named, and reachable without a mouse
 

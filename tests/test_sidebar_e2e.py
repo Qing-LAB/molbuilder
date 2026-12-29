@@ -62,12 +62,13 @@ def test_each_tab_comes_back_to_its_own_folder_and_file(
     walk_to(page, x)
     shows(here, x)
 
-    page.locator('.app-tabs a[href="/molbuilder"]').click()
+    # A TAB OF THE PAGE'S GROUP, on the line's ribbon (`tabs.md` § 1).
+    page.locator('.app-tabs__ribbon a[href="/molbuilder"]').click()
     shows(here, x)
     walk_to(page, y)
     shows(there, y)
 
-    page.locator('.app-tabs a[href="/structure-optimization"]').click()
+    page.locator('.app-tabs__ribbon a[href="/structure-optimization"]').click()
     shows(here, x)
 
 

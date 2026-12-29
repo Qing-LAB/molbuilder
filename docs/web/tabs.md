@@ -64,9 +64,45 @@ There are **ten tabs**, and their order is defined in exactly one place — the
 
 **Molbuilder is the landing tab** — a bare `/` redirects to whatever is first in
 `TABS`. The tab nav bar itself is injected into every page from that one list (a
-Flask context processor hands `tabs` to every template, and the shared
-`_app_header.html` renders them), so adding or reordering a tab is a one-line
-edit to `TABS`, never a template hunt.
+Flask context processor hands `tab_line`, the line's places drawn from `TABS`,
+to every template, and the shared `_app_header.html` renders them), so adding,
+moving or regrouping a tab is an edit to `TABS`, never a template hunt — and
+to the line as the paragraph below states it, and to the line test's own copy
+of it (§ 9).
+
+**The tab line is grouped, in one line, in two stages** *(the person,
+2026-12-28: "we should make the tab organized by these categories so that we
+don't keep expanding this line"; "one line is fine"; "why don't we group
+Science, Task etc as first stage selection drop down tab, then reveal the
+second stage tab accordingly so visually we have to color stages with > showing
+their belonging and sequence of selection"; "like the way how myzsh shows a
+github or directory with xxx>xxx> with color segments"; "with this i think it
+is ok to put results inside information")*. Its groups: **Science**
+(Molbuilder, Structure optimization, Spectrum calculation, Transport
+calculation) · **Tasks** (Task setup, Jobs) · **Information** (Results, This
+machine, Documents). **JupyterLab** is set apart, a link at the line's right
+end (the person: "we can leave the jupyter lab button out"). Each tab names
+its group in `TABS` (`group`), a group's tabs written together, and the line
+is drawn from them (`tabs.TAB_LINE`); a tab of no group is set apart. The line reads as a prompt's chain of
+coloured segments, each an arrow over the next, no gap between them:
+
+- **the first stage**, the page's group, in a selection's deep blue — its head
+  opens the menu of groups;
+- **the second stage**, after its arrow, the group's tabs on a grey ribbon, a
+  fine etched chevron between two of them, the page open in a selection's
+  lighter blue: *Science ▶ Molbuilder · Structure optimization · Spectrum
+  calculation · Transport calculation*. On JupyterLab's page the line shows
+  the first group, none of its tabs lit.
+
+In the menu each group opens its tabs beside it, a cascade — the group pointed
+at, focused or clicked, one at a time — the page's group and the page lit; a
+tab chosen there is a link to its page, and nothing on the line changes until
+a page is chosen. The menu is closed by anything outside it — a click
+elsewhere, a click into a frame, the keys moving out of it, the page left —
+and by Escape, which gives the keys back to its head when they were in it
+(`lib/app-tabs.js`). Its look is `lib/tabs.css`, its values the tab line's
+tokens (`--tabs-*`, `lib/tokens.css`). A new tab joins a group, so the line
+stops growing.
 
 Every build/edit tab also mounts the **projects sidebar**
 ([`web/projects.md`](?doc=web/projects.md)) down the left — the file browser you pick
@@ -1003,8 +1039,15 @@ Documents controller are fully classic. Finishing these off is not planned.
 
 ## 9. Test map
 
-- `test_tab_routes.py` — every canonical tab path renders + the nav contract
-  (paths read from `TABS`).
+- `test_tab_routes.py` — every canonical tab path renders, and the tab line
+  as § 1 states it on each page, written in the test's own copy of § 1: the page's group on the head; the menu of
+  groups, each holding its tabs, the page's group and the page lit; the
+  ribbon of the group's tabs, the page lit and current; JupyterLab set apart.
+- `test_tab_line_js.py` — the line's menu under node: a group pointed at or
+  focused opens its tabs beside it, one at a time; anything outside closes
+  the menu (a click a control keeps to itself, the keys moving out, a click
+  into a frame, the page left), its group's tabs shut with it; Escape gives
+  the keys back to its head.
 - `test_docs_tab.py` — the Documents tab: the tree (`/api/docs/toc`) holds
   every `docs/*.md` once, `read` returns text + title, and the path-safety
   gate rejects traversal / non-`.md` / outside-`docs`; the Indexes folder
@@ -1045,7 +1088,7 @@ Documents controller are fully classic. Finishing these off is not planned.
   holds says its state and why, as one asked alone does
   (`field/test_the_queue_says_why.py`); one the list does not hold is asked
   alone, never read as ended (`field/test_a_forgotten_job_is_written_down.py`).
-- `test_tab_routes.py` reads the tabs from `TABS`, and
+- `test_tab_routes.py`'s typed-command test reads the tabs from `TABS`, and
   `test_the_path_fence.py` the routes from its table
   ([`web/web-api.md`](?doc=web/web-api.md) § 2.1): each takes the Jobs tab
   and its routes from them.

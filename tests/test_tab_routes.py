@@ -1,6 +1,6 @@
-"""Tab routing contract — canonical paths + nav bar.
+"""Tab routing contract — canonical paths + the tab line.
 
-Pins the routing contract from `docs/web/tabs.md` § 3:
+Pins `docs/web/tabs.md` § 1:
 
   * `/molbuilder`, `/structure-optimization`,
     `/spectrum-calculation`, `/transport-calculation`, `/results`
@@ -8,8 +8,10 @@ Pins the routing contract from `docs/web/tabs.md` § 3:
 
   * `/` redirects to the first tab in `TABS`.
 
-  * The nav bar on every canonical page shows every tab in the
-    documented order with the correct active-tab marker.
+  * The tab line on every page, as § 1 states it (the test's own copy of
+    § 1): the page's group, the menu of groups each holding its tabs, the
+    ribbon of the group's tabs with the page lit and current, JupyterLab
+    set apart.
 """
 from __future__ import annotations
 
@@ -60,65 +62,87 @@ def test_root_redirects_to_first_tab(web_client):
 
 
 # --------------------------------------------------------------------- #
-#  Nav bar — every canonical page shows the whole nav, in order         #
+#  The tab line — its two stages, in order                              #
 # --------------------------------------------------------------------- #
 
 
-# The expected (path, label) pairs come from the same TABS list the
-# header iterates over — reordering or renaming a tab in tabs.py
-# updates BOTH the rendered nav and this test in one place.
-def _expected_nav_links():
-    from molbuilder.web.tabs import TABS
-    return [(t["path"], t["label"]) for t in TABS]
+#: THE TAB LINE as `web/tabs.md` § 1 states it, in its order: each group's
+#: name and its tabs; then the tab set apart at the line's right end.
+_GROUPS = [
+    ("Science", [("/molbuilder", "Molbuilder"),
+                 ("/structure-optimization", "Structure optimization"),
+                 ("/spectrum-calculation", "Spectrum calculation"),
+                 ("/transport-calculation", "Transport calculation")]),
+    ("Tasks", [("/task-setup", "Task setup"), ("/jobs", "Jobs")]),
+    ("Information", [("/results", "Results"),
+                     ("/this-machine", "This machine"),
+                     ("/documents", "Documents")]),
+]
+_ASIDE = ("/jupyternb", "JupyterLab")
 
 
-_EXPECTED_NAV_LINKS = _expected_nav_links()
+def _line_on(page_path):
+    """The line § 1 draws on ``page_path``, in its order: the first stage's
+    head, the page's group (the first group on JupyterLab's page); the menu
+    of groups, each holding its tabs, the page's group and the page lit;
+    the ribbon of the group's tabs, the page lit and current; JupyterLab at
+    the right end, lit and current on its page."""
+    here = next((name for name, tabs in _GROUPS
+                 if page_path in [path for path, _ in tabs]), _GROUPS[0][0])
+    drawn = [("head", here)]
+    for name, tabs in _GROUPS:
+        drawn.append(("group", name, name == here))
+        drawn += [("menu", path, label, path == page_path, False)
+                  for path, label in tabs]
+    drawn += [("ribbon", path, label, path == page_path, path == page_path)
+              for name, tabs in _GROUPS if name == here for path, label in tabs]
+    path, label = _ASIDE
+    drawn.append(("aside", path, label, path == page_path, path == page_path))
+    return drawn
 
 
-@pytest.mark.parametrize("page_path", [p for p, _ in _EXPECTED_NAV_LINKS])
-def test_nav_bar_lists_every_tab_in_order(web_client, page_path):
-    """Every tab page renders the same bar, in the same order, with the
-    same labels.  A regression that drops a tab or reorders them surfaces
-    here.
+def _line_drawn(body):
+    """The line as a page draws it: each head, group, and link of the nav in
+    document order, by what the person meets -- its kind, where it goes, its
+    words, whether it is lit, whether it is the page they are on.
 
-    NOTE: the regex relies on each ``<a class="app-tab">`` containing
-    only plain-text label content (no nested ``<svg>`` icons etc.).
-    If a future change adds nested HTML inside the tab anchors, switch
-    to ``lxml.html`` parsing rather than relaxing this assertion."""
+    NOTE: the regex relies on each head, group and link holding plain text
+    only (no nested ``<svg>`` icons etc.)."""
+    nav = body[body.index('<nav class="app-tabs"'):]
+    nav = nav[:nav.index("</nav>")]
+    drawn = []
+    for tag, attrs, words in re.findall(
+            r"<(summary|button|a)\b([^>]*)>([^<]*)<", nav):
+        classes = re.search(r'class="([^"]*)"', attrs).group(1).split()
+        lit = "is-active" in classes
+        if tag == "summary":
+            drawn.append(("head", words.strip()))
+            continue
+        if tag == "button":
+            drawn.append(("group", words.strip(), lit))
+            continue
+        kind = ("menu" if "app-tabs__item" in classes
+                else "aside" if "app-tab--aside" in classes else "ribbon")
+        drawn.append((kind, re.search(r'href="([^"]+)"', attrs).group(1),
+                      words.strip(), lit, 'aria-current="page"' in attrs))
+    return drawn
+
+
+@pytest.mark.parametrize("page_path", [path for _, tabs in _GROUPS
+                                       for path, _ in tabs] + [_ASIDE[0]])
+def test_the_tab_line_is_its_groups_menus_the_open_one_naming_the_page(
+        web_client, page_path):
+    """`web/tabs.md` § 1: one line in two stages -- the page's group, whose
+    head opens the menu of groups, each holding its tabs; then the group's
+    tabs, the page lit and current; JupyterLab set apart at the right end.
+
+    MUTATION THIS MUST FAIL AGAINST: the line drawn flat, every tab a link
+    of the line (2.117.0's); a group or a tab missing from the menu; the
+    ribbon holding another group's tabs; the page open not lit, or not
+    marked current; JupyterLab inside the menu."""
     body = web_client.get(page_path).get_data(as_text=True)
-    # Find every <a class="app-tab ..."> link in body order.
-    found = re.findall(
-        r'<a[^>]*href="([^"]+)"[^>]*class="app-tab[^"]*"[^>]*>([^<]+)</a>',
-        body,
-    )
-    assert found == _EXPECTED_NAV_LINKS, (
-        f"{page_path!r} nav links do not match the contract.\n"
-        f"  expected: {_EXPECTED_NAV_LINKS}\n"
-        f"  got:      {found}"
-    )
-
-
-@pytest.mark.parametrize("page_path,expected_active_href", [
-    ("/molbuilder",              "/molbuilder"),
-    ("/structure-optimization",  "/structure-optimization"),
-    ("/spectrum-calculation",    "/spectrum-calculation"),
-    ("/transport-calculation",   "/transport-calculation"),
-    ("/results",                 "/results"),
-])
-def test_canonical_page_marks_its_own_tab_active(
-        web_client, page_path, expected_active_href):
-    """Each canonical page must mark exactly one tab as is-active,
-    and it must be its own tab."""
-    body = web_client.get(page_path).get_data(as_text=True)
-    # Every link with is-active class.
-    active = re.findall(
-        r'<a[^>]*href="([^"]+)"[^>]*class="[^"]*is-active[^"]*"',
-        body,
-    )
-    assert active == [expected_active_href], (
-        f"{page_path!r} expected only {expected_active_href!r} active; "
-        f"got {active!r}"
-    )
+    assert _line_drawn(body) == _line_on(page_path), (
+        f"{page_path!r}: the tab line is not the one § 1 states")
 
 
 def test_every_page_hands_its_scripts_the_typed_command(web_client):

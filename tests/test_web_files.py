@@ -773,41 +773,6 @@ class TestSidebarPartialAndShim:
         body = web_client.get(path).get_data(as_text=True)
         assert 'data-sidebars="projects"' in body, path
 
-    def test_every_tab_link_is_a_served_route(self, web_client):
-        """A tab link pointing at a route the server does not serve -- the user
-        clicks a header tab and lands on a 404.
-
-        `tabs.md` (the canonical tab order lives in `web.tabs.TABS`) and
-        `web-api.md` § 4. It checks EVERY app-tab link against the served set,
-        so it is an artifact lint over the whole class rather than one link --
-        the kind `testing.md` § 3b keeps.
-        """
-        # Every visible app-tab link points at a route we actually serve.
-        # Counting tabs would make this test break every time we add or
-        # remove a tab, which is the wrong sensitivity.
-        import re
-        r = web_client.get("/structure-optimization")
-        assert r.status_code == 200
-        body = r.get_data(as_text=True)
-        # Each app-tab link points at one of the served routes.  Pull
-        # every href from the app-tab class; assert every value is in
-        # the served-routes set.  SERVED is derived from
-        # ``molbuilder.web.tabs.TABS`` (the canonical tab order) so
-        # adding or reordering a tab is a one-place change in
-        # ``tabs.py``; no test edit needed.
-        from molbuilder.web.tabs import TABS
-        SERVED = {t["path"] for t in TABS}
-        hrefs = re.findall(
-            r'<a[^>]*href="([^"]+)"[^>]*class="app-tab(?: is-active)?"',
-            body,
-        )
-        assert hrefs, "no app-tab links found"
-        for h in hrefs:
-            assert h in SERVED, (
-                f"app-tab link {h!r} points at an unserved route; "
-                f"served routes: {sorted(SERVED)}"
-            )
-
 
 class TestFilesMkdir:
     """POST /api/files/mkdir creates a subdirectory inside an allowed

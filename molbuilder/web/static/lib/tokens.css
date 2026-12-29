@@ -7,7 +7,7 @@
  *
  * If you change a token here, every page picks it up automatically.
  * Keep visuals subtle (this is a scientist-facing tool) -- no harsh
- * gradients, no animations beyond 120 ms hover transitions.
+ * gradients, no hover transition longer than --hover-time.
  */
 
 :root {
@@ -94,6 +94,11 @@
        discard prompt is easier to answer while you can still see what you
        would lose. */
     --backdrop:      rgba(0, 0, 0, 0.45);
+
+    /* ---- Motion ----
+     * The one length of a hover's change: no animation longer than this on
+     * a hover (`ui-contract.md` § 4). */
+    --hover-time:    120ms;
 
     /* ---- Layout ---- */
     --radius:        7px;
@@ -205,6 +210,39 @@
     --ps-shadow-drawer:     4px 0 12px rgba(0, 0, 0, 0.4);
     --ps-shadow-toggle:     0 2px 6px rgba(0, 0, 0, 0.3);
     --ps-backdrop:          rgba(0, 0, 0, 0.5);
+
+    /* --- The tab line (lib/tabs.css; web/tabs.md § 1) ---
+     * A chain of segments, each an arrow over the next: the head, the page's
+     * group, in the deep blue of a selection; the ribbon of its tabs in grey,
+     * the page open in the lighter blue -- the projects sidebar's selection
+     * colours, so a choice reads one way across the app.  The first stage,
+     * the head and its menu of groups, is layered over the page's sidebars
+     * and their strips and menus (z 5-50), under the sidebar's drawer and its
+     * backdrop (85-95) and the busy cover (200). */
+    --tabs-bar-bg:          var(--ps-bg-tile);
+    --tabs-bar-edge:        var(--ps-border-strong);
+    --tabs-bar-shadow:      0 2px 6px -2px var(--ps-bg-deep);
+    --tabs-divider:         var(--ps-border);
+    --tabs-fg:              var(--text-secondary);
+    --tabs-fg-hover:        var(--ps-fg);
+    --tabs-on-chosen:       var(--ps-selected-fg);
+    --tabs-head-bg:         var(--ps-selected);
+    --tabs-head-hover:      var(--ps-accent);
+    --tabs-chosen-bg:       var(--ps-accent-strong);
+    --tabs-ribbon-bg:       var(--ps-border);
+    --tabs-ribbon-hover:    var(--ps-border-strong);
+    --tabs-etch:            var(--ps-border-strong);  /* the chevron between two tabs */
+    --tabs-arrow:           var(--space-md);          /* an arrow's depth */
+    --tabs-menu-fg:         var(--ps-fg);
+    --tabs-menu-bg:         var(--ps-bg-tile);
+    --tabs-menu-edge:       var(--ps-border-strong);
+    --tabs-menu-hover:      var(--ps-border);
+    --tabs-menu-mark:       var(--ps-fg-dim);
+    --tabs-menu-shadow:     var(--ps-shadow-menu);
+    --tabs-layer-focused:   1;                        /* the tab the keys are on, over the next one */
+    --tabs-layer-etch:      2;                        /* over it, under the arrow it rims */
+    --tabs-layer-arrow:     3;                        /* over the next segment */
+    --tabs-layer-menu:      60;                       /* the first stage, over the page */
 
     /* --- Documents' reading themes (documents/docs-render.css) ---
      * The render pane's two palettes, a reading theme each: the sheet

@@ -163,6 +163,11 @@ PySCF, optional GPU SIESTA, and optional structure-building tools.
 | **Documents** | Read the in-app project documentation. |
 | **JupyterLab** | An optional notebook, in its own environment. |
 
+The tab line groups them ([tabs chapter](docs/web/tabs.md) § 1 says how). It
+shows the page's group and that group's tabs, for example *Science ▶
+Molbuilder · … · Transport calculation*, with JupyterLab at its right end; the
+group's head opens a menu of the groups, each opening its tabs beside it.
+
 A useful rule of thumb: save a structure in Molbuilder before moving to another
 tab. The project sidebar then provides the same file to Structure optimization,
 Spectrum, Transport, and Results.

@@ -1,61 +1,250 @@
-/* molbuilder shared app-tabs nav styling.
+/* THE TAB LINE -- its look (`web/tabs.md` § 1).
  *
- * Every page in the app shares a top-of-page navigation strip, its
- * tabs in the order ``molbuilder/web/tabs.py`` gives.  Each page marks
- * its current tab with ``class="app-tab is-active"``.  The markup
- * itself lives in ``templates/_app_header.html`` (a Jinja partial
- * included by every page).
+ * Every page shares the line at its top.  Its markup is
+ * ``templates/_app_header.html``, its groups and tabs ``molbuilder/web/tabs.py``,
+ * its values the tab line's tokens (``--tabs-*``, ``lib/tokens.css``): this
+ * sheet writes no colour, size or layer of its own.  A literal here is a
+ * hairline -- under 3px, an optical adjustment (`ui-contract.md` § 4) -- or
+ * geometry (a share of a box, an angle).
  *
- * If you change the visual treatment of a tab, change it here and
- * every page picks it up.  If you add or remove a tab, update
- * ``molbuilder/web/tabs.py`` (the canonical list) AND the route
- * contract pinned in
- * ``tests/test_tab_routes.py::test_nav_bar_lists_every_tab_in_order``.
+ * If you change how the line looks, change it here and every page picks it
+ * up.  A tab added, moved or regrouped is written in ``tabs.py``, in
+ * `web/tabs.md` § 1, and in the line test's own copy of § 1
+ * (``tests/test_tab_routes.py``).
  */
 
-/* The nav is a distinct, slightly-RAISED bar, not text floating on the page:
- *  - --ps-bg-tile lifts the whole strip off the near-black page + the darker content
- *    below it;
- *  - a top highlight + a strong bottom border draw the bar's two edges, so it reads
- *    as its own toolbar region -- "here are your sections".
- * The lift comes from a token (--ps-border-strong) via box-shadow, not a raw literal. */
+/* THE BAR: a raised strip, not text floating on the page -- the bar's ground
+ * lifts it off the page, its edge and shadow close it below; its segments
+ * run flush to its top, so no line cuts them from the header. */
 .app-tabs {
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
-    background: var(--ps-bg-tile);
-    border-top: 1px solid var(--ps-border);
-    border-bottom: 1px solid var(--ps-border-strong);
-    box-shadow: 0 2px 6px -2px var(--ps-bg-deep);
-    font: 15px/1.4 var(--font-sans);
+    background: var(--tabs-bar-bg);
+    border-bottom: 1px solid var(--tabs-bar-edge);
+    box-shadow: var(--tabs-bar-shadow);
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--line-snug);
 }
 
-/* Each tab reads as a CLICKABLE option: a legible (not dimmed-to-disabled) label, a
- * divider from its neighbour so the set looks like separate choices, and a clear
- * hover lift. */
+/* THE LINE IS TWO STAGES, drawn as a prompt's chain of segments, each an
+ * arrow over the next -- one ribbon, no gap anywhere:
+ *  - the first stage's head, the page's group, in a selection's deep blue --
+ *    it opens the menu of groups;
+ *  - the second stage, the ribbon of the group's tabs in grey, a fine etched
+ *    chevron between two of them, the page open in a selection's lighter
+ *    blue -- the path chosen reads in one colour, each stage its own shade,
+ *    so the two stay two when side by side.
+ * The line, and the links on it: */
+.app-tabs__head,
 .app-tab {
-    padding: var(--space-sm2) var(--space-lg2);
-    color: var(--ps-fg-muted);
-    font-weight: var(--weight-medium);
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-block: var(--space-sm2);
     text-decoration: none;
-    border-bottom: 4px solid transparent;
-    transition: color 0.12s, background 0.12s, border-color 0.12s;
+    transition: color var(--hover-time);
 }
-.app-tab + .app-tab {
-    border-left: 1px solid var(--ps-border);   /* divider BETWEEN tabs (never leading/trailing) */
+.app-tabs__head:focus-visible,
+.app-tabs__item:focus-visible,
+.app-tab:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: calc(-1 * var(--space-xs));
+}
+
+/* A SEGMENT -- the head, or a tab on the ribbon: its ground in its own
+ * colour (`--segment`) up to its arrow, and its arrow, a triangle at its
+ * right end, inside its own box, over the next segment, which starts tucked
+ * under it.  The arrow reaches a hairline back over its ground, so the two
+ * shapes overlap rather than meet at a fraction of a pixel, where the bar
+ * would show through. */
+.app-tabs__head,
+.app-tabs__ribbon > .app-tab {
+    padding-right: calc(var(--tabs-arrow) + var(--space-md));
+    background: linear-gradient(var(--segment), var(--segment))
+                left / calc(100% - var(--tabs-arrow)) 100% no-repeat;
+}
+.app-tabs__head::before,
+.app-tabs__ribbon > .app-tab::before,
+.app-tabs__ribbon > .app-tab::after {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    width: calc(var(--tabs-arrow) + 1px);
+    clip-path: polygon(0 0, 1px 0, 100% 50%, 1px 100%, 0 100%);
+}
+.app-tabs__head::before,
+.app-tabs__ribbon > .app-tab::before {
+    content: "";
+    background: var(--segment);
+    z-index: var(--tabs-layer-arrow);
+}
+/* The etch: between two tabs on the ribbon, the arrow drawn a hairline
+ * short of its rim, which shows in a shade lighter than the ribbon -- none
+ * beside the page open, whose colour parts it from its neighbours. */
+.app-tabs__ribbon > .app-tab:not(.is-active):has(+ .app-tab:not(.is-active))::before {
+    transform: translateX(-1.5px);
+}
+.app-tabs__ribbon > .app-tab:not(.is-active):has(+ .app-tab:not(.is-active))::after {
+    content: "";
+    background: var(--tabs-etch);
+    z-index: var(--tabs-layer-etch);
+}
+
+/* THE FIRST STAGE: the head, and the menu of groups under it. */
+.app-tabs__first-stage {
+    position: relative;
+    z-index: var(--tabs-layer-menu);
+    display: flex;
+}
+.app-tabs__head {
+    --segment: var(--tabs-head-bg);
+    gap: var(--space-sm);
+    padding-left: var(--space-lg2);
+    color: var(--tabs-on-chosen);
+    font-weight: var(--weight-bold);
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+}
+.app-tabs__head::-webkit-details-marker {
+    display: none;
+}
+.app-tabs__head:hover,
+.app-tabs__first-stage[open] > .app-tabs__head {
+    --segment: var(--tabs-head-hover);
+}
+
+/* THE MARK OF WHAT OPENS -- one glyph, "›", not read aloud: beside a group
+ * in the menu, its tabs open to its right; on the head, turned down, the menu
+ * opens under it, and up while it is open. */
+.app-tabs__head::after,
+.app-tabs__item[aria-expanded]::after {
+    content: "\203a";
+    content: "\203a" / "";
+}
+.app-tabs__head::after {
+    transform: rotate(90deg);
+    transition: transform var(--hover-time) ease;
+}
+.app-tabs__first-stage[open] > .app-tabs__head::after {
+    transform: rotate(-90deg);
+}
+.app-tabs__item[aria-expanded]::after {
+    color: var(--tabs-menu-mark);
+}
+.app-tabs__item.is-active::after {
+    color: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+    .app-tabs__head::after { transition: none; }
+}
+
+/* THE MENU OF GROUPS, under its head, and a group's tabs, beside the group
+ * (a cascade): one group's shown at a time, the one whose `aria-expanded`
+ * the script sets (`lib/app-tabs.js`), their first tab level with the group. */
+.app-tabs__menu,
+.app-tabs__group-tabs {
+    position: absolute;
+    flex-direction: column;
+    padding-block: var(--space-xs);
+    background: var(--tabs-menu-bg);
+    border: 1px solid var(--tabs-menu-edge);
+    box-shadow: var(--tabs-menu-shadow);
+}
+.app-tabs__menu {
+    top: 100%;
+    left: 0;
+    display: flex;
+    min-width: 100%;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.app-tabs__group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+}
+.app-tabs__group-tabs {
+    top: calc(-1 * var(--space-xs) - 1px);        /* the menu's inset and its edge */
+    left: 100%;
+    display: none;
+    min-width: max-content;
+    border-radius: 0 var(--radius-md) var(--radius-md) var(--radius-md);
+}
+.app-tabs__item[aria-expanded="true"] + .app-tabs__group-tabs {
+    display: flex;
+}
+.app-tabs__item {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-lg2);
+    padding: var(--space-sm) var(--space-lg2);
+    color: var(--tabs-menu-fg);
+    background: none;
+    border: 0;
+    border-radius: 0;
+    text-align: start;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.app-tabs__item:not(.is-active):hover,
+.app-tabs__item:not(.is-active)[aria-expanded="true"] {
+    color: var(--tabs-menu-fg);
+    background: var(--tabs-menu-hover);
+}
+.app-tabs__item.is-active {
+    color: var(--tabs-on-chosen);
+    background: var(--tabs-chosen-bg);
+    font-weight: var(--weight-bold);
+}
+
+/* THE SECOND STAGE: the ribbon of the group's tabs, tucked under the head's
+ * arrow, each tab under the one before; it takes the rest of the line and
+ * wraps there, beside the head, never under it. */
+.app-tabs__ribbon {
+    display: flex;
+    flex: 1 1 0;
+    flex-wrap: wrap;
+    align-items: stretch;
+    margin-left: calc(-1 * var(--tabs-arrow));
+}
+.app-tab {
+    --segment: var(--tabs-ribbon-bg);
+    padding-inline: var(--space-md);
+    color: var(--tabs-fg);
+    font-weight: var(--weight-medium);
+}
+.app-tabs__ribbon > .app-tab {
+    padding-left: calc(var(--tabs-arrow) + var(--space-md));   /* clear of the arrow over it */
+}
+.app-tabs__ribbon > .app-tab + .app-tab {
+    margin-left: calc(-1 * var(--tabs-arrow));
+}
+/* The tab the keys are on lifted over the next one, so its ring shows to its
+ * right end; the arrow before it, and that arrow's etch, stay over it. */
+.app-tabs__ribbon > .app-tab:focus-visible {
+    z-index: var(--tabs-layer-focused);
 }
 .app-tab:hover {
-    color: var(--ps-fg);
-    background: var(--ps-border);               /* a clear lift on the bar signals "clickable" */
+    --segment: var(--tabs-ribbon-hover);
+    color: var(--tabs-fg-hover);
 }
-/* The ACTIVE tab "lights up" in the brand accent instead of a near-invisible grey box:
- * accent-tinted fill + accent-blue bold label + the accent underline, all from the
- * existing accent token family. "Which tab am I on" reads at a glance. */
 .app-tab.is-active {
-    color: var(--accent-hover);
-    background: var(--accent-bg);
-    border-bottom-color: var(--accent);
+    --segment: var(--tabs-chosen-bg);
+    color: var(--tabs-on-chosen);
     font-weight: var(--weight-bold);
+}
+/* The tab set apart (no group): at the line's right end, on the bar, in its
+ * segment's colour only when pointed at or open. */
+.app-tab--aside {
+    margin-left: auto;
+    border-left: 1px solid var(--tabs-divider);
+}
+.app-tab--aside:hover,
+.app-tab--aside.is-active {
+    background: var(--segment);
 }
 
 /* NOTE: the account strip (.app-account) sits in the hero banner; its

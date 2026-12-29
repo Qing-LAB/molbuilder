@@ -93,8 +93,17 @@ def _open_results_and_select(page, base_url, file_path):
     from support.sidebar import walk_to
     page.goto(f"{base_url}/molbuilder")
     walk_to(page, P(file_path))
-    page.locator('.app-tabs a[href="/results"]').click()
+    _by_the_menu(page, "/results")
     page.wait_for_selector("#inspector-host", timeout=5000)
+
+
+def _by_the_menu(page, path):
+    """A tab of another group, chosen as the person does (`web/tabs.md`
+    § 1): the line's head opens the menu of groups, its group opens its tabs
+    beside it, the tab is clicked."""
+    page.locator(".app-tabs__head").click()
+    page.locator(f'.app-tabs__group:has(a[href="{path}"]) > button').click()
+    page.locator(f'.app-tabs__group-tabs a[href="{path}"]').click()
 
 
 # --------------------------------------------------------------------- #
@@ -158,7 +167,7 @@ def test_a_page_restored_from_the_cache_asks_the_server_once(
     page = caching_browser.new_page()
     try:
         _loaded(page, app_at, project_with_trajectory)
-        page.locator('.app-tabs a[href="/molbuilder"]').click()
+        _by_the_menu(page, "/molbuilder")
         page.wait_for_url("**/molbuilder")
         asked = []
         page.on("request", lambda req: asked.append(req.url))
