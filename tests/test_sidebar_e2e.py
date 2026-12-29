@@ -4,6 +4,8 @@
   picked in it, come back to as left, whatever another tab picked meanwhile.
 * A ROW'S MENU stays over its row: a scroll that moves the row closes it, one
   of the tab's own pane does not (`web/projects.md` § 4).
+* ITS EDGE BY THE KEYS: an arrow moves it, Enter puts it back (the one drag
+  edge, `web/runtime.md` § 3; `web/ui-contract.md` § 4.1).
 * ITS COSTLIEST QUESTION.  Deleting a whole project removes every file under
   it, and nothing brings it back.  `ui-contract.md` § 11: such a question is
   answered by TYPING the project's name (`projects/dialogs.js`
@@ -266,3 +268,27 @@ def test_a_rows_menu_closes_only_when_its_row_moves(page, app_per_test,
         rename.click()
         expect(page.locator("dialog.mb-dialog[open]")).to_be_visible(
             timeout=WAIT_MS)
+
+
+def test_the_sidebar_edge_moves_by_keys(page, app_per_test):
+    """An edge a person drags to set a width has a keyboard path, or a person
+    on the keys can neither widen the sidebar nor put it back
+    (`web/ui-contract.md` § 4.1; `web/runtime.md` § 3, *An edge dragged to
+    resize*): the edge takes the keys, an arrow moves it, Enter puts it
+    back.  The one drag edge serves the JupyterLab page's boundary the same
+    way.
+
+    MUTATIONS THIS MUST FAIL AGAINST: the edge not taking the keys; an arrow
+    not moving it; Enter not putting it back."""
+    page.goto(f"{app_per_test}/molbuilder")
+    page.locator("#projects-sidebar").wait_for(timeout=WAIT_MS)
+    width = ("() => document.getElementById('projects-sidebar')"
+             ".getBoundingClientRect().width")
+    first = page.evaluate(width)
+    page.locator("#ps-resize-handle").focus()
+    page.keyboard.press("ArrowRight")
+    assert page.evaluate(width) > first, (
+        "an arrow key did not move the sidebar's edge")
+    page.keyboard.press("Enter")
+    assert page.evaluate(width) == first, (
+        "Enter did not put the sidebar's edge back")

@@ -168,6 +168,11 @@ shows the page's group and that group's tabs, for example *Science ▶
 Molbuilder · … · Transport calculation*, with JupyterLab at its right end; the
 group's head opens a menu of the groups, each opening its tabs beside it.
 
+On the JupyterLab tab, *Show a tab beside Lab* splits the window: a molbuilder
+tab on the left, Lab on the right, the boundary between them dragged; a tab
+chosen on the line then opens on the left, and Lab never reloads
+([JupyterLab chapter](docs/web/jupyter.md) § 4.4).
+
 A useful rule of thumb: save a structure in Molbuilder before moving to another
 tab. The project sidebar then provides the same file to Structure optimization,
 Spectrum, Transport, and Results.

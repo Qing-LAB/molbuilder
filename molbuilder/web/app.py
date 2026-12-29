@@ -240,7 +240,7 @@ _CSP = (
     ("connect-src", "'self'"),
     ("font-src", "'self'"),
     ("object-src", "'none'"),
-    ("frame-ancestors", "'none'"),
+    ("frame-ancestors", "'self'"),
     ("base-uri", "'self'"),
     ("form-action", "'self'"),
 )
@@ -568,12 +568,13 @@ def create_app(*, config=None) -> Flask:
         response.headers.setdefault(
             "X-Content-Type-Options", "nosniff",
         )
-        # Block click-jacking by refusing to render any molbuilder
-        # page inside an iframe.  ``frame-ancestors 'none'`` in CSP
-        # is the modern equivalent; X-Frame-Options is the legacy
-        # fallback for older browsers.
+        # Click-jacking: a page of another origin never frames a
+        # molbuilder page; molbuilder's own pages may -- the JupyterLab
+        # page frames a tab beside Lab (`web/jupyter.md` § 4.4).
+        # ``frame-ancestors 'self'`` in CSP is the rule; X-Frame-Options
+        # the legacy fallback for older browsers.
         response.headers.setdefault(
-            "X-Frame-Options", "DENY",
+            "X-Frame-Options", "SAMEORIGIN",
         )
         # Don't leak the full request URL to off-site links the user
         # clicks (project paths, file names) -- the molbuilder origin

@@ -462,9 +462,8 @@ Set on every response by an `after_request` hook (`app.py`), each header with
   (`frame-ancestors 'self'`, `SAMEORIGIN`): the JupyterLab page frames a tab
   beside Lab ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
 - **The one exception is the notebook passed through at `/jupyter/…`**: its
-  answers carry Jupyter's own policy, which `setdefault` leaves in place, so
-  the JupyterLab page may frame them
-  ([`web/jupyter.md`](?doc=web/jupyter.md) § 2).
+  answers keep the policy the pass-through gives them, which `setdefault`
+  leaves in place ([`web/jupyter.md`](?doc=web/jupyter.md) § 2).
 - **CSRF** — there is no token layer. The defense is `SameSite=Lax` session
   cookies on auth-enabled deployments: a third-party page cannot ride the
   session on a state-changing request. The CSP's `connect-src 'self'` and

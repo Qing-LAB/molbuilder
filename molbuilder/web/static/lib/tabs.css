@@ -210,6 +210,10 @@
     align-items: stretch;
     margin-left: calc(-1 * var(--tabs-arrow));
 }
+/* The [hidden] guard (`ui-contract.md` § 6): on the page that shows a tab
+ * beside it, every group's ribbon is drawn, the one shown chosen by
+ * `lib/app-tabs.js`. */
+.app-tabs__ribbon[hidden] { display: none; }
 .app-tab {
     --segment: var(--tabs-ribbon-bg);
     padding-inline: var(--space-md);
@@ -246,6 +250,10 @@
 .app-tab--aside.is-active {
     background: var(--segment);
 }
+
+/* A PAGE SHOWN BESIDE LAB draws no tab line: the JupyterLab page's is the
+ * one (`lib/beside-lab.js` marks it; `ui-contract.md` § 1, item 6). */
+html[data-beside-lab] .app-tabs { display: none; }
 
 /* NOTE: the account strip (.app-account) sits in the hero banner; its
  * styling lives with its owner in page-shell.css (``.app-header

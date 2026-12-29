@@ -44,14 +44,15 @@
     (page-shell.css).  Every tab is in the shell today. -#}
 <div class="sidebar-rail">
 <aside class="projects-sidebar dock-panel" id="projects-sidebar" aria-label="Projects file explorer">
-  {#- Width-resize handle.  Thin strip on the right edge;
-      drag to resize the sidebar.  The width is kept in this browser
-      (`lib/page-prefs.js`) so it survives reloads.  CSS-hidden when the sidebar is collapsed
-      or on narrow viewports (drawer mode). -#}
-  <div id="ps-resize-handle" class="ps-resize-handle"
+  {#- Width-resize handle: the one drag edge (`.drag-edge`,
+      `lib/drag-edge.js`) on the right edge; drag to resize the sidebar.
+      The width is kept in this browser (`lib/page-prefs.js`) so it
+      survives reloads.  CSS-hidden when the sidebar is collapsed or on
+      narrow viewports (drawer mode). -#}
+  <div id="ps-resize-handle" class="ps-resize-handle drag-edge"
        role="separator" aria-orientation="vertical"
        aria-label="Resize projects sidebar"
-       title="Drag to resize"></div>
+       title="Drag to resize; double-click to put it back"></div>
   {#- Desktop collapse tab.  The SYMMETRIC twin of the reopen handle
       (#ps-collapsed-handle): both are ``.ps-edge-tab`` accent chevrons at the
       SAME vertical mid-height.  This one lives INSIDE the aside on its right

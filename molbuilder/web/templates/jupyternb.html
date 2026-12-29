@@ -23,6 +23,9 @@
 <body data-sidebars="projects" data-sidebars-hidden>
 
 {% set active_tab = "jupyternb" %}
+{#- A TAB BESIDE LAB (`web/jupyter.md` § 4.4): the line draws every group's
+    ribbon, so it can show the group of the tab on the left. -#}
+{% set shows_a_tab_beside = true %}
 {% include "_app_header.html" %}
 
 <div class="app-body">
@@ -59,8 +62,16 @@
 
   {# The frame, added only once there is something answering.  An iframe
      whose src is set before the server answers shows the browser's own
-     connection-refused page, which reads as a molbuilder error. #}
+     connection-refused page, which reads as a molbuilder error.
+
+     BESIDE A TAB (`jupyter.md` § 4.4) the page puts the tab's frame in
+     before the boundary, and the boundary -- the one drag edge -- shows;
+     Lab's frame is never moved, since a frame moved is a frame reloaded. #}
   <section class="nb-frame-wrap" id="nb-frame-wrap" hidden>
+    <div class="nb-boundary drag-edge" id="nb-boundary" hidden
+         role="separator" aria-orientation="vertical"
+         aria-label="Boundary between the tab and JupyterLab"
+         title="Drag to move; double-click to put it back in the middle"></div>
     <iframe class="nb-frame" id="nb-frame" title="JupyterLab"
             sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-downloads"></iframe>
   </section>

@@ -106,3 +106,21 @@
     border-radius: var(--radius);
     background: var(--bg-card);
 }
+
+/* BESIDE A TAB (`web/jupyter.md` § 4.4): the tab's frame, on the left, takes
+   its share of the width -- the boundary's place, `--nb-beside-share`, which
+   the page sets -- and neither it nor Lab is narrower than the least width
+   (`--nb-beside-least-w`); a wrap narrower than both splits in the middle.
+   Its look is the frame's. */
+.nb-frame--beside {
+    flex: 0 0 auto;
+    width: clamp(min(var(--nb-beside-least-w), 50%),
+                 calc(var(--nb-beside-share) * 100%),
+                 max(calc(100% - var(--nb-beside-least-w) - var(--drag-edge-w)), 50%));
+}
+
+/* The boundary between them: the one drag edge (`.drag-edge`), placed
+   here. */
+.nb-boundary {
+    flex: 0 0 auto;
+}

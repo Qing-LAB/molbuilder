@@ -26,6 +26,7 @@
 // THE ONE READER of a server's answer (`ui-contract.md` § 12).
 import { ask } from "../lib/server.js";
 import { relative } from "../lib/path-utils.js";
+import { dragEdge } from "../lib/drag-edge.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -164,6 +165,152 @@ function whenRootKnown(fn) {
   });
 }
 
+/* ---- Lab beside a molbuilder tab (`web/jupyter.md` § 4.4) ---------------
+ *
+ * Two layouts: WHOLE, Lab the whole width -- the page's layout until the
+ * person asks for the other -- and BESIDE, a molbuilder tab in a frame on the
+ * left, Lab on the right, the boundary between them.  Offered in state (4),
+ * `framed`, alone.
+ *
+ * NOTHING HERE MOVES LAB'S FRAME: the left frame goes in before it and comes
+ * out again, the boundary is shown and hidden, and a frame taken out of the
+ * page is a reload.  WHOLE HAS NO LEFT FRAME AT ALL, rather than a hidden
+ * one: a page out of sight would go on asking the server -- a Results view
+ * polling, the Jobs list -- for no one.
+ *
+ * THE LEFT FRAME LIVES AS LAB'S DOES: a state that only hides Lab -- Lab not
+ * answering for a moment, a status not read -- hides the tab beside it too,
+ * both kept for when they are shown again; Lab gone takes it out, as it
+ * blanks Lab.
+ *
+ * KEPT (`pagePrefs`, `runtime.md` § 3): the layout and the left frame's
+ * address for this browser tab's session; the boundary, the left frame's
+ * share of the width, in this browser.
+ */
+const prefs = window.molbuilder.pagePrefs;
+const LAYOUT = "jupyternb_layout";              // "beside", or none: whole
+const BESIDE_TAB = "jupyternb_beside_tab";      // the left frame's address
+const BOUNDARY = "jupyternb_boundary";          // lasting: the left's share
+const SHARE = "--nb-beside-share";
+const MIDDLE = 0.5;
+
+const boundary = $("nb-boundary");
+let besideFrame = null;                         // the left frame, while in
+
+const besideWanted = () => prefs.read(LAYOUT) === "beside";
+
+function setShare(share) {
+  wrap.style.setProperty(SHARE, String(share));
+}
+
+/** The left frame's share: what the boundary was left at, else the middle. */
+function keptShare() {
+  const kept = parseFloat(prefs.read(BOUNDARY, { lasting: true }));
+  return Number.isFinite(kept) ? kept : MIDDLE;
+}
+
+/** The left frame has shown a page: the line lights its tab, and its
+ *  address is kept.  A page of no tab lights none; an error page the
+ *  browser drew is another origin's: its address refuses to be read, and
+ *  it is left as it is. */
+function besideShown() {
+  let path, address;
+  try {
+    const where = besideFrame.contentWindow.location;
+    path = where.pathname;
+    address = path + where.search + where.hash;
+  } catch (_) { return; }
+  prefs.write(BESIDE_TAB, address);
+  window.molbuilder.tabLine.light(path);
+}
+
+/** The tab beside Lab, in the page and the line's: put in the first time,
+ *  named again by the line when it is shown again after a state that hid it
+ *  (the heartbeat's re-entry names the same tab). */
+function putBesideIn() {
+  if (besideFrame) besideShown();
+  else putBesideFrame();
+  window.molbuilder.tabLine.openWith((href) => { besideFrame.src = href; });
+}
+
+function putBesideFrame() {
+  besideFrame = document.createElement("iframe");
+  besideFrame.className = "nb-frame nb-frame--beside";
+  besideFrame.title = "A molbuilder tab beside JupyterLab";
+  besideFrame.setAttribute(window.molbuilder.besideLab.MARK, "");
+  // ITS ADDRESS BEFORE IT GOES IN, so it loads that page first and never a
+  // blank one this page would read and keep.  THE LANDING TAB the first
+  // time: `/` is the landing redirect (`TABS[0]`).
+  besideFrame.src = prefs.read(BESIDE_TAB) || "/";
+  besideFrame.addEventListener("load", besideShown);
+  setShare(keptShare());
+  wrap.insertBefore(besideFrame, boundary);
+  boundary.hidden = false;
+}
+
+/** The line the page's own again: a tab chosen leaves the page. */
+function lineToPage() {
+  if (!besideFrame) return;
+  window.molbuilder.tabLine.openWith(null);
+  window.molbuilder.tabLine.light(null);
+}
+
+function takeBesideOut() {
+  if (!besideFrame) return;
+  lineToPage();
+  besideFrame.remove();
+  besideFrame = null;
+  boundary.hidden = true;
+}
+
+/** Lab and the tab beside it shown, or out of sight together, both kept
+ *  (`jupyter.md` § 4.4): out of sight, the line is the page's own until
+ *  they are shown again. */
+function showFrames(shown) {
+  wrap.hidden = !shown;
+  if (!shown) lineToPage();
+}
+
+/** NOTHING RUNNING MEANS NOTHING TO SHOW: Lab's frame blanked, and the tab
+ *  beside it taken out with it. */
+function blankLab() {
+  if (frame.src && frame.src !== "about:blank") frame.src = "about:blank";
+  framedKey = null;
+  takeBesideOut();
+}
+
+/** The layout the person keeps, drawn: state (4) only. */
+function drawLayout() {
+  if (besideWanted()) putBesideIn(); else takeBesideOut();
+}
+
+/** The one switch, its words the layout it brings: the layout kept, then
+ *  the page drawn again from the status it last drew. */
+function layoutButton() {
+  const beside = besideWanted();
+  return button(beside ? "Give Lab the whole width" : "Show a tab beside Lab",
+    () => {
+      prefs.write(LAYOUT, beside ? null : "beside");
+      render(drawn);
+    });
+}
+
+/* THE BOUNDARY, dragged as the sidebar's edge is (the one drag edge). */
+dragEdge(boundary, {
+  start: () => besideFrame.getBoundingClientRect().width,
+  move: (width) => setShare(width / wrap.clientWidth),
+  // KEPT AS DRAWN: the share the frame took after its least widths, so a
+  // drag past a bound keeps the bound.
+  end: () => prefs.write(
+    BOUNDARY,
+    String(besideFrame.getBoundingClientRect().width / wrap.clientWidth),
+    { lasting: true }),
+  reset: () => {
+    prefs.write(BOUNDARY, null, { lasting: true });
+    setShare(MIDDLE);
+  },
+});
+
 /* ---- Waiting: one rule ---------------------------------------------------
  *
  * A state may declare `budgetMs`, and when the tab has been in it for that
@@ -201,7 +348,7 @@ function kernelWords(st) {
  *
  *   when(st)   -- is this the state?  `st` is the status payload.
  *   enter(st)  -- draw it.  May append buttons; must not poll.
- *   frame      -- is the iframe revealed?  (absent = no)
+ *   frame      -- are the frames shown?  (absent = no)
  *   pollMs     -- ask again after this long.  (absent = nothing to wait for)
  *   budgetMs   -- how long this state may last before `expired` takes over.
  *   expired(st)-- draw the give-up state.  Same freedom as `enter`.
@@ -293,6 +440,8 @@ const STATES = [
       said.push("A new notebook is saved in the folder Lab's own file "
                 + "browser is showing.");
       say(...said);
+      drawLayout();
+      actions.appendChild(layoutButton());
       if (st.may_control) actions.appendChild(stopButton());
     },
   },
@@ -420,7 +569,7 @@ function unreachable(err) {
   currentState = "unreachable";
   actions.replaceChildren();
   cmd.hidden = true;
-  wrap.hidden = true;
+  showFrames(false);
   sayError("The notebook's state could not be read: "
            + (err.message || err));
   actions.appendChild(button("Try again", () => {
@@ -454,8 +603,7 @@ function stopButton() {
       actions.appendChild(recheckButton());
       return;
     }
-    frame.src = "about:blank";
-    framedKey = null;
+    blankLab();
     currentState = null;
     refresh();          // the table decides what comes next, not a number here
   });
@@ -466,16 +614,19 @@ function stopButton() {
  *  branch nothing can reach. */
 const pick = (st) => STATES.find((s) => s.when(st));
 
+/** The status the page last drew, for the layout's switch to draw again. */
+let drawn = null;
+
 function render(st) {
+  drawn = st;
   actions.replaceChildren();
   cmd.hidden = true;
   stopPolling();
-  // NOTHING RUNNING MEANS NOTHING TO SHOW.  Whatever is in the frame now
-  // belongs to a server that is gone; blank it here, once, rather than
-  // leaving every later branch to remember.
+  // NOTHING RUNNING: whatever is in the frames belongs to a server that is
+  // gone; blanked here, once, rather than leaving every later branch to
+  // remember.
   if (!st.running) {
-    if (frame.src && frame.src !== "about:blank") frame.src = "about:blank";
-    framedKey = null;
+    blankLab();
   } else {
     // THE START WORKED, SO STOP COUNTING -- the one place this is cleared.
     startAsked = false;
@@ -486,7 +637,7 @@ function render(st) {
   if (s.name !== currentState) { currentState = s.name; enteredAt = now; }
   const spent = now - enteredAt;
 
-  wrap.hidden = !s.frame;
+  showFrames(Boolean(s.frame));
   if (s.budgetMs && spent >= s.budgetMs) {
     s.expired(st);
     return;                       // a give-up state waits for a person

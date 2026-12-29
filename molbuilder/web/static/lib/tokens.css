@@ -106,6 +106,10 @@
     /* The rail beside a page's main column (`.page-aside`,
      * form-components.css) -- Task setup's and the Transport tab's. */
     --page-aside-w:  clamp(20rem, 30vw, 25rem);
+    /* The drag edge (`.drag-edge`, page-shell.css): the strip drawn, and
+     * the wider one around it that catches the pointer. */
+    --drag-edge-w:   var(--space-xs);
+    --drag-edge-hit: var(--space-sm);
 
     /* ---- Spacing scale — A 4px GRID ------------------------------
      * Every step is a whole number of 4px units, so any two spacings in
@@ -210,6 +214,9 @@
     --ps-shadow-drawer:     4px 0 12px rgba(0, 0, 0, 0.4);
     --ps-shadow-toggle:     0 2px 6px rgba(0, 0, 0, 0.3);
     --ps-backdrop:          rgba(0, 0, 0, 0.5);
+    /* The drawer's toggle: its size, and its distance from the corner. */
+    --ps-toggle-size:       2.75rem;
+    --ps-toggle-inset:      var(--space-sm);
 
     /* --- The tab line (lib/tabs.css; web/tabs.md § 1) ---
      * A chain of segments, each an arrow over the next: the head, the page's
@@ -378,6 +385,10 @@
     /* --- Transport tab (transport/style.css) --- */
     --tr-bias-num-w:    8ch;     /* a start / stop / step box: the volts it holds */
     --tr-offer-min-w:   12rem;   /* the swap-electrodes offer's button */
+    /* --- JupyterLab page (jupyternb/style.css; web/jupyter.md § 4.4) --- */
+    /* A tab beside Lab, and Lab beside it: 480 px, the narrowest of the
+     * widths ui-contract.md § 3 measures the tabs at. */
+    --nb-beside-least-w: 30rem;
     /* --- Trajectory viewer (lib/trajectory/trajectory-inspector.css) --- */
     --traj-plot-h:      clamp(200px, 24vh, 260px); /* one of the plots row's charts */
     --traj-plot-min:    280px;    /* a plots-row cell's floor before it stacks */

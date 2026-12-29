@@ -353,8 +353,12 @@ touch it. The parts:
   what makes its color honest). Its behavior is owned by
   [`execution/checkpointing.md`](?doc=execution/checkpointing.md) — § 5 the
   workflow, § 11 the invariants; this doc owns where it sits.
-- **Layout** — a drag handle resizes the sidebar (double-click resets), a toggle
-  collapses it on desktop, and on a narrow screen it becomes a drawer. The
+- **Layout** — a drag edge resizes the sidebar (put back, at its default width, `--ps-w`;
+  the one drag edge, [`web/runtime.md`](?doc=web/runtime.md) § 3), a toggle
+  collapses it on desktop, and on a narrow screen it becomes a drawer, its
+  button at the page's top-left corner, over the banner — on a page shown
+  beside Lab, where no banner is drawn, the page leaves the button its room
+  at its top ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4). The
   width is kept in this browser after it closes, the collapse and the filter
   for the session (`pagePrefs`, [`web/runtime.md`](?doc=web/runtime.md) § 3). While
   an operation is in flight the page's busy fence covers the whole window, the
@@ -659,8 +663,11 @@ from the row's `⋯` menu.)*
 
 - `test_sidebar_e2e.py` — in the browser: each tab back to its own folder and file
   (§ 2), a project deleted only once its name is typed, the create bar's
-  project, folder and upload, and a row's `⋯` menu closed by a scroll that
-  moves its row and by no other (§ 4).
+  project, folder and upload, a row's `⋯` menu closed by a scroll that
+  moves its row and by no other (§ 4), and the sidebar's edge moved by an
+  arrow key and put back by Enter (the one drag edge,
+  [`web/runtime.md`](?doc=web/runtime.md) § 3;
+  [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4.1).
 - `test_projects_public_surface_js.py` — what the public calls do, fed the real
   files routes: a change that landed announces the folders it changed, a
   refused one announces nothing, a commit names the whole path and moves the

@@ -26,7 +26,14 @@ It loads, in order:
    `form-components.css`;
 4. the command a person types — a `molbuilder-typed` meta the runtime's `typed`
    reads ([`web/runtime.md`](?doc=web/runtime.md) § 3);
-5. the runtime and the status writer.
+5. the runtime and the status writer;
+6. the mark of a page shown beside Lab (`lib/beside-lab.js`): a page in the
+   frame the JupyterLab page sets beside Lab marks its `<html>`
+   (`data-beside-lab`) before it is drawn, and it is drawn with no banner
+   (the shell's sheet) and no tab line (the tab line's sheet)
+   ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
+   The mark's name is published as `molbuilder.besideLab.MARK`, the one
+   spelling the JupyterLab page marks its frame with.
 
 It also declares the app's icon, `lib/icon.svg`, so a browser that takes a
 declared icon asks the server for no `/favicon.ico`, which it does not have.
@@ -36,9 +43,7 @@ not include that partial, declare the same file *(the person, 2026-12-23)*.
 The rest every page uses — the element builder, the page's kept values, the tab
 line's menu, the tab strip, the one list, the server's reader, the path door,
 the notifications, the one confirm — the shared header loads
-(`_app_header.html`). A page shown beside Lab, in a frame of the JupyterLab
-page, draws no banner and no tab line of its own
-([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4). MolView's demo page
+(`_app_header.html`). MolView's demo page
 stands alone, outside the app, and lists its own.
 
 **A page adds its own sheets and scripts after these, and the order of its own
@@ -62,7 +67,7 @@ flowchart TD
 | Layer | Owns |
 |---|---|
 | `lib/tokens.css` | **only** the design tokens — every color, spacing, size, and type value (§ 2). Nothing else. |
-| `lib/page-shell.css` | the shell (`body`, `.app-header` — the banner, a class, because a bare `header` selector would dress every `<header>` on the page — `main`), the generic form controls and the button's two variants (`.primary`, `.danger` — a dialog opens on every page, and its answer wears one, § 11), `.card`, the `.status` message severities, **the finding row (`.issues-panel`, `.issue-item[data-severity]`)** — one renderer for every surface needs one stylesheet on every surface, and `/results` loads no form sheet but mounts MolView, which draws notices through that renderer — the app-shell + sidebar dock geometry, `.card-row`, the spinner, **the toggle button** (`.toggle-button`, a button that stays pressed — `aria-pressed`) and **the number table** (`.num-table`, numbers in columns — the transport report's tables, the frame-set card on the Transport tab, Task setup and the Results tab) *(2026-10-10)*. |
+| `lib/page-shell.css` | the shell (`body`, `.app-header` — the banner, a class, because a bare `header` selector would dress every `<header>` on the page — `main`), the generic form controls and the button's two variants (`.primary`, `.danger` — a dialog opens on every page, and its answer wears one, § 11), `.card`, the `.status` message severities, **the finding row (`.issues-panel`, `.issue-item[data-severity]`)** — one renderer for every surface needs one stylesheet on every surface, and `/results` loads no form sheet but mounts MolView, which draws notices through that renderer — the app-shell + sidebar dock geometry, `.card-row`, the spinner, **the toggle button** (`.toggle-button`, a button that stays pressed — `aria-pressed`) and **the number table** (`.num-table`, numbers in columns — the transport report's tables, the frame-set card on the Transport tab, Task setup and the Results tab) *(2026-10-10)* and **the drag edge** (`.drag-edge`, an edge a person drags to set a width, `lib/drag-edge.js`, [`web/runtime.md`](?doc=web/runtime.md) § 3). |
 | `lib/form-components.css` | the **shared form-page widgets** — the form grid, hints, the viewer chrome, the engine strip (`.tabs` / `.tab-btn` / `.tab-panel`, whose behaviour is `lib/tab-strip.js`), the two-column page and its travelling rail (`.page-cols` / `.page-main` / `.page-aside`, Task setup's and the Transport tab's — `--page-aside-w`), and the one findings rule only a form can use (a finding sitting beside its `.schema-field` control). |
 | `lib/<module>/*.css`, `lib/<component>.css` | each component's own sheet (the projects sidebar's, MolView's `lib/molview/molview.css`, the form renderer's `lib/form-schema.css`, the presenters' `lib/inspectors/*.css`, …), class-prefixed so they don't collide. |
 | `<tab>/style.css` | **composition only** — arranging a page: max-width, centering, per-instance token values. |
@@ -197,6 +202,11 @@ hits a magic width. Three mechanisms carry most of it:
   **If a block's width is set by its container rather than the window, a media
   query is the wrong instrument**, and a `minmax(0, 1fr)` floor does not save it
   (measured: it does not).
+
+Every tab, as it opens empty, is measured to fit at four window widths —
+1600, 1024, 768 and 480 px, the last a phone's — its body never scrolling
+sideways
+(`tests/test_layout_fits_e2e.py`).
 
 There are still a handful of real screen-width breakpoints, for the things that
 genuinely depend on the whole viewport:
@@ -364,7 +374,9 @@ own `[hidden]` guard (§ 6).
   being typed in glows (`--focus-ring`, the shell's input rule, which no field
   adds a ring to); the ring a control draws when the keys reach it is
   `--focus-outline`, its offset its own. One ring keeps a colour of its own: the projects sidebar's edge tab,
-  drawn in the accent, where an accent ring would not show.
+  drawn in the accent, where an accent ring would not show. A drag edge
+  (`.drag-edge`), a strip a few pixels wide, draws no ring: the keys on it
+  light it, as a drag does.
 - **Rhythm** — spacing, type sizes, and radii all come from the `--space-*` /
   `--text-*` / `--radius*` scales. **Spacing is a 4px grid**: every step is
   a whole number of 4px units, so any two spacings are commensurable and a
@@ -403,7 +415,11 @@ listener scope (`listeners`, the inspector's
 `inspectorLifecycle.listeners()`), so the owner's dispose removes them with its
 own. A link that goes to another page is not a tab: the app's page links are a
 `nav` whose current page is `aria-current="page"`. MolView's panel switch is a
-radio group, which the browser already gives one tab stop and the arrow keys. A
+radio group, which the browser already gives one tab stop and the arrow keys.
+An edge dragged to set a width (`lib/drag-edge.js`,
+[`web/runtime.md`](?doc=web/runtime.md) § 3) is a stop: an arrow moves it a
+step, as a drag of that distance does; Enter puts it back, as a double-click
+does. A
 tree's rows are focusable `treeitem`s carrying `aria-expanded` and
 `aria-selected`, Enter picking, the arrows moving and opening.
 

@@ -5,8 +5,8 @@
  * "projects">`` server-side, and the sidebar is an in-flow flex child of the
  * ``.app-body`` row, BELOW the nav -- pure CSS, correct on the first paint (no
  * fixed positioning, no JS-measured offset, so no flash).  This sheet owns the
- * projects-sidebar's OWN styling (palette, header, list, resize handle, edge
- * tabs) + the narrow-viewport DRAWER (@media max-width: 785px, where the aside
+ * projects-sidebar's OWN styling (palette, header, list, the resize
+ * handle's place, edge tabs) + the narrow-viewport DRAWER (@media max-width: 785px, where the aside
  * becomes a position:fixed slide-in overlay) + the desktop in-flow override.
  *
  * Markup contract:  templates/_projects_sidebar.html
@@ -49,14 +49,12 @@
 
 /* ---- Width-resize handle ------------------------------------------
  *
- * Thin draggable strip on the right edge.  4px hit area widened to
- * 8px via a transparent ::before so the cursor catches without
- * having to pixel-aim.  Hovering shows a faint accent line so the
- * affordance is discoverable.  Dragging persists the new width to
- * localStorage under ``molbuilder.projects_sidebar_width`` (px).
- *
- * Width bounds enforced in JS: 14rem min (entries stay readable),
- * 40rem max (sidebar doesn't dominate the viewport).
+ * The one drag edge (`.drag-edge`, page-shell.css: its strip, the wider
+ * strip that catches the pointer, its light), placed here on the sidebar's
+ * right edge, over the sidebar's contents: its `position: absolute` takes
+ * the place of the shell's `relative` on purpose -- still positioned, so the
+ * wider strip is drawn around it.  Where its width is kept and its
+ * bounds are the sidebar script's.
  *
  * The handle is HIDDEN when the sidebar is collapsed (you can't
  * resize what's not visible) and on narrow viewports where the
@@ -67,27 +65,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  width: 4px;
-  cursor: ew-resize;
-  background: transparent;
   z-index: 10;
-  transition: background 0.12s;
-}
-.ps-resize-handle::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: -2px;
-  bottom: 0;
-  width: 8px;          /* generous hit area so mouse catches easily */
-}
-.ps-resize-handle:hover,
-body.is-projects-sidebar-resizing .ps-resize-handle {
-  background: var(--accent);
-}
-body.is-projects-sidebar-resizing {
-  cursor: ew-resize;
-  user-select: none;   /* dragging shouldn't accidentally select text */
 }
 body.is-projects-sidebar-collapsed .ps-resize-handle,
 body.has-mobile-sidebar-open .ps-resize-handle {
@@ -988,11 +966,11 @@ body.is-projects-sidebar-collapsed .ps-edge-tab--reopen {
   .ps-mobile-toggle {
     display:         block;
     position:        fixed;
-    top:             0.5rem;
-    left:            0.5rem;
+    top:             var(--ps-toggle-inset);
+    left:            var(--ps-toggle-inset);
     z-index:         95;
-    width:           2.75rem;
-    height:          2.75rem;
+    width:           var(--ps-toggle-size);
+    height:          var(--ps-toggle-size);
     padding: 0;
     border:          1px solid var(--ps-border);
     border-radius: var(--radius);
@@ -1008,6 +986,15 @@ body.is-projects-sidebar-collapsed .ps-edge-tab--reopen {
     background:      var(--ps-hover);
     outline:         none;
     border-color:    var(--ps-fg);
+  }
+
+  /* BESIDE LAB (`web/jupyter.md` § 4.4) the banner the toggle lies over on
+   * a page standing alone is not drawn: the page leaves the toggle its room
+   * above every row it draws, the notifications' too, so it covers none of
+   * the page.  A page that offers no sidebar shows no toggle, and keeps its
+   * top. */
+  html[data-beside-lab] body[data-sidebars] {
+    padding-top: calc(var(--ps-toggle-size) + 2 * var(--ps-toggle-inset));
   }
 
   /* Backdrop: visible only when the drawer is open.  Click anywhere

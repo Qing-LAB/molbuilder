@@ -81,9 +81,10 @@ headers are dropped: nothing outside the page is answered.
 
 **The frame is the page's own origin**: `<base>/lab/tree/<folder>`, `<base>`
 being `/jupyter`. Every answer passed through carries `X-Frame-Options:
-SAMEORIGIN`, as molbuilder's own pages do, and `frame-ancestors 'self'` where
-Jupyter sent no policy of its own — so the page may frame it and nothing else
-may. The JupyterLab page's security policy is
+SAMEORIGIN`, as molbuilder's own pages do, and keeps Jupyter's own security
+policy, so molbuilder's page policy never lands on Lab; where Jupyter sent
+none, the pass-through adds `frame-ancestors 'self'` alone — the page may
+frame it and nothing else may. The JupyterLab page's security policy is
 every page's.
 
 ### 2.1 Jupyter's own port, and what collides with it
@@ -216,7 +217,7 @@ contract; row 10 is reached without a payload, so it is not in `STATES`.
 | 1 | **env-missing** | the env is not installed | the install command — the env is **opt-in**, so this is ordinary and not an error | 60 s |
 | 2 | **not-yours** | running and answering, and this viewer may not control it | that using a kernel is an admin action (§ 6). Nothing is framed: every `/jupyter/` request would be refused | 30 s |
 | 3 | **opening** | answering, **nothing to restore**, and the projects sidebar has not resolved its root | *"Opening JupyterLab…"* | the sidebar's answer ([`web/projects.md`](?doc=web/projects.md) § 5) → 4; when the sidebar cannot resolve the root, 4 at the projects root |
-| 4 | **framed** | running and answering | the framed JupyterLab, what it has open, and a Stop button *if this viewer may control it* | 30 s heartbeat |
+| 4 | **framed** | running and answering | the framed JupyterLab, what it has open, the layout's switch (§ 4.4), and a Stop button *if this viewer may control it* | 30 s heartbeat |
 | 5 | **starting** | the process is up but not serving | *"…up but not answering yet"* | 1.5 s, **30 s** → wedged, with **Check again** and Stop |
 | 6 | **asked** | Start was clicked and nothing is up yet | *"Starting…"* | 1.2 s, **15 s** → the port clash if there is one (§ 2.1), else *"none started"* naming **both** logs, with **Check again** |
 | 7 | **unsupervised** | no supervisor to hold a notebook | that `serve start` is what gives it one. **Not** `jupyter start` — that verb signals the supervisor, so it is the one command guaranteed to fail here | 30 s |
@@ -396,37 +397,47 @@ in one browser window, so Lab still shows in one place *(the person,
 show?")*.
 
 **Two layouts, one page.** The JupyterLab page keeps its banner and tab line.
-Under them Lab has the whole width — **whole**, the page as it is today and
-its layout until the person asks for the other — or shares it — **beside a
+Under them Lab has the whole width — **whole**, the page's layout until the
+person asks for the other — or shares it — **beside a
 tab**: on the left a frame showing one molbuilder tab, on the right Lab, and
 between them a boundary the person drags. One button switches, its words the
 layout it brings: *Show a tab beside Lab*, *Give Lab the whole width*. It is
 offered in state 4, *framed* (§ 4.0), alone: in every other state there is no
-Lab to set beside anything, and the page reads as it does today.
+Lab to set beside anything.
 
 **The layout never reloads Lab.** Switching layouts, dragging the boundary
 and changing the tab on the left resize the two frames or load the left one;
 Lab's frame stays in the page, never taken out and put back, since a frame
 taken out of the page is a reload. Its open documents, its kernels and its
-layout (§ 4.1) are untouched.
+layout (§ 4.1) are untouched. A heartbeat (§ 4.0) that finds the Lab the
+page shows loads neither frame: the tab on the left is loaded when the person
+chooses one, or put back at the tab kept when Lab comes back after it was
+gone. A tab the browser could not load leaves both shown. A
+state that only hides Lab — Lab not answering for a moment, a status the
+page could not read — hides the tab beside it too, and shows both again as
+they were; Lab stopped or gone takes the tab on the left out with it.
 
 **The tab line follows the layout.**
 
 - *Beside a tab*: a tab chosen on the line — on the ribbon or in the menu of
   groups ([`web/tabs.md`](?doc=web/tabs.md) § 1) — opens in the left frame,
-  and the line shows that tab's group, that tab lit, and JupyterLab lit at
-  its right end: both are on screen. A click that asks for a new browser tab
+  and the line shows that tab's group, that tab lit and marked current
+  (`aria-current="true"`), and JupyterLab lit at its right end, still the
+  page (`"page"`): both are on screen. A click that asks for a new browser tab
   (a modifier key, the middle button) still opens one.
-- *Whole*: a tab chosen leaves the page, as today; Lab's layout is there when
-  the person comes back (§ 4.1).
+- *Whole*: a tab chosen leaves the page; Lab's layout is there when the
+  person comes back (§ 4.1).
 - The left frame never shows the JupyterLab page itself: Lab is framed once.
 
 **The page on the left** is the page its tab serves, at the frame's width. It
 reflows as at any width ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 3)
-— the projects sidebar docked or a drawer as the frame's width decides — and
+— the projects sidebar docked or a drawer as the frame's width decides, the
+drawer's button given its room at the page's top
+([`web/projects.md`](?doc=web/projects.md) § 4, *Layout*) — and
 its busy cover, messages and dialogs are its own, inside its frame. It draws
 no banner and no tab line: the JupyterLab page's line is the one. A page
-knows it is shown beside Lab by being in a frame of molbuilder's own page, so
+knows it is shown beside Lab by being in the frame the JupyterLab page sets
+beside Lab ([`web/ui-contract.md`](?doc=web/ui-contract.md) § 1, item 6), so
 a link followed inside it to another tab is drawn the same way, and the line
 lights the tab the frame now shows.
 
@@ -435,26 +446,34 @@ lights the tab the frame now shows.
 browser; the layout and the tab on the left for this browser tab's session.
 Reloading the page or coming back to it brings them back. The first time
 beside, the left frame shows the landing tab (`TABS[0]`, Molbuilder). The
-boundary is dragged as the sidebar's edge is
-([`web/projects.md`](?doc=web/projects.md) § 4, *Layout*): a double-click puts it
-back in the middle, and neither side is ever narrower than its least width, a
-token.
+boundary is moved as the sidebar's edge is, by the one drag edge
+([`web/runtime.md`](?doc=web/runtime.md) § 3;
+[`web/projects.md`](?doc=web/projects.md) § 4, *Layout*); put back, it is in the
+middle. Neither side is narrower than its least width, the page's token
+`--nb-beside-least-w`: 480 px, the narrowest of the widths
+[`web/ui-contract.md`](?doc=web/ui-contract.md) § 3 measures the tabs at; a
+page too narrow for both shares its width equally.
 
 **What it costs:**
 
 - **The address bar and Back.** The address stays `/jupyternb`; the tab on
   the left is not in it, so a tab beside Lab is not a link to share. The
   browser keeps a frame's pages in the window's history, so Back first steps
-  the left frame back through the tabs it showed, then leaves the page.
-- **molbuilder's pages may be framed by molbuilder's own pages.** Every page
-  answers `frame-ancestors 'self'` and `X-Frame-Options: SAMEORIGIN` in place
-  of `'none'` and `DENY` ([`web/web-api.md`](?doc=web/web-api.md) § 2); a
-  page of any other origin still cannot frame them.
+  the left frame back through the tabs it showed, then leaves the page. Given
+  the whole width, the left frame is gone but its steps stay in the window's
+  history: Back passes them, nothing changing on screen, before it leaves.
+- **molbuilder's pages may be framed by molbuilder's own pages**, and by no
+  page of any other origin ([`web/web-api.md`](?doc=web/web-api.md) § 2).
 - **Each tab is read at part of the width.** A page the left frame narrows
   reflows as the narrow layouts do; the person widens it by the boundary.
 
-Measured before it is built: Lab's own layout at half the width (Lab has a
-narrow mode of its own), and Back through the left frame.
+**Measured** (2026-12-29, JupyterLab 4.6.6, a 1440 px window, a frame beside
+Lab's as this page sets one): at half the width Lab keeps its document tab
+bar, no mode of its own taking over, and below 760 px lays a cell's prompt
+above its input; its side panel keeps the width it had, so with Lab's file
+browser closed a notebook has about 640 px. A frame put beside Lab's, or
+taken out, reloads nothing in it. Back stepped the left frame back through
+the tabs it showed, Lab untouched, and then left the page.
 
 ## 5. The control surface
 
@@ -711,7 +730,11 @@ extension built against a `plotly` the notebook env does not have.
 Held on the road by `tests/test_notebook_through_one_port_e2e.py`: `serve
 start` and `jupyter start` as a person types them, then a real browser on
 molbuilder's one port — the tab frames JupyterLab from its own origin and a
-cell run in it answers, and Jupyter's own port answers this machine only.
+cell run in it answers, and Jupyter's own port answers this machine only —
+and the tab beside Lab (§ 4.4): its page drawn without a banner or a line of
+its own, the line following the layout, neither frame reloaded by it, and
+its boundary, dragged across Lab, ending where it is let go, and Lab still
+shown when a tab beside it could not load.
 
 **An env built before the analysis stack was added to the recipe** has a
 kernel that cannot `import numpy`. Either verb adds what such an env lacks:

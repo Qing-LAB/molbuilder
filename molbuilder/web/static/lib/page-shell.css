@@ -143,6 +143,10 @@ body {
  * (a `display` rule beats the attribute in the author cascade). */
 .app-header .app-account__reload[hidden] { display: none; }
 
+/* A PAGE SHOWN BESIDE LAB draws no banner: the JupyterLab page's is the one
+ * (`lib/beside-lab.js` marks it; `ui-contract.md` § 1, item 6). */
+html[data-beside-lab] .app-header { display: none; }
+
 /* ---- Main layout container -------------------------------------- */
 
 main {
@@ -282,6 +286,43 @@ body[data-sidebars][data-sidebars-hidden] .sidebar-rail {
         z-index: auto;
         flex: 0 0 auto;          /* natural width, no grow/shrink */
     }
+}
+
+/* ---- The drag edge -- an edge a person drags to set a width -------------
+ * One look for every such edge, and one behaviour (`lib/drag-edge.js`,
+ * `runtime.md` § 3): a thin strip, lit when pointed at, dragged or holding
+ * the keys, caught by a wider strip around it, so the pointer need not land
+ * on its pixels; positioned, so that strip is drawn around it, and placed by
+ * the sheet that uses it.  While
+ * one drags the page wears `is-dragging-edge`: the cursor stays the edge's,
+ * no text is selected, and the page's frames pass the pointer to the page.
+ * Its users: `runtime.md` § 3. */
+.drag-edge {
+    position: relative;
+    width: var(--drag-edge-w);
+    cursor: ew-resize;
+    transition: background var(--hover-time);
+}
+.drag-edge::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc((var(--drag-edge-w) - var(--drag-edge-hit)) / 2);
+}
+.drag-edge:hover,
+.drag-edge:focus-visible,
+.drag-edge.is-dragging {
+    background: var(--accent);
+}
+.drag-edge:focus-visible {
+    outline: none;                      /* lit, as a drag lights it */
+}
+body.is-dragging-edge {
+    cursor: ew-resize;
+    user-select: none;
+}
+body.is-dragging-edge iframe {
+    pointer-events: none;
 }
 
 /* ---- Generic card surface --------------------------------------- */

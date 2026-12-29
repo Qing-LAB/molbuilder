@@ -76,7 +76,7 @@
     <div class="app-tabs__menu">
       {% for place in groups -%}
       <div class="app-tabs__group">
-        <button type="button" class="app-tabs__item{% if place is sameas line.here %} is-active{% endif %}" aria-expanded="false">{{ place.group }}</button>
+        <button type="button" class="app-tabs__item{% if place is sameas line.here %} is-active{% endif %}" data-group="{{ place.group }}" aria-expanded="false">{{ place.group }}</button>
         <div class="app-tabs__group-tabs">
           {% for tab in place.tabs -%}
           <a href="{{ tab.path }}" class="app-tabs__item{% if active_tab == tab.key %} is-active{% endif %}">{{ tab.label }}</a>
@@ -86,13 +86,20 @@
       {% endfor -%}
     </div>
   </details>
-  <div class="app-tabs__ribbon">
-    {% for tab in line.here.tabs -%}
+  {#- THE SECOND STAGE: the ribbon of the page's group -- or, on a page that
+      shows a tab beside it (`shows_a_tab_beside`, JupyterLab's:
+      `web/jupyter.md` § 4.4), every group's ribbon, the first group's
+      shown, so the line can show the group of the tab beside it
+      (`molbuilder.tabLine`, `lib/app-tabs.js`). -#}
+  {% for place in (groups if shows_a_tab_beside else [line.here]) -%}
+  <div class="app-tabs__ribbon" data-group="{{ place.group }}"{% if place is not sameas line.here %} hidden{% endif %}>
+    {% for tab in place.tabs -%}
     <a href="{{ tab.path }}"
        class="app-tab{% if active_tab == tab.key %} is-active{% endif %}"
        {% if active_tab == tab.key %}aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor -%}
   </div>
+  {% endfor -%}
   {% for place in tab_line | selectattr("group", "none") -%}
   {% set tab = place.tabs[0] -%}
   <a href="{{ tab.path }}"
@@ -108,7 +115,8 @@
     § 3): loaded here, before any page's own script reads it. -#}
 <script src="{{ url_for('static', filename='lib/page-prefs.js') }}"></script>
 {#- ...and THE TAB LINE'S MENU (`lib/app-tabs.js`, `web/tabs.md` § 1): a
-    group's tabs opened beside it; the menu closed on anything outside it. -#}
+    group's tabs opened beside it; the menu closed on anything outside it;
+    and a tab shown beside the page lit (`molbuilder.tabLine`). -#}
 <script src="{{ url_for('static', filename='lib/app-tabs.js') }}"></script>
 {#- THE ONE TAB STRIP every page's strips are mounted with (`lib/tab-strip.js`,
     § 4.1), loaded once here, where every page includes it. -#}

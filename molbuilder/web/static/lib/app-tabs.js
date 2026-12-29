@@ -11,6 +11,17 @@
  * brings it back open -- and by Escape, which gives the keys back to its head
  * when they were in it. However it closes, no group stays open in it.
  *
+ * AND A TAB SHOWN BESIDE THE PAGE (`web/jupyter.md` § 4.4), for the page
+ * that shows one -- JupyterLab's, whose header draws every group's ribbon,
+ * the first group's shown: `molbuilder.tabLine.light(path)` lights the tab at
+ * `path` -- its group named by the head and lit in the menu, its ribbon
+ * shown, the tab lit there and in the menu -- and `light(null)` gives the
+ * line back to the page; `openWith(open)` has a tab chosen on the line, by
+ * a plain click on the ribbon or in the menu, handed to `open(href)` in
+ * place of the page leaving, the menu closed -- a click that asks for a new
+ * browser tab is the browser's still -- and `openWith(null)` lets the line
+ * lead away again.
+ *
  * A CLASSIC SCRIPT the header loads after the line.
  */
 (function (root) {
@@ -70,4 +81,52 @@
         closeUnless(null);
         if (keysInside) stage.querySelector("summary").focus();
     });
+
+    /* ---- A tab shown beside the page ------------------------------------ */
+
+    var TAB_OF_A_GROUP = "nav.app-tabs .app-tabs__group-tabs a, "
+                       + "nav.app-tabs .app-tabs__ribbon a";
+    var nav = doc.querySelector("nav.app-tabs");
+    var ownRibbon = nav.querySelector(".app-tabs__ribbon:not([hidden])");
+    var opener = null;
+
+    function light(path) {
+        var shown = ownRibbon;
+        nav.querySelectorAll(TAB_OF_A_GROUP).forEach(function (tab) {
+            var here = path !== null && tab.pathname === path;
+            tab.classList.toggle("is-active", here);
+            if (!tab.closest(".app-tabs__ribbon")) return;
+            if (here) {
+                shown = tab.closest(".app-tabs__ribbon");
+                tab.setAttribute("aria-current", "true");
+            } else {
+                tab.removeAttribute("aria-current");
+            }
+        });
+        nav.querySelectorAll(".app-tabs__ribbon").forEach(function (ribbon) {
+            ribbon.hidden = ribbon !== shown;
+        });
+        nav.querySelectorAll(".app-tabs__group > button").forEach(function (group) {
+            group.classList.toggle("is-active",
+                                   group.dataset.group === shown.dataset.group);
+        });
+        nav.querySelector(".app-tabs__head").textContent = shown.dataset.group;
+    }
+
+    function openWith(open) { opener = open; }
+
+    doc.addEventListener("click", function (event) {
+        if (!opener || event.defaultPrevented || event.button !== 0
+                || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+        var tab = event.target.closest && event.target.closest(TAB_OF_A_GROUP);
+        if (!tab) return;
+        event.preventDefault();
+        closeUnless(null);
+        opener(tab.getAttribute("href"));
+    });
+
+    root.molbuilder = root.molbuilder || {};
+    root.molbuilder.tabLine = Object.freeze({ light: light, openWith: openWith });
 })(window);

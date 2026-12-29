@@ -183,6 +183,14 @@ its readers.
   Results tab's trajectory line (`outcome`, `lib/trajectory/core.js`
   `_withRunNotes`) and the hand-over (`toneOf`) (`science/validation.md` R2a,
   `web/molview.md` § 6.8).
+- `lib/drag-edge.js` `dragEdge` — every edge dragged to set a width, by
+  mouse and by keys: the projects sidebar's on every tab and the JupyterLab
+  page's boundary (`web/runtime.md` § 3), so a change is asked at both (the
+  sidebar's keys test, the boundary's drag test).
+- The framing headers, set on every answer by the app's one hook
+  (`web/web-api.md` § 2): molbuilder's pages framed by its own pages only;
+  the JupyterLab page's tab beside Lab rests on them, and the pass-through
+  keeps Jupyter's own (`web/jupyter.md` § 2).
 - `lib/plot-box.js` `draw` — every Results chart but the spectrum's: its box,
   its toolbar, each y-axis title fitted to its panel (`web/results.md`
   § 1.3); the spectrum chart's sealed copy keeps the same rule

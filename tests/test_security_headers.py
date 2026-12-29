@@ -20,7 +20,7 @@ _POLICY = {
     "connect-src": ["'self'"],
     "font-src": ["'self'"],
     "object-src": ["'none'"],
-    "frame-ancestors": ["'none'"],
+    "frame-ancestors": ["'self'"],
     "base-uri": ["'self'"],
     "form-action": ["'self'"],
 }
@@ -36,12 +36,15 @@ _POLICY = {
 def test_every_response_carries_the_security_headers(web_client, path, more):
     """`app.py`'s `_add_security_headers`, on an API answer and on pages:
     scripts only from molbuilder's own origin and never inline, no plugins,
-    no framing, no cross-origin fetch, no MIME sniffing, the referrer kept
-    to the origin -- every directive `web-api.md` § 2 states, on every page,
-    the one that frames the notebook included.
+    framed by molbuilder's own pages alone, no cross-origin fetch, no MIME
+    sniffing, the referrer kept to the origin -- every directive `web-api.md`
+    § 2 states, on every page, the one that frames the notebook included.
 
     MUTATIONS THIS MUST FAIL AGAINST: a directive loosened in the policy
-    every page carries; the notebook page given a policy of its own."""
+    every page carries; the notebook page given a policy of its own;
+    framing refused again (`'none'`, `DENY`), which leaves the tab beside
+    Lab blank (`web/jupyter.md` § 4.4), or allowed beyond molbuilder's
+    origin."""
     r = web_client.get(path)
     assert r.status_code == 200, (path, r.status_code)
     csp = r.headers.get("Content-Security-Policy", "")
@@ -49,7 +52,7 @@ def test_every_response_carries_the_security_headers(web_client, path, more):
                   for d in (p.strip() for p in csp.split(";")) if d}
     assert directives == {**_POLICY, **more}, csp
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
-    assert r.headers.get("X-Frame-Options") == "DENY"
+    assert r.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert r.headers.get("Referrer-Policy") == "same-origin"
 
 

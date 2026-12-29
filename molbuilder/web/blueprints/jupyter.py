@@ -261,12 +261,12 @@ def _not_answering():
 
 def _framed(headers) -> None:
     """Every answer passed through may be framed by its own origin, which is
-    molbuilder's page, and by nothing else (`jupyter.md` § 2): Jupyter's
-    ``frame-ancestors`` where it sent none, and ``X-Frame-Options:
-    SAMEORIGIN`` in place of the ``DENY`` molbuilder's own pages send."""
+    molbuilder's page, and by nothing else (`jupyter.md` § 2): Jupyter's own
+    policy kept, and ``frame-ancestors 'self'`` where it sent none, so the
+    pages' own policy, which the app's hook adds to an answer that has none,
+    never lands on Lab."""
     if "Content-Security-Policy" not in headers:
         headers["Content-Security-Policy"] = "frame-ancestors 'self'"
-    headers["X-Frame-Options"] = "SAMEORIGIN"
 
 
 def _forward(port: int):

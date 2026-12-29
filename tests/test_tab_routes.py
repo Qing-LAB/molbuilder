@@ -104,12 +104,16 @@ def _line_on(page_path):
 def _line_drawn(body):
     """The line as a page draws it: each head, group, and link of the nav in
     document order, by what the person meets -- its kind, where it goes, its
-    words, whether it is lit, whether it is the page they are on.
+    words, whether it is lit, whether it is the page they are on.  A ribbon
+    drawn hidden is not met: JupyterLab's page draws every group's, the
+    first group's shown (`web/jupyter.md` § 4.4).
 
     NOTE: the regex relies on each head, group and link holding plain text
     only (no nested ``<svg>`` icons etc.)."""
     nav = body[body.index('<nav class="app-tabs"'):]
     nav = nav[:nav.index("</nav>")]
+    nav = re.sub(r'<div class="app-tabs__ribbon"[^>]*\bhidden\b.*?</div>', "",
+                 nav, flags=re.S)
     drawn = []
     for tag, attrs, words in re.findall(
             r"<(summary|button|a)\b([^>]*)>([^<]*)<", nav):

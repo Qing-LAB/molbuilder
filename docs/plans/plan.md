@@ -31,9 +31,9 @@ row's id in the 2026-12-17 consolidation's files.
 
 ---
 
-## ▶ Where we are *(2026-12-28)*
+## ▶ Where we are *(2026-12-29)*
 
-**2.117.1** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.118.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -81,7 +81,9 @@ of dead code removed; 2.116.5 a Raman run with a fixed number of unpaired electr
 jobs launched from this machine and the account's other queue jobs, read on opening, on Refresh and after each act,
 Stop, Messages, Log, Forget and Cancel, a calculation folder's groups launched through the terminal's one entry, the
 scheduler asked once for all; 2.117.1 the tab line in two stages — the page's group, its head a menu of the groups,
-then the group's tabs, JupyterLab at the right end. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+then the group's tabs, JupyterLab at the right end; 2.118.0 JupyterLab beside a molbuilder tab, in one
+window — a tab on the left, Lab on the right, the boundary dragged, or Lab the whole width, the tab line
+following the left side. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
 can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
@@ -118,28 +120,7 @@ closes*).
    same in 2.116.5. Fix: ask that question of a finished run only. Its own
    small change, next. *Owner:* `engines/transport.md`
    § 3.1; `transport/compose.py`
-3. **JupyterLab beside a molbuilder tab, in one window** (the person,
-   2026-12-28: *"can we add a button on JupyterLab so it is opened in a new
-   window such that user can work on scripts as visually see results on the
-   other original window?"*; then, in place of a window of its own: *"rather
-   than fighting with multi-window support, can we make the jupyter lab frame
-   visually doing a switchable mode between split the browser width with the
-   other tab (so having the jupyterlab on the right side, while the other
-   tabs on the left, and their boundary can be shifted), or jupyter lab can
-   push to occupy the whole width when needed"*; *"just like what we are doing
-   right now / just that the iframe is half of the width"*) — the JupyterLab
-   page keeps its banner and tab line; under them, a split: on the left a
-   frame showing a molbuilder tab, on the right Lab, the boundary between
-   them dragged. While the split is on, a tab clicked on the line loads in
-   the left frame, so Lab never reloads; a button gives Lab the whole width
-   and back. What it costs: the address bar and Back follow the split page;
-   molbuilder's own pages allowed in a frame of the same origin (the framing
-   rule); each tab read at half the width. Lab still shows in one place at a
-   time *(the person, 2026-12-28: "can we make it such that only one jupyter
-   notebook window will show?")*. The design into `web/jupyter.md` first,
-   for the person's reading. *Owner:* `web/jupyter.md` § 2, § 4;
-   `templates/jupyternb.html`, `static/jupyternb/index.js`
-4. **Snapshots of the molecule's motion drawn from the page** (the person,
+3. **Snapshots of the molecule's motion drawn from the page** (the person,
    2026-12-29, after asking how a snapshot of a thermally vibrating
    molecule's atoms is made once its normal modes are found: *"put it in a
    plan for UI operation"*) — today only a script draws them
@@ -156,9 +137,9 @@ closes*).
    `web/spectra.md` § 4.3 and `engines/vibration-frames.md` § 6 first, for
    the person's reading. *Owner:* `web/spectra.md` § 4.3;
    `engines/vibration-frames.md` § 3, § 6
-5. **A short notebook template for snapshots** (the person, 2026-12-29:
+4. **A short notebook template for snapshots** (the person, 2026-12-29:
    *"yes, add the template notebook to the plan"*, answering whether to plan
-   one beside item 4) — today the one example notebook
+   one beside item 3) — today the one example notebook
    (`vibration-frames.ipynb`, § 6.1) shows every piece — thermal snapshots,
    a mode given a quantum, the set written and read back — as a tutorial and
    check of about 160 cells on two carried runs, not a fill-in. The template:

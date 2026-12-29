@@ -94,6 +94,7 @@ coloured segments, each an arrow over the next, no gap between them:
   calculation · Transport calculation*. On JupyterLab's page the line shows
   the first group, none of its tabs lit — or, with a tab beside Lab, that
   tab's group and that tab lit, a tab chosen on the line opening beside Lab
+  — `lib/app-tabs.js`'s `molbuilder.tabLine`
   ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
 
 In the menu each group opens its tabs beside it, a cascade — the group pointed
@@ -1044,12 +1045,18 @@ Documents controller are fully classic. Finishing these off is not planned.
 - `test_tab_routes.py` — every canonical tab path renders, and the tab line
   as § 1 states it on each page, written in the test's own copy of § 1: the page's group on the head; the menu of
   groups, each holding its tabs, the page's group and the page lit; the
-  ribbon of the group's tabs, the page lit and current; JupyterLab set apart.
+  ribbon of the group's tabs, the page lit and current; JupyterLab set apart
+  (a ribbon drawn hidden is not read: JupyterLab's page draws every group's, the first group's shown).
 - `test_tab_line_js.py` — the line's menu under node: a group pointed at or
   focused opens its tabs beside it, one at a time; anything outside closes
   the menu (a click a control keeps to itself, the keys moving out, a click
   into a frame, the page left), its group's tabs shut with it; Escape gives
   the keys back to its head.
+- `test_notebook_through_one_port_e2e.py` — on JupyterLab's page with a tab
+  beside Lab: a tab chosen on the ribbon or in the menu opens on the left and
+  the line names what the left frame shows, Back included; given the whole
+  width, or with Lab stopped, a tab chosen leaves the page
+  ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
 - `test_docs_tab.py` — the Documents tab: the tree (`/api/docs/toc`) holds
   every `docs/*.md` once, `read` returns text + title, and the path-safety
   gate rejects traversal / non-`.md` / outside-`docs`; the Indexes folder
