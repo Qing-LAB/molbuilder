@@ -139,6 +139,23 @@ closes*).
    notebook window will show?")*. The design into `web/jupyter.md` first,
    for the person's reading. *Owner:* `web/jupyter.md` § 2, § 4;
    `templates/jupyternb.html`, `static/jupyternb/index.js`
+4. **Snapshots of the molecule's motion drawn from the page** (the person,
+   2026-12-29, after asking how a snapshot of a thermally vibrating
+   molecule's atoms is made once its normal modes are found: *"put it in a
+   plan for UI operation"*) — today only a script draws them
+   (`v.motion(...).sample(...)`, `engines/vibration-frames.md` § 3); the page
+   and the command line write one mode's own set only (§ 6). On the Results
+   spectrum view, beside *Write frame set…*, a *Write snapshots…* for the
+   whole molecule: which modes move (every real mode, a frequency window,
+   modes dropped or added), their state (thermal at a temperature, quantum or
+   classical), modes set apart with quanta added or removed (the molecules
+   that absorbed a photon), how many snapshots, the seed, mirrored pairs or
+   not; before writing, what the set would do (its largest atom move, the
+   bond check, § 3.3); written by the one writer into the project, as a
+   mode's set is, and a command-line verb on the same path. The design into
+   `web/spectra.md` § 4.3 and `engines/vibration-frames.md` § 6 first, for
+   the person's reading. *Owner:* `web/spectra.md` § 4.3;
+   `engines/vibration-frames.md` § 3, § 6
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
