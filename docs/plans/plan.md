@@ -31,9 +31,9 @@ row's id in the 2026-12-17 consolidation's files.
 
 ---
 
-## ▶ Where we are *(2026-12-25)*
+## ▶ Where we are *(2026-12-28)*
 
-**2.116.4** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
+**2.117.0** is out. F0–F12 are closed (2.56.2–2.77.2). Of the finish plan's
 five releases *(the user, 2026-11-19: "a consolidated plan to get things
 finished, not to drag things along")*, R1–R4 are done (2.77.13–2.110.1) and R5
 — the documents and the proof — is under way: 2.110.2 shipped the documents pass
@@ -77,7 +77,10 @@ defect Sol's field tier found; 2.116.3 the line under Send emptied when the side
 Spectrum and Structure optimization tabs; 2.116.4 the documents made ready for the whole-system round — two passes
 over the whole tree, the vibration and transport chapters split by subject, every link showing the path it opens,
 passages told twice consolidated into their homes with nothing lost, the sources still owed listed below, six pieces
-of dead code removed. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+of dead code removed; 2.116.5 a Raman run with a fixed number of unpaired electrons warned; 2.117.0 a Jobs tab — the
+jobs launched from this machine and the account's other queue jobs, read on opening, on Refresh and after each act,
+Stop, Messages, Log, Forget and Cancel, a calculation folder's groups launched through the terminal's one entry, the
+scheduler asked once for all. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
 can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
@@ -112,7 +115,7 @@ closes*).
    still going is legal at describe and one that ended unfinished is refused
    with *launch the relaxation again and cite the run that finishes*. The
    same in 2.116.5. Fix: ask that question of a finished run only. Its own
-   small change, after the Jobs tab's release. *Owner:* `engines/transport.md`
+   small change, next. *Owner:* `engines/transport.md`
    § 3.1; `transport/compose.py`
 3. **The tab line organized by groups** (the person, 2026-12-28: *"we should
    make the tab organized by these categories so that we don't keep
@@ -315,9 +318,8 @@ comes from where the project's record shows it, else is marked and listed here)*
 - **NM-A V1.27 a molecule-projected frontier quantity for a cluster on PySCF** (V3) — The probe's levels on a gold cluster are metal states. A quantity projected on the molecule (PySCF's analogue of a PDOS) is not computed; the nodes and g_ν are built. *Owner:* NM § 4b.5 G, § 4b.9
 - **RF-S1 a joint state of two modes (near-degenerate modes; a degenerate pair under circular light)** (V3) — No call exists. It needs a density matrix over both modes' levels. The design record is `archive/2026-11-26-vibration-frames-steps-design.md`; "built when a case needs it". *Owner:* VA § 2c.2, § 2d.4, § 2e.5
 
-### Features the three roads do not need (20)
+### Features the three roads do not need (19)
 
-- **A Jobs tab: the host's jobs listed, a job folder launched and its jobs managed** (the person, 2026-12-26: *"a job tab that can show running/scheduled jobs on the machine hosting the molbuilder server and let user to run direct or submit job when a job dir is selected"*; *"i think we can allow the tab to manage/cancel the job"*) — The person's jobs on the machine the server runs on, running and queued: the scheduler's for this account, and the direct runs molbuilder started, each tied to its calculation folder where it is molbuilder's. A job folder picked: launch it, direct or submit, through the one launch entry the terminal takes (`submit.plan_launch`), one job a click, the command shown before it is sent, only the modes the machine's record allows; a job of the person's cancelled from the list. A direct run already goes to the background in its run script (the person, 2026-12-26). It lifts, for this tab, the rule that the terminal launches. **The design, agreed** (the person, 2026-12-27: *"yes, allow cancelling any of my queue jobs"*): the list — every job molbuilder launched from this machine, read fresh as `jobs status` reads it, and the account's other queue jobs with the scheduler's own line, read when the tab opens, on its Refresh button and after each act, never on a timer, the button resting 30 seconds after each read (the person, 2026-12-28: *"can we add "refresh button" so that we don't need automatic refresh to overload the server?"*; *"and we limit the refresh button to be 30 sec timeout so user won't be able to click it too often?"*); each job's stop, messages off/on, log, and forget for one molbuilder cannot ask about, each shown and done on a second click, recorded in the calculation's ledger as the terminal's are; **any of the person's queue jobs cancelled, asked first**, molbuilder's or not; a calculation folder picked in the tab's sidebar showing each group and what is next, a ready group offered *Run here* and/or *Submit* as this machine's record allows, the plan shown whole with a Send button, a run from the tab always in the background; "the terminal launches" becomes "the terminal or the Jobs tab launches", through the one launch entry, one job a click. **Settled 2026-12-27**, as the builder's questions were answered: a calculation prepared for another machine is offered no launch, its row saying where it is launched (the terminal unchanged); the list read only when the person asks (opening the tab, Refresh, an act), so an ended job is shown on a read the person sees; the messages switch one click, as on the Results tab; the plan and Send run in a separate process, as Task setup's Prep does, so a click always runs the installed code, a few seconds each (the person, 2026-12-28: *"separate process like prep"*); a failed or timed-out group offered launch again, warm, as the terminal's default (the person: *"Yes, offer it"*); the scheduler asked once for all the account's jobs per read, per job only for one no longer listed, `jobs status` asking the same way (the person: *"Once for all"*). **For the code step**: the page sentence in Task setup that says launching is at the terminal, the same in `test_prep_from_the_browser.py`'s docstring; the README's tab list, step 4 and status table; package-layout, tabs.md § 8 and architecture.md § 2.1 naming the new modules; the path fence's rows for the new routes; the gate's sentences naming no notebook; `jobs_cli`'s acts moved into entries both surfaces ask. Next: the design written into the owners, reviewed, read by the person, then built. *Owner:* `web/task-setup.md` § 1, § 10; `execution/overview.md`; `execution/submission.md` § 1; `web/tabs.md`; `web/web-api.md`
 - **A3 a deck naming the description that produced it (a hash in its PROVENANCE block)** (V2) — A deck copied out of its folder could be traced to its description. Inside the folder a hand edit is already told (`prep.as_written`). The person kept the idea, not built (2026-11-05, *"i agree to your ... #3"*). *Owner:* execution/job-contracts.md (deck record)
 - **A5 a real fully relativistic pseudopotential (PseudoDojo `nc-fr`), `relativity="dirac"` read as spin-orbit** (V2) — No fully relativistic fixture yet. All 11 PSML fixtures are `scalar`; the reader's `dirac` → spin-orbit mapping is untested on a real file. Comes with the first spin-orbit calculation. *Owner:* science/pseudopotentials.md
 - **I2-166 the gcc 15 migration against the GPU SIESTA pin** (V4) — When conda-forge moves OpenMPI and libxc to gcc 15, the SIESTA envs (the GPU build too) stop solving and name the `libgfortran5` ceiling. At that point `kpoint_t.F90` is re-measured under gfortran 15 and the gcc pin is moved. That is an env change, so it needs the person's yes. *Owner:* ops/installation.md § 6.1, § 6.3
