@@ -127,6 +127,16 @@ closes*).
    Its own change after the Jobs tab's: the design into `web/tabs.md` § 1 and
    the tab shell's rules first, for the person's reading. *Owner:*
    `web/tabs.md` § 1; `web/ui-contract.md`; `web/tabs.py`
+4. **JupyterLab opened in a window of its own** (the person, 2026-12-28:
+   *"can we add a button on JupyterLab so it is opened in a new window such
+   that user can work on scripts as visually see results on the other
+   original window?"*) — on the JupyterLab tab, while Lab is framed, a button
+   opens the same Lab, at the folder the frame shows, in a new browser
+   window, through the same port and the same gate (§ 2, § 6); the tab is
+   left as it is. A notebook open in both is edited in one of them: Jupyter
+   does not merge two editors. A small change, after the Jobs tab's: the
+   design into `web/jupyter.md` first. *Owner:* `web/jupyter.md` § 2, § 4;
+   `templates/jupyternb.html`, `static/jupyternb/index.js`
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
