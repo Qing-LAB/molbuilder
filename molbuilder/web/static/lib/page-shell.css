@@ -213,12 +213,6 @@ body[data-sidebars] .app-body > .app-content {
     overflow: auto;
 }
 
-/* Collapsed: the projects-sidebar JS sets this on <body>; the rail hides and
- * the content pane reclaims the full width. */
-body.is-projects-sidebar-collapsed[data-sidebars] .sidebar-rail {
-    display: none;
-}
-
 /* MOUNTED BUT NEVER SHOWN -- a tab that needs the sidebar's STATE and not its
  * tree.  JupyterNB is the case: the frame carries JupyterLab's own file
  * browser, so a second tree of the same folders is not only redundant, it
@@ -227,7 +221,7 @@ body.is-projects-sidebar-collapsed[data-sidebars] .sidebar-rail {
  * resolves and the selected folder is known (that is what decides where Lab
  * OPENS); only the chrome is gone.
  *
- * NOT the collapse above, deliberately: that state is persisted in
+ * NOT the collapse (the docked layout's, below), deliberately: that state is persisted in
  * sessionStorage, so reusing it here would leave the sidebar collapsed on
  * every OTHER tab -- the opposite of "restore it when I switch away".  An
  * attribute on one page restores by simply not being there: nothing to
@@ -277,6 +271,16 @@ body[data-sidebars][data-sidebars-hidden] .sidebar-rail {
  * is a DERIVED one, and the arithmetic above is the reason it is 786 and not
  * a round number somebody liked. */
 @media (min-width: 786px) {
+    /* Collapsed: the projects-sidebar JS sets this on <body>; the rail hides
+     * and the content pane reclaims the full width.  THE DOCKED SIDEBAR'S
+     * ALONE: on a narrower page the sidebar is the drawer its own toggle
+     * opens (`web/projects.md` § 4, *Layout*), so a collapse kept from a
+     * wider page -- a tab set beside Lab, a window narrowed -- never hides
+     * the drawer it opens. */
+    body.is-projects-sidebar-collapsed[data-sidebars] .sidebar-rail {
+        display: none;
+    }
+
     body[data-sidebars] .dock-panel {
         position: relative;      /* in-flow; anchors any absolute child (resize handle) */
         top: auto;

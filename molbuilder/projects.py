@@ -572,14 +572,32 @@ class ExampleWritten(NamedTuple):
         return _EXAMPLE_SAID[self.action]
 
 
+def shipped_examples_dir() -> Path:
+    """THE FOLDER OF WHAT MOLBUILDER SHIPS AS EXAMPLES, in its package
+    (`molbuilder.data_dir`): ``data/examples/`` -- the notebooks, their
+    marimo forms, and the calculations they read.  A form there is a
+    person's notebook, no module of the package (`execution/job-contracts.md`
+    § 2.5): each walk of the package's modules leaves this folder out."""
+    from . import data_dir
+    return data_dir() / "examples"
+
+
+def shipped_notebooks() -> List[Path]:
+    """THE EXAMPLE NOTEBOOKS MOLBUILDER SHIPS (:func:`shipped_examples_dir`),
+    sorted by name -- each beside its marimo form, made from it
+    (`example_forms`; `execution/job-contracts.md` § 2.5)."""
+    from .example_forms import NOTEBOOK_SUFFIX
+    return sorted(shipped_examples_dir().glob(f"*{NOTEBOOK_SUFFIX}"))
+
+
 def write_examples(*, base: Optional[Path] = None) -> List[ExampleWritten]:
     """MOLBUILDER'S EXAMPLE NOTEBOOKS WRITTEN INTO THE TREE -- the one door
     `molbuilder examples` and every installation (`envs init-config`) ask
     (`execution/job-contracts.md` § 2.5; the user, 2026-11-27: "all
     installation will cleanly put the correct version there", and of one a
-    person edited, "Replace it"): each notebook molbuilder ships,
-    ``data/examples/*.ipynb``
-    in its package (`molbuilder.data_dir`), written into :func:`examples_dir`
+    person edited, "Replace it"): each notebook molbuilder ships
+    (:func:`shipped_notebooks`), and its marimo form beside it,
+    written into :func:`examples_dir`
     as shipped, the folder made where it is not -- the current version in
     place of the one there, one already holding the shipped bytes kept
     untouched.  A file there that molbuilder does not ship is neither read
@@ -587,11 +605,12 @@ def write_examples(*, base: Optional[Path] = None) -> List[ExampleWritten]:
     run folder the motion toolkit's notebook opens -- stays in the package,
     where the tree would show it as a calculation.  Each write is atomic
     (`persist.write_bytes`).  Returns what was done to each, by name."""
-    from . import data_dir
+    from .example_forms import marimo_form_path
     from .persist import write_bytes
     where = examples_dir(base=base)
     done: List[ExampleWritten] = []
-    for source in sorted((data_dir() / "examples").glob("*.ipynb")):
+    for source in (shipped for notebook in shipped_notebooks()
+                   for shipped in (notebook, marimo_form_path(notebook))):
         shipped = source.read_bytes()
         target = where / source.name
         if target.is_file() and target.read_bytes() == shipped:
@@ -745,7 +764,9 @@ __all__ = [
     "populate_project_skeleton",
     "EXAMPLES_FOLDER",
     "examples_dir",
+    "shipped_examples_dir",
     "ExampleWritten",
+    "shipped_notebooks",
     "write_examples",
     "library_dir",
     "make_library",

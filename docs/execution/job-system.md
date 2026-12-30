@@ -626,7 +626,7 @@ group has; gather the results -- next:* `molbuilder jobset summarize task
 *Refine Raman* stage asks for its laser beside the line:
 
 ```text
-           molbuilder jobset summarize task --bundle P/spectrum/CO2   # then the same with --laser-nm and your laser's wavelength in nm, for the Raman across the stages
+           molbuilder jobset summarize task --bundle P/spectrum/CO2   # then the same with --excitation-nm and your laser's wavelength in nm, for the Raman across the stages
 ```
 
 #### Every refusal, and its way on
@@ -1655,11 +1655,11 @@ molbuilder jobset <verb> bench <stage> [<trial>]  [options]
 | `jobset prep bench <stage>` | the machine's record read, the grid enumerated, the trials rendered into the stage's `bench/` | `--target`, `--domain`, `--time`, `--mem` | a saved state; the sweep's trials, their shelves' headers, its `job-set.json` and `STAGE-PLAN.md` in `bench/` | § 7 |
 | `jobset launch task` | one group; several as one job launching each in turn; or one stage again | `--group N`, `--stage NAME`, `--mode direct\|submit\|ask`, `--from`, `--cold`, `--gather`, `--foreground`, `--time`, `--yes`, `--dry-run` | at a group's first launch, a saved state; each run filled; `run.json`; the job's address; the ledger | § 6.0, § 5.4 |
 | `jobset launch bench <stage> [<trial>]` | under `submit`, the trials not yet launched as one job per shelf; under `direct`, each here in turn, in one walk; a named trial alone | `--mode`, `--only cpu\|gpu`, `--trial-timeout`, `--time`, `--yes`, `--dry-run` | each trial's `run.json`; the walk's script and log | § 6.0, § 7 |
-| `jobset summarize task` | a transport calculation's bias points into `<label>.transport.json` ([`engines/transport-results.md`](?doc=engines/transport-results.md)); a SIESTA vibration's force-constant stages into `<label>.fc-sweep.json` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), and with `--laser-nm` its Raman across its *Refine Raman* stages into `<label>.raman-stages.json` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7); an option refused where the calculation has nothing it applies to; any other calculation refused — its outputs *are* its results | `--tolerance-cm1`, `--laser-nm` — the summary's own options (`summarize.SumOption`) | that record, or those two | *The next step* |
+| `jobset summarize task` | a transport calculation's bias points into `<label>.transport.json` ([`engines/transport-results.md`](?doc=engines/transport-results.md)); a SIESTA vibration's force-constant stages into `<label>.fc-sweep.json` ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), and with `--excitation-nm` its Raman across its *Refine Raman* stages into `<label>.raman-stages.json` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7); an option refused where the calculation has nothing it applies to; any other calculation refused — its outputs *are* its results | `--tolerance-cm1`, `--excitation-nm` — the summary's own options (`summarize.SumOption`) | that record, or those two | *The next step* |
 | `jobset summarize bench <stage>` | the trials' measurements, the winner, and the report — printed | — | `bench/bench-result.json` | § 7.1 |
 | `jobset status [<stage>]` | every stage, where it stands, and each group's next step; with a stage, that stage in full | — | only a run's ending, once, in its launch record, when it finds the run ended (§ 6.0a) | below |
 | `jobset scratch` | an engine's scratch the runs hold, listed; with `--empty`, the files no run still going keeps, removed after one question | `--empty`, `--yes` | the ledger, when it removes | below |
-| `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--laser-nm`, its Raman view, its verdicts at `--activity-share`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport-results.md`](?doc=engines/transport-results.md) § 7; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 |
+| `jobset export` | a transport calculation's every result, as NetCDF or as CSV tables, from what is already there; a vibration calculation's data files and, with `--excitation-nm`, its Raman view, its verdicts at `--relative-threshold`; an optimization's every finished step | `--format netcdf\|csv`, `--to`, and what the calculation's kind asks, an option each from the kind table's rows ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | into the folder `--to` names, never inside the calculation | [`engines/transport-results.md`](?doc=engines/transport-results.md) § 7; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 |
 | `jobset probe` | this machine's record, measured — `--name` for a cluster you prepare for; `--set` and `--scheduler` declare what the probe cannot see | `--write`, `--name`, `--set`, `--scheduler`, `--yes` | `environment.json`, or `environments/<name>.json` | § 7; [`configuration.md`](?doc=configuration.md) § 5 |
 | `jobset machines` | the machine records prep can target, each with where it lives | — | nothing | [`execution/preparing-for-another-machine.md`](?doc=execution/preparing-for-another-machine.md) |
 | `molbuilder jobs status` · `log <id>` · `notify <id> off\|on` · `stop <id>` · `forget <id>` · `clean <before>` | the jobs launched from this machine, each member's state and a queue job's files; its files' last lines; its messages off or on; stop one; remove one's address, or every one's launched before a date, on your word | `--lines`, `--out`, `--err`, `--yes` | the ledger, for a notify, a stop, a forget, a clean; `notify-off` set or taken away in each of the job's runs; the job's address removed | § 6.0a |
@@ -1674,7 +1674,7 @@ and, where a file needs the option, the words the next step asks for it in,
 never a second one beside it; the declaration is the kind table's `sum`
 part, [`execution/architecture.md`](?doc=execution/architecture.md) § 3.3.
 Each flag is the option's name with dashes, by the one rule the
-export's options follow (`commands.option_flag`: `laser_nm` → `--laser-nm`).
+export's options follow (`commands.option_flag`: `excitation_nm` → `--excitation-nm`).
 The verb refuses an option by its rule, in its words; an option the summary of
 the calculation's kind on its engine does not read is refused, naming the
 kinds whose summary reads it — a benchmark's summary among the refusers. The
@@ -1739,7 +1739,7 @@ what the verbs and their refusals print.
 - **A name or a value only the person knows** (a machine's, a laser's
   wavelength) is asked for in words, never a `<placeholder>`: the line runs
   as printed, and the words after its `#` say what to add — *then the same
-  with `--laser-nm` and your laser's wavelength in nm, for the Raman across
+  with `--excitation-nm` and your laser's wavelength in nm, for the Raman across
   the stages* (`summarize.SumOption.asks`, composed by
   `commands.summarize_line`).
 - **A text read later** — a deck's header, a result's remedy — says a launch

@@ -358,7 +358,10 @@ touch it. The parts:
   collapses it on desktop, and on a narrow screen it becomes a drawer, its
   button at the page's top-left corner, over the banner — on a page shown
   beside Lab, where no banner is drawn, the page leaves the button its room
-  at its top ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4). The
+  at its top ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4) — and over the
+  open drawer, whose header leaves it the same room beside the title, where
+  it closes the drawer: one room (`--ps-toggle-room`), left by the page
+  beside Lab at its top and by the open drawer in its header. The
   width is kept in this browser after it closes, the collapse and the filter
   for the session (`pagePrefs`, [`web/runtime.md`](?doc=web/runtime.md) § 3). While
   an operation is in flight the page's busy fence covers the whole window, the
@@ -667,7 +670,9 @@ from the row's `⋯` menu.)*
   moves its row and by no other (§ 4), and the sidebar's edge moved by an
   arrow key and put back by Enter (the one drag edge,
   [`web/runtime.md`](?doc=web/runtime.md) § 3;
-  [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4.1).
+  [`web/ui-contract.md`](?doc=web/ui-contract.md) § 4.1); on a narrow page,
+  the drawer showing the projects after the sidebar was collapsed on a wide
+  one, its title clear of the button (§ 4, *Layout*).
 - `test_projects_public_surface_js.py` — what the public calls do, fed the real
   files routes: a change that landed announces the folders it changed, a
   refused one announces nothing, a commit names the whole path and moves the

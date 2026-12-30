@@ -558,9 +558,9 @@ what the widest gap is. The number is never hidden: an inactive mode's
 strength is shown beside its mark.
 
 **Computed by** — `molbuilder.postprocess.infrared_view(path, direction=,
-partition=, activity_share=)`: `direction` `x`, `y`, `z` or any vector (z
+partition=, relative_threshold=)`: `direction` `x`, `y`, `z` or any vector (z
 when unsaid, read and not used where nothing is held), `partition`
-`hirshfeld` (when unsaid) or `voronoi`, `activity_share` the share (a
+`hirshfeld` (when unsaid) or `voronoi`, `relative_threshold` the share (a
 ten-thousandth when unsaid); per mode `intensity_km_mol` ($A_\nu(\hat e)$),
 `relative` and `ir_active`; the view's `cut` and `band`. On the carried CO₂,
 held by its carbon, so in one orientation:
@@ -590,7 +590,7 @@ held by its carbon, so in one orientation:
 [(1, 0.602095, True), (2, 5.321088, True), (3, 0.0, False), (4, 0.0, False)]
 >>> [round(sum(m.intensity_km_mol for m in view.modes[:2]), 2) for view in (ivx, ivvx)]   # the bends along x: Hirshfeld, Voronoi
 [4.54, 5.92]
->>> [(m.index_1based, m.ir_active) for m in infrared_view(run, activity_share=1e-6).modes]
+>>> [(m.index_1based, m.ir_active) for m in infrared_view(run, relative_threshold=1e-6).modes]
 [(1, False), (2, False), (3, True), (4, True)]
 ```
 
@@ -721,6 +721,92 @@ moves in as the other moves out: $\alpha$ barely changes, but the dipole
 does — infrared-active, Raman-silent. This is the textbook *mutual
 exclusion* of a molecule with a centre of symmetry, and the SIESTA route
 reproduces it, up to what the calculation's mesh leaves (§ 3.2b, § 7).
+
+**Static, or at the laser — in plain words** *(the person, 2026-12-30:
+"enhance the spectrum document with your explanation of the difference
+between pyscf and siesta, particularly how the siesta calculate the raman")*.
+The electrons answer light's field like a weight on springs: one spring for
+each pair of a filled and an empty state, its natural frequency the pair's
+gap. A field that holds still — a *static* field — shifts the cloud until the
+springs balance it, and that shift per unit field is the *static*
+polarizability. Light's field reverses about $10^{15}$ times a second. Driven
+far below every gap, the cloud follows it almost as it would a steady push,
+and the polarizability at the laser is nearly the static one; driven near
+one gap, that pair swings far more (*pre-resonance*); at a gap the light is
+absorbed (*resonance*). Off resonance no electron moves from one state to
+another: the field mixes a little of each empty state into the filled ones,
+each pair the more the nearer its gap lies to the laser's energy, and that
+mixing is the cloud's change of shape. § 3.1 gives each pair's weight,
+static and at the laser, and its table what that does at 633 nm.
+
+**Why it matters for Raman.** A mode's Raman strength is how much the
+polarizability changes along it (§ 3.2). A pair's weight at the laser is its
+static one times $\Delta\varepsilon^2/(\Delta\varepsilon^2-(\hbar\omega_L)^2)$
+(§ 3.1a, *Against the laser, the gap and the basis*):
+
+| the nearest gap $\Delta\varepsilon$, a 532 nm laser ($\hbar\omega_L$ = 2.33 eV) | a pair's weight at the laser, against static | what it does to the modes |
+|---|---|---|
+| 6 eV — a colourless molecule | 1.18 | every mode about alike: the polarizability a little larger at the laser, its change along a mode more (the carried CO₂, its first absorption at 8.4 eV: at 633 nm $\alpha$ 5 % above static, its symmetric stretch's strength 24 %, § 3.1 and § 3.2a), yet alike enough between modes that which are active does not move |
+| 2.5 eV — a coloured one | 7.6 | that pair takes over, and its change along a mode more still (its denominator squared in the derivative): the modes that move the atoms as that excitation distorts the molecule light up, the others do not. Here the laser is 0.17 eV from the gap, about one stretch's quantum — the edge of what the method holds (below) |
+
+**The two engines, side by side** — the one table of the chapter's
+comparison (§ 8a points here):
+
+| | PySCF — a molecule on its own ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6) | SIESTA — a junction, a crystal or a molecule in a box (§ 3 here) |
+|---|---|---|
+| $\alpha$ at one geometry | analytic, from the molecule's response to a steady field — **static**, no laser colour | from SIESTA's optical calculation: the absorption at every photon energy up to the cutoff, turned into $\alpha$ at the laser by Kramers–Kronig (§ 3.1, § 3.1a), and at zero colour beside it, shown, never judged |
+| the laser | none: the same strengths at every laser | the person's, typed after the run, with no default ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2) |
+| the field the electrons' own shift creates | included — the coupled-perturbed equations | left out — independent states (§ 3.3) |
+| its change along a mode | each free atom pushed ±0.005 Å along x, y and z, the Cartesian changes projected on the modes | two optical calls for each mode on, the atoms pushed $\pm\delta Q$ along the mode itself; how far is the *Raman step* (§ 3.2) |
+| what it stores | each mode's Raman **activity**, Å⁴/amu — averaged over every way the molecule could be turned, Placzek's $45a'^2+7\gamma'^2$ — and the full change of $\alpha$ | every call's absorption, in `<label>.optical.nc`; the strength is a view, computed when asked (§ 0.3) |
+| what a person reads | the activity, in the result | each mode's Raman **strength** for light along **one direction**, fixed before the run, at the laser and broadening typed after it — a new laser is a new number in a second, no new calculation (§ 3.2a) |
+| which modes | all of them | every mode's calls planned; those of the modes on run — the ones *Raman for* picks, unless the stage's weights turn a mode on or off, before the run or while it goes ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
+| where it holds | far from every absorption: a colourless molecule under a visible or near-infrared laser | pre-resonance included — the laser more than a vibration's energy and the width from a transition (§ 3.2a, *What the laser does not change*); beside a metal, the steadier of the two values, not shown to be the cell's (claim 4, § 8a) |
+
+So PySCF's strengths are not wrong: they are the far-from-resonance values a
+quantum-chemistry code reports by default, and they hold while the laser
+lies well below the molecule's first absorption. Which case a calculation is
+in: the laser's photon energy, $1239.842/\lambda\,[\mathrm{nm}]$ eV (§ 3.2a),
+against the molecule's first excitation. On a SIESTA run of a molecule with
+a gap the two strengths side by side say it — far from resonance, the ratios
+between modes nearly the same in both. Beside a metal they say nothing of
+resonance: the static value is not defined there (§ 3.1), and on the
+junction it is about a million times the laser's from the gold's pairs at the
+Fermi level alone (§ 3.2a). Neither engine's number is a measured intensity:
+the laser's frequency factor and the temperature's are not applied
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2).
+
+**How SIESTA's Raman is made, step by step** — the math of each step in the
+section it names:
+
+1. **The structures.** For each mode, the structure pushed a small step each
+   way along it, the *Raman step* (§ 3.2;
+   [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1).
+2. **SIESTA, at each structure.** It solves the electrons, then takes every
+   pair of a filled and an empty state up to the cutoff (§ 3.1a) with how
+   strongly light along $\hat e$ couples the two, each placed at its gap: the
+   structure's absorption spectrum, $\varepsilon_2(\omega)$, which SIESTA
+   writes as `<label>.EPSIMG` and the run keeps in `<label>.optical.nc`
+   (§ 0.3, § 3.1).
+3. **molbuilder, after the run.** It adds the pairs back up, each with its
+   spring's weight at the laser's energy — the Kramers–Kronig integral,
+   which is that pair sum line by line (§ 3.1a) — giving the polarizability at
+   the laser, and at zero the static one (§ 3.2a).
+4. **The strength.** The polarizabilities of the two pushed structures,
+   their difference over the distance between them: $\partial\alpha/\partial
+   Q$, its squared size the Raman strength (§ 3.2). A new laser weighs the
+   same stored pairs again — a new number in a second, with no new
+   calculation (§ 3.2a).
+
+**The gap is the calculation's.** SIESTA's pairs are Kohn–Sham states, and a
+Kohn–Sham gap is neither the optical gap a molecule absorbs at nor the
+fundamental gap of ionization and affinity, which it is known to
+underestimate [PerdewLevy1983, ShamSchluter1983]
+([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 4, item 6):
+how near resonance a laser sits in the run can differ from where it sits for
+the molecule. On a molecule with a gap, where the strength at the laser and
+the static one differ much, compare the laser with a measured absorption
+spectrum of the molecule before reading the enhancement as the molecule's.
 
 ### 3.1 The static polarizability at one geometry, from SIESTA's own states
 
@@ -895,8 +981,8 @@ frequency step zero (`dw = smooth/10`, `Src/optical.F`).
   value at 633 nm by 3 %. In a junction the free gold beside the anchors is
   where this can enter, the static value first.
 
-**Computed by** — `molbuilder.postprocess.raman_view(path, laser_nm=,
-broaden_ev=None, activity_share=None)`, from the optical calls' data file
+**Computed by** — `molbuilder.postprocess.raman_view(path, excitation_nm=,
+broaden_ev=None, relative_threshold=None)`, from the optical calls' data file
 beside the result (`<label>.optical.nc`): the equilibrium frame's
 polarizability along $\hat e$, static (`alpha_static_a3`) and at the laser
 (`alpha_laser_real_a3`, `alpha_laser_imag_a3`), in Å³; the photon energy, the
@@ -905,7 +991,7 @@ the cell's volume $V_{\mathrm{cell}}$. On the carried CO₂ in its 10 Å box:
 
 ```python
 >>> from molbuilder.postprocess import raman_view
->>> rv = raman_view(run, laser_nm=633)          # light along z, the run's own broadening
+>>> rv = raman_view(run, excitation_nm=633)     # light along z, the run's own broadening
 >>> round(rv.photon_energy_ev, 5), round(rv.broaden_ev, 4), rv.direction_name, round(rv.cell_volume_a3, 1)
 (1.95868, 0.027, 'z', 1000.0)
 >>> round(rv.alpha_static_a3, 3), round(rv.alpha_laser_real_a3, 3), rv.alpha_laser_imag_a3
@@ -1735,8 +1821,8 @@ widest gap (the arrow): one Raman-active mode, the symmetric stretch. Every
 number is the view's. Drawn by `scripts/science_figures.py` from the
 carried run.*
 
-**Computed by** — `molbuilder.postprocess.raman_view(path, laser_nm=,
-broaden_ev=None, activity_share=None)`, `path` the vibration run's folder or
+**Computed by** — `molbuilder.postprocess.raman_view(path, excitation_nm=,
+broaden_ev=None, relative_threshold=None)`, `path` the vibration run's folder or
 either of its result files: the view of § 3.2a with, beside the strengths,
 the step (§ 3.2), each mode's verdict (`raman_active`), and the cut (`cut`:
 the share asked, the line, the strongest, the widest gap and the two
@@ -1750,7 +1836,7 @@ both engines' classes take. On the carried CO₂:
 'Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu'
 >>> rv.band
 {'holds_a_band': True, 'found': 'gap'}
->>> [(m.index_1based, m.raman_active) for m in raman_view(run, laser_nm=633, activity_share=1e-6).modes]
+>>> [(m.index_1based, m.raman_active) for m in raman_view(run, excitation_nm=633, relative_threshold=1e-6).modes]
 [(1, False), (2, False), (3, True), (4, True)]
 >>> z = v.mode(3).eigenvector_canonical_over_atoms_per_amu12[:2, 2]   # the two oxygens' z in mode 3, the antisymmetric stretch
 >>> eta = float((z[1] - z[0]) / (z[0] + z[1]))                       # the two stretches' mixing, η
@@ -2209,15 +2295,8 @@ this chapter's measurements on 2026-12-24.
   validate it*).
 
 **Two engines, two numbers.** Several claims are about one engine, and the
-two compute different things:
-
-| | PySCF — a molecule on its own ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.6) | SIESTA — a junction, a crystal or a molecule in a box (§ 3 here) |
-|---|---|---|
-| $\alpha$ at one geometry | analytic, from the molecule's response to a steady field (coupled-perturbed) — **static**, no laser colour | from SIESTA's optical calculation: the absorption at every photon energy up to the cutoff, turned into $\alpha$ at the laser by Kramers–Kronig (§ 3.1), and at zero colour beside it |
-| its change along a mode | each free atom pushed ±0.005 Å along x, y and z, the Cartesian changes projected on the modes | two optical calls for each mode on, the atoms pushed $\pm\delta Q$ along the mode itself; how far is the *Raman step* (§ 3.2) |
-| what it stores | each mode's Raman **activity**, Å⁴/amu — averaged over every way the molecule could be turned, Placzek's $45a'^2+7\gamma'^2$ — and the full change of $\alpha$ | every call's absorption, in `<label>.optical.nc`; the strength is a view, computed when asked (§ 0.3) |
-| what a person reads | the activity, in the result | each mode's Raman **strength** for light along **one direction**, fixed before the run, at the laser and broadening typed after it — a new laser is a new number in a second, no new calculation (§ 3.2a) |
-| which modes | all of them | every mode's calls planned; those of the modes on run — the ones *Raman for* picks, unless the stage's weights turn a mode on or off, before the run or while it goes ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3) |
+two compute different things, side by side in § 3's table (*Static, or at
+the laser — in plain words*).
 
 So the two numbers are **not the same quantity**: one an average over every
 orientation, the other one direction's share, and from two levels of theory
@@ -2291,8 +2370,8 @@ chapter's own.
 
 ## References
 
-Each paper checked against Crossref (the first seven on 2026-10-24, the
-others on 2026-10-27); the full entries are in `docs/science/references.bib`, and each
+Each paper checked against Crossref (the first seven on 2026-10-24,
+[PerdewLevy1983] and [ShamSchluter1983] on 2026-12-25, the others on 2026-10-27); the full entries are in `docs/science/references.bib`, and each
 key here says what it supports.
 
 - [Soler2002] — the SIESTA method.
@@ -2332,6 +2411,8 @@ key here says what it supports.
 - [Paulsson2008] — inelastic propensity rules for nanoscale junctions, unified.
 - [HaidukeBruns2005] — a dipole derivative decomposed into charge, charge-flux and dipole-flux terms.
 - [Vester2024] — the partial Hessian approximation assessed in vibrational analysis.
+- [PerdewLevy1983] — the exact Kohn–Sham gap below the fundamental one, by the derivative discontinuity.
+- [ShamSchluter1983] — the fundamental gap in density-functional theory, the Kohn–Sham gap below it.
 - SIESTA 5.4.2 manual, `OpticalCalculation`, `Optical.*`, `Charge.Hirshfeld`,
   `BornCharge` and `PolarizationGrids`; its source `Src/optical.F`,
   `Src/partial_charges.F90`, `Src/grdsam.F`, `Src/siesta_analysis.F90`,

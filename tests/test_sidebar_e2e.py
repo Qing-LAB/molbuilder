@@ -6,6 +6,10 @@
   of the tab's own pane does not (`web/projects.md` § 4).
 * ITS EDGE BY THE KEYS: an arrow moves it, Enter puts it back (the one drag
   edge, `web/runtime.md` § 3; `web/ui-contract.md` § 4.1).
+* HIDDEN WIDE, A DRAWER NARROW: the sidebar hidden on a wide page is, once
+  the page narrows (a tab set beside Lab, a window narrowed), the drawer its
+  toggle opens, the projects in it (`web/projects.md` § 4, *Layout*;
+  `web/ui-contract.md` § 3).
 * ITS COSTLIEST QUESTION.  Deleting a whole project removes every file under
   it, and nothing brings it back.  `ui-contract.md` § 11: such a question is
   answered by TYPING the project's name (`projects/dialogs.js`
@@ -18,6 +22,7 @@ from __future__ import annotations
 import re
 
 import pytest
+from playwright.sync_api import expect
 
 pytestmark = pytest.mark.e2e
 
@@ -292,3 +297,47 @@ def test_the_sidebar_edge_moves_by_keys(page, app_per_test):
     page.keyboard.press("Enter")
     assert page.evaluate(width) == first, (
         "Enter did not put the sidebar's edge back")
+
+
+def test_the_drawer_shows_the_projects_after_the_sidebar_was_hidden(
+        page, app_per_test):
+    """The sidebar hidden on a wide page, then the page narrowed below the
+    dock threshold -- a tab set beside Lab, or a narrow window -- is the
+    drawer its toggle opens, with the projects in it: a toggle collapses the
+    sidebar on desktop, and on a narrow screen it becomes a drawer
+    (`web/projects.md` § 4, *Layout*; `web/ui-contract.md` § 3, 786 px).
+    Widened again, it is hidden as it was left, the collapse kept for the
+    session.  The open drawer's header leaves the drawer's button its room,
+    beside the title (`--ps-toggle-room`).
+
+    MUTATIONS THIS MUST FAIL AGAINST: the desktop collapse still hiding the
+    sidebar inside the open drawer -- a shaded page with no projects (the
+    person, 2026-12-29, after switching between split and full view); the
+    button lying over the title ("the button overlaps with "projects"
+    title")."""
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.goto(f"{app_per_test}/molbuilder")
+    sidebar = page.locator("#projects-sidebar")
+    sidebar.wait_for(timeout=WAIT_MS)
+    page.locator("#ps-collapse-toggle").click()
+    expect(sidebar).to_be_hidden(timeout=WAIT_MS)
+
+    page.set_viewport_size({"width": 700, "height": 800})
+    page.locator("#ps-mobile-toggle").click()
+    expect(sidebar).to_be_visible(timeout=WAIT_MS)
+    page.wait_for_function(
+        "() => document.getElementById('projects-sidebar')"
+        ".getBoundingClientRect().left >= 0", timeout=WAIT_MS)
+    expect(sidebar.locator(".ps-title")).to_be_visible()
+    button = page.locator("#ps-mobile-toggle").bounding_box()
+    title = sidebar.locator(".ps-title").bounding_box()
+    assert title["x"] >= button["x"] + button["width"], (
+        "the drawer's button lies over the sidebar's title")
+    header = sidebar.locator(".ps-header").bounding_box()
+    assert button["y"] + button["height"] <= header["y"] + header["height"], (
+        "the drawer's button reaches below the sidebar's header")
+
+    page.keyboard.press("Escape")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    expect(sidebar).to_be_hidden(timeout=WAIT_MS)
+    expect(page.locator("#ps-collapsed-handle")).to_be_visible()

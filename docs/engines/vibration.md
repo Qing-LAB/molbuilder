@@ -1689,7 +1689,7 @@ that it tumbles, so its strength is the orientation average — the reason,
    person asks. A stored activity class (`ir_active`, `raman_active`,
    `activity_class`) is that verdict at the default share; the page, the
    views and a script judge again at the share a person asks, without
-   touching the file (`postprocess.activity_classes(modes, activity_share=)`). The
+   touching the file (`postprocess.activity_classes(modes, relative_threshold=)`). The
    rule, one for both channels and both engines, is § 6.6's.
 
 **On the carried methanol** (§ 0) — Raman on, so the infrared rode the
@@ -3577,28 +3577,30 @@ measured.
 
 **The share is the person's to judge, when the results are read** — an
 explicit setting asked of a finished run, never a run setting:
-`activity_share`, a ten-thousandth by default
+`relative_threshold`, a ten-thousandth by default
 (`activity.DEFAULT_ACTIVITY_SHARE`), any number strictly between 0 and 1,
 asked of a finished run — no run again.
 
 - **One reader reads it**, `activity.read_share`: absent, the default; one
   real number strictly between 0 and 1 — numpy's among them, by the one
   reading of a number (`units.finite_number`); anything else, a truth
-  value and text among them, refused by name — *activity_share is a share
+  value and text among them, refused by name — *relative_threshold is a share
   of the strongest real mode's strength, between 0 and 1 -- a
   ten-thousandth by default -- not 2* — by every door that takes it, each
-  by the one keyword, `activity_share=None`: the load (a 400 of the ask's
+  by the one keyword, `relative_threshold=None`: the load (a 400 of the ask's
   own kind, `kind` `ask`, the box named by its label —
   [`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 6), a script's
   `infrared_view`, `raman_view` and
-  `activity_classes`, the export ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2), and the rule's own
+  `activity_classes`, the mode selection's `select`
+  ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
+  § 3.1), the export ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2), and the rule's own
   doors, `channel_cut`, `channel_cuts` and `classify_modes`, so a script
   asking the rule directly is held to it alike.
 - **The stored classes are the default's**: both writers and the check on
   read take it, named (`DEFAULT_ACTIVITY_SHARE`), so a file means the same
   whoever reads it and is never written again for a share asked when
   reading — the classes at another share are a view, served beside the
-  file (`derived.activity_classes(modes, activity_share=)`, which the load
+  file (`derived.activity_classes(modes, relative_threshold=)`, which the load
   and `postprocess.activity_classes` ask; the load serving each mode the
   marks a page shows, a view's where one is shown, and the class they make,
   `activity.marks_and_class` — [`web/spectra.md`](?doc=web/spectra.md)
@@ -3626,7 +3628,7 @@ free PySCF CO₂ of § 11 and the other measured runs by
 changing the rule is a new schema version (§ 6.1).
 
 **What the rule did is stated, and asked of one door**:
-`activity.channel_cut(values, real, *, present_floor, activity_share=None)`
+`activity.channel_cut(values, real, *, present_floor, relative_threshold=None)`
 answers the
 verdict and what it was given by — the strongest real value, the share
 (asked by every caller: the person's, or the stored classes'
@@ -3677,22 +3679,22 @@ is no share refused:
 >>> round(min(ir) / max(ir), 5), round(min(ra) / max(ra), 5)   # each channel's weakest, a share of its strongest
 (0.00642, 0.0071)
 >>> for share in (1e-4, 1e-2, 0.1):                             # the modes inactive at each share
-...     rows = activity_classes(modes, activity_share=share)
+...     rows = activity_classes(modes, relative_threshold=share)
 ...     print(share, [k for k, r in enumerate(rows, 1) if not r["ir_active"]],
 ...           [k for k, r in enumerate(rows, 1) if not r["raman_active"]])
 0.0001 [] []
 0.01 [4] [2]
 0.1 [4, 6, 7, 8] [1, 2, 3, 4, 5, 7]
 >>> c = channel_cut(ir, [not m["has_imag"] for m in modes],
-...                 present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL, activity_share=1e-2)
+...                 present_floor=CHANNEL_PRESENT_FLOOR_IR_KM_MOL, relative_threshold=1e-2)
 >>> c.found, round(c.strongest, 3), round(c.cut, 4), round(c.widest_gap_decades, 3)
 ('no gap', 123.887, 1.2389, 0.544)
 >>> cut_words(c, unit="km/mol", active_word="IR-active")
 'IR-active above 1.24 km/mol, a hundredth of the strongest; no gap of 2 decades separates the strengths (the widest, 0.5 decades, between 26.4 and 7.55 km/mol)'
->>> activity_classes(modes, activity_share=1)
+>>> activity_classes(modes, relative_threshold=1)
 Traceback (most recent call last):
   ...
-ValueError: activity_share is a share of the strongest real mode's strength, between 0 and 1 -- a ten-thousandth by default -- not 1
+ValueError: relative_threshold is a share of the strongest real mode's strength, between 0 and 1 -- a ten-thousandth by default -- not 1
 ```
 
 **Each mode's mechanics are stored** ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 3): each free atom's
@@ -4111,7 +4113,7 @@ SIESTA from the label (§ 5.4).
 | `<label>.spectra.nc` | beside the `.spectra.json`, written with it at every write | **the same result as structured data** (§ 6.10, part 5): NetCDF-4 groups `/structure`, `/equilibrium`, `/modes` (`/modes/thermal`, `/modes/electronic_structure`, `/modes/degenerate_sets`), `/thermo` (`/thermo/grid`), `/partial_charges` where the result states them, every variable stating its units, long name, definition and kind, the scalar blocks' numbers as variables of no dimension and their texts, counts and flags as attributes, the structure whole as JSON text beside its arrays, the JSON's sha256 | the run itself, through the one writer (`sidecars.spectra.write_spectra_payload`) |
 | `<label>.optical.nc` | the run's root, a SIESTA run whose optical calls were planned | **the optical calls as data** ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 8): every frame's $\varepsilon_2$ over the photon energies, its mode, side, $\delta Q$ and geometry, its state and the run that computed it, its SCF facts, and the settings the calls read; the result cites it by name and sha256 | the force constants' record step, every frame pending; each optical call's record step; the finish (`spectra.optical_data.write_optical_data`) |
 | `<label>.fc-sweep.json` | the calculation root | a SIESTA displacement sweep's comparison: each stage and what it varied (with units), every mode's frequency per stage matched by shape, how far the force constants moved, the paths of every stage's own files, and the stages without a result with their state (§ 5.9) | `jobset summarize task` |
-| `<label>.raman-stages.json` | the calculation root | the Raman across the *Refine Raman* stages at one laser, as it stood when written: each stage's run and width, each mode's merged row, the cut, the stages pending or failed ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) | `jobset summarize task --laser-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` |
+| `<label>.raman-stages.json` | the calculation root | the Raman across the *Refine Raman* stages at one laser, as it stood when written: each stage's run and width, each mode's merged row, the cut, the stages pending or failed ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) | `jobset summarize task --excitation-nm`, the Results tab's *Write the table*, `postprocess.write_raman_stages` |
 | `<label>.FC` · `<label>.FCC` | the `fc` call's folder, `run-<n>/fc/` | **the raw force constants**: one header (atoms, the displacement in Å), then one row of three numbers in eV/Å² per displaced atom, direction, side and atom (§ 5.4); `.FCC` the same with the held atoms' rows zeroed. Of a call continued over runs, each run's holds the atoms its SIESTA moved, the call read whole by its one reader ([`engines/vibration-siesta-run.md`](?doc=engines/vibration-siesta-run.md) § 6) | SIESTA |
 | `<label>_<NN>_<stage>.out` | each SIESTA call's folder — `relax/`, `fc/`, `optical/f<NNN>/` under `run-<n>/` | the engine's own account — every displacement's SCF and forces; FC step 0, in the `fc` call's, is the reference geometry and its forces (§ 5.5) | SIESTA's stdout |
 | `<label>_<NN>_<stage>.pyscf.log` · `<label>_<NN>_<stage>.log` · `<label>_<NN>_<stage>_geom_optim.xyz` | the PySCF run | the engine's own account; PySCF's own log; geomeTRIC's trajectory | PySCF |
@@ -4689,7 +4691,7 @@ flowchart TB
 | `GET /api/export` · `jobset export` · `postprocess.export` | a vibration calculation's data files, its runs' steps and its Raman view at a laser, one zip or a folder outside the calculation ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2) |
 | `molbuilder.postprocess` | a script's one import: the vibration it computes with ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6), the views (§ 5.10 ②, [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2; § 6.6), the Raman step ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1), the data files' readers (§ 6.8) |
 | `describe` · `jobset prep` · `jobset launch` | the same road from a terminal (§ 2.1); the run ends with the result |
-| `jobset summarize task [--tolerance-cm1 X] [--laser-nm NM]` | a SIESTA displacement sweep's comparison, `<label>.fc-sweep.json` (§ 5.9); the Raman across the *Refine Raman* stages at the laser named, `<label>.raman-stages.json` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) |
+| `jobset summarize task [--tolerance-cm1 X] [--excitation-nm NM]` | a SIESTA displacement sweep's comparison, `<label>.fc-sweep.json` (§ 5.9); the Raman across the *Refine Raman* stages at the laser named, `<label>.raman-stages.json` ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1, item 7) |
 
 ---
 
@@ -4997,11 +4999,11 @@ weights and the *Refine Raman* stages — [`engines/vibration-raman.md`](?doc=en
   - the probe at the nodes on a real water ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 7), its panel and
     table reading the served view;
   - the water's Raman cells, each its number in the door's words and its
-    mark at a share typed in the box; the CSV's `raman_active_share_0.1`;
+    mark at a share typed in the box; the CSV's `raman_active_relative_threshold_0.1`;
     kept through a reload; and the box cleared, greyed at the default again
     ([`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3, § 7);
   - the probed water's infrared cells the same, the CSV's numbers as served
-    beside `ir_active_share_0.1`;
+    beside `ir_active_relative_threshold_0.1`;
   - a share named alone for the water's export refused, its marks' place
     named, no laser asked ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2).
 - **`tests/spectra/test_activity.py` · `test_motion_share.py` ·
@@ -5240,7 +5242,7 @@ holds only the words this document adds:
 | **node** | one of the probe's geometries along a mode — the points of the mode's thermal state that the Gauss–Hermite rule places; the record lists the middle one (the equilibrium) first, index 0, and a message counts from 1, *node 1 of 3* |
 | **Gauss–Hermite rule** | $m$ points and weights that give a Gaussian distribution's average of any polynomial up to degree $2m-1$ exactly; the places and weights for three, five and seven are [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 5.1's table |
 | **channel** | one kind of strength: the infrared, or the Raman |
-| **share** | three different numbers: a free atom's **share of a mode's motion** (`motion_share`, § 6.3); the **activity share**, the share of the strongest real mode's strength above which a mode is active (`activity_share`, § 6.6); and **the even part's share** of a probe level's change, the part of it even in $Q$ against the part odd in it (`even_share`, [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) |
+| **share** | three different numbers: a free atom's **share of a mode's motion** (`motion_share`, § 6.3); the **activity share**, the share of the strongest real mode's strength above which a mode is active (`relative_threshold`, § 6.6); and **the even part's share** of a probe level's change, the part of it even in $Q$ against the part odd in it (`even_share`, [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) |
 | **mark** | a channel's verdict on one mode — *active* or *inactive* — drawn beside its number (§ 6.6); and a probe orbital's `degenerate`, `reordered` or `noise` ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 4) |
 | **band floor** · **no band** | the absolute strength — 10⁻³ km/mol for the infrared, 10⁻³ Å⁴/amu for the Raman — at or below which a channel's strongest strength means the channel **holds no band**: nothing to take a share of, every mode with a strength inactive (§ 6.6) |
 | **the carried runs** | the PySCF methanol and the SIESTA CO₂ molbuilder ships with its examples, which every `>>>` example reads (§ 0) |

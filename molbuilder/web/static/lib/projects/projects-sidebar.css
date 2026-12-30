@@ -162,26 +162,19 @@ body.has-mobile-sidebar-open .ps-resize-handle {
   display: none;
 }
 
-/* Desktop collapse: the app shell hides the whole rail
- * (body.is-projects-sidebar-collapsed[data-sidebars] .sidebar-rail { display:none },
- * lib/page-shell.css), so no body-padding reset is needed here.  The transform
- * below is the MOBILE-DRAWER slide-out (the aside is position:fixed there). */
-body.is-projects-sidebar-collapsed .projects-sidebar {
-  transform: translateX(-100%);
-  visibility: hidden;
+/* Once the sidebar is collapsed on a docked page (lib/page-shell.css hides
+ * the rail, 786 px and up), the tab at the screen's left edge shows, to open
+ * it again. */
+@media (min-width: 786px) {
+  body.is-projects-sidebar-collapsed .ps-edge-tab--reopen {
+    display: flex;
+  }
 }
-body.is-projects-sidebar-collapsed .ps-edge-tab--reopen {
-  display: flex;
-}
-/* Narrow-viewport drawer mode takes over below 786 px (the
- * existing mobile toggle handles open/close there); hide the
- * desktop affordances so they don't double up. */
+/* Narrow-viewport drawer mode takes over below 786 px (the existing mobile
+ * toggle handles open/close there): the collapse tab, a docked sidebar's, is
+ * not drawn. */
 @media (max-width: 785px) {
   .ps-edge-tab--collapse { display: none; }
-  /* Must outrank the (0,2,0) show rule ``body.is-projects-sidebar-collapsed
-   * .ps-edge-tab--reopen`` above -- match its specificity instead of !important. */
-  .ps-edge-tab--reopen,
-  body.is-projects-sidebar-collapsed .ps-edge-tab--reopen { display: none; }
 }
 
 /* ---- Create bar ---------------------------------------------------
@@ -994,7 +987,15 @@ body.is-projects-sidebar-collapsed .ps-edge-tab--reopen {
    * the page.  A page that offers no sidebar shows no toggle, and keeps its
    * top. */
   html[data-beside-lab] body[data-sidebars] {
-    padding-top: calc(var(--ps-toggle-size) + 2 * var(--ps-toggle-inset));
+    padding-top: var(--ps-toggle-room);
+  }
+
+  /* THE OPEN DRAWER, under the button: its header leaves the button the same
+   * room, beside the title, where it closes the drawer (`--ps-toggle-room`,
+   * `web/projects.md` § 4, *Layout*). */
+  .ps-header {
+    min-height:   var(--ps-toggle-room);
+    padding-left: var(--ps-toggle-room);
   }
 
   /* Backdrop: visible only when the drawer is open.  Click anywhere

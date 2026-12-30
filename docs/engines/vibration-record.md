@@ -78,12 +78,13 @@ probe and `postprocess` ask for the rest:
   (`outer_nodes_words`), `q_for_largest_move`, `atom_moves`, `displaced`
   over one mode, `Vibration.displaced({...})` over several at once, and
   `coordinate_of`;
-- a state of the generic tools bound to a mode (`Mode.bind`): its draws on
+- a state of the generic tools assigned to a mode (`Mode.assign_state`): its draws on
   the mode's own random stream, its frames as geometries, and the weights
   of frames placed elsewhere (`weights_of_frames`);
 - the molecule's motion and its snapshots (`Motion`, `Snapshots`), with a
-  motion's mode selection, its estimates and their parts (`ModeSelection`,
-  `Estimate`, `Parts`; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3, § 7);
+  motion's mode selection and its table of every mode's state, its
+  estimates and their parts (`ModeSelection`, `ModeTable`, `Estimate`,
+  `Parts`; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3, § 7);
 - the probe's derivations (§ 4 below);
 - the modes of one frequency: each mode's partners
   (`Mode.degenerate_partners`), a set turned (`with_set_turned`), two
@@ -235,7 +236,7 @@ numbers, not a mode's mechanics — is the motion toolkit's
 | **largest zero-point move**, `largest_zero_point_move_ang` | Å | $\max_A\lvert u_{\mathrm{zp},A}\rvert$, at $Q_{\mathrm{zp}}$: the length of the atom's move that is longest; for an imaginary mode `null` in the JSON (whose writer refuses a number that is not finite) and NaN in the data file, as $Q_{\mathrm{zp}}$ is | `vibration.largest_zero_point_move_ang`, written by both engines; the page's *Write frame set…* dialog reads it | — | **yes**, derived and checked |
 | **reduced mass** `reduced_mass_amu` and **force constant** `force_constant_mdyn_per_ang` | amu, mdyn/Å | $\mu = 1/\sum_A\lvert L_A\rvert^2$ over the canonical form and $k = \mu\lvert\omega\rvert^2$, by Gaussian's convention [Ochterski1999] — what Gaussian prints beside every frequency, so a person compares with it directly: $5.8918\times10^{-7}$ mdyn/Å per amu·cm⁻². For H₂'s stretch $\mu$ is 1.008 amu, the atom's own mass, by this convention, and $k$ twice the bond's spring constant. An imaginary mode's $k$ is positive, $\mu\lvert\omega\rvert^2$, as Gaussian prints it (a transition state's Gaussian 16 log among GoodVibes' examples: +0.3210 mdyn/Å at −426.41 cm⁻¹, $\mu$ 2.9965 amu), `has_imag` saying the mode is imaginary; both `null` for a mode with no motion (every row zero), which has neither | `vibration.reduced_mass_amu`, `vibration.force_constant_mdyn_per_ang`, written by both engines through one function | — | **yes**, derived and checked |
 | **spread** `thermal_spread_amu12_ang` and **mean quanta** `mean_quanta` | amu½·Å, 1 | $\sigma(T) = Q_{\mathrm{zp}}\sqrt{\coth(\hbar\omega/2k_BT)}$ and $n(T)$ ([`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2, § 2a); an imaginary mode's `null` in the JSON and NaN in the data file — a state it does not have | `vibration.thermal_row`, written by both engines; `vibration`, at load, for the temperature the tab asks | **the modes' temperatures** — the list [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6 states (0 K and the low ones, then the thermochemistry's grid, and the record's temperature); a file keeps its own list | **yes**, (mode, temperature), at the modes' own temperatures; at another, no — a view |
-| the distribution of a mode's coordinate in any state — a chain of steps or a distribution bound to the mode — its moments and frames | — | [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b | `vibration.Mode.bind` on the generic tools ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2), asked through `postprocess.vibration` (§ 6) | the person's choice | **no** — a view asked with its inputs, derived by the same module |
+| the distribution of a mode's coordinate in any state — a chain of steps or a distribution assigned to the mode — its moments and frames | — | [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b | `vibration.Mode.assign_state` on the generic tools ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2), asked through `postprocess.vibration` (§ 6) | the person's choice | **no** — a view asked with its inputs, derived by the same module |
 | each atom's move for a mode coordinate the person gives | Å | [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b | `vibration.Mode.displacement`, and the coordinate back (`coordinate`), through `postprocess.vibration` (§ 6) | the person's choice | **no** — a view |
 | a frame set's outermost move for a rule, in any state; the probe's at its nodes | Å | $\lvert q_{\mathrm{out}}\rvert\max_A\lvert L_A\rvert$ (§ 2; [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4) | `vibration.outermost_move_ang` (its one formula; `ModeDistribution.outermost_move` at a state's own rule, `Probe.largest_move_ang` at the nodes), asked by the motion toolkit (`vibration_frames.outermost_move_of`), the load door's readout for a state (`vibration_frames.readout`) and the PySCF script as it probes | the state, or the probe's nodes | in the frame set's own record only — the motion toolkit's view ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4) |
 | the free atoms' infrared at a direction; the Raman at a laser | — | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 | `spectra.infrared`, `spectra.raman` | the person's choice | **no** — views asked with their inputs |
@@ -422,8 +423,8 @@ nodes are outside the harmonic picture:
 (1.0124, [None, None, None, None, None, None, None, None, 'reordered', 'reordered', None, None])
 >>> p.said
 ('the outer nodes move an atom by at most 0.0575 Å', "the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at node 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)")
->>> warm = p.at(temperature_k=600.0)         # the same node energies, weighted for 600 K
->>> [round(float(w), 4) for w in warm.weights], warm.said[0]
+>>> at_600_k = p.at(temperature_k=600.0)     # the same node energies, weighted for 600 K
+>>> [round(float(w), 4) for w in at_600_k.weights], at_600_k.said[0]
 ([0.6201, 0.1899, 0.1899], "10.5 % of the state's motion lies beyond the outermost nodes (q from -0.2147 to +0.2147 amu½·Å), averaged by values the nodes never computed")
 >>> t = v.mode(1).probe                      # the soft torsion turning the hydroxyl H
 >>> round(t.harmonicity, 2), t.said[1]
@@ -477,7 +478,7 @@ probe or `modes_thermal` key it has no variable for** ([`engines/vibration.md`](
 
 **This section owns the record-level API** — what `v = vibration(path)`
 and each of its modes answer. What the motion toolkit adds on top — a
-mode's state and its frames (`m.bind`), the molecule's motion and its
+mode's state and its frames (`m.assign_state`), the molecule's motion and its
 snapshots (`v.motion`), frame sets written and read — is
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2–§ 5,
 and its generic tools (`states`, `dist`, `oscillator`, `sampling`) § 9.1
@@ -542,7 +543,7 @@ classDiagram
     displacement(q) moves
     coordinate(moves) q
     bond_stretches(q) BondStretches
-    bind(chain_or_distribution) ModeDistribution
+    assign_state(chain_or_distribution) ModeDistribution
     with_frequency(cm1) Mode
     probe Probe
   }
@@ -568,18 +569,19 @@ classDiagram
     outermost_move(nodes) Å
   }
   class Motion {
-    view the state of every mode
-    with_mode(n, state) Motion
+    view the state of every mode, mode_table
+    assign_state(modes, state) Motion
     sample(n, seed) Snapshots
   }
   class Snapshots {
     view q_amu12_ang, positions_ang, weights
+    more_snapshots(n) Snapshots
     standard_error(values)
     parts(values)
   }
   Vibration "1" *-- "many" Mode
   Mode --> Probe : probe, PySCF
-  Mode --> ModeDistribution : bind
+  Mode --> ModeDistribution : assign_state
   Mode --> BondStretches : bond_stretches
   Probe --> BondStretches : at its nodes
   Vibration --> Motion : motion
@@ -602,6 +604,7 @@ from another.
 | `v.hessian_eh_per_bohr2`, `v.engine_axis_kinds`, `v.engine_cell_ang` | the force constants the result stores, `(n_free, 3, n_free, 3)` in Eh/bohr² — `None` only for a vibration built by hand without them — the axes its engine computed on (a cluster's for PySCF) and the box where one of them repeats: what `with_masses` diagonalises with | the result's `hessian_eh_per_bohr2` ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.2); the reader's one answer of the axes and the box, `spectra.results.computed_on` |
 | `v.result_masses_amu`, `v.masses_given_amu`, `v.mass_source` | the masses the result states; the atoms whose mass is not the result's, each with its mass in amu (`{}` at the result's own); the masses in words, a frame set's `mass_source` row | the result; `with_masses` |
 | `v.bonds`, `v.bond_images_ang`, `v.bond_zero_point_widths_ang` | the bonds a mode can move, `(a, b)` atom indices from 0, $a < b$, by the vibration's bond rule ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①); the translation of $b$'s image each reaches, zero inside the cell; each bond's zero-point width. `None` on a `Vibration` built by hand without them, every bond call then refused by name | the result's reader, on the host |
+| what the mode selection's activity step reads | the result's infrared and Raman strengths, asked at the step with its settings — which, for each engine and channel, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1 (`select`) states — handed to the `Vibration` by the result's reader, which a folder's read and a result file's both pass, as `v.bonds` is; none on a vibration at other masses, turned or aligned, the step then refused by name | the result's reader, on the host (`SpectraResults.vibration`) |
 | `v.read_path`, `v.result_sha256`, `v.run`, `v.relaxation_calculation`, `v.relaxation_said`, `v.said` | where the vibration was read from: the path as given, the result JSON's sha256, the run's folder and frame 0's relaxation record, and which run a folder named was read as, said — each field's meaning is [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1's, *What `v` knows*. A view of the same read — `with_frequency_scale`, `with_masses` — keeps them all, `said` too: it is the same path read | the read, and the motion toolkit's run door where a folder was read |
 | `v.mode(n)` | mode `n`, by its number, `index_1based` — an integer, Python's or numpy's: `v.mode(3.0)`, a truth value or a text is refused by name, never read as mode 3 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1, *Four facts*) | — |
 | `v.displaced({n: q, …})` | every atom at $\mathbf R^0 + \sum_k Q_k\mathbf L_k$, the one displacement rule (§ 2); each $Q$ a number, a truth value, a text or NaN refused by name | — |
@@ -627,7 +630,7 @@ from another.
 | `m.bond_change_per_q_per_amu12`, `m.bond_stretches(q)` | each bond's change per unit $Q$, $s$; each bond at the coordinate `q` (one number or a list, a frame each), split into its first-order part and its straight-line stretch, and said ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1) |
 | `m.probe` | a probed mode's probe, a `vibration.Probe` — the record's values by their names and the views across its nodes (§ 4); `None` for a mode the run did not probe |
 | `m.degenerate_partners` | the other modes of its degenerate set, by their numbers; `()` for a mode of no set |
-| `m.oscillator`, `m.with_frequency(cm1)`, `m.bind(chain_or_distribution)` | its oscillator; the mode at another frequency, $Q_{\mathrm{zp}}$ and every spread with it, its probe at the run's own (§ 4); the mode bound to a state ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2). A mode of no positive frequency — imaginary, or at 0 cm⁻¹ — has no oscillator, no state and no zero-point amplitude, refused as *mode 1, at -120 cm⁻¹, has no positive frequency (imaginary, or zero): it has no harmonic state* |
+| `m.oscillator`, `m.with_frequency(cm1)`, `m.assign_state(chain_or_distribution)` | its oscillator; the mode at another frequency, $Q_{\mathrm{zp}}$ and every spread with it, its probe at the run's own (§ 4); a state assigned to the mode ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2). A mode of no positive frequency — imaginary, or at 0 cm⁻¹ — has no oscillator, no state and no zero-point amplitude, refused as *mode 1, at -120 cm⁻¹, has no positive frequency (imaginary, or zero): it has no harmonic state* |
 
 A mode's `motion_share` and `zero_point_displacement_ang` are over its free
 atoms, as the record's ([`engines/vibration.md`](?doc=engines/vibration.md) § 6.3); its moves are every atom's.
@@ -659,7 +662,7 @@ once; every frequency scaled; and snapshots of every mode from 500 cm⁻¹ up:
 ((6, 3), 0.05)
 >>> round(float(np.linalg.norm(m.displacement(zero_point_amplitudes=1.0), axis=1).max()), 4)   # at Q = Q_zp
 0.033
->>> s = m.bind(states.thermal(temperature_k=300.0))   # the mode's state: a distribution of Q
+>>> s = m.assign_state(states.thermal(temperature_k=300.0))   # the mode's state: a distribution of Q
 >>> round(s.spread_amu12_ang, 4), s.words
 (0.124, 'thermal at 300 K (0.00495 mean quanta)')
 >>> f = s.frames(nodes=3)                         # the state's own frames, for averaging over it
@@ -667,7 +670,7 @@ once; every frequency scaled; and snapshots of every mode from 500 cm⁻¹ up:
 ([0.0, 0.2147, -0.2147], [0.6667, 0.1667, 0.1667], (3, 6, 3))
 >>> round(s.outermost_move(3), 4)                 # how far its outer frames move the atom that moves most, Å
 0.0575
->>> cold = m.bind(states.thermal(temperature_k=77.0)).weights_at(f.q_amu12_ang[:, 0])
+>>> cold = m.assign_state(states.thermal(temperature_k=77.0)).weights_at(f.q_amu12_ang[:, 0])
 >>> [round(float(w), 4) for w in cold.weights], round(cold.beyond, 4)   # those frames weighted for 77 K
 ([0.6699, 0.165, 0.165], 0.0818)
 >>> sorted(m.thermal), round(m.thermal["mean_quanta"][m.mode_temperatures_k.index(300.0)], 5)
@@ -683,7 +686,7 @@ once; every frequency scaled; and snapshots of every mode from 500 cm⁻¹ up:
 >>> scaled = v.with_frequency_scale(0.96)
 >>> round(scaled.mode(3).frequency_cm1, 2), round(scaled.mode(3).result_frequency_cm1, 2)
 (1063.58, 1107.89)
->>> motion = v.motion(states.thermal(temperature_k=300.0), modes=v.mode_selection().window(500.0))
+>>> motion = v.motion(states.thermal(temperature_k=300.0), modes=v.mode_selection().select_wavenumber(500.0))
 >>> snaps = motion.sample(64, seed=1, antithetic=True)
 >>> snaps.q_amu12_ang.shape, float(snaps.weights[0]), float(snaps.weights[1])   # frame 0 the geometry, weight 0
 ((65, 11), 0.0, 0.015625)
@@ -815,7 +818,7 @@ masses as its reduced mass and frequency do (methanol's O–H stretch,
 9.1906 mdyn/Å at 1.0668 amu; CH₃OD's O–D stretch, 10.2034 mdyn/Å at
 2.2342 amu), while the block, the molecule's own force constants, is the
 same for both. Every call of `m` and `v` above works on it, `motion`,
-`bind` and the frame-set writer among them.
+`assign_state` and the frame-set writer among them.
 
 Three things it does not carry:
 
@@ -842,8 +845,13 @@ Three things it does not carry:
 **No strength and no
 thermochemistry at other masses**
 (§ 9, item 3): the infrared and Raman strengths and the thermochemistry are
-the result's, at its own masses: a `Vibration` holds neither, and the views
-`infrared_view` and `raman_view` take the result as it was run.
+the result's, at its own masses. A `Vibration` holds no thermochemistry;
+as read, it knows its result's strengths, which the mode selection's
+activity step keeps modes by
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1);
+one at other masses, or with its modes turned or aligned, holds none, and
+that step is refused on it. The views `infrared_view` and `raman_view` take
+the result as it was run.
 
 **It refuses**, by name: masses that are not a mapping; an index that is
 not an atom of the vibration; a mass that is not a positive finite number
@@ -907,7 +915,7 @@ a particular one — the member that carries a field's whole response, a
 photon on one combination, the members a symmetry adapts — turns the set:
 the vibration with the set's modes replaced by the combinations given. A
 view, as `with_masses` is: nothing is written, and every call of `m` and
-`v` works on it — `motion`, `bind`, a photon on one member, the frames and
+`v` works on it — `motion`, `assign_state`, a photon on one member, the frames and
 a frame set written from it, the bond check.
 
 **Its arguments.** `modes`, a list of two or more mode numbers all of one
@@ -990,7 +998,7 @@ coefficients all zero, or not numbers — a truth value or a text among them.
 **A frame set written from it** records each mode's coefficients
 (`info.mode_coefficients`, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 5), and read back — with the run's own vibration or with this one — is
-bound to the very combination it moved. It does not carry the probe of a
+assigned to the very combination it moved. It does not carry the probe of a
 turned mode: its nodes were placed along the run's own mode (`m.probe` is
 `None`), the set's untouched modes keeping theirs.
 
@@ -1064,7 +1072,7 @@ mode, an `AlignedMode` — its number, the modes of this vibration it came
 from (`from_modes`, ascending), `overlap` and `overlap_with_set`;
 `v.alignment` is `None` on a vibration not aligned, and a vibration
 aligned to itself is itself, every coefficient a whole number. A frame set written
-from it reads back bound to the aligned mode, as a turned set's does. The
+from it reads back assigned to the aligned mode, as a turned set's does. The
 displacement sweep's matching ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9) is step 1 and its overlaps step 3's
 `overlap_with_set`.
 
@@ -1244,7 +1252,7 @@ on a mutant of it:
   ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5):
   - a mode's own set written from `v.with_masses(...)` states the atoms and
     masses in `mass_source` and its mass channel; read back with the run's
-    vibration, it is bound to the mode at the set's masses, its frequency
+    vibration, it is assigned to the mode at the set's masses, its frequency
     the set's `frequency_cm1`;
   - at other masses and a scale, its `result_frequency_cm1` is the harmonic
     one at the set's masses, and each row's meaning says so, as a motion's
@@ -1259,9 +1267,9 @@ on a mutant of it:
   - a mode's own set written from a vibration turned or aligned — a pair
     turned, a deuterium aligned to the pyramid, the pyramid aligned to its
     two-deuterium form's order, its stretch pair numbered there (4, 6) —
-    read back bound to the motion it moved, its sets numbered as the
+    read back assigned to the motion it moved, its sets numbered as the
     written vibration's modes; a set of the modes as diagonalised read
-    with a turned vibration bound to the mode it moved.
+    with a turned vibration assigned to the mode it moved.
 
 **The modes of one frequency** ([`engines/vibration.md`](?doc=engines/vibration.md) § 4.5; § 6 here) — on the suite's pyramid of
 springs and the carried runs, each seen failing on the code before the
@@ -1308,7 +1316,7 @@ CO₂ — are [`engines/vibration.md`](?doc=engines/vibration.md) § 10's. The t
 | the vibration a script computes with — `v`, its modes, the probe, the bonds, `with_masses` | § 6 here | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1; the guide, [`engines/vibration-postprocessing.md`](?doc=engines/vibration-postprocessing.md) |
 | a mode's states, its frames, the motion, its snapshots, frame sets | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2–§ 7 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ③ |
 | the bond check | [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4.1; its derivation, [`science/vibrational-averaging.md`](?doc=science/vibrational-averaging.md) § 2b.6 | [`engines/vibration.md`](?doc=engines/vibration.md) § 5.10 ①; § 4 here |
-| the activity rule and the share | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6 | [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.2b; [`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3 |
+| the activity rule and the share | [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6 | [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.2b; [`web/spectra.md`](?doc=web/spectra.md) § 2.1, § 3; the mode selection's `select`, [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1 |
 | the Raman step | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 1; what each rule pushes, [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md) § 3.2b | [`engines/vibration.md`](?doc=engines/vibration.md) § 3.1, § 5.3; [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2 |
 | the Raman at a laser, and the export | [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2; the files, [`model/datafiles.md`](?doc=model/datafiles.md) § 9.3–§ 9.5 | [`web/spectra.md`](?doc=web/spectra.md) § 3.3 |
 | the page | [`web/spectra.md`](?doc=web/spectra.md) | — |

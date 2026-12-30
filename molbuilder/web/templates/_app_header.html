@@ -33,7 +33,7 @@
 
   {#- Account strip lives in the hero banner, at the right of the title
       row -- the standard "user menu top-right" spot, out of the tabs
-      nav so the nav is purely navigation.  Rendered
+      nav, which holds the line and what a page puts at its end.  Rendered
       only when an auth session is active (current_user injected by
       molbuilder.web.auth._register_template_context); when auth is
       disabled in molbuilder.json this is omitted entirely. -#}
@@ -100,12 +100,18 @@
     {% endfor -%}
   </div>
   {% endfor -%}
-  {% for place in tab_line | selectattr("group", "none") -%}
-  {% set tab = place.tabs[0] -%}
-  <a href="{{ tab.path }}"
-     class="app-tab app-tab--aside{% if active_tab == tab.key %} is-active{% endif %}"
-     {% if active_tab == tab.key %}aria-current="page"{% endif %}>{{ tab.label }}</a>
-  {% endfor -%}
+  {#- THE LINE'S END, at its right: a page's own control, put there by the
+      page (`molbuilder.tabLine.control`, `lib/app-tabs.js` -- JupyterLab's
+      layout switch, `web/jupyter.md` § 4.4), then the tabs set apart. -#}
+  <div class="app-tabs__end">
+    <span class="app-tabs__control-slot"></span>
+    {% for place in tab_line | selectattr("group", "none") -%}
+    {% set tab = place.tabs[0] -%}
+    <a href="{{ tab.path }}"
+       class="app-tab app-tab--aside{% if active_tab == tab.key %} is-active{% endif %}"
+       {% if active_tab == tab.key %}aria-current="page"{% endif %}>{{ tab.label }}</a>
+    {% endfor -%}
+  </div>
 </nav>
 {#- THE SERVER'S WORDS, DRAWN (`lib/dom.js`, § 12.1): a command as code, the
     terminal's dash as a dash -- and the one element builder; loaded once

@@ -112,13 +112,14 @@ specific way*. This chapter's own:
   exactly, one photon added to a warm mode, and so on (§ 2, § 2a, § 2b). A
   **chain** is a state written before it is placed on a mode: a start (the
   ground state, $n$ quanta, thermal) and the events after it (a quantum
-  added or removed), with no frequency yet (§ 2e). Bound to a mode, the
-  chain gives that mode's distribution of $Q$, its frames and its draws.
+  added or removed), with no frequency yet (§ 2e). Assigned to a mode,
+  the chain gives that mode's distribution of $Q$, its frames and its
+  draws.
 - A **snapshot** is a frame in which every mode moves at once, each drawn at
   random from its own state (§ 2c.3).
 
 **Computed by** — `vibration(run_folder)` → the vibration run's modes, each
-by its number; `v.mode(k).bind(chain).frames(nodes)` → one mode's $m$ frames,
+by its number; `v.mode(k).assign_state(chain).frames(nodes)` → one mode's $m$ frames,
 placed and weighted by its state's own rule; `v.motion(chain).sample(N,
 seed=, antithetic=)` → snapshots of every mode, each frame at $1/N$;
 `write_frame_set(path, frames)` → the pair a calculation cites
@@ -145,18 +146,20 @@ hydrogen about the C–O bond, and its mode 3 (1107.9 cm⁻¹), the C–O stretc
 >>> import numpy as np
 >>> from molbuilder import data_dir
 >>> from molbuilder.postprocess import vibration, states, write_frame_set
->>> tree = Path(tempfile.mkdtemp())                       # a scratch folder
+>>> tree = Path(tempfile.mkdtemp())                            # a scratch folder
 >>> carried = data_dir() / "examples" / "vibration-frames-run"
 >>> run = shutil.copytree(carried / "methanol", tree / "P/spectrum/methanol") / "01_freq/run-0"
 >>> v = vibration(run)
 >>> [round(m.frequency_cm1, 1) for m in v.modes]
 [338.1, 1070.6, 1107.9, 1171.8, 1365.2, 1469.1, 1475.0, 1494.3, 2961.8, 3012.4, 3105.5, 3824.0]
->>> warm = states.thermal(temperature_k=300.0)
->>> one_mode = v.mode(3).bind(warm).frames(3)            # frame 0 relaxed, then ±q
+>>> thermal_at_300_k = states.thermal(temperature_k=300.0)
+>>> # Frame 0 relaxed, then ±q:
+>>> one_mode = v.mode(3).assign_state(thermal_at_300_k).frames(3)
 >>> np.round(one_mode.q_amu12_ang[:, 0], 4), np.round(one_mode.weights, 4)
 (array([ 0.    ,  0.2147, -0.2147]), array([0.6667, 0.1667, 0.1667]))
->>> snaps = v.motion(warm).sample(64, seed=1, antithetic=True)    # every mode at once
->>> snaps.positions_ang.shape, np.round(snaps.weights[:3], 4)          # frame 0 relaxed, at weight 0; then 1/64 each
+>>> # Every mode at once:
+>>> snaps = v.motion(thermal_at_300_k).sample(64, seed=1, antithetic=True)
+>>> snaps.positions_ang.shape, np.round(snaps.weights[:3], 4)  # frame 0 relaxed, at weight 0; then 1/64 each
 ((65, 6, 3), array([0.    , 0.0156, 0.0156]))
 >>> (tree / "P/structure").mkdir(parents=True)
 >>> write_frame_set(tree / "P/structure/m3-300K.xyz", one_mode).n_frames
@@ -290,7 +293,7 @@ about whether the *transmission* responds symmetrically.
 $Q_{\mathrm{zp}}$; `Oscillator(ν̃).bose_einstein_mean_quanta(T)` → $\bar n$;
 `oscillator.thermal_spread_amu12_ang(Q_zp, ν̃, T)` →
 $\sigma = Q_{\mathrm{zp}}\sqrt{\coth(\hbar\omega/2k_BT)}$; for a mode of a
-run, `m.bind(states.thermal(temperature_k=T)).spread_amu12_ang` → its σ, and
+run, `m.assign_state(states.thermal(temperature_k=T)).spread_amu12_ang` → its σ, and
 `m.thermal` → its spread and mean quanta at the temperatures the record
 states ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 9.1 `Oscillator`, *The mechanics on a wavenumber*; § 2). The table's
@@ -312,7 +315,7 @@ $x$ and $\sigma/Q_{\mathrm{zp}}$, and $k_BT$ at 298 K in wavenumbers:
 300.0 0.72 [1.27, 1.57]
 100.0 0.24 [2.05, 2.65]
 50.0 0.12 [2.89, 3.73]
->>> [round(v.mode(k).bind(warm).spread_amu12_ang / v.mode(k).zero_point_amplitude_amu12_ang, 4) for k in (1, 3)]
+>>> [round(v.mode(k).assign_state(thermal_at_300_k).spread_amu12_ang / v.mode(k).zero_point_amplitude_amu12_ang, 4) for k in (1, 3)]
 [1.2217, 1.0049]
 >>> list(m.thermal), m.thermal["temperature_k"][11], round(m.thermal["thermal_spread_amu12_ang"][11], 4)
 (['temperature_k', 'thermal_spread_amu12_ang', 'mean_quanta'], 300.0, 0.124)
@@ -391,7 +394,7 @@ for $n$ quanta exactly (§ 2b.3).
 $Q_{\mathrm{zp}}\sqrt{2\bar n+1}$, in any state; `chain.on(Oscillator(ν̃))`
 → the state, `.mean_quanta` its $\bar n$; `dist.of_state(state).moment(k)`
 → its $\langle x^k\rangle$, $x = Q/Q_{\mathrm{zp}}$; for a mode of a run,
-`m.bind(chain).spread_amu12_ang` → $\sqrt{\langle Q^2\rangle}$
+`m.assign_state(chain).spread_amu12_ang` → $\sqrt{\langle Q^2\rangle}$
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1
 *The mechanics on a wavenumber*, `.on(oscillator, …)`, `of_state(state)`;
 § 2). The same mean, two states — one spread, two shapes:
@@ -672,7 +675,7 @@ even with the averages scaled [Gautschi1982]. Instead:
 
 `dist.Level(n).gauss_rule` builds three and five frames this way too, and
 gives the hand recipe's numbers; `dist.LevelList(p).gauss_rule` does it for
-a list; a mode's own frames, `m.bind(chain).frames(nodes)`, take them.
+a list; a mode's own frames, `m.assign_state(chain).frames(nodes)`, take them.
 
 **Worked** — one quantum exactly, in units of $Q_{\mathrm{zp}}$:
 $\langle Q^2\rangle = 3$, $\langle Q^4\rangle = 15$, so $x^2 = 5$,
@@ -709,7 +712,7 @@ never stores it.
 **Computed by** — `dist.Level(n).moment(k)` → $\langle x^k\rangle$ of $n$
 quanta, $x = Q/Q_{\mathrm{zp}}$; `dist.Level(n).gauss_rule(nodes)`,
 `dist.LevelList(p).gauss_rule(nodes)` → the state's own $m$ frames and weights,
-in $x$; for a mode of a run, `m.bind(chain).frames(nodes)` → its own frames, as
+in $x$; for a mode of a run, `m.assign_state(chain).frames(nodes)` → its own frames, as
 geometries ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 9.1 `gauss_rule(nodes)`, § 4). The worked one quantum, and its frames on
 the contact bond:
@@ -749,7 +752,7 @@ it are listed in
 
 **Computed by** — `vibration(run_folder)` → the vibration; `v.mode(k)` → its
 mode $k$, with its $Q_{\mathrm{zp}}$, its pattern $\mathbf L$, each atom's
-move and the coordinate back; `m.bind(chain_or_distribution)` → the mode in
+move and the coordinate back; `m.assign_state(chain_or_distribution)` → the mode in
 a state, its distribution of $Q$, draws, frames and each atom's r.m.s. move
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 1, § 2;
 [`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6
@@ -757,10 +760,11 @@ a state, its distribution of $Q$, draws, frames and each atom's r.m.s. move
 
 ```python
 >>> m = v.mode(3)                                     # mode 3, as the result numbers it
->>> d = m.bind(states.level(1))                       # the mode with one quantum exactly
->>> float(d.distribution.pdf(0.0)), round(d.spread_amu12_ang, 4)    # zero density at Q = 0; spread √3 Q_zp
+>>> d = m.assign_state(states.level(1))               # the mode with one quantum exactly
+>>> # Zero density at Q = 0; spread √3 Q_zp:
+>>> float(d.distribution.pdf(0.0)), round(d.spread_amu12_ang, 4)
 (0.0, 0.2137)
->>> np.round(d.atom_rms_ang, 4)                        # each atom's r.m.s. move, Å
+>>> np.round(d.atom_rms_ang, 4)                       # each atom's r.m.s. move, Å
 array([0.0401, 0.0321, 0.019 , 0.0572, 0.0572, 0.0539])
 ```
 
@@ -868,7 +872,7 @@ gold barely moves in a mode a hydrogen dominates.
 **Computed by** — `m.displacement(q)`, or
 `m.displacement(zero_point_amplitudes=k)` → each atom's move
 $\mathbf u_A = Q\,\mathbf L_A$, Å; `m.coordinate(u)` →
-$Q = \sum_A m_A\mathbf L_A\cdot\mathbf u_A$; `m.bind(chain).atom_rms_ang` →
+$Q = \sum_A m_A\mathbf L_A\cdot\mathbf u_A$; `m.assign_state(chain).atom_rms_ang` →
 each atom's r.m.s. move in that state
 ([`engines/vibration-record.md`](?doc=engines/vibration-record.md) § 6
 (*Reading it, and computing with it*);
@@ -876,12 +880,14 @@ each atom's r.m.s. move in that state
 
 ```python
 >>> [[round(Oscillator(nu).zero_point_amplitude_amu12_ang / mass ** 0.5, 4) for mass in (1.0, 12.0, 197.0)]
-...  for nu in (100.0, 1000.0, 3000.0)]                # the bound Q_zp/√m, Å: H, C, Au
+...  for nu in (100.0, 1000.0, 3000.0)]               # the bound Q_zp/√m, Å: H, C, Au
 [[0.4106, 0.1185, 0.0293], [0.1298, 0.0375, 0.0093], [0.075, 0.0216, 0.0053]]
 >>> u = m.displacement(zero_point_amplitudes=1.0)     # each atom's move at Q = Q_zp, Å
->>> round(m.coordinate(u), 4), round(m.zero_point_amplitude_amu12_ang, 4)    # Q_zp again, by the projection
+>>> # Q_zp again, by the projection:
+>>> round(m.coordinate(u), 4), round(m.zero_point_amplitude_amu12_ang, 4)
 (0.1234, 0.1234)
->>> np.round(m.bind(warm).atom_rms_ang, 4)             # each atom's r.m.s. move at 300 K, Å
+>>> # Each atom's r.m.s. move at 300 K, Å:
+>>> np.round(m.assign_state(thermal_at_300_k).atom_rms_ang, 4)
 array([0.0233, 0.0186, 0.011 , 0.0332, 0.0332, 0.0313])
 ```
 
@@ -918,7 +924,7 @@ and each atom's r.m.s. move is that spread times $\lvert\mathbf L_A\rvert$ (§ 2
 
 **Computed by** — `states.level(n)`, `states.thermal(temperature_k=T)` or
 `states.thermal(mean_quanta=n̄)`, `states.classical_thermal(temperature_k=T)`
-→ the chain; for a mode of a run, `m.bind(chain).distribution` → its $P(Q)$
+→ the chain; for a mode of a run, `m.assign_state(chain).distribution` → its $P(Q)$
 in amu½·Å, `.pdf(q)`, `.cdf(q)`, `.moment(k)`; `dist.Level(n)` → $n$ quanta
 in $x = Q/Q_{\mathrm{zp}}$, and `oscillator.level_density(n, x)` →
 $\lvert\psi_n\rvert^2$ in it
@@ -930,7 +936,7 @@ turning points, and one photon on the warm 50 cm⁻¹ mode:
 >>> from molbuilder.postprocess import Oscillator, states, dist
 >>> [round(2 * float(dist.Level(n).cdf(-(2 * (2 * n + 1)) ** 0.5)), 3) for n in (0, 1, 2)]
 [0.157, 0.112, 0.095]
->>> photon = states.thermal(temperature_k=300.0).add_quantum().on(Oscillator(50.0))
+>>> photon = states.thermal(temperature_k=300.0).quantum_level_up().on(Oscillator(50.0))
 >>> round(float(photon.populations[1]), 3), round(photon.mean_quanta, 1)
 (0.045, 8.4)
 ```
@@ -968,9 +974,9 @@ found. The weights are what make the frames reproduce the state's averages
 (§ 2a.3); a frame's weight says how much its geometry counts in the average,
 not how often the molecule is there.
 
-**Computed by** — `m.bind(chain).frames(nodes)` → the mode's own $m$ frames,
+**Computed by** — `m.assign_state(chain).frames(nodes)` → the mode's own $m$ frames,
 `.q_amu12_ang`, `.weights`, `.positions_ang`;
-`m.bind(chain).distribution.gauss_rule(nodes)` → the same rule's positions in
+`m.assign_state(chain).distribution.gauss_rule(nodes)` → the same rule's positions in
 amu½·Å and weights alone; `write_frame_set(path, frames)` → the set, each
 frame's `weight` the one row a calculation reads
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 4,
@@ -1035,7 +1041,7 @@ is second order: small for a stiff mode's small push, large for a soft
 mode's far one.
 
 An example on the carried methanol: one photon on its warm torsion, the
-chain `states.thermal(temperature_k=300.0).add_quantum()`. Three frames move
+chain `states.thermal(temperature_k=300.0).quantum_level_up()`. Three frames move
 the hydroxyl H 0.52 Å and stretch O–H from 0.965 to 1.112 Å; five frames
 0.76 and 1.26 Å; seven 0.96 and 1.41 Å. Every check of the motion toolkit
 still holds, because those checks test the toolkit against the harmonic
@@ -1208,17 +1214,19 @@ names). The table above, and the snapshots' share:
 ((0, 1), (0, 2), (0, 3), (0, 4), (1, 5))
 >>> np.round(v.bond_zero_point_widths_ang, 4)
 array([0.0466, 0.0765, 0.0779, 0.0779, 0.0682])
->>> torsion = v.mode(1).bind(warm).frames(3).bond_stretches
->>> np.round(torsion.straight_line_stretch_ang[1], 4), np.round(torsion.first_order_ang[1], 4) + 0.0    # [1], frame 2 of 3, Q = +0.4725; frame 3 of 3, its mirror, stretches O–H alike
+>>> torsion = v.mode(1).assign_state(thermal_at_300_k).frames(3).bond_stretches
+>>> # [1], frame 2 of 3, Q = +0.4725; frame 3 of 3, its mirror, stretches O–H alike:
+>>> np.round(torsion.straight_line_stretch_ang[1], 4), np.round(torsion.first_order_ang[1], 4) + 0.0
 (array([0.0003, 0.0079, 0.006 , 0.006 , 0.0929]), array([ 0.    ,  0.    , -0.0019,  0.0019,  0.    ]))
 >>> torsion.said[0]
 "the straight-line move of mode 1 stretches O–H (atom indices 1 (O), 5 (H)) by 0.0929 Å beyond its first-order change at frame 2 of 3, 1.36 times that bond's zero-point width (0.0682 Å): more than that width, so the frames leave the harmonic picture there, in 2 of 3 frames"
->>> stretch = v.mode(3).bind(warm).frames(3).bond_stretches
+>>> stretch = v.mode(3).assign_state(thermal_at_300_k).frames(3).bond_stretches
 >>> np.round(stretch.first_order_ang[1], 4), stretch.said
 (array([ 0.072 , -0.001 , -0.0025, -0.0025,  0.0018]), ())
 >>> stretch.words
 "the straight-line move of mode 3 stretches C–H (atom indices 0 (C), 2 (H)) by 0.0015 Å beyond its first-order change at frame 2 of 3, 0.02 times that bond's zero-point width (0.0765 Å)"
->>> stiff = v.motion(warm, modes=v.mode_selection().drop([1]))    # the torsion left out
+>>> # The torsion left out:
+>>> stiff = v.motion(thermal_at_300_k, modes=v.mode_selection().drop([1]))
 >>> for n in (64, 512, 4000):
 ...     b = stiff.sample(n, seed=20261127, antithetic=True).bond_stretches
 ...     ratio = (b.straight_line_stretch_ang[1:] / b.zero_point_width_ang).max(axis=1)
@@ -1241,16 +1249,16 @@ What this section builds, three things together:
    snapshots — a Monte Carlo average — is the right one.
 
 **Computed by** — `v.motion(chain_or_distribution)` → the molecule's
-motion, the one chain or distribution bound to every real mode (§ 2c.1);
-`.with_mode(k, chain)` → mode $k$ set apart (§ 2c.2);
+motion, the one chain or distribution assigned to every real mode (§ 2c.1);
+`.assign_state(k, chain)` → mode $k$ set apart (§ 2c.2);
 `.sample(N, seed=, antithetic=)` → $N$ snapshots, each frame at $1/N$
 (§ 2c.3); `write_frame_set(path, snaps)` → their pair
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3,
 § 5). The three, in one chain of calls:
 
 ```python
->>> snaps = (v.motion(warm)                             # every mode thermal at 300 K
-...          .with_mode(3, states.level(1))             # the C–O stretch, one quantum exactly
+>>> snaps = (v.motion(thermal_at_300_k)                      # every mode thermal at 300 K
+...          .assign_state(3, states.level(1))               # the C–O stretch, one quantum exactly
 ...          .sample(64, seed=20261123, antithetic=True))    # each snapshot every mode at once, 1/64 each
 >>> write_frame_set(tree / "P/structure/m3-one-quantum-300K-64.xyz", snaps).n_frames   # frame 0 first
 65
@@ -1275,13 +1283,13 @@ each $P_k$ the bell curve of § 2 at the mode's own spread $\sigma_k(T)$
 stiff one barely beyond its zero-point motion, and no mode's position says
 anything about another's.
 
-**Computed by** — `v.motion(chain)` → every real mode bound to the one
+**Computed by** — `v.motion(chain)` → every real mode assigned the one
 chain, each its own factor (`motion.distributions`, by mode number), each
 drawn from its own stream — the product above
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1).
 
 ```python
->>> motion = v.motion(warm)
+>>> motion = v.motion(thermal_at_300_k)
 >>> round(motion.distributions[3].spread_amu12_ang, 4), round(motion.distributions[1].spread_amu12_ang, 4)   # σ_k(T), each its own
 (0.124, 0.2728)
 >>> motion.said                       # an imaginary mode would be named here, left out at Q = 0
@@ -1344,11 +1352,11 @@ combination is no stationary mode — it beats at $\omega_a - \omega_b$ — and
 needs a joint state of the two modes, which these tools do not give
 (§ 2e.5).
 
-**Computed by** — `motion.with_mode(k, chain_or_distribution)` → the motion
+**Computed by** — `motion.assign_state(k, chain_or_distribution)` → the motion
 with mode $k$'s factor replaced: `states.level(1)` on a cold mode,
-`states.thermal().add_quantum()` on a warm one,
+`states.thermal().quantum_level_up()` on a warm one,
 `states.thermal(mean_quanta=n)` pumped at random. A degenerate pair, by
-hand: `m.bind(chain).draw(N, seed=)` → each turned mode's coordinates, the
+hand: `m.assign_state(chain).draw(N, seed=)` → each turned mode's coordinates, the
 person's turn back to $Q_a$, $Q_b$; `v.displaced({...})` → each geometry, the
 other modes' coordinates from
 `v.motion(chain, modes=v.mode_selection().drop([a, b])).sample(N, seed=,
@@ -1377,15 +1385,19 @@ quantum exactly:
 >>> ir = infrared_view(co2_run, direction="x")
 >>> [round(mode.intensity_km_mol, 4) for mode in ir.modes]
 [0.4613, 4.0769, 0.0, 0.0]
->>> pull = np.array([ir.modes[k].dmu_dq_e_per_amu12[0] for k in (0, 1)])   # x̂·∂μ/∂Q of each bend
+>>> # Each bend's x̂·∂μ/∂Q:
+>>> pull = np.array([ir.modes[k].dmu_dq_e_per_amu12[0] for k in (0, 1)])
 >>> c = pull / np.linalg.norm(pull)                               # the combination the light raises
 >>> np.round(c, 4)
 array([-0.3188, -0.9478])
->>> x = co2.mode(1).bind(warm.add_quantum()).draw(64, seed=1)     # that combination: one photon on its thermal state
->>> y = co2.mode(2).bind(warm).draw(64, seed=1)                   # the one across it, thermal
+>>> # That combination: one photon on its thermal state.
+>>> x = co2.mode(1).assign_state(thermal_at_300_k.quantum_level_up()).draw(64, seed=1)
+>>> # The one across it, thermal.
+>>> y = co2.mode(2).assign_state(thermal_at_300_k).draw(64, seed=1)
 >>> pair = [co2.displaced({1: c[0] * xi - c[1] * yi, 2: c[1] * xi + c[0] * yi}) for xi, yi in zip(x, y)]
 >>> written = write_frame_set(tree / "P/structure/co2-bend-pair.xyz", pair, [1 / 64] * 64, vibration=co2)
->>> written.n_frames                  # frame 0 first; the stretches at rest in this short form
+>>> # Frame 0 first; the stretches at rest in this short form:
+>>> written.n_frames
 65
 ```
 
@@ -1499,7 +1511,7 @@ the seed, so every other mode's draws are the same in both sets, and their
 share of the spread cancels in the difference: exactly for a response that
 adds the modes' effects, in part where they multiply (§ 5.5).
 
-**Computed by** — the same `seed=` with and without `.with_mode(k, …)` → a
+**Computed by** — the same `seed=` with and without `.assign_state(k, …)` → a
 set and its baseline, every other mode's draws the same; on the two
 calculations' values at the sets' stored weights, the same in both,
 `sampling.pair_means(x[1:] - x0[1:], base.weights[1:])` and
@@ -1522,8 +1534,8 @@ baseline:
 
 ```python
 >>> from molbuilder.postprocess import sampling
->>> base = v.motion(warm).sample(64, seed=1, antithetic=True)
->>> photon = v.motion(warm).with_mode(3, warm.add_quantum()).sample(64, seed=1, antithetic=True)
+>>> base = v.motion(thermal_at_300_k).sample(64, seed=1, antithetic=True)
+>>> photon = v.motion(thermal_at_300_k).assign_state(3, thermal_at_300_k.quantum_level_up()).sample(64, seed=1, antithetic=True)
 >>> def co_change_squared(s):                       # (r_CO − r⁰_CO)², Å², one per frame, frame 0 first
 ...     r = np.linalg.norm(s.positions_ang[:, 0] - s.positions_ang[:, 1], axis=1)
 ...     return (r - r[0]) ** 2
@@ -1539,9 +1551,9 @@ The photon's own effect, 0.00346 ± 0.00035 Å², against the closed form's
 
 Every mode a vibration result states is a mode the person may let move; which
 to include is the person's — molbuilder carries the choice out and records
-it: a list of modes, or a selection built in steps, a window of
-frequencies, modes added and dropped
-([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1).
+it: a list of modes, or a selection built in steps
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1,
+which lists the steps).
 The soft modes are where the choice matters, for three reasons.
 
 **Noise in the forces weighs on them most.** The force constants are
@@ -1594,20 +1606,20 @@ The selection then carries out what the person decides — e.g. every mode
 from 400 cm⁻¹ up, the torsion added back, the O–H stretch dropped — and the
 set records the steps.
 
-**Computed by** — `v.mode_selection()` → every real mode, then
-`.window(low_cm1, high_cm1)`, `.only([...])`, `.add([...])`,
-`.drop([...])`, each acting on what the step before left, `.final()` → the
-list; `v.motion(chain, modes=selection)` → the motion of those modes, the
-steps written with the set
-([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1).
+**Computed by** — `v.mode_selection()` → every real mode, then the
+selection's steps, each acting on what the step before left
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.1,
+which lists them); `.mode_numbers()` → the list; `v.motion(chain,
+modes=selection)` → the motion of those modes, the steps written with the
+set.
 Which soft frequencies hold is measured by the displacement sweep
 ([`engines/vibration.md`](?doc=engines/vibration.md) § 5.9), no call of these.
 
 ```python
->>> chosen = v.mode_selection().window(400.0, None).add([1]).drop([12])
->>> chosen.final()                                    # the modes kept, in the result's order
+>>> chosen = v.mode_selection().select_wavenumber(400.0, None).add([1]).drop([12])
+>>> chosen.mode_numbers()                             # the modes kept, in the result's order
 [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
->>> motion = v.motion(warm, modes=chosen)
+>>> motion = v.motion(thermal_at_300_k, modes=chosen)
 ```
 
 ## 2d. Drawing a snapshot, justified — every mode thermal, and one mode a photon excited
@@ -1655,8 +1667,8 @@ flowchart LR
     X --> A["the average: the plain mean<br/>its error: the spread / √N"]
 ```
 
-**Computed by** — `v.motion(chain).with_mode(k, chain).sample(N, seed=,
-antithetic=)` → the snapshots, each mode's coordinate drawn by its bound
+**Computed by** — `v.motion(chain).assign_state(k, chain).sample(N, seed=,
+antithetic=)` → the snapshots, each mode's coordinate drawn by its assigned
 state, `d.draw(N, seed=)` → $Q_{\mathrm{zp}}$ times
 `dist.of_state(state).draw(z)` of the normal numbers
 `sampling.normal_stream((seed, k, 0), N)`, and every atom moved by all of
@@ -1665,7 +1677,7 @@ them ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2,
 
 ```python
 >>> from molbuilder.postprocess import dist
->>> d = v.mode(3).bind(states.level(1))
+>>> d = v.mode(3).assign_state(states.level(1))
 >>> np.round(d.draw(4, seed=7), 4)    # mode 3's own stream of seed 7, amu½·Å
 array([-0.311 ,  0.0737,  0.2909, -0.2474])
 >>> qzp = v.mode(3).zero_point_amplitude_amu12_ang
@@ -1904,12 +1916,13 @@ covariance is the sum above
 ```python
 >>> import numpy as np
 >>> from molbuilder.postprocess import Oscillator, states, dist
->>> warm_state = states.thermal(mean_quanta=1.0).on(Oscillator(200.0))
->>> g = dist.of_state(warm_state)
+>>> state_mean_1 = states.thermal(mean_quanta=1.0).on(Oscillator(200.0))
+>>> g = dist.of_state(state_mean_1)
 >>> type(g).__name__, round(g.sigma ** 2, 9)                            # σ² = 2n̄ + 1
 ('Gaussian', 3.0)
 >>> xs = np.array([0.0, 1.0, 2.5])
->>> np.allclose(dist.LevelList(warm_state.populations).pdf(xs), g.pdf(xs))    # the number states' sum
+>>> # The number states' sum:
+>>> np.allclose(dist.LevelList(state_mean_1.populations).pdf(xs), g.pdf(xs))
 True
 >>> np.round(g.draw(np.array([0.31, -1.2])), 4)                         # σ z
 array([ 0.5369, -2.0785])
@@ -1967,9 +1980,9 @@ Which $P'_j$ depends on the experiment:
 flowchart TD
     L["light on mode j"] --> H{"one heralded event,<br/>or a steady source?"}
     H -->|"one photon absorbed or scattered,<br/>within the lifetime τ"| W{"the mode's temperature:<br/>ħω against k_BT"}
-    W -->|"cold, n̄ ≪ 1"| N1["one quantum exactly<br/>P'_j = |ψ₁|²<br/>with_mode(j, states.level(1))"]
-    W -->|"warm"| PA["photon-added thermal<br/>p'_n = n n̄^(n−1)/(n̄+1)^(n+1)<br/>states.thermal(…).add_quantum() (§ 2e);<br/>thermal of mean 2n̄+1 (the command line's --mean-quanta):<br/>its spread, not its shape"]
-    H -->|"many events at random moments:<br/>a steady laser's Raman, a current"| TE["thermal at an effective temperature<br/>Gaussian, σ² = Q_zp²(2n+1)<br/>n = n_th + Rτ (weak pumping of a cold mode, § 2a.1)<br/>with_mode(j, states.thermal(mean_quanta=n))"]
+    W -->|"cold, n̄ ≪ 1"| N1["one quantum exactly<br/>P'_j = |ψ₁|²<br/>assign_state(j, states.level(1))"]
+    W -->|"warm"| PA["photon-added thermal<br/>p'_n = n n̄^(n−1)/(n̄+1)^(n+1)<br/>states.thermal(…).quantum_level_up() (§ 2e);<br/>thermal of mean 2n̄+1 (the command line's --mean-quanta):<br/>its spread, not its shape"]
+    H -->|"many events at random moments:<br/>a steady laser's Raman, a current"| TE["thermal at an effective temperature<br/>Gaussian, σ² = Q_zp²(2n+1)<br/>n = n_th + Rτ (weak pumping of a cold mode, § 2a.1)<br/>assign_state(j, states.thermal(mean_quanta=n))"]
 ```
 
 **On a cold mode** ($\hbar\omega_j \gg k_BT$, so $\hat\rho_j = \lvert0\rangle\langle0\rvert$):
@@ -1984,7 +1997,7 @@ P'_j(Q) \;=\; \lvert\psi_1(Q)\rvert^2 \;=\; \frac{Q^2}{\sqrt{2\pi}\,Q_{\mathrm{z
 $$
 
 the **one-quantum state**, two lobes with a zero at $Q = 0$
-(`with_mode(j, states.level(1))` in a thermal motion). **It holds for times below
+(`assign_state(j, states.level(1))` in a thermal motion). **It holds for times below
 the mode's energy lifetime $\tau$**: the mode then relaxes toward its thermal
 state, so the set describes the moment after the event, not a steady average.
 
@@ -2024,8 +2037,8 @@ density, and a dip at $Q = 0$ to about half its peak at $\bar n = 1$. Quantum op
 $\hat b^\dagger\hat\rho_{\mathrm{th}}\hat b$ so [Zavatta2007]; here the quantum
 added is the vibration's.
 
-**A mode bound to it holds it**:
-`m.bind(states.thermal(temperature_k=T).add_quantum())` (§ 2e;
+**A mode assigned it holds it**:
+`m.assign_state(states.thermal(temperature_k=T).quantum_level_up())` (§ 2e;
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2),
 its distribution the closed form above. Neither the command line nor the
 spectrum tab's dialog offers it (the states each offers:
@@ -2054,8 +2067,8 @@ equal; a real mode's shrink as it climbs (§ 2a.2), and many quanta are
 where the harmonic picture fails first (§ 7, item 1).
 
 **Computed by** — a cold mode's one quantum,
-`motion.with_mode(j, states.level(1))`; a warm mode's photon,
-`m.bind(states.thermal(temperature_k=T).add_quantum())`, its distribution
+`motion.assign_state(j, states.level(1))`; a warm mode's photon,
+`m.assign_state(states.thermal(temperature_k=T).quantum_level_up())`, its distribution
 `dist.QuantumAdded(n̄)` in $x = Q/Q_{\mathrm{zp}}$; steady random pumping,
 `states.thermal(mean_quanta=n)`
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 2,
@@ -2066,7 +2079,7 @@ $\bar n = 1$ against the thermal state of the same mean 3:
 ```python
 >>> from molbuilder.postprocess import Oscillator, states, dist
 >>> osc = Oscillator(200.0)
->>> photon = dist.of_state(states.thermal(mean_quanta=1.0).add_quantum().on(osc))
+>>> photon = dist.of_state(states.thermal(mean_quanta=1.0).quantum_level_up().on(osc))
 >>> stand_in = dist.of_state(states.thermal(mean_quanta=3.0).on(osc))
 >>> type(photon).__name__, [round(d.moment(2), 6) for d in (photon, stand_in)]      # the same spread
 ('QuantumAdded', [7.0, 7.0])
@@ -2247,7 +2260,7 @@ numpy turns a key into a stream:
   by that mode's draws alone (§ 2c.4).
 - **Drawn in one block from the first**, so snapshots $s \dots s+N-1$ are
   the same however many were asked: a set continues from its last
-  snapshot, and its continuation (`start=`) is a set of its own.
+  snapshot, and its continuation (`more_snapshots`) is a set of its own.
 - **Reproducible on the same numpy and the same result**: one seed gives
   the same numbers there — numpy keeps its bit streams across versions, but
   not every distribution's algorithm — and the same frames from the same
@@ -2263,8 +2276,8 @@ seed gives a set and its continuation
 
 **Computed by** — `sampling.normal_stream((seed, k, 0), size, start=)` →
 normal numbers `start` … `start + size − 1` of mode $k$'s stream;
-`motion.sample(N, seed=, antithetic=, start=)` → snapshots `start` … of the
-seed's sequence, a set of their own; the set's `seed`, `start` and `rng`
+`motion.sample(N, seed=, antithetic=)` → snapshots 0 … of the seed's
+sequence; `snaps.more_snapshots(N)` → the next $N$, a set of their own; the set's `seed`, `start` and `rng`
 rows say which ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 9.1 `normal_stream`; § 3.3, § 5.1).
 
@@ -2380,7 +2393,7 @@ photon changes one mode's factor alone (§ 2d.4).*
 snapshots; `v.displaced({k: Q_k, …})` → one geometry from coordinates
 given, step 3's rule; `snaps.standard_error(values)` → step 4's average and
 its error; `write_frame_set(path, snaps)` → step 5, the set with what made
-it; `read_frame_set(path)` → the set back, its motion bound again
+it; `read_frame_set(path)` → the set back, its motion assigned again
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.2,
 § 3.3, § 5, § 7).
 
@@ -2390,9 +2403,9 @@ value per frame, frame 0 first:
 
 ```python
 >>> from molbuilder.postprocess import read_frame_set
->>> snaps = v.motion(warm).with_mode(3, states.level(1)).sample(64, seed=1, antithetic=True)
+>>> snaps = v.motion(thermal_at_300_k).assign_state(3, states.level(1)).sample(64, seed=1, antithetic=True)
 >>> written = write_frame_set(tree / "P/structure/m3-one-quantum-300K-64b.xyz", snaps)
->>> again = read_frame_set(written.path)                 # its motion bound again
+>>> again = read_frame_set(written.path)                 # its motion assigned again
 >>> r_co = np.linalg.norm(again.positions_ang[:, 0] - again.positions_ang[:, 1], axis=1)
 >>> round(float(r_co[0]), 4)                              # frame 0, the relaxed C–O, Å
 1.407
@@ -2465,7 +2478,7 @@ no single start makes, such as one photon on a warm mode (§ 2d.4) — is a
 short chain of the same steps. The tools that carry the steps are
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9 — one
 oscillator, its state built in steps, one coordinate's distribution, random
-streams — and a chain bound to a mode gives its frames and snapshots (that
+streams — and a chain assigned to a mode gives its frames and snapshots (that
 chapter's § 2); the cases are written as chains there (§ 2's table), and
 are in the example notebook (§ 6.1 there), which a person copies and
 changes. The numbers the
@@ -2497,7 +2510,7 @@ it (mean 2); 3 quanta exactly.*
 
 ```mermaid
 flowchart LR
-    S["start<br/>ground · level n · thermal at T"] --> E["events, in the order they happen<br/>add a quantum · remove one"]
+    S["start<br/>ground · level n · thermal at T"] --> E["events, in the order they happen<br/>a quantum level up · a quantum level down"]
     E --> L["a list pₙ"]
     L --> P["where the atoms are<br/>P(Q) = Σₙ pₙ |ψₙ(Q)|², symmetric"]
     P --> N["averages · distribution function ·<br/>quantile · frames · draws"]
@@ -2506,12 +2519,12 @@ flowchart LR
 
 **Computed by** — `Oscillator(ν̃)` → one mode's oscillator; a start,
 `states.ground()`, `states.level(n)`, `states.thermal(...)` or
-`states.classical_thermal(...)`, and the events, `.add_quantum()`,
-`.remove_quantum()` → a chain, written without a frequency;
+`states.classical_thermal(...)`, and the events, `.quantum_level_up()`,
+`.quantum_level_down()` → a chain, written without a frequency;
 `chain.on(osc)` → the state, its list `.populations` and `.mean_quanta`;
 `dist.of_state(state)` → its distribution — averages, distribution
 function, quantile, frames, draws; `sampling` → the random streams and the
-statistics of results; for a mode of a run, `m.bind(chain)` → the chain on
+statistics of results; for a mode of a run, `m.assign_state(chain)` → the chain on
 the mode ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 9.1; § 2). The example above:
 
@@ -2521,7 +2534,7 @@ the mode ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 >>> osc = Oscillator(200.0)
 >>> np.round(states.thermal(temperature_k=300.0).on(osc).populations[:4], 3)
 array([0.617, 0.236, 0.091, 0.035])
->>> photon = states.thermal(temperature_k=300.0).add_quantum().on(osc)
+>>> photon = states.thermal(temperature_k=300.0).quantum_level_up().on(osc)
 >>> np.round(photon.populations[:5], 3), round(photon.mean_quanta, 2)
 (array([0.   , 0.38 , 0.292, 0.168, 0.086]), 2.24)
 ```
@@ -2628,8 +2641,8 @@ list.
 |---|---|---|---|---|
 | **a level** $n$ | start | the mode put directly in its level $n$, nothing before it — on a stiff mode, $n$ quanta absorbed from its ground state | $\hat\rho \to \lvert n\rangle\langle n\rvert$ | $p_n = 1$ |
 | **thermal** at $T$, or at mean $\bar n$ | start | the mode in equilibrium with its surroundings — or, many quanta added at random and relaxed, at an effective mean (§ 2a.1) | $\hat\rho \to e^{-\beta\hbar\omega\hat n}/Z$ | $p_n = \bar n^{\,n}/(\bar n+1)^{n+1}$ |
-| **add a quantum** | event | a photon absorbed, a Stokes photon scattered, an electron losing $\hbar\omega$ — detected, so the event is known to have happened (§ 2d.4): the molecules it happened to, each one level up | $\hat\rho \to \hat b^\dagger\hat\rho\,\hat b\,/\,\mathrm{Tr}$ | $p'_n = \dfrac{n\,p_{n-1}}{\langle n\rangle + 1}$ |
-| **remove a quantum** | event | an anti-Stokes photon scattered, an electron gaining $\hbar\omega$ — detected: the molecules it happened to, each one level down | $\hat\rho \to \hat b\,\hat\rho\,\hat b^\dagger\,/\,\mathrm{Tr}$ | $p'_n = \dfrac{(n+1)\,p_{n+1}}{\langle n\rangle}$ |
+| **a quantum level up** (`quantum_level_up`) | event | a photon absorbed, a Stokes photon scattered, an electron losing $\hbar\omega$ — detected, so the event is known to have happened (§ 2d.4): the molecules it happened to, each one level up | $\hat\rho \to \hat b^\dagger\hat\rho\,\hat b\,/\,\mathrm{Tr}$ | $p'_n = \dfrac{n\,p_{n-1}}{\langle n\rangle + 1}$ |
+| **a quantum level down** (`quantum_level_down`) | event | an anti-Stokes photon scattered, an electron gaining $\hbar\omega$ — detected: the molecules it happened to, each one level down | $\hat\rho \to \hat b\,\hat\rho\,\hat b^\dagger\,/\,\mathrm{Tr}$ | $p'_n = \dfrac{(n+1)\,p_{n+1}}{\langle n\rangle}$ |
 
 **An event keeps the molecules it happened to.** Of a sample in a state,
 light at the mode's frequency raises some molecules by one level and leaves
@@ -2741,8 +2754,8 @@ $p_0 = 0$ exactly.*
 
 **Computed by** — a start, `states.ground()`, `states.level(n)`,
 `states.thermal(temperature_k=T)` or `states.thermal(mean_quanta=n̄)`, and
-the events after it in the order they happen, `.add_quantum()` and
-`.remove_quantum()`; `.reduced()` → the chain in its one form;
+the events after it in the order they happen, `.quantum_level_up()` and
+`.quantum_level_down()`; `.reduced()` → the chain in its one form;
 `.on(osc)` → the state, `.populations` its list and `.mean_quanta` its
 mean ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 § 9.1, `oscillator_state`). The tables above — the stiff modes' too — and Figure
@@ -2751,9 +2764,9 @@ mean ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 ```python
 >>> import numpy as np
 >>> from molbuilder.postprocess import Oscillator, states
->>> osc, warm = Oscillator(200.0), states.thermal(mean_quanta=1.0)
->>> for chain in (warm.add_quantum(), warm.remove_quantum(),
-...               warm.add_quantum().remove_quantum(), warm.remove_quantum().add_quantum()):
+>>> osc, thermal_mean_1 = Oscillator(200.0), states.thermal(mean_quanta=1.0)
+>>> for chain in (thermal_mean_1.quantum_level_up(), thermal_mean_1.quantum_level_down(),
+...               thermal_mean_1.quantum_level_up().quantum_level_down(), thermal_mean_1.quantum_level_down().quantum_level_up()):
 ...     s = chain.on(osc)
 ...     print(np.round(s.populations[:5], 4), round(s.mean_quanta, 4))
 [0.     0.25   0.25   0.1875 0.125 ] 3.0
@@ -2762,7 +2775,7 @@ mean ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md)
 [0.     0.0833 0.1667 0.1875 0.1667] 4.3333
 >>> for nu in (500.0, 700.0, 1000.0, 1600.0):
 ...     o, t = Oscillator(nu), states.thermal(temperature_k=300.0)
-...     a = t.add_quantum().on(o)
+...     a = t.quantum_level_up().on(o)
 ...     print(nu, f"{t.on(o).mean_quanta:.3g}", f"{a.populations[1]:.3f}", f"{a.mean_quanta:.3f}")
 500.0 0.1 0.826 1.200
 700.0 0.0361 0.932 1.072
@@ -2859,7 +2872,7 @@ routes:
 ```python
 >>> import numpy as np
 >>> from molbuilder.postprocess import Oscillator, states, dist
->>> state = states.thermal(mean_quanta=1.0).add_quantum().on(Oscillator(200.0))
+>>> state = states.thermal(mean_quanta=1.0).quantum_level_up().on(Oscillator(200.0))
 >>> closed, listed = dist.of_state(state), dist.LevelList(state.populations)
 >>> type(closed).__name__, round(closed.moment(2), 6), round(closed.moment(4), 6)
 ('QuantumAdded', 7.0, 99.0)
@@ -2913,12 +2926,12 @@ chances alone; `.populations` → the list cut for $\langle x^{12}\rangle$;
 
 ```python
 >>> from molbuilder.postprocess import Oscillator, states
->>> warm = states.thermal(temperature_k=300.0)
->>> [warm.on(Oscillator(nu)).populations_for(0).size for nu in (1600.0, 200.0, 50.0, 10.0)]
+>>> thermal_at_300_k = states.thermal(temperature_k=300.0)
+>>> [thermal_at_300_k.on(Oscillator(nu)).populations_for(0).size for nu in (1600.0, 200.0, 50.0, 10.0)]
 [5, 39, 154, 769]
->>> [warm.on(Oscillator(50.0)).populations_for(k).size for k in (4, 8, 12)]      # for 3, 5 and 7 frames
+>>> [thermal_at_300_k.on(Oscillator(50.0)).populations_for(k).size for k in (4, 8, 12)]      # for 3, 5 and 7 frames
 [183, 206, 227]
->>> warm.on(Oscillator(50.0), precision=1e-8).populations_for(0).size
+>>> thermal_at_300_k.on(Oscillator(50.0), precision=1e-8).populations_for(0).size
 77
 ```
 
@@ -2967,7 +2980,7 @@ chances alone; `.populations` → the list cut for $\langle x^{12}\rangle$;
   item 1): another basis, outside these steps.
 
 **Computed by** — a degenerate pair turned to the field's axes: by hand,
-§ 2c.2's steps (`m.bind(chain).draw`, `v.displaced`, `write_frame_set`).
+§ 2c.2's steps (`m.assign_state(chain).draw`, `v.displaced`, `write_frame_set`).
 Two modes of nearby frequencies, or a pair under circularly polarised
 light: no call — it needs a joint state over both modes' levels.
 An anharmonic mode: no call — another basis than the
@@ -3034,7 +3047,7 @@ search started on its answer:
 
 ```python
 >>> from molbuilder.postprocess import Oscillator, states, dist
->>> states.thermal(temperature_k=300.0).add_quantum().on(Oscillator(30.0), precision=1e-8).populations.size
+>>> states.thermal(temperature_k=300.0).quantum_level_up().on(Oscillator(30.0), precision=1e-8).populations.size
 244
 >>> float(dist.Level(1).quantile(0.5))                  # one quantum's flat middle
 0.0
@@ -3312,7 +3325,7 @@ motion is its zero-point motion, and only pumping widens it. The torsion
 (338 cm⁻¹) is the other end: at 300 K its three frames already move the
 hydroxyl H 0.40 Å, and stretch O–H beyond its zero-point width (§ 2b.6).
 
-**Computed by** — `m.bind(states.thermal(temperature_k=T)).frames(nodes)` → a
+**Computed by** — `m.assign_state(states.thermal(temperature_k=T)).frames(nodes)` → a
 mode's thermal set of 3, 5 or 7 frames, its σ from $T$;
 `d.outermost_move(nodes)` → the outermost move, Å;
 `outermost_move(run_folder, mode=k, chain_or_distribution=chain, nodes=3)`
@@ -3325,17 +3338,17 @@ and the spectrum tab's *Write frame set…* write the set
 ```python
 >>> from molbuilder.postprocess import outermost_move
 >>> for t in (4.0, 300.0, 1000.0):
-...     d = v.mode(3).bind(states.thermal(temperature_k=t))
+...     d = v.mode(3).assign_state(states.thermal(temperature_k=t))
 ...     print(t, round(d.mean_quanta, 4), round(d.spread_amu12_ang / v.mode(3).zero_point_amplitude_amu12_ang, 3), [round(d.outermost_move(k), 3) for k in (3, 5, 7)])
 4.0 0.0 1.0 [0.057, 0.094, 0.124]
 300.0 0.0049 1.005 [0.057, 0.095, 0.124]
 1000.0 0.2549 1.229 [0.07, 0.116, 0.152]
 >>> for n in (0.5, 1.0):
-...     d = v.mode(3).bind(states.thermal(mean_quanta=n))
+...     d = v.mode(3).assign_state(states.thermal(mean_quanta=n))
 ...     print(n, round(d.spread_amu12_ang / v.mode(3).zero_point_amplitude_amu12_ang, 3), [round(d.outermost_move(k), 3) for k in (3, 5, 7)])
 0.5 1.414 [0.081, 0.133, 0.175]
 1.0 1.732 [0.099, 0.163, 0.214]
->>> round(outermost_move(run, mode=3, chain_or_distribution=warm), 4), round(outermost_move(run, mode=1, chain_or_distribution=warm), 4)
+>>> round(outermost_move(run, mode=3, chain_or_distribution=thermal_at_300_k), 4), round(outermost_move(run, mode=1, chain_or_distribution=thermal_at_300_k), 4)
 (0.0575, 0.4044)
 ```
 
@@ -3380,7 +3393,7 @@ from the closed form.*
 
 **Computed by** — `dist.Gaussian(σ).gauss_rule(nodes)` → the Gauss–Hermite
 positions and weights, $W_j$ (σ = 1: positions in units of σ);
-`m.bind(states.thermal(temperature_k=T)).frames(nodes)` → a mode's frames at
+`m.assign_state(states.thermal(temperature_k=T)).frames(nodes)` → a mode's frames at
 them, its set's `sampling_rule` row `gauss-hermite`
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 9.1
 the families; § 4, § 5.1). The table's five frames:
@@ -3518,7 +3531,7 @@ is a second set of the same mode, at the same temperature and another rule,
 and comparing the two is the person's.
 
 **Computed by** — two sets of the same mode at one temperature,
-`m.bind(states.thermal(temperature_k=T)).frames(3)` and `.frames(5)` — or
+`m.assign_state(states.thermal(temperature_k=T)).frames(3)` and `.frames(5)` — or
 the command line's `--nodes 3` and `--nodes 5` — each written by
 `write_frame_set` and computed by its own calculation; comparing their
 averages is the person's, no call
@@ -3635,7 +3648,7 @@ where each frame's $q_f$ and $T_f(E)$ sit
 § 3.2). It writes nothing: the calculation's record keeps the set's own
 average (§ 8).
 
-**Computed by** — `m.bind(chain).weights_at(q, written=w)` → the weights of
+**Computed by** — `m.assign_state(chain).weights_at(q, written=w)` → the weights of
 a mode's frames for another state, a `dist.PointWeights`: `.weights`,
 `.exact_to_degree`, `.beyond` (item 1), `.below_zero` (item 3), and
 `.said`, items 1–3 in words; from a calculation's data file,
@@ -3650,8 +3663,8 @@ weighted again for one quantum exactly — a state 1.7 times wider, so 4 %
 of it lies beyond the frames, said:
 
 ```python
->>> f = v.mode(3).bind(warm).frames(5)
->>> pw = v.mode(3).bind(states.level(1)).weights_at(f.q_amu12_ang[:, 0], written=f.weights)
+>>> f = v.mode(3).assign_state(thermal_at_300_k).frames(5)
+>>> pw = v.mode(3).assign_state(states.level(1)).weights_at(f.q_amu12_ang[:, 0], written=f.weights)
 >>> [round(float(w), 4) for w in pw.weights], pw.exact_to_degree, round(pw.beyond, 4), pw.below_zero
 ([0.0001, 0.4104, 0.4104, 0.0896, 0.0896], 5, 0.0412, ())
 >>> pw.said
@@ -3841,7 +3854,7 @@ the count; `snaps.parts(values)` → the spreads of a paired set's even and
 odd parts; on a person's own arrays and weights,
 `sampling.mean_with_error(values, weights)`, `sampling.pair_means(values,
 weights)` and `sampling.even_odd_parts(values, weights)`; more frames later,
-`motion.sample(N, seed=, antithetic=, start=N)`
+`snaps.more_snapshots(N)`
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3.3,
 § 7; § 9.1, `sampling`).
 
@@ -3855,7 +3868,7 @@ half-differences by 0.073 Å, so the average's error is 0.00054/√32 = 0.000095
 >>> parts = again.parts(r_co)                     # the spreads of the even and odd parts
 >>> round(float(parts.even), 5), round(float(parts.odd), 5)
 (0.00054, 0.07304)
->>> more = v.motion(warm).with_mode(3, states.level(1)).sample(64, seed=1, antithetic=True, start=64)   # the next 64
+>>> more = again.more_snapshots(64)               # the next 64 of the set read back: its motion, seed and pairs
 >>> more.positions_ang.shape
 (65, 6, 3)
 ```
@@ -4368,19 +4381,19 @@ mode's own set against another's stays the person's: each mode's set gives
 its own result, and how they combine into an overall effect is a judgement
 molbuilder leaves to the person who reads them.
 
-**Computed by** — a mode's own sets, `m.bind(chain).frames(nodes)`, one state
+**Computed by** — a mode's own sets, `m.assign_state(chain).frames(nodes)`, one state
 each — `states.thermal(temperature_k=T)` and
-`states.thermal(temperature_k=T).add_quantum()` for a photon's own effect —
+`states.thermal(temperature_k=T).quantum_level_up()` for a photon's own effect —
 each written by `write_frame_set` and computed by its own calculation; one
 set's results for the other state, `reaveraged(data_file, chain)`, five
 frames at least; the whole molecule,
-`v.motion(chain).with_mode(k, …).sample(N, seed=, antithetic=)`
+`v.motion(chain).assign_state(k, …).sample(N, seed=, antithetic=)`
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 3,
 § 4, § 5, § 7).
 
 ```python
->>> for name, chain in (("thermal", warm), ("photon", warm.add_quantum())):
-...     out = write_frame_set(tree / f"P/structure/m3-{name}-300K.xyz", v.mode(3).bind(chain).frames(3))
+>>> for name, chain in (("thermal", thermal_at_300_k), ("photon", thermal_at_300_k.quantum_level_up())):
+...     out = write_frame_set(tree / f"P/structure/m3-{name}-300K.xyz", v.mode(3).assign_state(chain).frames(3))
 ...     print(name, out.n_frames, out.said)
 thermal 3 ("methanol's run does not record the settings it relaxed the structure with (a PySCF run's input records none), so a frame set made from it carries none, and a transport calculation, which takes its settings from that relaxation, cannot cite the set",)
 photon 3 ("methanol's run does not record the settings it relaxed the structure with (a PySCF run's input records none), so a frame set made from it carries none, and a transport calculation, which takes its settings from that relaxation, cannot cite the set",)
@@ -4397,10 +4410,11 @@ warm one:
 ```python
 >>> import numpy as np
 >>> from molbuilder.postprocess import Oscillator, states, dist
->>> warm = states.thermal(temperature_k=300.0)
+>>> thermal_at_300_k = states.thermal(temperature_k=300.0)
 >>> for nu, a in ((1000.0, 1.0), (50.0, 0.3)):
 ...     averages = []
-...     for chain in (warm, states.level(1), warm.add_quantum()):           # thermal, one quantum, a photon
+...     # Thermal, one quantum, a photon:
+...     for chain in (thermal_at_300_k, states.level(1), thermal_at_300_k.quantum_level_up()):
 ...         x, w = dist.of_state(chain.on(Oscillator(nu))).gauss_rule(7)
 ...         averages.append(round(float((w * np.exp(-a * x)).sum()), 3))
 ...     print(nu, averages)
@@ -4532,7 +4546,7 @@ sha256, every atom's mass (the `mass_amu` channel) and `mass_source`
 (§ 2b.1), a frequency scale where one was applied, and frame 0's
 `info.calculation`, the record of the relaxation its geometry came from. It
 also holds what made the frames, `info.state` or `info.sampling`, which
-`read_frame_set` binds again. Each item's one home is
+`read_frame_set` assigns again. Each item's one home is
 [`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5's
 table and § 5.1's vocabulary; the container's rule is
 [`model/structure.md`](?doc=model/structure.md) § 2.2f.
@@ -4555,12 +4569,12 @@ flowchart LR
     S --> C["a calculation over the frames<br/>(transport): each frame's result,<br/>and the average at the stated weights"]
     C --> D["its data file: every frame's result<br/>beside its weight and its rows"]
     D --> A["analyses, written nowhere:<br/>another state's weights (§ 5.4),<br/>a snapshot set's error (§ 5.5),<br/>a slope or a curvature"]
-    S --> B["read back: read_frame_set,<br/>its state or motion bound again"]
+    S --> B["read back: read_frame_set,<br/>its state or motion assigned again"]
 ```
 
 **Computed by** — `write_frame_set(path, frames)` → the pair, every item
 above, and `Written(path, n_frames, said)`; `read_frame_set(path)` → the
-set as written, its state or its motion bound again; `frame_rows(data_file)`
+set as written, its state or its motion assigned again; `frame_rows(data_file)`
 → the rows a calculation carried, `.value(name, frame)` and `.weights`; the
 analyses, written nowhere — `weights_for_set(rows, chain)`,
 `reaveraged(data_file, chain)`, `snaps.standard_error(values)`,
@@ -4570,7 +4584,7 @@ analyses, written nowhere — `weights_for_set(rows, chain)`,
 § 3.2).
 
 ```python
->>> f = v.mode(3).bind(warm).frames(3)
+>>> f = v.mode(3).assign_state(thermal_at_300_k).frames(3)
 >>> written = write_frame_set(tree / "P/structure/m3-300K-again.xyz", f)
 >>> back = read_frame_set(written.path)               # as written, frame 0 first
 >>> np.round(back.weights, 4), back.mode_distribution.words

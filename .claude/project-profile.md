@@ -93,7 +93,11 @@ molbuilder command printed through a Python path, or a job's line through the
 `molbuilder` command, is a finding. Check:
 `tests/test_envs_enters_the_env_through_the_manager.py`'s M6 rows (decoys
 first on `PATH` in a shell with an env active, the real manager) and
-`tests/test_launch_door_gate.py`'s job rows.
+`tests/test_launch_door_gate.py`'s job rows. A Jupyter server extension that
+starts a program of its own is read, before it enters the notebook recipe,
+for how it hands that program its secret: a token rides the environment,
+never a command line every account reads (`web/jupyter.md` § 6; the marimo
+team's extension did, and was held out in 2.119.0).
 
 ## Shared answers to check first
 
@@ -118,6 +122,14 @@ its readers.
   for in words after its `#` (`job-system.md` § 5.3). A summary's options are
   declared with their rule (`summarize.SumOption` on `TaskSum.options`): the
   verb's options, its refusals and the next step's asking line read them.
+- The shipped examples (`projects.shipped_examples_dir`, `shipped_notebooks`;
+  `example_forms.marimo_form_path`, `NOTEBOOK_SUFFIX`): read by
+  `write_examples` (`molbuilder examples`, every installation),
+  `tools/make_example_runs.py`, and each walk of the package's modules that
+  leaves the folder out — the Modules index (`web.doc_indexes`), the
+  path-finder survey, `tests/test_docs_tab.py` (`execution/job-contracts.md`
+  § 2.5). A notebook's code follows § 2.5's marimo rule; its form is made
+  again with `tools/make_example_runs.py --only forms`.
 
 ### Runs and their state
 
@@ -191,6 +203,10 @@ its readers.
   (`web/web-api.md` § 2): molbuilder's pages framed by its own pages only;
   the JupyterLab page's tab beside Lab rests on them, and the pass-through
   keeps Jupyter's own (`web/jupyter.md` § 2).
+- `molbuilder.tabLine` (`lib/app-tabs.js`) and `lib/tabs.css`'s *THE TONES*
+  block — the line on every page, its two tones one rule each, a page's own
+  control at its end (`control`, the JupyterLab page's switch; `web/tabs.md`
+  § 1): a change is asked at the tab line's e2e and the JupyterLab page's.
 - `lib/plot-box.js` `draw` — every Results chart but the spectrum's: its box,
   its toolbar, each y-axis title fitted to its panel (`web/results.md`
   § 1.3); the spectrum chart's sealed copy keeps the same rule

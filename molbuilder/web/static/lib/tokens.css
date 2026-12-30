@@ -217,12 +217,18 @@
     /* The drawer's toggle: its size, and its distance from the corner. */
     --ps-toggle-size:       2.75rem;
     --ps-toggle-inset:      var(--space-sm);
+    /* THE ROOM THE DRAWER'S BUTTON TAKES at the top-left corner -- left by
+     * every surface it lies over: a page beside Lab at its top, the open
+     * drawer in its header (`web/projects.md` § 4, *Layout*). */
+    --ps-toggle-room:       calc(var(--ps-toggle-size) + 2 * var(--ps-toggle-inset));
 
     /* --- The tab line (lib/tabs.css; web/tabs.md § 1) ---
      * A chain of segments, each an arrow over the next: the head, the page's
-     * group, in the deep blue of a selection; the ribbon of its tabs in grey,
-     * the page open in the lighter blue -- the projects sidebar's selection
-     * colours, so a choice reads one way across the app.  The first stage,
+     * group, then the ribbon of its tabs in grey.  The two tones are § 1's:
+     * the group's bronze, the page open's blue (the projects sidebar's
+     * palette's `--ps-accent-strong`), told apart by normal and by the
+     * common colour-blind sight (OKLab ΔE x100: 17 normal, 16 and 17 for
+     * protan and deutan), and no severity's hue.  The first stage,
      * the head and its menu of groups, is layered over the page's sidebars
      * and their strips and menus (z 5-50), under the sidebar's drawer and its
      * backdrop (85-95) and the busy cover (200). */
@@ -233,8 +239,9 @@
     --tabs-fg:              var(--text-secondary);
     --tabs-fg-hover:        var(--ps-fg);
     --tabs-on-chosen:       var(--ps-selected-fg);
-    --tabs-head-bg:         var(--ps-selected);
-    --tabs-head-hover:      var(--ps-accent);
+    --tabs-group-bg:        #7a4a2d;
+    --tabs-group-hover:     #8a5a2d;
+    --tabs-group-fg:        var(--ps-on-accent);
     --tabs-chosen-bg:       var(--ps-accent-strong);
     --tabs-ribbon-bg:       var(--ps-border);
     --tabs-ribbon-hover:    var(--ps-border-strong);

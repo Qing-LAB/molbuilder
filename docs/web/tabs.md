@@ -81,24 +81,43 @@ is ok to put results inside information")*. Its groups: **Science**
 (Molbuilder, Structure optimization, Spectrum calculation, Transport
 calculation) · **Tasks** (Task setup, Jobs) · **Information** (Results, This
 machine, Documents). **JupyterLab** is set apart, a link at the line's right
-end (the person: "we can leave the jupyter lab button out"). Each tab names
+end (the person: "we can leave the jupyter lab button out"), in the groups'
+bronze, so it stands out (the person, 2026-12-29: "jupyter notebook button
+can share that color to so it stands out"). Before it, at the line's end, a
+page may put one control of its own, drawn as a word on the bar
+(`molbuilder.tabLine.control`, `lib/app-tabs.js`): JupyterLab's page puts
+its layout switch there ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4). Each tab names
 its group in `TABS` (`group`), a group's tabs written together, and the line
 is drawn from them (`tabs.TAB_LINE`); a tab of no group is set apart. The line reads as a prompt's chain of
 coloured segments, each an arrow over the next, no gap between them:
 
-- **the first stage**, the page's group, in a selection's deep blue — its head
-  opens the menu of groups;
+- **the first stage**, the page's group, in the group's warm bronze — its
+  head opens the menu of groups;
 - **the second stage**, after its arrow, the group's tabs on a grey ribbon, a
-  fine etched chevron between two of them, the page open in a selection's
-  lighter blue: *Science ▶ Molbuilder · Structure optimization · Spectrum
+  fine etched chevron between two of them, the page open in the selection's
+  blue: *Science ▶ Molbuilder · Structure optimization · Spectrum
   calculation · Transport calculation*. On JupyterLab's page the line shows
   the first group, none of its tabs lit — or, with a tab beside Lab, that
   tab's group and that tab lit, a tab chosen on the line opening beside Lab
   — `lib/app-tabs.js`'s `molbuilder.tabLine`
   ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
 
+**Two tones, one meaning each** *(the person, 2026-12-29: "the color tone of
+sciences etc should be different from the subitems. currently both are blue
+and this looks confusing")*: a place of the line's first rank — a group, the
+head and the page's group in the menu, and the tab set apart, JupyterLab —
+wears the group's bronze (`--tabs-group-*`), the far side of the
+colour wheel from the blue, the two told apart by normal and colour-blind
+sight alike, and no severity's hue; the page open — on the
+ribbon, in the menu, JupyterLab's entry — the selection's blue
+(`--tabs-chosen-bg`, a blue of the projects sidebar's palette), JupyterLab
+on its own page too, so on the line blue says one thing: what is chosen.
+A page's own control at the line's end (`molbuilder.tabLine.control`) is a
+control, not a place, in neither tone.
+
 In the menu each group opens its tabs beside it, a cascade — the group pointed
-at, focused or clicked, one at a time — the page's group and the page lit; a
+at, focused or clicked, one at a time — the page's group in the group's tone
+and the page in the selection's blue; a
 tab chosen there is a link to its page, and nothing on the line changes until
 a page is chosen. The menu is closed by anything outside it — a click
 elsewhere, a click into a frame, the keys moving out of it, the page left —
@@ -871,7 +890,7 @@ detail.
 | index | one row per | from | the row says |
 |---|---|---|---|
 | **Routes** | route the running server answers, its methods merged | the server's own route table, and its page scripts | its methods, the first sentence of each handler's docstring (by its methods, where several answer), the chapters that name it, the page scripts that write its path — a route no chapter names says so |
-| **Modules** | module of the package | the package's files | its layer by [`architecture.md`](?doc=architecture.md) § 3's rule, read there (L1 its index, L3 its sentence *L3 is …*, L2 every other; unknown, and said, where either is not found), its own line (its header's `ROLE`, else its docstring's first sentence), the chapters that name it |
+| **Modules** | module of the package | the package's files, but its shipped examples (`projects.shipped_examples_dir`, [`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5) | its layer by [`architecture.md`](?doc=architecture.md) § 3's rule, read there (L1 its index, L3 its sentence *L3 is …*, L2 every other; unknown, and said, where either is not found), its own line (its header's `ROLE`, else its docstring's first sentence), the chapters that name it |
 | **Files** | file molbuilder writes into a calculation folder, and each engine file it names | the run-file catalogue's rows, in the one rendering [`execution/project-layout.md`](?doc=execution/project-layout.md) § 5 shows too (`molbuilder/catalogue_tables.py`) | that rendering's cells — the file, what it is, who writes it or what the restart list says of it, the one function its readers ask — and the chapters that name it |
 | **References** | physical constant, and bibliography entry | `constants.py`, each constant with the first paragraph of the comment above it — what it is, where its value comes from, why this value; `science/references.bib` through its one reader (`references`) | the constant's value and that paragraph; the entry's title, the line that finds it (first author, journal, volume, year) and DOI — or, for a web page, its address, its host the link's words — and the chapters that cite it — the package's own files alone (its code, its data and their notes), or neither, said so — and each key a chapter cites that the bibliography lacks |
 
@@ -1052,10 +1071,14 @@ Documents controller are fully classic. Finishing these off is not planned.
   the menu (a click a control keeps to itself, the keys moving out, a click
   into a frame, the page left), its group's tabs shut with it; Escape gives
   the keys back to its head.
+- `test_tab_line_e2e.py` — the two tones of § 1, in the browser: the head and
+  the page open, the menu's group and its page, each pair hues apart;
+  JupyterLab set apart in the group's tone.
 - `test_notebook_through_one_port_e2e.py` — on JupyterLab's page with a tab
   beside Lab: a tab chosen on the ribbon or in the menu opens on the left and
   the line names what the left frame shows, Back included; given the whole
-  width, or with Lab stopped, a tab chosen leaves the page
+  width, or with Lab stopped, a tab chosen leaves the page; the layout's
+  switch on the line while Lab is framed, and gone from it otherwise
   ([`web/jupyter.md`](?doc=web/jupyter.md) § 4.4).
 - `test_docs_tab.py` — the Documents tab: the tree (`/api/docs/toc`) holds
   every `docs/*.md` once, `read` returns text + title, and the path-safety

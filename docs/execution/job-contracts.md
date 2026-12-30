@@ -452,13 +452,46 @@ init-config`, which `envs bootstrap` runs;
 [`ops/installation.md`](?doc=ops/installation.md) § 2.1) through one door,
 `projects.write_examples`:
 
-- each notebook molbuilder ships (`molbuilder/data/examples/*.ipynb`) is
-  written there, the current version in place of the one there — one already
-  holding the shipped bytes kept — each said as written, replaced or kept;
+- each notebook molbuilder ships (`molbuilder/data/examples/*.ipynb`, the
+  folder `projects.shipped_examples_dir`), and its marimo form beside it
+  (`<name>.marimo.py`, below), is written there, the
+  current version in place of the one there — one already holding the shipped
+  bytes kept — each said as written, replaced or kept;
+- what that folder holds is an example's code and what it reads, never a
+  module of the package: each walk of the package's modules — the Modules
+  index, the path-finder survey — leaves it out;
 - an example changed there is replaced at the next `molbuilder examples` or
   installation, so a person saves theirs under another name first;
 - a file there that molbuilder does not ship is left as it is, and a person's
   own notebooks elsewhere in `notebooks/` are theirs.
+
+**Each example in two forms, from one source** *(the person, 2026-12-29:
+"we should have correct template/example for marimo notebook too"; "go with
+your recommendation. the example is focusing on api, not on user gui
+tricks")*. The `.ipynb` is the example; its marimo form, which marimo opens
+([`web/jupyter.md`](?doc=web/jupyter.md) § 7), is made from it by marimo's
+own converter (`example_forms.marimo_form`, the conversion `marimo convert`
+makes), by `tools/make_example_runs.py` when it saves the notebook with its
+outputs — so the two say the same thing, and nobody keeps a second copy in
+step. The notebook is written so the converter copies each code cell as
+written *(the person, 2026-12-30: "go with your recommendations on 1 and
+3")*, since a cell it rewrites — one repeating an import, or defining a name
+another cell defines — loses its comments: each import once, in the cell that
+first needs it; each name defined in one cell — a name no other cell reads,
+directly or through a function the cell defines, and none is meant to be
+changed to read (the snapshot template's motions, offered to its `MOTION`,
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.2),
+starting with `_`, marimo's mark of a cell's own, but for one holding open
+what later cells use (a temporary folder: marimo's editor drops a cell's `_`
+names once the cell has run) — and a later cell's different quantity under a name of its own; no
+augmented assignment (`+=`) to a name another cell defines; no IPython
+magic. One change to the converter's output: a link from one part of a
+notebook to another names a Jupyter cell (`#cell-id=<id>`), which marimo
+knows nothing of, so the form gives the cell it names an anchor of that id
+and points the link there. The marimo form holds no outputs: it opens with
+its prose and code, and a run fills it. An example's words read true in
+both — "run the notebook from the top", never one program's menu — and what
+it shows is molbuilder's API, never one program's controls.
 
 **The examples are installation's last step, and never fatal**
 ([`configuration.md`](?doc=configuration.md) § 3.2: the seeding keeps what
@@ -468,9 +501,16 @@ it made): a tree that cannot be written is said in that step's line, with
 in molbuilder's package — the vibration notebook's two carried runs, a PySCF
 methanol and a SIESTA CO₂, each of which in the tree would be a calculation
 ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1) —
-and every file it carries there is one git keeps in a commit. Held by
-`tests/test_the_shipped_examples.py`, and the installation's call by
-`tests/test_seeding_a_fresh_machine.py`.
+and every file it carries there is one git keeps in a commit; the snapshot
+template reads only the run a person names in it
+([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.2). Held by
+`tests/test_the_shipped_examples.py`, the installation's call by
+`tests/test_seeding_a_fresh_machine.py`, and every shipped notebook, run on
+the notebook env, and each marimo form, run to its end in marimo's kernel,
+as its editor runs it, by `tests/test_vibration_frames_notebook_e2e.py` —
+each it runs, and how, named in
+[`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 6.1
+(*Its test*).
 
 **The canonical topics** (`projects.CANONICAL_TOPICS`): the two storage
 topics, **one run topic per calculation kind** — the kind's `topic` in the
@@ -531,7 +571,8 @@ The tree's API is `molbuilder/projects.py`: `validate_name`,
 `segments` and `address` (a folder's place in the tree, as segments and as an
 address),
 `populate_project_skeleton`, `examples_dir` / `write_examples` (molbuilder's
-example notebooks in the tree's `notebooks/examples/`, above), and
+example notebooks in the tree's `notebooks/examples/`, above, those it ships
+`shipped_notebooks`, in `shipped_examples_dir`), and
 `list_projects` / `list_topics` / `list_structures` (the `structure_*` names
 mean the calculation level).
 
@@ -1926,7 +1967,7 @@ those files are not read.
 | runs' steps | `/runs/continued_from`, where the file holds point rows | @2 (2.102.0) | possibly where the point started | *continued from or started from*, said |
 | displacement sweep | a degenerate set's modes' `overlap` | molbuilder 2.95.0 (`@2` unchanged) | matched mode by mode | read, said; `jobset summarize task` writes it again |
 | transport data | a point's device facts; `d_change_from_0v_e` | @13 (2.76.1) | possibly another point's device run, a change taken against an unconverged 0 V point | read, said; `jobset summarize task` writes them again |
-| Raman view | `/verdict/share` | @6 (2.93.0) | none stated: the verdict cut at the default share, the only one there was | the default share |
+| Raman view | `/verdict/relative_threshold` | @6 (2.93.0) | none stated: the verdict cut at the default share, the only one there was | the default share |
 
 How every door reads a structure pair, and what it refuses whatever its
 version, is [`model/structure-molstruct.md`](?doc=model/structure-molstruct.md)
@@ -1961,6 +2002,18 @@ meant:
   said, not read — the one reading of an older shape by a key's absence
   outside a family, since the set's `info` has no family of its own
   (`vibration_frames.read_frame_set`);
+- a vibration frame set's chain step `add_quantum` or `remove_quantum`
+  (before the release that renames them), in `info.state` and
+  `info.sampling`, as `quantum_level_up` or `quantum_level_down` — translated
+  by `vibration_frames.read_frame_set` before it hands the records on, and
+  said through `persist.said`
+  ([`engines/vibration-frames.md`](?doc=engines/vibration-frames.md) § 5);
+- the laser's wavelength `laser_nm` and the cut's share `share` (before the
+  release that renames them) in a Raman view (`.raman.nc`, `/verdict/share`)
+  and in the Raman across the stages (`<label>.raman-stages.json`, its
+  `cut`'s `share`), as `excitation_nm` and `relative_threshold`, the
+  translation said ([`model/datafiles.md`](?doc=model/datafiles.md) § 9.4;
+  [`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.2);
 - the machine record's `scheduler` word as its kind's block, and
   `script_generation` as `env_init`;
 - a file under its former schema name: the steps file's

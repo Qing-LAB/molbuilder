@@ -2719,8 +2719,8 @@ _JUPYTER = Recipe(
     name=DEFAULT_ENV_NAMES["jupyter"],
     category="jupyter",
     description="JupyterLab for the notebook tab: the server, its kernel, "
-                "the analysis stack and the WebPDF export, all in this one "
-                "env.",
+                "code help while typing, marimo, the analysis stack and the "
+                "WebPDF export, all in this one env.",
     # NOT in the default stack, and not because it is expensive -- it is a
     # feature you choose.  A machine that will never open the notebook tab
     # should not carry a notebook server because somebody ran `bootstrap`.
@@ -2758,6 +2758,21 @@ _JUPYTER = Recipe(
         # today as jupyter-server's dependency; named because this env relies
         # on it directly, as `ipykernel` is.
         "nbconvert", "playwright-python",
+        # marimo: its converter makes the example notebooks' marimo forms
+        # (`execution/job-contracts.md` § 2.5), on this env's Python.  Not
+        # inside Lab: the marimo team's Lab extension starts marimo with its
+        # password on its command line, readable by every account (the
+        # person, 2026-12-30: "hold marimo out of Lab until the selector
+        # release"; `web/jupyter.md` § 7).
+        "marimo",
+        # CODE HELP WHILE TYPING (the person, 2026-12-29: "agree to your
+        # recommendation"): the language server the editors ask -- a call's
+        # description and arguments as it is typed, a jump to its source --
+        # its base, on jedi, and pyflakes, which marks a misspelled name;
+        # not the full bundle, whose style checkers would mark every
+        # notebook line.  `jupyterlab-lsp` shows its answers in Lab
+        # (`web/jupyter.md` § 7, *Code help*).
+        "python-lsp-server-base", "pyflakes", "jupyterlab-lsp",
         # git: uniform across every env -- see the _HOST recipe for why it is
         # everywhere.  A notebook that inspects a calculation folder wants it.
         "git",
@@ -2790,6 +2805,7 @@ _JUPYTER = Recipe(
                  "\"${CONDA_PREFIX:?}/bin/python\" -c \"import jupyter_server, "
                  "ipykernel, numpy, "
                  "scipy, pandas, matplotlib, ase, sisl, netCDF4, xarray; "
+                 "import marimo, pylsp, pyflakes; "
                  "import nbconvert.exporters.webpdf; "
                  "from nbconvert.nbconvertapp import NbConvertApp; "
                  "a = NbConvertApp(); a.load_config_file(); "

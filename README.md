@@ -168,10 +168,15 @@ shows the page's group and that group's tabs, for example *Science ▶
 Molbuilder · … · Transport calculation*, with JupyterLab at its right end; the
 group's head opens a menu of the groups, each opening its tabs beside it.
 
-On the JupyterLab tab, *Show a tab beside Lab* splits the window: a molbuilder
-tab on the left, Lab on the right, the boundary between them dragged; a tab
-chosen on the line then opens on the left, and Lab never reloads
-([JupyterLab chapter](docs/web/jupyter.md) § 4.4).
+On the JupyterLab tab, *Split view* on the tab line splits the window: a
+molbuilder tab on the left, Lab on the right, the boundary between them
+dragged; a tab chosen on the line then opens on the left, *Full view* gives
+Lab the whole width again, and Lab never reloads
+([JupyterLab chapter](docs/web/jupyter.md) § 4.4). Lab's editors describe a
+call as you type it. molbuilder's example notebooks, in the projects tree's
+`notebooks/examples/`, come in two forms: `<name>.ipynb` for Jupyter,
+`<name>.marimo.py` for marimo
+([JupyterLab chapter](docs/web/jupyter.md) § 7).
 
 A useful rule of thumb: save a structure in Molbuilder before moving to another
 tab. The project sidebar then provides the same file to Structure optimization,

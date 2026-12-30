@@ -442,8 +442,9 @@ check as well as a demonstration; the low-bias approximation ([`engines/transpor
 cell and run it again: its table *When the benchmarks apply* says under
 which conditions each benchmark holds, and a change that breaks each.
 **Part III reads a transport calculation you name** *(the user, 2026-11-27:
-"Read your own run")*: `B` set to its folder, a path from the notebook
-(`../../<project>/transport/<calculation>`), its runs listed by
+"Read your own run")*: `B` set to its folder, named by its place in the tree
+(`postprocess.structure_dir("<project>", "transport", "<calculation>")`, the
+same in Jupyter and marimo), its runs listed by
 `postprocess.list_runs` — every point in a folder of its own, one per voltage,
 per frame, or per frame and voltage; a stage with one point runs in the run's
 folder itself ([`engines/transport.md`](?doc=engines/transport.md) § 2a.10,

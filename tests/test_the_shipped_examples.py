@@ -4,8 +4,9 @@ examples` (`execution/job-contracts.md` § 2.5; `ops/installation.md`
 version there", and of an example a person edited, "Replace it").
 
 Through the command as a person types it, in a projects tree of the test's
-own: every notebook molbuilder ships (its package's `data/examples/`) lands in
-the tree's `notebooks/examples/` as the shipped bytes, each said; a file there
+own: every notebook molbuilder ships (its package's `data/examples/`), and its
+marimo form beside it, lands in the tree's `notebooks/examples/` as the
+shipped bytes, each said; a file there
 molbuilder does not ship is left alone; and nothing else is written into the
 tree -- the run folder an example reads stays in the package, where the tree
 would show it as a calculation.  The installation's own call of the same door
@@ -23,12 +24,15 @@ from molbuilder.structure import FROZEN_LABEL
 
 
 def _shipped():
-    """Every example notebook molbuilder ships, by name: its bytes."""
+    """Every example file molbuilder ships, by name: its bytes -- each
+    notebook in its package's `data/examples/` and beside it its marimo form,
+    ``<name>.marimo.py`` (`execution/job-contracts.md` § 2.5)."""
     from molbuilder import data_dir
-    found = {p.name: p.read_bytes()
-             for p in sorted((data_dir() / "examples").glob("*.ipynb"))}
-    assert found, "molbuilder ships no example notebook"
-    return found
+    folder = data_dir() / "examples"
+    notebooks = sorted(p.name for p in folder.glob("*.ipynb"))
+    assert notebooks, "molbuilder ships no example notebook"
+    names = notebooks + [n[:-len(".ipynb")] + ".marimo.py" for n in notebooks]
+    return {n: (folder / n).read_bytes() for n in names}
 
 
 #: WHAT THE FOLDER HOLDS OF EACH SHIPPED NOTEBOOK BEFORE, and the word the
@@ -45,8 +49,9 @@ _ROWS = {
 def test_molbuilder_examples_writes_the_shipped_notebooks_into_the_tree(
         row, isolated_projects_root):
     """`execution/job-contracts.md` § 2.5: `molbuilder examples` writes each
-    notebook molbuilder ships into `<projects>/notebooks/examples/`, the current
-    version in place of the one there, and says which it did; a file there
+    notebook molbuilder ships, and its marimo form, into
+    `<projects>/notebooks/examples/`, the current version in place of the one
+    there, and says which it did; a file there
     molbuilder does not ship is left as it is; nothing else lands in the
     tree.  THE SILENT FAILURES: a person's Jupyter tab opening an example an
     older molbuilder wrote, a notebook of theirs beside it written over, and
@@ -65,7 +70,8 @@ def test_molbuilder_examples_writes_the_shipped_notebooks_into_the_tree(
     r = CliRunner().invoke(cli, ["examples"])
     assert r.exit_code == 0, r.output
     for name, data in shipped.items():
-        assert (examples / name).read_bytes() == data, name
+        got = examples / name
+        assert got.is_file() and got.read_bytes() == data, name
         said = [line for line in r.output.splitlines() if name in line]
         assert len(said) == 1 and word in said[0], (name, r.output)
     assert mine.read_bytes() == b'{"mine": true}'

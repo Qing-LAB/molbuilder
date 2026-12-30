@@ -31,7 +31,9 @@ produces the `.spectra.json`.
 >   you pick) and its Raman (at a laser you type) are views; PySCF's
 >   infrared and Raman are stored in its result (with atoms held, its
 >   infrared along the direction you pick is a view of the stored dipole
->   change).
+>   change). Why SIESTA's Raman needs a laser and PySCF's does not, in plain
+>   words: [`science/vibrational-optical-response.md`](?doc=science/vibrational-optical-response.md)
+>   § 3, *Static, or at the laser*.
 > - **Each strength carries its own mark**: a number below a share of the
 >   strongest mode's — a ten-thousandth unless you type another — reads
 >   *inactive* beside it, never hidden.
@@ -287,8 +289,8 @@ section**, above the chart's width and floor controls:
   strengths the file stores (PySCF's), SIESTA's infrared view, and SIESTA's
   optical calls (for its Raman view's marks once a laser is applied). Left
   empty, the box shows the default greyed — a ten-thousandth, served with the
-  page's constants (`constants.default_activity_share`) — and the ask carries
-  no share; typed, the share is sent as `activity_share`. What a share may
+  page's constants (`constants.default_relative_threshold`) — and the ask carries
+  no share; typed, the share is sent as `relative_threshold`. What a share may
   be, its default and the rule that marks each mode are
   [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6;
 - **Update**;
@@ -345,7 +347,7 @@ is [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6's:
 ```mermaid
 flowchart TD
   BOX["Active above box"] -->|"left empty"| DEF["greyed: the default, 0.0001, no share sent"]
-  BOX -->|"a share s typed, then Update"| ASK["the load asks activity_share = s"]
+  BOX -->|"a share s typed, then Update"| ASK["the load asks relative_threshold = s"]
   DEF --> LOAD["POST /api/spectra/load"]
   ASK --> LOAD
   LOAD --> RULE["the activity rule, engines/vibration.md section 6.6"]
@@ -366,8 +368,8 @@ The marks at a hundredth on the carried methanol (§ 1.1), as the load route
 serves them — the file itself untouched, its stored marks the default's:
 
 ```python
->>> r = load("methanol", activity_share=0.01)["results"]
->>> r["activity_share"]
+>>> r = load("methanol", relative_threshold=0.01)["results"]
+>>> r["relative_threshold"]
 0.01
 >>> [(m["index_1based"], m["ir_intensity_km_mol_words"]) for m in r["modes"] if m["ir_active"] is False]
 [(4, '0.795')]
@@ -375,10 +377,10 @@ serves them — the file itself untouched, its stored marks the default's:
 [(2, '1.08')]
 >>> {m["index_1based"]: m["activity_class"] for m in r["modes"] if m["activity_class"] != "both"}
 {2: 'ir-only', 4: 'raman-only'}
->>> refused = client.post("/api/spectra/load", json={"path": str(result("methanol")), "activity_share": 1.5})
+>>> refused = client.post("/api/spectra/load", json={"path": str(result("methanol")), "relative_threshold": 1.5})
 >>> said = refused.get_json()
 >>> refused.status_code, said["kind"], said["ask"], said["error"]
-(400, 'ask', 'activity_share', "the Active above … of the strongest box is a share of the strongest real mode's strength, between 0 and 1 -- a ten-thousandth by default -- not 1.5")
+(400, 'ask', 'relative_threshold', "the Active above … of the strongest box is a share of the strongest real mode's strength, between 0 and 1 -- a ten-thousandth by default -- not 1.5")
 ```
 
 Mode 4's infrared (0.795 km/mol) and mode 2's Raman (1.08 Å⁴/amu) lie under a
@@ -458,8 +460,8 @@ The **Modes table** is a table of every vibrational mode, one row each:
   unrounded — a value is a value — and its channel's mark beside it,
   `true`, `false` or empty where none was given, its column named as the
   channel's — a view's words where a view is shown (§ 3.2, § 3.3) — and
-  the share it was taken at: `ir_active_share_0.0001` and
-  `raman_active_share_0.0001` on PySCF;
+  the share it was taken at: `ir_active_relative_threshold_0.0001` and
+  `raman_active_relative_threshold_0.0001` on PySCF;
 - **the columns follow what the run asked and what its route computes,
   never its data** — the infrared's asked as the load route answers it
   (`infrared_asked`), for the column, the CSV, the sentence and the summary
@@ -724,7 +726,7 @@ partition, in that order (*the free atoms (2), along z, Hirshfeld*):
 |---|---|---|
 | the column and its note under the table (§ 3) | *IR\* (km/mol)* and *Charge moved† (e/(amu½·Å))*, each note as below | *IR\**, its note *infrared light, averaged over all directions, as for a freely tumbling molecule*, no held atoms to name |
 | the run summary | *from the run's charges — the free atoms (2), along z, Hirshfeld* | *from the run's charges — the free atoms (n), averaged over orientations, Hirshfeld* |
-| the CSV's columns | `ir_km_mol_along_z_hirshfeld`, its mark's `ir_active_along_z_hirshfeld_share_0.0001` (§ 3), `charge_moved_e_per_amu12_ang_hirshfeld` | `ir_km_mol_averaged_hirshfeld` |
+| the CSV's columns | `ir_km_mol_along_z_hirshfeld`, its mark's `ir_active_along_z_hirshfeld_relative_threshold_0.0001` (§ 3), `charge_moved_e_per_amu12_ang_hirshfeld` | `ir_km_mol_averaged_hirshfeld` |
 | the Methods paragraph's sentence | names the free atoms; the molecule held, in one orientation: three times the orientation average a free molecule's infrared reports | names the free atoms; that average itself |
 | the chart's lane | *IR absorption* — the lane names the quantity, the column's note the view | the same |
 
@@ -830,7 +832,7 @@ reads the smoothed spectrum and no laser. On the carried CO₂ (500 Ry,
 >>> r = load("CO2")["results"]
 >>> r["raman_step_words"], "raman" in r, r["bands"]
 ("half of each mode's zero-point amplitude", False, {'ir': None, 'raman': None})
->>> rv = load("CO2", raman={"laser_nm": 633})["results"]["raman"]
+>>> rv = load("CO2", raman={"excitation_nm": 633})["results"]["raman"]
 >>> rv["broaden_words"], rv["run_broaden_words"], rv["direction_words"]
 ('0.027', '0.027', 'z')
 >>> for m in rv["modes"]:
@@ -843,7 +845,7 @@ reads the smoothed spectrum and no laser. On the carried CO₂ (500 Ry,
 'Raman-active above 0.00453 Å⁴/amu, a ten-thousandth of the strongest; the widest gap among the strengths, 11.4 decades, lies between 0.000168 and 6.63e-16 Å⁴/amu'
 >>> rv["band"]
 {'found': 'gap', 'holds_a_band': True}
->>> load("CO2", raman={"laser_nm": 633, "broaden_ev": 0.001})["results"]["raman_said"]
+>>> load("CO2", raman={"excitation_nm": 633, "broaden_ev": 0.001})["results"]["raman_said"]
 "a broadening of 0.001 eV is narrower than the run's own, 0.027 eV (Optical.Broaden) -- the narrowest there is"
 ```
 
@@ -895,7 +897,7 @@ view ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 2):
 - the note names the step the strengths were taken with.
 
 The table's CSV writes a view's numbers unrounded, as served, and adds its
-mark column (§ 3), `raman_active_along_z_633nm_0.027eV_share_0.0001`,
+mark column (§ 3), `raman_active_along_z_633nm_0.027eV_relative_threshold_0.0001`,
 and `raman_largest_move_ang`, how far each mode's frames pushed its
 most-moving atom. The chart's rug is § 2.1's, so the verdict is the table's
 and the note's.
@@ -978,7 +980,7 @@ on the page (§ 2.1). On the carried CO₂ at 633 nm and a hundredth (the route
 the bar asks, § 6):
 
 ```python
->>> got = client.get("/api/export", query_string={"path": str(result("CO2")), "format": "netcdf", "laser_nm": 633, "activity_share": 0.01})
+>>> got = client.get("/api/export", query_string={"path": str(result("CO2")), "format": "netcdf", "excitation_nm": 633, "relative_threshold": 0.01})
 >>> got.status_code, got.headers["Content-Disposition"]
 (200, 'attachment; filename=CO2.vibration-netcdf.zip')
 >>> json.loads(got.headers["X-Molbuilder-Said"])
@@ -1048,7 +1050,7 @@ table as it is shown — at the laser, the width and the share applied on the
 bar, from the runs as they stand at the click — into
 `<label>.raman-stages.json` in the calculation's folder (`POST
 /api/spectra/raman-stages`, § 6): the file `jobset summarize task
---laser-nm` and a script's `postprocess.write_raman_stages` write, through
+--excitation-nm` and a script's `postprocess.write_raman_stages` write, through
 one writer ([`engines/vibration-raman.md`](?doc=engines/vibration-raman.md) § 3.1,
 item 7). No confirm — it is molbuilder's own summary, which no
 run reads, and writing it again is how it is brought up to date. A line
@@ -1711,9 +1713,9 @@ catalogue's schema, the live checks, the hand-over — are this chapter's § 5's
 
 | route | asked by | takes | answers |
 |---|---|---|---|
-| `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `activity_share` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run}`: the result whole, the page's constants and every view asked, each key as [`web/web-api.md`](?doc=web/web-api.md) § 5a names it; `run`, how the run the file belongs to is doing. Or a typed error with a `kind` — a missing file 404 (`not_found`); a request with no `path` (400, no `kind`); a file that is not one JSON object (`malformed`), a refused field of the file (`field`), a result older than its version floor or stating no version (`parse_error`), a refused ask (`ask`, each box named by its label, § 2.1) 400 — each refusal, the key it names and the value the page puts back (§ 7): [`web/web-api.md`](?doc=web/web-api.md) § 5a |
+| `POST /api/spectra/load` | the viewer: opening a result, the 2-second follow (§ 7), *Update* (§ 2.1), the frame-set dialog's note (§ 4.3) | `{path}` — the `.spectra.json` the Results tab's dropdown picked, fenced inside the projects tree — and what the page asks: `temperature_k` (§ 4.1), `infrared` (§ 3.2), `raman` (§ 3.3), `relative_threshold` (§ 2.1), `frameset_state` (§ 4.3) | `{ok, results, run}`: the result whole, the page's constants and every view asked, each key as [`web/web-api.md`](?doc=web/web-api.md) § 5a names it; `run`, how the run the file belongs to is doing. Or a typed error with a `kind` — a missing file 404 (`not_found`); a request with no `path` (400, no `kind`); a file that is not one JSON object (`malformed`), a refused field of the file (`field`), a result older than its version floor or stating no version (`parse_error`), a refused ask (`ask`, each box named by its label, § 2.1) 400 — each refusal, the key it names and the value the page puts back (§ 7): [`web/web-api.md`](?doc=web/web-api.md) § 5a |
 | `POST /api/spectra/weights` | *Write weights* (§ 3.4) | `{path, stage, weights}` — the result shown, a stage it shows a column for, the column as shown: `{"<mode>": weight or null}` | `{ok, stage, written, column}` — the file written, by its absolute path, whose folder the page announces ([`web/projects.md`](?doc=web/projects.md) § 2), and the stage's column read back, the shape of one of `raman_weights.stages`; 400, its words said: a stage the result shows no column for — one that lists no mode yet among them — a mode outside the column's modes, a weight not a number from 0 |
-| `POST /api/spectra/raman-stages` | *Write the table* (§ 3.3) | `{path, raman, activity_share}` — the result shown, the laser and width applied (`{laser_nm, broaden_ev?}`), the share applied | `{ok, written}` — `<label>.raman-stages.json` written, by its absolute path, whose folder the page announces ([`web/projects.md`](?doc=web/projects.md) § 2); 400, its words said: a result the table does not merge, an ask its reader refuses, a calculation that does not read |
+| `POST /api/spectra/raman-stages` | *Write the table* (§ 3.3) | `{path, raman, relative_threshold}` — the result shown, the laser and width applied (`{excitation_nm, broaden_ev?}`), the share applied | `{ok, written}` — `<label>.raman-stages.json` written, by its absolute path, whose folder the page announces ([`web/projects.md`](?doc=web/projects.md) § 2); 400, its words said: a result the table does not merge, an ask its reader refuses, a calculation that does not read |
 | `POST /api/spectra/frameset` | *Write frame set…* (§ 4.3) | `{path, mode, nodes, out}` and the state's value — `temperature_k` or `quanta` as the dialog names the state, or `mean_quanta` — the result shown, whose folder the server takes as its run's; the mode's number and the frame count, one of `constants.frameset_nodes` (`vibration.OFFERED_NODES`), each as sent and refused by its door where it is no whole number; the pair to write, inside the tree, where a file may be written | `{ok, path, written, frames: [{q_sigma, max_atom_displacement_ang, weight}], lines, holds, straight_line_stretch, said}` — each frame's line, what the state holds, the bond check's line (`null` for a vibration with no bond) in the words the command line prints, the pair's address in the tree and its full path, what the writer said — or the toolkit's refusal in its words (400) |
 | `GET /api/export` | the calculation's Export bar (§ 3.3; [`web/results.md`](?doc=web/results.md) § 1.1) | `?path=` the result shown, `format=` `netcdf` or `csv`, and the export's asks by name ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) | one zip, its name the server's, and what it holds without in `X-Molbuilder-Said` ([`model/datafiles.md`](?doc=model/datafiles.md) § 5a) — or `{ok: false, error}`, 400 naming what is refused, 404 for nothing there |
 | `GET /api/export/offer` | the calculation's Export bar | `?path=` | what the export takes — its forms, its asks, the document that reads it — or `null` for a path in no calculation |
@@ -1753,7 +1755,7 @@ The reply on the carried methanol (§ 1.1), asked nothing but its path:
 >>> sorted(reply), reply["run"]["live"]
 (['ok', 'results', 'run'], False)
 >>> r = reply["results"]
->>> r["activity_share"], r["constants"]["default_activity_share"], r["infrared_asked"]
+>>> r["relative_threshold"], r["constants"]["default_relative_threshold"], r["infrared_asked"]
 (0.0001, 0.0001, True)
 >>> r["bands"]
 {'ir': {'found': 'no gap', 'holds_a_band': True}, 'raman': {'found': 'no gap', 'holds_a_band': True}}
@@ -2038,7 +2040,7 @@ the load's table at the same ask
 a script's write read back and written again at another laser
 (`tests/test_refine_raman.py::test_a_script_writes_the_table_and_reads_it_back`);
 `summarize task`'s next step asking for the laser in words, the line run as
-printed and then with `--laser-nm`
+printed and then with `--excitation-nm`
 (`tests/test_refine_raman_e2e.py::test_summarize_writes_the_table_at_the_laser_the_next_step_asks_for`).
 
 **Each stage's weights** (§ 3.4) — on a real CO₂ with a refinement prepared,
@@ -2114,7 +2116,7 @@ named):
   § 12.1);
 - `::test_each_infrared_cell_carries_its_mark_at_the_share` — § 3: the
   probed PySCF water's IR cells in the server's words with their marks at a
-  tenth, the CSV's numbers as served and its `ir_active_share_0.1`;
+  tenth, the CSV's numbers as served and its `ir_active_relative_threshold_0.1`;
 - `::test_remembered_settings_show_in_their_controls` — § 7: the speed and
   size moved, the page reloaded, their readouts; § 2.1, § 3: the share's
   box greyed at the default, a share the server refuses said on the bar's

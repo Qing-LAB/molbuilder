@@ -333,8 +333,13 @@ def _modules_named(docs: Dict[str, str], names: Dict[str, Set[str]]
 def _modules(app, docs: Dict[str, str]) -> str:
     """Every module of the package: its layer, its own line, the chapters
     naming it."""
+    from ..projects import shipped_examples_dir
+    package = repo_root() / "molbuilder"
+    # The examples molbuilder ships, a marimo form a `.py` each: a person's
+    # notebook, no module (`projects.shipped_examples_dir`).
+    examples = shipped_examples_dir().relative_to(package).as_posix() + "/"
     trees: Dict[str, Optional[ast.Module]] = {}
-    for rel, source in _texts(repo_root() / "molbuilder", "*.py").items():
+    for rel, source in _texts(package, "*.py", (examples,)).items():
         name = ".".join(q for q in rel[:-3].split("/") if q != "__init__")
         try:
             trees[name] = ast.parse(source)

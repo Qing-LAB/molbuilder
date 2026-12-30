@@ -35,11 +35,14 @@ notebooks there:
    settings, its projects root SCRATCH/sentinel/projects, which must stay
    empty -- and saved with its outputs, in place, only where every code cell
    ran with no error.
+4. **Each notebook's marimo form**, made from it beside it on the same env
+   (`example_forms`, `execution/job-contracts.md` § 2.5).
 
 `--only runs` makes the runs alone; `--only carry` carries again, from the
 runs SCRATCH already holds, what step 2 carries, computing nothing; `--only
-notebooks` runs the notebooks on the runs molbuilder carries.  Each step's
-time is printed.
+notebooks` runs the notebooks on the runs molbuilder carries, then writes
+their marimo forms; `--only forms` writes the marimo forms alone, running
+nothing.  Each step's time is printed.
 """
 from __future__ import annotations
 
@@ -275,7 +278,7 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
     tree, copied into molbuilder's package, each file found by the door that
     names it -- `engines/vibration-frames.md` § 6.1's table, and why each is
     carried."""
-    from molbuilder import data_dir
+    from molbuilder.projects import shipped_examples_dir
     from molbuilder.calculation import open as open_calculation
     from molbuilder.job_request import path_of as request_path
     from molbuilder.runfiles import (CALCDIR_FILE, COORDINATES_FILE,
@@ -317,7 +320,7 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
                 continue
             carried += [called.folder / CALCDIR_FILE, called.deck,
                         called.deck.parent / COORDINATES_FILE]
-    into = data_dir() / "examples" / example.carried
+    into = shipped_examples_dir() / example.carried
     for source in carried:
         target = into / source.relative_to(bundle)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -328,29 +331,39 @@ def carry(example: Example, places: Dict[str, Path]) -> None:
           f"{sum(f.stat().st_size for f in carried):,} bytes", flush=True)
 
 
+def _on_notebook_env(settings: Dict[str, str], *words: str,
+                     timeout: int) -> Tuple[Optional[int], str]:
+    """``python <words>`` on this machine's notebook env
+    (`jupyter.notebook_env`), its own Python, through the one door into an
+    env (`envs.builds.dispatch_into_env`), from the repository, its
+    environment the Jupyter tab's (`jupyter.notebook_environment`) on a base
+    cleared of molbuilder's settings, then ``settings``."""
+    from molbuilder.diagnostics import detect
+    from molbuilder.envs.builds import conda_run_argv, dispatch_into_env
+    from molbuilder.jupyter import notebook_env, notebook_environment
+    caps = detect()
+    _recipe, env_name, _installed = notebook_env(caps)
+    base = _cleared()
+    base.update(settings)
+    return dispatch_into_env(
+        conda_run_argv(caps.conda_binary, env_name, "python", *words),
+        caps.env_prefix(env_name), cwd=REPO,
+        env=notebook_environment("", base=base), timeout=timeout)
+
+
 def run_notebook(notebook: Path, places: Dict[str, Path]) -> None:
     """``notebook``, one molbuilder ships, run start to end on
     `molbuilder-jupyternb`'s own Python and saved with its outputs; the
     projects root it is given left empty, or the tool stops."""
-    from molbuilder.diagnostics import detect
-    from molbuilder.envs.builds import conda_run_argv, dispatch_into_env
-    from molbuilder.envs.recipes import effective_name, recipe_of_category
-    from molbuilder.jupyter import notebook_environment
-    caps = detect()
-    env_name = effective_name(recipe_of_category("jupyter"), caps)
-    base = _cleared()
-    base.update(MOLBUILDER_PROJECTS=str(places["sentinel"]),
-                MOLBUILDER_CONFIG_DIR=str(places["config"]),
-                TMPDIR=str(places["tmp"]), MPLCONFIGDIR=str(places["mpl"]),
-                IPYTHONDIR=str(places["ipython"]),
-                JUPYTER_RUNTIME_DIR=str(places["jupyter_runtime"]),
-                JUPYTER_DATA_DIR=str(places["jupyter_data"]))
     began = time.monotonic()
-    rc, said = dispatch_into_env(
-        conda_run_argv(caps.conda_binary, env_name, "python", "-c", _RUNNER,
-                       str(notebook), str(places["work"])),
-        caps.env_prefix(env_name), cwd=REPO,
-        env=notebook_environment("", base=base), timeout=3600)
+    rc, said = _on_notebook_env(
+        {"MOLBUILDER_PROJECTS": str(places["sentinel"]),
+         "MOLBUILDER_CONFIG_DIR": str(places["config"]),
+         "TMPDIR": str(places["tmp"]), "MPLCONFIGDIR": str(places["mpl"]),
+         "IPYTHONDIR": str(places["ipython"]),
+         "JUPYTER_RUNTIME_DIR": str(places["jupyter_runtime"]),
+         "JUPYTER_DATA_DIR": str(places["jupyter_data"])},
+        "-c", _RUNNER, str(notebook), str(places["work"]), timeout=3600)
     if rc != 0:
         sys.exit(f"{notebook.name} did not run to its end:\n{said[-6000:]}")
     left = sorted(places["sentinel"].rglob("*"))
@@ -363,25 +376,56 @@ def run_notebook(notebook: Path, places: Dict[str, Path]) -> None:
           flush=True)
 
 
+def write_forms(places: Dict[str, Path]) -> None:
+    """Every shipped notebook's marimo form, written beside it on
+    `molbuilder-jupyternb`'s own Python, where marimo is installed
+    (`example_forms`)."""
+    from molbuilder.example_forms import marimo_form_path
+    from molbuilder.projects import shipped_notebooks
+    notebooks = shipped_notebooks()
+    began = time.monotonic()
+    # marimo's own folders (`~/.config/marimo`, `~/.cache/marimo`), which
+    # its import may make, the scratch's.
+    rc, said = _on_notebook_env(
+        {"MOLBUILDER_CONFIG_DIR": str(places["config"]),
+         "TMPDIR": str(places["tmp"]),
+         "XDG_CONFIG_HOME": str(places["xdg_config"]),
+         "XDG_CACHE_HOME": str(places["cache"])},
+        "-m", "molbuilder.example_forms", *map(str, notebooks), timeout=600)
+    if rc != 0:
+        sys.exit(f"the marimo forms were not written:\n{said[-6000:]}")
+    for notebook in notebooks:
+        form = marimo_form_path(notebook)
+        print(f"  wrote {form.relative_to(REPO)} "
+              f"({form.stat().st_size:,} bytes)", flush=True)
+    print(f"the marimo forms: written in {time.monotonic() - began:.0f} s",
+          flush=True)
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("scratch", type=Path,
                         help="a folder of the tool's own")
-    parser.add_argument("--only", choices=("runs", "carry", "notebooks"))
+    parser.add_argument("--only",
+                        choices=("runs", "carry", "notebooks", "forms"))
     asked = parser.parse_args(argv)
     places = _places(asked.scratch.resolve())
     if asked.only == "carry":
         for example in EXAMPLES:
             carry(example, places)
         return 0
+    if asked.only == "forms":
+        write_forms(places)
+        return 0
     if asked.only != "notebooks":
         _molbuilder(places, "envs", "init-config", "--yes")
         for example in EXAMPLES:
             make_run(example, places)
     if asked.only != "runs":
-        from molbuilder import data_dir
-        for notebook in sorted((data_dir() / "examples").glob("*.ipynb")):
+        from molbuilder.projects import shipped_notebooks
+        for notebook in shipped_notebooks():
             run_notebook(notebook, places)
+        write_forms(places)
     return 0
 
 

@@ -352,7 +352,11 @@ def test_a_page_beside_lab_draws_no_banner_and_no_line_of_its_own(
     for the drawer's button beside Lab."""
     from molbuilder.web.tabs import TABS
     _framed_lab(page, one_port["base"])
-    page.get_by_role("button", name="Show a tab beside Lab").click()
+    # The line holds the switch (`web/jupyter.md` § 4.4).
+    assert page.locator("nav.app-tabs").get_by_role(
+        "button", name="Split view").count() == 1, (
+        "the layout's switch is not on the tab line")
+    page.get_by_role("button", name="Split view").click()
     beside = page.frame_locator(_BESIDE)
     beside.locator("#molview-host").wait_for(timeout=WAIT_MS)
     assert _beside_path(page) == TABS[0]["path"]
@@ -399,7 +403,8 @@ def test_the_tab_line_follows_the_layout(page, tmp_path):
     page away; the hidden ribbons shown (no ``[hidden]`` guard); the line lit
     by the link clicked rather than by what the left frame shows; the line
     still opening tabs on the left once Lab is given the whole width, or
-    once Lab is stopped."""
+    once Lab is stopped; the layout's switch left on the line once Lab is
+    stopped."""
     science, information = _group("Science"), _group("Information")
     with _stack(tmp_path, "http") as stack:
         base = stack["base"]
@@ -421,7 +426,7 @@ def test_the_tab_line_follows_the_layout(page, tmp_path):
         # Whole, as opened: the first group, none of its tabs lit.
         assert _line(page) == {"head": "Science", "ribbon": [science],
                                "current": [["JupyterLab", "page"]]}
-        page.get_by_role("button", name="Show a tab beside Lab").click()
+        page.get_by_role("button", name="Split view").click()
         shows("/molbuilder", "Science", science, "Molbuilder")
         ribbon_tab("Structure optimization").click()
         shows("/structure-optimization", "Science", science,
@@ -437,7 +442,7 @@ def test_the_tab_line_follows_the_layout(page, tmp_path):
               "Structure optimization")
 
         # Given the whole width, a tab chosen leaves the page.
-        page.get_by_role("button", name="Give Lab the whole width").click()
+        page.get_by_role("button", name="Full view").click()
         assert _beside_path(page) is None
         with page.expect_navigation():
             ribbon_tab("Molbuilder").click()
@@ -445,12 +450,16 @@ def test_the_tab_line_follows_the_layout(page, tmp_path):
 
         # With Lab stopped, a tab chosen leaves the page too.
         _framed_lab(page, base)
-        page.get_by_role("button", name="Show a tab beside Lab").click()
+        page.get_by_role("button", name="Split view").click()
         page.frame_locator(_BESIDE).locator("body").wait_for(timeout=WAIT_MS)
         page.get_by_role("button", name="Stop JupyterLab").click()
         page.get_by_role("button", name="Start JupyterLab").wait_for(
             timeout=WAIT_MS)
         assert _beside_path(page) is None
+        # The layout's switch is Lab's alone: with Lab not framed, the line
+        # holds none.
+        assert page.locator("nav.app-tabs .app-tabs__control").count() == 0, (
+            "the layout's switch is left on the line with Lab stopped")
         with page.expect_navigation():
             ribbon_tab("Molbuilder").click()
         assert page.url == f"{base}/molbuilder", page.url
@@ -479,7 +488,7 @@ def test_the_layout_never_reloads_lab(page, one_port):
             "(s) => !!document.querySelector(s).contentWindow.__keptAcross",
             frame)
 
-    page.get_by_role("button", name="Show a tab beside Lab").click()
+    page.get_by_role("button", name="Split view").click()
     page.frame_locator(_BESIDE).locator("#molview-host").wait_for(
         timeout=WAIT_MS)
     edge = page.locator(".drag-edge:visible").bounding_box()
@@ -499,14 +508,14 @@ def test_the_layout_never_reloads_lab(page, one_port):
     page.evaluate("(s) => { document.querySelector(s).contentWindow"
                   ".__keptAcross = true; }", _BESIDE)
     # THE PAGE'S OWN HEARTBEAT: its next status answer, and the row it
-    # redraws from it -- a switch drawn anew in place of the one marked.
-    page.evaluate("document.querySelector('#nb-actions button')"
+    # redraws from it -- a switch drawn anew on the line in place of the one marked.
+    page.evaluate("document.querySelector('nav.app-tabs .app-tabs__control')"
                   ".__drawnBefore = true")
     with page.expect_response(lambda r: "/api/jupyter/status" in r.url,
                               timeout=45_000):
         pass
     page.wait_for_function(
-        "() => { const b = document.querySelector('#nb-actions button');"
+        "() => { const b = document.querySelector('nav.app-tabs .app-tabs__control');"
         " return b && !b.__drawnBefore; }", timeout=WAIT_MS)
     assert kept(_BESIDE), "the heartbeat loaded the tab beside Lab again"
     # A STATUS THAT CANNOT BE READ -- the connection gone for a moment -- and
@@ -514,12 +523,12 @@ def test_the_layout_never_reloads_lab(page, one_port):
     # loaded, the line naming the left frame's tab again.
     page.route("**/api/jupyter/status*", lambda route: route.abort(), times=1)
     page.get_by_role("button", name="Try again").click(timeout=45_000)
-    page.get_by_role("button", name="Give Lab the whole width").wait_for(
+    page.get_by_role("button", name="Full view").wait_for(
         timeout=WAIT_MS)
     assert kept(_BESIDE), (
         "a status that could not be read loaded the tab beside Lab again")
     assert ["Structure optimization", "true"] in _line(page)["current"]
-    page.get_by_role("button", name="Give Lab the whole width").click()
+    page.get_by_role("button", name="Full view").click()
     assert _beside_path(page) is None
     assert not lab.is_detached(), "Lab's frame was taken out of the page"
     assert kept("#nb-frame"), "Lab was loaded again"
@@ -538,7 +547,7 @@ def test_a_tab_beside_lab_that_could_not_load_leaves_lab_shown(
     MUTATION THIS MUST FAIL AGAINST: the left frame's address read outside
     the guard another origin's page sets off."""
     _framed_lab(page, one_port["base"])
-    page.get_by_role("button", name="Show a tab beside Lab").click()
+    page.get_by_role("button", name="Split view").click()
     page.frame_locator(_BESIDE).locator("#molview-host").wait_for(
         timeout=WAIT_MS)
     page.route("**/structure-optimization*", lambda route: route.abort(),
@@ -546,16 +555,16 @@ def test_a_tab_beside_lab_that_could_not_load_leaves_lab_shown(
     page.locator("nav.app-tabs .app-tabs__ribbon:not([hidden]) a",
                  has_text="Structure optimization").click()
     # THE PAGE'S OWN HEARTBEAT, and the row it redraws from it.
-    page.evaluate("document.querySelector('#nb-actions button')"
+    page.evaluate("document.querySelector('nav.app-tabs .app-tabs__control')"
                   ".__drawnBefore = true")
     with page.expect_response(lambda r: "/api/jupyter/status" in r.url,
                               timeout=45_000):
         pass
     page.wait_for_function(
-        "() => { const b = document.querySelector('#nb-actions button');"
+        "() => { const b = document.querySelector('nav.app-tabs .app-tabs__control');"
         " return b && !b.__drawnBefore; }", timeout=WAIT_MS)
     assert page.get_by_role("button",
-                            name="Give Lab the whole width").is_visible(), (
+                            name="Full view").is_visible(), (
         "a tab beside Lab that could not load hid Lab")
     assert page.locator("#nb-frame").is_visible()
 
@@ -572,7 +581,7 @@ def test_a_boundary_dragged_across_lab_ends_where_it_is_let_go(
     MUTATION THIS MUST FAIL AGAINST: the frames not passing the pointer to
     the page while an edge drags (`.drag-edge`, `lib/page-shell.css`)."""
     _framed_lab(page, one_port["base"])
-    page.get_by_role("button", name="Show a tab beside Lab").click()
+    page.get_by_role("button", name="Split view").click()
     page.frame_locator(_BESIDE).locator("body").wait_for(timeout=WAIT_MS)
     boundary = page.locator(".drag-edge:visible")
     box = boundary.bounding_box()

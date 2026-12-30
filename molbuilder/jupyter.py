@@ -390,7 +390,8 @@ def _set_pdeathsig() -> bool:
 
 def _stop_own_group() -> None:
     """Signal this process's whole group: the shepherd, the manager's ``run``,
-    and ``jupyter-server``.
+    ``jupyter-server``, and the language server it starts (`jupyter.md`
+    § 3.2).
 
     **NOT the kernels**, and that is not a gap.  `jupyter_client` starts every
     kernel with ``start_new_session=True``, so each is its own group leader
@@ -887,8 +888,8 @@ def run_shepherd(serve_port: int) -> int:
     # EVERYTHING THAT CAN RAISE HAPPENS BEFORE THE PIDFILE EXISTS: a failure
     # after it would leave the pidfile and the 0600 runtime file on disk, and
     # the next `serve start` would report a stale pidfile for a notebook that
-    # never ran.  `prepare_lab_home` creates three directories and writes two
-    # files.
+    # never ran.  `prepare_lab_home` creates the directories `[lab.home]`
+    # names and writes two files.
     lab_dirs = prepare_lab_home(serve_port)
     # AND THE REST OF IT.  `projects_root()` reads `molbuilder.json` and
     # `notebook_argv` reads `data/jupyter.toml` (through `load_rules`) --

@@ -356,11 +356,16 @@ def _routes(app):
 
 
 def _modules(app):
+    # The package's modules -- the notebooks it ships, a marimo form a `.py`
+    # each, are a person's notebooks, no module (`job-contracts.md` § 2.5).
     from molbuilder import repo_root
+    from molbuilder.projects import shipped_examples_dir
     pkg = repo_root() / "molbuilder"
+    examples = shipped_examples_dir()
     return {".".join(q for q in p.relative_to(pkg).with_suffix("").parts
                      if q != "__init__") or "molbuilder"
-            for p in pkg.rglob("*.py") if "__pycache__" not in p.parts}
+            for p in pkg.rglob("*.py") if "__pycache__" not in p.parts
+            and examples not in p.parents}
 
 
 def _files(app):

@@ -24,7 +24,7 @@ means; [`web/tabs.md`](?doc=web/tabs.md) § 1 — the tab list.
 
 ```mermaid
 flowchart LR
-  subgraph G["one process group: a stop takes all three"]
+  subgraph G["one process group: a stop takes it all,<br/>and the language server the server starts (§ 3.2)"]
     S["shepherd"] --> R["&lt;mgr&gt; run"] --> J["jupyter server<br/>127.0.0.1:8889 (serve + 1)"]
   end
   B["browser"] -->|"HTTP(S)"| M["molbuilder on its port (:8888)<br/>the tab, its control API,<br/>and /jupyter/… passed through"]
@@ -160,6 +160,10 @@ gone in about a second and nothing orphaned.
 So what this layer guarantees is that **the server dies**, and the server
 dying is what collects the kernels. *(A reaper of molbuilder's own would be
 a third copy of something Jupyter does and passes.)*
+
+**The language server** (§ 7), which Lab's server starts besides its
+kernels, runs in the server's group — the shepherd's — in no session of its
+own, so a stop takes it with it.
 
 This composes with § 3.1: `PR_SET_PDEATHSIG` keys on *parent death*, not on
 group membership, so a new session does not disable it.
@@ -401,7 +405,12 @@ Under them Lab has the whole width — **whole**, the page's layout until the
 person asks for the other — or shares it — **beside a
 tab**: on the left a frame showing one molbuilder tab, on the right Lab, and
 between them a boundary the person drags. One button switches, its words the
-layout it brings: *Show a tab beside Lab*, *Give Lab the whole width*. It is
+layout it brings: *Split view*, *Full view* — on the tab line, beside
+JupyterLab's entry at its right end (`molbuilder.tabLine.control`,
+[`web/tabs.md`](?doc=web/tabs.md) § 1), the page's own layout and not Lab's
+status *(the person, 2026-12-29: "the button that allow jupyter notebook to
+split the page view to be put as a whole page level just call it "split
+view" and switching to "full view""; the words chosen over an icon)*. It is
 offered in state 4, *framed* (§ 4.0), alone: in every other state there is no
 Lab to set beside anything.
 
@@ -466,6 +475,9 @@ page too narrow for both shares its width equally.
   page of any other origin ([`web/web-api.md`](?doc=web/web-api.md) § 2).
 - **Each tab is read at part of the width.** A page the left frame narrows
   reflows as the narrow layouts do; the person widens it by the boundary.
+- **The line holds the switch.** With Lab framed, *Split view* or *Full
+  view* stands at the line's end, so below a window about 1180 px wide the
+  line wraps to a second row and Lab is that much shorter.
 
 **Measured** (2026-12-29, JupyterLab 4.6.6, a 1440 px window, a frame beside
 Lab's as this page sets one): at half the width Lab keeps its document tab
@@ -575,6 +587,13 @@ checks — and the pass-through presents the token on every request, so the
 gate makes the check Jupyter would have made: without it, a page elsewhere
 visited by someone who may control the notebook could drive the kernel in
 their name.
+
+**Lab's terminal stays** *(the person, 2026-12-30: "leave the terminal")*.
+It and a kernel both run as the account that
+runs molbuilder's server, and give the same power: a cell runs any command
+that account may. So the line that matters is the gate above, who may reach
+the notebook; a person kept from a terminal but given a cell is kept from
+nothing.
 
 **The token travels in the environment, not on the command line**: `/proc`
 keeps `environ` owner-only and `cmdline` world-readable, so it is
@@ -688,6 +707,30 @@ is not carried.
   starts and closes the browser, offline; that a diagram is drawn was seen on
   a printed page (2026-12-08) and is not a suite test, whose runs connect to
   this machine only ([`process/testing.md`](?doc=process/testing.md) § 2b).
+
+**marimo waits for its own place in the tab** *(the person, 2026-12-30:
+"hold marimo out of Lab until the selector release")*. The marimo team's
+JupyterLab extension starts marimo with its password on marimo's command
+line, which every account on the machine can read, and on a port of its own
+outside the gate (§ 6). So the env carries `marimo` and not that extension.
+marimo comes to the tab in the release that lets a person choose JupyterLab
+or marimo, with molbuilder starting it behind the gate
+([`plans/plan.md`](?doc=plans/plan.md)). Meanwhile the env's marimo makes
+the example notebooks' marimo forms, beside each `.ipynb` in
+`notebooks/examples/`
+([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 2.5).
+
+**And code help while typing** *(the person, 2026-12-29: "agree to your
+recommendation")*. The env carries a language server, `python-lsp-server`'s
+base on jedi, with `pyflakes`, and Lab's extension that shows its answers
+(`jupyterlab-lsp`): as a person types, a call's arguments and description, a
+jump to where a name is defined, and a misspelled name marked. Not the full
+`python-lsp-server` bundle, whose style checkers would mark every notebook
+line. The server is started by Jupyter on this env's Python, molbuilder's
+source on its path, so molbuilder's own calls are described. **Its shadow
+copies of the notebooks open go in Lab's home, never in the projects tree**
+(`LanguageServerManager.virtual_documents_dir`, a row of `[lab.home]`) — a
+`.virtual_documents/` in the tree is § 4.2's checkpoints again.
 
 **It still holds no calculation engine** — no `pyscf`, `siesta` or `rdkit`.
 Running one from a notebook would be a second place to run a calculation,

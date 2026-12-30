@@ -812,7 +812,7 @@ own.
 - what `summarize task` adds up for it, and the options that summary reads (a
   part) — a transport calculation's current against voltage, a SIESTA
   vibration's displacement sweep with its `--tolerance-cm1` and its Raman
-  across its *Refine Raman* stages with its `--laser-nm`; each option
+  across its *Refine Raman* stages with its `--excitation-nm`; each option
   declared with its help and the rule that says whether a calculation has
   anything it applies to (`summarize.SumOption`), the verb's flags built from
   the declared ones and refused by that rule, the next step asking for a

@@ -22,6 +22,12 @@
  * browser tab is the browser's still -- and `openWith(null)` lets the line
  * lead away again.
  *
+ * AND A PAGE'S OWN CONTROL AT THE LINE'S END, before the tabs set apart:
+ * `molbuilder.tabLine.control(element)` puts it there, drawn as the line
+ * draws it (`.app-tabs__control`), in place of the one before;
+ * `control(null)` takes it away. JupyterLab's page puts its layout switch
+ * there (`web/jupyter.md` § 4.4).
+ *
  * A CLASSIC SCRIPT the header loads after the line.
  */
 (function (root) {
@@ -127,6 +133,18 @@
         opener(tab.getAttribute("href"));
     });
 
+    /* ---- A page's own control at the line's end ------------------------ */
+
+    var slot = nav.querySelector(".app-tabs__control-slot");
+
+    function control(element) {
+        slot.replaceChildren();
+        if (!element) return;
+        element.classList.add("app-tabs__control");
+        slot.appendChild(element);
+    }
+
     root.molbuilder = root.molbuilder || {};
-    root.molbuilder.tabLine = Object.freeze({ light: light, openWith: openWith });
+    root.molbuilder.tabLine = Object.freeze({ light: light, openWith: openWith,
+                                              control: control });
 })(window);

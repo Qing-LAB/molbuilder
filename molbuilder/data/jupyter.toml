@@ -84,6 +84,10 @@ schema = "molbuilder/jupyter@1"
 "LabApp.app_settings_dir"  = "settings"        # where overrides.json is written
 "LabApp.user_settings_dir" = "user-settings"   # what a person changes in Lab
 "LabApp.workspaces_dir"    = "workspaces"      # which documents were open
+# THE LANGUAGE SERVER'S SHADOW COPIES of the notebooks open, here and never
+# a `.virtual_documents/` in the projects tree (`jupyter.md` § 7, *Code
+# help*) -- the same reason as § 4.2's checkpoints.
+"LanguageServerManager.virtual_documents_dir" = "virtual-documents"
 
 
 # ---------------------------------------------------------------------------

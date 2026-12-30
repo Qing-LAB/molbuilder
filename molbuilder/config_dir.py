@@ -464,7 +464,7 @@ def jupyter_runtime(serve_port: int) -> Path:
 def jupyter_lab_home() -> Path:
     """The settings home of the FRAMED JupyterLab -- molbuilder's, not yours.
 
-    **Three directories and one file**, every one of them named in
+    **Its directories and one file**, every one of them named in
     ``data/jupyter.toml``'s ``[lab.home]`` and ``[lab.config]`` rather than
     here, and each handed to Lab on the command line:
 
@@ -477,6 +477,8 @@ def jupyter_lab_home() -> Path:
         page load, which is what lets a tab switch come back to your
         notebook while a restart gives you a clean one (`jupyter.md` 4.1).
         **The one thing under here that IS port-keyed** -- see below.
+      * ``virtual-documents/`` -- the language server's copies of the
+        notebooks open, out of the projects tree (`jupyter.md` § 7).
       * ``jupyter_server_config.py`` -- copied from
         ``data/jupyter_server_config.py``; it is what suppresses
         ``.ipynb_checkpoints`` (`jupyter.md` 4.2).

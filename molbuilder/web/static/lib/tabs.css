@@ -30,15 +30,17 @@
 
 /* THE LINE IS TWO STAGES, drawn as a prompt's chain of segments, each an
  * arrow over the next -- one ribbon, no gap anywhere:
- *  - the first stage's head, the page's group, in a selection's deep blue --
- *    it opens the menu of groups;
+ *  - the first stage's head, the page's group, in the group's tone -- it
+ *    opens the menu of groups;
  *  - the second stage, the ribbon of the group's tabs in grey, a fine etched
- *    chevron between two of them, the page open in a selection's lighter
- *    blue -- the path chosen reads in one colour, each stage its own shade,
- *    so the two stay two when side by side.
- * The line, and the links on it: */
+ *    chevron between two of them, the page open in the selection's blue.
+ * Two tones, one meaning each, on the line and in the menu alike: a group the
+ * group's, the page open the selection's (`web/tabs.md` § 1).
+ * The line, the links on it, and a page's control at its end, drawn as a
+ * tab is: */
 .app-tabs__head,
-.app-tab {
+.app-tab,
+.app-tabs__control {
     position: relative;
     display: flex;
     align-items: center;
@@ -48,7 +50,8 @@
 }
 .app-tabs__head:focus-visible,
 .app-tabs__item:focus-visible,
-.app-tab:focus-visible {
+.app-tab:focus-visible,
+.app-tabs__control:focus-visible {
     outline: var(--focus-outline);
     outline-offset: calc(-1 * var(--space-xs));
 }
@@ -100,21 +103,14 @@
     display: flex;
 }
 .app-tabs__head {
-    --segment: var(--tabs-head-bg);
     gap: var(--space-sm);
     padding-left: var(--space-lg2);
-    color: var(--tabs-on-chosen);
-    font-weight: var(--weight-bold);
     list-style: none;
     cursor: pointer;
     user-select: none;
 }
 .app-tabs__head::-webkit-details-marker {
     display: none;
-}
-.app-tabs__head:hover,
-.app-tabs__first-stage[open] > .app-tabs__head {
-    --segment: var(--tabs-head-hover);
 }
 
 /* THE MARK OF WHAT OPENS -- one glyph, "›", not read aloud: beside a group
@@ -183,8 +179,6 @@
     padding: var(--space-sm) var(--space-lg2);
     color: var(--tabs-menu-fg);
     background: none;
-    border: 0;
-    border-radius: 0;
     text-align: start;
     text-decoration: none;
     white-space: nowrap;
@@ -194,10 +188,9 @@
     color: var(--tabs-menu-fg);
     background: var(--tabs-menu-hover);
 }
+/* A lit item, the page's group or the page, drawn in its tone (below). */
 .app-tabs__item.is-active {
-    color: var(--tabs-on-chosen);
-    background: var(--tabs-chosen-bg);
-    font-weight: var(--weight-bold);
+    background: var(--segment);
 }
 
 /* THE SECOND STAGE: the ribbon of the group's tabs, tucked under the head's
@@ -214,10 +207,9 @@
  * beside it, every group's ribbon is drawn, the one shown chosen by
  * `lib/app-tabs.js`. */
 .app-tabs__ribbon[hidden] { display: none; }
-.app-tab {
-    --segment: var(--tabs-ribbon-bg);
+.app-tab,
+.app-tabs__control {
     padding-inline: var(--space-md);
-    color: var(--tabs-fg);
     font-weight: var(--weight-medium);
 }
 .app-tabs__ribbon > .app-tab {
@@ -231,24 +223,81 @@
 .app-tabs__ribbon > .app-tab:focus-visible {
     z-index: var(--tabs-layer-focused);
 }
-.app-tab:hover {
+
+/* THE TONES, one rule each, on the line and in the menu alike (`web/tabs.md`
+ * § 1), each naming its own places, so no place is painted in one and then
+ * repainted in another. */
+/* The group's: a place of the line's first rank -- the head, the tab set
+ * apart (no group), and the page's group in the menu. */
+.app-tabs__head,
+.app-tab--aside:not(.is-active),
+.app-tabs__item[data-group].is-active {
+    --segment: var(--tabs-group-bg);
+    color: var(--tabs-group-fg);
+}
+.app-tabs__head:hover,
+.app-tabs__first-stage[open] > .app-tabs__head,
+.app-tab--aside:not(.is-active):hover {
+    --segment: var(--tabs-group-hover);
+}
+/* The selection's: the page open, wherever it stands. */
+.app-tab.is-active,
+.app-tabs__group-tabs .app-tabs__item.is-active {
+    --segment: var(--tabs-chosen-bg);
+    color: var(--tabs-on-chosen);
+}
+/* The bar's grey, in neither tone: the ribbon's other tabs, and a page's
+ * control, whose ground is the bar's until pointed at. */
+.app-tabs__ribbon > .app-tab:not(.is-active) {
+    --segment: var(--tabs-ribbon-bg);
+}
+.app-tabs__control {
+    --segment: transparent;
+}
+.app-tabs__ribbon > .app-tab:not(.is-active),
+.app-tabs__control {
+    color: var(--tabs-fg);
+}
+.app-tabs__ribbon > .app-tab:not(.is-active):hover,
+.app-tabs__control:hover {
     --segment: var(--tabs-ribbon-hover);
     color: var(--tabs-fg-hover);
 }
-.app-tab.is-active {
-    --segment: var(--tabs-chosen-bg);
-    color: var(--tabs-on-chosen);
+/* The head, and what is lit, read bold. */
+.app-tabs__head,
+.app-tab.is-active,
+.app-tabs__item.is-active {
     font-weight: var(--weight-bold);
 }
-/* The tab set apart (no group): at the line's right end, on the bar, in its
- * segment's colour only when pointed at or open. */
-.app-tab--aside {
+/* THE LINE'S END, at its right: a page's own control, then the tabs set
+ * apart (`web/tabs.md` § 1), each after a divider the line draws -- on the
+ * slot, not on the control, so no rule of the button's reaches it. */
+.app-tabs__end {
+    display: flex;
+    align-items: stretch;
     margin-left: auto;
+}
+.app-tabs__control-slot {
+    display: flex;
+}
+.app-tabs__control-slot:not(:empty),
+.app-tab--aside {
     border-left: 1px solid var(--tabs-divider);
 }
-.app-tab--aside:hover,
-.app-tab--aside.is-active {
+/* The line's end draws each cell's ground flat, no arrow: written here, at a
+ * rank above the shell's `button:hover`, so a page's own control
+ * (`molbuilder.tabLine.control`) is drawn as the line draws it, pointed at
+ * too -- the button's own look, the shell's, taken off. */
+.app-tabs__end .app-tab,
+.app-tabs__end .app-tabs__control {
     background: var(--segment);
+}
+/* THE LINE'S BUTTONS -- a menu's item, a page's own control -- without the
+ * shell's button border. */
+.app-tabs__item,
+.app-tabs__control {
+    border: 0;
+    border-radius: 0;
 }
 
 /* A PAGE SHOWN BESIDE LAB draws no tab line: the JupyterLab page's is the
@@ -257,4 +306,4 @@ html[data-beside-lab] .app-tabs { display: none; }
 
 /* NOTE: the account strip (.app-account) sits in the hero banner; its
  * styling lives with its owner in page-shell.css (``.app-header
- * .app-account``), so the nav sheet owns only navigation. */
+ * .app-account``), so the nav sheet owns only the line and what it holds. */

@@ -427,6 +427,7 @@ $XDG_STATE_HOME/molbuilder, else ~/.local/state/molbuilder
 │   ├── settings/               molbuilder's defaults, rewritten at every start
 │   ├── user-settings/          what a person changes inside Lab — shared, never wiped
 │   ├── workspaces/<port>/      which documents were open — per server, emptied at each start
+│   ├── virtual-documents/      the language server's copies of the notebooks open (web/jupyter.md § 7)
 │   └── jupyter_server_config.py  copied from data/
 ├── reports/               per-run measurements — kept              config_dir.reports_dir()
 ├── jobs/                  the jobs launched from here, an address each  0700  config_dir.jobs_dir()
@@ -458,7 +459,7 @@ version is read by key, its version said — a later molbuilder's among them
 **The modes above are `molbuilder/placement.py`'s table**: one `Place` per
 entry it polices — the owner's resolver, the expected mode, why;
 `report-cards.json`, `environments/README`, `environments/<name>.json`,
-`serve-<port>.checkout`, the four entries inside `jupyter-lab/` and the
+`serve-<port>.checkout`, the entries inside `jupyter-lab/` and the
 `molbuilder` command (its `0755` the mode `bootstrap` writes) have no row and
 are not policed — with
 `config_dir.ensure_private_dir` the one creator and `placement.findings()` the

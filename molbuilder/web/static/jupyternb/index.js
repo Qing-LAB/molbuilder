@@ -58,6 +58,15 @@ function sayError(...parts) {
 const code = (text) =>
   Object.assign(document.createElement("code"), { textContent: text });
 
+/** A STATE'S CONTROLS, DRAWN AFRESH: the row under the message, and the
+ *  page's own control on the tab line (`molbuilder.tabLine.control`) --
+ *  emptied together wherever the page draws a state, so no control outlives
+ *  the state it belongs to. */
+function clearControls() {
+  actions.replaceChildren();
+  window.molbuilder.tabLine.control(null);
+}
+
 function button(label, onClick, opts = {}) {
   const b = document.createElement("button");
   b.type = "button";
@@ -284,11 +293,13 @@ function drawLayout() {
   if (besideWanted()) putBesideIn(); else takeBesideOut();
 }
 
-/** The one switch, its words the layout it brings: the layout kept, then
- *  the page drawn again from the status it last drew. */
+/** The one switch, its words the layout it brings, on the tab line beside
+ *  JupyterLab's entry (`molbuilder.tabLine.control`, `web/jupyter.md`
+ *  § 4.4): the layout kept, then the page drawn again from the status it
+ *  last drew. */
 function layoutButton() {
   const beside = besideWanted();
-  return button(beside ? "Give Lab the whole width" : "Show a tab beside Lab",
+  return button(beside ? "Full view" : "Split view",
     () => {
       prefs.write(LAYOUT, beside ? null : "beside");
       render(drawn);
@@ -441,7 +452,7 @@ const STATES = [
                 + "browser is showing.");
       say(...said);
       drawLayout();
-      actions.appendChild(layoutButton());
+      window.molbuilder.tabLine.control(layoutButton());
       if (st.may_control) actions.appendChild(stopButton());
     },
   },
@@ -542,7 +553,7 @@ const STATES = [
           + "serving this page and stops when molbuilder stops.");
       actions.appendChild(button("Start JupyterLab", async () => {
         say("Starting…");
-        actions.replaceChildren();
+        clearControls();
         const res = await ask("/api/jupyter/start", { method: "POST" });
         if (!res.ok) {
           // AND A WAY FORWARD: the click emptied the action row and
@@ -567,7 +578,7 @@ const STATES = [
 function unreachable(err) {
   stopPolling();
   currentState = "unreachable";
-  actions.replaceChildren();
+  clearControls();
   cmd.hidden = true;
   showFrames(false);
   sayError("The notebook's state could not be read: "
@@ -619,7 +630,7 @@ let drawn = null;
 
 function render(st) {
   drawn = st;
-  actions.replaceChildren();
+  clearControls();
   cmd.hidden = true;
   stopPolling();
   // NOTHING RUNNING: whatever is in the frames belongs to a server that is

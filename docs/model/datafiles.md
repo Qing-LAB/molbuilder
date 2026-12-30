@@ -691,22 +691,22 @@ key an ask's name.
 **What a kind's export asks beyond the form is declared data, in the kind
 table** — a row each, `[<kind>.export_asks.<name>]` with its `type`
 (`number`, `flag`) and its `words` (`kind_table.ExportAsk`): the transport
-calculation's `dos_per_orbital`, the vibration's `laser_nm`,
-`broaden_ev` and `activity_share`. The table refuses, as it loads, a row
+calculation's `dos_per_orbital`, the vibration's `excitation_nm`,
+`broaden_ev` and `relative_threshold`. The table refuses, as it loads, a row
 named as a surface's own or the export door's own — `path`, `format`, `to`,
 `bundle`, `calculation`, `fmt`, `folder`, `spell`
 (`kind_table.EXPORT_ASK_RESERVED`). **The command line, the page's route
 and a script read those rows**: `jobset export` offers an option for each,
-its name the row's with dashes (`--laser-nm`), its help the row's words;
+its name the row's with dashes (`--excitation-nm`), its help the row's words;
 the one route, `GET /api/export?path=&format=&<asks>`, and a script take
 each row's name. Every door reads a value through one door
 (`kind_table.export_asks_of`):
 
 - **a name no row has is refused first**, whatever its value, in the one
   wording of an unknown name — each name as it was given, the close one
-  named: *unknown key 'lazer_nm' (did you mean 'laser_nm'?) -- known keys:
-  laser_nm, broaden_ev, activity_share, dos_per_orbital* (on the route a
-  400);
+  named: *unknown key 'excitaton_nm' (did you mean 'excitation_nm'?) --
+  known keys: excitation_nm, broaden_ev, relative_threshold,
+  dos_per_orbital* (on the route a 400);
 - then, together, the asks the calculation's kind does not take, naming
   the kinds that take them; and a kind with no export;
 - **a number** given as text — what the route's request and the command
@@ -720,8 +720,8 @@ each row's name. Every door reads a value through one door
   ask with no value is left out.
 
 **Every other refusal, and every note, names an ask as its caller wrote
-it**: `--laser-nm`, `--activity-share` on the command line; `laser_nm`,
-`activity_share` in a script; on the route, as the page names it — by its
+it**: `--excitation-nm`, `--relative-threshold` on the command line;
+`excitation_nm`, `relative_threshold` in a script; on the route, as the page names it — by its
 box's or its button's words (below), as the spectrum's load route names
 its own asks ([`web/spectra.md`](?doc=web/spectra.md) § 2.1). A refusal
 of what a vibration's run holds, once a path was read as that run, says
@@ -764,8 +764,8 @@ postprocess.export(calculation, to, *, fmt="netcdf", **asks)
 - `to` — a folder outside the calculation; one that is the calculation's
   or lies inside it is refused;
 - `fmt` — `netcdf`, the data files, or `csv`, their tables;
-- `asks` — each by its row's name in the kind table above (`laser_nm`,
-  `broaden_ev`, `activity_share` for a vibration, `dos_per_orbital` for a
+- `asks` — each by its row's name in the kind table above (`excitation_nm`,
+  `broaden_ev`, `relative_threshold` for a vibration, `dos_per_orbital` for a
   transport calculation), an ask left out or `None` left to the export's
   own default; an ask no row names, or one the calculation's kind does not
   take, is refused by name, as above.
@@ -1201,7 +1201,7 @@ True
 >>> netCDF4.Dataset(co2 / "CO2.optical.nc").schema
 'molbuilder/optical-data@6'
 >>> calculation = co2.parent.parent                   # the calculation's folder, CO2/
->>> w = export(calculation, Path(tempfile.mkdtemp()), laser_nm=633)
+>>> w = export(calculation, Path(tempfile.mkdtemp()), excitation_nm=633)
 >>> view = read_raman_data(w.path / "CO2.raman.nc")
 >>> [(d["name"], d["sha256"] == sha256(co2 / d["name"])) for d in view["derived_from"]]
 [('CO2.spectra.json', True), ('CO2.optical.nc', True)]
@@ -1883,7 +1883,7 @@ versions are read, 9.0.8. The science:
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `laser_nm` | — | given | nm | the laser's wavelength, as asked |
+| `excitation_nm` | — | given | nm | the laser's wavelength, as asked — its former name read as it ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) |
 | `photon_energy_ev` | — | derived | eV | the laser's photon energy, hc / λ — where the polarizability is read |
 | `broaden_ev` | — | given | eV | the width the spectrum was broadened to: s of SIESTA's Gaussian exp(−(E/s)²), full width at half height 2√(ln 2) s; the run's own when not asked, never below it |
 | `run_broaden_ev` | — | given | eV | the run's own width, the optical deck's `Optical.Broaden` — the spectrum as SIESTA computed it |
@@ -1919,8 +1919,8 @@ stated beside it.
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|
-| `share` | — | given | 1 | the share of the strongest the cut is, as asked (`activity_share`; its default and what it may be, [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6) · *its JSON key* `cut.share` |
-| `cut_ang4_per_amu` | — | derived | angstrom^4/amu | the cut: a mode whose strength at the laser lies above it is Raman-active — `share` times the strongest; where the channel holds no band, the band floor · *its JSON key* `cut.cut_a4_amu` |
+| `relative_threshold` | — | given | 1 | the share of the strongest the cut is, as asked (its default and what it may be, [`engines/vibration.md`](?doc=engines/vibration.md) § 6.6) — its former name read as it ([`execution/job-contracts.md`](?doc=execution/job-contracts.md) § 6.1b) · *its JSON key* `cut.relative_threshold` |
+| `cut_ang4_per_amu` | — | derived | angstrom^4/amu | the cut: a mode whose strength at the laser lies above it is Raman-active — `relative_threshold` times the strongest; where the channel holds no band, the band floor · *its JSON key* `cut.cut_a4_amu` |
 | `strongest_ang4_per_amu` | — | derived | angstrom^4/amu | the strongest strength at the laser among the modes whose frequency is real — the one the cut is a share of · *its JSON key* `cut.strongest_a4_amu` |
 | `widest_gap_decades` | — | derived | 1 | the widest gap between neighbouring strengths on a log scale, in decades — stated beside the verdict, never deciding it; NaN with fewer than two strengths above zero, no band, or no real mode's strength · *its JSON key* `cut.widest_gap_decades` |
 | `above_gap_ang4_per_amu` · `below_gap_ang4_per_amu` | — | derived | angstrom^4/amu | the two strengths that gap lies between; NaN alike · *its JSON keys* `cut.above_gap_a4_amu`, `cut.below_gap_a4_amu` |
@@ -2127,7 +2127,7 @@ tag's `y` and `x` are the variables below, a mark's a variable on the root.
 | `label` | the calculation's label |
 | `chart` | the chart's name in the chart table |
 | `shown` | the file or folder the chart was drawn from, below the calculation |
-| `chosen` | **record**: what the person had chosen that the chart is of — the transport charts' `frame`, `voltage_v`, `frames`, a convergence chart's `stage`; the trajectory's SCF charts' `step_index`; the spectrum's `fwhm_cm1`, `display_floor_percent` and the views the page shows (`infrared`: `direction`, in the words the view names it by — `direction_words`, *z* or *(0.707, 0.707, 0)*, `""` for a free molecule — and `partition`; `raman`: `laser_nm`, `broaden_ev` and its `direction` in those words; [`web/spectra.md`](?doc=web/spectra.md) § 3.2); the levels' `mode`; the thermochemistry's `regime` and its parts' `temperature_k`; the bench's `setting` and `grouped_by` |
+| `chosen` | **record**: what the person had chosen that the chart is of — the transport charts' `frame`, `voltage_v`, `frames`, a convergence chart's `stage`; the trajectory's SCF charts' `step_index`; the spectrum's `fwhm_cm1`, `display_floor_percent` and the views the page shows (`infrared`: `direction`, in the words the view names it by — `direction_words`, *z* or *(0.707, 0.707, 0)*, `""` for a free molecule — and `partition`; `raman`: `excitation_nm` — `laser_nm` in a chart written before the release that renames it, a record kept as written — `broaden_ev` and its `direction` in those words; [`web/spectra.md`](?doc=web/spectra.md) § 3.2); the levels' `mode`; the thermochemistry's `regime` and its parts' `temperature_k`; the bench's `setting` and `grouped_by` |
 
 | name | over | kind | units | what it is |
 |---|---|---|---|---|

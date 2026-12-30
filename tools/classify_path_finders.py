@@ -39,6 +39,15 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PKG = ROOT / "molbuilder"
 
+def _package_code(pkg: pathlib.Path) -> "list[pathlib.Path]":
+    """Every module of the package below ``pkg``, sorted -- the examples
+    it ships aside, a marimo form a `.py` each, a person's notebook and no
+    module (`projects.shipped_examples_dir`)."""
+    from molbuilder.projects import shipped_examples_dir
+    examples = shipped_examples_dir().relative_to(PKG)
+    return [p for p in sorted(pkg.rglob("*.py"))
+            if examples not in p.relative_to(pkg).parents]
+
 SEARCH_ATTRS = {"glob", "rglob", "iterdir", "listdir", "scandir"}
 
 #: What OUR names look like, and the door that composes each.
@@ -140,11 +149,11 @@ _OVERRIDES: dict[tuple[str, str, str], tuple[str, str]] = {
          "PYTHON'S OWN LAYOUT of an env's site-packages, the version in its "
          "folder's name; the file is the path file the installer writes, "
          "named by its one home (`envs.recipes.SOURCE_PATH_FILE`)"),
-    ("molbuilder/projects.py", "write_examples", "*.ipynb"):
+    ("molbuilder/projects.py", "shipped_notebooks", "*{NOTEBOOK_SUFFIX}"):
         ("foreign - not a name we compose",
          "the notebooks molbuilder SHIPS in its package data "
-         "(`data/examples`), copied as they are named there: files of the "
-         "package, not names a run composes"),
+         "(`projects.shipped_examples_dir`), copied as they are named there: "
+         "files of the package, not names a run composes"),
 
     # -- DOOR-FED: the pattern is a PARAMETER, and its one producer is a door.
     #    A survey that reads syntax cannot see that; each of these was read.
@@ -254,7 +263,7 @@ def compositions(pkg: "pathlib.Path | None" = None,
     pkg = PKG if pkg is None else pkg
     root = ROOT if root is None else root
     rows: "list[dict]" = []
-    for path in sorted(pkg.rglob("*.py")):
+    for path in _package_code(pkg):
         rel = str(path.relative_to(root))
         if rel in GRAMMAR_MODULES:
             continue
@@ -377,7 +386,7 @@ def segments(pkg: "pathlib.Path | None" = None,
     names = set(CALC_CONTAINERS)
     rows: "list[dict]" = []
     seen: "set[tuple]" = set()
-    for path in sorted(pkg.rglob("*.py")):
+    for path in _package_code(pkg):
         rel = str(path.relative_to(root))
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -500,7 +509,7 @@ def survey(pkg: "pathlib.Path | None" = None,
     pkg = PKG if pkg is None else pkg
     root = ROOT if root is None else root
     rows: list[dict] = []
-    for path in sorted(pkg.rglob("*.py")):
+    for path in _package_code(pkg):
         rel = str(path.relative_to(root))
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
