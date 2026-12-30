@@ -83,7 +83,9 @@ Stop, Messages, Log, Forget and Cancel, a calculation folder's groups launched t
 scheduler asked once for all; 2.117.1 the tab line in two stages — the page's group, its head a menu of the groups,
 then the group's tabs, JupyterLab at the right end; 2.118.0 JupyterLab beside a molbuilder tab, in one
 window — a tab on the left, Lab on the right, the boundary dragged, or Lab the whole width, the tab line
-following the left side. The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
+following the left side; 2.119.0 code help while typing in JupyterLab,
+each example notebook in marimo's form too, the layout's switch on the tab line in two tones, and the vibration
+API named for what it does, in the documents (its code is item 4's next step). The Sol validation runs of 2026-12-24 all finished (*Only the person's Sol runs
 can show*).
 What remains before the finish line is below, in order; everything after it, in its own section.
 
@@ -148,13 +150,112 @@ closes*).
    more, chosen by number or by their infrared or Raman activity; how many
    snapshots, the seed, mirrored pairs; what the set would do (its largest
    atom move, the bond check); the set written into the project. Choosing
-   modes by activity is a new step of the mode selection (today a window,
-   only, add, drop), reading the activity rule the spectrum view already
-   uses (`spectra.activity`). Shipped and written to `notebooks/examples/` as
-   the example is. The design into `engines/vibration-frames.md` § 3.1 and
-   § 6 first, for the person's reading. *Owner:*
-   `engines/vibration-frames.md` § 3.1, § 6, § 6.1;
-   `execution/job-contracts.md` § 2.5
+   modes by activity is a new step of the mode selection, reading the
+   activity rule the spectrum view already uses (`spectra.activity`);
+   `motion.assign_state` takes a list or a selection, each
+   mode in the state on its own; a motion lists every mode and its state at
+   any step (`motion.mode_table`); `engines/vibration-frames.md` and the
+   template write each decision a statement *(the person, 2026-12-29: "readability is also an
+   important factor")*. The calls named for what they do (the person,
+   2026-12-29): `.quantum_level_up()` / `.quantum_level_down()` for
+   `.add_quantum()` / `.remove_quantum()`, the record's step and the words
+   with them; `m.assign_state(...)` and `motion.assign_state(...)` for
+   `m.bind(...)` and `motion.with_mode(...)`; `mirrored_pairs=` beside
+   `antithetic=`; `snaps.more_snapshots(n)` for `sample(..., start=)`;
+   `selection.mode_numbers()` for `.final()` (an empty one refused as
+   today); `mode_table` printed as a table (a `ModeTable`), with `.rows` and
+   `.to_dataframe()`; every example's state named for what it is
+   (`thermal_at_300_k`, not `warm`), the long example notebook's too. The
+   selection's verbs (the person, 2026-12-30: *"set all these api verbes to
+   make them easy to remember or logical to use"*):
+   `select_wavenumber(low_cm1=None, high_cm1=None)` for `window(...)`;
+   `select_freq(low_thz=None, high_thz=None)`, new, the same step in THz;
+   `pick([...])`
+   for `only([...])`; `add`, `drop` kept;
+   `select(activity="ir" | "raman", relative_threshold=, excitation_nm=,
+   partition=, direction=)` for `active(marks)`, on the strengths of the
+   vibration's own run, a setting that does not apply said, not used, never
+   refused (*"if the intensity is available, just say the excitation_nm is
+   not assumed/used"*), the views no argument of it. Decision 3 (the person,
+   2026-12-30: *"go with your recommendations on 1 and 3"*): the activity
+   step reads the strengths of the result the vibration was read from — the
+   result's reader on the host (`SpectraResults.vibration`, which a folder's
+   read and a result file's both pass) hands the vibration the strengths
+   `engines/vibration-frames.md` § 3.1 states, asked at the step with its
+   settings, as it hands `v.bonds`; a vibration
+   at other masses, turned or aligned holds none and refuses the step,
+   saying why. One name for one value (the person, 2026-12-30:
+   `relative_threshold`, from *"fraction_thresold? or rel_threshold?"*):
+   `excitation_nm` for `laser_nm` and `relative_threshold` for
+   `activity_share`, and `relative_threshold` too for the cut's share said
+   back under `share` (the views' `cut`, the CSV's mark columns), at every
+   door — a script's keywords, the command line's flags `--excitation-nm`
+   and `--relative-threshold`, the kind
+   table's export asks (`molbuilder/data/`), the spectrum page's requests and
+   answers (`results.relative_threshold`,
+   `constants.default_relative_threshold`), a chart record's `chosen`, and
+   the files that carry the laser and the cut, `.raman.nc` and
+   `<label>.raman-stages.json`, a file written before the release that
+   renames them read under the former names; the page's box keeps its
+   words. A frame set written before that release: `add_quantum` /
+   `remove_quantum` read as `quantum_level_up` / `quantum_level_down`, the
+   translation said. **For the code step**, beside the renames:
+   `ModeSelection.modes` made private, `mode_numbers()` the one public
+   answer; the test
+   `test_a_set_of_a_turned_or_aligned_mode_reads_back_bound_to_its_motion`
+   still says "bound"; THz's row, in the units table (`units._TABLE`, its
+   `UNIT_ON_A_PAGE` among the columns) and in `model/datafiles.md` § 2c's
+   table, and `frequency_range_words` given its unit; the cut's line one
+   function of `spectra.activity`, which `cut_words` and `select` both ask;
+   the summary's ledger entry (`spectra/vibration_sum.py`, `laser_nm`); the
+   release that renames them set once, in the former names' rows of
+   `execution/job-contracts.md` § 6.1b ("before the release that renames"
+   them), and in the chart record's row of `model/datafiles.md` § 9.7;
+   `read_frame_set` translating a set's former step names before
+   `Chain.from_record`, which reads today's alone;
+   the contract's § 8 test table gains `select_freq` and `select`;
+   `tools/make_example_runs.py` leaves the template unrun (its docstring's
+   step 3 says every shipped notebook runs). Shipped and written to
+   `notebooks/examples/` as the example is. The design into
+   `engines/vibration-frames.md` § 3.1 and § 6 first, for the person's
+   reading — written in 2.119.0, the code its next step. *Owner:*
+   `engines/vibration-frames.md` § 3.1, § 5, § 6, § 6.1,
+   § 9.1; `engines/vibration-record.md` § 6; `engines/vibration.md` § 6.6;
+   `engines/vibration-raman.md` § 2, § 3.2; `model/datafiles.md` § 9.4,
+   § 9.7; `web/spectra.md` (the CSV);
+   `web/web-api.md` § 5a; `execution/job-contracts.md` § 2.5, § 6.1b
+
+5. **marimo in the notebook tab: a selector, JupyterLab or marimo** (the
+   person, 2026-12-29: *"add marimo now, integrate with jupyerlab and expose
+   molbuilder env for the jupyternoteboos"* — molbuilder's API usable in its
+   notebooks). Held out of Lab in 2.119.0 (the person, 2026-12-30: *"hold
+   marimo out of Lab until the selector release"*): the marimo team's
+   JupyterLab extension starts marimo with its password on its command line,
+   which every account reads, and on a port outside the gate. The selector
+   (the person, 2026-12-30: *"a selected button presenting jupyterlab and
+   marimo, and when it is chosen, the web under it would depend on if that
+   server is started. if not, a start button will show up"*; *"can marimo
+   work the same way as jupyter lab's design now (forwarded through the same
+   port)? if we start jupyter nb, we stop mariomo server for example"*; *"the
+   split view button can be simplified next to the jupyterlab/switching
+   button as a icon with enable/disable status for split view"*): molbuilder
+   starts marimo itself on the notebook env, through the same pass-through
+   and gate, its password in a file only the account reads; one of the two
+   running at a time; its outputs kept beside the notebook in `__marimo__/`
+   (the person, 2026-12-30: *"keep __marimo__ beside the notebook"*); its
+   design written for the person to read before any code. *Owner:*
+   `web/jupyter.md` § 4, § 6, § 7; `web/tabs.md`
+6. **Code help in the notebooks** (the person, 2026-12-29: *"agree to your
+   recommendation"*) — first, the calls a notebook uses described for the
+   person using them (what each does, its arguments and units, what it
+   returns, an example, the chapter last) and their argument types made
+   exact. The language server is built in 2.119.0 (`python-lsp-server-base`,
+   `pyflakes`, `jupyterlab-lsp`; on in Lab as installed); the descriptions and types are open. *Owner:* `web/jupyter.md`
+   § 7; the public door `molbuilder.postprocess`
+
+A person's own packages in the notebook env are later *(the person,
+2026-12-29: "if user needs to install other packages for data processing we
+can allow that later in customizing the jupyternb env")*.
 
 molbuilder on PyPI is a far-future plan, after the finish line *(the person,
 2026-12-18: "leave molbuilder on PyPI as far future plan. it's not an priority")*.
